@@ -1,0 +1,15 @@
+{
+  "contextPaths": [
+    "AGENTS.md",
+    ".cursorrules",
+    "CLAUDE.md",
+    "CLAUDE.local.md",
+    "opencode.md",
+    "opencode.local.md",
+    "OpenCode.md",
+    "OpenCode.local.md",
+    "OPENCODE.md",
+    "OPENCODE.local.md",
+    ".github/copilot-instructions.md"
+  ]
+}
