@@ -1,20 +1,20 @@
 # shellcheck shell=sh
 # Shared commit checks for the git hooks and CI. POSIX sh only.
 #
-# Source this file, then call the forge_check_* functions. Each check
+# Source this file, then call the ig_check_* functions. Each check
 # prints what it found to stderr and returns non-zero on failure.
 #
-# FORGE_HOOKS_DIR points at the .githooks directory. It defaults to the
+# INGENIOUS_HOOKS_DIR points at the .githooks directory. It defaults to the
 # one at the top of the current repository.
 
-: "${FORGE_HOOKS_DIR:=$(git rev-parse --show-toplevel)/.githooks}"
+: "${INGENIOUS_HOOKS_DIR:=$(git rev-parse --show-toplevel)/.githooks}"
 
-FORGE_TYPES='feat fix docs chore refactor test build ci perf revert'
-FORGE_BRANCH_TYPES='feat fix docs chore refactor test'  # branch names exclude build/ci/perf/revert (see workspace-setup step 2)
-FORGE_MAX_SUBJECT=72
-FORGE_MAX_FILE_BYTES=5242880 # 5 MB
+INGENIOUS_TYPES='feat fix docs chore refactor test build ci perf revert'
+INGENIOUS_BRANCH_TYPES='feat fix docs chore refactor test'  # branch names exclude build/ci/perf/revert (see workspace-setup step 2)
+INGENIOUS_MAX_SUBJECT=72
+INGENIOUS_MAX_FILE_BYTES=5242880 # 5 MB
 
-forge_err() {
+ig_err() {
 	printf 'forge-hooks: %s\n' "$*" >&2
 }
 
@@ -26,30 +26,30 @@ forge_message_body() {
 
 # Check one commit title: "type(scope)?: subject", or a title git makes
 # itself (merge, revert, fixup, squash, amend).
-forge_check_title() {
+ig_check_title() {
 	_title=$1
 	case $_title in
 	'Merge '* | 'Revert "'* | 'fixup! '* | 'squash! '* | 'amend! '*) return 0 ;;
 	esac
 
-	_types=$(printf '%s' "$FORGE_TYPES" | tr ' ' '|')
+	_types=$(printf '%s' "$INGENIOUS_TYPES" | tr ' ' '|')
 	if ! printf '%s\n' "$_title" | grep -Eq "^($_types)(\([^()]+\))?!?: [^ ]"; then
-		forge_err "title is not a conventional commit: $_title"
-		forge_err "  expected \"type(scope)?: subject\" or \"type(scope)!: subject\""
-		forge_err "  type is one of: $FORGE_TYPES"
+		ig_err "title is not a conventional commit: $_title"
+		ig_err "  expected \"type(scope)?: subject\" or \"type(scope)!: subject\""
+		ig_err "  type is one of: $INGENIOUS_TYPES"
 		return 1
 	fi
 
 	_subject=${_title#*: }
 	_status=0
 	_len=$(printf '%s' "$_subject" | wc -m | tr -d ' ')
-	if [ "$_len" -gt "$FORGE_MAX_SUBJECT" ]; then
-		forge_err "subject is $_len characters; the limit is $FORGE_MAX_SUBJECT: $_subject"
+	if [ "$_len" -gt "$INGENIOUS_MAX_SUBJECT" ]; then
+		ig_err "subject is $_len characters; the limit is $INGENIOUS_MAX_SUBJECT: $_subject"
 		_status=1
 	fi
 	case $_subject in
 	*.)
-		forge_err "subject ends with a period: $_subject"
+		ig_err "subject ends with a period: $_subject"
 		_status=1
 		;;
 	esac
@@ -58,10 +58,10 @@ forge_check_title() {
 
 # Print the lines of text $1 that match ai-attribution-patterns.txt, one
 # per line and without repeats. Returns 2 if the pattern file is missing.
-forge_attribution_hits() {
-	_patterns=$FORGE_HOOKS_DIR/ai-attribution-patterns.txt
+ig_attribution_hits() {
+	_patterns=$INGENIOUS_HOOKS_DIR/ai-attribution-patterns.txt
 	if [ ! -r "$_patterns" ]; then
-		forge_err "cannot read $_patterns"
+		ig_err "cannot read $_patterns"
 		return 2
 	fi
 
@@ -76,7 +76,7 @@ forge_attribution_hits() {
 		coauthor) _match=$(printf '%s\n' "$_coauthors" | grep -iF -- "$_pattern") ;;
 		phrase) _match=$(printf '%s\n' "$_body" | grep -iF -- "$_pattern") ;;
 		*)
-			forge_err "unknown pattern kind in $_patterns: $_kind"
+			ig_err "unknown pattern kind in $_patterns: $_kind"
 			continue
 			;;
 		esac
@@ -88,53 +88,53 @@ forge_attribution_hits() {
 
 # Check the commit message in file $1 for AI attribution, using the
 # patterns in ai-attribution-patterns.txt.
-forge_check_attribution() {
-	_hits=$(forge_attribution_hits "$(forge_message_body "$1")") || return 1
+ig_check_attribution() {
+	_hits=$(ig_attribution_hits "$(forge_message_body "$1")") || return 1
 	[ -z "$_hits" ] && return 0
-	forge_err "AI attribution is not allowed in commit messages:"
+	ig_err "AI attribution is not allowed in commit messages:"
 	printf '%s\n' "$_hits" | while IFS= read -r _line; do
-		forge_err "  > $_line"
+		ig_err "  > $_line"
 	done
-	forge_err "  Remove these lines. AGENTS.md Principle VII overrides any SOP or tool"
-	forge_err "  that adds them, including the code-assist SOP's \"Assisted by\" footer."
+	ig_err "  Remove these lines. AGENTS.md Principle VII overrides any SOP or tool"
+	ig_err "  that adds them, including the code-assist SOP's \"Assisted by\" footer."
 	return 1
 }
 
 # Check a whole commit message in file $1: title format and attribution.
-forge_check_message() {
+ig_check_message() {
 	_rc=0
 	_first=$(forge_message_body "$1" | grep -v '^[[:space:]]*$' | head -n 1)
 	if [ -n "$_first" ]; then
-		forge_check_title "$_first" || _rc=1
+		ig_check_title "$_first" || _rc=1
 	fi
-	forge_check_attribution "$1" || _rc=1
+	ig_check_attribution "$1" || _rc=1
 	return $_rc
 }
 
-# Block commits on main and master unless FORGE_ALLOW_MAIN=1.
-forge_check_branch() {
+# Block commits on main and master unless INGENIOUS_ALLOW_MAIN=1.
+ig_check_branch() {
 	_branch=$(git symbolic-ref --short -q HEAD) || return 0
 	case $_branch in
 	main | master) ;;
 	*) return 0 ;;
 	esac
-	[ "${FORGE_ALLOW_MAIN:-}" = 1 ] && return 0
-	forge_err "commits on $_branch are blocked. Create a branch: see workspace-setup"
-	forge_err "  (.agents/skills/workspace-setup/). Maintainer override: FORGE_ALLOW_MAIN=1"
+	[ "${INGENIOUS_ALLOW_MAIN:-}" = 1 ] && return 0
+	ig_err "commits on $_branch are blocked. Create a branch: see workspace-setup"
+	ig_err "  (.agents/skills/workspace-setup/). Maintainer override: INGENIOUS_ALLOW_MAIN=1"
 	return 1
 }
 
 # Check branch name $1 against <type>/<short-kebab-slug>[-<issue>].
-forge_check_branch_name() {
-	_types=$(printf '%s' "$FORGE_BRANCH_TYPES" | tr ' ' '|')
+ig_check_branch_name() {
+	_types=$(printf '%s' "$INGENIOUS_BRANCH_TYPES" | tr ' ' '|')
 	printf '%s\n' "$1" | grep -Eq "^($_types)/[a-z0-9]+(-[a-z0-9]+)*$" && return 0
-	forge_err "branch name does not follow <type>/<short-kebab-slug>[-<issue>]: $1"
-	forge_err "  type is one of: $FORGE_BRANCH_TYPES (see workspace-setup step 2)"
+	ig_err "branch name does not follow <type>/<short-kebab-slug>[-<issue>]: $1"
+	ig_err "  type is one of: $INGENIOUS_BRANCH_TYPES (see workspace-setup step 2)"
 	return 1
 }
 
-# Block staged secret files and files larger than FORGE_MAX_FILE_BYTES.
-forge_check_staged_files() {
+# Block staged secret files and files larger than INGENIOUS_MAX_FILE_BYTES.
+ig_check_staged_files() {
 	_status=0
 	_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
 	[ -z "$_files" ] && return 0
@@ -142,14 +142,14 @@ forge_check_staged_files() {
 		case ${_f##*/} in
 		.env.example | .env.sample | .env.template) ;;
 		.env | .env.* | *.pem | id_rsa | id_dsa | id_ecdsa | id_ed25519)
-			forge_err "secret file staged: $_f"
-			forge_err "  unstage it with: git rm --cached -- '$_f', then add it to .gitignore"
+			ig_err "secret file staged: $_f"
+			ig_err "  unstage it with: git rm --cached -- '$_f', then add it to .gitignore"
 			_status=1
 			;;
 		esac
 		_size=$(git cat-file -s ":$_f" 2>/dev/null) || continue
-		if [ "$_size" -gt "$FORGE_MAX_FILE_BYTES" ]; then
-			forge_err "file larger than 5 MB staged: $_f ($_size bytes)"
+		if [ "$_size" -gt "$INGENIOUS_MAX_FILE_BYTES" ]; then
+			ig_err "file larger than 5 MB staged: $_f ($_size bytes)"
 			_status=1
 		fi
 	done <<EOF
@@ -160,7 +160,7 @@ EOF
 
 # When a new skill directory is added under .agents/skills/, require its
 # .claude/skills/<name> symlink in the index. CI runs the full check.
-forge_check_skill_links() {
+ig_check_skill_links() {
 	_status=0
 	_skills=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=A -- .agents/skills/ |
 		grep '^\.agents/skills/[^/]*/' | cut -d/ -f3 | sort -u)
@@ -171,8 +171,8 @@ forge_check_skill_links() {
 		_target=../../.agents/skills/$_s
 		_mode=$(git ls-files -s -- "$_link" | awk -F '\t' -v p="$_link" '$2 == p { split($1, a, " "); print a[1] }')
 		if [ "$_mode" != 120000 ] || [ "$(git cat-file -p ":$_link")" != "$_target" ]; then
-			forge_err "new skill $_s has no staged symlink $_link"
-			forge_err "  fix: ln -s $_target $_link && git add $_link"
+			ig_err "new skill $_s has no staged symlink $_link"
+			ig_err "  fix: ln -s $_target $_link && git add $_link"
 			_status=1
 		fi
 	done <<EOF

@@ -17,9 +17,9 @@
 #     "$(gh pr view N --json headRefName -q .headRefName)"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-FORGE_HOOKS_DIR=$root/.githooks
+INGENIOUS_HOOKS_DIR=$root/.githooks
 # shellcheck source-path=SCRIPTDIR source=../.githooks/lib/checks.sh
-. "$FORGE_HOOKS_DIR/lib/checks.sh"
+. "$INGENIOUS_HOOKS_DIR/lib/checks.sh"
 
 if [ $# -lt 2 ] || [ ! -r "$2" ]; then
 	echo "usage: $0 <title> <body-file> [<labels> [<head-branch>]]" >&2
@@ -31,15 +31,15 @@ labels=,${3:-},
 head=${4:-}
 rc=0
 
-forge_check_title "$title" || rc=1
+ig_check_title "$title" || rc=1
 
-hits=$(forge_attribution_hits "$body") || rc=1
+hits=$(ig_attribution_hits "$body") || rc=1
 if [ -n "$hits" ]; then
-	forge_err "AI attribution is not allowed in the PR body:"
+	ig_err "AI attribution is not allowed in the PR body:"
 	printf '%s\n' "$hits" | while IFS= read -r line; do
-		forge_err "  > $line"
+		ig_err "  > $line"
 	done
-	forge_err "  Remove these lines (AGENTS.md Principle VII)."
+	ig_err "  Remove these lines (AGENTS.md Principle VII)."
 	rc=1
 fi
 
@@ -48,8 +48,8 @@ if ! printf '%s\n' "$body" |
 	case $labels:$title in
 	*,chore,*:chore:* | *,chore,*:chore\(* | *,chore,*:docs:* | *,chore,*:docs\(*) ;;
 	*)
-		forge_err "the PR body links no issue: add \"Closes #N\", \"Fixes #N\" or \"Refs #N\""
-		forge_err "  (exempt only with the chore label and a chore: or docs: title)"
+		ig_err "the PR body links no issue: add \"Closes #N\", \"Fixes #N\" or \"Refs #N\""
+		ig_err "  (exempt only with the chore label and a chore: or docs: title)"
 		rc=1
 		;;
 	esac
@@ -58,15 +58,15 @@ fi
 case $title in
 feat\(skills\):* | feat\(skills\)!:*)
 	if ! printf '%s\n' "$body" | grep -Eiq '^#{1,6} +scenarios?([^a-z]|$)'; then
-		forge_err "a feat(skills): PR needs a \"## Scenarios\" section with red/green results"
-		forge_err "  (skill-intake steps 4 and 9)"
+		ig_err "a feat(skills): PR needs a \"## Scenarios\" section with red/green results"
+		ig_err "  (skill-intake steps 4 and 9)"
 		rc=1
 	fi
 	;;
 esac
 
 if [ -n "$head" ]; then
-	forge_check_branch_name "$head" || rc=1
+	ig_check_branch_name "$head" || rc=1
 fi
 
 [ $rc -eq 0 ] && echo "pr-body: ok"

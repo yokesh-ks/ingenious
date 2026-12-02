@@ -7,7 +7,7 @@
 #   coauthor  matches inside a "Co-Authored-By:" line (name or email).
 #   phrase    matches anywhere in the commit message.
 #
-# Consumers: .githooks/lib/checks.sh (forge_check_attribution). CI reads
+# Consumers: .githooks/lib/checks.sh (ig_check_attribution). CI reads
 # this file through the same function, so add new patterns here only.
 #
 # Why: Principle VII in AGENTS.md. It overrides any SOP or tool that
