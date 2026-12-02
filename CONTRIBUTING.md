@@ -29,7 +29,7 @@ Application code needs two toolchains, installed separately for now (
 - **Node.js 18+** to build the web UI: `cd apps/web && npm install && npm run build`.
 
 Run the server against the built UI with
-`cd server && cargo run --bin forge-server -- --static-dir ../apps/web/dist`.
+`cd server && cargo run --bin ingenious-server -- --static-dir ../apps/web/dist`.
 
 ## How work flows
 
