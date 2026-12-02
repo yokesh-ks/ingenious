@@ -1,5 +1,7 @@
 # 0008. Encrypt stored secrets with AES-256-GCM and a local key file
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-04
 - **PRD:** §6.2 Settings, §7 Security, §8 Architecture

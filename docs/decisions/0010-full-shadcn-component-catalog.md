@@ -1,5 +1,7 @@
 # 0010. Pre-install the full Shadcn component catalog
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-06
 - **PRD:** §8 Architecture (Frontend: React and TypeScript SPA)

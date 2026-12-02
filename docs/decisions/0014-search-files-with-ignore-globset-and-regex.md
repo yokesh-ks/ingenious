@@ -1,5 +1,7 @@
 # 0014. Search files with ignore, globset and regex; strip HTML in-house
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-07
 - **PRD:** §6.1 Built-in tools, §6.1 Sandbox, §8 Architecture
