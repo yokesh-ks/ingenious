@@ -30,14 +30,14 @@ case "$COMMAND" in
 esac
 
 # Source the shared checks library (POSIX sh compatible).
-FORGE_HOOKS_DIR="$HOOKS_DIR"
+INGENIOUS_HOOKS_DIR="$HOOKS_DIR"
 # shellcheck source=../../.githooks/lib/checks.sh
 . "$CHECKS_LIB"
 
 # Attribution patterns are matched against the full command string; the
 # commit message or PR body is embedded in it at this point.
-hits=$(forge_attribution_hits "$COMMAND") || {
-  echo "commit-guard: forge_attribution_hits failed; skipping (fail open)" >&2
+hits=$(ig_attribution_hits "$COMMAND") || {
+  echo "commit-guard: ig_attribution_hits failed; skipping (fail open)" >&2
   exit 0
 }
 
