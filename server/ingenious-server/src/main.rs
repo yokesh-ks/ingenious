@@ -15,7 +15,7 @@ use tracing::info;
 use state::AppState;
 
 #[derive(Parser, Debug)]
-#[command(name = "forge-server", about = "Ingenious Forge local server")]
+#[command(name = "ingenious-server", about = "Ingenious local server")]
 struct Args {
     /// Port to listen on
     #[arg(long, default_value_t = 3000)]
@@ -30,7 +30,7 @@ struct Args {
     project_dir: Option<PathBuf>,
 
     /// Path to the SQLite database file
-    #[arg(long, default_value = "forge.db")]
+    #[arg(long, default_value = "ingenious.db")]
     db_path: String,
 }
 
@@ -147,7 +147,7 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
-    info!("forge server listening on http://{addr}");
+    info!("ingenious server listening on http://{addr}");
 
     let serve = axum::serve(listener, app).with_graceful_shutdown(async {
         tokio::signal::ctrl_c().await.ok();
