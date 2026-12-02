@@ -1,5 +1,7 @@
 # 0002. Adopt Tailwind CSS and Shadcn UI for the web frontend
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-02
 - **PRD:** §8 Architecture (Frontend: React and TypeScript SPA)

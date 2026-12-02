@@ -1,5 +1,7 @@
 # 0001. Record architecture decisions
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Accepted
 - **Date:** 2026-10-31
 - **PRD:** §8 Architecture, §11 Risks and open questions

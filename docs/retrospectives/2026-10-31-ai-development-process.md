@@ -6,6 +6,8 @@ verdict: "rejected"
 
 # Retrospective: AI development process: tracking, guardrails and multi-agent setup
 
+Forge is now Ingenious; see ADR 0016.
+
 **Epic:** #16
 **Date:** 2026-10-31
 **Verdict:** **rejected**
