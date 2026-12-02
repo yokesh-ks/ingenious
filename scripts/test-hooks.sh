@@ -101,7 +101,7 @@ git init -q -b main "$repo"
 )
 
 commit fail "commit on main"
-commit pass "commit on main with FORGE_ALLOW_MAIN=1" FORGE_ALLOW_MAIN=1
+commit pass "commit on main with INGENIOUS_ALLOW_MAIN=1" INGENIOUS_ALLOW_MAIN=1
 (cd "$repo" && git switch -q -c feat/test)
 
 echo ok >"$repo/ok.txt" && (cd "$repo" && git add ok.txt)
@@ -152,7 +152,7 @@ git -C "$guard_repo" worktree add -q -b feat/guard-test "$tmp/guard-wt" 2>/dev/n
 guard() {
 	payload=$(jq -n --arg cwd "$4" --arg cmd "${5:-git commit -m x}" \
 		'{cwd: $cwd, tool_input: {command: $cmd}}')
-	(cd "$3" && printf '%s' "$payload" | FORGE_ALLOW_MAIN= "$root/.claude/hooks/main-guard.sh") >"$tmp/out" 2>&1
+	(cd "$3" && printf '%s' "$payload" | INGENIOUS_ALLOW_MAIN= "$root/.claude/hooks/main-guard.sh") >"$tmp/out" 2>&1
 	if grep -q '"deny"' "$tmp/out"; then code=1; else code=0; fi
 	if [ "$1" = allow ]; then want=pass; else want=fail; fi
 	result "$want" "main-guard: $2" "$code"
@@ -177,7 +177,7 @@ nr_commit() {
 	git -C "$nr" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m "$1"
 }
 nr_check() {
-	FORGE_CHECK_REPO=$nr sh "$root/scripts/check-commits.sh" >"$tmp/out" 2>&1
+	INGENIOUS_CHECK_REPO=$nr sh "$root/scripts/check-commits.sh" >"$tmp/out" 2>&1
 	result "$1" "check-commits without origin/main: $2" $?
 }
 nr_commit "feat: first"
