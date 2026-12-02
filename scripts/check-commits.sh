@@ -3,14 +3,14 @@
 # title and no AI attribution. POSIX sh. CI job: commits.
 #
 # Usage: scripts/check-commits.sh [<range>]   (default: origin/main..HEAD)
-# FORGE_CHECK_REPO checks another repository (used by test-hooks.sh).
+# INGENIOUS_CHECK_REPO checks another repository (used by test-hooks.sh).
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-FORGE_HOOKS_DIR=$root/.githooks
+INGENIOUS_HOOKS_DIR=$root/.githooks
 # shellcheck source-path=SCRIPTDIR source=../.githooks/lib/checks.sh
-. "$FORGE_HOOKS_DIR/lib/checks.sh"
+. "$INGENIOUS_HOOKS_DIR/lib/checks.sh"
 
-repo=${FORGE_CHECK_REPO:-$root}
+repo=${INGENIOUS_CHECK_REPO:-$root}
 
 if [ $# -ge 1 ]; then
 	range=$1
@@ -21,11 +21,11 @@ else
 		range=origin/main..HEAD
 	elif git -C "$repo" rev-parse --verify -q "HEAD^" >/dev/null 2>&1; then
 		range="HEAD^!"
-		forge_err "warning: origin/main not found; checking the tip commit only"
+		ig_err "warning: origin/main not found; checking the tip commit only"
 	else
 		# A root commit has no parent for HEAD^! to exclude.
 		range=HEAD
-		forge_err "warning: origin/main not found; checking the tip commit only"
+		ig_err "warning: origin/main not found; checking the tip commit only"
 	fi
 fi
 shas=$(git -C "$repo" rev-list --reverse "$range") || exit 1
@@ -37,7 +37,7 @@ failed=0
 for sha in $shas; do
 	count=$((count + 1))
 	git -C "$repo" log -1 --format=%B "$sha" >"$tmp"
-	if ! forge_check_message "$tmp" 2>"$tmp.err"; then
+	if ! ig_check_message "$tmp" 2>"$tmp.err"; then
 		failed=$((failed + 1))
 		printf 'FAIL  %s %s\n' "$sha" "$(head -n 1 "$tmp")"
 		sed 's/^/        /' "$tmp.err"
