@@ -254,6 +254,11 @@ working.
     `branch-finishing`), enables GitHub auto-merge on the PR (merges
     automatically once CI is green and a human approves), then invokes
     `steward` to watch CI and review comments until the branch lands.
+  - `pr-heal/`: one integrated pipeline that fixes all open CI failures
+    and addresses all open PR review comments on the current branch's
+    pull request; uses a per-PR ledger for resumability, a triage-before-act
+    classification gate, and an escalation siding for failures that cannot
+    be auto-fixed.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
@@ -296,6 +301,12 @@ For any meaningful engineering request, start with front-door triage:
 - **Completion claims**: Use `verify-before-done` before saying work is
   done, fixed or passing, before committing, opening a PR or closing an
   issue, and before calling a failure pre-existing.
+- **PR healing**: Use `pr-heal` when a PR has open CI failures, open review
+  comments, or both and they all need fixing in one pass. It reads a per-PR
+  ledger so interrupted runs resume cleanly, triages review comments before
+  writing any code, and escalates failures it cannot auto-fix to a pinned
+  siding comment so the pipeline never stalls. Use `address-pr-comments`
+  instead when CI is already green and only review comments remain.
 - **Review work**: Use `change-review` for code reviews (request mode
   dispatches an independent reviewer; receive mode responds to feedback).
   Use `plan-analysis` to review a feature's planning documents against
