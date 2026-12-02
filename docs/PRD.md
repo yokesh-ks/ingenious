@@ -1,4 +1,4 @@
-# Ingenious Forge — Product Requirements Document
+# Ingenious — Product Requirements Document
 
 | | |
 |---|---|
@@ -10,49 +10,49 @@
 
 ## 1. Summary
 
-Ingenious Forge is a web-native coding harness. Engineers open a project in the browser, give an AI coding agent a task, watch and steer its work live, review the changes, and commit them.
+Ingenious is a web-native coding harness. Engineers open a project in the browser, give an AI coding agent a task, watch and steer its work live, review the changes, and commit them.
 
-Forge ships as a **web UI launched with `npx`**. One command starts Forge on the user's machine and opens it in their browser — there is no desktop app or terminal UI to install. Every feature is delivered through the web interface, which keeps the product simple, accessible, and the same on macOS, Linux and Windows.
+Ingenious ships as a **web UI launched with `npx`**. One command starts Ingenious on the user's machine and opens it in their browser — there is no desktop app or terminal UI to install. Every feature is delivered through the web interface, which keeps the product simple, accessible, and the same on macOS, Linux and Windows.
 
-Forge is built in two stages:
+Ingenious is built in two stages:
 
-1. **First release — Forge Agent + Forge Web UI**
-   - **Forge Agent** — the coding agent: it reads and edits code, runs commands in a sandbox, asks for approval when it should, and keeps a durable session history.
-   - **Forge Web UI** — a local server started by `npx` that runs the agent, and the browser interface that is the only way to use it: live session view, workspace panel, diff review and git actions.
-2. **Later release — Forge Board**
+1. **First release — Agent + Web UI**
+   - **Agent** — the coding agent: it reads and edits code, runs commands in a sandbox, asks for approval when it should, and keeps a durable session history.
+   - **Web UI** — a local server started by `npx` that runs the agent, and the browser interface that is the only way to use it: live session view, workspace panel, diff review and git actions.
+2. **Later release — Board**
    - A kanban board where every task gets its own isolated workspace and runs in parallel with others, ending in a reviewed, merged pull request.
 
 ## 2. Problem
 
-| Problem | Forge's answer |
+| Problem | Ingenious's answer |
 |---|---|
 | Terminal-only agents are hard to follow: long scrolling output, no overview of what changed | A browser view that shows every message, tool call, command and diff as it happens, with a changed-files panel |
-| Desktop apps must be installed and differ per OS | Nothing to install beyond Node.js: `npx ingenious-forge` and work in the browser, identical on every OS |
+| Desktop apps must be installed and differ per OS | Nothing to install beyond Node.js: `npx ingenious` and work in the browser, identical on every OS |
 | Agents act without enough control or visibility | A sandbox by default, clear approval modes, and inline approval prompts |
 | Reviewing and committing agent changes means jumping to other tools | Diff review and git actions in the same page as the session |
-| *(Later)* Running several agents at once causes them to collide in one checkout | *(Forge Board)* One isolated worktree per task |
+| *(Later)* Running several agents at once causes them to collide in one checkout | *(Board)* One isolated worktree per task |
 
 ## 3. Goals and non-goals
 
 ### Goals — first release
 - **G1** A complete coding agent that can take a task from description to finished change on its own.
 - **G2** A web UI that is the single place to run, watch, steer and review the agent.
-- **G3** One-command launch (`npx ingenious-forge`) that opens Forge in the browser.
+- **G3** One-command launch (`npx ingenious`) that opens Ingenious in the browser.
 
 ### Goals — later releases
 - **G4** A planning-to-merge workflow on a kanban board with parallel, isolated workspaces.
 - **G5** An optional hosted team mode.
 
 ### Non-goals
-- A desktop application. Forge is web-only.
-- A terminal UI or editor extension as an alternative way to use Forge.
+- A desktop application. Ingenious is web-only.
+- A terminal UI or editor extension as an alternative way to use Ingenious.
 - Training or hosting our own models.
 - Replacing the code editor.
 - Version control systems other than git.
 
 ## 4. Users
 
-| Persona | What they need from Forge |
+| Persona | What they need from Ingenious |
 |---|---|
 | **Solo engineer** | Hand a coding task to an agent, follow its progress in the browser, and keep only the changes they like |
 | **Reviewer** | See exactly what the agent did — commands, edits, reasoning — before accepting it |
@@ -63,7 +63,7 @@ Forge is built in two stages:
 
 ```mermaid
 flowchart LR
-    A[npx ingenious-forge] --> B[Open a project folder]
+    A[npx ingenious] --> B[Open a project folder]
     B --> C[Start a session<br/>describe the task]
     C --> D[Agent works<br/>live view, approvals, steering]
     D --> E[Review changed files<br/>and diffs]
@@ -71,7 +71,7 @@ flowchart LR
     E -- accept --> F[Commit / push<br/>optionally open a PR]
 ```
 
-1. The user runs `npx ingenious-forge`; the browser opens on the Forge home page.
+1. The user runs `npx ingenious`; the browser opens on the Ingenious home page.
 2. They pick a project folder (a git repository) or a recent project.
 3. They start a session and describe the task, optionally attaching images.
 4. The agent works. The user watches live, answers approval prompts, or steers it mid-turn.
@@ -84,7 +84,7 @@ flowchart LR
 
 Priority: **P0** = first release (MVP), **P1** = v1.0, **P2** = later.
 
-### 6.1 Forge Agent
+### 6.1 Agent
 
 The agent that does the coding work. It runs on the local server, talks to a language model, and acts on the project through a fixed set of tools.
 
@@ -132,7 +132,7 @@ When a long session approaches the model's context limit, older parts are summar
 #### Image input — P1
 Screenshots, mockups and diagrams can be attached to a prompt; the agent uses them as context (for example, "make the page look like this").
 
-#### Headless mode (`forge exec`) — P1
+#### Headless mode (`ingenious exec`) — P1
 Runs a task without the UI, for scripts and CI pipelines only — it is an automation entry point, not an alternative interface for people. It prints progress, exits with a meaningful code, and can emit a JSON result describing what was changed.
 
 #### MCP tools — P1
@@ -148,23 +148,23 @@ Reviews uncommitted changes, a commit, or a whole branch and returns prioritized
 **Skills** are reusable instruction packs the agent loads when relevant (e.g. "release process"). **Hooks** run user scripts before or after tool calls (e.g. format after every edit, block certain commands).
 
 #### Cloud tasks — P2
-Send a task to a remote Forge environment, close the laptop, and apply the finished result to the local repository later.
+Send a task to a remote Ingenious environment, close the laptop, and apply the finished result to the local repository later.
 
-### 6.2 Forge Web UI
+### 6.2 Web UI
 
-How Forge is delivered and used: a local server that owns the agent and projects, and the browser interface that connects to it.
+How Ingenious is delivered and used: a local server that owns the agent and projects, and the browser interface that connects to it.
 
 #### `npx` launch — P0
-`npx ingenious-forge` downloads the package, starts the server on a free local port and opens the web UI in the default browser. Flags cover the port, host binding and whether to open the browser. Running the same command again updates to the latest version. The only prerequisites are Node.js and git.
+`npx ingenious` downloads the package, starts the server on a free local port and opens the web UI in the default browser. Flags cover the port, host binding and whether to open the browser. Running the same command again updates to the latest version. The only prerequisites are Node.js and git.
 
 #### Host server — P0
 A single server process runs the agent and exposes it over HTTP and WebSocket to the web UI. It binds to `localhost` by default. Because state lives in the server, closing the browser tab does not stop a running agent; reopening the page reconnects to it, and several tabs can view the same session.
 
 #### App navigation — P0
-A global icon rail on the far left of every page holds the app's sections: Work, Artifacts, Scheduled, Plugins, Sites, Code Review and Settings. A slim top bar above it holds the Forge name and the theme toggle. Work opens the projects area and is the only section with the project sidebar; Settings has its own sidebar of settings pages. Artifacts, Scheduled, Plugins, Sites and Code Review each open a "coming soon" placeholder page for now, and listing them here does not commit to any feature behind them.
+A global icon rail on the far left of every page holds the app's sections: Work, Artifacts, Scheduled, Plugins, Sites, Code Review and Settings. A slim top bar above it holds the Ingenious name and the theme toggle. Work opens the projects area and is the only section with the project sidebar; Settings has its own sidebar of settings pages. Artifacts, Scheduled, Plugins, Sites and Code Review each open a "coming soon" placeholder page for now, and listing them here does not commit to any feature behind them.
 
 #### Projects and session list — P0
-The Work section's sidebar lists recent projects, with the main area empty until one is chosen. An icon in the sidebar's Projects header opens the operating system's folder dialog, titled "Select Project Directory", to open another folder from disk. Each project expands in that sidebar to list its sessions (title and status) so the user can switch between them or resume old ones. A project's first session starts when it is opened with none. Each project row has an icon that starts a new session and a menu to rename the project (its name in Forge only), show its folder in the system file manager, or delete the workspace. Deleting asks for confirmation, is refused while one of its sessions is running, and removes the project and its session history from Forge without touching the folder on disk. Each session row has icons to pin and archive it and a menu to pin it, rename it, fork it, copy its id, open the project folder in the system file manager, VS Code or a terminal, or archive it. Pinned sessions stay at the top of the project's list. Forking starts a new session with a copy of the conversation so far, the same model and the same approval mode. Archiving hides a session under the project's Archived group, from where it can be restored; a running session can be neither forked nor archived.
+The Work section's sidebar lists recent projects, with the main area empty until one is chosen. An icon in the sidebar's Projects header opens the operating system's folder dialog, titled "Select Project Directory", to open another folder from disk. Each project expands in that sidebar to list its sessions (title and status) so the user can switch between them or resume old ones. A project's first session starts when it is opened with none. Each project row has an icon that starts a new session and a menu to rename the project (its name in Ingenious only), show its folder in the system file manager, or delete the workspace. Deleting asks for confirmation, is refused while one of its sessions is running, and removes the project and its session history from Ingenious without touching the folder on disk. Each session row has icons to pin and archive it and a menu to pin it, rename it, fork it, copy its id, open the project folder in the system file manager, VS Code or a terminal, or archive it. Pinned sessions stay at the top of the project's list. Forking starts a new session with a copy of the conversation so far, the same model and the same approval mode. Archiving hides a session under the project's Archived group, from where it can be restored; a running session can be neither forked nor archived.
 
 #### Live session view — P0
 The agent's work streams into the browser as it happens: messages (rendered markdown and code), each tool call with its input and output, command output as it prints, and diffs as files change. Long sessions stay fast, and a dropped connection reconnects without losing or duplicating output.
@@ -230,7 +230,7 @@ Run a project on another machine (over SSH) or in a container instead of locally
 #### Languages — P2
 The UI can be translated; English first.
 
-### 6.3 Forge Board (later release)
+### 6.3 Board (later release)
 
 A kanban workflow added after the Agent and Web UI are stable. It builds on the same agent, sessions and UI. Priorities here apply within the Board release.
 
@@ -254,7 +254,7 @@ A kanban workflow added after the Agent and Web UI are stable. It builds on the 
 
 | Area | Requirement |
 |---|---|
-| **Install** | `npx ingenious-forge` starts the server and opens the browser in under 30 s on a warm cache; nothing else to install besides Node.js and git |
+| **Install** | `npx ingenious` starts the server and opens the browser in under 30 s on a warm cache; nothing else to install besides Node.js and git |
 | **Browsers** | Latest two versions of Chrome, Edge, Firefox and Safari; usable on tablet and phone screens |
 | **Performance** | Streamed output appears in the UI < 200 ms after the model emits it; a session with thousands of steps scrolls smoothly |
 | **Security** | Server listens on `localhost` only unless the user opts in; agent commands run sandboxed; secrets never reach the browser; API keys stored encrypted; destructive git operations require confirmation |
@@ -267,13 +267,13 @@ A kanban workflow added after the Agent and Web UI are stable. It builds on the 
 
 ```mermaid
 graph TB
-    NPX[npx ingenious-forge] -->|starts| API
+    NPX[npx ingenious] -->|starts| API
     NPX -->|opens| Web
     Web[Web UI in the browser<br/>React + TypeScript]
     subgraph Host["Local server (Rust)"]
         API[REST + WebSocket API]
         Proj[Project & session service]
-        Agent[Forge Agent<br/>loop, tools, sandbox]
+        Agent[Agent<br/>loop, tools, sandbox]
         Git[Git / GitHub service]
         Ev[Event service<br/>live updates]
     end
@@ -288,18 +288,18 @@ graph TB
     Proj & Ev --> DB
 ```
 
-- **Backend:** Rust, with modules `server`, `agent`, `services`, `git`, `db`, `api-types`, `utils`. The Board release adds a `board` service and a worktree manager.
+- **Backend:** Rust, with modules `server`, `agent`, `services`, `git`, `db`, `api-types`, `utils`. The server binary is `ingenious-server` and the default database is `ingenious.db` (an existing `forge.db` still opens). The Board release adds a `board` service and a worktree manager.
 - **Frontend:** React and TypeScript single-page app, served by the local server.
-- **Distribution:** one npm package (`ingenious-forge`) that bundles prebuilt server binaries for macOS, Linux and Windows plus the built web UI. The `npx` entry script picks the right binary, starts it and opens the browser. No desktop app is built or shipped.
+- **Distribution:** one npm package (`ingenious`) that bundles prebuilt server binaries for macOS, Linux and Windows plus the built web UI. The `npx` entry script picks the right binary, starts it and opens the browser. No desktop app is built or shipped.
 
 ## 9. Release plan
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0 — Foundation** | Backend workspace, `npx` launcher, Forge Agent running one session, web chat streaming it | `npx ingenious-forge` opens the browser, and a prompt there edits a file and the diff appears |
+| **0 — Foundation** | Backend workspace, `npx` launcher, Agent running one session, web chat streaming it | `npx ingenious` opens the browser, and a prompt there edits a file and the diff appears |
 | **1 — MVP** | All P0 features (Agent + Web UI) | A user completes a real coding task end to end — prompt, approvals, review, commit, push — without leaving the browser |
-| **2 — v1.0** | All P1 features | The team uses Forge daily to build Forge |
-| **3 — Forge Board** | Section 6.3 | Several tasks run in parallel in isolated worktrees and end as merged PRs |
+| **2 — v1.0** | All P1 features | The team uses Ingenious daily to build Ingenious |
+| **3 — Board** | Section 6.3 | Several tasks run in parallel in isolated worktrees and end as merged PRs |
 | **4 — Cloud** | P2 features and team mode | A team shares projects and boards across machines |
 
 ## 10. Success metrics (first release)
@@ -307,7 +307,7 @@ graph TB
 | Metric | Target |
 |---|---|
 | Sessions whose changes the user commits | ≥ 60% |
-| Time from `npx ingenious-forge` to first agent response for a new user | < 5 minutes |
+| Time from `npx ingenious` to first agent response for a new user | < 5 minutes |
 | Sessions interrupted by a UI or connection error | < 1% |
 | Weekly active users returning the following week | Tracked; trending up each release |
 
@@ -318,14 +318,14 @@ graph TB
 | R1 | Sandboxing on Windows | WSL for MVP |
 | R2 | Agent changes that look right but don't work | The terminal in every session makes it quick to run tests before committing |
 | R3 | Exposing the server beyond `localhost` by mistake | Off by default; explicit flag plus an access token when enabled |
-| Q1 | Final name for the headless command (`forge exec`?) | |
-| Q3 | Hosted offering: InGeniousClan-hosted, self-host only, or both | |
+| Q1 | Final name for the headless command (`ingenious exec`) | Settled: `ingenious exec`. See [ADR 0016](docs/decisions/0016-rename-the-product-to-ingenious.md). |
+| Q3 | Hosted offering: Ingenious Clan-hosted, self-host only, or both | |
 
 ## 12. Glossary
 
 | Term | Meaning |
 |---|---|
-| **Project** | A git repository opened in Forge |
+| **Project** | A git repository opened in Ingenious |
 | **Session** | One conversation with the agent in a project, with its full history of messages, tool calls and changes |
 | **Turn** | One round of the agent working in response to a message |
 | **Step** | One model request within a turn, plus the tool calls it makes |
