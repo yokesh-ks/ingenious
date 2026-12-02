@@ -346,7 +346,7 @@ document.open();document.write(html);document.close();
 })()</script>`;
 }
 
-/** A page running in a sandbox with no access to Forge. */
+/** A page running in a sandbox with no access to Ingenious. */
 export function HtmlViewer({
   projectId,
   path,

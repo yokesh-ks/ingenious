@@ -23,7 +23,7 @@ export const Default: Story = {
         Agent conversation appears here.
       </TabsContent>
       <TabsContent value="terminal" className="rounded-md border p-4 text-sm font-mono">
-        $ forge exec "build the web SPA"
+        $ ingenious exec "build the web SPA"
       </TabsContent>
       <TabsContent value="git" className="rounded-md border p-4 text-sm">
         Branch: feat/storybook · 3 commits ahead of main

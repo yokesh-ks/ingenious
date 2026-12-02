@@ -129,11 +129,11 @@ describe("ToolBody", () => {
             output: "a",
             lines: [{ stream: "stdout", text: "a" }],
             exitCode: 0,
-            meta: { cwd: "/Users/me/ingenious-forge", exit_code: 0, duration_ms: 5 },
+            meta: { cwd: "/Users/me/ingenious", exit_code: 0, duration_ms: 5 },
           })}
         />,
       );
-      expect(screen.getByText("ingenious-forge")).toBeInTheDocument();
+      expect(screen.getByText("ingenious")).toBeInTheDocument();
       expect(screen.getByTestId("run-state")).toHaveTextContent("Done");
       expect(screen.queryByText(/Exit code/)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Copy" }));

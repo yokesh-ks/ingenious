@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { floatTab, initialLayout, openFileTab, split } from "../../model/panes";
 import { readPanel, readWidth, writePanel, writeWidth } from "../../model/saved-layout";
 
-const KEY = "forge.workspace-panel.v1.s1";
+const KEY = "ingenious.workspace-panel.v1.s1";
 const rect = { x: 1, y: 2, width: 380, height: 300 };
 
 beforeEach(() => localStorage.clear());
@@ -20,7 +20,7 @@ describe("the saved panel", () => {
     expect(back?.layout.panes).toHaveLength(2);
   });
 
-  it("forgets the one-time line and never reuses an id", () => {
+  it("drops the one-time line and never reuses an id", () => {
     const layout = openFileTab(initialLayout(), "a.ts", { line: 9 });
     writePanel("s1", { open: true, fullscreen: false, layout: { ...layout, next: 1 } });
     const back = readPanel("s1");

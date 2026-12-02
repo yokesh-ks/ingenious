@@ -3,7 +3,7 @@ import { type AnchorHTMLAttributes, type MouseEvent, useSyncExternalStore } from
 // A minimal history-based router: the SPA has two pages, which does not
 // justify a routing library (Principle VIII).
 
-const NAVIGATE = "forge:navigate";
+const NAVIGATE = "ingenious:navigate";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("popstate", onChange);

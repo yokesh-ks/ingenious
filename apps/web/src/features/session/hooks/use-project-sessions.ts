@@ -21,7 +21,7 @@ const REFRESH_ON = new Set([
 ]);
 
 /** Tells every mounted copy of a project's list (page, sidebar, breadcrumb) to refetch. */
-const SESSIONS_CHANGED = "forge:sessions-changed";
+const SESSIONS_CHANGED = "ingenious:sessions-changed";
 
 interface SessionsChanged {
   projectId: string | null;

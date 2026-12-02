@@ -149,7 +149,7 @@ export default function ProjectRowActions({
       <RenameDialog
         open={dialog === "rename"}
         title="Rename project"
-        description="This changes the name in Forge. The folder on disk keeps its name."
+        description="This changes the name in Ingenious. The folder on disk keeps its name."
         label="Project name"
         initial={project.name}
         onRename={rename}
@@ -161,7 +161,7 @@ export default function ProjectRowActions({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete workspace "{project.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the project and its session history from Forge and can't be undone. The
+              This removes the project and its session history from Ingenious and can't be undone. The
               folder and its files at {project.path} stay on disk.
             </AlertDialogDescription>
           </AlertDialogHeader>

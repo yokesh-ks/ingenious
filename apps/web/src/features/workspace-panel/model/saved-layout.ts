@@ -3,8 +3,8 @@
 import { z } from "zod";
 import type { PanelLayout } from "./panes";
 
-const PREFIX = "forge.workspace-panel.v1.";
-const WIDTH_KEY = "forge.workspace-panel.width";
+const PREFIX = "ingenious.workspace-panel.v1.";
+const WIDTH_KEY = "ingenious.workspace-panel.width";
 
 const tab = z.object({
   id: z.string().min(1),
@@ -67,7 +67,7 @@ const number = (id: string) => Number(id.replace(/^\D+/, "")) || 0;
 
 /** A file reopens at its top: the line was a one-time request. */
 function restored(value: SavedPanel): SavedPanel {
-  const forget = <T extends { line?: number }>({ line: _line, ...tab }: T) => tab;
+  const drop = <T extends { line?: number }>({ line: _line, ...tab }: T) => tab;
   const { layout } = value;
   const ids = [
     ...layout.panes.flatMap((p) => [p.id, ...p.tabs.tabs.map((t) => t.id)]),
@@ -80,9 +80,9 @@ function restored(value: SavedPanel): SavedPanel {
       next: Math.max(layout.next, ...ids.map((id) => number(id) + 1)),
       panes: layout.panes.map((p) => ({
         ...p,
-        tabs: { ...p.tabs, tabs: p.tabs.tabs.map(forget) },
+        tabs: { ...p.tabs, tabs: p.tabs.tabs.map(drop) },
       })),
-      floats: layout.floats.map((f) => ({ ...f, tab: forget(f.tab) })),
+      floats: layout.floats.map((f) => ({ ...f, tab: drop(f.tab) })),
     },
   };
 }

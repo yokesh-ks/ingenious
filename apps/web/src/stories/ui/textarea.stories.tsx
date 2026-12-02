@@ -22,7 +22,7 @@ export const WithLabel: Story = {
       <Label htmlFor="instructions">Agent instructions</Label>
       <Textarea
         id="instructions"
-        placeholder="You are working in the ingenious-forge repository. Follow AGENTS.md principles…"
+        placeholder="You are working in the ingenious repository. Follow AGENTS.md principles…"
         rows={4}
       />
     </div>

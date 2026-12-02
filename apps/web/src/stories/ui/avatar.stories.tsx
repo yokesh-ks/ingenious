@@ -46,7 +46,7 @@ export const AgentAvatar: Story = {
         <AvatarFallback className="bg-primary text-primary-foreground">FA</AvatarFallback>
       </Avatar>
       <div>
-        <p className="text-sm font-medium">Forge Agent</p>
+        <p className="text-sm font-medium">Agent</p>
         <p className="text-muted-foreground text-xs">Active session</p>
       </div>
     </div>

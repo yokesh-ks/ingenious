@@ -4,7 +4,7 @@ import { ApiRequestError, api } from "../client";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const project = { id: "p1", name: "forge", path: "/code/forge", last_opened_at: 1 };
+const project = { id: "p1", name: "ingenious", path: "/code/ingenious", last_opened_at: 1 };
 
 describe("api client", () => {
   it("lists recent projects", async () => {
@@ -14,10 +14,10 @@ describe("api client", () => {
 
   it("posts the folder path to open a project", async () => {
     const fetch = fakeFetch({ "POST /api/projects": project });
-    await api.openProject("/code/forge");
+    await api.openProject("/code/ingenious");
     const [, init] = fetch.mock.calls[0];
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ path: "/code/forge" });
+    expect(JSON.parse(String(init?.body))).toEqual({ path: "/code/ingenious" });
   });
 
   it("lists a project's sessions", async () => {
@@ -108,6 +108,6 @@ describe("api client", () => {
       "fetch",
       vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
     );
-    await expect(api.recentProjects()).rejects.toThrow(/cannot reach the forge server/i);
+    await expect(api.recentProjects()).rejects.toThrow(/cannot reach the ingenious server/i);
   });
 });

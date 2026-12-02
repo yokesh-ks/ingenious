@@ -53,9 +53,9 @@ describe("SessionWorkspace", () => {
 
   it("sends a typed message and clears the composer", async () => {
     const { onSend } = renderWorkspace();
-    await userEvent.type(screen.getByPlaceholderText(/ask forge/i), "hello{Enter}");
+    await userEvent.type(screen.getByPlaceholderText(/ask ingenious/i), "hello{Enter}");
     expect(onSend).toHaveBeenCalledWith("hello");
-    expect(screen.getByPlaceholderText(/ask forge/i)).toHaveValue("");
+    expect(screen.getByPlaceholderText(/ask ingenious/i)).toHaveValue("");
   });
 
   it("stops a running turn", async () => {

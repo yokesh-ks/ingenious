@@ -29,11 +29,11 @@ describe("AppearanceSection", () => {
     await userEvent.click(screen.getByText("Dark"));
     expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
     expect(document.documentElement).toHaveClass("dark");
-    expect(localStorage.getItem("forge-theme")).toBe("dark");
+    expect(localStorage.getItem("ingenious-theme")).toBe("dark");
 
     await userEvent.click(screen.getByText("Light"));
     expect(document.documentElement).not.toHaveClass("dark");
-    expect(localStorage.getItem("forge-theme")).toBe("light");
+    expect(localStorage.getItem("ingenious-theme")).toBe("light");
   });
 
   it("can be used with the keyboard", async () => {

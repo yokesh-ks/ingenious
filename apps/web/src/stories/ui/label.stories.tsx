@@ -20,7 +20,7 @@ export const WithInput: Story = {
   render: () => (
     <div className="flex w-64 flex-col gap-2">
       <Label htmlFor="repo">Repository</Label>
-      <Input id="repo" placeholder="ingenious-forge" />
+      <Input id="repo" placeholder="ingenious" />
     </div>
   ),
 };

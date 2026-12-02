@@ -20,7 +20,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const project = { id: "p1", name: "forge", path: "/code/forge", last_opened_at: 1 };
+const project = { id: "p1", name: "ingenious", path: "/code/ingenious", last_opened_at: 1 };
 const session = (id: string, title: string, model: SessionModel | null = null) => ({
   id,
   project_id: "p1",
@@ -74,7 +74,7 @@ describe("ProjectPage", () => {
       "GET /api/projects/p1/sessions": [session("s2", "Newest"), session("s1", "Older")],
     });
     render(<ProjectPage projectId="p1" sessionId="s1" />);
-    expect(await screen.findByPlaceholderText(/ask forge/i)).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText(/ask ingenious/i)).toBeInTheDocument();
   });
 
   it("switching sessions connects the workspace to the other session", async () => {
@@ -83,11 +83,11 @@ describe("ProjectPage", () => {
       "GET /api/projects/p1/sessions": [session("s2", "Newest"), session("s1", "Older")],
     });
     const { rerender } = render(<ProjectPage projectId="p1" sessionId="s1" />);
-    await screen.findByPlaceholderText(/ask forge/i);
+    await screen.findByPlaceholderText(/ask ingenious/i);
     rerender(<ProjectPage projectId="p1" sessionId="s2" />);
     const socket = FakeSocket.instances[FakeSocket.instances.length - 1];
     await openSocket(socket);
-    await userEvent.type(screen.getByPlaceholderText(/ask forge/i), "hi{Enter}");
+    await userEvent.type(screen.getByPlaceholderText(/ask ingenious/i), "hi{Enter}");
     expect(JSON.parse(socket.sent[0]).session_id).toBe("s2");
   });
 
@@ -298,7 +298,7 @@ describe("ProjectPage", () => {
     render(<ProjectPage projectId="p1" sessionId="s1" />);
     const badge = await screen.findByRole("group", { name: /git status/i });
     const bar = badge.parentElement as HTMLElement;
-    expect(bar.firstElementChild).toHaveAccessibleName("Project: forge");
+    expect(bar.firstElementChild).toHaveAccessibleName("Project: ingenious");
     expect(bar.lastElementChild).toBe(badge);
     expect(badge).toHaveTextContent("main");
     expect(badge).toHaveTextContent("1 staged");

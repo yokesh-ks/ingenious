@@ -37,7 +37,7 @@ export const WithPrefix: Story = {
       <InputGroupAddon>
         <InputGroupText>https://</InputGroupText>
       </InputGroupAddon>
-      <InputGroupInput placeholder="github.com/ingenious-forge" />
+      <InputGroupInput placeholder="github.com/ingenious" />
     </InputGroup>
   ),
 };
