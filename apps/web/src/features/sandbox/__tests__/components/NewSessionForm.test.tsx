@@ -100,8 +100,8 @@ describe("NewSessionForm", () => {
   });
 
   it("shows why the catalog could not be loaded", () => {
-    setup({ catalog: null, error: "Cannot reach the Forge server." });
-    expect(screen.getByRole("alert")).toHaveTextContent("Cannot reach the Forge server.");
+    setup({ catalog: null, error: "Cannot reach the Ingenious server." });
+    expect(screen.getByRole("alert")).toHaveTextContent("Cannot reach the Ingenious server.");
   });
 
   it("sends the user to Settings when no provider is configured", () => {

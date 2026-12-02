@@ -19,7 +19,7 @@ import KindBadge from "./KindBadge";
 import RecordInspector, { type Selection } from "./RecordInspector";
 import TrajectoryTimeline from "./TrajectoryTimeline";
 
-const DURATION_KEY = "forge.trajectory.duration";
+const DURATION_KEY = "ingenious.trajectory.duration";
 
 /** Whether the timeline uses recorded durations; a per-browser preference. */
 function storedDuration(): boolean {

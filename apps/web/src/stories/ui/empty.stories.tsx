@@ -29,7 +29,7 @@ export const Default: Story = {
         </EmptyMedia>
         <EmptyTitle>No sessions yet</EmptyTitle>
         <EmptyDescription>
-          Start a session to let Forge Agent work on a branch for you.
+          Start a session to let Agent work on a branch for you.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

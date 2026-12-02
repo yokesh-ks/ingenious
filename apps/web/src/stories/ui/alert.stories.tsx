@@ -18,7 +18,7 @@ export const Default: Story = {
       <Terminal className="h-4 w-4" />
       <AlertTitle>Session started</AlertTitle>
       <AlertDescription>
-        Forge is running on port 3000. Open the web UI to begin your session.
+        Ingenious is running on port 3000. Open the web UI to begin your session.
       </AlertDescription>
     </Alert>
   ),

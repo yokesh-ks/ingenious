@@ -6,7 +6,7 @@ import SandboxBadge from "../../components/SandboxBadge";
 const info = (over: Partial<SandboxInfo> = {}): SandboxInfo => ({
   name: "sandbox-exec",
   active: true,
-  writable: ["/Users/me/code/forge"],
+  writable: ["/Users/me/code/ingenious"],
   network: false,
   problem: null,
   ...over,

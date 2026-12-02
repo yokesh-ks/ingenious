@@ -244,7 +244,7 @@ export default function PdfBody({ data }: { data: Uint8Array }) {
   useEffect(() => {
     let live = true;
     setLoad(undefined);
-    const port = new Worker(workerUrl, { type: "module", name: "forge-pdf" });
+    const port = new Worker(workerUrl, { type: "module", name: "ingenious-pdf" });
     const worker = PDFWorker.create({ port });
     const options = {
       data: data.slice(),

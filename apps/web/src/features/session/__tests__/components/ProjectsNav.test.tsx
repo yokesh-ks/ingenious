@@ -27,10 +27,10 @@ function renderNav() {
 describe("ProjectsNav", () => {
   it("lists recent projects", async () => {
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "forge", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
     });
     renderNav();
-    expect(await screen.findByRole("button", { name: "forge" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "ingenious" })).toBeInTheDocument();
   });
 
   it("says when there are no projects yet", async () => {
@@ -51,12 +51,12 @@ describe("ProjectsNav", () => {
   it("opens the folder chosen in the dialog and navigates to the new project", async () => {
     fakeFetch({
       "GET /api/projects": [],
-      "POST /api/fs/pick-folder": { path: "/home/forge" },
-      "POST /api/projects": { id: "p9", name: "forge", path: "/home/forge", last_opened_at: 2 },
+      "POST /api/fs/pick-folder": { path: "/home/ingenious" },
+      "POST /api/projects": { id: "p9", name: "ingenious", path: "/home/ingenious", last_opened_at: 2 },
     });
     renderNav();
     await userEvent.click(await screen.findByRole("button", { name: "Select Project Directory" }));
-    expect(await screen.findByRole("button", { name: "forge" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "ingenious" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/projects/p9");
   });
 
@@ -90,40 +90,40 @@ describe("ProjectsNav", () => {
   });
 
   describe("project row actions", () => {
-    const forge = { id: "p1", name: "forge", path: "/f", last_opened_at: 1 };
+    const ingenious = { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 };
 
     async function openMenu() {
-      await userEvent.click(await screen.findByRole("button", { name: "Actions for forge" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Actions for ingenious" }));
     }
 
     it("starts a new session from the plus icon", async () => {
       fakeFetch({
-        "GET /api/projects": [forge],
+        "GET /api/projects": [ingenious],
         "GET /api/projects/p1/sessions": [],
         "POST /api/projects/p1/sessions": { id: "s9", project_id: "p1", title: "New session" },
       });
       renderNav();
-      await userEvent.click(await screen.findByRole("button", { name: "New session in forge" }));
+      await userEvent.click(await screen.findByRole("button", { name: "New session in ingenious" }));
       await waitFor(() => expect(window.location.pathname).toBe("/projects/p1/sessions/s9"));
     });
 
     it("shows why a new session could not start", async () => {
       fakeFetch({
-        "GET /api/projects": [forge],
+        "GET /api/projects": [ingenious],
         "POST /api/projects/p1/sessions": () => ({
           status: 400,
           body: { error: "no provider is configured" },
         }),
       });
       renderNav();
-      await userEvent.click(await screen.findByRole("button", { name: "New session in forge" }));
+      await userEvent.click(await screen.findByRole("button", { name: "New session in ingenious" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(/no provider/i);
     });
 
     it("renames a project", async () => {
       const fetch = fakeFetch({
-        "GET /api/projects": [forge],
-        "PATCH /api/projects/p1": { ...forge, name: "My app" },
+        "GET /api/projects": [ingenious],
+        "PATCH /api/projects/p1": { ...ingenious, name: "My app" },
       });
       renderNav();
       await openMenu();
@@ -139,8 +139,8 @@ describe("ProjectsNav", () => {
 
     it("asks the server to show the folder", async () => {
       const fetch = fakeFetch({
-        "GET /api/projects": [forge],
-        "POST /api/projects/p1/open-in": forge,
+        "GET /api/projects": [ingenious],
+        "POST /api/projects/p1/open-in": ingenious,
       });
       renderNav();
       await openMenu();
@@ -153,9 +153,9 @@ describe("ProjectsNav", () => {
     it("deletes only after confirming, and leaves the deleted project's page", async () => {
       window.history.replaceState(null, "", "/projects/p1");
       const fetch = fakeFetch({
-        "GET /api/projects": [forge],
+        "GET /api/projects": [ingenious],
         "GET /api/projects/p1/sessions": [],
-        "DELETE /api/projects/p1": forge,
+        "DELETE /api/projects/p1": ingenious,
       });
       renderNav();
       await openMenu();
@@ -168,12 +168,12 @@ describe("ProjectsNav", () => {
 
       await waitFor(() => expect(window.location.pathname).toBe("/"));
       expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true);
-      expect(screen.queryByRole("button", { name: "forge" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "ingenious" })).not.toBeInTheDocument();
     });
 
     it("keeps the project and shows the refusal when deleting fails", async () => {
       fakeFetch({
-        "GET /api/projects": [forge],
+        "GET /api/projects": [ingenious],
         "DELETE /api/projects/p1": () => ({
           status: 409,
           body: { error: "a session in this workspace is still running; stop it first" },
@@ -190,7 +190,7 @@ describe("ProjectsNav", () => {
   });
 
   describe("session row actions", () => {
-    const forge = { id: "p1", name: "forge", path: "/f", last_opened_at: 1 };
+    const ingenious = { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 };
     const session = (over = {}) => ({
       id: "s1",
       project_id: "p1",
@@ -206,7 +206,7 @@ describe("ProjectsNav", () => {
     function routes(sessions: unknown[], more = {}) {
       window.history.replaceState(null, "", "/projects/p1/sessions/s1");
       return fakeFetch({
-        "GET /api/projects": [forge],
+        "GET /api/projects": [ingenious],
         "GET /api/projects/p1/sessions": sessions,
         ...more,
       });
@@ -269,7 +269,7 @@ describe("ProjectsNav", () => {
     });
 
     it("opens the project folder from the Open in menu", async () => {
-      const fetch = routes([session()], { "POST /api/projects/p1/open-in": forge });
+      const fetch = routes([session()], { "POST /api/projects/p1/open-in": ingenious });
       renderNav();
       await openMenu();
       await userEvent.click(await screen.findByRole("menuitem", { name: /open in/i }));
@@ -315,7 +315,7 @@ describe("ProjectsNav", () => {
 
   it("expanding a project navigates to it and lists its sessions", async () => {
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "forge", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",
@@ -328,7 +328,7 @@ describe("ProjectsNav", () => {
       ],
     });
     renderNav();
-    await userEvent.click(await screen.findByRole("button", { name: "forge" }));
+    await userEvent.click(await screen.findByRole("button", { name: "ingenious" }));
     expect(window.location.pathname).toBe("/projects/p1");
     expect(await screen.findByRole("link", { name: /fix it/i })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: /running/i })).toBeInTheDocument();
@@ -338,7 +338,7 @@ describe("ProjectsNav", () => {
   it("highlights the active session and auto-expands its project", async () => {
     window.history.replaceState(null, "", "/projects/p1/sessions/s1");
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "forge", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",
@@ -360,7 +360,7 @@ describe("ProjectsNav", () => {
   it("clicking a session connects its socket", async () => {
     window.history.replaceState(null, "", "/projects/p1");
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "forge", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",

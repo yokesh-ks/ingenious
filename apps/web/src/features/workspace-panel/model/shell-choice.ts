@@ -1,6 +1,6 @@
 import type { TerminalShell } from "@/api/types";
 
-const KEY = "forge.terminal.shell";
+const KEY = "ingenious.terminal.shell";
 
 export function rememberedShell(): string | null {
   try {

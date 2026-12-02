@@ -208,7 +208,7 @@ describe("ledgerRows", () => {
   it("searches full text, not only the preview", () => {
     const { records } = buildTrajectory(session());
     const system = records.find((r) => r.kind === "system");
-    expect(system && matchesSearch(system, "you are forge")).toBe(true);
+    expect(system && matchesSearch(system, "you are ingenious")).toBe(true);
   });
 });
 

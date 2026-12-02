@@ -44,7 +44,7 @@ describe("useTheme", () => {
   it("does not save a choice the user never made", () => {
     fakeSystem(true);
     renderHook(() => useTheme());
-    expect(localStorage.getItem("forge-theme")).toBeNull();
+    expect(localStorage.getItem("ingenious-theme")).toBeNull();
   });
 
   it("follows a system change while on System", () => {
@@ -69,7 +69,7 @@ describe("useTheme", () => {
     fakeSystem(false);
     const { result, unmount } = renderHook(() => useTheme());
     act(() => result.current.setPreference("dark"));
-    expect(localStorage.getItem("forge-theme")).toBe("dark");
+    expect(localStorage.getItem("ingenious-theme")).toBe("dark");
     unmount();
     expect(renderHook(() => useTheme()).result.current.preference).toBe("dark");
   });

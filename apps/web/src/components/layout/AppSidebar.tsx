@@ -1,7 +1,7 @@
 import { Sidebar, SidebarContent, SidebarHeader, SidebarTrigger } from "@/components/ui/sidebar";
 import ProjectsNav from "@/features/session/components/ProjectsNav";
 
-/** The Work section's sidebar: the Forge mark, its title, its collapse toggle and the project tree. */
+/** The Work section's sidebar: the Ingenious mark, its title, its collapse toggle and the project tree. */
 export default function AppSidebar() {
   return (
     <Sidebar side="left" collapsible="offcanvas" className="h-full">

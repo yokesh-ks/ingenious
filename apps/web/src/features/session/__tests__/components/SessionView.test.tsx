@@ -59,7 +59,7 @@ describe("SessionView", () => {
             name: "read_file",
             args: { path: "README.md" },
             status: "done",
-            output: "# Forge",
+            output: "# Ingenious",
             lines: [],
             hiddenLines: 0,
             exitCode: null,
@@ -76,7 +76,7 @@ describe("SessionView", () => {
     // The call sits in a closed group, as a row under its title.
     await userEvent.click(screen.getByRole("button", { name: "Read files" }));
     await userEvent.click(screen.getByRole("button", { name: "Read · README.md" }));
-    expect(screen.getByRole("figure", { name: "README.md" })).toHaveTextContent("# Forge");
+    expect(screen.getByRole("figure", { name: "README.md" })).toHaveTextContent("# Ingenious");
   });
 
   it("shows the thinking indicator after a tool finishes mid-turn", () => {

@@ -18,7 +18,7 @@ export function parseExcel(
   return new Promise((resolve, reject) => {
     let worker: Worker
     try {
-      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'forge-sheet' })
+      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'ingenious-sheet' })
     } catch (error) {
       reject(new Error('invalid', { cause: error }))
       return
