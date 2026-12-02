@@ -1,5 +1,7 @@
 # 0004. Call model providers over HTTP with reqwest and generate the typed API with ts-rs
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-02
 - **PRD:** §6.1 Agent loop, §6.1 Models and reasoning effort, §6.2 Typed

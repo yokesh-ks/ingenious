@@ -1,5 +1,7 @@
 # 0011. Use the radix-vega Shadcn preset and its dependencies
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-07
 - **Supersedes:** the `cn()` helper detail in [0002](0002-shadcn-tailwind-web-ui.md) and the `react-resizable-panels` pin in [0010](0010-full-shadcn-component-catalog.md)
