@@ -248,6 +248,12 @@ working.
     every publish, dist-tag change or release creation needs explicit
     maintainer approval, adapted from
     https://github.com/addyosmani/agent-skills (MIT, see its `LICENSE`).
+  - `auto-ship/`: picks the next claimable, unblocked story from a
+    given Epic, runs the full build pipeline (`workspace-setup` →
+    `agent-sop` → `verify-before-done` → `change-review` →
+    `branch-finishing`), enables GitHub auto-merge on the PR (merges
+    automatically once CI is green and a human approves), then invokes
+    `steward` to watch CI and review comments until the branch lands.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
@@ -258,6 +264,11 @@ working.
 
 For any meaningful engineering request, start with front-door triage:
 
+- **Epic automation**: Use `auto-ship` to pick up and implement the
+  next story from an Epic end-to-end without manual hand-offs. It runs
+  the full pipeline and enables GitHub auto-merge; a human's approval
+  plus CI green triggers the merge. For scheduled pickup, pair it with
+  the `schedule` skill.
 - **Change work**: Use `workspace-setup` first to get a branch or worktree
   and a baseline (worktree creation needs maintainer consent). Then use
   `agent-sop` (`codebase-summary`, `pdd`, `code-task-generator`, or
