@@ -5,7 +5,12 @@ mod settings;
 mod state;
 mod terminal;
 
-use std::{net::SocketAddr, path::PathBuf, sync::Arc};
+use std::{
+    fs,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use agent::{anthropic::AnthropicProvider, providers::Providers, Agent};
 use clap::Parser;
@@ -39,6 +44,10 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
     let args = Args::parse();
+
+    // Migrate an existing forge.db to ingenious.db on first run after the
+    // rename, so projects, sessions and saved keys survive.
+    migrate_legacy_db(&args.db_path).ok();
 
     let index_html = args.static_dir.join("index.html");
     if !index_html.is_file() {
@@ -159,4 +168,107 @@ async fn main() -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+/// Migrate an existing forge.db (and its -wal/-shm sidecars) to db_path on
+/// first run after the rename, so projects, sessions and saved keys survive.
+/// Does nothing if db_path already exists or no forge.db is present.
+fn migrate_legacy_db(path: &str) -> Result<(), std::io::Error> {
+    let db_path = Path::new(path);
+    let db_parent = db_path.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(db_parent)?;
+
+    if db_path.exists() {
+        return Ok(());
+    }
+
+    let legacy_files = [
+        ("forge.db", "db"),
+        ("forge.db-wal", "db-wal"),
+        ("forge.db-shm", "db-shm"),
+    ];
+    let migrated = legacy_files
+        .iter()
+        .any(|(name, _)| db_parent.join(name).exists());
+    for (name, ext) in legacy_files {
+        let from = db_parent.join(name);
+        let to = db_path.with_extension(ext);
+        if from.exists() {
+            fs::rename(&from, &to)?;
+        }
+    }
+    if migrated {
+        info!("migrated forge.db to {}", path);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_dir(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "forge-migrate-test-{}-{}",
+            std::process::id(),
+            name
+        ))
+    }
+
+    #[test]
+    fn migrate_creates_nothing_when_no_forge_db() {
+        let dir = test_dir("no-forge-db");
+        let _ = std::fs::remove_dir_all(&dir);
+        let db_path = dir.join("ingenious.db");
+        assert!(!db_path.exists());
+        migrate_legacy_db(db_path.to_str().unwrap()).unwrap();
+        assert!(!db_path.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migrate_renames_forge_db_to_ingenious_db() {
+        let dir = test_dir("forge-to-ingenious");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::File::create(dir.join("forge.db")).unwrap();
+        let db_path = dir.join("ingenious.db");
+        migrate_legacy_db(db_path.to_str().unwrap()).unwrap();
+        assert!(db_path.exists());
+        assert!(!dir.join("forge.db").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn migrate_renames_wal_and_shm_sidecars() {
+        let dir = test_dir("wal-shm");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["forge.db", "forge.db-wal", "forge.db-shm"] {
+            std::fs::File::create(dir.join(name)).unwrap();
+        }
+        let db_path = dir.join("ingenious.db");
+        migrate_legacy_db(db_path.to_str().unwrap()).unwrap();
+        assert!(db_path.exists());
+        assert!(db_path.with_extension("db-wal").exists());
+        assert!(db_path.with_extension("db-shm").exists());
+        assert!(!dir.join("forge.db").exists());
+        assert!(!dir.join("forge.db-wal").exists());
+        assert!(!dir.join("forge.db-shm").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn migrate_leaves_ingenious_db_untouched_when_both_exist() {
+        let dir = test_dir("both-exist");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::File::create(dir.join("forge.db")).unwrap();
+        let db_path = dir.join("ingenious.db");
+        std::fs::File::create(&db_path).unwrap();
+        migrate_legacy_db(db_path.to_str().unwrap()).unwrap();
+        assert!(db_path.exists());
+        assert!(dir.join("forge.db").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
