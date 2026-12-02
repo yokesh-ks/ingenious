@@ -50,7 +50,7 @@ for issue in issues:
     if pattern.search(body) and 'blocked' not in labels:
         print(issue['number'], issue['title'])
         break
-" 2>/dev/null)
+)
 
 if [ -z "$MATCH" ]; then
     echo "No claimable stories found for Epic #${EPIC}." >&2

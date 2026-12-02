@@ -3,7 +3,7 @@ name: auto-ship
 description: Use when you want to automatically pick up the next story from an Epic and drive it end-to-end: claim the issue, build it, open a PR with auto-merge enabled, then watch CI and review comments until the branch lands or is closed.
 ---
 
-# Epic steward
+# auto-ship
 
 Pick the next claimable story from a given Epic, build it using the
 standard skill pipeline, open a pull request with GitHub auto-merge
@@ -25,14 +25,14 @@ never merges directly (Principle IV).
 ## Invoking
 
 ```
-/epic-steward <epic-issue-number>
+/auto-ship <epic-issue-number>
 ```
 
 For fully automated pickup on a schedule, combine with the `schedule`
 skill:
 
 ```
-/schedule every 1h /epic-steward <epic-issue-number>
+/schedule every 1h /auto-ship <epic-issue-number>
 ```
 
 ## Workflow
@@ -42,7 +42,7 @@ skill:
 Run the picker script:
 
 ```bash
-bash .agents/skills/epic-steward/scripts/pick-issue.sh <epic-issue-number>
+bash .agents/skills/auto-ship/scripts/pick-issue.sh <epic-issue-number>
 ```
 
 The script prints `<number> <title>` for the first unassigned, unblocked
