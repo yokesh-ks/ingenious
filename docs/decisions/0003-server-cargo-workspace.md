@@ -1,5 +1,7 @@
 # 0003. Split the Rust server into a Cargo workspace by PRD module
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-02
 - **PRD:** §8 Architecture (Backend: Rust, with modules `server`, `agent`,

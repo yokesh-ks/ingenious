@@ -1,5 +1,7 @@
 # 0007. Run the workspace terminal on a server PTY and render it with xterm.js
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-04
 - **PRD:** §6.2 Workspace panel, §8 Architecture

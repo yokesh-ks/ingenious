@@ -6,6 +6,8 @@ verdict: "rejected"
 
 # Retrospective: Agent skills for planning and feature delivery
 
+Forge is now Ingenious; see ADR 0016.
+
 **Epic:** #3
 **Date:** 2026-10-31
 **Verdict:** **rejected**

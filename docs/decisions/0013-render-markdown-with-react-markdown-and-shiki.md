@@ -1,5 +1,7 @@
 # 0013. Render Markdown with react-markdown, remark-gfm and Shiki
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-07
 - **PRD:** §6.2 Live session view, §6.2 Workspace panel, §8 Architecture

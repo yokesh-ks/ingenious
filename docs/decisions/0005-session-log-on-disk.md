@@ -1,5 +1,7 @@
 # 0005. Persist each session as an append-only JSON Lines log
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Proposed
 - **Date:** 2026-11-03
 - **PRD:** §6.1 Sessions and resume, §6.2 Host server, §6.2 Live session

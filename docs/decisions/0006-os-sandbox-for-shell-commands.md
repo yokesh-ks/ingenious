@@ -1,5 +1,7 @@
 # 0006. Confine shell commands with sandbox-exec on macOS and bubblewrap on Linux
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Accepted
 - **Date:** 2026-11-04
 - **PRD:** §6.1 Sandbox, §6.2 Live session view (session header), §6.2
