@@ -1,5 +1,7 @@
 # 0012. Record timing, model steps and token usage in the session log
 
+Forge is now Ingenious; see ADR 0016.
+
 - **Status:** Accepted
 - **Date:** 2026-11-07
 - **PRD:** §6.1 Sessions and resume, §6.2 Trajectory view, §6.2 Session
