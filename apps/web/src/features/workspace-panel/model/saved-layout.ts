@@ -67,7 +67,7 @@ const number = (id: string) => Number(id.replace(/^\D+/, "")) || 0;
 
 /** A file reopens at its top: the line was a one-time request. */
 function restored(value: SavedPanel): SavedPanel {
-  const drop = <T extends { line?: number }>({ line: _line, ...tab }: T) => tab;
+  const forget = <T extends { line?: number }>({ line: _line, ...tab }: T) => tab;
   const { layout } = value;
   const ids = [
     ...layout.panes.flatMap((p) => [p.id, ...p.tabs.tabs.map((t) => t.id)]),
@@ -80,9 +80,9 @@ function restored(value: SavedPanel): SavedPanel {
       next: Math.max(layout.next, ...ids.map((id) => number(id) + 1)),
       panes: layout.panes.map((p) => ({
         ...p,
-        tabs: { ...p.tabs, tabs: p.tabs.tabs.map(drop) },
+        tabs: { ...p.tabs, tabs: p.tabs.tabs.map(forget) },
       })),
-      floats: layout.floats.map((f) => ({ ...f, tab: drop(f.tab) })),
+      floats: layout.floats.map((f) => ({ ...f, tab: forget(f.tab) })),
     },
   };
 }

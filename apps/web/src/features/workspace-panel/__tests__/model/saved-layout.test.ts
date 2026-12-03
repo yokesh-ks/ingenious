@@ -20,7 +20,7 @@ describe("the saved panel", () => {
     expect(back?.layout.panes).toHaveLength(2);
   });
 
-  it("drops the one-time line and never reuses an id", () => {
+  it("forgets the one-time line and never reuses an id", () => {
     const layout = openFileTab(initialLayout(), "a.ts", { line: 9 });
     writePanel("s1", { open: true, fullscreen: false, layout: { ...layout, next: 1 } });
     const back = readPanel("s1");
