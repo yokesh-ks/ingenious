@@ -17,11 +17,12 @@ if ! gh auth status --active >/dev/null 2>&1; then
     exit 1
 fi
 
-# Fetch open issues that are not blocked.
+# Fetch open, unassigned issues that are not blocked.
 # A story belongs to an epic when its body contains "Refs #<epic>" or
 # "Closes #<epic>" (case-insensitive, as the CI pr-body check expects).
 ISSUES=$(gh issue list \
     --state open \
+    --assignee "" \
     --json number,title,body,labels \
     --limit 200)
 
@@ -38,7 +39,7 @@ import sys, json, re
 epic = '$EPIC'
 issues = json.load(sys.stdin)
 pattern = re.compile(
-    r'(?:refs|closes|fixes|resolves)?\s*#' + re.escape(epic) + r'\b',
+    r'(refs|closes|fixes|resolves)\s+#' + re.escape(epic) + r'\b',
     re.IGNORECASE
 )
 
