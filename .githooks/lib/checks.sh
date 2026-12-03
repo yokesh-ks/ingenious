@@ -15,12 +15,12 @@ INGENIOUS_MAX_SUBJECT=72
 INGENIOUS_MAX_FILE_BYTES=5242880 # 5 MB
 
 ig_err() {
-	printf 'forge-hooks: %s\n' "$*" >&2
+	printf 'ingenious-hooks: %s\n' "$*" >&2
 }
 
 # Print the commit message in file $1 without comment lines or the
 # verbose diff that git appends below the scissors line.
-forge_message_body() {
+ig_message_body() {
 	sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1"
 }
 
@@ -89,7 +89,7 @@ ig_attribution_hits() {
 # Check the commit message in file $1 for AI attribution, using the
 # patterns in ai-attribution-patterns.txt.
 ig_check_attribution() {
-	_hits=$(ig_attribution_hits "$(forge_message_body "$1")") || return 1
+	_hits=$(ig_attribution_hits "$(ig_message_body "$1")") || return 1
 	[ -z "$_hits" ] && return 0
 	ig_err "AI attribution is not allowed in commit messages:"
 	printf '%s\n' "$_hits" | while IFS= read -r _line; do
@@ -103,7 +103,7 @@ ig_check_attribution() {
 # Check a whole commit message in file $1: title format and attribution.
 ig_check_message() {
 	_rc=0
-	_first=$(forge_message_body "$1" | grep -v '^[[:space:]]*$' | head -n 1)
+	_first=$(ig_message_body "$1" | grep -v '^[[:space:]]*$' | head -n 1)
 	if [ -n "$_first" ]; then
 		ig_check_title "$_first" || _rc=1
 	fi
