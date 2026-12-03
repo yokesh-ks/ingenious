@@ -318,7 +318,7 @@ graph TB
 | R1 | Sandboxing on Windows | WSL for MVP |
 | R2 | Agent changes that look right but don't work | The terminal in every session makes it quick to run tests before committing |
 | R3 | Exposing the server beyond `localhost` by mistake | Off by default; explicit flag plus an access token when enabled |
-| Q1 | Final name for the headless command (`ingenious exec`) | Settled: `ingenious exec`. See [ADR 0016](docs/decisions/0016-rename-the-product-to-ingenious.md). |
+| Q1 | Final name for the headless command (`ingenious exec`) | Settled: `ingenious exec`. |
 | Q3 | Hosted offering: Ingenious Clan-hosted, self-host only, or both | |
 
 ## 12. Glossary
