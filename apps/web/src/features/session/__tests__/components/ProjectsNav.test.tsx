@@ -52,7 +52,12 @@ describe("ProjectsNav", () => {
     fakeFetch({
       "GET /api/projects": [],
       "POST /api/fs/pick-folder": { path: "/home/ingenious" },
-      "POST /api/projects": { id: "p9", name: "ingenious", path: "/home/ingenious", last_opened_at: 2 },
+      "POST /api/projects": {
+        id: "p9",
+        name: "ingenious",
+        path: "/home/ingenious",
+        last_opened_at: 2,
+      },
     });
     renderNav();
     await userEvent.click(await screen.findByRole("button", { name: "Select Project Directory" }));
@@ -103,7 +108,9 @@ describe("ProjectsNav", () => {
         "POST /api/projects/p1/sessions": { id: "s9", project_id: "p1", title: "New session" },
       });
       renderNav();
-      await userEvent.click(await screen.findByRole("button", { name: "New session in ingenious" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "New session in ingenious" }),
+      );
       await waitFor(() => expect(window.location.pathname).toBe("/projects/p1/sessions/s9"));
     });
 
@@ -116,7 +123,9 @@ describe("ProjectsNav", () => {
         }),
       });
       renderNav();
-      await userEvent.click(await screen.findByRole("button", { name: "New session in ingenious" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "New session in ingenious" }),
+      );
       expect(await screen.findByRole("alert")).toHaveTextContent(/no provider/i);
     });
 

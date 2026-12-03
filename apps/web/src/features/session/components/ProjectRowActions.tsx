@@ -161,8 +161,8 @@ export default function ProjectRowActions({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete workspace "{project.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the project and its session history from Ingenious and can't be undone. The
-              folder and its files at {project.path} stay on disk.
+              This removes the project and its session history from Ingenious and can't be undone.
+              The folder and its files at {project.path} stay on disk.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {dialogError && (
