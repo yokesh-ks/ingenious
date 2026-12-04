@@ -713,30 +713,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
-name = "forge-server"
-version = "0.1.0"
-dependencies = [
- "agent",
- "anyhow",
- "api-types",
- "axum",
- "clap",
- "db",
- "futures-util",
- "git",
- "reqwest",
- "serde",
- "serde_json",
- "services",
- "sqlx",
- "tokio",
- "tokio-tungstenite 0.30.0",
- "tower-http",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "form_urlencoded"
 version = "1.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1225,6 +1201,30 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+]
+
+[[package]]
+name = "ingenious-server"
+version = "0.1.0"
+dependencies = [
+ "agent",
+ "anyhow",
+ "api-types",
+ "axum",
+ "clap",
+ "db",
+ "futures-util",
+ "git",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "services",
+ "sqlx",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

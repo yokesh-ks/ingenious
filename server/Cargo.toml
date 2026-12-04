@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["forge-server", "crates/*"]
+members = ["ingenious-server", "crates/*"]
 
 [workspace.package]
 version = "0.1.0"
