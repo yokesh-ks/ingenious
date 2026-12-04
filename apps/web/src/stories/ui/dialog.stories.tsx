@@ -32,7 +32,7 @@ export const Default: Story = {
         <DialogHeader>
           <DialogTitle>Create session</DialogTitle>
           <DialogDescription>
-            Configure the new Agent session before starting.
+            Configure the new Ingenious session before starting.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
