@@ -62,7 +62,7 @@ paginate() {
 gh auth status > /dev/null 2>&1 \
   || die "gh is not authenticated.  Run: gh auth login"
 
-pr_json="$(gh pr view --json number,url,id,headRefName,baseRefName 2>&1)" \
+pr_json="$(gh pr view --json number,url,id,headRefName,baseRefName 2>&1 | grep -v '^hint:' | tail -1)" \
   || die "no open PR for this branch.  Push and open one first."
 
 pr_number="$(echo "$pr_json" | jq -r '.number')"
