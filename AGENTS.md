@@ -103,7 +103,7 @@ working.
   redefined, MINOR when one is added or materially expanded, PATCH for
   wording. Dates are ISO 8601.
 
-**Version** 1.1.0 · **Ratified** 2026-10-30 · **Last amended** 2026-10-31
+**Version** 1.2.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-04
 
 ## Repository layout
 
@@ -427,7 +427,7 @@ status check with a stable name, and each runs one script, so
 | Check | Script | Fails when |
 | --- | --- | --- |
 | `commits` | `scripts/check-commits.sh [<range>]` | a commit in the PR (or push) has a title that is neither `[#N]: subject` nor a conventional commit, or has AI attribution; names each SHA |
-| `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not `[#N]: subject` or a conventional commit, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label needs none), a skills PR (title `feat(skills):` or label `area:skills`) has no `Scenarios` heading, or the head branch breaks the branch convention |
+| `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not `[#N]: subject` or a conventional commit, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label needs none), a skills PR (title `feat(skills):`, `[#N]:`, or label `area:skills`) has no `Scenarios` heading, or the head branch breaks the branch convention |
 | `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-intake`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
 | `sop` | `scripts/check-sop.sh` | a tracked `*.sop.md` or an `agent-sop/references/*.md` SOP fails `validate-sop.sh` |
 | `notice` | `scripts/check-notice.sh` | a `docs/reference/<project>/` has no `LICENSE` or is not listed in `docs/reference/README.md` |
