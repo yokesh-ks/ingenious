@@ -24,8 +24,8 @@ describe("sessionSocketUrl", () => {
     expect(sessionSocketUrl({ protocol: "http:", host: "localhost:3000" })).toBe(
       "ws://localhost:3000/ws",
     );
-    expect(sessionSocketUrl({ protocol: "https:", host: "forge.test" })).toBe(
-      "wss://forge.test/ws",
+    expect(sessionSocketUrl({ protocol: "https:", host: "ingenious.test" })).toBe(
+      "wss://ingenious.test/ws",
     );
   });
 });

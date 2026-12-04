@@ -53,7 +53,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(path, init);
   } catch {
-    throw new ApiRequestError("Cannot reach the Forge server.", 0);
+    throw new ApiRequestError("Cannot reach the Ingenious server.", 0);
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ApiError | null;
@@ -85,7 +85,7 @@ export const api = {
       { name } satisfies RenameProjectRequest,
       "PATCH",
     ),
-  /** Removes the project from Forge; its folder on disk stays. */
+  /** Removes the project from Ingenious; its folder on disk stays. */
   deleteProject: (id: string) =>
     request<Project>(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
   /** Opens the project's folder, or one of its files, in a program on the

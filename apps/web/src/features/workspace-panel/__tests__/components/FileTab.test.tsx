@@ -231,11 +231,11 @@ describe("a file that cannot be shown", () => {
 
   it("does not try to read a binary file", async () => {
     const { control, fetch } = setup();
-    await open(control, "forge.db");
+    await open(control, "ingenious.db");
     expect(
       await within(panel()).findByText(/not available for this file type/),
     ).toBeInTheDocument();
-    expect(reads(fetch, "forge.db")).toBe(0);
+    expect(reads(fetch, "ingenious.db")).toBe(0);
   });
 
   it("keeps the text on screen when a later read fails", async () => {
@@ -489,7 +489,7 @@ describe("viewers for other kinds of file", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
-  it("runs HTML in a sandbox, with no access to Forge", async () => {
+  it("runs HTML in a sandbox, with no access to Ingenious", async () => {
     URL.createObjectURL = vi.fn(() => "blob:page");
     URL.revokeObjectURL = vi.fn();
     await open("a.html", "<!doctype html><p>hi</p>");

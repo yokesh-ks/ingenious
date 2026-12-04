@@ -186,7 +186,7 @@ export function useSession(
       if (!trimmed) return false;
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
-        dispatch({ kind: "local_error", message: "Not connected to the Forge server." });
+        dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
         return false;
       }
       const message: ClientMessage = { type: "send_message", session_id: sessionId, text: trimmed };
@@ -211,14 +211,14 @@ export function useSession(
 
   const revertAll = useCallback(() => {
     if (!post({ type: "revert_all", session_id: sessionId })) {
-      dispatch({ kind: "local_error", message: "Not connected to the Forge server." });
+      dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
     }
   }, [post, sessionId]);
 
   const answerApproval = useCallback(
     (callId: string, decision: ApprovalDecision) => {
       if (!post({ type: "answer_approval", session_id: sessionId, call_id: callId, decision })) {
-        dispatch({ kind: "local_error", message: "Not connected to the Forge server." });
+        dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
       }
     },
     [post, sessionId],
@@ -227,7 +227,7 @@ export function useSession(
   const answerQuestion = useCallback(
     (callId: string, answers: QuestionAnswer[]) => {
       if (!post({ type: "answer_question", session_id: sessionId, call_id: callId, answers })) {
-        dispatch({ kind: "local_error", message: "Not connected to the Forge server." });
+        dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
       }
     },
     [post, sessionId],

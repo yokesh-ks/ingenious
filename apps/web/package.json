@@ -1,8 +1,8 @@
 {
-  "name": "@ingenious-forge/web",
+  "name": "@ingenious/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Forge web UI — React SPA served by the local server",
+  "description": "Ingenious web UI — React SPA served by the local server",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

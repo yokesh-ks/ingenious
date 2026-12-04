@@ -278,7 +278,7 @@ describe("SettingsPage — how providers appear", () => {
     expect(logo("Custom provider")).toBeNull();
   });
 
-  it("has a logo for every provider Forge ships", () => {
+  it("has a logo for every provider Ingenious ships", () => {
     expect(Object.keys(PROVIDER_LOGOS).sort()).toEqual([
       "anthropic",
       "deepseek",
@@ -407,7 +407,7 @@ describe("SettingsPage — customized settings", () => {
   it("says how the key is kept and where to get one", async () => {
     const { panel } = await openPanel({});
     expect(within(panel).getByRole("banner")).toHaveTextContent(
-      "This key is encrypted, stored locally and only used to make API requests from Forge.",
+      "This key is encrypted, stored locally and only used to make API requests from Ingenious.",
     );
     expect(panel).toHaveTextContent("You can get your Anthropic API key by signing up here.");
     const link = within(panel).getByRole("link", { name: "signing up here" });
@@ -878,7 +878,7 @@ describe("SettingsPage — custom providers", () => {
     fakeFetch({ "GET /api/settings/providers": [added] });
     render(<SettingsPage section="providers" />);
     await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    expect(screen.getByRole("form")).not.toHaveTextContent("before starting Forge");
+    expect(screen.getByRole("form")).not.toHaveTextContent("before starting Ingenious");
   });
 });
 

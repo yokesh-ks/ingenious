@@ -16,17 +16,17 @@ afterEach(() => {
 
 describe("App", () => {
   it("shows the empty placeholder at / with the sidebar's project list", async () => {
-    fakeFetch({ "GET /api/projects": [{ id: "p1", name: "forge", path: "/f" }] });
+    fakeFetch({ "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f" }] });
     render(<App />);
     expect(await screen.findByText(/select a project or open a folder/i)).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "forge" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "ingenious" })).toBeInTheDocument();
   });
 
   it("shows a project's session breadcrumb at /projects/:id/sessions/:sid", async () => {
     window.history.replaceState(null, "", "/projects/p1/sessions/s1");
     fakeFetch({
       "GET /api/projects": [],
-      "GET /api/projects/p1": { id: "p1", name: "forge", path: "/f", last_opened_at: 1 },
+      "GET /api/projects/p1": { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 },
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",
@@ -41,7 +41,7 @@ describe("App", () => {
     render(<App />);
     const breadcrumb = await screen.findByRole("navigation", { name: /breadcrumb/i });
     expect(await within(breadcrumb).findByText("Fix it")).toBeInTheDocument();
-    expect(within(breadcrumb).queryByText("forge")).not.toBeInTheDocument();
+    expect(within(breadcrumb).queryByText("ingenious")).not.toBeInTheDocument();
   });
 
   it("shows not found for other paths", async () => {

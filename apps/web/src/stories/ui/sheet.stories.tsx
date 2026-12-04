@@ -32,7 +32,7 @@ export const Right: Story = {
         <SheetHeader>
           <SheetTitle>Session settings</SheetTitle>
           <SheetDescription>
-            Configure the current Forge Agent session.
+            Configure the current Ingenious session.
           </SheetDescription>
         </SheetHeader>
         <div className="grid gap-4 py-6">
