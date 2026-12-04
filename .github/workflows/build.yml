@@ -2,6 +2,9 @@
 # All logic lives in scripts/check-server.sh and scripts/check-web.sh.
 # Uses the Rust and Node toolchains preinstalled on the runner.
 #
+# A paths-filter job detects which areas changed so the server and web
+# jobs run only when their own files are touched.
+#
 # Third-party actions are pinned to a full commit SHA.
 
 name: build
@@ -15,8 +18,31 @@ permissions:
   contents: read
 
 jobs:
+  paths-filter:
+    name: paths-filter
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        id: filter
+        with:
+          filters: |
+            server:
+              - "server/**"
+              - "scripts/check-server.sh"
+              - "Cargo.toml"
+              - "Cargo.lock"
+            web:
+              - "apps/web/**"
+              - "scripts/check-web.sh"
+
   server:
     name: server
+    needs: paths-filter
+    if: needs.paths-filter.outputs.server == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -24,6 +50,8 @@ jobs:
 
   web:
     name: web
+    needs: paths-filter
+    if: needs.paths-filter.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
