@@ -59,6 +59,7 @@ jobs:
               - "AGENTS.md"
               - "README.md"
               - "docs/**"
+              - "!docs/reference/**"
               - ".agents/skills/**"
               - "scripts/check-links.mjs"
             prd-names:

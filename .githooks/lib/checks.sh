@@ -33,7 +33,7 @@ ig_check_title() {
 	esac
 
 	_types=$(printf '%s' "$INGENIOUS_TYPES" | tr ' ' '|')
-	if ! printf '%s\n' "$_title" | grep -Eq "^\[#[0-9]+\]: [^ ]|^($_types)(\([^()]+\))?!?: [^ ]"; then
+	if ! printf '%s\n' "$_title" | grep -Eq "^\[#[0-9]+\]: .+|^($_types)(\([^()]+\))?!?: .+"; then
 		ig_err "title does not match expected format: $_title"
 		ig_err "  expected \"[#N]: subject\" or \"type(scope)?: subject\""
 		ig_err "  type is one of: $INGENIOUS_TYPES"
