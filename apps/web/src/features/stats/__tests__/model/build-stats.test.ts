@@ -306,8 +306,8 @@ describe("execution cell parts", () => {
       "List project files excluding …",
     );
     expect(toolHint("bash", { command: "ls -la\npwd" })).toBe("ls -la");
-    expect(toolHint("read", { file_path: "/Users/me/ingenious-forge/README.md" })).toBe(
-      "ingenious-forge/README.md",
+    expect(toolHint("read", { file_path: "/Users/me/ingenious/README.md" })).toBe(
+      "ingenious/README.md",
     );
     expect(toolHint("glob", { pattern: "**/*.md", include: "docs" })).toBe("**/*.md (docs)");
     expect(toolHint("web_fetch", { url: "https://example.com/a" })).toBe("example.com/a");

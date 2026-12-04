@@ -29,7 +29,7 @@ const sessions = [
 export const Default: Story = {
   render: () => (
     <Table className="w-[640px]">
-      <TableCaption>Recent Forge sessions</TableCaption>
+      <TableCaption>Recent Ingenious sessions</TableCaption>
       <TableHeader>
         <TableRow>
           <TableHead>ID</TableHead>

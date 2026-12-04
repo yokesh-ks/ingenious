@@ -32,7 +32,7 @@ export function session(): SessionEnvelope[] {
     at(1_030, {
       type: "system_prompt",
       session_id: S,
-      text: 'You are Forge.\n<project_instructions path="AGENTS.md">\nBe brief.\n</project_instructions>',
+      text: 'You are Ingenious.\n<project_instructions path="AGENTS.md">\nBe brief.\n</project_instructions>',
     }),
     at(1_040, {
       type: "request_header",

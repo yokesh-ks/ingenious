@@ -4,7 +4,7 @@ export type Theme = "light" | "dark";
 /** What the user chose: a fixed theme, or whatever the system uses. */
 export type ThemePreference = Theme | "system";
 
-const STORAGE_KEY = "forge-theme";
+const STORAGE_KEY = "ingenious-theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 // Keeps the choice for this page load when storage is disabled.

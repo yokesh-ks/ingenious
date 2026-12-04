@@ -82,7 +82,7 @@ export default function ProviderKeyPanel({
       <PanelHeader
         id="provider-panel-title"
         title={provider.source ? `Edit ${provider.name}` : `Connect ${provider.name}`}
-        description="This key is encrypted, stored locally and only used to make API requests from Forge."
+        description="This key is encrypted, stored locally and only used to make API requests from Ingenious."
         onBack={onClose}
       />
       <div className={PANEL_BODY}>
@@ -188,7 +188,7 @@ function KeyField({
       {fromEnv && <p className="text-sm text-muted-foreground">Detected {env}.</p>}
       {!provider.source && env && (
         <p className="text-sm text-amber-700 dark:text-amber-500">
-          Env var not detected. Enter an API key, or set {env} before starting Forge.
+          Env var not detected. Enter an API key, or set {env} before starting Ingenious.
         </p>
       )}
     </div>

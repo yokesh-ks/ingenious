@@ -34,7 +34,7 @@ export const WithText: Story = {
   render: () => (
     <ButtonGroup>
       <ButtonGroupText>https://</ButtonGroupText>
-      <Input placeholder="github.com/ingenious-forge" className="rounded-l-none border-l-0" />
+      <Input placeholder="github.com/ingenious" className="rounded-l-none border-l-0" />
     </ButtonGroup>
   ),
 };

@@ -3,8 +3,8 @@
 import { z } from "zod";
 import type { PanelLayout } from "./panes";
 
-const PREFIX = "forge.workspace-panel.v1.";
-const WIDTH_KEY = "forge.workspace-panel.width";
+const PREFIX = "ingenious.workspace-panel.v1.";
+const WIDTH_KEY = "ingenious.workspace-panel.width";
 
 const tab = z.object({
   id: z.string().min(1),

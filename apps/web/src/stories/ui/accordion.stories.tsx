@@ -20,9 +20,9 @@ export const Default: Story = {
   render: () => (
     <Accordion type="single" collapsible className="w-80">
       <AccordionItem value="item-1">
-        <AccordionTrigger>What is Forge Agent?</AccordionTrigger>
+        <AccordionTrigger>What is Ingenious?</AccordionTrigger>
         <AccordionContent>
-          Forge Agent is a web-native coding harness that lets you run AI agents inside your
+          Ingenious is a web-native coding harness that lets you run AI agents inside your
           browser.
         </AccordionContent>
       </AccordionItem>
@@ -56,7 +56,7 @@ export const Multiple: Story = {
       <AccordionItem value="item-2">
         <AccordionTrigger>Git integration</AccordionTrigger>
         <AccordionContent>
-          Forge auto-creates a branch per story and enforces conventional commit messages.
+          Ingenious auto-creates a branch per story and enforces conventional commit messages.
         </AccordionContent>
       </AccordionItem>
     </Accordion>

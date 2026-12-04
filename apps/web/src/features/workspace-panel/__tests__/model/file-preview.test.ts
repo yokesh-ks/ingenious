@@ -27,7 +27,7 @@ describe("viewersFor", () => {
 describe("isUnviewable", () => {
   it("knows binary suffixes, ignoring case", () => {
     expect(isUnviewable("a/b.ZIP")).toBe(true);
-    expect(isUnviewable("forge.db")).toBe(true);
+    expect(isUnviewable("ingenious.db")).toBe(true);
     expect(isUnviewable("a.ts")).toBe(false);
     expect(isUnviewable("LICENSE")).toBe(false);
   });

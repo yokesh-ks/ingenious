@@ -3,7 +3,7 @@ import { api } from "@/api/client";
 import type { Project } from "@/api/types";
 
 /** Tells every mounted `useProject` of this project to show its new details. */
-const PROJECT_CHANGED = "forge:project-changed";
+const PROJECT_CHANGED = "ingenious:project-changed";
 
 export function notifyProjectChanged(project: Project) {
   window.dispatchEvent(new CustomEvent(PROJECT_CHANGED, { detail: project }));

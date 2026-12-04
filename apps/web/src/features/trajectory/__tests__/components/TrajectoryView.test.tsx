@@ -109,7 +109,7 @@ describe("TrajectoryView", () => {
   it("shows a system prompt and its tools", async () => {
     view();
     await userEvent.click(row(/^SYSTEM/));
-    expect(panel()).toHaveTextContent("You are Forge.");
+    expect(panel()).toHaveTextContent("You are Ingenious.");
     await tab("Tools");
     expect(panel()).toHaveTextContent("readRead a UTF-8 text file");
   });
@@ -243,7 +243,7 @@ describe("TrajectoryView", () => {
 
     beforeEach(() => {
       Element.prototype.setPointerCapture = vi.fn();
-      window.localStorage.removeItem("forge.trajectory.duration");
+      window.localStorage.removeItem("ingenious.trajectory.duration");
     });
 
     const focusOf = (name: RegExp) => row(name).getAttribute("data-timeline-focus");

@@ -40,7 +40,7 @@ export const Default: Story = {
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center justify-between px-2 py-1">
-          <span className="font-semibold text-sm">Forge</span>
+          <span className="font-semibold text-sm">Ingenious</span>
           <SidebarTrigger />
         </div>
       </SidebarHeader>

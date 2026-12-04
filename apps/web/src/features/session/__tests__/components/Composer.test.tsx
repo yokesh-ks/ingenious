@@ -8,7 +8,7 @@ function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
   render(<Composer onSend={onSend} {...props} />);
   return {
     onSend: (props.onSend as typeof onSend | undefined) ?? onSend,
-    input: screen.getByPlaceholderText(/ask forge/i),
+    input: screen.getByPlaceholderText(/ask ingenious/i),
     button: screen.getByRole("button", { name: /send message/i }),
   };
 }

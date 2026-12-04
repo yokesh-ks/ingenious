@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { floatTab, initialLayout, openFileTab, split } from "../../model/panes";
 import { readPanel, readWidth, writePanel, writeWidth } from "../../model/saved-layout";
 
-const KEY = "forge.workspace-panel.v1.s1";
+const KEY = "ingenious.workspace-panel.v1.s1";
 const rect = { x: 1, y: 2, width: 380, height: 300 };
 
 beforeEach(() => localStorage.clear());

@@ -292,7 +292,7 @@ export default function SessionView({
             ))}
             {waitingForReply && (
               <p role="status" className="text-sm text-muted-foreground">
-                Forge is thinking…
+                Ingenious is thinking…
               </p>
             )}
             {/* A failed turn already says why in its own last row. */}

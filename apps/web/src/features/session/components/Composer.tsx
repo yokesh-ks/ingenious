@@ -96,7 +96,7 @@ export default function Composer({
       <InputGroup>
         <InputGroupTextarea
           ref={input}
-          placeholder="Ask Forge to do something…"
+          placeholder="Ask Ingenious to do something…"
           className="p-3.5"
           value={value}
           onChange={(event) => setValue(event.target.value)}

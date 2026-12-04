@@ -49,7 +49,7 @@ export default function SessionWorkspace({
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {!connected && (
         <p role="status" className="text-center text-xs text-muted-foreground">
-          Connecting to the Forge server…
+          Connecting to the Ingenious server…
         </p>
       )}
       <div className="flex min-h-0 flex-1">

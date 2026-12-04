@@ -28,7 +28,7 @@ export const Default: Story = {
     <Card className="w-80">
       <CardHeader>
         <CardTitle>Session started</CardTitle>
-        <CardDescription>Forge is ready to accept commands.</CardDescription>
+        <CardDescription>Ingenious is ready to accept commands.</CardDescription>
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">
@@ -50,7 +50,7 @@ export const WithAction: Story = {
     <Card className="w-80">
       <CardHeader>
         <CardTitle>Repository</CardTitle>
-        <CardDescription>ingenious-forge · main</CardDescription>
+        <CardDescription>ingenious · main</CardDescription>
         <CardAction>
           <Button size="xs" variant="outline">
             Clone
