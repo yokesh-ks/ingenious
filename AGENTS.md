@@ -97,7 +97,7 @@ working.
 - Principles take precedence over every other section of this file and
   over any skill or SOP. Where they conflict, the principle wins until it
   is amended.
-- An amendment goes in its own commit titled `docs(principles): <change>`.
+- An amendment goes in its own commit titled `[#N]: <change>` (or `docs(principles): <change>` if no issue exists).
   The commit body states the version bump and the reason.
 - Versioning follows semver: MAJOR when a principle is removed or
   redefined, MINOR when one is added or materially expanded, PATCH for
@@ -357,13 +357,14 @@ Run `scripts/setup-dev.sh` once after cloning. It enables the shared git
 hooks in `.githooks/` (`git config core.hooksPath .githooks`), which apply
 to every committer, human or agent:
 
-- `commit-msg` requires a conventional title,
+- `commit-msg` requires a title in one of two forms: `[#N]: subject`
+  (the preferred form, where N is the issue number) or the conventional
   `type(scope)?: subject` with `type` one of `feat`, `fix`, `docs`,
-  `chore`, `refactor`, `test`, `build`, `ci`, `perf` or `revert`, a
-  subject of at most 72 characters and no trailing period. Git's own
-  `Merge`, `Revert`, `fixup!`, `squash!` and `amend!` titles pass. It
-  rejects AI attribution (Principle VII); human `Co-Authored-By` lines
-  pass.
+  `chore`, `refactor`, `test`, `build`, `ci`, `perf` or `revert`. Both
+  forms cap the subject at 72 characters and forbid a trailing period.
+  Git's own `Merge`, `Revert`, `fixup!`, `squash!` and `amend!` titles
+  pass. It rejects AI attribution (Principle VII); human
+  `Co-Authored-By` lines pass.
 - `pre-commit` blocks commits on `main` and `master`, staged secret files
   (`.env`, `*.pem`, `id_rsa` and similar) and files over 5 MB, and a new
   skill in `.agents/skills/` whose `.claude/skills/` symlink is not
@@ -425,8 +426,8 @@ status check with a stable name, and each runs one script, so
 
 | Check | Script | Fails when |
 | --- | --- | --- |
-| `commits` | `scripts/check-commits.sh [<range>]` | a commit in the PR (or push) has a non-conventional title or AI attribution; names each SHA |
-| `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not conventional, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label and a `chore:` or `docs:` title needs none), a `feat(skills):` PR has no `Scenarios` heading, or the head branch breaks the branch convention |
+| `commits` | `scripts/check-commits.sh [<range>]` | a commit in the PR (or push) has a title that is neither `[#N]: subject` nor a conventional commit, or has AI attribution; names each SHA |
+| `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not `[#N]: subject` or a conventional commit, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label needs none), a skills PR (title `feat(skills):` or label `area:skills`) has no `Scenarios` heading, or the head branch breaks the branch convention |
 | `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-intake`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
 | `sop` | `scripts/check-sop.sh` | a tracked `*.sop.md` or an `agent-sop/references/*.md` SOP fails `validate-sop.sh` |
 | `notice` | `scripts/check-notice.sh` | a `docs/reference/<project>/` has no `LICENSE` or is not listed in `docs/reference/README.md` |

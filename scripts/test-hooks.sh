@@ -33,6 +33,8 @@ msg() {
 }
 
 echo "commit-msg"
+msg pass "[#N]: subject" "[#123]: add per-job path filters to workflows"
+msg pass "[#N]: subject single digit" "[#1]: fix the thing"
 msg pass "conventional title" "feat(hooks): add shared git hooks"
 msg pass "title without scope" "docs: explain setup"
 msg pass "breaking marker" "feat(api)!: drop the v1 endpoints"
@@ -49,6 +51,8 @@ msg pass "attribution only in git comments" "chore: tidy
 msg pass "attribution only below scissors" "chore: tidy
 # ------------------------ >8 ------------------------
 +Co-Authored-By: Claude <noreply@anthropic.com>"
+msg fail "[#]: missing number" "[#]: add something"
+msg fail "[#N] missing colon-space" "[#123] add something"
 msg fail "non-conventional title" "Add shared git hooks"
 msg fail "unknown type" "feature: add hooks"
 msg fail "subject ends with period" "fix: handle empty input."

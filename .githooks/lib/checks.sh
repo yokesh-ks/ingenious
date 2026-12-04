@@ -24,8 +24,8 @@ ig_message_body() {
 	sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1"
 }
 
-# Check one commit title: "type(scope)?: subject", or a title git makes
-# itself (merge, revert, fixup, squash, amend).
+# Check one commit title: "[#N]: subject", "type(scope)?: subject", or a
+# title git makes itself (merge, revert, fixup, squash, amend).
 ig_check_title() {
 	_title=$1
 	case $_title in
@@ -33,9 +33,9 @@ ig_check_title() {
 	esac
 
 	_types=$(printf '%s' "$INGENIOUS_TYPES" | tr ' ' '|')
-	if ! printf '%s\n' "$_title" | grep -Eq "^($_types)(\([^()]+\))?!?: [^ ]"; then
-		ig_err "title is not a conventional commit: $_title"
-		ig_err "  expected \"type(scope)?: subject\" or \"type(scope)!: subject\""
+	if ! printf '%s\n' "$_title" | grep -Eq "^\[#[0-9]+\]: [^ ]|^($_types)(\([^()]+\))?!?: [^ ]"; then
+		ig_err "title does not match expected format: $_title"
+		ig_err "  expected \"[#N]: subject\" or \"type(scope)?: subject\""
 		ig_err "  type is one of: $INGENIOUS_TYPES"
 		return 1
 	fi
