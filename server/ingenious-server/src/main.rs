@@ -15,7 +15,7 @@ use std::{
 use agent::{anthropic::AnthropicProvider, providers::Providers, Agent};
 use clap::Parser;
 use tower_http::services::{ServeDir, ServeFile};
-use tracing::info;
+use tracing::{info, warn};
 
 use state::AppState;
 
@@ -47,7 +47,9 @@ async fn main() -> anyhow::Result<()> {
 
     // Migrate an existing forge.db to ingenious.db on first run after the
     // rename, so projects, sessions and saved keys survive.
-    migrate_legacy_db(&args.db_path).ok();
+    if let Err(e) = migrate_legacy_db(&args.db_path) {
+        warn!("failed to migrate forge.db: {e}; starting with a fresh database");
+    }
 
     let index_html = args.static_dir.join("index.html");
     if !index_html.is_file() {
@@ -187,18 +189,23 @@ fn migrate_legacy_db(path: &str) -> Result<(), std::io::Error> {
         ("forge.db-wal", "db-wal"),
         ("forge.db-shm", "db-shm"),
     ];
-    let migrated = legacy_files
-        .iter()
-        .any(|(name, _)| db_parent.join(name).exists());
+    let mut migrated = false;
     for (name, ext) in legacy_files {
         let from = db_parent.join(name);
         let to = db_path.with_extension(ext);
         if from.exists() {
             fs::rename(&from, &to)?;
+            migrated = true;
         }
     }
     if migrated {
-        info!("migrated forge.db to {}", path);
+        info!(
+            "migrated forge.db to {}",
+            db_path
+                .canonicalize()
+                .unwrap_or_else(|_| db_path.to_path_buf())
+                .display()
+        );
     }
     Ok(())
 }
