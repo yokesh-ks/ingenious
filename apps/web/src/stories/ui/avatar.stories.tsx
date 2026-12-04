@@ -43,10 +43,10 @@ export const AgentAvatar: Story = {
   render: () => (
     <div className="flex items-center gap-3">
       <Avatar>
-        <AvatarFallback className="bg-primary text-primary-foreground">FA</AvatarFallback>
+        <AvatarFallback className="bg-primary text-primary-foreground">IA</AvatarFallback>
       </Avatar>
       <div>
-        <p className="text-sm font-medium">Agent</p>
+        <p className="text-sm font-medium">Ingenious</p>
         <p className="text-muted-foreground text-xs">Active session</p>
       </div>
     </div>
