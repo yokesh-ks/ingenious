@@ -6,15 +6,15 @@ const path = require("path");
 const { spawn, execFile } = require("child_process");
 
 const PLATFORM_BINARIES = {
-  "darwin-arm64": path.join(__dirname, "platforms", "darwin-arm64", "forge-server"),
-  "darwin-x64":   path.join(__dirname, "platforms", "darwin-x64",   "forge-server"),
-  "linux-x64":    path.join(__dirname, "platforms", "linux-x64",    "forge-server"),
-  "win32-x64":    path.join(__dirname, "platforms", "win32-x64",    "forge-server.exe"),
+  "darwin-arm64": path.join(__dirname, "platforms", "darwin-arm64", "ingenious-server"),
+  "darwin-x64":   path.join(__dirname, "platforms", "darwin-x64",   "ingenious-server"),
+  "linux-x64":    path.join(__dirname, "platforms", "linux-x64",    "ingenious-server"),
+  "win32-x64":    path.join(__dirname, "platforms", "win32-x64",    "ingenious-server.exe"),
 };
 
 const SUPPORTED_ARCHES = ["arm64", "x64"];
 
-const SERVER_READY_RE = /forge server listening on (https?:\/\/\S+)/i;
+const SERVER_READY_RE = /ingenious server listening on (https?:\/\/\S+)/i;
 
 function platformKey() {
   const arch = process.arch;
