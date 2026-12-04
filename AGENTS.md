@@ -14,20 +14,20 @@ defect. Each one is worded so that a reviewer can answer "does this change
 violate principle N?" with yes or no.
 
 **I. PRD is the source of truth.**
-- Every Forge product feature MUST trace to a section of `docs/PRD.md`.
+- Every Ingenious product feature MUST trace to a section of `docs/PRD.md`.
 - A change that adds, removes or reshapes scope MUST update the PRD first,
   in the same change or an earlier one.
 - Development-process tooling (skills, git and agent hooks, CI, `scripts/`
   and `docs/process/`) is not a product feature. It MUST trace to a GitHub
   issue instead, and MUST NOT be added to the PRD.
-- Forge MUST ship as a web UI launched with `npx ingenious-forge`. Plans
+- Ingenious MUST ship as a web UI launched with `npx ingenious`. Plans
   MUST NOT add a desktop app, terminal UI or editor extension as a delivery
-  surface. `forge exec` stays only as a headless entry point for automation.
+  surface. `ingenious exec` stays only as a headless entry point for automation.
 
 *Reason:* one document settles scope arguments, so work does not drift.
 
 **II. Spec before code.**
-- Application code, meaning code that ships in the Forge product, MUST NOT
+- Application code, meaning code that ships in the Ingenious product, MUST NOT
   be written without an approved spec and plan: `pdd` output under
   `output/planning/` or a GitHub issue that states the steps and
   acceptance criteria.
@@ -42,7 +42,7 @@ violate principle N?" with yes or no.
 - When no check exists or one was skipped, the report MUST say so.
 
 *Reason:* a claim without output cannot be reviewed. This rule governs how
-agents work on this repository. It is not a Forge product feature (see VII).
+agents work on this repository. It is not an Ingenious product feature (see VII).
 
 **IV. Humans own the gates.**
 - Spec approval, design approval, merges and amendments to these principles
@@ -52,13 +52,13 @@ agents work on this repository. It is not a Forge product feature (see VII).
 *Reason:* accountability for what ships stays with a person.
 
 **V. Open by default.**
-- Forge's own code and docs MUST be licensed under Apache 2.0 (`LICENSE`,
+- Ingenious's own code and docs MUST be licensed under Apache 2.0 (`LICENSE`,
   `NOTICE`).
 - Third-party material MUST keep its own license file beside it and MUST be
   recorded in `NOTICE`. Material that only borrows an idea, with no copied
   text or code, needs neither.
 
-*Reason:* anyone can reuse Forge, and every borrowed piece stays traceable.
+*Reason:* anyone can reuse Ingenious, and every borrowed piece stays traceable.
 
 **VI. Agent-agnostic tooling.**
 - Project skills and workflows MUST live in `.agents/skills/` and MUST work
@@ -68,9 +68,9 @@ agents work on this repository. It is not a Forge product feature (see VII).
 
 *Reason:* contributors can use whichever coding agent they prefer.
 
-**VII. Forge speaks for itself.**
+**VII. Ingenious speaks for itself.**
 - Product docs (`docs/PRD.md`, `README.md` and any future product page)
-  MUST describe Forge's own features and MUST NOT name competing products.
+  MUST describe Ingenious's own features and MUST NOT name competing products.
   Use "third-party CLI agents" for external agents.
 - Product docs MUST NOT describe a verification gate, evidence reports or a
   "verification-first" positioning.
@@ -103,7 +103,7 @@ working.
   redefined, MINOR when one is added or materially expanded, PATCH for
   wording. Dates are ISO 8601.
 
-**Version** 1.2.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-04
+**Version** 1.2.1 · **Ratified** 2026-10-30 · **Last amended** 2026-12-04
 
 ## Repository layout
 
