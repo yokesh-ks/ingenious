@@ -59,6 +59,7 @@ fi
 _needs_scenarios=
 case $title in
 feat\(skills\):* | feat\(skills\)!:*) _needs_scenarios=1 ;;
+\[#[0-9]+\]:*) _needs_scenarios=1 ;;
 esac
 case $labels in
 *,area:skills,*) _needs_scenarios=1 ;;
