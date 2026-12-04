@@ -45,25 +45,31 @@ fi
 
 if ! printf '%s\n' "$body" |
 	grep -Eiq '(closes?|closed|fixes?|fixed|resolves?|resolved|refs?) +([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+'; then
-	case $labels:$title in
-	*,chore,*:chore:* | *,chore,*:chore\(* | *,chore,*:docs:* | *,chore,*:docs\(*) ;;
+	case $labels in
+	*,chore,*)
+		;;
 	*)
 		ig_err "the PR body links no issue: add \"Closes #N\", \"Fixes #N\" or \"Refs #N\""
-		ig_err "  (exempt only with the chore label and a chore: or docs: title)"
+		ig_err "  (exempt only with the chore label)"
 		rc=1
 		;;
 	esac
 fi
 
+_needs_scenarios=
 case $title in
-feat\(skills\):* | feat\(skills\)!:*)
+feat\(skills\):* | feat\(skills\)!:*) _needs_scenarios=1 ;;
+esac
+case $labels in
+*,area:skills,*) _needs_scenarios=1 ;;
+esac
+if [ -n "$_needs_scenarios" ]; then
 	if ! printf '%s\n' "$body" | grep -Eiq '^#{1,6} +scenarios?([^a-z]|$)'; then
-		ig_err "a feat(skills): PR needs a \"## Scenarios\" section with red/green results"
+		ig_err "a skills PR needs a \"## Scenarios\" section with red/green results"
 		ig_err "  (skill-intake steps 4 and 9)"
 		rc=1
 	fi
-	;;
-esac
+fi
 
 if [ -n "$head" ]; then
 	ig_check_branch_name "$head" || rc=1
