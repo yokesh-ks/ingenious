@@ -1,6 +1,6 @@
 # Agent adapters
 
-How Forge stays agent-agnostic while keeping Claude Code fully wired as the
+How Ingenious stays agent-agnostic while keeping Claude Code fully wired as the
 primary agent currently. Principle VI requires that rules and skills live in
 agent-neutral locations; each agent gets only a thin adapter that points at
 them.

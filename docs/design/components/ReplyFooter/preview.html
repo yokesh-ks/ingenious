@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forge: Session" height=72 -->
+<!-- @dsCard group="Ingenious: Session" height=72 -->
 <!doctype html>
 <html>
 <head><!-- standalone: -->
@@ -23,9 +23,9 @@ var HUNKS = [{header:'@@ -12,4 +12,5 @@ pub fn routes() -> Router',lines:[
  {t:'+',n:15,s:'        .route("/ledger/export.csv", get(export_csv))'},
  {t:' ',o:15,n:16,s:'        .with_state(state)'}]}];
 var FILES = [{path:'server/crates/services/src/ledger.rs',added:3,removed:1,hunks:[{header:'@@ -40,3 +40,5 @@ pub async fn export_csv(state: State) -> Response',lines:[{t:' ',o:40,n:40,s:'    let rows = state.ledger.all().await?;'},{t:'-',o:41,s:'    let body = rows.iter().map(to_csv_line).collect();'},{t:'+',n:41,s:'    let mut out = csv::Writer::from_writer(vec![]);'},{t:'+',n:42,s:'    rows.iter().try_for_each(|r| out.serialize(r))?;'},{t:'+',n:43,s:'    let body = out.into_inner()?;'},{t:' ',o:42,n:44,s:'    Ok(csv_response(body))'}]}]},{path:'server/crates/services/src/routes.rs',added:2,removed:1,hunks:HUNKS},{path:'apps/web/src/features/ledger/ExportButton.tsx',added:2,removed:0,hunks:[{header:'@@ -0,0 +1,2 @@',lines:[{t:'+',n:1,s:'const EXPORT_URL = "/ledger/export.csv";'},{t:'+',n:2,s:'export const ExportButton = () => <a href={EXPORT_URL}>Export CSV</a>;'}]}]},{path:'server/crates/services/Cargo.toml',added:1,removed:0,hunks:[{header:'@@ -9 +9,2 @@',lines:[{t:' ',o:9,n:9,s:'serde = "1"'},{t:'+',n:10,s:'csv = "1.3"'}]}]}];
-var PROJECTS = [{id:'forge',name:'ingenious-forge',sessions:[{id:'s1',title:'Add CSV export to the ledger',status:'held'},{id:'s2',title:'Fix terminal reconnect',status:'running'},{id:'s3',title:'Preview PDF in file tabs',pinned:true},{id:'s4',title:'Sandbox rules for npm',time:'2d'},{id:'s5',title:'Flaky turn timer test',status:'failed',time:'3d'}]},{id:'wiki',name:'clan-wiki',sessions:[{id:'s6',title:'Import meeting notes',time:'1w'}]}];
+var PROJECTS = [{id:'ingenious',name:'ingenious-forge',sessions:[{id:'s1',title:'Add CSV export to the ledger',status:'held'},{id:'s2',title:'Fix terminal reconnect',status:'running'},{id:'s3',title:'Preview PDF in file tabs',pinned:true},{id:'s4',title:'Sandbox rules for npm',time:'2d'},{id:'s5',title:'Flaky turn timer test',status:'failed',time:'3d'}]},{id:'wiki',name:'clan-wiki',sessions:[{id:'s6',title:'Import meeting notes',time:'1w'}]}];
 var MODELS = [{value:'opus',label:'Opus 5.5'},{value:'sonnet',label:'Sonnet 5.5'}];
-var TRADES = [{id:'forge',code:'Fg',name:'Forge',held:1},{id:'finance',code:'Fi',name:'Finance'},{id:'trading',code:'Tr',name:'Trading'},{id:'wiki',code:'Wk',name:'Wiki'},{id:'slides',code:'Sl',name:'Slides'},{id:'schedules',code:'Sc',name:'Schedules'}];
+var TRADES = [{id:'ingenious',code:'In',name:'Ingenious',held:1},{id:'finance',code:'Fi',name:'Finance'},{id:'trading',code:'Tr',name:'Trading'},{id:'wiki',code:'Wk',name:'Wiki'},{id:'slides',code:'Sl',name:'Slides'},{id:'schedules',code:'Sc',name:'Schedules'}];
 var ENTRIES = [{name:'.github',dir:true},{name:'apps',dir:true},{name:'docs',dir:true},{name:'server',dir:true,changed:true},{name:'AGENTS.md'},{name:'LICENSE'},{name:'README.md'}];
 var TERM = [{cmd:true,s:'cargo test -p services ledger'},{s:'running 7 tests\ntest ledger::export_csv_quotes_commas ... ok\ntest ledger::export_csv_empty_ledger ... ok\n\ntest result: ok. 7 passed; 0 failed'}];
 

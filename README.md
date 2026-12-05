@@ -1,4 +1,4 @@
-# Ingenious Forge
+# Ingenious
 
 **Ingenious code, proven.**
 
@@ -16,5 +16,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, workflow and guidelines.
 
 ## License
 
-Ingenious Forge is licensed under the [Apache License 2.0](LICENSE). See
+Ingenious is licensed under the [Apache License 2.0](LICENSE). See
 [NOTICE](NOTICE) for third-party material included in this repository.

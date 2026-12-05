@@ -30,7 +30,7 @@ stderr. Enforcement still happens in the git hooks and CI.
 
 **Trigger:** `git commit`, `gh pr create`, `gh pr edit`.
 
-**What it checks:** Runs the shared `forge_attribution_hits` function from
+**What it checks:** Runs the shared `ig_attribution_hits` function from
 `.githooks/lib/checks.sh` against the full command text. Any match on the
 patterns in `.githooks/ai-attribution-patterns.txt` triggers a deny.
 
@@ -172,7 +172,7 @@ resolve correctly regardless of the working directory.
 - **`jq`** — all hook scripts use it to parse the JSON input from stdin
   and to produce JSON output. If `jq` is not found, the hook fails open.
 - **`.githooks/lib/checks.sh`** — the commit guard sources this library
-  for `forge_attribution_hits`. The pattern file
+  for `ig_attribution_hits`. The pattern file
   `.githooks/ai-attribution-patterns.txt` is read through it.
 
 ## Porting to another agent
@@ -183,7 +183,7 @@ for each hook.
 
 | Hook | Trigger | Input | Decision |
 | --- | --- | --- | --- |
-| Commit guard | Before running a shell command that starts with `git commit`, `gh pr create` or `gh pr edit` | The full command string | **Block** if `forge_attribution_hits` (from `.githooks/lib/checks.sh`) returns any matches against the command text. Report the matched lines. |
+| Commit guard | Before running a shell command that starts with `git commit`, `gh pr create` or `gh pr edit` | The full command string | **Block** if `ig_attribution_hits` (from `.githooks/lib/checks.sh`) returns any matches against the command text. Report the matched lines. |
 | Main-branch guard | Before running a shell command that starts with `git commit` or `git push` | The git branch of the folder the command runs in, not the folder the hook starts in (`git -C <cwd> symbolic-ref --short HEAD`) | **Block** if the branch is `main` or `master`. Suggest `workspace-setup`. |
 | Bypass guard | Before running a shell command containing `--no-verify`, `-c core.hooksPath=`, or `-n` on a `git commit` | The full command string | **Block** unconditionally (the trigger conditions are the violation). Explain why the flag is not allowed. |
 | Branch-drift hook | Before running `git commit` | The working directory; compute `git rev-list --count <base>..<branch>` | **Advisory only** (never block). If count ≥ `BRANCH_DRIFT_THRESHOLD` (default 20), remind the agent to rebase. |
@@ -192,7 +192,7 @@ for each hook.
 
 ### Reimplementation notes
 
-1. The commit guard **must** call `forge_attribution_hits` from
+1. The commit guard **must** call `ig_attribution_hits` from
    `.githooks/lib/checks.sh` (or source the function directly). Do not
    duplicate the pattern list — it is maintained in
    `.githooks/ai-attribution-patterns.txt`.
