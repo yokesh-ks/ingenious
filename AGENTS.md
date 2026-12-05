@@ -315,6 +315,10 @@ working.
     project's `[#N]: subject` commit format — extracts the issue number from
     the branch name, composes a subject line, shows it for confirmation,
     executes the commit, and verifies with `git log`.
+  - `pr-creator/`: creates a GitHub pull request from the current branch —
+    checks commit hygiene, pushes, builds a minimal body with `Closes #N`,
+    runs the repo's PR body check, opens the PR, and adds it to the project
+    board; no verify or review gates, so other skills can delegate to it.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
