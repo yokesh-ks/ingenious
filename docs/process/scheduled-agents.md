@@ -44,7 +44,7 @@ Still needs human input: nothing — issue is fully triaged
 |-------|-------|
 | **Schedule** | Every 2 hours during working hours (`0 8-18 * * 1-5`) |
 | **Skill invoked** | `pr-heal` (auto-fixable CI), or comment nudge only |
-| **Prompt** | `Check all open PRs on the ingenious-forge repository. For each PR: (1) if CI has been failing for > 1 hour and the failure looks auto-fixable (lint, format, type error), invoke /pr-heal on it; (2) if there are unaddressed review comments older than 24 hours, post a nudge comment tagging the PR author; (3) if CI is green and a human has approved, enable auto-merge with gh pr merge --auto --squash. Never push code, never merge directly.` |
+| **Prompt** | `Check all open PRs on the ingenious repository. For each PR: (1) if CI has been failing for > 1 hour and the failure looks auto-fixable (lint, format, type error), invoke /pr-heal on it; (2) if there are unaddressed review comments older than 24 hours, post a nudge comment tagging the PR author; (3) if CI is green and a human has approved, enable auto-merge with gh pr merge --auto --squash. Never push code, never merge directly.` |
 
 **Trigger conditions:**
 - CI failing > 1 hour on an open PR
@@ -71,7 +71,7 @@ PR #<n> — <title>
 |-------|-------|
 | **Schedule** | Daily at 08:00 UTC (`0 8 * * *`) |
 | **Skill invoked** | None — reads and comments only |
-| **Prompt** | `For each In Progress Epic on the ingenious-forge project board: check the last commit timestamp on its feature/<n> branch, count open task PRs, check CI on each open PR, list tasks with no git activity in the last 2 days. Post a progress comment on each Epic issue. If no activity in 3 days, add the stale label.` |
+| **Prompt** | `For each In Progress Epic on the ingenious project board: check the last commit timestamp on its feature/<n> branch, count open task PRs, check CI on each open PR, list tasks with no git activity in the last 2 days. Post a progress comment on each Epic issue. If no activity in 3 days, add the stale label.` |
 
 **Trigger conditions:** runs unconditionally on schedule; reports only when stale or at-risk conditions are found.
 

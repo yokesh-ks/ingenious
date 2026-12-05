@@ -44,7 +44,7 @@ Flags:
 ### 1. Read the epic
 
 ```bash
-R=yokesh-ks/ingenious-forge
+R=yokesh-ks/ingenious
 gh issue view <epic> --repo "$R" \
   --json number,title,body,labels,state,subIssues
 ```

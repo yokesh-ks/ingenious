@@ -56,27 +56,27 @@ change and applies it only with the maintainer's explicit approval.
 Create the ruleset:
 
 ```bash
-gh api -X POST repos/yokesh-ks/ingenious-forge/rulesets \
+gh api -X POST repos/yokesh-ks/ingenious/rulesets \
   --input docs/process/rulesets/main-protection.json
 ```
 
 The live ruleset has id `26260094`; `gh api
-repos/yokesh-ks/ingenious-forge/rulesets` lists it. To change it later,
+repos/yokesh-ks/ingenious/rulesets` lists it. To change it later,
 edit the JSON in a PR, then after merging update the ruleset in place
 (`<id>` below is that id):
 
 ```bash
-gh api -X PUT repos/yokesh-ks/ingenious-forge/rulesets/<id> \
+gh api -X PUT repos/yokesh-ks/ingenious/rulesets/<id> \
   --input docs/process/rulesets/main-protection.json
 ```
 
 Apply the repository merge settings:
 
 ```bash
-gh repo edit yokesh-ks/ingenious-forge \
+gh repo edit yokesh-ks/ingenious \
   --enable-merge-commit=false --enable-squash-merge --enable-rebase-merge \
   --delete-branch-on-merge
-gh api -X PATCH repos/yokesh-ks/ingenious-forge \
+gh api -X PATCH repos/yokesh-ks/ingenious \
   -f squash_merge_commit_title=PR_TITLE \
   -f squash_merge_commit_message=PR_BODY
 ```
@@ -88,7 +88,7 @@ fields (`id`, `source`, timestamps, `_links`), so keep only the ones the
 JSON sets:
 
 ```bash
-gh api repos/yokesh-ks/ingenious-forge/rulesets/<id> \
+gh api repos/yokesh-ks/ingenious/rulesets/<id> \
   | jq -S '{name, target, enforcement, conditions, bypass_actors, rules}' > /tmp/live.json
 jq -S . docs/process/rulesets/main-protection.json > /tmp/committed.json
 diff /tmp/committed.json /tmp/live.json
@@ -100,9 +100,9 @@ default value, add it to the JSON so the next diff is empty.
 Check the repository settings:
 
 ```bash
-gh repo view yokesh-ks/ingenious-forge \
+gh repo view yokesh-ks/ingenious \
   --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed,deleteBranchOnMerge
-gh api repos/yokesh-ks/ingenious-forge \
+gh api repos/yokesh-ks/ingenious \
   --jq '{squash_merge_commit_title, squash_merge_commit_message, security_and_analysis}'
 ```
 

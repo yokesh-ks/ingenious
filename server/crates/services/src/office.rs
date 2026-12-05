@@ -24,9 +24,7 @@ const TIMEOUT: Duration = Duration::from_secs(70);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum OfficeError {
-    #[error(
-        "Office previews are unavailable. Start Ingenious with npx ingenious to enable them."
-    )]
+    #[error("Office previews are unavailable. Start Ingenious with npx ingenious to enable them.")]
     Unavailable,
     #[error("This Office file cannot be previewed. It may be damaged, password protected, or have the wrong extension.")]
     Invalid,

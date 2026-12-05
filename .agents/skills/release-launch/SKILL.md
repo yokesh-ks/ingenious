@@ -133,7 +133,7 @@ attempt the Windows binary inside WSL.
 
 ```bash
 npm pack
-TARBALL=$(ls ingenious-forge-*.tgz | tail -1)
+TARBALL=$(ls ingenious-*.tgz | tail -1)
 npx "./$TARBALL"
 ```
 
@@ -198,7 +198,7 @@ Save to `output/planning/release-v${VERSION}/RELEASE_NOTES.md`.
 #### 3h. Time to first response
 
 Verify (or estimate from timing the smoke test) that a new user running
-`npx ingenious-forge` for the first time reaches an agent response within
+`npx ingenious` for the first time reaches an agent response within
 5 minutes (PRD §10). Record the measured or estimated time.
 
 ---
@@ -217,7 +217,7 @@ After the user approves and the publish succeeds, record the published
 version:
 
 ```bash
-npm info ingenious-forge dist-tags
+npm info ingenious dist-tags
 ```
 
 **Stage 2 — dogfood testing**
@@ -225,7 +225,7 @@ npm info ingenious-forge dist-tags
 The maintainer and anyone on the team should run:
 
 ```
-npx ingenious-forge@next
+npx ingenious@next
 ```
 
 for at least one session. There is no automated timer; ask the user when
@@ -236,13 +236,13 @@ they are satisfied and ready to promote.
 Show the command; do not run it without approval:
 
 ```
-npm dist-tag add ingenious-forge@${VERSION} latest
+npm dist-tag add ingenious@${VERSION} latest
 ```
 
 Confirm the promotion:
 
 ```bash
-npm info ingenious-forge dist-tags
+npm info ingenious dist-tags
 ```
 
 ---
@@ -291,7 +291,7 @@ Show the command; confirm with the user before running.
 Within 48 hours of promoting to `latest`, check the following. Record
 results in `output/planning/release-v${VERSION}/post-launch.md`.
 
-1. **Fresh install.** Run `npx ingenious-forge@latest` on a clean machine
+1. **Fresh install.** Run `npx ingenious@latest` on a clean machine
    or container (no prior install). Confirm the smoke test from step 3c
    still passes.
 
@@ -311,7 +311,7 @@ results in `output/planning/release-v${VERSION}/post-launch.md`.
 3. **npm download count** (optional, informational):
 
    ```bash
-   npm info ingenious-forge --json | jq '.dist-tags, .time["${VERSION}"]'
+   npm info ingenious --json | jq '.dist-tags, .time["${VERSION}"]'
    ```
 
 ---
@@ -323,7 +323,7 @@ results in `output/planning/release-v${VERSION}/post-launch.md`.
 template in `references/rollback-plan-template.md`.
 
 Fill in:
-- The previous `latest` version (from `npm info ingenious-forge dist-tags`
+- The previous `latest` version (from `npm info ingenious dist-tags`
   before the publish).
 - Any SQLite or session-log schema changes introduced in this version
   (forward-compatible or documented downgrade steps).
@@ -333,12 +333,12 @@ Fill in:
 
 1. Move `latest` back to the previous version:
    ```
-   npm dist-tag add ingenious-forge@<prev> latest
+   npm dist-tag add ingenious@<prev> latest
    ```
 
 2. Deprecate the bad version with a message:
    ```
-   npm deprecate ingenious-forge@${VERSION} "Known issue: <reason>. Use <prev>."
+   npm deprecate ingenious@${VERSION} "Known issue: <reason>. Use <prev>."
    ```
 
 3. If the schema changed in a breaking way, post a migration note in the
