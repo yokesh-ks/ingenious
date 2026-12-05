@@ -192,12 +192,12 @@ working.
   - `agent-sop/`: structured SOP workflows for change work and planning.
   - `adhd/`: parallel divergent ideation, vendored from
     https://github.com/UditAkhourii/adhd (MIT, see its `LICENSE`).
-  - `skill-intake/`: the standard way to add, adapt, vendor or check a
+  - `skill-creator/`: the standard way to add, adapt, vendor or check a
     project skill, adapted from https://github.com/obra/superpowers (MIT,
     see its `LICENSE`).
   - `find-skills/`: discovers installed project skills and suggests external
     skills that could be adapted; scans `.agents/skills/` frontmatter, searches
-    upstream GitHub sources and routes skill creation to `skill-intake`; adapted
+    upstream GitHub sources and routes skill creation to `skill-creator`; adapted
     from https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
   - `web-design-guidelines/`: reviews `apps/web/src/` files against the live
     Vercel Web Interface Guidelines and Ingenious stack conventions (Tailwind,
@@ -309,14 +309,14 @@ working.
     deep, competitive, opportunity, AI technology), runs a phased
     investigate-validate-analyse workflow, and routes findings to
     `signal-intake`, `issue-create`, `decision-records`, `roadmap-planning` or
-    `skill-intake` with a prepared handoff payload; adapted from
+    `skill-creator` with a prepared handoff payload; adapted from
     https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
   - `write-commit/`: stages and commits the current changes following the
     project's `[#N]: subject` commit format — extracts the issue number from
-    the branch name, composes a subject line, presents a commit plan for
-    confirmation, executes the commit, and verifies with `git log`.
+    the branch name, composes a subject line, shows it for confirmation,
+    executes the commit, and verifies with `git log`.
 
-  To add, adapt or vendor a skill, use `skill-intake`. It places the skill
+  To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
   `ln -s ../../.agents/skills/<name> .claude/skills/<name>`, and records
   its licence in `NOTICE` and its purpose here.
@@ -426,13 +426,10 @@ Run `scripts/setup-dev.sh` once after cloning. It enables the shared git
 hooks in `.githooks/` (`git config core.hooksPath .githooks`), which apply
 to every committer, human or agent:
 
-- `commit-msg` requires a title in one of two forms: `[#N]: subject`
-  (the preferred form, where N is the issue number) or the conventional
-  `type(scope)?: subject` with `type` one of `feat`, `fix`, `docs`,
-  `chore`, `refactor`, `test`, `build`, `ci`, `perf` or `revert`. Both
-  forms cap the subject at 72 characters and forbid a trailing period.
-  Git's own `Merge`, `Revert`, `fixup!`, `squash!` and `amend!` titles
-  pass. It rejects AI attribution (Principle VII); human
+- `commit-msg` requires the title to be `[#N]: subject`, where N is the
+  GitHub issue number. The subject must be ≤ 72 characters with no
+  trailing period. Git's own `Merge`, `Revert`, `fixup!`, `squash!` and
+  `amend!` titles pass. It rejects AI attribution (Principle VII); human
   `Co-Authored-By` lines pass.
 - `pre-commit` blocks commits on `main` and `master`, staged secret files
   (`.env`, `*.pem`, `id_rsa` and similar) and files over 5 MB, and a new
@@ -469,7 +466,7 @@ code. Change checks and patterns there only.
   `.github/labels.json` (dry run). Add `--apply` to create and update
   labels, and `--prune` to list labels not in the file; deleting them
   needs `--apply --prune --yes` and the maintainer's approval.
-- `bash .agents/skills/skill-intake/scripts/check-skill.sh [<name>]` —
+- `bash .agents/skills/skill-creator/scripts/check-skill.sh [<name>]` —
   check a project skill's name, frontmatter, symlink, licence, `NOTICE`
   entry and `AGENTS.md` registration (all skills when no name is given).
 
@@ -497,7 +494,7 @@ status check with a stable name, and each runs one script, so
 | --- | --- | --- |
 | `commits` | `scripts/check-commits.sh [<range>]` | a commit in the PR (or push) has a title that is neither `[#N]: subject` nor a conventional commit, or has AI attribution; names each SHA |
 | `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not `[#N]: subject` or a conventional commit, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label needs none), a skills PR (title `feat(skills):`, `[#N]:`, or label `area:skills`) has no `Scenarios` heading, or the head branch breaks the branch convention |
-| `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-intake`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
+| `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-creator`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
 | `sop` | `scripts/check-sop.sh` | a tracked `*.sop.md` or an `agent-sop/references/*.md` SOP fails `validate-sop.sh` |
 | `notice` | `scripts/check-notice.sh` | a `docs/reference/<project>/` has no `LICENSE` or is not listed in `docs/reference/README.md` |
 | `links` | `node scripts/check-links.mjs` | a relative link in `AGENTS.md`, `README.md`, `docs/**` (except `docs/reference/`) or `.agents/skills/**` points at a missing file |
@@ -592,10 +589,10 @@ VII. Conventions here cover how those rules are applied:
   `.agents/skills/`.
 - Each `docs/reference/<project>/` keeps the project's `LICENSE` and is
   listed in `docs/reference/README.md`.
-- Branches are named `<type>/<short-kebab-slug>[-<issue>]`, where `<type>`
-  is one of `feat`, `fix`, `docs`, `chore`, `refactor` or `test`, and the
-  issue number is appended when the work comes from an issue (for example
-  `feat/ingenious-exec-stub-42`). Branch from an up-to-date `origin/main`.
+- Branches are named `<type>/<issue-number>`, where `<type>`
+  is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test` or `task`,
+  and `<issue-number>` is the GitHub issue number (for example `feat/42`,
+  `task/335`). Branch from an up-to-date `origin/main`.
   Rename a harness-made branch before its first push (`workspace-setup`);
   CI's `pr-body` check rejects other names.
 - Git worktrees made by hand go in `.worktrees/<slug>/` at the repository

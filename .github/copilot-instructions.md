@@ -12,7 +12,7 @@
 - curl, wget, all web fetches (unrestricted)
 - node scripts/*, scripts/check-*.sh, scripts/test-hooks.sh
 - .agents/skills/agent-sop/scripts/validate-sop.sh
-- .agents/skills/skill-intake/scripts/check-skill.sh
+- .agents/skills/skill-creator/scripts/check-skill.sh
 
 ## Always ask before
 - git worktree remove

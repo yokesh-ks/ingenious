@@ -110,7 +110,7 @@ prepare the handoff payload. Present it to the maintainer with a yes/no prompt.
 | Product / feature gap | `issue-create` | Story or chore body with research refs |
 | Architecture decision | `decision-records` | ADR stub with context, options and trade-offs |
 | Process improvement | `issue-create` | Chore body linking the `docs/process/` file |
-| New agent skill | `skill-intake` | Skill name, purpose, upstream reference if any |
+| New agent skill | `skill-creator` | Skill name, purpose, upstream reference if any |
 | Roadmap / strategic | `roadmap-planning` | Signal summary + affected PRD section |
 
 If multiple handoffs are identified, present them in priority order and handle
@@ -156,6 +156,6 @@ Copyright (c) 2025–2026 DeerFlow Authors. See `LICENSE`.
 Ingenious kept the tiered-effort principle, iterative research cycle, evidence
 validation labelling and quality bar; added research modes with auto-selection,
 the 8-phase workflow, Ingenious-specific integration handoffs (signal-intake,
-issue-create, decision-records, roadmap-planning, skill-intake) and the agent
+issue-create, decision-records, roadmap-planning, skill-creator) and the agent
 portability section; dropped DeerFlow's browser escalation tiers and
 slide/video pre-research use cases.

@@ -98,7 +98,7 @@ GitHub issue instead of a PRD section; do not report it under I or II.
 - The version line and the "Last amended" date (ISO 8601) are updated.
 
 **`.agents/skills/`**
-- A new or changed skill went through `skill-intake`: it lives in
+- A new or changed skill went through `skill-creator`: it lives in
   `.agents/skills/<name>/`, has a symlink at `.claude/skills/<name>`, and
   is listed in `AGENTS.md` with its purpose.
 - A vendored skill keeps its upstream `LICENSE` in its own folder and is

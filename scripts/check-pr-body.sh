@@ -5,7 +5,7 @@
 #   - the body has no AI attribution (.githooks/ai-attribution-patterns.txt);
 #   - the body links an issue (Closes/Fixes/Resolves/Refs #N), unless the
 #     PR has the chore label and its title starts with chore: or docs:;
-#   - a feat(skills): PR has a "Scenarios" heading (skill-intake step 9);
+#   - a feat(skills): PR has a "Scenarios" heading (skill-creator step 9);
 #   - the head branch, when given, is <type>/<short-kebab-slug>[-<issue>].
 #
 # Usage: scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]
@@ -67,7 +67,7 @@ esac
 if [ -n "$_needs_scenarios" ]; then
 	if ! printf '%s\n' "$body" | grep -Eiq '^#{1,6} +scenarios?([^a-z]|$)'; then
 		ig_err "a skills PR needs a \"## Scenarios\" section with red/green results"
-		ig_err "  (skill-intake steps 4 and 9)"
+		ig_err "  (skill-creator steps 4 and 9)"
 		rc=1
 	fi
 fi

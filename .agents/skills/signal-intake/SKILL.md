@@ -17,7 +17,7 @@ searchable record of signals that informed the project.
 
 - Creating a GitHub issue from scratch — use `issue-create`.
 - Writing a decision record — use `decision-records`.
-- Adding a project skill — use `skill-intake`.
+- Adding a project skill — use `skill-creator`.
 - Reviewing a PR or responding to code review — use `change-review`.
 
 ## Inputs
@@ -93,7 +93,7 @@ action accurate. Run these checks based on category:
 **All categories:**
 
 ```bash
-gh issue list --state open --limit 50 --json number,title,labels \
+gh issue list --state open --limit 200 --json number,title,labels \
   | jq '.[] | {number, title}'
 ```
 
@@ -185,7 +185,7 @@ action. Present it to the maintainer with a yes/no prompt.
 |---|---|---|
 | 1 Product opportunity | `story` | Draft story issue body; run `issue-create` on approval. Also offer: "Run `/deep-research` on [resolved URL] to validate feasibility before filing?" |
 | 2 Build process improvement | `chore` | Draft chore body linking the `docs/process/` file; run `issue-create` |
-| 3 Agent skill opportunity | `chore` | If skill exists: draft update scope. If new: draft chore + pre-flight note for `skill-intake`; run `issue-create`. Also offer: "Run `/deep-research` on [resolved URL] to study the upstream implementation first?" |
+| 3 Agent skill opportunity | `chore` | If skill exists: draft update scope. If new: draft chore + pre-flight note for `skill-creator`; run `issue-create`. Also offer: "Run `/deep-research` on [resolved URL] to study the upstream implementation first?" |
 | 4 Team / agent process | `chore` | Draft chore body linking `docs/process/working-agreements.md` or the relevant SOP; run `issue-create` |
 | 5 Strategic / roadmap signal | `chore` or `epic` | Draft the trigger for `decision-records` or `roadmap-planning`; run on approval. Also offer: "Run `/deep-research` on [resolved URL] for a fuller competitive or strategic picture first?" |
 | 6 Tool / platform update | `chore` | Draft chore naming the adapter or integration file; run `issue-create` |
@@ -204,7 +204,7 @@ offer to add a comment instead of opening a new one.
 
 ```
 Logged: docs/signal/log.md — <date> — <category name>
-Action: <issue #N created | #N commented | skill-intake pre-flight noted | decision-records triggered | log only>
+Action: <issue #N created | #N commented | skill-creator pre-flight noted | decision-records triggered | log only>
 ```
 
 ## Red flags

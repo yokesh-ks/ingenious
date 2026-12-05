@@ -72,7 +72,7 @@ Replace it, or conclude the skill is not needed.
 
 ### Examples
 
-**Technique** (`skill-intake`):
+**Technique** (`skill-creator`):
 
 > Add the superpowers `using-git-worktrees` skill to this repo.
 

@@ -1,10 +1,10 @@
 ---
-name: skill-intake
+name: skill-creator
 description: Use when adding a project skill to this repository, whether written from scratch, adapted from another repository's skill, or vendored (copied) from one; when renaming or relicensing a skill in .agents/skills/; or when asked to check whether an existing project skill is set up correctly. Triggers include "add the X skill", "port this skill", "vendor this skill", "make a skill for Y", and "is the X skill compliant".
 license: MIT
 ---
 
-# Skill intake
+# Skill creator
 
 The standard way to bring a skill into Ingenious so it ends up correctly placed,
 linked, licensed, recorded and tested. A skill is only finished when every
@@ -16,7 +16,7 @@ then watch the same agent succeed with it.
 ## When not to use it
 
 - Editing the body of an existing skill without changing its name, licence
-  or source: follow the test steps (4 and 9) only.
+  or source: follow the test steps (5 and 10) only.
 - Personal or user-level skills outside this repository.
 - Packaging skills for distribution or a marketplace (out of scope).
 - Conventions that a script or lint rule can enforce: automate them instead.
@@ -26,12 +26,28 @@ then watch the same agent succeed with it.
 Work through every step in order. Steps marked (b, c) apply only to adapted
 and vendored skills.
 
+### 0. Capture intent (new skills only)
+
+Before writing anything, ask the user four questions:
+
+1. **Problem** — what does an agent do wrong today without this skill?
+2. **Success** — what should it do differently once the skill exists?
+3. **Boundaries** — what should the skill explicitly *not* do?
+4. **Edge cases** — what requests look similar but should not trigger it?
+
+If the user cannot answer question 1, the skill is probably not needed yet.
+Stop and say so. A skill built to satisfy a vague hunch will be ignored or
+misfire.
+
+For adapted (b) and vendored (c) skills, skip this step — the upstream
+source answers these questions. Jump to step 1.
+
 ### 1. Classify the request
 
 | Type | Meaning | Example |
 | --- | --- | --- |
 | (a) new | Written from scratch for Ingenious. | A skill for Ingenious release notes. |
-| (b) adapted | Rewritten for Ingenious using an upstream skill's ideas or text. | `skill-intake` itself, from superpowers `writing-skills`. |
+| (b) adapted | Rewritten for Ingenious using an upstream skill's ideas or text. | `skill-creator` itself, from superpowers `writing-skills`. |
 | (c) vendored | Copied with minimal change, keeping upstream wording. | `adhd`. |
 
 If any upstream text survives, it is (b) or (c), never (a). If you change
@@ -44,7 +60,7 @@ The name is the folder name and the frontmatter `name`. It must:
 - be kebab-case: lowercase letters, digits and single hyphens
   (`^[a-z0-9]+(-[a-z0-9]+)*$`);
 - be a verb-noun or noun-noun phrase that says what the skill is for
-  (`skill-intake`, `release-notes`), not a vague word (`helper`, `utils`);
+  (`skill-creator`, `release-notes`), not a vague word (`helper`, `utils`);
 - not match an existing folder in `.agents/skills/` or `.claude/skills/`;
 - not shadow a built-in agent command or bundled skill. Check the slash
   commands and skills your agent lists for this session. Known clashes
@@ -88,7 +104,7 @@ hand the scenarios to the user to run, and do not report them as passed.
 If the baseline agent does everything right, the skill is not needed as
 written. Stop and tell the user.
 
-The maintainer may waive steps 4 and 9 for a pure wording fix (typos,
+The maintainer may waive steps 5 and 10 for a pure wording fix (typos,
 links, formatting). Record the waiver in the commit message. Nothing else
 skips them.
 
@@ -104,6 +120,13 @@ Create `.agents/skills/<name>/SKILL.md` from
   summarise the workflow: an agent that reads a summary follows it and
   skips the body. Keep it under 1024 characters. A vendored skill keeps its
   upstream description unless it fails to trigger.
+
+  **Validate the description** before moving on. Write 5 phrases that
+  should trigger the skill and 5 near-misses that should not. If a
+  near-miss looks like a trigger, the description is too broad — narrow it.
+  If a should-trigger phrase isn't covered, add it. Record both lists in
+  `output/scratchpad/skills/<name>/scenarios.md` alongside the baseline
+  scenarios.
 - **Body (a, b):** purpose, when not to use it, numbered workflow, outputs
   with paths, red flags, and for (b) a provenance note at the bottom.
 - **Body (c):** keep the upstream text. Change only paths that would break
@@ -112,6 +135,22 @@ Create `.agents/skills/<name>/SKILL.md` from
   material into `references/` and reusable scripts into `scripts/`, and
   link each from the body with when to read or run it. Run bundled scripts
   through their interpreter (`bash scripts/x.sh`), never by bare path.
+- **Writing style:**
+  - Explain *why* a constraint exists rather than issuing a bare command.
+    "Never skip the baseline test — an agent that skips it cannot know
+    whether the skill actually helps" teaches; "NEVER SKIP" does not.
+  - Keep instructions lean. If the same instruction appears in two steps,
+    extract it to a `references/` file and link it.
+  - Use plain prose for reasoning, numbered steps for sequence, and tables
+    only for comparisons. Avoid nested bullets deeper than two levels.
+  - Name the consequence of getting it wrong, not just the rule. An agent
+    that understands the consequence can handle edge cases the rule didn't
+    anticipate.
+  - **Principle of Least Surprise:** before including a step that modifies
+    files, calls external services, or deletes anything, ask: would an
+    agent following this skill be surprised by that side effect? If yes,
+    add an explicit warning or a confirmation gate.
+
 - **Agent-agnostic (Principle VI):** write for any agent. If the skill
   relies on a capability not every agent has (subagent spawning, parallel
   tool calls, built-in code review, specific MCP tools), it MUST document
@@ -157,34 +196,34 @@ If the skill should be picked up from the front door, add it to the
 
 ### 9. Green test
 
-Required (unless waived in step 4). Rerun the step 4 scenarios with a fresh
+Required (unless waived in step 5). Rerun the step 5 scenarios with a fresh
 agent that has the skill. For each failure, tighten the skill and rerun.
 Record before and after for each scenario in
 `output/scratchpad/skills/<name>/results.md`, and summarise it in the PR
 description under a `## Scenarios` heading. CI's `pr-body` check fails a
-`feat(skills):` PR without that heading; a waiver from step 4 goes there.
+`feat(skills):` PR without that heading; a waiver from step 5 goes there.
 
 ### 10. Check and commit
 
 Run the checker and fix every error:
 
 ```bash
-bash .agents/skills/skill-intake/scripts/check-skill.sh <name>
+bash .agents/skills/skill-creator/scripts/check-skill.sh <name>
 ```
 
-Commit with `feat(skills): add <name> skill`. For (b, c) name the upstream
-URL and commit SHA in the body. No `Co-Authored-By` trailers, "Generated
-with" lines or SOP footers.
+Commit with `[#N]: add <name> skill`, where N is the issue number. For
+(b, c) name the upstream URL and commit SHA in the body. No
+`Co-Authored-By` trailers, "Generated with" lines or SOP footers.
 
 ## Check mode
 
 When asked whether an existing skill is compliant, change nothing. Run
-`bash .agents/skills/skill-intake/scripts/check-skill.sh <name>` (or with no
+`bash .agents/skills/skill-creator/scripts/check-skill.sh <name>` (or with no
 argument for every skill), then review what the script cannot judge:
 
 - the request type you would classify it as, and whether its provenance
   matches (step 3);
-- whether the description is trigger-only (step 5); vendored skills keep
+- whether the description is trigger-only (step 6); vendored skills keep
   upstream wording, so report this as advice, not a failure;
 - whether the body has the required sections for its type.
 
@@ -217,7 +256,7 @@ non-compliant item. Do not fix anything until the user asks.
 
 Stop and go back a step if you notice any of these:
 
-- writing `SKILL.md` before a baseline scenario has run;
+- writing `SKILL.md` before the baseline scenario (step 5) has run;
 - a provenance pin of `main`, `master` or a tag instead of a SHA;
 - a `license` field with no `LICENSE` file beside it, or the reverse;
 - a `NOTICE` entry worded differently from the `adhd` one;
