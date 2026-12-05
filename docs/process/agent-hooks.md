@@ -16,7 +16,9 @@ adapter is wired in `.claude/settings.json` and `.claude/hooks/`; see the
 | Commit guard | `PreToolUse` (Bash) | `.claude/hooks/commit-guard.sh` | Yes (deny) |
 | Main-branch guard | `PreToolUse` (Bash) | `.claude/hooks/main-guard.sh` | Yes (deny) |
 | Bypass guard | `PreToolUse` (Bash) | `.claude/hooks/bypass-guard.sh` | Yes (deny) |
-| Verify nudge | `Stop` | `.claude/hooks/verify-nudge.sh` | No (advisory) |
+| Branch-drift hook | `PreToolUse` (Bash) | `.claude/hooks/branch-drift-hook.sh` | No (advisory) |
+| CI-gate hook | `PreToolUse` (Bash) | `.claude/hooks/ci-gate-hook.sh` | Yes (deny) |
+| Verify gate | `Stop` | `.claude/hooks/verify-nudge.sh` | Conditional (see below) |
 
 All hooks **fail open**: if they cannot parse the command, find `jq`, or
 read a required file, they exit without blocking and log the reason to
@@ -81,26 +83,82 @@ commit conventions and attribution rules (AGENTS.md Principle VII).
 **`if` conditions:** `Bash(*--no-verify*)`, `Bash(*-c core.hooksPath=*)`,
 `Bash(git commit *-n*)`.
 
-### Verify nudge (Stop hook)
+### Branch-drift hook
+
+**Trigger:** `git commit`.
+
+**What it checks:** Counts the commits the current branch is ahead of its
+base ref (the nearest `feature/<n>` branch, or `origin/main` as fallback).
+If the count meets or exceeds `BRANCH_DRIFT_THRESHOLD` (default: 20),
+emits an advisory suggesting a rebase.
+
+**Advisory message example:**
+
+```
+Branch-drift warning: feat/slug-318 is 23 commits ahead of origin/main
+(threshold: 20). Consider rebasing onto origin/main before the diff grows
+harder to merge. Run: git rebase origin/main
+```
+
+**Never blocks.** Always exits 0. The reminder is delivered via
+`hookSpecificOutput.additionalContext`.
+
+**`if` condition:** `Bash(git commit *)`.
+
+### CI-gate hook
+
+**Trigger:** `gh pr create`.
+
+**What it checks:** Uses `gh pr list --head <branch>` to look for an
+existing PR on the current branch. If one is found and its
+`statusCheckRollup` contains any `FAILURE` or `TIMED_OUT` conclusion,
+denies the new PR creation.
+
+**Deny message example:**
+
+```
+CI is failing on the existing PR (#42) for branch feat/slug-318. Fix CI
+before opening another PR. Run: gh pr view 42 --web  or
+gh run list --branch feat/slug-318
+```
+
+**Exits 2 (deny)** when an existing PR has failing CI. Fails open on any
+`gh` or `jq` error.
+
+**`if` condition:** `Bash(gh pr create *)`.
+
+### Verify gate (Stop hook)
 
 **Trigger:** the agent is about to stop (end of turn).
 
-**What it checks:** If `git diff` shows uncommitted changes to tracked
-files **and** the session transcript contains no verification command
+**What it checks:** If `git diff` or `git status` shows tracked file
+changes **and** the session transcript contains no verification command
 (`scripts/check-all.sh`, `verify-before-done`, `validate-sop.sh`,
-`test-hooks.sh`, or individual `check-*.sh` scripts), it outputs an
-advisory reminder.
+`test-hooks.sh`, or individual `check-*.sh` scripts):
 
-**Advisory message:**
+- **Blocking path** (when `output/scratchpad/` exists): exits 2 with a
+  deny message. The agent must run verification before it can stop.
+- **Advisory path** (when `output/scratchpad/` does not yet exist):
+  exits 0 with `hookSpecificOutput.additionalContext` as a reminder only.
+
+The advisory path preserves backward compatibility with sessions that
+pre-date `verify-before-done` and have no scratchpad directory.
+
+**Deny message (blocking path):**
+
+```
+Files were modified but no verification evidence exists. Run
+scripts/check-all.sh (or invoke verify-before-done) and ensure
+output/scratchpad/ has a baseline before claiming completion.
+```
+
+**Advisory message (legacy path):**
 
 ```
 Files were modified but no verification command ran. Run
 scripts/check-all.sh or invoke verify-before-done before claiming
 completion.
 ```
-
-**Never blocks.** The script never exits 2, so the agent can always stop.
-The reminder is delivered via `hookSpecificOutput.additionalContext`.
 
 ## Configuration
 
@@ -128,7 +186,9 @@ for each hook.
 | Commit guard | Before running a shell command that starts with `git commit`, `gh pr create` or `gh pr edit` | The full command string | **Block** if `forge_attribution_hits` (from `.githooks/lib/checks.sh`) returns any matches against the command text. Report the matched lines. |
 | Main-branch guard | Before running a shell command that starts with `git commit` or `git push` | The git branch of the folder the command runs in, not the folder the hook starts in (`git -C <cwd> symbolic-ref --short HEAD`) | **Block** if the branch is `main` or `master`. Suggest `workspace-setup`. |
 | Bypass guard | Before running a shell command containing `--no-verify`, `-c core.hooksPath=`, or `-n` on a `git commit` | The full command string | **Block** unconditionally (the trigger conditions are the violation). Explain why the flag is not allowed. |
-| Verify nudge | When the agent is about to finish / stop | Git diff status and the session transcript (or equivalent log of commands run) | **Advisory only** (never block). If tracked files have uncommitted changes and no verification command ran during the session, remind the agent to run `scripts/check-all.sh` or `verify-before-done`. |
+| Branch-drift hook | Before running `git commit` | The working directory; compute `git rev-list --count <base>..<branch>` | **Advisory only** (never block). If count ≥ `BRANCH_DRIFT_THRESHOLD` (default 20), remind the agent to rebase. |
+| CI-gate hook | Before running `gh pr create` | The working directory; run `gh pr list --head <branch> --state open` | **Block** if an existing PR on the branch has failing CI (`FAILURE` or `TIMED_OUT` in `statusCheckRollup`). |
+| Verify gate | When the agent is about to finish / stop | Git diff/status and the session transcript; `output/scratchpad/` existence | **Block** (exit 2) when `output/scratchpad/` exists and no verification evidence is found. **Advisory** (exit 0) when the scratchpad directory does not yet exist. |
 
 ### Reimplementation notes
 

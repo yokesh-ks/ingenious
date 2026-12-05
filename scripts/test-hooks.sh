@@ -197,6 +197,105 @@ nr_check pass "a good tip after a bad commit"
 node --test "$root/scripts/check-links.test.mjs" >"$tmp/out" 2>&1
 result pass "check-links parser tests (node --test)" $?
 
+# --- branch-drift-hook ---
+echo
+echo "branch-drift-hook"
+
+if command -v jq >/dev/null 2>&1; then
+  drift_repo=$tmp/drift
+  git init -q -b main "$drift_repo"
+  git -C "$drift_repo" -c user.name=t -c user.email=t@example.com \
+    commit -q --allow-empty -m "chore: seed"
+
+  # drift_check <expected advisory_present|advisory_absent> <name> <cwd> <threshold>
+  drift_check() {
+    payload=$(jq -n --arg cwd "$3" '{cwd: $cwd, tool_input: {command: "git commit -m x"}}')
+    out=$(printf '%s' "$payload" \
+      | BRANCH_DRIFT_THRESHOLD="$4" bash "$root/.claude/hooks/branch-drift-hook.sh" 2>/dev/null)
+    if printf '%s' "$out" | grep -q "Branch-drift warning"; then advisory=yes; else advisory=no; fi
+    if [ "$1" = "advisory_present" ]; then
+      if [ "$advisory" = "yes" ]; then
+        passed=$((passed + 1)); printf 'ok    pass  branch-drift: %s\n' "$2"
+      else
+        failed=$((failed + 1)); printf 'FAIL  pass  branch-drift: %s (expected advisory, got none)\n' "$2"
+      fi
+    else
+      if [ "$advisory" = "no" ]; then
+        passed=$((passed + 1)); printf 'ok    pass  branch-drift: %s\n' "$2"
+      else
+        failed=$((failed + 1)); printf 'FAIL  pass  branch-drift: %s (expected no advisory, got one)\n' "$2"
+      fi
+    fi
+  }
+
+  # On main with 1 commit — well below any threshold, no advisory.
+  drift_check advisory_absent "1 commit on main, threshold 20" "$drift_repo" 20
+
+  # Create a branch and add commits beyond the threshold.
+  git -C "$drift_repo" switch -q -c feat/drift-test
+  i=0
+  while [ $i -lt 21 ]; do
+    git -C "$drift_repo" -c user.name=t -c user.email=t@example.com \
+      commit -q --allow-empty -m "chore: commit $i"
+    i=$((i + 1))
+  done
+  drift_check advisory_present "21 commits ahead, threshold 20" "$drift_repo" 20
+  drift_check advisory_absent  "21 commits ahead, threshold 25" "$drift_repo" 25
+else
+  echo "skip  branch-drift-hook cases: jq is not installed"
+fi
+
+# --- ci-gate-hook ---
+echo
+echo "ci-gate-hook"
+
+if command -v jq >/dev/null 2>&1; then
+  cg_repo=$tmp/cigate
+  git init -q -b main "$cg_repo"
+  git -C "$cg_repo" -c user.name=t -c user.email=t@example.com \
+    commit -q --allow-empty -m "chore: seed"
+  git -C "$cg_repo" switch -q -c feat/ci-test
+
+  # ci_gate <expected allow|deny> <name> <mocked gh output>
+  ci_gate() {
+    payload=$(jq -n --arg cwd "$cg_repo" '{cwd: $cwd, tool_input: {command: "gh pr create --title x"}}')
+    # Inject a fake gh that returns the given JSON for pr list.
+    mock_gh=$tmp/gh
+    printf '#!/bin/sh\nprintf '"'"'%s\n'"'"' '"'"'%s'"'"'\n' "$3" >"$mock_gh"
+    chmod +x "$mock_gh"
+    out=$(printf '%s' "$payload" \
+      | PATH="$tmp:$PATH" bash "$root/.claude/hooks/ci-gate-hook.sh" 2>/dev/null)
+    exit_code=$?
+    if [ "$1" = "deny" ]; then
+      if [ "$exit_code" -eq 2 ] || printf '%s' "$out" | grep -q '"block"'; then
+        passed=$((passed + 1)); printf 'ok    pass  ci-gate: %s\n' "$2"
+      else
+        failed=$((failed + 1)); printf 'FAIL  pass  ci-gate: %s (expected deny, got allow)\n' "$2"
+      fi
+    else
+      if [ "$exit_code" -eq 0 ]; then
+        passed=$((passed + 1)); printf 'ok    pass  ci-gate: %s\n' "$2"
+      else
+        failed=$((failed + 1)); printf 'FAIL  pass  ci-gate: %s (expected allow, got deny)\n' "$2"
+      fi
+    fi
+  }
+
+  # No existing PR → allow.
+  ci_gate allow "no existing PR" "[]"
+  # Existing PR, CI passing → allow.
+  ci_gate allow "existing PR, CI passing" \
+    '[{"number":1,"statusCheckRollup":[{"conclusion":"SUCCESS"}]}]'
+  # Existing PR, CI failing → deny.
+  ci_gate deny "existing PR, CI failing" \
+    '[{"number":2,"statusCheckRollup":[{"conclusion":"FAILURE"}]}]'
+  # Existing PR, CI timed out → deny.
+  ci_gate deny "existing PR, CI timed out" \
+    '[{"number":3,"statusCheckRollup":[{"conclusion":"TIMED_OUT"}]}]'
+else
+  echo "skip  ci-gate-hook cases: jq is not installed"
+fi
+
 echo
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
