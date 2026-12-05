@@ -153,13 +153,11 @@ Do not continue to step 6, 7 or 8 until the messages are clean.
 
 #### 6a. Create a branch (detached HEAD only)
 
-If HEAD is detached, create a branch from it:
+If HEAD is detached, invoke `create-branch` to create the branch. It will
+invoke `issue-create` first if no issue number is available, then derive
+the branch name from the issue type and number and check it out.
 
-```bash
-git switch -c <branch-name>
-```
-
-Use the naming convention from `workspace-setup`: `<type>/<slug>[-<issue>]`.
+Do not use `git switch -c` manually — `create-branch` owns branch naming.
 
 #### 6b. Push
 
@@ -311,8 +309,8 @@ saying so. Even if the PR is open, the branch stays.
 
 #### 10a. Comment on the issue
 
-Determine the issue number `<n>` from one of: the branch-name suffix
-(e.g. `feat/slug-123` → `123`), the `Closes #N` line in the PR body, or
+Determine the issue number `<n>` from one of: the branch name
+(e.g. `story/123` → `123`), the `Closes #N` line in the PR body, or
 the linked issue on the project board.
 
 If a PR was opened:
