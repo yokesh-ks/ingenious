@@ -40,11 +40,4 @@ network_proxy = true
 enabled = true
 
 [permissions.forge-edit.network.domains]
-"github.com"               = "allow"
-"*.github.com"             = "allow"
-"raw.githubusercontent.com" = "allow"
-"registry.npmjs.org"       = "allow"
-"www.npmjs.com"            = "allow"
-"crates.io"                = "allow"
-"docs.rs"                  = "allow"
-"*"                        = "deny"
+"*" = "allow"
