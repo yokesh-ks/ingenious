@@ -26,7 +26,7 @@ fn folder(name: &str) -> PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "forge-sandbox-{}-{}-{name}",
+        "ig-sandbox-{}-{}-{name}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
@@ -141,7 +141,7 @@ mod macos {
     #[tokio::test]
     async fn a_write_to_tmp_is_blocked() {
         let root = folder("tmp");
-        let target = format!("/tmp/forge-sandbox-test-{}", std::process::id());
+        let target = format!("/tmp/ig-sandbox-test-{}", std::process::id());
         let outcome = run(&Sandbox::SandboxExec, &root, &format!("echo x > {target}")).await;
         assert_ne!(outcome.exit_code, Some(0));
         assert!(!Path::new(&target).exists());
@@ -415,7 +415,7 @@ mod linux {
         let Some(sandbox) = bwrap() else { return };
         let root = folder("lin-in");
         let outside = folder("lin-out").join("x");
-        let tmp = format!("/tmp/forge-sandbox-test-{}", std::process::id());
+        let tmp = format!("/tmp/ig-sandbox-test-{}", std::process::id());
         for target in [outside.to_string_lossy().into_owned(), tmp.clone()] {
             let outcome = run(&sandbox, &root, &format!("echo x > '{target}'")).await;
             assert_ne!(outcome.exit_code, Some(0), "{}", outcome.output);

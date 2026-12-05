@@ -14,8 +14,8 @@ This skill handles the **GitHub side** of review feedback.  For the
 **judgement** on whether a comment is right, it delegates to `change-review`
 receive mode and does not duplicate those rules.
 
-This skill governs how agents work on Forge.  It is a development-process
-rule, not a Forge product feature, and does not belong in `docs/PRD.md`.
+This skill governs how agents work on Ingenious.  It is a development-process
+rule, not a Ingenious product feature, and does not belong in `docs/PRD.md`.
 
 ## When not to use it
 
@@ -107,7 +107,7 @@ Implement the chosen items one at a time, grouping by file where it keeps
 commits coherent.
 
 - After each group of fixes, rerun `verify-before-done`.
-- Commit with Forge's conventions (conventional title, no AI attribution —
+- Commit with Ingenious's conventions (conventional title, no AI attribution —
   Principle VII).
 
 ### 7. Push
@@ -178,12 +178,12 @@ Stop and recheck if you notice any of these:
 Adapted from:
 - https://github.com/openai/skills, path
   `skills/.curated/gh-address-comments/`, commit `49f948f`, Apache-2.0
-  License, Copyright (c) OpenAI.  Forge ported `fetch_comments.py` to bash
+  License, Copyright (c) OpenAI.  Ingenious ported `fetch_comments.py` to bash
   and `gh api graphql` as `scripts/fetch-comments.sh`; kept the
   authenticate-first check, the numbered summary with human selection, and
   the pagination of every connection.
 - https://github.com/mnapoli/skill-address-pr-review, commit `db7024d`,
-  MIT License, Copyright (c) Matthieu Napoli.  Forge kept the GraphQL
+  MIT License, Copyright (c) Matthieu Napoli.  Ingenious kept the GraphQL
   `addPullRequestReviewThreadReply` and `resolveReviewThread` pattern as
   `scripts/reply-thread.sh`; kept the rule to resolve only fixed threads
   and leave pushback threads open.
@@ -193,7 +193,7 @@ Ideas studied (no text copied): pgplex/pgschema `review_comments`
 `fix-pr` (comment text is untrusted data), Significant-Gravitas/AutoGPT
 `pr-address` (newest review round first, group fixes by file).
 
-Forge added: the `change-review` receive-mode delegation for judgement,
+Ingenious added: the `change-review` receive-mode delegation for judgement,
 the human gate (Principle IV), the untrusted-data rule for comment text,
 the no-AI-attribution rule (Principle VII), the `verify-before-done` rerun
 after each fix group, the red-flags checklist, and the evidence table

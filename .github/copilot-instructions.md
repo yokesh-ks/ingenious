@@ -1,4 +1,4 @@
-# Ingenious Forge — GitHub Copilot instructions
+# Ingenious — GitHub Copilot instructions
 # Mirrors the agent permission policy in docs/process/agent-permissions.md.
 
 ## Allowed without asking

@@ -13,7 +13,7 @@ fn repo(name: &str) -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir()
         .join(format!(
-            "forge-projects-{}-{}",
+            "ig-projects-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ))
@@ -29,13 +29,13 @@ async fn pool() -> sqlx::SqlitePool {
 #[tokio::test]
 async fn opening_a_repository_records_it_as_a_recent_project() {
     let pool = pool().await;
-    let path = repo("forge");
+    let path = repo("myapp");
 
     let project = projects::open_project(&pool, path.to_str().unwrap())
         .await
         .unwrap();
 
-    assert_eq!(project.name, "forge");
+    assert_eq!(project.name, "myapp");
     assert_eq!(project.path, path.to_string_lossy());
     assert!(project.last_opened_at > 1_600_000_000_000);
     assert_eq!(

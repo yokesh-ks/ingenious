@@ -12,8 +12,8 @@ Produce a retrospective document with sourced findings, an acceptance
 verdict and owned action items. Every finding must cite a source;
 unsourced findings are dropped.
 
-This skill governs how agents work on Forge. It is a development-process
-rule, not a Forge product feature, and does not belong in `docs/PRD.md`.
+This skill governs how agents work on Ingenious. It is a development-process
+rule, not a Ingenious product feature, and does not belong in `docs/PRD.md`.
 
 ## When not to use it
 
@@ -184,13 +184,13 @@ Adapted from the retrospective skill in
 https://github.com/bmad-code-org/BMAD-METHOD, path
 `skills/bmad-retrospective/`, commit
 `61e01f82644c4bb533750cfa0d6d61ab61d2cc9b`, MIT License, Copyright (c)
-2025 BMad Code, LLC. See `LICENSE`. Forge kept: the five-phase structure
+2025 BMad Code, LLC. See `LICENSE`. Ingenious kept: the five-phase structure
 (gather, analyze, decide, finalize), the sourced-findings rule, the
 accepted/accepted-with-open-items/rejected verdict, the evidence
 inventory with gap tracking, the aggregate analysis views, and the
-action-item routing. Forge dropped: the team discussion phase, the
+action-item routing. Ingenious dropped: the team discussion phase, the
 TOML ticket tree, `customize.toml`, personas and the `render_skill.py`
-launcher. Forge added: the user-concerns step, GitHub-native evidence
+launcher. Ingenious added: the user-concerns step, GitHub-native evidence
 gathering (`gh` and `git`), the behaviour-check step, instruction-type
 action items with principle governance routing, and the retro document
 template with frontmatter.

@@ -33,7 +33,7 @@ impl SecretStore {
                     .mode();
                 if mode & 0o077 != 0 {
                     return Err(format!(
-                        "{} can be read by other users (mode {:o}); run `chmod 600 {}` and restart Forge",
+                        "{} can be read by other users (mode {:o}); run `chmod 600 {}` and restart Ingenious",
                         key_file.display(),
                         mode & 0o777,
                         key_file.display()

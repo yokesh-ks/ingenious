@@ -1,4 +1,4 @@
-# Ingenious Forge — Codex instructions
+# Ingenious — Codex instructions
 
 Codex reads `AGENTS.md` in the project root natively. All project rules,
 conventions, skills and the agent permission policy are there.

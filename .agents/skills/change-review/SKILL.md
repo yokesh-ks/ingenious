@@ -14,8 +14,8 @@ Named `change-review` to avoid clashing with the built-in `code-review`
 command. The skill may use that command as one reviewer engine when it is
 available, but it works without it.
 
-This skill governs how agents work on Forge. It is a development-process
-rule, not a Forge product feature, and does not belong in `docs/PRD.md`.
+This skill governs how agents work on Ingenious. It is a development-process
+rule, not a Ingenious product feature, and does not belong in `docs/PRD.md`.
 
 ## When not to use it
 
@@ -224,13 +224,13 @@ Stop if you notice any of these in your own draft:
 Adapted from two skills in https://github.com/obra/superpowers, paths
 `skills/requesting-code-review/` and `skills/receiving-code-review/`,
 commit `2ce8aa15d05bd57213e6f746f953aafb7ded7a8b`, MIT License, Copyright
-(c) 2025 Jesse Vincent. See `LICENSE`. Forge kept: the reviewer subagent
+(c) 2025 Jesse Vincent. See `LICENSE`. Ingenious kept: the reviewer subagent
 dispatch with placeholder template, the Critical/Important/Minor severity
 tiers, the READ→UNDERSTAND→VERIFY→EVALUATE→RESPOND→IMPLEMENT response
 pattern, the forbidden performative phrases, the clarification-before-any-
 implementation rule, the YAGNI check, and the GitHub replies endpoint.
-Forge added: the mandatory `verify-before-done` precondition, the
-Forge-specific review order (PRD/story consistency and Principles before
+Ingenious added: the mandatory `verify-before-done` precondition, the
+Ingenious-specific review order (PRD/story consistency and Principles before
 correctness), human approval as the final gate (Principle IV), the
 handling-sources table, and the per-item `verify-before-done` after each
 fix.

@@ -94,7 +94,7 @@ impl AnthropicProvider {
         }
     }
 
-    /// Another service that speaks the Messages API, added by the user. Forge
+    /// Another service that speaks the Messages API, added by the user. Ingenious
     /// knows nothing about its models, so they offer no effort setting.
     pub fn custom(id: &str, name: &str, base_url: &str, models: &[ProviderModel]) -> Self {
         Self {

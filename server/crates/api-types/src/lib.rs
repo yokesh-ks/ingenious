@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A folder the user opened in Forge. Times are milliseconds since the
+/// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Project {

@@ -3,6 +3,6 @@ name = "utils"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Shared helpers for the Forge backend (stub)"
+description = "Shared helpers for the Ingenious backend (stub)"
 
 [dependencies]

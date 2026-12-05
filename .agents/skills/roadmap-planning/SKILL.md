@@ -83,7 +83,7 @@ run Mode D first and show what exists; do not create a second set.
 
 1. **Milestones.** One per PRD §9 phase, titled `Phase <n> — <name>`
    (`Phase 0 — Foundation`, `Phase 1 — MVP`, `Phase 2 — v1.0`,
-   `Phase 3 — Forge Board`, `Phase 4 — Cloud`). The description is the
+   `Phase 3 — Ingenious Board`, `Phase 4 — Cloud`). The description is the
    phase's §9 exit criterion, verbatim. Reuse milestones that exist.
 2. **Capability map.** For the next one or two phases, list the
    capabilities each needs, one row per capability:
@@ -216,7 +216,7 @@ Exit: <PRD §9 exit criterion>
 
 | Epic | PRD | Refined | Stories done | State |
 | --- | --- | --- | --- | --- |
-| [#30 Forge opens in the browser](<url>) | §6.2 | yes | 2/4 | open |
+| [#30 Ingenious opens in the browser](<url>) | §6.2 | yes | 2/4 | open |
 | [#31 Agent edits a file in one session](<url>) | §6.1 | no | — | open |
 
 ## Phase 1 — MVP
@@ -265,7 +265,7 @@ Adapted from `planning-and-task-breakdown` and `spec-driven-development`
 in https://github.com/addyosmani/agent-skills, paths
 `skills/planning-and-task-breakdown/` and `skills/spec-driven-development/`,
 commit `eb07f19f52c2669f2364897aaa293e2aaddd7b1c`, MIT License, Copyright
-(c) 2025 Addy Osmani. See `LICENSE`. Forge kept vertical slicing, XS–XL
+(c) 2025 Addy Osmani. See `LICENSE`. Ingenious kept vertical slicing, XS–XL
 sizing with its split rules, the external-tracker and never-overwrite
 rules, and the capability map; it replaced the `tasks/` files with GitHub
 issues plus `docs/ROADMAP.md`. Thin-then-refined epics and the replan flow

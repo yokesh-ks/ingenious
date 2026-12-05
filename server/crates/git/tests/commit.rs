@@ -26,7 +26,7 @@ fn run(dir: &Path, args: &[&str]) -> String {
 fn repo() -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "forge-gitc-{}-{}",
+        "ig-gitc-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));

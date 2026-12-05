@@ -98,12 +98,12 @@ Decision: YYYY-MM-DD — <what changed and why> -->
 ```markdown
 ### Outcome
 
-A user runs `npx ingenious` and the Forge home page opens in their
+A user runs `npx ingenious` and the Ingenious home page opens in their
 browser, served by the local server.
 
 ### Why
 
-Forge's zero-install promise depends on one command doing everything.
+Ingenious's zero-install promise depends on one command doing everything.
 Without a working launcher and server, no other feature is reachable.
 
 ### PRD references

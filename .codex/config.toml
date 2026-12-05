@@ -1,17 +1,17 @@
-# Ingenious Forge — Codex CLI permissions
+# Ingenious — Codex CLI permissions
 # Mirrors docs/process/agent-permissions.md.
 # Shell-level allow/ask/deny rules are in AGENTS.md (read natively by Codex).
 
-default_permissions = "forge-edit"
+default_permissions = "ig-edit"
 
 [features]
 network_proxy = true
 
 # Filesystem: workspace write, credential files denied
-[permissions.forge-edit.filesystem]
+[permissions.ig-edit.filesystem]
 ":minimal" = "read"
 
-[permissions.forge-edit.filesystem.":workspace_roots"]
+[permissions.ig-edit.filesystem.":workspace_roots"]
 "."                          = "write"
 "**/.env"                    = "deny"
 "**/.env.local"              = "deny"
@@ -29,15 +29,15 @@ network_proxy = true
 ".github/workflows/**"       = "deny"
 
 # Home credential files
-[permissions.forge-edit.filesystem]
+[permissions.ig-edit.filesystem]
 "~/.ssh"        = "deny"
 "~/.aws"        = "deny"
 "~/.npmrc"      = "deny"
 "~/.git-credentials" = "deny"
 
 # Network: allow GitHub, npm, crates.io; deny everything else via proxy
-[permissions.forge-edit.network]
+[permissions.ig-edit.network]
 enabled = true
 
-[permissions.forge-edit.network.domains]
+[permissions.ig-edit.network.domains]
 "*" = "allow"

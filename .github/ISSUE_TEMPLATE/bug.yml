@@ -65,7 +65,7 @@ body:
     attributes:
       label: Severity
       options:
-        - Critical — data loss, security issue, or Forge unusable with no workaround
+        - Critical — data loss, security issue, or Ingenious unusable with no workaround
         - Major — a feature is broken and a workaround exists
         - Minor — cosmetic or a small annoyance
     validations:
