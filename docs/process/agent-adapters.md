@@ -79,8 +79,10 @@ They are a starting point for the adapter, not a commitment.
 | Agent | Reads instructions from | Skill discovery | Permission config | Notes |
 |---|---|---|---|---|
 | Claude Code | `CLAUDE.md` → `@AGENTS.md` | `.claude/skills/` symlinks | `.claude/settings.json` | Primary agent; fully wired |
-| Cursor | `.cursor/rules/*.mdc`, project `.cursorrules` | `.cursor/rules/` or includes | Settings / `.cursor/` config | Would need a pointer to `AGENTS.md` in its rules |
+| Cursor | `.cursor/rules` | `.cursor/rules/` or includes | `.cursor/rules` allow/ask/deny sections | Partially wired — `.cursor/rules` created with full policy |
+| Cline | `.clinerules` | Reads files on request | `.clinerules` allow/ask/deny sections | Partially wired — `.clinerules` created with full policy |
+| GitHub Copilot (agent mode) | `.github/copilot-instructions.md` | Custom instructions, MCP | Org policies | Partially wired — `.github/copilot-instructions.md` created with full policy |
+| OpenCode | `AGENTS.md` natively | `agents/` or configured paths | `opencode.jsonc` | Partially wired — `opencode.jsonc` created with full V2 permission rules |
+| DeepSeek (deepseek-tui) | `AGENTS.md` natively | Reads files on request | No built-in permission system | Reads `AGENTS.md` directly — already covered; policy enforced by git hooks and CI |
 | Windsurf (Codeium) | `.windsurfrules`, workspace rules | Cascade memories, workspace rules | Built-in sandbox | Would need a pointer to `AGENTS.md` |
 | Aider | `.aider.conf.yml`, conventions file | Reads files on request | No built-in permission system | Would need the conventions file to point at `AGENTS.md` |
-| Codex (OpenAI) | `AGENTS.md` natively | `agents/` or configured paths | Sandbox + approval config | May read `AGENTS.md` directly; skill paths need mapping |
-| GitHub Copilot (agent mode) | `.github/copilot-instructions.md` | Custom instructions, MCP | Org policies | Would need instructions to point at `AGENTS.md` |
