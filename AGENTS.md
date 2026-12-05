@@ -449,6 +449,8 @@ not in the workflow file.
 
 ## Issue tracking
 
+See [`docs/process/issue-standards.md`](docs/process/issue-standards.md) for the complete issue creation and management standards.
+
 Labels are defined in [`.github/labels.json`](.github/labels.json); each
 description says when to apply the label. Use only these labels, and add
 new ones to the file first, then sync.
