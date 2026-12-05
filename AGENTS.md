@@ -195,6 +195,21 @@ working.
   - `skill-intake/`: the standard way to add, adapt, vendor or check a
     project skill, adapted from https://github.com/obra/superpowers (MIT,
     see its `LICENSE`).
+  - `find-skills/`: discovers installed project skills and suggests external
+    skills that could be adapted; scans `.agents/skills/` frontmatter, searches
+    upstream GitHub sources and routes skill creation to `skill-intake`; adapted
+    from https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
+  - `web-design-guidelines/`: reviews `apps/web/src/` files against the live
+    Vercel Web Interface Guidelines and Ingenious stack conventions (Tailwind,
+    Shadcn UI, Biome, feature structure, ADRs 0002/0009/0010/0013); reports
+    findings in `file:line` format; adapted from
+    https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
+  - `skill-reviewer/`: audits an existing skill for readiness, trigger
+    accuracy, workflow completeness and safety boundaries; runs `check-skill.sh`
+    for structural compliance then applies a semantic rubric in
+    `references/review-rubric.md`; assigns `blocked`/`revise`/`ready` and an
+    assurance level; adapted from https://github.com/bytedance/deer-flow (MIT,
+    see its `LICENSE`).
   - `workspace-setup/`: gives change work an isolated, correctly named
     branch (or worktree) and records a baseline before the first edit,
     adapted from https://github.com/obra/superpowers (MIT, see its
@@ -288,6 +303,14 @@ working.
     using the issue's live type and number — owns issue-type discovery, slug
     normalization, branch-name generation, Git preflight checks, branch
     creation, checkout and verification.
+  - `deep-research/`: structured, evidence-backed research on technologies, AI
+    developments, products, architecture decisions, competitors and
+    opportunities; auto-selects a research mode (quick, comparative, technical,
+    deep, competitive, opportunity, AI technology), runs a phased
+    investigate-validate-analyse workflow, and routes findings to
+    `signal-intake`, `issue-create`, `decision-records`, `roadmap-planning` or
+    `skill-intake` with a prepared handoff payload; adapted from
+    https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
@@ -355,6 +378,12 @@ For any meaningful engineering request, start with front-door triage:
   post-launch check and rollback plan. Every publish needs maintainer
   approval. Do not invoke it until the npm launcher and cross-platform
   binaries exist (PRD Phase 0).
+- **Research**: Use `deep-research` for any investigation needing current
+  evidence, source comparison or multi-dimension synthesis — technology
+  evaluation, competitive analysis, architecture decisions, opportunity
+  identification. It auto-selects a research mode, validates claims with
+  labelled confidence levels, and routes findings to the appropriate skill
+  for action with a prepared handoff payload.
 - **All other requests**: Use normal conversational or investigative behavior
   without forcing an SOP workflow.
 
