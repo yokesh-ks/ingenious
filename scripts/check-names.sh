@@ -1,7 +1,7 @@
 #!/bin/sh
-# Check that tracked files do not contain the old product name
-# (case-insensitive, word-boundary match for "forge"). Stops it from
-# creeping back after the rename (#300, Epic #287). POSIX sh. CI job: names.
+# Check that tracked files do not contain the old product name ("f-o-r-g-e",
+# case-insensitive, word-boundary). Stops it from creeping back after the
+# rename (#300, Epic #287). POSIX sh. CI job: names.
 #
 # Usage: scripts/check-names.sh
 #
