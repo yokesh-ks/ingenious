@@ -226,23 +226,12 @@ if ! gh auth status &> /dev/null; then
     exit 1
 fi
 
-# Build labels array
+# Build labels array — type label + area labels only
+# Priority (P0/P1/P2) and Size (size:*) are Issue Fields, not labels
 LABELS=("$TYPE")
 for area in "${AREAS[@]}"; do
     LABELS+=("$area")
 done
-
-# Map priority to label
-case "$PRIORITY" in
-    "Critical") LABELS+=("P0") ;;
-    "High") LABELS+=("P1") ;;
-    "Low") LABELS+=("P2") ;;
-esac
-
-# Add effort label for stories
-if [[ "$TYPE" == "Story" && -n "$EFFORT" ]]; then
-    LABELS+=("size:$EFFORT")
-fi
 
 # Create temp file for body
 TEMP_BODY=$(mktemp)

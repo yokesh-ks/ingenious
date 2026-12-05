@@ -465,9 +465,9 @@ new ones to the file first, then sync.
 - **Area**, one or more: `area:agent`, `area:web-ui`, `area:board`,
   `area:server`, `area:launcher`, `area:skills`, `area:process`,
   `area:docs`.
-- **Priority**, stories and bugs: `P0`, `P1`, `P2`, as in PRD §6.
-- **Size**, stories: `size:XS`, `size:S`, `size:M`, `size:L` (`L` means
-  split it first).
+- **Priority** (stories and bugs) and **Size** (stories) are **Issue
+  Fields** on the project board, not labels. Set by `issue-create` and
+  `issue-triage` via `gh project item-edit`.
 - **Flags**: `blocked`, `stale`, `needs-decision`, `good first issue`,
   `help wanted`.
 
