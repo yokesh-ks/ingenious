@@ -311,6 +311,10 @@ working.
     `signal-intake`, `issue-create`, `decision-records`, `roadmap-planning` or
     `skill-intake` with a prepared handoff payload; adapted from
     https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
+  - `write-commit/`: stages and commits the current changes following the
+    project's `[#N]: subject` commit format — extracts the issue number from
+    the branch name, composes a subject line, presents a commit plan for
+    confirmation, executes the commit, and verifies with `git log`.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
@@ -384,6 +388,11 @@ For any meaningful engineering request, start with front-door triage:
   identification. It auto-selects a research mode, validates claims with
   labelled confidence levels, and routes findings to the appropriate skill
   for action with a prepared handoff payload.
+- **Commit changes**: Use `write-commit` to stage and commit work following
+  the project's `[#N]: subject` format. It extracts the issue number from
+  the branch, auto-stages tracked files if nothing is staged, and verifies
+  the commit. `code-assist` delegates its commit phase here automatically;
+  invoke it directly for a standalone commit outside a full build flow.
 - **All other requests**: Use normal conversational or investigative behavior
   without forcing an SOP workflow.
 
