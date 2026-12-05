@@ -3,57 +3,159 @@ name: issue-create
 description: Use when an agent needs to create a GitHub issue (Epic, Story, Bug, or Chore) with correct type, fields, sub-issue link, and project board status. Every skill that currently calls `gh issue create` directly will invoke this skill instead.
 ---
 
-# Issue Create
+# Issue create
 
-The single entry point for all agent-driven GitHub issue creation. Ensures every issue is created consistently with the correct type, fields, sub-issue link and project board status.
+Single entry point for all agent-driven GitHub issue creation. Ensures
+every issue is created with the correct type, body structure, labels,
+Priority/Size project fields, sub-issue link, and board status.
 
 ## When not to use it
 
-- Human-driven issue creation through the GitHub web UI.
-- Creating issues outside the `yokesh-ks/ingenious-forge` repository.
-- One-off manual issue creation where the full automation is not needed.
-
-## Workflow
-
-1. **Validate inputs.** Check that `type` is one of `Epic`, `Story`, `Bug`, `Chore`; `title` matches the naming convention (`[#N]: subject` or conventional commit); `area` labels are valid; `priority` is `Critical`, `High`, or `Low`; `effort` (stories only) is `XS`, `S`, `M`, or `L`.
-
-2. **Validate and assemble the body.** Require a non-empty `body`. Read the matching `.github/ISSUE_TEMPLATE/<type>.yml`, require each template field marked `required: true`, and assemble a Markdown body with `### <Label>` sections. Write the body to a temporary file.
-
-3. **Create the issue.** Run `gh issue create --type <type> --title "<title>" --body-file <temp-file> --label <labels>` to create the issue. Capture the new issue number.
-
-4. **Set Issue Fields.** Use `gh api` to set the Priority and Effort (for stories) custom fields on the issue.
-
-5. **Link as sub-issue.** If `parent` is provided, run `gh issue edit <new-issue> --parent <parent>` to link it as a sub-issue.
-
-6. **Add to project board.** Use `gh project item-add 34 --owner yokesh-ks --url https://github.com/yokesh-ks/ingenious-forge/issues/<new-issue>` to add the issue to project 34. Then set the Status field to `Backlog` (default for new items).
-
-7. **Return the issue number.** Output the new issue number for the caller.
+- Editing or closing an existing issue (use `gh issue edit` / `gh issue close` directly).
+- Creating a pull request.
 
 ## Inputs
 
-| Parameter | Required | Description |
-|-----------|----------|-------------|
-| `type` | Yes | Issue type: `Epic`, `Story`, `Bug`, `Chore` |
-| `title` | Yes | Issue title, validated against naming convention |
-| `body` | Yes | Issue body assembled from template fields |
-| `parent` | No | Parent issue number for sub-issue linking |
-| `area` | Yes | One or more area labels (e.g., `area:agent`, `area:web-ui`) |
-| `priority` | Yes | Priority: `Critical`, `High`, `Low` (maps to P0, P1, P2) |
-| `effort` | Stories only | Effort: `XS`, `S`, `M`, `L` |
-| `milestone` | Epics only | Phase milestone for product epics |
+| Input | Values | Required |
+|---|---|---|
+| `type` | `Epic` \| `Story` \| `Bug` \| `Chore` | Yes |
+| `title` | String — must pass title validation below | Yes |
+| `body` | Markdown string with the correct template headings | Yes |
+| `parent` | Issue number of the parent epic | No (stories only) |
+| `area` | One or more of `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | Yes |
+| `priority` | `P0` \| `P1` \| `P2` | Stories and bugs |
+| `size` | `XS` \| `S` \| `M` \| `L` | Stories |
+| `milestone` | GitHub milestone title | Epics only |
 
-## Outputs
+## Workflow
 
-- New issue number (stdout)
-- Issue created on GitHub with correct labels, fields, and project board status
+### 1. Validate the title
 
-## Red flags
+The title must match one of:
+- `[#N]: <subject>` where N is a known issue number (preferred)
+- `type(scope)?: <subject>` where type is `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `build`, `ci`, `perf` or `revert`
 
-- Title does not match `[#N]: subject` or conventional commit format — reject and ask for correction.
-- Invalid area label — reject and list valid options.
-- Missing required fields for the issue type — reject with specific missing field names.
-- `gh` CLI not authenticated — fail with clear error message.
+Subject cap: 72 characters. No trailing period. If validation fails, stop
+and return the error — do not create the issue.
 
-## Provenance
+### 2. Assemble the body
 
-Adapted from the issue creation patterns in `roadmap-planning` and `auto-ship` skills in this repository. Forge kept the consistent issue creation flow, template-based body assembly, and project board integration; it unified the previously scattered `gh issue create` calls into a single reusable skill.
+Use the headings from the matching template. Each template field's `label`
+becomes a `### <label>` heading, in order:
+
+**Epic:** `### Outcome`, `### PRD references`, `### Milestone`,
+`### Boundaries`, `### Done when`, `### Dependencies`, `### Refined`,
+`### Open questions`, `### Suggested area`
+
+**Story:** `### Epic`, `### Outcome`, `### Acceptance criteria`,
+`### PRD references`, `### Size`, `### Priority`, `### Dependencies`,
+`### Likely areas`, `### How to verify`, `### Next step`, `### Suggested area`
+
+**Bug:** `### What happened`, `### What was expected`,
+`### Steps to reproduce`, `### Version or commit`, `### OS`, `### Browser`,
+`### Logs or screenshots`, `### Severity`, `### Regression test idea`,
+`### Suggested area`
+
+**Chore:** `### What and why`, `### Done when`, `### Suggested area`
+
+### 3. Write body to a temp file
+
+```bash
+BODY_FILE=$(mktemp /tmp/issue-body-XXXXXX.md)
+cat > "$BODY_FILE" << 'BODY'
+<assembled body>
+BODY
+```
+
+### 4. Create the issue
+
+```bash
+R=yokesh-ks/ingenious-forge
+
+gh issue create \
+  --repo "$R" \
+  --type "<type>" \
+  --title "<title>" \
+  --label "<type-label>,<area-label(s)>[,<priority-label>][,<size-label>]" \
+  --body-file "$BODY_FILE" \
+  [--milestone "<milestone>"] \
+  --format json --jq .number
+```
+
+Capture the returned issue number as `ISSUE_NUM`.
+
+Type → label mapping: Epic → `epic`, Story → `story`, Bug → `bug`,
+Chore → `chore`.
+
+Priority → label: P0 → `P0`, P1 → `P1`, P2 → `P2`.
+Size → label: XS → `size:XS`, S → `size:S`, M → `size:M`, L → `size:L`.
+
+### 5. Link as sub-issue (stories only)
+
+If `parent` is given:
+
+```bash
+gh issue edit "$ISSUE_NUM" --repo "$R" --parent <parent>
+```
+
+### 6. Add to project board and set fields
+
+```bash
+P=PVT_kwHOBAdtHM4BpdXc
+
+# Add to project (idempotent)
+item=$(gh project item-add 34 --owner yokesh-ks \
+  --url "https://github.com/$R/issues/$ISSUE_NUM" \
+  --format json --jq .id)
+
+# Status → Backlog (auto-set by workflow, but set explicitly for safety)
+gh project item-edit --project-id $P --id "$item" \
+  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn47Y8 \
+  --single-select-option-id fdb23e39
+```
+
+Set Priority field (stories and bugs):
+
+| Priority | Option id |
+|---|---|
+| P0 | `d08c3f9a` |
+| P1 | `75517596` |
+| P2 | `2b0747d7` |
+
+```bash
+gh project item-edit --project-id $P --id "$item" \
+  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_y8 \
+  --single-select-option-id <priority-option-id>
+```
+
+Set Size field (stories only):
+
+| Size | Option id |
+|---|---|
+| XS | `58c8132b` |
+| S  | `ecae9bfa` |
+| M  | `42f7c129` |
+| L  | `0b773a21` |
+
+```bash
+gh project item-edit --project-id $P --id "$item" \
+  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_0o \
+  --single-select-option-id <size-option-id>
+```
+
+### 7. Return
+
+Output the issue number and URL so the calling skill can use them:
+
+```
+Created: #<ISSUE_NUM> https://github.com/yokesh-ks/ingenious-forge/issues/<ISSUE_NUM>
+```
+
+Clean up: `rm -f "$BODY_FILE"`
+
+## References
+
+- Issue templates: `.github/ISSUE_TEMPLATE/`
+- Project board fields and ids: `docs/process/project-board.md`
+- Label definitions: `.github/labels.json`
+- Commit/title convention: `AGENTS.md` § Conventions
