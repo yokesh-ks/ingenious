@@ -319,6 +319,13 @@ working.
     checks commit hygiene, pushes, builds a minimal body with `Closes #N`,
     runs the repo's PR body check, opens the PR, and adds it to the project
     board; no verify or review gates, so other skills can delegate to it.
+  - `pr-gate/`: validates code changes locally before creating or updating a
+    Pull Request — detects the tech stack and affected packages dynamically,
+    aligns checks with the CI workflow, runs build/lint/type-check/format/tests
+    in order, distinguishes new failures from pre-existing ones, fixes
+    auto-fixable issues, and produces a structured `READY` / `BLOCKED` /
+    `ESCALATION` report; invoked by `epic-auto-ship` before raising or
+    updating PRs; never commits, pushes or creates PRs itself.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
