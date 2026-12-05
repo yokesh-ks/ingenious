@@ -1,0 +1,50 @@
+# Ingenious Forge — Codex CLI permissions
+# Mirrors docs/process/agent-permissions.md.
+# Shell-level allow/ask/deny rules are in AGENTS.md (read natively by Codex).
+
+default_permissions = "forge-edit"
+
+[features]
+network_proxy = true
+
+# Filesystem: workspace write, credential files denied
+[permissions.forge-edit.filesystem]
+":minimal" = "read"
+
+[permissions.forge-edit.filesystem.":workspace_roots"]
+"."                          = "write"
+"**/.env"                    = "deny"
+"**/.env.local"              = "deny"
+"**/.env.*.local"            = "deny"
+"**/.env.development"        = "deny"
+"**/.env.production"         = "deny"
+"**/.env.test"               = "deny"
+"**/*.pem"                   = "deny"
+"**/*.key"                   = "deny"
+"**/id_rsa"                  = "deny"
+"**/id_dsa"                  = "deny"
+"**/id_ecdsa"                = "deny"
+"**/id_ed25519"              = "deny"
+# CI trusted context — workflow files must not be written by an agent
+".github/workflows/**"       = "deny"
+
+# Home credential files
+[permissions.forge-edit.filesystem]
+"~/.ssh"        = "deny"
+"~/.aws"        = "deny"
+"~/.npmrc"      = "deny"
+"~/.git-credentials" = "deny"
+
+# Network: allow GitHub, npm, crates.io; deny everything else via proxy
+[permissions.forge-edit.network]
+enabled = true
+
+[permissions.forge-edit.network.domains]
+"github.com"               = "allow"
+"*.github.com"             = "allow"
+"raw.githubusercontent.com" = "allow"
+"registry.npmjs.org"       = "allow"
+"www.npmjs.com"            = "allow"
+"crates.io"                = "allow"
+"docs.rs"                  = "allow"
+"*"                        = "deny"

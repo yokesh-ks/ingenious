@@ -82,6 +82,7 @@ They are a starting point for the adapter, not a commitment.
 | Cursor | `.cursor/rules` | `.cursor/rules/` or includes | `.cursor/rules` allow/ask/deny sections | Partially wired — `.cursor/rules` created with full policy |
 | Cline | `.clinerules` | Reads files on request | `.clinerules` allow/ask/deny sections | Partially wired — `.clinerules` created with full policy |
 | GitHub Copilot (agent mode) | `.github/copilot-instructions.md` | Custom instructions, MCP | Org policies | Partially wired — `.github/copilot-instructions.md` created with full policy |
+| Codex CLI | `AGENTS.md` natively | `agents/` or configured paths | `.codex/config.toml` | Partially wired — filesystem/network sandbox in `config.toml`; shell rules via `AGENTS.md` |
 | OpenCode | `AGENTS.md` natively | `agents/` or configured paths | `opencode.jsonc` | Partially wired — `opencode.jsonc` created with full V2 permission rules |
 | DeepSeek (deepseek-tui) | `AGENTS.md` natively | Reads files on request | No built-in permission system | Reads `AGENTS.md` directly — already covered; policy enforced by git hooks and CI |
 | Windsurf (Codeium) | `.windsurfrules`, workspace rules | Cascade memories, workspace rules | Built-in sandbox | Would need a pointer to `AGENTS.md` |
