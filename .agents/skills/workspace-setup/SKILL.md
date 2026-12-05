@@ -57,22 +57,18 @@ git worktree list
 
 ### 2. Name and create the branch
 
-**When the work comes from a GitHub issue**, delegate to the `create-branch`
-skill. Pass the issue number and `origin/main` as the source branch (or the
-explicit base the user requested). `create-branch` handles issue-type
-discovery, slug normalisation, `git check-ref-format` validation, preflight
-checks and checkout. If it succeeds, skip to step 5. If it reports a
-conflict (dirty tree, existing branch), handle it per step 4 and re-invoke.
+An issue is always required before creating a branch.
 
-**When there is no issue** (exploratory branch, non-issue chore), name it
-manually:
+**If no issue number was provided**, invoke `issue-create` first. Gather the
+minimum inputs (`type`, `title`, `area`) from the user or the task
+description, then create the issue and use the returned number below.
 
-`<type>/<short-kebab-slug>`
-
-- `<type>`: `feat`, `fix`, `docs`, `chore`, `refactor` or `test`.
-- `<short-kebab-slug>`: two to four words from the task title.
-
-Then continue to step 4 to create it.
+**Once an issue number is in hand**, delegate to `create-branch`. Pass the
+issue number and `origin/main` as the source branch (or the explicit base
+the user requested). `create-branch` handles issue-type discovery, slug
+normalisation, `git check-ref-format` validation, preflight checks and
+checkout. If it succeeds, skip to step 5. If it reports a conflict (dirty
+tree, existing branch), handle it per step 4 and re-invoke.
 
 ### 3. Fetch the base
 
@@ -93,8 +89,7 @@ non-issue branches.
 
 | Situation | Action |
 | --- | --- |
-| Clean tree, no issue (manual branch from step 2) | `git switch -c <branch> origin/main`. No consent needed. |
-| Clean tree, issue work, `create-branch` succeeded | Branch is already checked out. Continue to step 5. |
+| Clean tree, `create-branch` succeeded | Branch is already checked out. Continue to step 5. |
 | `git status --porcelain` shows changes you did not make | Propose a worktree and **ask** before creating it. |
 | The user says another agent or session is working in this checkout | Propose a worktree and ask. |
 | The user asked for a worktree, or `AGENTS.md`/your instructions declare a worktree preference | Create one without asking; then invoke `create-branch` from inside it. |
@@ -219,7 +214,8 @@ Stop and go back a step if you notice any of these:
 - about to run `git worktree add` without having run step 1;
 - about to run `git stash`, `git reset`, `git checkout -- <file>` or
   `git clean` on changes you did not make;
-- naming a branch manually for issue-based work instead of invoking `create-branch`;
+- creating a branch without an issue number — invoke `issue-create` first if one is missing;
+- naming a branch manually instead of invoking `create-branch`;
 - a base other than a freshly fetched `origin/main` that the user did not
   ask for;
 - editing files before `baseline.md` exists.
