@@ -1,6 +1,6 @@
 ---
 name: pr-gate
-description: Use before creating or updating a Pull Request to validate code changes locally. Dynamically inspects the stack, detects affected packages, runs all applicable checks (build, lint, type-check, format, tests, deps), fixes failures, and reports PR readiness. Triggers include "run pr-gate", "validate before PR", "check before opening a PR", "local CI check", "pre-PR validation". Also invoked as a subroutine by epic-auto-ship before raising or updating PRs.
+description: Use before creating or updating a Pull Request to validate code changes locally. Dynamically inspects the stack, detects affected packages, runs all applicable checks (build, lint, type-check, format, tests, deps), fixes failures, and reports PR readiness. Triggers include "run pr-gate", "validate before PR", "check before opening a PR", "local CI check", "pre-PR validation". Also invoked as a subroutine by auto-ship before raising or updating PRs.
 ---
 
 # PR Gate
@@ -234,9 +234,9 @@ Never print `READY` while any new failure is unresolved.
 
 ---
 
-## Integration with epic-auto-ship
+## Integration with auto-ship
 
-`epic-auto-ship` invokes `pr-gate` between `verify-before-done` and
+`auto-ship` invokes `pr-gate` between `verify-before-done` and
 `branch-finishing`. When called as a subroutine:
 
 1. Run steps 1–7 as normal.
