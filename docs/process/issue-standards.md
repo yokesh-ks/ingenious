@@ -199,17 +199,17 @@ Use only these labels; add new ones to the file first, then sync with `node scri
 
 | Category | Labels | Status |
 |----------|--------|--------|
-| **Type** | `epic`, `story`, `bug`, `chore` | **Retired** — replaced by GitHub Issue Types. Kept for backward compatibility and template defaults. |
-| **Area** | `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | **Keep** — applied by triage, used for filtering and ownership. |
-| **Flag** | `blocked`, `stale`, `needs-decision`, `good first issue`, `help wanted` | **Keep** — signal state or invitation. |
-| **Priority** | `P0`, `P1`, `P2` | **Retired** — replaced by Priority field on project board. Kept for triage mirroring. |
-| **Size** | `size:XS`, `size:S`, `size:M`, `size:L` | **Retired** — replaced by Size field on project board. Kept for triage mirroring. |
+| **Type** | `epic`, `story`, `bug`, `chore` | **Active** — applied by issue template; retained alongside GitHub Issue Types for filtering. |
+| **Area** | `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | **Active** — applied by triage, used for filtering and ownership. |
+| **Flag** | `blocked`, `stale`, `needs-decision`, `good first issue`, `help wanted` | **Active** — signal state or invitation. |
+| **Priority** | ~~`P0`, `P1`, `P2`~~ | **Removed** — replaced by the Priority Issue Field on project board. Set via `issue-create` / `issue-triage`. |
+| **Size** | ~~`size:XS`, `size:S`, `size:M`, `size:L`~~ | **Removed** — replaced by the Size Issue Field on project board. Set via `issue-create` / `issue-triage`. |
 
 ### Label application rules
 
 1. **Exactly one Type label** is applied by the issue template (`epic`, `story`, `bug`, or `chore`).
 2. **One or more Area labels** are applied by triage based on the "Suggested area" field.
-3. **Priority and Size labels** are applied by triage for stories and bugs, then mirrored to project board fields.
+3. **Priority and Size** are Issue Fields on the project board, set by `issue-create` and `issue-triage` — not labels.
 4. **Flag labels** are applied by anyone at any time to signal state.
 5. **No other labels** should be used.
 
