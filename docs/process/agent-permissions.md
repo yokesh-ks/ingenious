@@ -13,8 +13,8 @@ This is about agents building Forge. Forge's own approval system is PRD
 
 | Tier | Actions |
 |---|---|
-| **Allow** (no prompt) | Read files; `git status`, `diff`, `log`, `show`, `branch`, `fetch`; `git add`, `commit` (hooks still apply); `git switch` and `checkout -b`; `git worktree add` and `list`; `gh issue view` and `list`; `gh pr view`, `list`, `diff` and `checks`; `gh project item-list` and `field-list`; `node scripts/*`, `scripts/check-*.sh`, `scripts/test-hooks.sh`, `validate-sop.sh`, `check-skill.sh`; later the project's test, lint and build commands |
-| **Ask** (confirm each time) | `git push` (not forced); `gh pr create`, `merge` and `comment`; `gh issue create`, `edit`, `close` and `comment`; `gh project item-add` and `item-edit`; `git worktree remove`; `git branch -d`; `node scripts/sync-labels.mjs --apply`; package installs; network fetches outside GitHub and package registries |
+| **Allow** (no prompt) | Read files; `git status`, `diff`, `log`, `show`, `branch`, `fetch`; `git add`, `commit` (hooks still apply); `git switch` and `checkout -b`; `git push` (not forced); `git worktree add` and `list`; all `gh` subcommands (deny rules still block destructive ones); `npm install`, `npm ci`, `npm run`, `npx`; `cargo add`, `cargo install`; `curl`, `wget`; `node scripts/*`, `scripts/check-*.sh`, `scripts/test-hooks.sh`, `validate-sop.sh`, `check-skill.sh`; the project's test, lint and build commands |
+| **Ask** (confirm each time) | `git worktree remove`; `git branch -d / -D`; `node scripts/sync-labels.mjs --apply` |
 | **Deny** (never) | See the table below |
 
 An action in no tier falls back to the agent's default, which for a
