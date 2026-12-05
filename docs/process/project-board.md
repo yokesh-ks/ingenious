@@ -1,7 +1,7 @@
 # Project board
 
-[Project 34, IngeniousForge](https://github.com/users/yokesh-ks/projects/34)
-is the single view of all Forge work. Every issue and pull request in
+[Project 34, Ingenious](https://github.com/users/yokesh-ks/projects/34)
+is the single view of all Ingenious work. Every issue and pull request in
 `yokesh-ks/ingenious-forge` is on it. This page records its configuration
 so it can be rebuilt from scratch, and lists the `gh` commands agents use.
 
@@ -15,7 +15,7 @@ so it can be rebuilt from scratch, and lists the `gh` commands agents use.
 | **In Review** | PR open, waiting for review and maintainer approval | Workflow: PR linked to issue |
 | **Done** | Merged or closed | Workflow: item closed, PR merged |
 
-These statuses track work on Forge itself. The columns of the Forge Board
+These statuses track work on Ingenious itself. The columns of the Ingenious Board
 product feature (PRD §6.3) are separate and unaffected.
 
 An item moves forward only. Reopening sends it back to **Todo**. An agent

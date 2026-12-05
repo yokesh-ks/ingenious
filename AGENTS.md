@@ -500,7 +500,7 @@ For epics and stories, use the `roadmap-planning` templates, which
 follow the forms.
 
 Every issue and PR is tracked on the
-[IngeniousForge project board](https://github.com/users/yokesh-ks/projects/34).
+[Ingenious project board](https://github.com/users/yokesh-ks/projects/34).
 [`docs/process/project-board.md`](docs/process/project-board.md) holds
 its fields, views, workflows, ids and the `gh` commands to update it.
 Status moves in this order:

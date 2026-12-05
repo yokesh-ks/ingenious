@@ -22,7 +22,7 @@
   {
     "name": "area:agent",
     "color": "0550ae",
-    "description": "Area: Forge Agent loop, tools, sandbox and models (PRD 6.1)."
+    "description": "Area: Ingenious Agent loop, tools, sandbox and models (PRD 6.1)."
   },
   {
     "name": "area:web-ui",
@@ -32,7 +32,7 @@
   {
     "name": "area:board",
     "color": "218bff",
-    "description": "Area: Forge Board kanban workflow (PRD 6.3)."
+    "description": "Area: Ingenious Board kanban workflow (PRD 6.3)."
   },
   {
     "name": "area:server",
@@ -42,7 +42,7 @@
   {
     "name": "area:launcher",
     "color": "54aeff",
-    "description": "Area: npx ingenious-forge package and binary launch (PRD 6.2, 8)."
+    "description": "Area: npx ingenious package and binary launch (PRD 6.2, 8)."
   },
   {
     "name": "area:skills",
@@ -52,7 +52,7 @@
   {
     "name": "area:process",
     "color": "80ccff",
-    "description": "Area: how we build Forge: tracking, CI, hooks, agent setup."
+    "description": "Area: how we build Ingenious: tracking, CI, hooks, agent setup."
   },
   {
     "name": "area:docs",
