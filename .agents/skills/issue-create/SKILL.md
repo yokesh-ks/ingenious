@@ -76,7 +76,7 @@ gh issue create \
   --repo "$R" \
   --type "<type>" \
   --title "<title>" \
-  --label "<type-label>,<area-label(s)>[,<priority-label>][,<size-label>]" \
+  --label "<type-label>,<area-label(s)>" \
   --body-file "$BODY_FILE" \
   [--milestone "<milestone>"] \
   --format json --jq .number
@@ -87,8 +87,8 @@ Capture the returned issue number as `ISSUE_NUM`.
 Type → label mapping: Epic → `epic`, Story → `story`, Bug → `bug`,
 Chore → `chore`.
 
-Priority → label: P0 → `P0`, P1 → `P1`, P2 → `P2`.
-Size → label: XS → `size:XS`, S → `size:S`, M → `size:M`, L → `size:L`.
+Priority and Size are Issue Fields on the project board — do not apply them
+as labels. Set them in step 6 via `gh project item-edit`.
 
 ### 5. Link as sub-issue (stories only)
 
@@ -114,8 +114,8 @@ gh project item-edit --project-id $P --id "$item" \
   --single-select-option-id fdb23e39
 ```
 
-Set Priority field (stories and bugs). The script reads option ids
-dynamically from the API, so no hard-coded ids are needed here.
+Set Priority field (stories and bugs). Option ids are listed below; they are
+specific to project 34 and documented in `docs/process/project-board.md`.
 
 | Input | P-label | Board option |
 |---|---|---|

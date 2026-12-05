@@ -151,8 +151,9 @@ feature branch:
    bash scripts/check-all.sh
    ```
 
-   Show the output verbatim (Principle III). If checks fail, fix them on
-   the epic branch directly (do not create another story) and re-run.
+   Show the output verbatim (Principle III). If checks fail, run `pr-heal`
+   on the epic branch's PR to fix them (do not create another story), then
+   re-run this step.
 
 3. Run `verify-before-done` on the epic itself, using the epic's
    done-when checks as acceptance criteria.

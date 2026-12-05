@@ -19,21 +19,21 @@ command -v gh  >/dev/null 2>&1 || exit 0
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
 [ -z "$BRANCH" ] || [ "$BRANCH" = "HEAD" ] && exit 0
 
-# Check for an existing PR on this branch.
+# Check all open PRs on this branch (no --limit; a branch with multiple
+# open PRs is rare but all must be checked).
 PR_JSON=$(gh pr list --head "$BRANCH" --state open --json number,statusCheckRollup \
-  --limit 1 2>/dev/null) || exit 0
+  2>/dev/null) || exit 0
 
 PR_COUNT=$(printf '%s' "$PR_JSON" | jq 'length' 2>/dev/null) || exit 0
 [ "$PR_COUNT" -eq 0 ] && exit 0  # No existing PR — allow gh pr create.
 
-# A PR exists. Check its CI status.
-STATUS=$(printf '%s' "$PR_JSON" \
-  | jq -r '.[0].statusCheckRollup // [] | map(.conclusion) | if any(. == "FAILURE" or . == "TIMED_OUT") then "failing" else "ok" end' \
-  2>/dev/null) || exit 0
+# If any open PR has a failing check, block.
+FAILING_PR=$(printf '%s' "$PR_JSON" \
+  | jq -r '.[] | select((.statusCheckRollup // []) | map(.conclusion) | any(. == "FAILURE" or . == "TIMED_OUT")) | .number' \
+  2>/dev/null | head -1) || exit 0
 
-if [ "$STATUS" = "failing" ]; then
-  PR_NUMBER=$(printf '%s' "$PR_JSON" | jq -r '.[0].number' 2>/dev/null) || exit 0
-  printf '%s\n' '{"decision":"block","reason":"CI is failing on the existing PR (#'"$PR_NUMBER"') for branch '"$BRANCH"'. Fix CI before opening another PR. Run: gh pr view '"$PR_NUMBER"' --web  or  gh run list --branch '"$BRANCH"'"}'
+if [ -n "$FAILING_PR" ]; then
+  printf '%s\n' '{"decision":"block","reason":"CI is failing on the existing PR (#'"$FAILING_PR"') for branch '"$BRANCH"'. Fix CI before opening another PR. Run: gh pr view '"$FAILING_PR"' --web  or  gh run list --branch '"$BRANCH"'"}'
   exit 2
 fi
 

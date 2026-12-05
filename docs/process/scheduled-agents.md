@@ -27,10 +27,10 @@ Ingenious runs five cloud-scheduled agents to proactively maintain pipeline heal
 ### Triage summary
 Type: Story
 Area: area:skills, area:process
-Priority: P1
-Size: S
+Priority: P1 (Issue Field)
+Size: S (Issue Field)
 Status: moved to Todo
-Set this run: Type, area:skills, area:process, Priority, Size, Status
+Set this run: Type, area:skills, area:process, Priority (field), Size (field), Status
 Still needs human input: nothing — issue is fully triaged
 ```
 

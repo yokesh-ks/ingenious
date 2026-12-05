@@ -43,7 +43,7 @@ if [ -d "$SCRATCHPAD" ]; then
   if find "$SCRATCHPAD" -name "baseline.md" -newer "$ROOT/AGENTS.md" 2>/dev/null | grep -q .; then
     exit 0
   fi
-  if find "$SCRATCHPAD" -name "*verify*" -o -name "*check-all*" 2>/dev/null | grep -q .; then
+  if find "$SCRATCHPAD" \( -name "*verify*" -o -name "*check-all*" \) 2>/dev/null | grep -q .; then
     exit 0
   fi
   # Scratchpad exists but no evidence found — blocking deny.
