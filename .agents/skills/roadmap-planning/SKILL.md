@@ -61,13 +61,15 @@ run Mode D first and show what exists; do not create a second set.
 4. **No `gh`, no writes.** If `gh auth status` fails, or the user says not
    to write, print the planned issues as markdown in the template format
    and list the commands you would run.
-5. **Labels.** If `.github/labels.yml` (or `.json`) exists, use its names
-   for type, area, priority and size. Otherwise use `epic`, `story` and
-   `stale` only, creating `story` or `stale` (after approval) when first
-   needed. Do not invent other labels.
+5. **Issue Types and labels.** `epic` and `story` are GitHub Issue Types,
+   not labels — set via `issue-create` (which passes `--type`). Area labels
+   (`area:*`), priority labels (`P0`, `P1`, `P2`), size labels (`size:*`)
+   and `stale` are ordinary labels from `.github/labels.json`. Do not invent
+   other labels.
 6. **Board.** Every epic and story is added to project 34 and gets the
-   milestone of its phase and the matching Phase field; stories also get
-   the Priority and Size fields matching their labels. Status follows
+   milestone of its phase and the matching Phase field. Priority and Size are
+   Issue Fields (not labels) set by `issue-create`; `issue-create` also
+   handles the sub-issue link. Status follows
    `docs/process/project-board.md`: a new epic is **Backlog** until it
    is refined; a story is **Todo** when it has no open blocker, else
    **Backlog**, and moves to Todo when its blockers close.
@@ -112,9 +114,12 @@ run Mode D first and show what exists; do not create a second set.
    coverage, and open questions with a recommended answer each. The
    maintainer approves the checks that will be created, so none are left
    "to be written at creation". Then stop for approval.
-8. **Create** after approval: milestones, epics (label `epic`, milestone,
-   Refined `no`), `blocked_by` links, board items with Status Backlog.
-   Then write `docs/ROADMAP.md`.
+8. **Create** after approval: milestones first, then each epic via the
+   `issue-create` skill (type `Epic`, title, body from
+   [references/epic-template.md](references/epic-template.md), area labels,
+   milestone). `issue-create` sets the Issue Type, Phase field and board
+   item. Add `blocked_by` links manually after creation. Then write
+   `docs/ROADMAP.md`.
 
 ## Mode B: Refine an epic into stories
 
@@ -143,12 +148,14 @@ run Mode D first and show what exists; do not create a second set.
    Every epic done-when check is covered by at least one story's criteria.
 5. **Present** stories in build order with the check results, then stop
    for approval.
-6. **Create** after approval: each story as an issue (label `story`, the
-   epic's milestone), linked as a **sub-issue** of the epic, `blocked_by`
-   links, added to project 34 with Status and fields as in rule 6. Move
-   the epic to Todo. Then set the epic's
-   Refined section to `yes`, fill its "Stories" list, and update
-   `docs/ROADMAP.md`.
+6. **Create** after approval: each story via the `issue-create` skill
+   (type `Story`, title, body from
+   [references/story-template.md](references/story-template.md), area
+   labels, priority, size, parent epic number). `issue-create` sets the
+   Issue Type, Priority and Size fields, sub-issue link, and board item.
+   Add `blocked_by` links manually after creation. Move the epic to Todo.
+   Then set the epic's Refined section to `yes`, fill its "Stories" list,
+   and update `docs/ROADMAP.md`.
 7. **Hand off.** Each story's "Next step" names `pdd` (needs design) or
    `code-task-generator` then `code-assist` (clear). Do not start either.
 
@@ -223,8 +230,9 @@ Phases with a milestone but no epics show `No epics yet.`
 
 ## Outputs
 
-- Milestones, `epic` and `story` issues, sub-issue and `blocked_by`
-  links, and project 34 items, after approval.
+- Milestones, `Epic` and `Story` issues (via `issue-create`), `blocked_by`
+  links and project 34 items, after approval. `issue-create` handles Issue
+  Type, Priority / Size fields, sub-issue linking and board placement.
 - `docs/ROADMAP.md`, the committed index.
 - `output/planning/roadmap/`: drafts and issue bodies (Git-ignored).
 
