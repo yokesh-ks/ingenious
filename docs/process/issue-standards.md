@@ -235,7 +235,9 @@ node scripts/sync-labels.mjs --apply --prune --yes
 
 This document is linked from `AGENTS.md` under **Issue tracking**:
 
-> See [`docs/process/issue-standards.md`](issue-standards.md) for the complete issue creation and management standards.
+```markdown
+See [`docs/process/issue-standards.md`](docs/process/issue-standards.md) for the complete issue creation and management standards.
+```
 
 ---
 
