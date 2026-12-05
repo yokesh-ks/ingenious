@@ -55,21 +55,24 @@ git worktree list
   as a normal checkout.
 - Otherwise you are in the main checkout. Continue.
 
-### 2. Name the branch
+### 2. Name and create the branch
 
-`<type>/<short-kebab-slug>[-<issue>]`
+**When the work comes from a GitHub issue**, delegate to the `create-branch`
+skill. Pass the issue number and `origin/main` as the source branch (or the
+explicit base the user requested). `create-branch` handles issue-type
+discovery, slug normalisation, `git check-ref-format` validation, preflight
+checks and checkout. If it succeeds, skip to step 5. If it reports a
+conflict (dirty tree, existing branch), handle it per step 4 and re-invoke.
 
-- `<type>` is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test`,
-  matching the conventional commit type the work will use.
-- `<short-kebab-slug>` is two to four words from the task title.
-- When the work comes from an issue, append its number.
+**When there is no issue** (exploratory branch, non-issue chore), name it
+manually:
 
-Examples: `feat/ingenious-exec-stub-42`, `fix/board-column-order-43`,
-`chore/adhd-skill-and-license`.
+`<type>/<short-kebab-slug>`
 
-The issue number and title are enough to name the branch. You do not need
-to read the issue body to set up the workspace; reading it is part of the
-work that follows.
+- `<type>`: `feat`, `fix`, `docs`, `chore`, `refactor` or `test`.
+- `<short-kebab-slug>`: two to four words from the task title.
+
+Then continue to step 4 to create it.
 
 ### 3. Fetch the base
 
@@ -84,12 +87,17 @@ local `main`.
 
 ### 4. Choose the isolation
 
+For issue-based work, `create-branch` (step 2) already created and checked
+out the branch on a clean tree. This step handles the worktree case and
+non-issue branches.
+
 | Situation | Action |
 | --- | --- |
-| Clean tree, no other agent working in this checkout | Plain branch here: `git switch -c <branch> origin/main`. No consent needed. |
+| Clean tree, no issue (manual branch from step 2) | `git switch -c <branch> origin/main`. No consent needed. |
+| Clean tree, issue work, `create-branch` succeeded | Branch is already checked out. Continue to step 5. |
 | `git status --porcelain` shows changes you did not make | Propose a worktree and **ask** before creating it. |
 | The user says another agent or session is working in this checkout | Propose a worktree and ask. |
-| The user asked for a worktree, or `AGENTS.md`/your instructions declare a worktree preference | Create one without asking. |
+| The user asked for a worktree, or `AGENTS.md`/your instructions declare a worktree preference | Create one without asking; then invoke `create-branch` from inside it. |
 
 Never stash, reset, discard, commit or carry over changes you did not make.
 If the user declines a worktree on a dirty tree, stop and ask how they
@@ -198,7 +206,7 @@ its branch is merged or abandoned, and only with the user's agreement.
 | Excuse | Reality |
 | --- | --- |
 | "I'm obviously not in a worktree." | Harness worktrees and submodules both fool a glance. Run step 1. |
-| "I can't read the issue, so I can't set up." | Number and title name the branch. Set up, then ask about the body. |
+| "I can't read the issue, so I can't set up." | `create-branch` reads the issue type; pass it the number and let it do that work. |
 | "I'll stash their changes and put them back." | The stash stack is shared and pops go wrong. Use a worktree. |
 | "Other branches here use another pattern." | Harness-made branches are not the convention. Rename them before the first push (step 1). |
 | "No tests exist, so there's no baseline." | Write the file and say "No automated checks exist." |
@@ -211,8 +219,7 @@ Stop and go back a step if you notice any of these:
 - about to run `git worktree add` without having run step 1;
 - about to run `git stash`, `git reset`, `git checkout -- <file>` or
   `git clean` on changes you did not make;
-- a branch name without a `<type>/` prefix, or without the issue number
-  when there is one;
+- naming a branch manually for issue-based work instead of invoking `create-branch`;
 - a base other than a freshly fetched `origin/main` that the user did not
   ask for;
 - editing files before `baseline.md` exists.
