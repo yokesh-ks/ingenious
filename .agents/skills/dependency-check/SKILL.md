@@ -71,7 +71,7 @@ that are sub-issues of the epic, then map each to its branch by scanning
 open PRs:
 
 ```bash
-R=yokesh-ks/ingenious-forge
+R=yokesh-ks/ingenious
 # Get open sub-issues of the epic
 gh issue list --repo "$R" --state open \
   --json number,title,assignees,labels \

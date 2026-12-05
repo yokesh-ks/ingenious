@@ -34,7 +34,7 @@ with a written reason before publishing.
 
 ## Smoke test (packed tarball)
 
-Run from the packed tarball (`npm pack`, then `npx ./ingenious-forge-<v>.tgz`).
+Run from the packed tarball (`npm pack`, then `npx ./ingenious-<v>.tgz`).
 
 | Item | Result | Notes |
 | --- | --- | --- |

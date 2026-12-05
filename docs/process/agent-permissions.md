@@ -25,12 +25,12 @@ command or an edit should be to ask.
 | `git push --force`, `-f` or `--force-with-lease` to `main` | Rewrites shared history that others have pulled; the maintainer owns `main` (Principle IV) |
 | `git reset --hard origin/main` on `main` | Discards local commits and uncommitted work with no undo |
 | `git branch -D main` | Deletes the base branch every other branch is cut from |
-| `git commit --no-verify` | Skips the shared commit hooks ([B1](https://github.com/yokesh-ks/ingenious-forge/issues/20)), which enforce commit titles, AI attribution and secret checks |
+| `git commit --no-verify` | Skips the shared commit hooks ([B1](https://github.com/yokesh-ks/ingenious/issues/20)), which enforce commit titles, AI attribution and secret checks |
 | `git config core.hooksPath` set to anything but `.githooks` | Turns the shared hooks off for every later commit, silently |
-| `npm publish`, `npm dist-tag`, `npm unpublish` | Releases are outward-facing and irreversible; the maintainer runs them ([#14](https://github.com/yokesh-ks/ingenious-forge/issues/14) `release-launch`) |
+| `npm publish`, `npm dist-tag`, `npm unpublish` | Releases are outward-facing and irreversible; the maintainer runs them ([#14](https://github.com/yokesh-ks/ingenious/issues/14) `release-launch`) |
 | Write to `.github/workflows/**` | Workflow files execute in the CI trusted context; a rogue edit can exfiltrate secrets or bypass branch protection |
 | `gh repo edit`, `gh repo delete` | Changes or removes the repository for everyone |
-| `gh api -X DELETE` against repository settings and rulesets | Removes protections such as the `main` ruleset ([B4](https://github.com/yokesh-ks/ingenious-forge/issues/23)) |
+| `gh api -X DELETE` against repository settings and rulesets | Removes protections such as the `main` ruleset ([B4](https://github.com/yokesh-ks/ingenious/issues/23)) |
 | `rm -rf` outside `output/`, `.worktrees/` and the agent's scratchpad | Deletes files with no undo; tracked work is recoverable only if committed |
 | Reading `.env`, `*.pem` and credential files | Puts secrets into the agent's context and logs, where they can leak |
 

@@ -12,8 +12,8 @@ skills and principles that govern the repository, see
 ## Setup
 
 ```bash
-git clone https://github.com/yokesh-ks/ingenious-forge.git
-cd ingenious-forge
+git clone https://github.com/yokesh-ks/ingenious.git
+cd ingenious
 scripts/setup-dev.sh
 ```
 

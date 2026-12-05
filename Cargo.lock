@@ -324,7 +324,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ingenious-forge-server"
+name = "ingenious-server"
 version = "0.1.0"
 dependencies = [
  "axum",

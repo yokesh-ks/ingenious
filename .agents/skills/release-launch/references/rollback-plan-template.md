@@ -24,7 +24,7 @@ Describe the conditions that would cause this rollback to be executed.
 | Data loss or corruption | Any confirmed report |
 | Security vulnerability | Any confirmed finding of severity High or Critical |
 | Server fails to start on a supported OS | Confirmed on ≥ 1 target |
-| `npx ingenious-forge` fails for a new user | > 20 % of new installs in first 48 h |
+| `npx ingenious` fails for a new user | > 20 % of new installs in first 48 h |
 | Other (describe): | |
 
 ---
@@ -34,7 +34,7 @@ Describe the conditions that would cause this rollback to be executed.
 **Previous `latest` version:** <!-- e.g. 1.1.3 -->  
 **Confirm with:**
 ```bash
-npm info ingenious-forge dist-tags
+npm info ingenious dist-tags
 ```
 
 ---
@@ -46,12 +46,12 @@ Every step below requires explicit maintainer approval before execution.
 ### Step 1 — Move `latest` to the previous version
 
 ```bash
-npm dist-tag add ingenious-forge@<PREV_VERSION> latest
+npm dist-tag add ingenious@<PREV_VERSION> latest
 ```
 
 Confirm:
 ```bash
-npm info ingenious-forge dist-tags
+npm info ingenious dist-tags
 ```
 
 **Expected result:** `latest` points to `<PREV_VERSION>`.  
@@ -60,11 +60,11 @@ npm info ingenious-forge dist-tags
 ### Step 2 — Deprecate the bad version
 
 ```bash
-npm deprecate ingenious-forge@<VERSION> \
+npm deprecate ingenious@<VERSION> \
   "Known issue: <brief reason>. Please use <PREV_VERSION>."
 ```
 
-**Expected result:** users running `npx ingenious-forge@<VERSION>` see a
+**Expected result:** users running `npx ingenious@<VERSION>` see a
 deprecation warning.  
 **Time estimate:** < 1 minute.
 
@@ -73,7 +73,7 @@ deprecation warning.
 Edit the GitHub release for `v<VERSION>` to add a notice at the top:
 
 > ⚠️ This release has a known issue: `<reason>`. Please use
-> `npx ingenious-forge@<PREV_VERSION>` until a fix is published.
+> `npx ingenious@<PREV_VERSION>` until a fix is published.
 
 ```bash
 gh release edit "v<VERSION>" --notes-file <updated-notes-file>
@@ -106,12 +106,12 @@ on the version.
    corruption.
 2. Deprecation (step 2) is insufficient to protect users.
 3. Fewer than 72 hours have elapsed since publication.
-4. No package in the public registry depends on `ingenious-forge@<VERSION>`.
+4. No package in the public registry depends on `ingenious@<VERSION>`.
 5. The maintainer explicitly approves.
 
 **Command (do not run without approval):**
 ```bash
-npm unpublish ingenious-forge@<VERSION>
+npm unpublish ingenious@<VERSION>
 ```
 
 ---
@@ -120,9 +120,9 @@ npm unpublish ingenious-forge@<VERSION>
 
 After executing the rollback:
 
-1. Confirm `npm info ingenious-forge dist-tags` shows the correct `latest`.
-2. Run `npx ingenious-forge@latest` to confirm the previous version starts.
-3. Check that `ingenious-forge@<VERSION>` shows the deprecation warning.
+1. Confirm `npm info ingenious dist-tags` shows the correct `latest`.
+2. Run `npx ingenious@latest` to confirm the previous version starts.
+3. Check that `ingenious@<VERSION>` shows the deprecation warning.
 4. Open a bug issue for the root cause with labels `bug` and `P0`.
 5. Communicate the rollback in the GitHub release notes.
 

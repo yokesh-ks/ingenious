@@ -1690,7 +1690,7 @@ async fn fetch_text(url: &str) -> (tools::ToolOutcome, Option<serde_json::Value>
     };
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
-        .user_agent("ingenious-forge")
+        .user_agent("ingenious")
         .build()
     {
         Ok(client) => client,

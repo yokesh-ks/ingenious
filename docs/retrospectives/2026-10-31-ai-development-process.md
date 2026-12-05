@@ -152,7 +152,7 @@ Run on `main` (d79688f) at the time of writing:
 
 - `bash scripts/test-hooks.sh` → `35 passed, 0 failed`.
 - `bash scripts/check-all.sh` → `check-all: all checks passed (pr-body skipped)`.
-- `gh api repos/yokesh-ks/ingenious-forge/rulesets/<id>` → `main
+- `gh api repos/yokesh-ks/ingenious/rulesets/<id>` → `main
   protection`, `enforcement=active`, rules `deletion`,
   `non_fast_forward`, `required_linear_history`, `pull_request`,
   `required_status_checks` (all seven CI checks), merge methods
