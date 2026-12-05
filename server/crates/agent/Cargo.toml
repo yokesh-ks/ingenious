@@ -3,7 +3,7 @@ name = "agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Forge Agent loop, model providers and tools"
+description = "Ingenious Agent loop, model providers and tools"
 
 [dependencies]
 api-types.workspace = true

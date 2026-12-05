@@ -3,7 +3,7 @@ name = "db"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "SQLite access and migrations for the Forge backend"
+description = "SQLite access and migrations for the Ingenious backend"
 
 [dependencies]
 sqlx.workspace = true

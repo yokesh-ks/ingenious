@@ -1,10 +1,10 @@
-# Contributing to Ingenious Forge
+# Contributing to Ingenious
 
-Welcome! Ingenious Forge is an open-source, web-native coding harness
+Welcome! Ingenious is an open-source, web-native coding harness
 licensed under [Apache 2.0](LICENSE). This guide covers how to contribute —
 whether you are a person, an AI coding agent, or a person working with one.
 
-For what Forge does and where it is headed, see the
+For what Ingenious does and where it is headed, see the
 [product requirements document](docs/PRD.md). For the full agent guidance,
 skills and principles that govern the repository, see
 [`AGENTS.md`](AGENTS.md).

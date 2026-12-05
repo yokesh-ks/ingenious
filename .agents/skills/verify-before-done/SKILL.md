@@ -10,8 +10,8 @@ No claim that work is done, fixed or passing without fresh command output
 that proves it. When it cannot be proved, say exactly what is and is not
 known.
 
-This is a rule for agents building Forge. It is a development-process rule,
-not a Forge product feature, and it does not belong in `docs/PRD.md` or
+This is a rule for agents building Ingenious. It is a development-process rule,
+not a Ingenious product feature, and it does not belong in `docs/PRD.md` or
 other product docs.
 
 **Core rule:** if you have not run the proving command after your last
@@ -195,8 +195,8 @@ Adapted from the `verification-before-completion` skill in
 https://github.com/obra/superpowers, path
 `skills/verification-before-completion/`, commit
 `2ce8aa15d05bd57213e6f746f953aafb7ded7a8b`, MIT License, Copyright (c) 2025
-Jesse Vincent. See `LICENSE`. Forge kept the core rule, the gate, the
+Jesse Vincent. See `LICENSE`. Ingenious kept the core rule, the gate, the
 claim/evidence table, the red-flag phrases and the rationalisations; it
-added Forge's proving commands, the "no check exists" rule, the
+added Ingenious's proving commands, the "no check exists" rule, the
 `workspace-setup` baseline comparison, the acceptance-criteria walk and a
 report format, and dropped the anecdotes and cross-references.

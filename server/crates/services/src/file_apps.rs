@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn a_program_the_system_does_not_list_is_refused() {
         let dir = std::env::temp_dir();
-        let error = open_with_application(&dir.join("forge-no-such-file"), "/bin/rm").unwrap_err();
+        let error = open_with_application(&dir.join("ig-no-such-file"), "/bin/rm").unwrap_err();
         assert!(error.contains("cannot open"));
     }
 }

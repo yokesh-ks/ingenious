@@ -26,7 +26,7 @@ fn run(dir: &Path, args: &[&str]) -> String {
 fn repo() -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "forge-git-{}-{}",
+        "ig-git-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
@@ -98,7 +98,7 @@ fn a_detached_head_shows_the_short_commit() {
 
 #[test]
 fn a_folder_that_is_not_a_repository_is_an_error() {
-    let dir = std::env::temp_dir().join(format!("forge-git-none-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ig-git-none-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let err = git::status(&dir).unwrap_err();
     assert!(err.contains("not a git repository"), "{err}");

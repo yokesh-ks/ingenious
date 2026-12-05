@@ -107,7 +107,7 @@ pub trait CustomizableProvider: ModelProvider {
 }
 
 /// `picks` as this provider's models: one it already knows keeps its effort
-/// options, and Forge assumes nothing about any other.
+/// options, and Ingenious assumes nothing about any other.
 pub fn fit_models(known: &[ModelInfo], picks: &[ProviderModel]) -> Vec<ModelInfo> {
     picks
         .iter()

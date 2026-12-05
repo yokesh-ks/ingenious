@@ -215,16 +215,12 @@ mod tests {
     use super::*;
 
     fn test_dir(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!(
-            "forge-migrate-test-{}-{}",
-            std::process::id(),
-            name
-        ))
+        std::env::temp_dir().join(format!("ig-migrate-test-{}-{}", std::process::id(), name))
     }
 
     #[test]
     fn migrate_creates_nothing_when_no_forge_db() {
-        let dir = test_dir("no-forge-db");
+        let dir = test_dir("no-legacy-db");
         let _ = std::fs::remove_dir_all(&dir);
         let db_path = dir.join("ingenious.db");
         assert!(!db_path.exists());
@@ -235,7 +231,7 @@ mod tests {
 
     #[test]
     fn migrate_renames_forge_db_to_ingenious_db() {
-        let dir = test_dir("forge-to-ingenious");
+        let dir = test_dir("legacy-db-to-ingenious");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::File::create(dir.join("forge.db")).unwrap();

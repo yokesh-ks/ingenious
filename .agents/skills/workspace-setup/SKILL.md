@@ -20,8 +20,8 @@ touch changes you did not make.
   `output/` with no repository edits.
 - You are already partway through the task in a workspace this skill (or
   the user) set up; carry on there.
-- Forge Board's product worktree manager (PRD §6.3). This skill is for
-  developing Forge, not a Forge feature.
+- Ingenious Board's product worktree manager (PRD §6.3). This skill is for
+  developing Ingenious, not a Ingenious feature.
 
 ## Workflow
 
@@ -64,7 +64,7 @@ git worktree list
 - `<short-kebab-slug>` is two to four words from the task title.
 - When the work comes from an issue, append its number.
 
-Examples: `feat/forge-exec-stub-42`, `fix/board-column-order-43`,
+Examples: `feat/ingenious-exec-stub-42`, `fix/board-column-order-43`,
 `chore/adhd-skill-and-license`.
 
 The issue number and title are enough to name the branch. You do not need
@@ -222,7 +222,7 @@ Stop and go back a step if you notice any of these:
 Adapted from the `using-git-worktrees` skill in
 https://github.com/obra/superpowers, path `skills/using-git-worktrees/`,
 commit `2ce8aa15d05bd57213e6f746f953aafb7ded7a8b`, MIT License, Copyright
-(c) 2025 Jesse Vincent. See `LICENSE`. Forge kept isolation detection with
+(c) 2025 Jesse Vincent. See `LICENSE`. Ingenious kept isolation detection with
 the submodule guard, consent before creating a worktree, preferring the
 agent's own worktree tool and the clean-baseline step. It added the branch
 naming convention, the plain-branch default, the baseline file, and reading

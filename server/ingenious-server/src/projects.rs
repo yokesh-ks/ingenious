@@ -141,7 +141,7 @@ async fn rename_project(
     ))
 }
 
-/// Removes a project from Forge with its sessions' records and logs and its
+/// Removes a project from Ingenious with its sessions' records and logs and its
 /// terminal. The folder on disk is not touched. Returns the deleted project.
 async fn delete_project(
     State(state): State<Arc<AppState>>,
@@ -457,7 +457,7 @@ async fn project_file_raw(
     );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     if media == "image/svg+xml" {
-        // Opened directly, a project's SVG must not run in Forge's origin.
+        // Opened directly, a project's SVG must not run in Ingenious's origin.
         headers.insert(
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; sandbox"),
@@ -968,7 +968,7 @@ mod tests {
     fn folders() -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "forge-api-{}-{}",
+            "ig-api-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));

@@ -36,7 +36,7 @@ license: <SPDX id, (b, c) only>
 ## Provenance (b only)
 
 Adapted from <skill> in <upstream URL>, path `<path>`, commit `<full SHA>`,
-<licence>, <copyright line>. See `LICENSE`. <One sentence on what Forge
+<licence>, <copyright line>. See `LICENSE`. <One sentence on what Ingenious
 kept and what it changed.>
 ````
 

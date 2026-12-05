@@ -13,7 +13,7 @@ impl Dir {
     fn new() -> Self {
         static N: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "forge-folders-{}-{}",
+            "ig-folders-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -122,9 +122,9 @@ mod open_with {
     #[test]
     fn the_next_program_runs_when_one_is_not_installed() {
         let dir = Dir::new();
-        let commands = [vec!["forge-no-such-program"], vec!["true"]];
+        let commands = [vec!["ig-no-such-program"], vec!["true"]];
         assert_eq!(open_with(&commands, dir.path(), false), Ok(()));
-        let error = open_with(&[vec!["forge-no-such-program"]], dir.path(), false).unwrap_err();
+        let error = open_with(&[vec!["ig-no-such-program"]], dir.path(), false).unwrap_err();
         assert!(error.contains("not installed"), "{error}");
     }
 
@@ -177,7 +177,7 @@ mod folder_dialog {
 
     #[test]
     fn the_next_dialog_runs_when_one_is_not_installed() {
-        let dialogs: &[&[&str]] = &[&["forge-no-such-dialog"], &["sh", "-c", "echo /code"]];
+        let dialogs: &[&[&str]] = &[&["ig-no-such-dialog"], &["sh", "-c", "echo /code"]];
         assert_eq!(
             pick_folder_with(dialogs, None),
             Ok(Some("/code".to_string()))
@@ -186,7 +186,7 @@ mod folder_dialog {
 
     #[test]
     fn no_installed_dialog_says_what_to_install() {
-        let dialogs: &[&[&str]] = &[&["forge-no-such-dialog"]];
+        let dialogs: &[&[&str]] = &[&["ig-no-such-dialog"]];
         let error = pick_folder_with(dialogs, None).unwrap_err();
         assert!(error.contains("zenity"), "{error}");
     }

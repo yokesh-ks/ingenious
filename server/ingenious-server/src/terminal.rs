@@ -190,7 +190,7 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static N: AtomicUsize = AtomicUsize::new(0);
         let repo = std::env::temp_dir().join(format!(
-            "forge-term-ws-{}-{}",
+            "ig-term-ws-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
