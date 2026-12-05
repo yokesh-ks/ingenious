@@ -28,11 +28,15 @@ so human PRs follow the same format.
 
 ## Verification
 
-<!-- Paste the Verification block from verify-before-done:
+<!-- Automated checks (from verify-before-done):
      - <command> → exit <code>, <counts or key line>
      - Baseline: <new failures / pre-existing failures / no baseline>
      - Acceptance: [x] AC1 (<evidence>) [ ] AC2 (not met: <reason>)
-     - Not verified: <what and why, or "nothing"> -->
+     - Not verified: <what and why, or "nothing">
+
+     Manual testing (if applicable):
+     - Steps to reproduce or exercise the change.
+     - Expected output / UI state that confirms it works. -->
 
 ## Review
 
@@ -41,4 +45,6 @@ so human PRs follow the same format.
 
 ## Notes
 
-<!-- Anything the reviewer should know, or "None." -->
+<!-- Anything the reviewer should know, or "None."
+     Include screenshots, Postman captures, or other visual evidence
+     for UI or API changes. -->
