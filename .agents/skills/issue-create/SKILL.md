@@ -17,7 +17,7 @@ The single entry point for all agent-driven GitHub issue creation. Ensures every
 
 1. **Validate inputs.** Check that `type` is one of `Epic`, `Story`, `Bug`, `Chore`; `title` matches the naming convention (`[#N]: subject` or conventional commit); `area` labels are valid; `priority` is `Critical`, `High`, or `Low`; `effort` (stories only) is `XS`, `S`, `M`, or `L`.
 
-2. **Assemble body from template.** Read the matching `.github/ISSUE_TEMPLATE/<type>.yml` and build the issue body from the provided field values. Write the body to a temporary file.
+2. **Validate and assemble the body.** Require a non-empty `body`. Read the matching `.github/ISSUE_TEMPLATE/<type>.yml`, require each template field marked `required: true`, and assemble a Markdown body with `### <Label>` sections. Write the body to a temporary file.
 
 3. **Create the issue.** Run `gh issue create --type <type> --title "<title>" --body-file <temp-file> --label <labels>` to create the issue. Capture the new issue number.
 
