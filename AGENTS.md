@@ -284,6 +284,10 @@ working.
     appends a structured entry to `docs/signal/log.md`, and offers optional
     downstream actions (issue stub, ADR stub, skill pre-flight, process link)
     per category.
+  - `create-branch/`: creates or resolves a Git branch for a GitHub issue
+    using the issue's live type and number — owns issue-type discovery, slug
+    normalization, branch-name generation, Git preflight checks, branch
+    creation, checkout and verification.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
