@@ -167,6 +167,10 @@ feature branch:
 3. Run `verify-before-done` on the epic itself, using the epic's
    done-when checks as acceptance criteria.
 
+4. Run `pr-gate` on the epic feature branch. Do not proceed until it
+   returns `READY`. On `BLOCKED` or `ESCALATION`, post the failures
+   as a pinned comment on the epic issue and halt for maintainer input.
+
 ### 8. Open the epic PR (unless `--skip-epic-pr`)
 
 Run `branch-finishing` on `epic/<epic>`:

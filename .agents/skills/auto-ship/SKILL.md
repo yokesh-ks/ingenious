@@ -77,14 +77,21 @@ output. If checks fail, fix them before moving on.
 Run `change-review` (request mode). Address any Critical or Important
 findings before moving to step 6.
 
-### 6. Open the PR
+### 6. Run the PR gate
+
+Run `pr-gate`. Do not proceed until it returns `READY`. On `BLOCKED`,
+fix the reported failures and re-run. On `ESCALATION`, post the
+unfixable failures as a comment on the story issue and halt for
+maintainer input.
+
+### 7. Open the PR
 
 Run `branch-finishing` and choose **Push and open a PR**. The skill will:
 - Scan for AI attribution and conventional title.
 - Create the PR linked to the story issue.
 - Add the PR to project board 34.
 
-### 7. Enable auto-merge
+### 8. Enable auto-merge
 
 Immediately after the PR URL is printed, enable GitHub's native auto-merge:
 
@@ -114,7 +121,7 @@ on). Post a comment on the PR:
 
 Then re-run `gh pr merge --auto --squash`.
 
-### 8. Watch the PR
+### 9. Watch the PR
 
 Invoke `steward` on the now-open PR. It will:
 - Monitor CI — diagnose and fix failures, push fixes, re-verify.
@@ -124,7 +131,7 @@ Invoke `steward` on the now-open PR. It will:
 
 The steward does **not** merge the PR; GitHub auto-merge does.
 
-### 9. Report completion
+### 10. Report completion
 
 When the PR is merged or closed, report:
 
