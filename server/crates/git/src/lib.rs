@@ -224,13 +224,13 @@ pub fn push_with(dir: &Path, github_token: Option<&str>) -> Result<PushResult, S
 }
 
 /// Environment that makes git answer github.com credential requests with
-/// `token`. The token travels only in `FORGE_GITHUB_TOKEN`, never in
+/// `token`. The token travels only in `INGENIOUS_GITHUB_TOKEN`, never in
 /// arguments other processes could see; git reads the helper from
 /// `GIT_CONFIG_*` (git 2.31 or later).
 pub fn token_env(token: &str) -> Vec<(String, String)> {
     let key = "credential.https://github.com.helper";
     vec![
-        ("FORGE_GITHUB_TOKEN".into(), token.into()),
+        ("INGENIOUS_GITHUB_TOKEN".into(), token.into()),
         ("GIT_CONFIG_COUNT".into(), "2".into()),
         // An empty helper first, so the user's own helpers do not answer
         // instead of the connected account.
@@ -239,7 +239,7 @@ pub fn token_env(token: &str) -> Vec<(String, String)> {
         ("GIT_CONFIG_KEY_1".into(), key.into()),
         (
             "GIT_CONFIG_VALUE_1".into(),
-            "!f() { test \"$1\" = get && echo username=x-access-token && echo \"password=$FORGE_GITHUB_TOKEN\"; }; f"
+            "!f() { test \"$1\" = get && echo username=x-access-token && echo \"password=$INGENIOUS_GITHUB_TOKEN\"; }; f"
                 .into(),
         ),
     ]
