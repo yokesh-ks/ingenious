@@ -9,7 +9,12 @@ so human PRs follow the same format.
 
 ## Summary
 
-<!-- One to three sentences: what this change does and why. -->
+<!-- Lead with an imperative verb: what the change does and why it was needed.
+     - Sentence 1: what changed ("Replace X with Y", "Fix a crash when …").
+     - Sentence 2: why this was needed / what problem it solves.
+     - Sentence 3 (optional): a trade-off, limitation or follow-up.
+     Do not restate the file list or diff — that belongs in Changes.
+     See references/how-to-write-better-pull-request-summaries.md for examples. -->
 
 ## Linked issue
 

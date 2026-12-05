@@ -173,7 +173,11 @@ git push -u origin <branch>
 
 Use `references/pr-template.md` as the template. Fill in:
 
-- **Summary:** one to three sentences describing the change.
+- **Summary:** lead with an imperative verb — what changed and why it was
+  needed. Two sentences is usually right: the effect, then the motivation.
+  Do not restate the file list; that belongs in Changes. Read
+  `references/how-to-write-better-pull-request-summaries.md` for examples
+  and common mistakes before writing this section.
 - **Linked issue:** `Closes #N` (use `Closes` for the issue this branch
   implements; use `Refs #N` for related issues that are not closed by this
   PR).
