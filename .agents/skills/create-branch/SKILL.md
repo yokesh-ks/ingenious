@@ -20,10 +20,18 @@ Examples: `story/42`, `bug/17`, `technical-debt/124`, `research-development/125`
 ## When not to use it
 
 - Starting implementation work: use `workspace-setup`, which handles worktree creation, baseline recording and broader isolation checks. `create-branch` can be called from within `workspace-setup` for the branch-naming step.
-- Creating a branch unrelated to any GitHub issue (use plain `git switch -c`).
 - Pushing or opening a pull request: out of scope.
 
 ## Workflow
+
+### 0. Require an issue
+
+An issue is always required. If the caller did not provide an issue number or URL:
+
+1. Invoke `issue-create` with the task description to create one. Gather the minimum required inputs (`type`, `title`, `area`) from the user or the calling skill before invoking.
+2. Use the returned issue number for the rest of this workflow.
+
+Do not create a branch without an issue. Do not proceed to step 1 until an issue number is in hand.
 
 ### 1. Resolve the repository and issue
 
@@ -133,6 +141,7 @@ This skill uses `gh` CLI and standard Git commands, which are available to all c
 
 ## Red flags
 
+- Proceeding to step 1 without an issue number — invoke `issue-create` first.
 - Inferring the branch type from issue labels or the title instead of `issueType.name`.
 - Skipping `git check-ref-format` before creation.
 - Creating the branch with a force flag or without an explicit source ref.
@@ -155,3 +164,4 @@ This skill uses `gh` CLI and standard Git commands, which are available to all c
 12. Parent-issue branch selection follows repository policy, not assumptions.
 13. The resulting branch is checked out and verified before success is reported.
 14. The skill works standalone and when invoked by `auto-ship` or `workspace-setup`.
+15. When called without an issue number, `issue-create` is invoked and its returned number is used.
