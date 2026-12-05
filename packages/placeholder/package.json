@@ -1,0 +1,19 @@
+{
+  "name": "ingenious",
+  "version": "0.0.0",
+  "description": "Ingenious — coming soon",
+  "license": "Apache-2.0",
+  "bin": {
+    "ingenious": "./bin/ingenious.js"
+  },
+  "files": [
+    "bin/"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yokesh-ks/ingenious.git"
+  }
+}
