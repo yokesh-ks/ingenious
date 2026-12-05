@@ -63,9 +63,10 @@ run Mode D first and show what exists; do not create a second set.
    and list the commands you would run.
 5. **Issue Types and labels.** `epic` and `story` are GitHub Issue Types,
    not labels — set via `issue-create` (which passes `--type`). Area labels
-   (`area:*`), priority labels (`P0`, `P1`, `P2`), size labels (`size:*`)
-   and `stale` are ordinary labels from `.github/labels.json`. Do not invent
-   other labels.
+   (`area:*`) and `stale` are ordinary labels from `.github/labels.json`.
+   Priority and Size are Issue Fields on the project board, set by
+   `issue-create` and `issue-triage`. Do not apply `P0`/`P1`/`P2` or
+   `size:*` as labels. Do not invent other labels.
 6. **Board.** Every epic and story is added to project 34 and gets the
    milestone of its phase and the matching Phase field. Priority and Size are
    Issue Fields (not labels) set by `issue-create`; `issue-create` also
