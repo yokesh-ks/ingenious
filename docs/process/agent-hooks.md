@@ -198,5 +198,7 @@ for each hook.
    `.githooks/ai-attribution-patterns.txt`.
 2. All hooks must fail open: if they cannot parse input or a dependency is
    missing, they must allow the command and log a warning.
-3. The verify nudge must never block the agent from stopping, to avoid
-   infinite loops.
+3. The verify nudge blocks (exit 2) only when `output/scratchpad/` exists
+   and no verification evidence is found in the transcript or scratchpad.
+   It must still exit 0 (advisory) when the scratchpad directory does not
+   yet exist, to preserve backward compatibility with pre-verify sessions.
