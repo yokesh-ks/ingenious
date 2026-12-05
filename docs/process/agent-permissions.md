@@ -6,7 +6,7 @@ agent and every session, whoever set up the machine. Each agent implements
 it in its own permission format; Claude Code's implementation is
 [`.claude/settings.json`](../../.claude/settings.json).
 
-This is about agents building Forge. Forge's own approval system is PRD
+This is about agents building Ingenious. Ingenious's own approval system is PRD
 §6.1 and is unaffected.
 
 ## Policy

@@ -1,6 +1,6 @@
 # Process documentation
 
-How Ingenious Forge is built: the rules, workflows, checks and agreements
+How Ingenious is built: the rules, workflows, checks and agreements
 that keep quality high when people and agents work together.
 
 | Document | What it covers |

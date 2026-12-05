@@ -1,6 +1,6 @@
 # Feature delivery flow
 
-Every feature in Ingenious Forge follows this staged flow. Each stage names
+Every feature in Ingenious follows this staged flow. Each stage names
 its skill, the output it produces, and the human gate that must be cleared
 before the next stage begins.
 

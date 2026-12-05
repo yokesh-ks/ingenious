@@ -30,7 +30,7 @@ Use this section to theme Shadcn components with Clan tokens. Every Shadcn varia
 
 | Shadcn variable | Clan token | Note |
 | --- | --- | --- |
-| `--muted` | `surface-sunken` | The most used variable in Forge |
+| `--muted` | `surface-sunken` | The most used variable in Ingenious |
 | `--muted-foreground` | `ink-muted` |  |
 | `--border` | `line` | Decorative only |
 | `--input` | `line-strong` | Control edges, 3:1 or better |

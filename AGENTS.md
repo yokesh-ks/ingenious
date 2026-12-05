@@ -1,8 +1,8 @@
-# Ingenious Forge — Agent Guidance
+# Ingenious — Agent Guidance
 
 ## Project overview
 
-Ingenious Forge is a web-native coding harness (Forge Agent, web platform and
+Ingenious is a web-native coding harness (Agent, web platform and
 board). The repository is currently in the planning phase: it holds the
 product requirements document and reference research, with no application
 code yet.
@@ -131,7 +131,7 @@ working.
   `features/git/components/GitBadge.tsx`; `pages/__tests__/HomePage.test.tsx`
   tests `pages/HomePage.tsx`), rather than sitting beside the source file.
   See ADR [0009](docs/decisions/0009-feature-based-web-ui-structure.md).
-- `server/`: the Rust backend as a Cargo workspace — `forge-server` (the
+- `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the
   binary, wiring only) and `crates/{api-types,db,services,agent,git,utils}`
   mapping to the PRD §8 module list. `agent` and `git` are stubs until a
   PRD P0 feature needs them (see ADR
@@ -140,7 +140,7 @@ working.
   scope and features.
 - `docs/reference/<project>/`: generated reference documentation for studied
   coding-agent projects, one markdown file per page.
-- `docs/process/`: how Forge is built.
+- `docs/process/`: how Ingenious is built.
   - `project-board.md`: GitHub project board fields, views, workflows and
     `gh` commands.
   - `branch-protection.md`: `main` branch ruleset and how to reapply it;
@@ -239,8 +239,8 @@ working.
     principles, skills and agent memory, adapted from
     https://github.com/bmad-code-org/BMAD-METHOD (MIT, see its
     `LICENSE`).
-  - `release-launch/`: prepares and runs a Forge npm release — readiness
-    check, version derivation from conventional commits, Forge-specific
+  - `release-launch/`: prepares and runs an Ingenious npm release — readiness
+    check, version derivation from conventional commits, Ingenious-specific
     pre-launch checklist (OS binaries, `npx` smoke test from the packed
     tarball, localhost-only binding, package contents, licences), staged
     rollout through npm dist-tags (`next` then `latest`), GitHub tag and
@@ -341,7 +341,7 @@ For any meaningful engineering request, start with front-door triage:
   delivery, quality, spec alignment and process, gives an acceptance
   verdict and proposes action items. Nothing is applied without approval.
 - **Release**: Use `release-launch` before any `npm publish`. It walks
-  through the readiness check, version confirmation, the Forge-specific
+  through the readiness check, version confirmation, the Ingenious-specific
   pre-launch checklist, staged npm rollout, GitHub tag and release,
   post-launch check and rollback plan. Every publish needs maintainer
   approval. Do not invoke it until the npm launcher and cross-platform
@@ -390,7 +390,7 @@ to every committer, human or agent:
 - `pre-commit` blocks commits on `main` and `master`, staged secret files
   (`.env`, `*.pem`, `id_rsa` and similar) and files over 5 MB, and a new
   skill in `.agents/skills/` whose `.claude/skills/` symlink is not
-  staged. The maintainer can commit on `main` with `FORGE_ALLOW_MAIN=1`,
+  staged. The maintainer can commit on `main` with `INGENIOUS_ALLOW_MAIN=1`,
   but such a commit can reach GitHub only through a PR (see "Conventions").
 
 The checks live in `.githooks/lib/checks.sh` and the attribution patterns
@@ -515,7 +515,7 @@ Status moves in this order:
 
 ## Working agreements
 
-When several agents work on Forge at once, these rules prevent conflicts.
+When several agents work on Ingenious at once, these rules prevent conflicts.
 The full document is
 [`docs/process/working-agreements.md`](docs/process/working-agreements.md).
 
@@ -547,7 +547,7 @@ VII. Conventions here cover how those rules are applied:
 - Branches are named `<type>/<short-kebab-slug>[-<issue>]`, where `<type>`
   is one of `feat`, `fix`, `docs`, `chore`, `refactor` or `test`, and the
   issue number is appended when the work comes from an issue (for example
-  `feat/forge-exec-stub-42`). Branch from an up-to-date `origin/main`.
+  `feat/ingenious-exec-stub-42`). Branch from an up-to-date `origin/main`.
   Rename a harness-made branch before its first push (`workspace-setup`);
   CI's `pr-body` check rejects other names.
 - Git worktrees made by hand go in `.worktrees/<slug>/` at the repository
