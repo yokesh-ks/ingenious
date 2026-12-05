@@ -8,6 +8,14 @@ set -euo pipefail
 
 # Parse the command from the hook input.
 INPUT=$(cat)
+COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
+
+# Only run for gh pr create; fail open for everything else.
+case "$COMMAND" in
+  gh\ pr\ create*) ;;
+  *) exit 0 ;;
+esac
+
 CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || exit 0
 [ -z "$CWD" ] && exit 0
 
