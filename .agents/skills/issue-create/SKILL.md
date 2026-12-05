@@ -23,7 +23,7 @@ Priority/Size project fields, sub-issue link, and board status.
 | `body` | Markdown string with the correct template headings | Yes |
 | `parent` | Issue number of the parent epic | No (stories only) |
 | `area` | One or more of `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | Yes |
-| `priority` | `P0` \| `P1` \| `P2` | Stories and bugs |
+| `priority` | `Critical` \| `High` \| `Low` (maps to P0/P1/P2) | Stories and bugs |
 | `size` | `XS` \| `S` \| `M` \| `L` | Stories |
 | `milestone` | GitHub milestone title | Epics only |
 
@@ -114,19 +114,14 @@ gh project item-edit --project-id $P --id "$item" \
   --single-select-option-id fdb23e39
 ```
 
-Set Priority field (stories and bugs):
+Set Priority field (stories and bugs). The script reads option ids
+dynamically from the API, so no hard-coded ids are needed here.
 
-| Priority | Option id |
-|---|---|
-| P0 | `d08c3f9a` |
-| P1 | `75517596` |
-| P2 | `2b0747d7` |
-
-```bash
-gh project item-edit --project-id $P --id "$item" \
-  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_y8 \
-  --single-select-option-id <priority-option-id>
-```
+| Input | P-label | Board option |
+|---|---|---|
+| `Critical` | `P0` | P0 |
+| `High` | `P1` | P1 |
+| `Low` | `P2` | P2 |
 
 Set Size field (stories only):
 
@@ -153,8 +148,18 @@ Created: #<ISSUE_NUM> https://github.com/yokesh-ks/ingenious-forge/issues/<ISSUE
 
 Clean up: `rm -f "$BODY_FILE"`
 
+## Automation
+
+Agents that can run shell scripts may invoke
+[scripts/issue-create.sh](scripts/issue-create.sh) directly instead of
+following the manual steps above. It accepts the same inputs as CLI flags
+(`--type`, `--title`, `--body`, `--parent`, `--area`, `--priority`,
+`--effort`, `--milestone`) and handles validation, temp file, project
+field updates and cleanup internally.
+
 ## References
 
+- [scripts/issue-create.sh](scripts/issue-create.sh)
 - Issue templates: `.github/ISSUE_TEMPLATE/`
 - Project board fields and ids: `docs/process/project-board.md`
 - Label definitions: `.github/labels.json`
