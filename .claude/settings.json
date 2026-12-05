@@ -110,6 +110,16 @@
             "type": "command",
             "if": "Bash(git commit *-n*)",
             "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/bypass-guard.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/branch-drift-hook.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh pr create *)",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/ci-gate-hook.sh"
           }
         ]
       }
