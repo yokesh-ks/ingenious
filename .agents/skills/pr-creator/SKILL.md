@@ -86,12 +86,16 @@ characters. If the type cannot be derived, ask the user. Do not guess.
 
 ### 5. Build the PR body
 
+Before writing the Summary, read
+`.agents/skills/branch-finishing/references/how-to-write-better-pull-request-summaries.md`
+for the sentence structure, examples and common mistakes to avoid.
+
 Write to a temporary file. Minimum required sections:
 
 ```markdown
 ## Summary
 
-<one to three sentences: what this change does and why>
+<imperative verb — what changed and why it was needed; two sentences: effect then motivation>
 
 ## Linked issue
 
