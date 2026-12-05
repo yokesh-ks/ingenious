@@ -262,6 +262,9 @@ working.
   - `issue-create/`: single entry point for all agent-driven GitHub issue
     creation, ensuring consistent type, fields, sub-issue link and project
     board status.
+  - `issue-triage/`: classifies and routes an incoming issue — infers Issue
+    Type and area labels, sets Priority and Size project fields, advances the
+    board to Todo when complete, and posts a triage comment.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
