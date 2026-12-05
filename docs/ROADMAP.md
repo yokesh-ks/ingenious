@@ -1,6 +1,6 @@
 # Roadmap
 
-Index of product work on the [Ingenious Forge board](https://github.com/users/yokesh-ks/projects/34).
+Index of product work on the [Ingenious board](https://github.com/users/yokesh-ks/projects/34).
 Scope comes from [PRD.md](PRD.md); detail lives in the linked issues.
 
 Last synced: 2026-11-07
@@ -13,7 +13,7 @@ Last synced: 2026-11-07
 
 ## Phase 0 — Foundation
 
-Exit: `npx ingenious-forge` opens the browser, and a prompt there edits a file and the diff appears (PRD §9)
+Exit: `npx ingenious` opens the browser, and a prompt there edits a file and the diff appears (PRD §9)
 
 | Epic | PRD | Refined | Stories | State |
 | --- | --- | --- | --- | --- |
@@ -45,13 +45,13 @@ Exit: A user completes a real coding task end to end — prompt, approvals, revi
 
 ## Phase 2 — v1.0
 
-Exit: The team uses Forge daily to build Forge (PRD §9)
+Exit: The team uses Ingenious daily to build Ingenious (PRD §9)
 
 No epics yet. P1 features from PRD §6.1 and §6.2 are planned here after Phase 1 ships.
 
 ---
 
-## Phase 3 — Forge Board
+## Phase 3 — Board
 
 Exit: Several tasks run in parallel in isolated worktrees and end as merged PRs (PRD §9)
 

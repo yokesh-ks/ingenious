@@ -1,14 +1,14 @@
 # Issue Standards
 
 This document is the single reference for how issues are created and managed in
-Ingenious Forge. It covers issue types, required fields, naming conventions,
+Ingenious. It covers issue types, required fields, naming conventions,
 labels, sub-issue rules, project board status flow, and label policy.
 
 ---
 
 ## Issue Types
 
-Ingenious Forge uses **GitHub Issue Types** (not labels) to classify work.
+Ingenious uses **GitHub Issue Types** (not labels) to classify work.
 Each type has a dedicated issue template in `.github/ISSUE_TEMPLATE/`.
 
 | Type | GitHub Issue Type | Template file | When to use |
@@ -62,7 +62,7 @@ Each type has a dedicated issue template in `.github/ISSUE_TEMPLATE/`.
 | **OS** | ❌ | macOS, Linux, or Windows (WSL). PRD §7 platforms. |
 | **Browser** | ❌ | Chrome, Edge, Firefox, Safari, or Other/not applicable. PRD §7 supports latest two versions of each. |
 | **Logs or screenshots** | ❌ | Paste logs as text; drag screenshots in. |
-| **Severity** | ✅ | Critical (data loss, security, Forge unusable), Major (feature broken, workaround exists), Minor (cosmetic/small annoyance). |
+| **Severity** | ✅ | Critical (data loss, security, Ingenious unusable), Major (feature broken, workaround exists), Minor (cosmetic/small annoyance). |
 | **Regression test idea** | ❌ | A test that would fail now and pass once fixed. |
 | **Suggested area** | ❌ | Triage applies the matching area labels. |
 
@@ -159,7 +159,7 @@ Epic (Issue Type: Epic)
 
 ## Project Board Status Flow
 
-Every issue and PR lives on the **IngeniousForge project board** (Project 34).
+Every issue and PR lives on the **Ingenious project board** (Project 34).
 Status moves **forward only** through these states:
 
 | Status | Meaning | Entered by |

@@ -186,9 +186,9 @@
       p.surface ? h('span', null, p.surface) : null);
   }
 
-  var TRADES = [{ id: 'forge', code: 'Fg', name: 'Work' }];
+  var TRADES = [{ id: 'ingenious', code: 'In', name: 'Work' }];
 
-  var TRADE_GLYPH = { forge: 'briefcase', finance: 'landmark', trading: 'candles', wiki: 'book', slides: 'board', schedules: 'calendar', plugins: 'plug', sites: 'globe', artifacts: 'layers', settings: 'gear' };
+  var TRADE_GLYPH = { ingenious: 'briefcase', finance: 'landmark', trading: 'candles', wiki: 'book', slides: 'board', schedules: 'calendar', plugins: 'plug', sites: 'globe', artifacts: 'layers', settings: 'gear' };
   var RAIL_TOOLS = [{ id: 'settings', name: 'Settings' }];
 
   function TradeRail(p) {
@@ -210,7 +210,7 @@
     AuditTrail: AuditTrail, ApprovalGate: ApprovalGate, AuthorityMeter: AuthorityMeter, KillSwitch: KillSwitch, FigureTile: FigureTile,
     LedgerTable: LedgerTable, DaemonStatus: DaemonStatus, TradeRail: TradeRail
   });
-  /* ---- Forge ---- */
+  /* ---- Ingenious ---- */
   Object.assign(GLYPHS, {
     plus: ['M5 12h14', 'M12 5v14'],
     chevR: ['m9 18 6-6-6-6'],

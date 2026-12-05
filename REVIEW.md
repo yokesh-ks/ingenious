@@ -1,6 +1,6 @@
 # Review Guidance
 
-Repository-specific guidance for reviewing changes to Ingenious Forge.
+Repository-specific guidance for reviewing changes to Ingenious.
 Reviewers load this file from the base branch, so a change cannot rewrite
 the rules it is reviewed against.
 
@@ -28,7 +28,7 @@ have not changed. Disagree in that thread instead.
 
 Answer each question yes or no for the change under review.
 
-Principles I and II govern the Forge product. Development-process tooling
+Principles I and II govern the Ingenious product. Development-process tooling
 (skills, git and agent hooks, CI, `scripts/`, `docs/process/`) traces to a
 GitHub issue instead of a PRD section; do not report it under I or II.
 
@@ -37,7 +37,7 @@ GitHub issue instead of a PRD section; do not report it under I or II.
 - Does the change add, remove or reshape scope without updating the PRD in
   the same or an earlier change?
 - Does a plan add a desktop app, terminal UI or editor extension as a
-  delivery surface? (`forge exec` as a headless entry point is allowed.)
+  delivery surface? (`ingenious exec` as a headless entry point is allowed.)
 
 **II. Spec before code**
 - Does the change add application code without an approved `pdd` plan or a
@@ -56,7 +56,7 @@ GitHub issue instead of a PRD section; do not report it under I or II.
   amend the principles?
 
 **V. Open by default**
-- Does new Forge code or documentation fall outside Apache 2.0?
+- Does new Ingenious code or documentation fall outside Apache 2.0?
 - Does copied third-party text or code lack its own `LICENSE` beside it or
   an entry in `NOTICE`?
 - Does a new `docs/reference/<project>/` lack its `LICENSE` or a line in
@@ -68,7 +68,7 @@ GitHub issue instead of a PRD section; do not report it under I or II.
   rules of its own instead of a symlink or pointer?
 - Does a skill depend on one coding agent's features without a fallback?
 
-**VII. Forge speaks for itself**
+**VII. Ingenious speaks for itself**
 - Do `docs/PRD.md`, `README.md` or a product page name a competing product
   instead of "third-party CLI agents"? (`docs/reference/` is research, not
   product docs, and may name the projects it studies.)

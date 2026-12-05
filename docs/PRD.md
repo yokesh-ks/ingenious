@@ -288,7 +288,7 @@ graph TB
     Proj & Ev --> DB
 ```
 
-- **Backend:** Rust, with modules `server`, `agent`, `services`, `git`, `db`, `api-types`, `utils`. The server binary is `ingenious-server` and the default database is `ingenious.db` (an existing `forge.db` still opens). The Board release adds a `board` service and a worktree manager.
+- **Backend:** Rust, with modules `server`, `agent`, `services`, `git`, `db`, `api-types`, `utils`. The server binary is `ingenious-server` and the default database is `ingenious.db`. The Board release adds a `board` service and a worktree manager.
 - **Frontend:** React and TypeScript single-page app, served by the local server.
 - **Distribution:** one npm package (`ingenious`) that bundles prebuilt server binaries for macOS, Linux and Windows plus the built web UI. The `npx` entry script picks the right binary, starts it and opens the browser. No desktop app is built or shipped.
 

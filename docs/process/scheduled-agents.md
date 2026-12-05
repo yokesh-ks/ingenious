@@ -1,6 +1,6 @@
 # Scheduled Agents
 
-Forge runs five cloud-scheduled agents to proactively maintain pipeline health without manual monitoring. Each agent is a recurring Claude Code cloud task created with the `schedule` skill and runs with the permissions defined in [`agent-permissions.md`](agent-permissions.md).
+Ingenious runs five cloud-scheduled agents to proactively maintain pipeline health without manual monitoring. Each agent is a recurring Claude Code cloud task created with the `schedule` skill and runs with the permissions defined in [`agent-permissions.md`](agent-permissions.md).
 
 **Principle:** no scheduled agent creates PRs, pushes code, or deletes branches without maintainer approval. All writes are advisory (comments, labels, project field updates) unless the agent is explicitly re-run with maintainer consent.
 

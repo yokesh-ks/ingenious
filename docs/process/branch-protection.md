@@ -110,7 +110,7 @@ gh api repos/yokesh-ks/ingenious-forge \
 
 - `git push origin main` is rejected. Push a branch and open a PR.
 - The `pre-commit` hook still lets the maintainer commit on `main` with
-  `FORGE_ALLOW_MAIN=1`, but such a commit can only reach GitHub through a
+  `INGENIOUS_ALLOW_MAIN=1`, but such a commit can only reach GitHub through a
   branch and a PR.
 - Merging a branch into `main` locally is no longer a way to finish work;
   the merge happens on the PR.

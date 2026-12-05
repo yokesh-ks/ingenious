@@ -46,7 +46,7 @@ Use "Trading is halted", not "Paused". Use "Paper" on every paper-trading surfac
 
 ## Visual foundations
 
-**Name.** Write Ingenious Clan as two words, both capitalised, and name each module a trade: Ingenious Forge, then Finance, Trading, Wiki, Slides and Schedules.
+**Name.** Write Ingenious Clan for the company and Ingenious for the product. Capabilities have plain names, not brand names.
 
 **Logo.** The mark is a C for Clan built from the system's reserved shapes: seven square agents around one round brass person. It stays open on one side, because the person directs the agents and is never shut in by them. This is the one place `gate` appears without a decision pending. Use `Logo` in the product and the Logos asset files everywhere else. Keep one tile of clear space around the mark, and do not set it below 16px. Use `clan-mark` on light grounds and `clan-mark-reversed` on dark ones. Keep the single-colour files for places with no colour, such as engraving. Never recolour the disc, square it, add tiles, close the gap or rotate the mark.
 
@@ -78,9 +78,9 @@ Totals in a `LedgerTable` take a double rule, as in accounting.
 
 Use Lucide at 16px with a 2px stroke, in the text colour of its context. Components in this system inline the few glyphs they need. Pair an icon with a word for every status. Use no emoji or decorative glyphs. Each item on the `TradeRail` has one Lucide icon, drawn at 20px above its name. For now the rail shows only Work, with the briefcase icon, and Settings, with the settings icon. Icons are reserved for items added later: landmark for Finance, candlestick-chart for Trading, book-open for Wiki, presentation for Slides, calendar-clock for Schedules, plug for Plugins, globe for Sites and layers for Artifacts. An icon identifies its destination, so it takes no colour of its own.
 
-## Ingenious Forge
+## Ingenious
 
-Ingenious Forge is the first trade built on this system, and the rail labels it Work. Its screen has four columns: `TradeRail`, `TradeSidebar` at `sidebar-width` holding `ProjectTree`, the conversation, and the workspace panel at `panel-width`, which starts collapsed. There is no app header. The sidebar is titled with the rail label in `sign-md`, and its foot holds `DaemonStatus` and the theme toggle. The first row of each column is `header-height`, so their rules line up.
+Ingenious is the first trade built on this system, and the rail labels it Work. Its screen has four columns: `TradeRail`, `TradeSidebar` at `sidebar-width` holding `ProjectTree`, the conversation, and the workspace panel at `panel-width`, which starts collapsed. There is no app header. The sidebar is titled with the rail label in `sign-md`, and its foot holds `DaemonStatus` and the theme toggle. The first row of each column is `header-height`, so their rules line up.
 
 - **Completed is not proved.** `TurnStatus` and `TaskList` report what the agent says it finished, so they stay neutral. `proof` appears only on a `Hallmark` or an `EvidenceBlock` backed by a check that ran.
 - **Held work is brass everywhere.** `ToolApproval` and `AgentQuestion` appear in the conversation, the session shows `held` in `SessionHeader` and `ProjectTree`, and `TradeRail` carries the count.
@@ -90,7 +90,7 @@ Ingenious Forge is the first trade built on this system, and the rail labels it 
 - **Sandbox trouble is loud, and a working sandbox is silent.** Show `SandboxNotice` only when commands are not confined.
 - **Git is reported, not operated.** `BranchStatus` shows state, and people ask the agent to branch, commit or push.
 - Name the working agent Builder (`BLD`) and the reviewing agent Reviewer (`RVW`).
-- Theme Forge's Shadcn components through the Shadcn theme section, not with palette classes.
+- Theme Ingenious's Shadcn components through the Shadcn theme section, not with palette classes.
 
 ## Fail-safe behaviour the design must keep
 

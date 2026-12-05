@@ -1,6 +1,6 @@
 # Working agreements for parallel agents
 
-Rules for several agents (and humans) working on Forge at the same time:
+Rules for several agents (and humans) working on Ingenious at the same time:
 how work is claimed, how agents stay out of each other's way, how work is
 handed off, and which agent or model is used for which kind of work.
 
