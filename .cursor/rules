@@ -18,8 +18,10 @@
 - git worktree remove
 - git branch -d / -D (deletion)
 - node scripts/sync-labels.mjs --apply
+- gh workflow enable / gh workflow disable
 
 ## Never do
+- Write to .github/workflows/** (CI trusted context — treat as high-risk)
 - git push --force / -f / +refspec (any force push)
 - git reset --hard origin/main
 - git commit --no-verify / -n (hook bypass)

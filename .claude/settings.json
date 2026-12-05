@@ -46,7 +46,9 @@
       "Bash(git branch -d *)",
       "Bash(git branch -D *)",
       "Bash(git branch --delete *)",
-      "Bash(node scripts/sync-labels.mjs *--apply*)"
+      "Bash(node scripts/sync-labels.mjs *--apply*)",
+      "Bash(gh workflow enable *)",
+      "Bash(gh workflow disable *)"
     ],
     "deny": [
       "Bash(git push *--force*)",
@@ -96,7 +98,8 @@
       "Read(~/.aws/**)",
       "Read(~/.npmrc)",
       "Read(~/.config/gh/hosts.yml)",
-      "Read(~/.git-credentials)"
+      "Read(~/.git-credentials)",
+      "Write(.github/workflows/**)"
     ]
   },
   "hooks": {
