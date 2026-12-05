@@ -259,6 +259,9 @@ working.
     pull request; uses a per-PR ledger for resumability, a triage-before-act
     classification gate, and an escalation siding for failures that cannot
     be auto-fixed.
+  - `issue-create/`: single entry point for all agent-driven GitHub issue
+    creation, ensuring consistent type, fields, sub-issue link and project
+    board status.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
