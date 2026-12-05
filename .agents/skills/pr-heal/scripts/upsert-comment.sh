@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent upsert of a sentinel-tagged PR comment.
 # Usage: upsert-comment.sh <pr_number> <sentinel> <body_file>
-#   <sentinel>  one of: forge-ci-ledger  forge-blocked-items
+#   <sentinel>  one of: ig-ci-ledger  ig-blocked-items
 #   <body_file> path to a file whose contents become the comment body
 # The comment body must begin with <!-- <sentinel> --> on the first line.
 set -euo pipefail

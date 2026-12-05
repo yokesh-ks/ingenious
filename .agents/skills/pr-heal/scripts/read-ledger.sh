@@ -5,7 +5,7 @@
 set -euo pipefail
 
 PR="${1:?Usage: read-ledger.sh <pr_number>}"
-SENTINEL="forge-ci-ledger"
+SENTINEL="ig-ci-ledger"
 
 COMMENT_BODY=$(gh pr comment list "$PR" \
   --json id,body \

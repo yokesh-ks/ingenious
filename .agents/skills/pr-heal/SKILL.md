@@ -42,7 +42,7 @@ Do not proceed if either check fails.
 bash .agents/skills/pr-heal/scripts/read-ledger.sh <pr_number>
 ```
 
-The script searches for a `<!-- forge-ci-ledger -->` comment on the PR and
+The script searches for a `<!-- ig-ci-ledger -->` comment on the PR and
 prints its JSON payload, or `{}` if none exists. The payload structure is:
 
 ```json
@@ -208,13 +208,13 @@ After execution, if any jobs are stuck:
 
 ```bash
 bash .agents/skills/pr-heal/scripts/upsert-comment.sh \
-  <pr_number> forge-blocked-items <body_file>
+  <pr_number> ig-blocked-items <body_file>
 ```
 
 The body is a human-readable table:
 
 ```markdown
-<!-- forge-blocked-items -->
+<!-- ig-blocked-items -->
 ## Blocked items
 
 | Job | Error excerpt | Attempted fix | Suggested next action |
@@ -231,7 +231,7 @@ After step 7, write the final ledger state:
 
 ```bash
 bash .agents/skills/pr-heal/scripts/upsert-comment.sh \
-  <pr_number> forge-ci-ledger <ledger_json_file>
+  <pr_number> ig-ci-ledger <ledger_json_file>
 ```
 
 ### 9. Report
