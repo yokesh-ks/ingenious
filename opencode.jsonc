@@ -6,6 +6,7 @@
   "permissions": [
     // default: ask for anything not explicitly matched
     { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "webfetch", "resource": "*", "effect": "allow" },
 
     // git read
     { "action": "shell", "resource": "git status *", "effect": "allow" },

@@ -9,7 +9,7 @@
 - All gh commands (gh pr, gh issue, gh project, gh workflow, gh run, etc.)
 - npm install, npm ci, npm run, npx
 - cargo add, cargo install
-- curl, wget
+- curl, wget, all web fetches (unrestricted)
 - node scripts/*, scripts/check-*.sh, scripts/test-hooks.sh
 - .agents/skills/agent-sop/scripts/validate-sop.sh
 - .agents/skills/skill-intake/scripts/check-skill.sh
