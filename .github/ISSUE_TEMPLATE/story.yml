@@ -82,7 +82,7 @@ body:
     attributes:
       label: How to verify
       description: Commands to run or a manual check that shows the outcome works.
-      placeholder: "npx ingenious-forge, then …"
+      placeholder: "npx ingenious, then …"
     validations:
       required: true
   - type: dropdown
