@@ -25,7 +25,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Run npx ingenious-forge
+        1. Run npx ingenious
         2. …
     validations:
       required: true

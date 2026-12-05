@@ -1,10 +1,10 @@
 {
-  "name": "ingenious-forge",
+  "name": "ingenious",
   "version": "0.1.0",
-  "description": "Web-native coding harness — start with npx ingenious-forge",
+  "description": "Web-native coding harness — start with npx ingenious",
   "license": "Apache-2.0",
   "bin": {
-    "ingenious-forge": "./bin/ingenious-forge.js"
+    "ingenious": "./bin/ingenious.js"
   },
   "files": [
     "bin/"
