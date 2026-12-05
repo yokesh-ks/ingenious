@@ -102,8 +102,8 @@ function main() {
     stdio: ["inherit", "inherit", "pipe"],
     env: {
       ...process.env,
-      FORGE_OFFICE_HELPER: path.join(__dirname, "office-to-pdf.mjs"),
-      FORGE_NODE: process.execPath,
+      INGENIOUS_OFFICE_HELPER: path.join(__dirname, "office-to-pdf.mjs"),
+      INGENIOUS_NODE: process.execPath,
     },
   });
 

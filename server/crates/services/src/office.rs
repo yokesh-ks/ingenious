@@ -25,7 +25,7 @@ const TIMEOUT: Duration = Duration::from_secs(70);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum OfficeError {
     #[error(
-        "Office previews are unavailable. Start Forge with npx ingenious-forge to enable them."
+        "Office previews are unavailable. Start Ingenious with npx ingenious to enable them."
     )]
     Unavailable,
     #[error("This Office file cannot be previewed. It may be damaged, password protected, or have the wrong extension.")]
@@ -92,7 +92,7 @@ impl Converter {
         if let Some(hit) = self.cached(&key) {
             return Ok(hit);
         }
-        let helper = std::env::var_os("FORGE_OFFICE_HELPER").ok_or(OfficeError::Unavailable)?;
+        let helper = std::env::var_os("INGENIOUS_OFFICE_HELPER").ok_or(OfficeError::Unavailable)?;
         let _slot = self
             .slots
             .acquire()
@@ -102,7 +102,7 @@ impl Converter {
         if let Some(hit) = self.cached(&key) {
             return Ok(hit);
         }
-        let node = std::env::var_os("FORGE_NODE").unwrap_or_else(|| "node".into());
+        let node = std::env::var_os("INGENIOUS_NODE").unwrap_or_else(|| "node".into());
         let converted = run(Path::new(&helper), &node, &file).await?;
         let mut cache = self.cache.lock().unwrap();
         cache.push_back((key, converted.clone()));
@@ -120,7 +120,7 @@ impl Converter {
 
 async fn run(helper: &Path, node: &std::ffi::OsStr, file: &Path) -> Result<Converted, OfficeError> {
     let dir = std::env::temp_dir().join(format!(
-        "forge-office-{}-{}",
+        "ingenious-office-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::Relaxed)
     ));

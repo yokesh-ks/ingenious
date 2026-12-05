@@ -25,7 +25,7 @@ fn run(dir: &Path, args: &[&str]) -> String {
 fn temp(name: &str) -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "forge-push-{}-{}-{name}",
+        "ingenious-push-{}-{}-{name}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
@@ -143,7 +143,7 @@ fn a_github_token_is_offered_to_git_as_a_credential_for_github_only() {
 #[test]
 fn the_token_never_appears_in_git_arguments() {
     for (key, value) in git::token_env("ghp_secret123") {
-        if key != "FORGE_GITHUB_TOKEN" {
+        if key != "INGENIOUS_GITHUB_TOKEN" {
             assert!(!value.contains("ghp_secret123"), "{key}={value}");
         }
     }
@@ -157,7 +157,7 @@ fn a_push_with_a_token_hands_git_the_credential_helper() {
     let hook = local.join(".git/hooks/pre-push");
     fs::write(
         &hook,
-        "#!/bin/sh\necho \"$FORGE_GITHUB_TOKEN|$GIT_CONFIG_KEY_1\" > seen\n",
+        "#!/bin/sh\necho \"$INGENIOUS_GITHUB_TOKEN|$GIT_CONFIG_KEY_1\" > seen\n",
     )
     .unwrap();
     fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
