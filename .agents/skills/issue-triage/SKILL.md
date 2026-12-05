@@ -90,7 +90,7 @@ Scan title and body for the strongest signal:
 
 If no signal is found, record **priority: unresolved** as a gap item.
 
-Also apply the matching label (`P0`, `P1`, or `P2`) if not already present.
+Priority is an Issue Field only — do not apply P0/P1/P2 as labels.
 
 ```bash
 # Get item id on project board
@@ -120,7 +120,7 @@ If absent, infer from scope:
 - One feature slice through 3–5 files → M
 - Touches more than 5 files or multiple systems → L (flag for splitting)
 
-Apply the matching `size:*` label if not already present.
+Size is an Issue Field only — do not apply `size:*` as a label.
 
 ```bash
 gh project item-edit --project-id $P --id "$item" \
