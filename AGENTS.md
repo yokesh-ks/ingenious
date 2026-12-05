@@ -254,6 +254,13 @@ working.
     `branch-finishing`), enables GitHub auto-merge on the PR (merges
     automatically once CI is green and a human approves), then invokes
     `steward` to watch CI and review comments until the branch lands.
+  - `epic-auto-ship/`: orchestrates the complete development lifecycle of
+    a GitHub Epic — classifies all open stories as parallel, sequential,
+    or blocked; manages a `feature/<epic>` branch and per-story branches;
+    runs parallel or sequential `auto-ship` sessions; validates each story
+    PR and merges it into the epic feature branch; runs Epic-level
+    validation; and produces an execution summary. Does not merge the epic
+    branch into `main`.
   - `pr-heal/`: one integrated pipeline that fixes all open CI failures
     and addresses all open PR review comments on the current branch's
     pull request; uses a per-PR ledger for resumability, a triage-before-act
@@ -275,11 +282,13 @@ working.
 
 For any meaningful engineering request, start with front-door triage:
 
-- **Epic automation**: Use `auto-ship` to pick up and implement the
-  next story from an Epic end-to-end without manual hand-offs. It runs
-  the full pipeline and enables GitHub auto-merge; a human's approval
-  plus CI green triggers the merge. For scheduled pickup, pair it with
-  the `schedule` skill.
+- **Epic automation**: Use `epic-auto-ship` to orchestrate all stories
+  of an Epic end-to-end — it classifies stories as parallel or sequential,
+  runs `auto-ship` sessions concurrently or in order, validates each story
+  PR, merges them into a `feature/<epic>` branch, runs Epic-level checks,
+  and opens an epic PR for the maintainer to merge into `main`. Use
+  `auto-ship` instead when picking up a single story from an Epic. For
+  scheduled pickup, pair either skill with the `schedule` skill.
 - **Change work**: Use `workspace-setup` first to get a branch or worktree
   and a baseline (worktree creation needs maintainer consent). Then use
   `agent-sop` (`codebase-summary`, `pdd`, `code-task-generator`, or
