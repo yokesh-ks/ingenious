@@ -65,7 +65,7 @@ Checklist (manual fallback):
 - No scope added beyond what a PRD requirement or GitHub issue warrants
   (Principle VIII).
 - Adapted/vendored skills carry a provenance note naming repo, commit SHA,
-  licence and what changed (skill-intake step 3).
+  licence and what changed (skill-creator step 3).
 
 ## 8. Evidence and testing
 
@@ -74,7 +74,7 @@ Checklist (manual fallback):
 - If `results.md` exists, the green scenarios show the skill fixed the
   baseline failure.
 - If no scenarios exist: flag as `warn` (waivable for pure wording fixes per
-  skill-intake step 4).
+  skill-creator step 4).
 
 ## Scoring guide
 

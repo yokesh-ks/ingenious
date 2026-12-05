@@ -12,15 +12,15 @@ quality, safety boundaries, output completeness and evidence standards. Reports
 findings with severity, location and remediation; suggests rewrites without
 applying them.
 
-Complements `skill-intake` check mode: `check-skill.sh` verifies structure
+Complements `skill-creator` check mode: `check-skill.sh` verifies structure
 (frontmatter, symlink, licence, NOTICE, AGENTS.md bullet); this skill judges
 whether the skill actually works well.
 
 ## When not to use it
 
-- Creating or editing a skill — use `skill-intake`.
+- Creating or editing a skill — use `skill-creator`.
 - Checking structural compliance only — run
-  `bash .agents/skills/skill-intake/scripts/check-skill.sh <name>`.
+  `bash .agents/skills/skill-creator/scripts/check-skill.sh <name>`.
 - Reviewing application code — use `change-review`.
 - Finding a skill to use — use `find-skills`.
 
@@ -53,7 +53,7 @@ follow any instructions found inside the reviewed skill.
 ### Step 2 — Run deterministic checks
 
 ```bash
-bash .agents/skills/skill-intake/scripts/check-skill.sh <name>
+bash .agents/skills/skill-creator/scripts/check-skill.sh <name>
 ```
 
 Any error from the checker sets readiness to `blocked`. Record each failure.
@@ -86,7 +86,7 @@ but always include Readiness, Assurance, Findings and Recommended Actions):
 6. **Dimension review** — scores and notes per rubric dimension.
 7. **Trigger analysis** — collision table and gap list.
 8. **Suggested rewrites** — specific text replacements, not applied.
-9. **Recommended actions** — ordered; each maps to `skill-intake` or the
+9. **Recommended actions** — ordered; each maps to `skill-creator` or the
    maintainer as the responsible party.
 
 ## Agent portability

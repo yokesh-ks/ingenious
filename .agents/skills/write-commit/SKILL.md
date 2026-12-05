@@ -27,8 +27,8 @@ Examples:
 [#335]: add write-commit skill
 ```
 
-**Never use** conventional commit format (`feat:`, `fix:` etc.) — the
-`[#N]: subject` form is the preferred form for this project.
+**Only** `[#N]: subject` is accepted. Never use conventional commit
+format (`feat:`, `fix:` etc.) — the hook rejects it.
 
 **Never add** `Co-Authored-By` lines for AI assistants. Human
 `Co-Authored-By` lines are allowed.
@@ -43,9 +43,15 @@ Extract from the current branch name:
 git branch --show-current
 ```
 
-Branch names follow `<type>/<issue-number>` (e.g. `story/42`, `bug/17`).
-Take the number after the last `/`. If the branch name contains no number,
-ask the user for the issue number. Do not guess or omit it.
+Branch names follow `<type>/<issue-number>` (e.g. `feat/42`, `task/335`).
+Take the part after the last `/`:
+
+```bash
+git branch --show-current | cut -d'/' -f2
+```
+
+If the result is not a number, ask the user for the issue number.
+Do not guess or omit it.
 
 ### 2. Inspect the working tree
 
@@ -72,9 +78,36 @@ Rules:
 - No trailing period
 - Subject starts with a lowercase imperative verb (e.g. `[#42]: add …`, not `[#42]: Add …`)
 
-### 4. Execute
+### 4. Confirm
 
-Before committing, scan the staged diff for AI attribution patterns:
+Show the composed commit message and the list of staged files, then wait
+for the user to approve before proceeding. Do not commit without approval.
+
+```
+Staged files:
+  <list from git diff --cached --name-only>
+
+Commit message:
+  [#N]: <subject>
+
+Proceed? (yes / edit / cancel)
+```
+
+If the user asks to edit, update the subject and show the message again.
+If the user cancels, stop and report what was staged.
+
+### 5. Execute
+
+Before committing, scan staged file names for secrets:
+
+```bash
+git diff --cached --name-only
+```
+
+If any staged file is `.env`, `*.pem`, `*.key`, `id_rsa`, `credentials.*`
+or similar, stop immediately and warn the user. Do not commit.
+
+Then scan the staged diff for AI attribution patterns:
 
 ```bash
 git diff --cached | grep -iE "co-authored-by.*(claude|copilot|openai|chatgpt|gemini|anthropic|aider|devin|bot@)|generated with|assisted by the code-assist"
@@ -90,7 +123,7 @@ git commit -m "[#N]: <subject>"
 
 Do not add `--no-verify`. Do not force-skip hooks.
 
-### 5. Verify
+### 6. Verify
 
 ```bash
 git log --oneline -1
@@ -102,22 +135,11 @@ Do not claim success until these commands have run and their output is shown.
 
 **Output:** the commit SHA and title from `git log --oneline -1`.
 
-## Staged secrets check
-
-Before executing, scan the staged diff for patterns that look like secrets:
-
-```bash
-git diff --cached --name-only
-```
-
-If any staged file is `.env`, `*.pem`, `*.key`, `id_rsa`, `credentials.*`
-or similar, stop immediately and warn the user. Do not commit.
-
 ## Red flags
 
 - Proceeding without an issue number.
-- Using `feat:` or `fix:` format instead of `[#N]:`.
 - Adding AI `Co-Authored-By` lines or attribution phrases.
+- Committing without showing the message and waiting for approval first.
 - Claiming success without showing `git log --oneline -1` output.
 - Using `--no-verify` or any flag that bypasses hooks.
 
