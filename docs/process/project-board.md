@@ -2,7 +2,7 @@
 
 [Project 34, Ingenious](https://github.com/users/yokesh-ks/projects/34)
 is the single view of all Ingenious work. Every issue and pull request in
-`yokesh-ks/ingenious-forge` is on it. This page records its configuration
+`yokesh-ks/ingenious` is on it. This page records its configuration
 so it can be rebuilt from scratch, and lists the `gh` commands agents use.
 
 ## Status
@@ -71,7 +71,7 @@ on.
 | Pull request linked to issue | Set Status to **In Review** |
 | Pull request merged | Set Status to **Done** |
 | Item closed | Set Status to **Done** |
-| Auto-add to project | Repository `yokesh-ks/ingenious-forge`, filter `is:issue,pr is:open` |
+| Auto-add to project | Repository `yokesh-ks/ingenious`, filter `is:issue,pr is:open` |
 | Auto-add sub-issues to project | Default |
 | Auto-close issue | Default (closes the issue when its Status becomes Done) |
 
@@ -157,7 +157,7 @@ gh project field-list 34 --owner yokesh-ks --format json
 ```
 
 ```bash
-R=yokesh-ks/ingenious-forge
+R=yokesh-ks/ingenious
 P=PVT_kwHOBAdtHM4BpdXc
 
 # Add an issue or PR (idempotent: returns the existing item id if already on the board)

@@ -13,7 +13,7 @@ readable documents rather than an "Open" button. The maintainer asked for
 these previews to match the reference application exactly and to add
 whatever that needs. Browsers cannot draw spreadsheets or Office files, and
 their built-in PDF viewer cannot be styled, zoomed by our controls or sized
-to the pane. Forge's server is Rust, but `npx ingenious-forge` already runs
+to the pane. Forge's server is Rust, but `npx ingenious` already runs
 under Node, so a Node helper is available wherever Forge is launched.
 
 ## Decision
@@ -40,7 +40,7 @@ to Forge.
 - Pros: no large package; a few lines of Rust.
 - Cons: most machines have no LibreOffice, so previews would silently be
   missing for most users, and no missing-font report is available.
-- Rejected because: previews must work after `npx ingenious-forge` alone.
+- Rejected because: previews must work after `npx ingenious` alone.
 
 ### Keep static, script-free HTML previews with a sanitizer
 

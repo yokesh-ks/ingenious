@@ -9,7 +9,7 @@ Forge is now Ingenious; see ADR 0016.
 
 ## Context
 
-`server/` is currently a single crate (`ingenious-forge-server`) with all
+`server/` is currently a single crate (`ingenious-server`) with all
 logic in one `main.rs` that only serves static files. PRD §8 already names
 the module split (`server`, `agent`, `services`, `git`, `db`, `api-types`,
 `utils`), so the split itself is approved scope; this ADR records the

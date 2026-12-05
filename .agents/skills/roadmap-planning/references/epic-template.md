@@ -47,7 +47,7 @@ Phase <n> — <name>
 
 ### Done when
 
-- [ ] <Observable check a reviewer can run, e.g. "`npx ingenious-forge`
+- [ ] <Observable check a reviewer can run, e.g. "`npx ingenious`
   opens the browser on the home page">
 - [ ] <…>
 
@@ -98,7 +98,7 @@ Decision: YYYY-MM-DD — <what changed and why> -->
 ```markdown
 ### Outcome
 
-A user runs `npx ingenious-forge` and the Forge home page opens in their
+A user runs `npx ingenious` and the Forge home page opens in their
 browser, served by the local server.
 
 ### Why
@@ -122,7 +122,7 @@ Phase 0 — Foundation
 
 ### Done when
 
-- [ ] `npx ingenious-forge` on macOS opens the browser on the home page
+- [ ] `npx ingenious` on macOS opens the browser on the home page
 - [ ] The server listens on `localhost` only by default
 
 ### Dependencies

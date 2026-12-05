@@ -70,7 +70,7 @@ BODY
 ### 4. Create the issue
 
 ```bash
-R=yokesh-ks/ingenious-forge
+R=yokesh-ks/ingenious
 
 gh issue create \
   --repo "$R" \
@@ -143,7 +143,7 @@ gh project item-edit --project-id $P --id "$item" \
 Output the issue number and URL so the calling skill can use them:
 
 ```
-Created: #<ISSUE_NUM> https://github.com/yokesh-ks/ingenious-forge/issues/<ISSUE_NUM>
+Created: #<ISSUE_NUM> https://github.com/yokesh-ks/ingenious/issues/<ISSUE_NUM>
 ```
 
 Clean up: `rm -f "$BODY_FILE"`

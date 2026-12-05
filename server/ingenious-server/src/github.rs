@@ -54,7 +54,7 @@ async fn login_for(api: &str, token: &str) -> Result<String, ApiFailure> {
     let res = reqwest::Client::new()
         .get(format!("{api}/user"))
         .bearer_auth(token)
-        .header("user-agent", "ingenious-forge")
+        .header("user-agent", "ingenious")
         .header("accept", "application/vnd.github+json")
         .send()
         .await

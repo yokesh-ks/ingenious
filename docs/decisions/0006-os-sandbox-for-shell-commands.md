@@ -79,7 +79,7 @@ arguments to spawn:
 
 - Pros: strong isolation; same on every OS with a container runtime.
 - Cons: needs a daemon or a VM on macOS, an image to pull, and slow
-  start-up per command; heavy for `npx ingenious-forge`.
+  start-up per command; heavy for `npx ingenious`.
 - Rejected because: §8 ships one binary and no services; the start-up cost
   per command breaks the live-streaming feel of #93 and #94.
 

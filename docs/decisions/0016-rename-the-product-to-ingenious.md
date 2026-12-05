@@ -15,7 +15,7 @@ so renaming now costs no user migration; after the first npm publish the
 package name is fixed.
 
 The maintainer set out this decision in issue
-[#287](https://github.com/yokesh-ks/ingenious-forge/issues/287).
+[#287](https://github.com/yokesh-ks/ingenious/issues/287).
 
 ## Decision
 
@@ -28,8 +28,8 @@ labels, templates, open issues and the repository name.
 |---|---|---|
 | Brand / domain | Ingenious Forge | Ingenious Clan, `ingeniousclan.com` |
 | Product name in docs and UI | Forge | Ingenious |
-| GitHub repo | `yokesh-ks/ingenious-forge` | `yokesh-ks/ingenious` |
-| npm package / command | `ingenious-forge` / `npx ingenious-forge` | `ingenious` / `npx ingenious` |
+| GitHub repo | `yokesh-ks/ingenious` | `yokesh-ks/ingenious` |
+| npm package / command | `ingenious` / `npx ingenious` | `ingenious` / `npx ingenious` |
 | npm scope | — | `@ingeniousclan` (reserved for later packages) |
 | Headless command | `forge exec` | `ingenious exec` (settles PRD Q1) |
 | Server crate / binary | `forge-server` | `ingenious-server` |
@@ -43,7 +43,7 @@ labels, templates, open issues and the repository name.
 ### Keep Forge as a sub-brand under Ingenious Clan
 
 - Pros: keeps continuity with existing docs, issues and the repository name.
-- Cons: "Forge" remains user-facing where the product should say Ingenious; two brand names dilute the product; `forge exec` and `npx ingenious-forge` keep the old name in the user's hands.
+- Cons: "Forge" remains user-facing where the product should say Ingenious; two brand names dilute the product; `forge exec` and `npx ingenious` keep the old name in the user's hands.
 - Rejected because: the product needs one name everywhere, and "Forge" is overloaded in developer tooling.
 
 ### `ingenious-clan` as the npm package

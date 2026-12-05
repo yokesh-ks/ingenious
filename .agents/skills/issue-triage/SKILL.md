@@ -27,7 +27,7 @@ everything that was set and what still needs a human.
 ### 1. Read the issue
 
 ```bash
-R=yokesh-ks/ingenious-forge
+R=yokesh-ks/ingenious
 gh issue view <issue> --repo "$R" --json number,title,body,labels,issueType
 ```
 

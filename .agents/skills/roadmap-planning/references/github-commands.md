@@ -6,7 +6,7 @@ maintainer has approved that exact change in chat.
 
 | Name | Value |
 | --- | --- |
-| Repository | `yokesh-ks/ingenious-forge` |
+| Repository | `yokesh-ks/ingenious` |
 | Project | `34`, owner `yokesh-ks` (node id `PVT_kwHOBAdtHM4BpdXc`) |
 | Status field | `PVTSSF_lAHOBAdtHM4BpdXczhn47Y8` |
 | Status options | Backlog `fdb23e39`, Todo `f75ad846`, In Progress `47fc9ee4`, In Review `011a42ee`, Done `98236657` |
@@ -26,7 +26,7 @@ gh project view 34 --owner yokesh-ks --format json --jq .id
 gh project field-list 34 --owner yokesh-ks --format json
 ```
 
-`R=yokesh-ks/ingenious-forge` below.
+`R=yokesh-ks/ingenious` below.
 
 ## Check access first
 

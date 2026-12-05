@@ -18,7 +18,7 @@ questions or quietly reverse them. Principle VIII also needs a place to
 record the simpler option considered when a change adds complexity.
 
 The maintainer set out this decision in issue
-[#7](https://github.com/yokesh-ks/ingenious-forge/issues/7).
+[#7](https://github.com/yokesh-ks/ingenious/issues/7).
 
 ## Decision
 
