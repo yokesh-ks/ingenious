@@ -90,24 +90,33 @@ Blocked (needs human)
 
 ### 4. Set up the epic feature branch
 
-Create `feature/<epic-number>` from an up-to-date `origin/main`:
+Delegate to `create-branch`, passing the epic issue number and `origin/main`
+as the source. `create-branch` discovers the issue type (which should be
+`epic`), normalises it to a slug, validates the branch name and checks out
+the branch. The resulting branch name will be `epic/<epic-number>`.
+
+If the branch already exists, `create-branch` will report it; check it out
+and rebase onto `origin/main`:
 
 ```bash
 git fetch origin
-git checkout -b feature/<epic> origin/main
-git push -u origin feature/<epic>
+git rebase origin/main
 ```
 
-If the branch already exists, check it out and rebase onto `origin/main`.
+Then push (or push with `--force-with-lease` after a rebase):
+
+```bash
+git push -u origin epic/<epic>
+```
 
 ### 5. Run parallel stories
 
 For each **Parallel** story, invoke `auto-ship` targeting the epic feature
-branch instead of `main`. Pass `--base feature/<epic>` so that
+branch instead of `main`. Pass `--base epic/<epic>` so that
 `branch-finishing` opens the story PR against that branch:
 
 ```bash
-/auto-ship <story> --base feature/<epic>
+/auto-ship <story> --base epic/<epic>
 ```
 
 Run up to `--max-parallel` sessions at the same time. When a parallel
@@ -125,7 +134,7 @@ Track each session:
 
 For each **Sequential** story, wait until every story it depends on has
 its PR merged into the epic feature branch, then start `auto-ship` with
-`--base feature/<epic>`.
+`--base epic/<epic>`.
 
 If a dependency PR is closed rather than merged (rejected), post a comment
 on the blocked story and label it `needs-decision`. Do not start it
@@ -136,7 +145,7 @@ automatically; report the gap.
 After all Parallel and Sequential story PRs are merged into the epic
 feature branch:
 
-1. Rebase `feature/<epic>` onto `origin/main` to pick up any main-branch
+1. Rebase `epic/<epic>` onto `origin/main` to pick up any main-branch
    changes:
 
    ```bash
@@ -160,7 +169,7 @@ feature branch:
 
 ### 8. Open the epic PR (unless `--skip-epic-pr`)
 
-Run `branch-finishing` on `feature/<epic>`:
+Run `branch-finishing` on `epic/<epic>`:
 
 - Title: `[#<epic>]: <epic title>`
 - Base: `main`
@@ -178,7 +187,7 @@ Epic #<N> execution summary
 ══════════════════════════════════════════════════
 Stories built:   <k> of <n> open stories
 Stories skipped: <m> blocked stories (needs human)
-Epic branch:     feature/<N>
+Epic branch:     epic/<N>
 Epic PR:         #<PE> — <url>
 
 Stories
@@ -206,7 +215,7 @@ Post this as a comment on the epic issue.
 
 ## Outputs
 
-- `feature/<epic>` branch with all story PRs merged in.
+- `epic/<epic>` branch with all story PRs merged in.
 - An epic-level PR open against `main` (unless `--skip-epic-pr`).
 - Each story moved to **Done** on the project board.
 - An execution summary comment on the epic issue.
@@ -217,5 +226,5 @@ Post this as a comment on the epic issue.
 Adapted from the `auto-ship` and `workspace-setup` patterns in
 https://github.com/obra/superpowers, MIT License, Copyright (c) 2024
 obra. See `LICENSE`. Ingenious added Epic-level orchestration, the parallel/sequential
-classifier, the `feature/<epic>` branch lifecycle, and the execution summary;
+classifier, the `epic/<epic>` branch lifecycle, and the execution summary;
 the `auto-ship` invocation and steward loop follow the original pattern.
