@@ -47,12 +47,14 @@
     { "action": "shell", "resource": ".agents/skills/agent-sop/scripts/validate-sop.sh *", "effect": "allow" },
     { "action": "shell", "resource": ".agents/skills/skill-intake/scripts/check-skill.sh *", "effect": "allow" },
 
-    // ask — branch deletion and label sync
+    // ask — branch deletion, label sync, workflow toggle
     { "action": "shell", "resource": "git worktree remove *", "effect": "ask" },
     { "action": "shell", "resource": "git branch -d *", "effect": "ask" },
     { "action": "shell", "resource": "git branch -D *", "effect": "ask" },
     { "action": "shell", "resource": "git branch --delete *", "effect": "ask" },
     { "action": "shell", "resource": "node scripts/sync-labels.mjs *--apply*", "effect": "ask" },
+    { "action": "shell", "resource": "gh workflow enable *", "effect": "ask" },
+    { "action": "shell", "resource": "gh workflow disable *", "effect": "ask" },
 
     // deny — force push (overrides git push allow above)
     { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
@@ -99,6 +101,10 @@
     { "action": "read", "resource": "~/.ssh/**", "effect": "deny" },
     { "action": "read", "resource": "~/.aws/**", "effect": "deny" },
     { "action": "read", "resource": "~/.npmrc", "effect": "deny" },
-    { "action": "read", "resource": "~/.git-credentials", "effect": "deny" }
+    { "action": "read", "resource": "~/.git-credentials", "effect": "deny" },
+
+    // deny — workflow file writes (CI trusted context)
+    { "action": "edit", "resource": ".github/workflows/**", "effect": "deny" },
+    { "action": "write", "resource": ".github/workflows/**", "effect": "deny" }
   ]
 }

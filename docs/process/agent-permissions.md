@@ -14,7 +14,7 @@ This is about agents building Forge. Forge's own approval system is PRD
 | Tier | Actions |
 |---|---|
 | **Allow** (no prompt) | Read files; `git status`, `diff`, `log`, `show`, `branch`, `fetch`; `git add`, `commit` (hooks still apply); `git switch` and `checkout -b`; `git push` (not forced); `git worktree add` and `list`; all `gh` subcommands (deny rules still block destructive ones); `npm install`, `npm ci`, `npm run`, `npx`; `cargo add`, `cargo install`; `curl`, `wget`; `node scripts/*`, `scripts/check-*.sh`, `scripts/test-hooks.sh`, `validate-sop.sh`, `check-skill.sh`; the project's test, lint and build commands |
-| **Ask** (confirm each time) | `git worktree remove`; `git branch -d / -D`; `node scripts/sync-labels.mjs --apply` |
+| **Ask** (confirm each time) | `git worktree remove`; `git branch -d / -D`; `node scripts/sync-labels.mjs --apply`; `gh workflow enable/disable` |
 | **Deny** (never) | See the table below |
 
 An action in no tier falls back to the agent's default, which for a
@@ -28,6 +28,7 @@ command or an edit should be to ask.
 | `git commit --no-verify` | Skips the shared commit hooks ([B1](https://github.com/yokesh-ks/ingenious-forge/issues/20)), which enforce commit titles, AI attribution and secret checks |
 | `git config core.hooksPath` set to anything but `.githooks` | Turns the shared hooks off for every later commit, silently |
 | `npm publish`, `npm dist-tag`, `npm unpublish` | Releases are outward-facing and irreversible; the maintainer runs them ([#14](https://github.com/yokesh-ks/ingenious-forge/issues/14) `release-launch`) |
+| Write to `.github/workflows/**` | Workflow files execute in the CI trusted context; a rogue edit can exfiltrate secrets or bypass branch protection |
 | `gh repo edit`, `gh repo delete` | Changes or removes the repository for everyone |
 | `gh api -X DELETE` against repository settings and rulesets | Removes protections such as the `main` ruleset ([B4](https://github.com/yokesh-ks/ingenious-forge/issues/23)) |
 | `rm -rf` outside `output/`, `.worktrees/` and the agent's scratchpad | Deletes files with no undo; tracked work is recoverable only if committed |
