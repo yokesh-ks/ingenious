@@ -1,5 +1,5 @@
-Ingenious Forge
-Copyright 2026 The Ingenious Forge Authors
+Ingenious
+Copyright 2026 The Ingenious Authors
 
 This product is licensed under the Apache License, Version 2.0. See LICENSE.
 
@@ -86,7 +86,7 @@ own license:
   apps/web/src/components/ui/LICENSE.chatbot-template. Copied by hand
   because the shadcn CLI registry did not yet serve these items (ADR
   0002); trimmed of the template's Next.js/Vercel-AI-SDK wiring, which
-  Forge does not use.
+  Ingenious does not use.
 
 - apps/web/src/features/settings/logos/provider-logos.ts holds SVG paths from
   Lobe Icons, https://github.com/lobehub/lobe-icons, package

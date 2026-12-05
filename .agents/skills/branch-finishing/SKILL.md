@@ -8,7 +8,7 @@ license: MIT
 
 Once a story is implemented, verified and reviewed, bring the work back in
 safely: verify again, determine the base branch, offer the user exactly
-the options below, carry out the chosen one following Forge's commit and PR
+the options below, carry out the chosen one following Ingenious's commit and PR
 conventions, link the issue and project board, and clean up the workspace.
 
 **Core rule:** the user decides how the branch lands. Never merge to
@@ -374,11 +374,11 @@ Adapted from the `finishing-a-development-branch` skill in
 https://github.com/obra/superpowers, path
 `skills/finishing-a-development-branch/`, commit
 `2ce8aa15d05bd57213e6f746f953aafb7ded7a8b`, MIT License, Copyright (c) 2025
-Jesse Vincent. See `LICENSE`. Forge kept the environment detection, the
+Jesse Vincent. See `LICENSE`. Ingenious kept the environment detection, the
 three user options, the merge-then-retest flow and the worktree cleanup
-guard. It added Forge's commit conventions, AI attribution scanning against
+guard. It added Ingenious's commit conventions, AI attribution scanning against
 `.githooks/ai-attribution-patterns.txt`, the PR template with verification
 and review sections, project board integration, the `Closes #N` linking
 requirement, and the precondition gate on `verify-before-done` and
 `change-review`. It dropped superpowers' PR body conventions, replacing
-them with Forge's.
+them with Ingenious's.

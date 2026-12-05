@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the Forge backend (Rust) and frontend (Vite) dev servers, waits for
+# Starts the Ingenious backend (Rust) and frontend (Vite) dev servers, waits for
 # both to come up, then opens the frontend in the default browser.
 set -uo pipefail
 

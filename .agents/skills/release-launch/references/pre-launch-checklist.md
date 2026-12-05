@@ -15,11 +15,11 @@ with a written reason before publishing.
 
 | Item | Result | Notes |
 | --- | --- | --- |
-| `dist/forge-macos-arm64` exists and is non-zero | | |
-| `dist/forge-macos-x64` exists and is non-zero | | |
-| `dist/forge-linux-x64` exists and is non-zero | | |
-| `dist/forge-linux-arm64` exists and is non-zero | | |
-| `dist/forge-win-x64.exe` exists and is non-zero | | |
+| `dist/ingenious-macos-arm64` exists and is non-zero | | |
+| `dist/ingenious-macos-x64` exists and is non-zero | | |
+| `dist/ingenious-linux-x64` exists and is non-zero | | |
+| `dist/ingenious-linux-arm64` exists and is non-zero | | |
+| `dist/ingenious-win-x64.exe` exists and is non-zero | | |
 
 ## Launcher
 

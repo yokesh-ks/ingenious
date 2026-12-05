@@ -47,7 +47,7 @@ fn project(files: &[(&str, &str)]) -> PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "forge-approvals-{}-{}",
+        "ig-approvals-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));

@@ -8,10 +8,10 @@ async fn pool() -> sqlx::SqlitePool {
 async fn opening_a_project_creates_it_once_and_bumps_last_opened() {
     let pool = pool().await;
 
-    let first = db::upsert_project(&pool, "/code/forge", "forge", 100)
+    let first = db::upsert_project(&pool, "/code/myapp", "myapp", 100)
         .await
         .unwrap();
-    let again = db::upsert_project(&pool, "/code/forge", "forge", 200)
+    let again = db::upsert_project(&pool, "/code/myapp", "myapp", 200)
         .await
         .unwrap();
 

@@ -1,4 +1,4 @@
-//! The Forge Agent: runs turns against a model provider and publishes
+//! The Ingenious Agent: runs turns against a model provider and publishes
 //! what happens as session events (PRD §6.1 Agent loop).
 
 pub mod anthropic;

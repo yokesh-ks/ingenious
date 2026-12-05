@@ -355,7 +355,7 @@ if [[ "$TYPE" == "Epic" && -n "$MILESTONE" ]]; then
         "Phase 0 — Foundation") PHASE_OPTION="Phase 0" ;;
         "Phase 1 — MVP") PHASE_OPTION="Phase 1" ;;
         "Phase 2 — v1.0") PHASE_OPTION="Phase 2" ;;
-        "Phase 3 — Forge Board") PHASE_OPTION="Phase 3" ;;
+        "Phase 3 — Ingenious Board") PHASE_OPTION="Phase 3" ;;
         "Phase 4 — Cloud") PHASE_OPTION="Phase 4" ;;
     esac
     if ! set_project_field "Phase" "$PHASE_OPTION"; then

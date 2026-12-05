@@ -216,6 +216,6 @@ Post this as a comment on the epic issue.
 
 Adapted from the `auto-ship` and `workspace-setup` patterns in
 https://github.com/obra/superpowers, MIT License, Copyright (c) 2024
-obra. See `LICENSE`. Forge added Epic-level orchestration, the parallel/sequential
+obra. See `LICENSE`. Ingenious added Epic-level orchestration, the parallel/sequential
 classifier, the `feature/<epic>` branch lifecycle, and the execution summary;
 the `auto-ship` invocation and steward loop follow the original pattern.

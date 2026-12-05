@@ -126,7 +126,7 @@ fn tool_call_and_result_share_a_call_id() {
     let result = SessionEvent::ToolResult {
         session_id: "s1".into(),
         call_id: "toolu_1".into(),
-        output: "# Forge".into(),
+        output: "# Ingenious".into(),
         is_error: false,
         exit_code: None,
         meta: Some(json!({ "total_lines": 1 })),
@@ -151,7 +151,7 @@ fn tool_call_and_result_share_a_call_id() {
             "type": "tool_result",
             "session_id": "s1",
             "call_id": "toolu_1",
-            "output": "# Forge",
+            "output": "# Ingenious",
             "is_error": false,
             "exit_code": null,
             "meta": { "total_lines": 1 },
@@ -273,13 +273,13 @@ fn project_and_picked_folder_types_serialize_as_the_frontend_expects() {
     use api_types::{PickedFolder, Project};
     let project = Project {
         id: "p1".into(),
-        name: "forge".into(),
-        path: "/code/forge".into(),
+        name: "myapp".into(),
+        path: "/code/myapp".into(),
         last_opened_at: 1_700_000_000_000,
     };
     assert_eq!(
         serde_json::to_value(&project).unwrap(),
-        json!({ "id": "p1", "name": "forge", "path": "/code/forge", "last_opened_at": 1_700_000_000_000_i64 })
+        json!({ "id": "p1", "name": "myapp", "path": "/code/myapp", "last_opened_at": 1_700_000_000_000_i64 })
     );
     assert_eq!(
         serde_json::to_value(PickedFolder { path: None }).unwrap(),

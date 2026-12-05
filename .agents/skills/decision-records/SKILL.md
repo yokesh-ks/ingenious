@@ -98,7 +98,7 @@ violate it?" Pay most attention to:
 - **VIII (Simplicity first):** a language, service, datastore or runtime
   dependency beyond PRD §8 needs the simpler option among the alternatives
   and why it falls short.
-- **VII (Forge speaks for itself):** in the ADR, refer to competing coding
+- **VII (Ingenious speaks for itself):** in the ADR, refer to competing coding
   agents as "third-party CLI agents".
 
 If the decision conflicts with a principle, stop and tell the user. Offer
@@ -202,7 +202,7 @@ Adapted from the `documentation-and-adrs` skill in
 https://github.com/addyosmani/agent-skills, path
 `skills/documentation-and-adrs/`, commit
 `eb07f19f52c2669f2364897aaa293e2aaddd7b1c`, MIT License, Copyright (c) 2025
-Addy Osmani. See `LICENSE`. Forge kept the ADR triggers, "match the
+Addy Osmani. See `LICENSE`. Ingenious kept the ADR triggers, "match the
 existing convention first", the template sections and the lifecycle; it
 dropped the inline-comment, API-docs, README, changelog and prose-review
 guidance, and added the gate, the principle check, the human approval gate,

@@ -6,7 +6,7 @@ license: MIT
 
 # Skill intake
 
-The standard way to bring a skill into Forge so it ends up correctly placed,
+The standard way to bring a skill into Ingenious so it ends up correctly placed,
 linked, licensed, recorded and tested. A skill is only finished when every
 step below is done; a `SKILL.md` on its own is not a finished skill.
 
@@ -30,12 +30,12 @@ and vendored skills.
 
 | Type | Meaning | Example |
 | --- | --- | --- |
-| (a) new | Written from scratch for Forge. | A skill for Forge release notes. |
-| (b) adapted | Rewritten for Forge using an upstream skill's ideas or text. | `skill-intake` itself, from superpowers `writing-skills`. |
+| (a) new | Written from scratch for Ingenious. | A skill for Ingenious release notes. |
+| (b) adapted | Rewritten for Ingenious using an upstream skill's ideas or text. | `skill-intake` itself, from superpowers `writing-skills`. |
 | (c) vendored | Copied with minimal change, keeping upstream wording. | `adhd`. |
 
 If any upstream text survives, it is (b) or (c), never (a). If you change
-more than paths, frontmatter and Forge-specific cross-references, it is (b).
+more than paths, frontmatter and Ingenious-specific cross-references, it is (b).
 
 ### 2. Check the name
 
@@ -68,7 +68,7 @@ Then check the licence against
 [references/licensing.md](references/licensing.md). If it is not
 OSI-approved, or conflicts with Apache 2.0 distribution (for example the
 Commons Clause, a non-commercial clause, or no licence at all), stop. Tell
-the user which licence it is and why Forge cannot ship it, and offer to
+the user which licence it is and why Ingenious cannot ship it, and offer to
 write a new skill (a) from the ideas instead, without copying text.
 
 If the upstream skill has no `LICENSE` of its own, use the repository's
@@ -107,7 +107,7 @@ Create `.agents/skills/<name>/SKILL.md` from
 - **Body (a, b):** purpose, when not to use it, numbered workflow, outputs
   with paths, red flags, and for (b) a provenance note at the bottom.
 - **Body (c):** keep the upstream text. Change only paths that would break
-  in Forge and cross-references to skills Forge does not have.
+  in Ingenious and cross-references to skills Ingenious does not have.
 - **Size:** keep `SKILL.md` under about 300 lines. Move heavy reference
   material into `references/` and reusable scripts into `scripts/`, and
   link each from the body with when to read or run it. Run bundled scripts
@@ -139,7 +139,7 @@ The link must be relative and the last command must succeed.
   [references/licensing.md](references/licensing.md). Match the existing
   `adhd` entry's wording and wrapping exactly.
 
-A new skill (a) gets neither: it is covered by Forge's own Apache 2.0
+A new skill (a) gets neither: it is covered by Ingenious's own Apache 2.0
 licence.
 
 ### 8. Register it
@@ -206,7 +206,7 @@ non-compliant item. Do not fix anything until the user asks.
 | Excuse | Reality |
 | --- | --- |
 | "The skill is obviously clear." | Clear to the author is not clear to another agent. Run the scenario. |
-| "It's vendored, so upstream tested it." | Upstream tested it in their harness, not Forge's. Run the scenario. |
+| "It's vendored, so upstream tested it." | Upstream tested it in their harness, not Ingenious's. Run the scenario. |
 | "It's just a reference skill." | References have gaps. Test that an agent finds and applies the right part. |
 | "I'll test it if problems come up." | Problems show up as agents silently ignoring the skill. Test first. |
 | "The licence is probably fine." | Read the `LICENSE` file. "Probably" is how the Commons Clause gets shipped. |
@@ -230,7 +230,7 @@ Stop and go back a step if you notice any of these:
 Adapted from the `writing-skills` skill in
 https://github.com/obra/superpowers, path `skills/writing-skills/`, commit
 `2ce8aa15d05bd57213e6f746f953aafb7ded7a8b`, MIT License, Copyright (c) 2025
-Jesse Vincent. See `LICENSE`. Forge kept the test-first cycle, skill types,
+Jesse Vincent. See `LICENSE`. Ingenious kept the test-first cycle, skill types,
 the description rule, file organisation and the rationalisations table;
 it dropped the plugin packaging and cross-references, and lets the
 maintainer waive tests for pure wording fixes.

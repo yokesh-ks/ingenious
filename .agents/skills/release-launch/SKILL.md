@@ -1,12 +1,12 @@
 ---
 name: release-launch
-description: Use before publishing a Forge npm release. Runs a readiness check, derives the version from conventional commits, walks through the Forge-specific pre-launch checklist (OS binaries, npx smoke test, localhost binding, package contents, licences), stages the rollout through npm dist-tags, tags the release on GitHub, runs a post-launch check and keeps a written rollback plan ready. Every publish, tag or release action needs explicit maintainer approval. Triggers include "release Forge", "publish to npm", "launch v<x.y.z>", "cut a release", "ship this version".
+description: Use before publishing a Ingenious npm release. Runs a readiness check, derives the version from conventional commits, walks through the Ingenious-specific pre-launch checklist (OS binaries, npx smoke test, localhost binding, package contents, licences), stages the rollout through npm dist-tags, tags the release on GitHub, runs a post-launch check and keeps a written rollback plan ready. Every publish, tag or release action needs explicit maintainer approval. Triggers include "release Ingenious", "publish to npm", "launch v<x.y.z>", "cut a release", "ship this version".
 license: MIT
 ---
 
 # Release launch
 
-Prepare and run a Forge npm release in a way that a bad publish can be
+Prepare and run a Ingenious npm release in a way that a bad publish can be
 rolled back before reaching most users. Every step that touches npm, git
 tags or GitHub releases requires explicit maintainer approval. Never run
 `npm publish`, `npm dist-tag`, `git tag` or `gh release create`
@@ -108,14 +108,14 @@ Confirm that a binary exists for each PRD §8 target:
 
 | Target | Path pattern |
 | --- | --- |
-| macOS arm64 | `dist/forge-macos-arm64` |
-| macOS x64 | `dist/forge-macos-x64` |
-| Linux x64 | `dist/forge-linux-x64` |
-| Linux arm64 | `dist/forge-linux-arm64` |
-| Windows x64 | `dist/forge-win-x64.exe` |
+| macOS arm64 | `dist/ingenious-macos-arm64` |
+| macOS x64 | `dist/ingenious-macos-x64` |
+| Linux x64 | `dist/ingenious-linux-x64` |
+| Linux arm64 | `dist/ingenious-linux-arm64` |
+| Windows x64 | `dist/ingenious-win-x64.exe` |
 
 ```bash
-ls -lh dist/forge-*
+ls -lh dist/ingenious-*
 ```
 
 All five must exist and be non-zero.
@@ -396,14 +396,14 @@ Stop and check if you notice any of these:
 Adapted from the `shipping-and-launch` skill in
 https://github.com/addyosmani/agent-skills, path
 `skills/shipping-and-launch/`, commit `eb07f19f52c2669f2364897aaa293e2aaddd7b1c`,
-MIT License, Copyright (c) 2025 Addy Osmani. See `LICENSE`. Forge kept:
+MIT License, Copyright (c) 2025 Addy Osmani. See `LICENSE`. Ingenious kept:
 the pre-launch checklist structure, the staged rollout pattern, the
 post-launch verification step, the rollback plan requirement, the
-"Common rationalisations" and "Red flags" tables. Forge adapted the
-checklist areas to Forge's `npx` delivery model (PRD §1, §8) and added
+"Common rationalisations" and "Red flags" tables. Ingenious adapted the
+checklist areas to Ingenious's `npx` delivery model (PRD §1, §8) and added
 the OS binary checks, the smoke test from the packed tarball (PRD §9),
 the localhost-only binding check (PRD R3), the WSL launcher note (PRD R1),
 the time-to-first-response check (PRD §10), the npm dist-tag staged
-rollout, and the deprecation and unpublish steps. Forge dropped: server-side
-feature flags, error budgets, and production monitoring dashboards (Forge
+rollout, and the deprecation and unpublish steps. Ingenious dropped: server-side
+feature flags, error budgets, and production monitoring dashboards (Ingenious
 runs locally; revisit for PRD Phase 4 Cloud).

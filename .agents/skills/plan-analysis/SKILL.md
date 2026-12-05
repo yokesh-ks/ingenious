@@ -28,7 +28,7 @@ allows** (analyze writes one report; converge appends new task files).
 
 `<project>` is the planning folder name (`output/planning/<project>/`).
 
-| Role | Forge files |
+| Role | Ingenious files |
 | --- | --- |
 | Principles | `AGENTS.md` § Principles (numbered I–VIII) |
 | Requirements | the story issue (`gh issue view <n>`, or a local `story.md` in the planning folder), the `docs/PRD.md` sections it references, `output/planning/<project>/idea-honing.md` |
@@ -158,10 +158,10 @@ Adapted from the `analyze` and `converge` commands in
 https://github.com/github/spec-kit, paths
 `templates/commands/analyze.md` and `templates/commands/converge.md`,
 commit `ec5495777a9068c2287904db3584c4e1108d15e9`, MIT License, Copyright
-GitHub, Inc. See `LICENSE`. Forge kept the six detection passes, the
+GitHub, Inc. See `LICENSE`. Ingenious kept the six detection passes, the
 severity scale, the 50-finding cap, the report and coverage tables, the
 offer-only fixes and converge's append-only rule. It mapped the inputs to
-Forge's `pdd`, task, ADR and principle files, added pass G for ADR
+Ingenious's `pdd`, task, ADR and principle files, added pass G for ADR
 conflicts, writes the analysis report to a file, appends converge work as
 new task files, and dropped spec-kit's paths, prerequisite scripts and
 extension hooks.

@@ -230,11 +230,7 @@ async fn edit_on_nvidia(
     use api_types::{ApprovalMode, SessionEvent};
     use std::time::Duration;
 
-    let dir = std::env::temp_dir().join(format!(
-        "forge-nvidia-{}-{:?}",
-        std::process::id(),
-        decision
-    ));
+    let dir = std::env::temp_dir().join(format!("ig-nvidia-{}-{:?}", std::process::id(), decision));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.txt"), "old").unwrap();
 

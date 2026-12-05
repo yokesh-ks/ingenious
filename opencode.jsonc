@@ -1,5 +1,5 @@
 {
-  // Ingenious Forge — OpenCode permissions
+  // Ingenious — OpenCode permissions
   // Mirrors docs/process/agent-permissions.md.
   // Last matching rule wins — allows come first, denies last.
   "$schema": "https://opencode.ai/config.json",

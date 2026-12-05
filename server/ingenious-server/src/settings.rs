@@ -697,7 +697,7 @@ async fn add_custom_provider(
     Ok(Json(state.settings.status(&id, &provider).await))
 }
 
-/// Removes a provider the user added, with its key. A provider Forge ships
+/// Removes a provider the user added, with its key. A provider Ingenious ships
 /// cannot be removed.
 async fn remove_custom_provider(
     State(state): State<Arc<AppState>>,
@@ -751,7 +751,7 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static N: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "forge-settings-{}-{}",
+            "ig-settings-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));

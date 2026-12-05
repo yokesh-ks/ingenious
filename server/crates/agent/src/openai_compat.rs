@@ -69,7 +69,7 @@ const fn model(
 
 const ALL_EFFORTS: &[ReasoningEffort] = &[Low, Medium, High, Xhigh, Max];
 
-/// The OpenAI-compatible providers Forge ships. Each model is listed with tool
+/// The OpenAI-compatible providers Ingenious ships. Each model is listed with tool
 /// calls in the public `models.dev` catalog.
 pub const PROVIDERS: &[ProviderSpec] = &[
     ProviderSpec {
@@ -241,7 +241,7 @@ impl OpenAiCompatProvider {
         }
     }
 
-    /// A provider the user added. Forge knows nothing about its models, so
+    /// A provider the user added. Ingenious knows nothing about its models, so
     /// they offer no effort setting and their replies are not capped.
     pub fn custom(
         id: &str,

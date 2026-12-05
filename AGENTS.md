@@ -455,6 +455,7 @@ status check with a stable name, and each runs one script, so
 | `notice` | `scripts/check-notice.sh` | a `docs/reference/<project>/` has no `LICENSE` or is not listed in `docs/reference/README.md` |
 | `links` | `node scripts/check-links.mjs` | a relative link in `AGENTS.md`, `README.md`, `docs/**` (except `docs/reference/`) or `.agents/skills/**` points at a missing file |
 | `prd-names` | `scripts/check-prd-names.sh` | `docs/PRD.md` contains a name from `.github/prd-banned-names.txt` |
+| `names` | `scripts/check-names.sh` | a tracked file contains the old product name (word-boundary, case-insensitive) outside the allowlisted paths |
 
 `.github/workflows/build.yml` runs `scripts/check-server.sh` (job
 `server`: `cargo fmt --check`, clippy with warnings denied, tests; the

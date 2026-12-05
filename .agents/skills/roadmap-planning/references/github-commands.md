@@ -1,6 +1,6 @@
 # GitHub commands
 
-Commands for the Forge repository and its board. Every command that
+Commands for the Ingenious repository and its board. Every command that
 **writes** (create, edit, close, label, add to project) runs only after the
 maintainer has approved that exact change in chat.
 

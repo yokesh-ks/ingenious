@@ -49,7 +49,7 @@ impl Sandbox {
             linux_sandbox(find_on_path("bwrap"), probe_bwrap)
         } else {
             Sandbox::Unavailable(
-                "Forge has no command sandbox for this operating system yet".into(),
+                "Ingenious has no command sandbox for this operating system yet".into(),
             )
         }
     }
@@ -111,7 +111,7 @@ pub fn linux_sandbox(
     let Some(bwrap) = bwrap else {
         return Sandbox::Unavailable(
             "bubblewrap (bwrap) is not installed; install it, for example with \
-             `sudo apt install bubblewrap` or `sudo dnf install bubblewrap`, and restart Forge"
+             `sudo apt install bubblewrap` or `sudo dnf install bubblewrap`, and restart Ingenious"
                 .into(),
         );
     };
@@ -126,7 +126,7 @@ pub fn linux_sandbox(
 
 /// bubblewrap options: the root file system read-only, each writable
 /// folder bound read-write, fresh /dev and /proc, no network unless
-/// allowed, and the sandbox ends with Forge. The command follows `--`.
+/// allowed, and the sandbox ends with Ingenious. The command follows `--`.
 pub fn bwrap_args(policy: &Policy) -> Vec<String> {
     let mut args: Vec<String> = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
         .map(String::from)

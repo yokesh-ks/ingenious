@@ -1,6 +1,6 @@
 # ADR examples
 
-One complete ADR and one that fails review, both Forge-flavoured. Read them
+One complete ADR and one that fails review, both Ingenious-flavoured. Read them
 when unsure what "every section filled" means.
 
 ## Good
@@ -42,7 +42,7 @@ crate that the `npx` launcher starts.
 
 - Pros: hard boundaries; independent releases.
 - Cons: cross-repo changes for every API change; several CI pipelines.
-- Rejected because: Forge ships as one npm package with one binary (§8
+- Rejected because: Ingenious ships as one npm package with one binary (§8
   Distribution), so independent releases buy nothing.
 
 ## Consequences
@@ -68,14 +68,14 @@ follow-up. Status is Proposed until the maintainer approves.
 Status: Accepted
 
 We decided to use SQLite because it's simple and fast. This is the best
-choice for Forge.
+choice for Ingenious.
 ```
 
 Why it fails:
 
 - Wrong place and no number: must be `docs/decisions/NNNN-….md`.
 - Accepted by the author, with no date and no maintainer approval.
-- No context or PRD trace: why does Forge need a store at all?
+- No context or PRD trace: why does Ingenious need a store at all?
 - No alternatives, so nobody can tell what was weighed.
 - "Simple and fast" and "best choice" are claims, not reasons.
 - No consequences: what gets harder, and what follow-up work exists?

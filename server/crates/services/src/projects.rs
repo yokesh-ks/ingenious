@@ -63,7 +63,7 @@ fn session(row: SessionRow) -> Session {
     }
 }
 
-/// A stored model choice; `None` when its effort is not one Forge knows.
+/// A stored model choice; `None` when its effort is not one Ingenious knows.
 fn session_model(row: SessionModelRow) -> Option<SessionModel> {
     Some(SessionModel {
         effort: row.effort.parse().ok()?,
@@ -93,7 +93,7 @@ pub async fn get_project(pool: &SqlitePool, id: &str) -> Result<Project, Project
         .ok_or(ProjectError::NotFound)
 }
 
-/// Changes the name Forge shows for a project; its folder stays as it is.
+/// Changes the name Ingenious shows for a project; its folder stays as it is.
 pub async fn rename_project(
     pool: &SqlitePool,
     id: &str,

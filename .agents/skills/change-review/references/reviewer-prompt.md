@@ -59,7 +59,7 @@ seems unlikely to have issues.
      or NOTICE entry.
    - **VI (Agent-agnostic tooling):** rules placed in `.claude/`-only
      files instead of `.agents/skills/`.
-   - **VII (Forge speaks for itself):** AI attribution in commits, PRs,
+   - **VII (Ingenious speaks for itself):** AI attribution in commits, PRs,
      docs or code; competitor names in product docs.
    - **VIII (Simplicity first):** new dependency, service or language not
      in PRD §8.

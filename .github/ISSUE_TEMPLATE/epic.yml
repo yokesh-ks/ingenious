@@ -32,7 +32,7 @@ body:
         - Phase 0 — Foundation
         - Phase 1 — MVP
         - Phase 2 — v1.0
-        - Phase 3 — Forge Board
+        - Phase 3 — Ingenious Board
         - Phase 4 — Cloud
     validations:
       required: true

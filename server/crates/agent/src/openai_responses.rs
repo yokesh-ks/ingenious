@@ -44,7 +44,7 @@ pub(crate) fn request_body(model: &str, max_tokens: Option<u32>, request: &Model
     let mut body = json!({
         "model": model,
         "stream": true,
-        // Forge keeps the conversation and sends all of it every time.
+        // Ingenious keeps the conversation and sends all of it every time.
         "store": false,
         "input": input,
     });

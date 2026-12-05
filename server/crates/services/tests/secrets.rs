@@ -9,7 +9,7 @@ fn dir() -> PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "forge-secrets-{}-{}",
+        "ig-secrets-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
@@ -18,7 +18,7 @@ fn dir() -> PathBuf {
 }
 
 async fn pool(dir: &std::path::Path) -> sqlx::SqlitePool {
-    db::connect(dir.join("forge.db").to_str().unwrap())
+    db::connect(dir.join("ingenious.db").to_str().unwrap())
         .await
         .unwrap()
 }
@@ -41,7 +41,7 @@ async fn a_secret_round_trips_and_is_not_stored_in_plaintext() {
             .await
             .unwrap();
     assert!(!String::from_utf8_lossy(&cipher).contains("very-secret"));
-    let raw_db = std::fs::read(dir.join("forge.db")).unwrap();
+    let raw_db = std::fs::read(dir.join("ingenious.db")).unwrap();
     assert!(!String::from_utf8_lossy(&raw_db).contains("very-secret"));
 }
 

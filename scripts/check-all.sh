@@ -28,6 +28,7 @@ run sop sh "$root/scripts/check-sop.sh"
 run notice sh "$root/scripts/check-notice.sh"
 run links node "$root/scripts/check-links.mjs"
 run prd-names sh "$root/scripts/check-prd-names.sh"
+run names sh "$root/scripts/check-names.sh"
 
 if [ -n "$failed" ]; then
 	echo "check-all: failed:$failed"

@@ -88,7 +88,7 @@ And a counter-example where the pattern should not apply:
 
 > Rename `fetchBoard` to `loadBoard` everywhere.
 
-**Reference** (a hypothetical `forge-api-reference`):
+**Reference** (a hypothetical `ig-api-reference`):
 
 > What status code does the board API return when a card is moved to a
 > column the user can't edit?

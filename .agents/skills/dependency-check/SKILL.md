@@ -242,7 +242,7 @@ information is available.
 
 Adapted from the `workspace-setup` branch-analysis pattern in
 https://github.com/obra/superpowers, MIT License, Copyright (c) 2024
-obra. See `LICENSE`. Forge added the overlap-detection algorithm, hot-file
+obra. See `LICENSE`. Ingenious added the overlap-detection algorithm, hot-file
 flagging, topological landing-order recommendation, and the JSON output
 format for `epic-auto-ship` integration; the git diff invocation and fetch
 pattern follow the original.
