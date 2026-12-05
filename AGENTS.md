@@ -261,6 +261,13 @@ working.
     PR and merges it into the epic feature branch; runs Epic-level
     validation; and produces an execution summary. Does not merge the epic
     branch into `main`.
+  - `dependency-check/`: detects file-level conflicts between parallel
+    in-progress branches before work starts or before a merge — computes
+    changed-file sets per branch via `git diff --name-only`, reports
+    overlapping files and conflicting branch pairs, flags hot files
+    (`AGENTS.md`, `docs/PRD.md`, `apps/web/src/api/types.ts`,
+    `.claude/settings.json`), recommends a landing order, and outputs a
+    machine-readable JSON summary consumed by `epic-auto-ship`.
   - `pr-heal/`: one integrated pipeline that fixes all open CI failures
     and addresses all open PR review comments on the current branch's
     pull request; uses a per-PR ledger for resumability, a triage-before-act
