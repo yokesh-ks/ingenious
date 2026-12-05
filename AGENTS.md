@@ -279,6 +279,11 @@ working.
   - `issue-triage/`: classifies and routes an incoming issue — infers Issue
     Type and area labels, sets Priority and Size project fields, advances the
     board to Todo when complete, and posts a triage comment.
+  - `signal-intake/`: classifies pasted external content (articles, posts,
+    announcements, any signal relevant to Ingenious) into one of 13 categories,
+    appends a structured entry to `docs/signal/log.md`, and offers optional
+    downstream actions (issue stub, ADR stub, skill pre-flight, process link)
+    per category.
 
   To add, adapt or vendor a skill, use `skill-intake`. It places the skill
   in `.agents/skills/<name>/`, links it with
