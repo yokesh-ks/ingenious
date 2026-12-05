@@ -1,6 +1,6 @@
 ---
 name: dependency-check
-description: Use when you want to detect file-level conflicts between parallel in-progress branches before work starts or before a merge — computes changed-file sets per branch, reports overlapping files and conflicting branch pairs, flags hot files, recommends a landing order, and outputs a machine-readable summary suitable for use inside epic-auto-ship.
+description: Use when you want to detect file-level conflicts between parallel in-progress branches before work starts or before a merge — computes changed-file sets per branch, reports overlapping files and conflicting branch pairs, flags hot files, recommends a landing order, and outputs a machine-readable summary suitable for use inside auto-ship.
 license: MIT
 ---
 
@@ -210,12 +210,12 @@ the human report on stderr):
 }
 ```
 
-`epic-auto-ship` uses this JSON output to decide whether to run branches
+`auto-ship` uses this JSON output to decide whether to run branches
 in parallel or force sequential ordering.
 
-## Integration with epic-auto-ship
+## Integration with auto-ship
 
-`epic-auto-ship` calls `dependency-check --epic <n> --json` at step 3
+`auto-ship` calls `dependency-check --epic <n> --json` at step E3
 (classify stories). The JSON output's `recommended_order` and `overlaps`
 fields replace the simpler parallel/sequential heuristic when branch
 information is available.
@@ -234,7 +234,7 @@ information is available.
 
 - Human-readable overlap report printed to stdout.
 - JSON summary to stdout when `--json` is passed (machine-readable for
-  `epic-auto-ship`).
+  `auto-ship`).
 - Exit 0 when complete (overlaps are advisory, not errors).
 - Exit 1 only on bad inputs (unknown branch, missing base ref).
 
@@ -244,5 +244,5 @@ Adapted from the `workspace-setup` branch-analysis pattern in
 https://github.com/obra/superpowers, MIT License, Copyright (c) 2024
 obra. See `LICENSE`. Ingenious added the overlap-detection algorithm, hot-file
 flagging, topological landing-order recommendation, and the JSON output
-format for `epic-auto-ship` integration; the git diff invocation and fetch
+format for `auto-ship` integration; the git diff invocation and fetch
 pattern follow the original.

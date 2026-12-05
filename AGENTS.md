@@ -263,26 +263,21 @@ working.
     every publish, dist-tag change or release creation needs explicit
     maintainer approval, adapted from
     https://github.com/addyosmani/agent-skills (MIT, see its `LICENSE`).
-  - `auto-ship/`: picks the next claimable, unblocked story from a
-    given Epic, runs the full build pipeline (`workspace-setup` →
-    `agent-sop` → `verify-before-done` → `change-review` →
-    `branch-finishing`), enables GitHub auto-merge on the PR (merges
-    automatically once CI is green and a human approves), then invokes
-    `steward` to watch CI and review comments until the branch lands.
-  - `epic-auto-ship/`: orchestrates the complete development lifecycle of
-    a GitHub Epic — classifies all open stories as parallel, sequential,
-    or blocked; manages a `feature/<epic>` branch and per-story branches;
-    runs parallel or sequential `auto-ship` sessions; validates each story
-    PR and merges it into the epic feature branch; runs Epic-level
-    validation; and produces an execution summary. Does not merge the epic
-    branch into `main`.
+  - `auto-ship/`: builds a GitHub Epic or Story end-to-end. For an Epic,
+    classifies stories as parallel/sequential/blocked, manages an
+    `epic/<N>` branch, runs sessions in the right order and concurrency,
+    validates each story PR, opens an epic PR, and reports a summary. For
+    a Story, runs the full build pipeline (`workspace-setup` → `agent-sop`
+    → `verify-before-done` → `change-review` → `branch-finishing`),
+    enables GitHub auto-merge on the PR, and stewards CI and review until
+    the branch lands.
   - `dependency-check/`: detects file-level conflicts between parallel
     in-progress branches before work starts or before a merge — computes
     changed-file sets per branch via `git diff --name-only`, reports
     overlapping files and conflicting branch pairs, flags hot files
     (`AGENTS.md`, `docs/PRD.md`, `apps/web/src/api/types.ts`,
     `.claude/settings.json`), recommends a landing order, and outputs a
-    machine-readable JSON summary consumed by `epic-auto-ship`.
+    machine-readable JSON summary consumed by `auto-ship`.
   - `pr-heal/`: one integrated pipeline that fixes all open CI failures
     and addresses all open PR review comments on the current branch's
     pull request; uses a per-PR ledger for resumability, a triage-before-act
@@ -324,7 +319,7 @@ working.
     aligns checks with the CI workflow, runs build/lint/type-check/format/tests
     in order, distinguishes new failures from pre-existing ones, fixes
     auto-fixable issues, and produces a structured `READY` / `BLOCKED` /
-    `ESCALATION` report; invoked by `epic-auto-ship` before raising or
+    `ESCALATION` report; invoked by `auto-ship` before raising or
     updating PRs; never commits, pushes or creates PRs itself.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
@@ -336,13 +331,13 @@ working.
 
 For any meaningful engineering request, start with front-door triage:
 
-- **Epic automation**: Use `epic-auto-ship` to orchestrate all stories
-  of an Epic end-to-end — it classifies stories as parallel or sequential,
-  runs `auto-ship` sessions concurrently or in order, validates each story
-  PR, merges them into a `feature/<epic>` branch, runs Epic-level checks,
-  and opens an epic PR for the maintainer to merge into `main`. Use
-  `auto-ship` instead when picking up a single story from an Epic. For
-  scheduled pickup, pair either skill with the `schedule` skill.
+- **Epic automation**: Use `auto-ship` with an Epic issue number to
+  orchestrate all stories end-to-end — it classifies stories as parallel
+  or sequential, manages an `epic/<N>` branch, runs sessions concurrently
+  or in order, validates each story PR, merges them into the epic branch,
+  runs Epic-level checks, and opens an epic PR for the maintainer to merge
+  into `main`. Use `auto-ship` with a Story issue number to build a single
+  story. For scheduled pickup, pair with the `schedule` skill.
 - **Change work**: Use `workspace-setup` first to get a branch or worktree
   and a baseline (worktree creation needs maintainer consent). Then use
   `agent-sop` (`codebase-summary`, `pdd`, `code-task-generator`, or
