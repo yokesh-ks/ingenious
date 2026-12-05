@@ -8,11 +8,11 @@ license: MIT
 
 Discovers installed project skills and suggests external skills that could be
 adapted. Covers what is already available in `.agents/skills/`, what can be
-found upstream on GitHub, and how to bring a new skill in via `skill-intake`.
+found upstream on GitHub, and how to bring a new skill in via `skill-creator`.
 
 ## When not to use it
 
-- Adding or adapting a skill — use `skill-intake`.
+- Adding or adapting a skill — use `skill-creator`.
 - Running a skill you already know the name of — invoke it directly.
 - Researching an external tool or technology in depth — use `deep-research`.
 
@@ -62,7 +62,7 @@ Search terms by domain:
 For each candidate: note the upstream URL, the licence (must be OSI-approved),
 and how much adaptation it needs to fit Ingenious conventions. A skill that
 changes only paths and cross-references is type (c) vendored; one that changes
-more is type (b) adapted — both go through `skill-intake`.
+more is type (b) adapted — both go through `skill-creator`.
 
 ### Step 4 — Present options
 
@@ -72,7 +72,7 @@ For each match (installed or external):
 Name:    <skill-name>
 Source:  installed | <upstream URL>
 Purpose: <one-line description>
-Use:     <trigger phrase | run skill-intake to adapt>
+Use:     <trigger phrase | run skill-creator to adapt>
 Fit:     full | partial — <what it does not cover>
 Licence: <SPDX> (for external only)
 ```
@@ -81,7 +81,7 @@ Licence: <SPDX> (for external only)
 
 If nothing matches:
 1. Help with the task directly using normal conversational behaviour.
-2. Offer to create a new skill: "Want me to run `/skill-intake` to build one?"
+2. Offer to create a new skill: "Want me to run `/skill-creator` to build one?"
 
 Do not create the skill without the user's confirmation.
 
@@ -90,7 +90,7 @@ Do not create the skill without the user's confirmation.
 - A list of matching installed skills with invoke instructions.
 - A list of candidate external skills with upstream URLs, licences and
   adaptation notes.
-- A `/skill-intake` trigger prompt if the user wants to proceed.
+- A `/skill-creator` trigger prompt if the user wants to proceed.
 
 ## Agent portability
 
@@ -109,4 +109,4 @@ Copyright (c) 2025–2026 DeerFlow Authors. See `LICENSE`.
 Ingenious kept the trigger patterns, the understand → search → present → adapt
 structure and the "no skill found" fallback; replaced `npx skills` / `skills.sh`
 and DeerFlow's install scripts with scanning `.agents/skills/` and GitHub
-upstream sources; replaced DeerFlow's install instructions with `skill-intake`.
+upstream sources; replaced DeerFlow's install instructions with `skill-creator`.

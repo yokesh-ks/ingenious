@@ -84,12 +84,12 @@ The existing entry, which every new entry must match in wording and shape:
   .agents/skills/adhd/LICENSE.
 ```
 
-And `skill-intake` itself:
+And `skill-creator` itself:
 
 ```text
-- .agents/skills/skill-intake/ is derived from
+- .agents/skills/skill-creator/ is derived from
   https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent,
-  under the MIT License. See .agents/skills/skill-intake/LICENSE.
+  under the MIT License. See .agents/skills/skill-creator/LICENSE.
 ```
 
 ## Checklist (b, c)

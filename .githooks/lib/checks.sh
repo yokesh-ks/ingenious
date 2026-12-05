@@ -9,8 +9,7 @@
 
 : "${INGENIOUS_HOOKS_DIR:=$(git rev-parse --show-toplevel)/.githooks}"
 
-INGENIOUS_TYPES='feat fix docs chore refactor test build ci perf revert'
-INGENIOUS_BRANCH_TYPES='feat fix docs chore refactor test'  # branch names exclude build/ci/perf/revert (see workspace-setup step 2)
+INGENIOUS_BRANCH_TYPES='feat fix docs chore refactor test task'
 INGENIOUS_MAX_SUBJECT=72
 INGENIOUS_MAX_FILE_BYTES=5242880 # 5 MB
 
@@ -24,19 +23,17 @@ ig_message_body() {
 	sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1"
 }
 
-# Check one commit title: "[#N]: subject", "type(scope)?: subject", or a
-# title git makes itself (merge, revert, fixup, squash, amend).
+# Check one commit title: "[#N]: subject", or a title git makes itself
+# (merge, revert, fixup, squash, amend).
 ig_check_title() {
 	_title=$1
 	case $_title in
 	'Merge '* | 'Revert "'* | 'fixup! '* | 'squash! '* | 'amend! '*) return 0 ;;
 	esac
 
-	_types=$(printf '%s' "$INGENIOUS_TYPES" | tr ' ' '|')
-	if ! printf '%s\n' "$_title" | grep -Eq "^\[#[0-9]+\]: .+|^($_types)(\([^()]+\))?!?: .+"; then
+	if ! printf '%s\n' "$_title" | grep -Eq "^\[#[0-9]+\]: .+"; then
 		ig_err "title does not match expected format: $_title"
-		ig_err "  expected \"[#N]: subject\" or \"type(scope)?: subject\""
-		ig_err "  type is one of: $INGENIOUS_TYPES"
+		ig_err "  expected \"[#N]: subject\" (e.g. \"[#42]: add session resume endpoint\")"
 		return 1
 	fi
 
@@ -124,12 +121,12 @@ ig_check_branch() {
 	return 1
 }
 
-# Check branch name $1 against <type>/<short-kebab-slug>[-<issue>].
+# Check branch name $1 against <type>/<issue-number>.
 ig_check_branch_name() {
 	_types=$(printf '%s' "$INGENIOUS_BRANCH_TYPES" | tr ' ' '|')
-	printf '%s\n' "$1" | grep -Eq "^($_types)/[a-z0-9]+(-[a-z0-9]+)*$" && return 0
-	ig_err "branch name does not follow <type>/<short-kebab-slug>[-<issue>]: $1"
-	ig_err "  type is one of: $INGENIOUS_BRANCH_TYPES (see workspace-setup step 2)"
+	printf '%s\n' "$1" | grep -Eq "^($_types)/[0-9]+$" && return 0
+	ig_err "branch name does not follow <type>/<issue-number>: $1"
+	ig_err "  type is one of: $INGENIOUS_BRANCH_TYPES (e.g. feat/42, task/335)"
 	return 1
 }
 

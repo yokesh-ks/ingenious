@@ -67,7 +67,7 @@ Each item must pass before the agent is considered ready.
 Skills do not require per-agent metadata files by default. Add an
 `agents/<agent>.yaml` (as `agent-sop/agents/` already does) only when an
 agent needs configuration that cannot be expressed in `SKILL.md` itself,
-such as tool mappings or prompt rewrites. The `skill-intake` portability
+such as tool mappings or prompt rewrites. The `skill-creator` portability
 rule covers the common case: document a fallback in the skill body.
 
 ## Known agents — starting points
