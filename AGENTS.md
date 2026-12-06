@@ -328,6 +328,9 @@ working.
     each claim citing a specific file or dependency entry, with inline hedging for
     inferred or speculative claims; output follows the numbered-section table
     format in `references/output-format.md`.
+  - `tdd/`: test-driven development reference — what a good test is, seam
+    identification, anti-patterns and the red → green loop rules; vendored
+    from https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
