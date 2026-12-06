@@ -62,3 +62,155 @@ Ingenious has a `web-design-guidelines` skill that reviews `apps/web/src/` again
 Evaluate whether to vendor or adapt the `landing-page-design` skill as a new project skill under `.agents/skills/` to provide a complete design system for Ingenious's web UI work (landing pages, marketing components, dashboard prototypes). If adopted, it would complement the existing `web-design-guidelines` skill by adding the strategic/intake layer and the strict visual token system. Run `skill-creator` pre-flight to check compliance before adding.
 
 ---
+
+## 2026-12-06 — quantum-safe: post-quantum cryptography migration skill
+
+**Source:** https://github.com/DrCintas/quantum-safe
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+quantum-safe is an open-source MIT-licensed agent skill for Claude Code and any agent that supports Agent Skills. It migrates a codebase to post-quantum cryptography in five steps: (1) Inventory — a bundled scanner finds RSA, ECDH/X25519, ECDSA/EdDSA, legacy ciphers, and TLS settings that block post-quantum key exchange; (2) Prioritize by how long the data must stay secret ("harvest now, decrypt later" cases first); (3) Migrate key exchange to hybrid ML-KEM (X25519MLKEM768) and signatures to ML-DSA / SLH-DSA behind one crypto-agile module; (4) Verify with tests after every change, including backward-compatibility and live TLS handshake checks; (5) Report — writes a `QUANTUM_SAFE.md` and adds rules so future changes stay quantum-safe. Installed via `/plugin marketplace add DrCintas/quantum-safe` and `/plugin install quantum-safe@quantum-safe`. Not a certification or audit; intended as a migration assistant only.
+
+### Analysis
+
+Ingenious's server crate (`server/`) uses Rust with TLS handling for the WebSocket/HTTP layer (PRD §8). The quantum-safe skill is relevant to Ingenious's production deployment security posture and to Ingenious's own agent skill system (`.agents/skills/`). No existing Ingenious skill or issue addresses post-quantum cryptography migration. The MIT license is compatible with Ingenious's Apache 2.0 license (Principle V) with NOTICE entry. The five-step inventory-migrate-verify-report pattern aligns with Principle III (evidence over claims) and could be adapted into a Rust-specific variant for `server/`. The skill-creator workflow handles installation.
+
+### What this means for Ingenious
+
+Evaluate whether to vendor quantum-safe as a project skill under `.agents/skills/quantum-safe/` to provide post-quantum migration capability for Ingenious's own TLS configuration and crypto usage in `server/`. Run `skill-creator` pre-flight to check compliance before adding.
+
+---
+
+## 2026-12-06 — Apple Design Skill: Apple HIG as an agent skill
+
+**Source:** https://github.com/dickwu/apple-design-skill
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+Apple Design Skill is an open-source agent skill that packages Apple's 123-page Human Interface Guidelines into a form coding agents can consult. It covers UI/UX review, typography, layouts, spacing, Apple accessibility principles, Liquid Glass, dark mode, and avoiding generic AI-generated designs. Compatible with Claude Code, Codex, Cursor and other AI coding agents.
+
+### Analysis
+
+Ingenious's `web-design-guidelines` skill reviews `apps/web/src/` files against Vercel Web Interface Guidelines and Ingenious stack conventions (Tailwind, Shadcn UI, Biome, ADRs 0002/0009/0010/0013). The Apple Design Skill is complementary: it encodes platform-specific interaction and accessibility guidelines rather than Tailwind/Shadcn conventions. Ingenious's web UI (PRD §6.2) could benefit from Apple-style spacing, typography, and accessibility review. No existing Ingenious skill covers Apple HIG review or Liquid Glass / dark mode guidelines. License compatibility must be verified before vendoring (Principle V).
+
+### What this means for Ingenious
+
+Review the license and evaluate whether to vendor or adapt Apple Design Skill as a supplement to `web-design-guidelines` for UI/UX reviews in `apps/web/`. Run `skill-creator` pre-flight to check compliance before adding.
+
+---
+
+## 2026-12-06 — Claude-BugHunter: 85 bug-hunting skills from 681 vulnerability reports (28k stars, MIT)
+
+**Source:** https://github.com/claude-bug-hunter/claude-bug-hunter
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+Claude-BugHunter gives coding agents 85 bug-hunting skills drawn from 681 published vulnerability reports, targeting five agent harnesses including Claude Code and Codex. Teams point it at their staging app for a prioritised fix list. In Claude Code, plain Python maps endpoints and checks which hosts are allowed at no token cost; the model handles judgment calls. 28k stars, MIT code, CC BY 4.0 skills.
+
+### Analysis
+
+Ingenious's PRD §7 covers the sandbox and security model for agent execution, and §6.1 P1 includes a planned code review command. Claude-BugHunter is an agent-skill-based security scanner directly applicable to Ingenious's own codebase and to the agent security features planned in PRD §7. The dual-license approach (MIT code, CC BY 4.0 skills) requires checking CC BY 4.0 compatibility with Ingenious's Apache 2.0 license (Principle V) before vendoring. The plain-Python endpoint mapping at no token cost aligns with Ingenious's cost-efficiency goals (PRD §6.1 P2).
+
+### What this means for Ingenious
+
+Evaluate whether to vendor Claude-BugHunter as a project skill for security scanning Ingenious's own server and web UI before releases. Confirm license compatibility. Run `skill-creator` pre-flight to check compliance before adding.
+
+---
+
+## 2026-12-06 — Cloudflare Security Audit Skill and 12-repo security toolkit for AI-built apps
+
+**Source:** https://github.com/cloudflare/security-audit-skill
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+Cloudflare open-sourced a Security Audit Skill that makes coding agents audit an entire codebase for security issues (77.5k stars). Yurii Rebryk (YC W24) curated 12 security-focused repos for founders shipping with AI agents: Strix — AI attacker with working exploits (78.2k stars); Cloudflare Security Audit Skill (77.5k); Trivy — vulnerable packages/configs across Docker/K8s/Terraform (39.7k); Nuclei — live app scanning for known vulnerabilities (33.3k); Infisical — open-source secrets management (30.8k); TruffleHog — leaked API keys in git history (29.7k); SkillSpector by NVIDIA — checks agent skills for prompt injections and data leaks (27.6k); Semgrep — insecure code patterns in PRs (17.9k); Codex Security by OpenAI — finds and fixes vulnerabilities (14.4k); Claude Code Security Review by Anthropic — security check per PR (7.1k); PyRIT by Microsoft — LLM app jailbreaks and prompt injections (5.1k); Comp AI — compliance automation open-source Vanta/Drata alternative (2.1k).
+
+### Analysis
+
+Ingenious's PRD §7 covers the sandbox and security model for agent execution. SkillSpector by NVIDIA (27.6k stars) is particularly relevant — it checks agent skills for hidden prompt injections and data leaks, directly applicable to Ingenious's `.agents/skills/` directory. TruffleHog (29.7k) aligns with Ingenious's existing secret-detection pre-commit hook and could add git-history scanning that the hook does not cover. The Cloudflare Security Audit Skill (77.5k) provides codebase-wide security review for Ingenious's own `server/` and `apps/web/`. License compatibility must be checked for each before vendoring (Principle V).
+
+### What this means for Ingenious
+
+Evaluate the Cloudflare Security Audit Skill and SkillSpector as candidates for vendoring via `skill-creator`. SkillSpector is especially relevant — it checks Ingenious's own skill directory for prompt injections and data leaks. Consider adding TruffleHog git-history scanning to CI to complement the existing secret-detection pre-commit hook. Log the full 12-repo list as a security reference for PRD §7.
+
+---
+
+## 2026-12-06 — ashishyd/ashish-claude-skills: dev-loop, quality-gates, feature-flow skills
+
+**Source:** https://github.com/ashishyd/ashish-claude-skills
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+Ashish Yadav (VP/CTO) open-sourced a Claude Code skills collection with three capability groups: (1) Engineering workflow — a dev-loop skill for multi-file tasks, task-brief skill for handing work to smaller models or subagents, standards-review before code is called done, and dependency/circular-import checks; (2) quality-gates plugin — security/login-access rules, personal-data rules (GDPR, CCPA), threat modelling, Vitest and Playwright, design/UX audits; (3) feature-flow plugin — Opus plans each feature, Sonnet builds each step in a fresh subagent, README stays in sync. Additional skills: vibe-coder, pr-review, repo-health. Each skill is a folder with a SKILL.md and a small Python script using only the standard library — no third-party packages.
+
+### Analysis
+
+Ingenious's existing skills cover a similar surface: `agent-sop`, `plan-analysis`, `verify-before-done`, `change-review`, and `pr-creator`. The feature-flow pattern — Opus plans, Sonnet builds in fresh subagents, README stays in sync — directly maps to Ingenious's `auto-ship` skill's story-build pipeline and is a practitioner reference for how to structure multi-model, multi-subagent feature delivery. The quality-gates GDPR/CCPA personal-data rules are relevant to Ingenious's server if it handles user data at scale (PRD §7). The dependency/circular-import check could complement Ingenious's web SPA biome checks.
+
+### What this means for Ingenious
+
+Log and use as a practitioner reference for Ingenious's `auto-ship` and `agent-sop` skills. The feature-flow Opus/Sonnet model routing pattern is worth evaluating when Ingenious reaches multi-model support (PRD §6.1 P1 "Provider adapters"). The quality-gates GDPR rules are worth noting for future server-side user data handling (PRD §7).
+
+---
+
+## 2026-12-06 — 27 engineering-books agent skills (328.5k stars): grill-me, to-spec, to-tickets, tdd, code-review
+
+**Source:** https://github.com/artem-kukharenko/skills
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+A skill collection with 328.5k stars encoding senior-engineer habits from classic engineering books (The Pragmatic Programmer, Domain-Driven Design, A Philosophy of Software Design) into 27 coding-agent skills. Key skills: `/grill-me` (questions the agent about the plan before writing any code); `/to-spec` (turns discussion into a spec in an issue tracker); `/to-tickets` (breaks spec into small tickets with clear dependencies); `/tdd` (writes failing test first, then code to pass); `/code-review` (checks changes against standards and spec); `/improve-codebase-architecture` (suggests where to simplify design); plus 20 more. Each skill is small and works alongside others; works in Claude Code, Codex, Copilot, Gemini CLI and other agents.
+
+### Analysis
+
+Ingenious's existing skill pipeline — `pdd` (spec before code), `code-task-generator` (break spec into tasks), `verify-before-done` (evidence over claims), `change-review` (code review), `plan-analysis` (check plan against principles) — closely mirrors the `/grill-me` → `/to-spec` → `/to-tickets` → `/tdd` → `/code-review` pipeline, validating Ingenious's approach. The `/tdd` skill (failing test first, then implementation) complements Ingenious's `verify-before-done` by ensuring tests precede code. The agent-agnostic design directly aligns with Ingenious's Principle VI. At 328.5k stars this is extraordinary ecosystem uptake. License not confirmed in the post — check before vendoring (Principle V).
+
+### What this means for Ingenious
+
+Log and use as a validation reference for Ingenious's own skill pipeline. The `/grill-me` and `/to-spec` skills are worth reviewing before writing Ingenious's own intake/spec phase additions to `agent-sop`. Evaluate vendoring via `skill-creator` after confirming the license.
+
+---
+
+## 2026-12-06 — review-pr skill: PR review tracing dependencies beyond the diff
+
+**Source:** https://github.com/nowaliraza/skills
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+Ali Raza (Engineering Manager, Payments @ PostEx) published `review-pr`, a Claude Code skill for reviewing pull requests before they go to production. The skill prompts the agent to ask: (1) what was the requirement? (2) how did the code behave before this change? (3) which other parts of the application depend on that behaviour? The key technique is dependency tracing beyond the diff: for example, a PR adding a new payment status should trace the status from the API to the settlement report, even if the PR only changed one of them. Reports bugs with code pointers, reproduction conditions, and suggested fixes. Install via `npx skills add nowaliraza/skills --skill review-pr`.
+
+### Analysis
+
+Ingenious's `change-review` skill dispatches an independent reviewer subagent for code review. The `review-pr` skill's dependency-tracing approach — following changed values through the application to find downstream breakage — is a materially different and complementary technique. This maps to Ingenious's PRD §6.1 P1 "Code review command (/review)" and reinforces the case for deeper dependency tracing in Ingenious's own review skill. The `npx skills add` install mechanism matches Ingenious's planned skill registry approach (PRD §6.2).
+
+### What this means for Ingenious
+
+Log and use as a practitioner reference for Ingenious's planned `/review` command (PRD §6.1 P1). Consider whether the dependency-tracing prompting pattern should be incorporated into the `change-review` skill or offered as an optional deep-review mode.
+
+---
+
+## 2026-12-06 — 28 Claude Code plugins/skills curated list (4.2M aggregate stars)
+
+**Source:** https://www.linkedin.com/in/rajivselvaraj/
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+Rajiv Selvaraj curated 28 Claude Code plugins and skills with 4.2M aggregate stars, organised into five groups: (1) Harness — superpowers (plan/build/test), ECC (skills/memory/security), karpathy-skills (avoid AI coding mistakes), ponytail (write less code), ruflo (agent swarms); (2) Skills — rea (reverse-engineer any app), mattpocock/skills (engineering skills), anthropics/skills (official skills), next.js, agent-skills (production-grade checks), Front-End-Checklist; (3) Design — ui-ux-pro-max (interface guidance), taste-skill (stop generic AI look), impeccable (critique and polish designs), open-design, storybook, hyperframes (HTML to video), ppt-master; (4) Context — caveman (65% fewer tokens), claude-mem (context across sessions), Understand-Anything (maps codebase as a graph), headroom (compress what model reads); (5) Everyday — prompts.chat, RuView, career-ops, Mole (Mac cleanup), humanizer (remove AI tells).
+
+### Analysis
+
+Several entries are directly relevant to Ingenious: `taste-skill` (stop generic AI look) complements `web-design-guidelines`; `impeccable` (critique and polish designs) is a candidate for vendoring alongside `web-design-guidelines` and `landing-page-design`; `Understand-Anything` (maps codebase as a graph) is relevant to Ingenious's planned workspace panel (PRD §6.2); `headroom` (compress what model reads) aligns with the token-cost optimization signal (issue #346 from Spotify Shunt). License must be checked for each before vendoring (Principle V).
+
+### What this means for Ingenious
+
+Priority candidates for `skill-creator` evaluation: `taste-skill`, `impeccable`, `Understand-Anything` (codebase graph — could inform PRD §6.2 workspace panel design), and `headroom` (token compression, related to issue #346). Run `skill-creator` pre-flight on each before adding.
+
+---

@@ -81,3 +81,117 @@ Awesomic is a direct competitor in the "agent harness" space that Ingenious's PR
 Log only — no issue (Principle VII: market/ecosystem signals must never appear in product docs). Track Awesomic's adoption and feature velocity as context for Ingenious's roadmap prioritization, especially around P1 MCP tools, P1 subagents, and P2 skills/hooks. The open-core licensing model and skill installation pattern are worth noting for Ingenious's own launcher and skill system design.
 
 ---
+
+## 2026-12-06 — Anthropic Claude for Open Source Program (Claude Ultra access for OSS maintainers)
+
+**Source:** https://www.linkedin.com/feed/update/urn:li:activity:7334603895879811073/
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Anthropic offers six months of Claude Ultra access to open-source maintainers and contributors through a "Claude for Open Source Program." Recipients are notified via email. The signal comes from an open-source maintainer who received access and shared it publicly. No formal landing page or application process was confirmed in the post.
+
+### Analysis
+
+This is a market signal about Anthropic's OSS developer relations strategy. If Anthropic offers priority access to contributors of agent tooling or related open-source projects, this could benefit Ingenious contributors directly. It also signals Anthropic's intent to cultivate the agent skill ecosystem (contributors to Claude Code–compatible tools are likely targets). No Ingenious issue or PRD section addresses developer relations or sponsorship. Principle VII forbids naming competing products in product docs, but this references Anthropic (Ingenious's upstream model provider), not a competing product.
+
+### What this means for Ingenious
+
+Log only. If the program has a formal application process, the maintainer could apply on behalf of Ingenious contributors. Track for future developer relations opportunities as Ingenious ships (PRD Phase 0).
+
+---
+
+## 2026-12-06 — Omnigent: open-source meta-harness orchestrating Claude Code, Codex, Cursor, OpenCode
+
+**Source:** https://github.com/omnigent/omnigent
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Omnigent is an open-source orchestration layer that sits above AI coding agents and provides a single interface across Claude Code, Codex, Cursor, OpenCode, Hermes, and Pi. Key capabilities: sessions follow the user across terminal, browser, and phone; multi-agent collaboration within a single session (delegate tasks in parallel across agents in separate git worktrees, route diffs to a reviewer from a different vendor); policy enforcement at server, agent, and session level (approve before shell commands execute, cap spend, limit tool calls); cloud sandboxes via Modal, Daytona, E2B, and Kubernetes; custom agents defined in YAML with tools and MCP servers; real-time team collaboration and session sharing. Two built-in agents: Polly (multi-agent coding orchestrator) and Debby (dual-head Claude+GPT brainstorming). 100% open source.
+
+### Analysis
+
+Omnigent is a direct competitor in the agent workspace/harness space that Ingenious's PRD §1 describes. Key overlaps: multi-agent orchestration, MCP support, policy enforcement and sandboxing (PRD §7), session continuity. Key differences: Omnigent is a CLI/terminal-first orchestration layer (Ingenious's PRD §3 non-goals: "terminal UI as a delivery surface"), while Ingenious delivers a web UI launched via `npx`; Omnigent's cross-device session sync (terminal → browser → phone) mirrors Ingenious's planned web UI (PRD §6.2). The YAML-defined custom agents pattern is relevant to Ingenious's planned skill system extensibility. Principle VII forbids naming Omnigent in product docs.
+
+### What this means for Ingenious
+
+Log only — no issue (Principle VII). Track Omnigent's approach to multi-agent orchestration (parallel worktrees, vendor-agnostic routing) as context for Ingenious's planned subagent and workspace-panel features (PRD §6.1 P1 "Subagents", §6.2 workspace panel).
+
+---
+
+## 2026-12-06 — OpenComputer: open-source Devin alternative running in Slack thread (Apache-2.0, 840 stars)
+
+**Source:** https://github.com/opencomputer/opencomputer
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+OpenComputer is an open-source alternative running a coding agent (including Claude Code) in a Slack thread from a VM in the user's cloud, with teammates watching each step in Slack until a pull request opens. The design bets on steering over background runs: a message sent mid-task reaches the agent after the current tool call completes. 840 stars, Apache-2.0 at time of post.
+
+### Analysis
+
+OpenComputer is a market signal in the "agent workspace / harness" space targeting team workflows. Key overlap with Ingenious: both aim to give teams visibility into agent progress and control over running tasks; Ingenious's PRD §6.2 covers the session view (trajectory, git, stats, terminal) as the control surface. The "steering over background runs" design philosophy — mid-task messages reach the agent after the current tool call — is worth noting for Ingenious's own session control model (PRD §6.1 P1 "Interrupt and steer"). The Apache-2.0 license is compatible with Ingenious's Apache 2.0 license (Principle V). Principle VII forbids naming OpenComputer in product docs.
+
+### What this means for Ingenious
+
+Log only — no issue (Principle VII). Track OpenComputer's "steering over background runs" design and VM-per-task approach as context for Ingenious's session control and sandbox models (PRD §6.1 P1 "Interrupt", PRD §7 sandbox lifecycle). The team-visible agent progress pattern validates Ingenious's planned trajectory view (PRD §6.2).
+
+---
+
+## 2026-12-06 — Architecting a Software Factory (book): five flows, human as bottleneck
+
+**Source:** https://github.com/rparundekar/architecting-a-software-factory
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Rahul Parundekar (Author/Founder) published "Architecting a Software Factory, Part I" after a sabbatical running a fleet of 15 AI-built repositories. The book documents five flows: (1) Direction — deciding what the factory builds, from customer requests to production alerts to the agents themselves; (2) Build — agents messaging each other, planning, and writing code; (3) Delivery — agents reviewing code against instructions, shipping, and checking it works; (4) Consistency — keeping 15 repos building things the same way (a problem in one spreads to the others); (5) Improvement — tracking cost, time, and quality, then changing the factory based on what is seen. Core insight: "You are building the factory, not the apps." The slowest part of the whole factory turned out to be the human. Part II in progress.
+
+### Analysis
+
+The five flows map closely to Ingenious's PRD phases: Direction ≈ PRD §4 (roadmap/planning), Build ≈ PRD §6.1 P0/P1 (agent loop, subagents), Delivery ≈ PRD §6.1 P1 (code review, CI integration), Consistency ≈ PRD §6.2 (workspace panel, git integration), Improvement ≈ PRD §6.1 P2 (stats, cost tracking). The "human as bottleneck" finding validates Ingenious's design goal of reducing human-in-the-loop friction. The 15-repo consistency problem is directly relevant to Ingenious's planned workspace panel and cross-session management. No existing Ingenious issue or PRD section explicitly addresses cross-project consistency management, though it is implied by PRD §6.2.
+
+### What this means for Ingenious
+
+Log and use as a practitioner reference for Ingenious's PRD and roadmap. The five-flow structure could inform Ingenious's onboarding documentation and feature prioritisation (PRD §6.2 P1 onboarding). The "human as bottleneck" and consistency-across-repos findings are worth noting when designing Ingenious's workspace panel and stats view.
+
+---
+
+## 2026-12-06 — Anthropic free Introduction to Evals course
+
+**Source:** https://www.anthropic.com/learn
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Anthropic released a free "Introduction to Evals" course covering: testing AI outputs using real-world data, comparing models based on accuracy and cost, improving prompts using failed test cases, evaluating AI performance in production, and catching performance drift. 4 lessons, approximately 1 hour total.
+
+### Analysis
+
+This is a market/ecosystem signal about Anthropic's educational offering in AI evaluation. It is relevant to Ingenious's PRD §6.1 P2 performance evaluation features (cost tracking, token usage, session stats) and Ingenious's own agent evaluation strategy. The evals methodology (test AI outputs using real-world data, catch performance drift) could inform how Ingenious measures agent quality over time. Principle VII allows referencing Anthropic (Ingenious's upstream model provider) in process docs.
+
+### What this means for Ingenious
+
+Log only. Reference when designing Ingenious's stats view (PRD §6.2) and performance evaluation features (PRD §6.1 P2). The evals methodology could inform how Ingenious measures agent quality over time.
+
+---
+
+## 2026-12-06 — SteerCamp: always-on cloud agent crew for Mac (task-oriented, not chat-oriented)
+
+**Source:** https://steercamp.com
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+SteerCamp (Pramod Kumar) is a Mac app offering always-on cloud AI agents that the user hands tasks to and receives results back (not chat transcripts). It works with existing Claude and Cursor subscriptions, runs agents in the cloud, enables agent-to-agent collaboration on tasks, and is task/results/teamwork-oriented. The user sees finished work in a Deck view showing what the agent crew completed that week. Secure by design; looking for early testers at time of post.
+
+### Analysis
+
+SteerCamp is a direct competitor signal in the agent workspace/task-management space. Key overlap with Ingenious: both target task-oriented (not chat-oriented) agent sessions with result visibility; Ingenious's PRD §6.2 describes a session and workspace control surface. Key differences: SteerCamp is a Mac app (Ingenious PRD §3 non-goals: "A desktop application. Ingenious is web-only"); SteerCamp reuses the user's existing Claude/Cursor subscriptions (Ingenious is provider-agnostic per Principle VI). The "results, not transcripts" framing and the Deck summary view are worth noting for Ingenious's planned stats view (PRD §6.2 P1). Principle VII forbids naming SteerCamp in product docs.
+
+### What this means for Ingenious
+
+Log only — no issue (Principle VII). Track SteerCamp's "results not transcripts" framing and Deck summary view as context for Ingenious's stats and session summary features (PRD §6.2). The always-on cloud agents with task-oriented UX validates Ingenious's PRD direction.
+
+---
