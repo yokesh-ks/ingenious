@@ -195,3 +195,79 @@ SteerCamp is a direct competitor signal in the agent workspace/task-management s
 Log only — no issue (Principle VII). Track SteerCamp's "results not transcripts" framing and Deck summary view as context for Ingenious's stats and session summary features (PRD §6.2). The always-on cloud agents with task-oriented UX validates Ingenious's PRD direction.
 
 ---
+
+## 2026-12-06 — Alex Barády: 12 dev team roles converge to 3 agentic roles
+
+**Source:** https://www.linkedin.com/in/alexbarady/
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Alex Barády (ENDGAME Founder, Agentic Org Advisor) published an organisational framing: AI agents take over the busywork in every role, compressing 12 current roles into 3 agentic roles through an "Agentic Factory" loop (sense → frame → compare → shape → deliver → learn). The 3 roles: (1) Agentic Product Manager — combines PM, Product Owner, Business Analyst, Data Analyst, UX Researcher; decides what to build, agents gather signals and score options; (2) Agentic Developer — combines Tech Lead, Designer, Frontend, Backend; agents write code and tests, human shapes work and owns the system; (3) Agentic Reviewer — combines QA, Security, DevOps/Release; agents run checks on every change, human signs off on quality. Each role handles one phase of the shared factory loop. The piece targets practitioners redesigning their teams.
+
+### Analysis
+
+This signal is directly relevant to Ingenious's positioning and target user. Ingenious is designed as a web UI for a coding harness used by exactly the "Agentic Developer" and "Agentic Reviewer" roles described. The Agentic Factory loop maps to Ingenious's planned session/workspace flow (PRD §6.2): session view (sense/shape), trajectory view (frame/deliver), git view (deliver/review), stats view (learn). The convergence from 12 → 3 roles validates Ingenious's design bet: one person can cover multiple engineering roles using a well-designed harness. No issue implied — this is a market validation signal for Ingenious's PRD positioning. Principle VII forbids naming ENDGAME or these framings in product docs.
+
+### What this means for Ingenious
+
+Log as market validation for Ingenious's target use case (the "Agentic Developer" role). The three-role framing (PM / Developer / Reviewer) could inform Ingenious's onboarding documentation and feature prioritisation around the developer → reviewer hand-off path.
+
+---
+
+## 2026-12-06 — Corey Ganim: 15 most-starred Claude skills repos with 2.5M combined stars (none pre-Sep 2025)
+
+**Source:** https://www.linkedin.com/in/coreyganim/
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Corey Ganim (AI educator) pulled the 15 most-starred Claude skills repos on GitHub and noted: none existed before September 2025; together they have 2.5 million stars; 3 of the 15 are a single SKILL.md file; the #1 repo has 40 skills and the #3 repo has 1,087 skills. Observation: "Skill repos kinda feel like the AI version of the app store."
+
+### Analysis
+
+This is a strong market signal for the skills ecosystem that Ingenious is building around. The explosive growth (0 to 2.5M stars in ~3 months, September–December 2025) validates that SKILL.md-based agent skills are a high-adoption pattern. The range from 1-file to 1,087-skill repos shows the ecosystem spans tiny focused skills to large structured collections. The "app store" framing aligns with Ingenious's approach of treating skills as packages. No single repo name is cited so no Principle VII issue. This validates the investment in Ingenious's skill infrastructure (`.agents/skills/`, `skill-creator`, `find-skills`).
+
+### What this means for Ingenious
+
+Log as strong market validation for Ingenious's skills-first approach. The September 2025 origin date and 2.5M star total confirm that SKILL.md skills are a rapidly growing ecosystem norm, not a niche pattern. Consider referencing this growth trajectory in Ingenious's onboarding documentation to give contributors context for why skills are a first-class project concern.
+
+---
+
+## 2026-12-06 — Shubham Saboo: 7 AI agents running alongside a day job (practical AI PM workflow)
+
+**Source:** https://www.linkedin.com/in/shubhamsaboo/
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Shubham Saboo (Senior AI PM at Google, Awesome LLM Apps maintainer, 400k+ community) describes running 7 AI agents alongside his day job: Dwight (morning digest from GitHub, Reddit, X, AI lab blogs), Ross (GitHub issues and pull request triage), Pam (Unwind AI newsletter drafts). He manages the crew from his phone. The key insight: "the part people underestimate is how much work happens before you get to make a decision." He frames the agent's role as doing all the prep work so the human starts at the decision, not the information gathering. Recommended starter project: DevPulse AI (from Awesome LLM Apps) for a weekly industry digest adapted to 5 trusted sources.
+
+### Analysis
+
+This is a practitioner-first signal for Ingenious's core thesis: AI agents handle the information-gathering and triage work so the human focuses on decisions. Ingenious's PRD §6.2 describes the session and trajectory views as surfaces for reviewing agent work before deciding. The crew-from-phone concept maps to Ingenious's web UI goal (browser-accessible, not terminal-only). Ross's PR triage is exactly what Ingenious's `auto-ship` and `address-pr-comments` skills do. The "capstone is a 72-hour unattended run" framing validates Ingenious's planned long-running task support (PRD §6.1 P1).
+
+### What this means for Ingenious
+
+Log as practitioner evidence for Ingenious's "decision-first, not information-gathering-first" UX direction. The three-agent crew pattern (morning digest + issue triage + newsletter draft) is a concrete reference for Ingenious's stats and session summary features (PRD §6.2).
+
+---
+
+## 2026-12-06 — Microsoft EdgeAI for Beginners: running LLMs locally (9 modules, free GitHub course)
+
+**Source:** https://github.com/microsoft/EdgeAI-for-Beginners
+**Category:** 8. Market / ecosystem signal
+
+### Summary
+
+Microsoft released "EdgeAI for Beginners" on GitHub: 9 modules, 36-45 hours, with a 20-hour fast path. Covers: picking a small model (Phi, Qwen, Gemma, BitNET), running it locally then in the cloud, fitting it to hardware (llama.cpp, Microsoft Olive, Intel OpenVINO, Apple MLX), fine-tuning and distillation, function calling and MCP with small models (agent workshop uses Qwen-3-8B on Ollama, CPU with 8GB+ RAM), and 10 app samples (RAG in Chainlit, model router treating models as tools). Later modules lean on Windows and Microsoft Foundry Local. Free repo.
+
+### Analysis
+
+This signal is relevant to Ingenious's planned provider adapter system (PRD §6.1 "Provider adapters"). Ingenious's PRD §8 mentions provider-agnostic model routing; local LLMs via Ollama are a target use case. The "function calling and MCP with a small model" module (Module 06) is directly applicable to Ingenious's planned MCP integration and cheap-model delegation (see also the Shunt signal in `build-process-improvement.md`). The model-router-as-tool pattern (models treated as tools in a routing graph) is an architecture approach worth noting for Ingenious's provider adapter design. The Apache 2.0-licensed Microsoft course is compatible with Ingenious's licence.
+
+### What this means for Ingenious
+
+Log as an ecosystem signal for local LLM support in Ingenious's provider adapter system (PRD §6.1). The MCP-with-small-model module validates the Shunt-style cheap-model delegation pattern. Reference when designing Ingenious's provider adapter and cheap-model routing features.
+
+---
