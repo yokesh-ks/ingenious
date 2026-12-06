@@ -119,3 +119,22 @@ Ingenious ships a web UI (`apps/web/`), not a mobile app. mobile-agent-testers i
 Log as a CI/testing ecosystem signal. No immediate action — Ingenious's web SPA uses Vitest unit tests and type checks; visual regression testing is not yet in scope. Reference if visual testing for the web SPA is added to the roadmap.
 
 ---
+
+## 2026-12-06 — AWS Emulator Test Console: local AWS testing with live call monitor (Vigneshwaran Sivagnanam)
+
+**Source:** https://github.com/vigneshwaran-sivagnanam/aws-emulator-test-console
+**Category:** 6. Tool / platform update
+
+### Summary
+
+Vigneshwaran Sivagnanam built an AWS Emulator Test Console on top of AWS's recently released in-memory AWS Emulator (callable with the same SDK and CLI as real AWS). The console adds a live call monitor: every AWS call shows request parameters, response, status, latency and errors in real time. Supports two capture modes: SDK-level capture and wire-level logging proxy (which also records calls from CLI or external scripts). Works with DynamoDB, SQS, S3. No extra installation required beyond the console itself. MIT-licensed, open for issue contributions.
+
+### Analysis
+
+Ingenious's Rust server (`server/crates/db/`) will interact with a datastore (PRD §8). If Ingenious's production deployment uses AWS-hosted storage (S3, DynamoDB) in future phases, the AWS Emulator + Test Console would enable local integration testing of those interactions without an AWS account or bill. The live call monitor's SDK-capture-vs-proxy-capture dual mode is directly analogous to the port-then-verify discipline described in the fast-anything signal (tool-platform-update.md). The local-first, no-bill-required approach aligns with Ingenious's development philosophy (Principle VIII — simplicity first). The MIT licence is compatible with Ingenious's Apache 2.0 licence.
+
+### What this means for Ingenious
+
+Log as a testing ecosystem signal. No immediate action — Ingenious's current PRD does not specify AWS as a backend. Reference if AWS-hosted storage or cloud deployment is added to the roadmap and local integration testing of AWS SDK calls is needed.
+
+---

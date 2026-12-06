@@ -178,3 +178,22 @@ The preference order (delete → simplify → optimise → automate) maps direct
 Add this prompt to Ingenious's development process reference (`docs/process/`) as a "new model drop checklist". The delete-first preference order is worth documenting as an explicit guideline for agents working on the codebase.
 
 ---
+
+## 2026-12-06 — Yangshun Tay: frontend library recommendations for 2026 (React, Tailwind, shadcn, Oxlint, Vitest)
+
+**Source:** https://www.linkedin.com/in/yangshun/
+**Category:** 2. Build process improvement
+
+### Summary
+
+Yangshun Tay (ex-Meta Staff Engineer, Docusaurus creator) published opinionated 2026 frontend library recommendations across 12 categories: UI library → React (largest ecosystem, agents know it best); Headless components → Radix UI / Base UI; Styling → Tailwind (de facto for agents); UI components → shadcn or roll your own; Data fetching → fate (co-locate data like Relay, without GraphQL); State management → Redux for large-scale; Form validation → React Hook Form; Metaframeworks → Void/Next.js/React Router/TanStack Start; Testing → Vitest + Storybook; Bundlers → Vite; Linting → Oxlint (Rust-based, 50-100x faster than ESLint, supports most ESLint rules out of the box); Formatting → Oxfmt (Prettier-compatible, faster); Monorepo → Vite Plus (bundles Vite, Vitest, Oxlint, Oxfmt with a cached task runner).
+
+### Analysis
+
+Ingenious's `apps/web/` currently uses React, TypeScript, Tailwind, shadcn UI conventions, and Biome for lint/format (ADRs 0002, 0010, 0013). The post's recommendations align closely with Ingenious's existing stack: React ✓, Tailwind ✓, shadcn ✓, Vitest ✓, Vite ✓. Key divergence: Ingenious uses Biome (combined linter + formatter); the post recommends Oxlint + Oxfmt as the new Rust-based alternative. Biome and Oxlint/Oxfmt are competing tools; Oxlint is newer and Rust-based but covers fewer rules. Ingenious's ADR 0002 chose Biome for unified lint/format; this post suggests Oxlint + Oxfmt is now the stronger split-tool option. The shadcn / headless + Tailwind + React combination matches exactly Ingenious's approach (ADR 0010). The "AI agents know React best, so you get the best results when generating code" observation reinforces Ingenious's React choice.
+
+### What this means for Ingenious
+
+Log as stack validation for Ingenious's web SPA. The React + Tailwind + shadcn + Vitest + Vite core is fully confirmed. Flag Oxlint/Oxfmt as a future alternative to Biome worth revisiting when Biome coverage stabilises further — worth noting in `docs/decisions/` if Biome is ever reconsidered.
+
+---
