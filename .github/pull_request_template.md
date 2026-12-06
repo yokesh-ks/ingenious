@@ -4,7 +4,11 @@
 
 ## Summary
 
-<!-- One to three sentences: what this change does and why. -->
+<!-- Lead with an imperative verb: what the change does and why it was needed.
+     - Sentence 1: what changed ("Replace X with Y", "Fix a crash when …").
+     - Sentence 2: why this was needed / what problem it solves.
+     - Sentence 3 (optional): a trade-off, limitation or follow-up.
+     Do not restate the file list or diff — that belongs in Changes. -->
 
 ## Linked issue
 
@@ -18,11 +22,15 @@
 
 ## Verification
 
-<!-- Paste the Verification block from verify-before-done:
+<!-- Automated checks:
      - <command> → exit <code>, <counts or key line>
      - Baseline: <new failures / pre-existing failures / no baseline>
      - Acceptance: [x] AC1 (<evidence>) [ ] AC2 (not met: <reason>)
-     - Not verified: <what and why, or "nothing"> -->
+     - Not verified: <what and why, or "nothing">
+
+     Manual testing (if applicable):
+     - Steps to reproduce or exercise the change.
+     - Expected output / UI state that confirms it works. -->
 
 ## Review
 
@@ -31,4 +39,6 @@
 
 ## Notes
 
-<!-- Anything the reviewer should know, or "None." -->
+<!-- Anything the reviewer should know, or "None."
+     Include screenshots, Postman captures, or other visual evidence
+     for UI or API changes. -->

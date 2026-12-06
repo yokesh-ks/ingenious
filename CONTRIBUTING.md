@@ -138,6 +138,6 @@ Third-party material (vendored skills, reference docs, borrowed code) must:
 - Keep its own `LICENSE` file beside it.
 - Be recorded in [`NOTICE`](NOTICE).
 
-Use the [`skill-intake`](.agents/skills/skill-intake/) skill when adding,
+Use the [`skill-creator`](.agents/skills/skill-creator/) skill when adding,
 adapting or vendoring a project skill — it handles placement, symlinks,
 licence files and `NOTICE` entries.

@@ -309,19 +309,16 @@ If the implementation meets all requirements and follows established patterns, p
 
 ### 5. Commit Phase
 
-If all tests are passing, draft a conventional commit message and perform the actual git commit.
+If all tests are passing, invoke `write-commit` to stage and commit the changes.
 
 **Constraints:**
 - You MUST check that all tasks are complete before proceeding
-- You MUST NOT commit changes until builds AND tests have been verified because committing broken code can disrupt the development workflow and introduce bugs into the codebase 
-- You MUST follow the Conventional Commits specification
-- You MUST use git status to check which files have been modified
-- You MUST use git add to stage all relevant files
-- You MUST execute the git commit command with the prepared commit message
+- You MUST NOT commit changes until builds AND tests have been verified because committing broken code can disrupt the development workflow and introduce bugs into the codebase
+- You MUST delegate commit message authoring to `write-commit`; it enforces the project's `[#N]: subject` format
 - You MUST document the commit hash and status in `{documentation_dir}/{task_name}/progress.md`
 - You MUST NOT push changes to remote repositories because this could publish unreviewed code to shared repositories where others depend on it
 - You MUST verify that all items in the implementation checklist are marked as complete before marking the prompt as complete
-- You SHOULD include the "🤖 Assisted by the code-assist SOP" footer
+- You MUST NOT add "🤖 Assisted by" or any AI attribution footer (Principle VII)
 
 > 💬 See [Mode Behavior](#mode-behavior) for mode-specific interaction guidance
 

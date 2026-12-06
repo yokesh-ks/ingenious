@@ -153,6 +153,8 @@ working.
     the Claude Code implementation lives in `.claude/hooks/`.
   - `working-agreements.md`: how parallel agents claim work, avoid
     collisions, hand off and choose models.
+  - `skill-ecosystem.md`: project skills by development area, and the
+    external skill collections evaluated, adopted, deferred or rejected.
 - `.claude/settings.json`: the agent permission policy and pre-execution
   hooks implemented for Claude Code. Hook scripts live in `.claude/hooks/`;
   they reuse `.githooks/lib/checks.sh` and fail open. See
@@ -192,8 +194,23 @@ working.
   - `agent-sop/`: structured SOP workflows for change work and planning.
   - `adhd/`: parallel divergent ideation, vendored from
     https://github.com/UditAkhourii/adhd (MIT, see its `LICENSE`).
-  - `skill-intake/`: the standard way to add, adapt, vendor or check a
+  - `skill-creator/`: the standard way to add, adapt, vendor or check a
     project skill, adapted from https://github.com/obra/superpowers (MIT,
+    see its `LICENSE`).
+  - `find-skills/`: discovers installed project skills and suggests external
+    skills that could be adapted; scans `.agents/skills/` frontmatter, searches
+    upstream GitHub sources and routes skill creation to `skill-creator`; adapted
+    from https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
+  - `web-design-guidelines/`: reviews `apps/web/src/` files against the live
+    Vercel Web Interface Guidelines and Ingenious stack conventions (Tailwind,
+    Shadcn UI, Biome, feature structure, ADRs 0002/0009/0010/0013); reports
+    findings in `file:line` format; adapted from
+    https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
+  - `skill-reviewer/`: audits an existing skill for readiness, trigger
+    accuracy, workflow completeness and safety boundaries; runs `check-skill.sh`
+    for structural compliance then applies a semantic rubric in
+    `references/review-rubric.md`; assigns `blocked`/`revise`/`ready` and an
+    assurance level; adapted from https://github.com/bytedance/deer-flow (MIT,
     see its `LICENSE`).
   - `workspace-setup/`: gives change work an isolated, correctly named
     branch (or worktree) and records a baseline before the first edit,
@@ -248,26 +265,21 @@ working.
     every publish, dist-tag change or release creation needs explicit
     maintainer approval, adapted from
     https://github.com/addyosmani/agent-skills (MIT, see its `LICENSE`).
-  - `auto-ship/`: picks the next claimable, unblocked story from a
-    given Epic, runs the full build pipeline (`workspace-setup` →
-    `agent-sop` → `verify-before-done` → `change-review` →
-    `branch-finishing`), enables GitHub auto-merge on the PR (merges
-    automatically once CI is green and a human approves), then invokes
-    `steward` to watch CI and review comments until the branch lands.
-  - `epic-auto-ship/`: orchestrates the complete development lifecycle of
-    a GitHub Epic — classifies all open stories as parallel, sequential,
-    or blocked; manages a `feature/<epic>` branch and per-story branches;
-    runs parallel or sequential `auto-ship` sessions; validates each story
-    PR and merges it into the epic feature branch; runs Epic-level
-    validation; and produces an execution summary. Does not merge the epic
-    branch into `main`.
+  - `auto-ship/`: builds a GitHub Epic or Story end-to-end. For an Epic,
+    classifies stories as parallel/sequential/blocked, manages an
+    `epic/<N>` branch, runs sessions in the right order and concurrency,
+    validates each story PR, opens an epic PR, and reports a summary. For
+    a Story, runs the full build pipeline (`workspace-setup` → `agent-sop`
+    → `verify-before-done` → `change-review` → `branch-finishing`),
+    enables GitHub auto-merge on the PR, and stewards CI and review until
+    the branch lands.
   - `dependency-check/`: detects file-level conflicts between parallel
     in-progress branches before work starts or before a merge — computes
     changed-file sets per branch via `git diff --name-only`, reports
     overlapping files and conflicting branch pairs, flags hot files
     (`AGENTS.md`, `docs/PRD.md`, `apps/web/src/api/types.ts`,
     `.claude/settings.json`), recommends a landing order, and outputs a
-    machine-readable JSON summary consumed by `epic-auto-ship`.
+    machine-readable JSON summary consumed by `auto-ship`.
   - `pr-heal/`: one integrated pipeline that fixes all open CI failures
     and addresses all open PR review comments on the current branch's
     pull request; uses a per-PR ledger for resumability, a triage-before-act
@@ -281,15 +293,96 @@ working.
     board to Todo when complete, and posts a triage comment.
   - `signal-intake/`: classifies pasted external content (articles, posts,
     announcements, any signal relevant to Ingenious) into one of 13 categories,
-    appends a structured entry to `docs/signal/log.md`, and offers optional
-    downstream actions (issue stub, ADR stub, skill pre-flight, process link)
-    per category.
+    appends a structured entry to the matching per-category file under
+    `docs/signal/` (e.g. `market-ecosystem-signal.md`, `agent-skill-opportunity.md`),
+    and offers optional downstream actions (issue stub, ADR stub, skill
+    pre-flight, process link) per category.
   - `create-branch/`: creates or resolves a Git branch for a GitHub issue
     using the issue's live type and number — owns issue-type discovery, slug
     normalization, branch-name generation, Git preflight checks, branch
     creation, checkout and verification.
+  - `deep-research/`: structured, evidence-backed research on technologies, AI
+    developments, products, architecture decisions, competitors and
+    opportunities; auto-selects a research mode (quick, comparative, technical,
+    deep, competitive, opportunity, AI technology), runs a phased
+    investigate-validate-analyse workflow, and routes findings to
+    `signal-intake`, `issue-create`, `decision-records`, `roadmap-planning` or
+    `skill-creator` with a prepared handoff payload; adapted from
+    https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
+  - `write-commit/`: stages and commits the current changes following the
+    project's `[#N]: subject` commit format — extracts the issue number from
+    the branch name, composes a subject line, shows it for confirmation,
+    executes the commit, and verifies with `git log`.
+  - `pr-creator/`: creates a GitHub pull request from the current branch —
+    checks commit hygiene, pushes, builds a minimal body with `Closes #N`,
+    runs the repo's PR body check, opens the PR, and adds it to the project
+    board; no verify or review gates, so other skills can delegate to it.
+  - `pr-gate/`: validates code changes locally before creating or updating a
+    Pull Request — detects the tech stack and affected packages dynamically,
+    aligns checks with the CI workflow, runs build/lint/type-check/format/tests
+    in order, distinguishes new failures from pre-existing ones, fixes
+    auto-fixable issues, and produces a structured `READY` / `BLOCKED` /
+    `ESCALATION` report; invoked by `auto-ship` before raising or
+    updating PRs; never commits, pushes or creates PRs itself.
+  - `stack-recon/`: produces a structured, evidence-backed breakdown of
+    every technology layer in a codebase or installed application — language,
+    framework, build, testing, CI/CD, infra, observability, data and auth layers,
+    each claim citing a specific file or dependency entry, with inline hedging for
+    inferred or speculative claims; output follows the numbered-section table
+    format in `references/output-format.md`.
+  - `tdd/`: test-driven development reference — what a good test is, seam
+    identification, anti-patterns and the red → green loop rules; vendored
+    from https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `systematic-debugging/`: finds a bug's root cause before any fix — a
+    red-capable feedback loop first, then minimise, ranked falsifiable
+    hypotheses, tagged instrumentation, a regression test and a stop after
+    three failed fixes; adapted from https://github.com/obra/superpowers
+    and https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `simplicity-review/`: reviews a diff, PR or the whole repository only
+    for what can be removed — dead code, single-use abstractions,
+    hand-written standard library, and dependencies outside PRD §8 with no
+    recorded reason (Principle VIII); one line per finding, applies
+    nothing; adapted from https://github.com/StarQuant/ponytail-skill
+    (MIT, see its `LICENSE`).
+  - `frontend-design/`: designs and builds `apps/web` screens and
+    components inside the `docs/design/` system — load the system, write a
+    short design plan with every state, check it for default choices,
+    build with tokens and Shadcn, then look at the rendered result before
+    handing off to `web-design-guidelines`.
+  - `grilling/`: interviews the maintainer in rounds of numbered questions
+    with recommended answers until every decision a story, plan or design
+    needs is settled, looking up facts itself; adapted from
+    https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `handoff/`: compacts a paused session into a dated handoff document in
+    `output/scratchpad/` and the working-agreements handoff comment, built
+    from fresh `git` and check output; adapted from
+    https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `humanizer/`: edits PR bodies, issues and docs to remove AI-writing
+    patterns without losing facts, plus British spelling and Principle VII
+    rules; adapted from https://github.com/blader/humanizer (MIT, see its
+    `LICENSE`).
+  - `diagram-design/`: Mermaid-first diagrams for the PRD, ADRs, designs
+    and PRs, held to a node budget, one focal point and a caption; SVG only
+    as an exception, on `docs/design/` tokens; adapted from
+    https://github.com/cathrynlavery/diagram-design (MIT, see its
+    `LICENSE`).
+  - `webapp-testing/`: drives the running web UI with the Playwright
+    already in `apps/web` — screenshots in light and dark at several
+    widths, console and network errors, scripted flows; adapted from
+    https://github.com/anthropics/skills (Apache-2.0, see its `LICENSE`).
+  - `code-graph/`: builds an offline, code-only Graphify graph of the
+    repository and answers structural questions with `query`, `path` and
+    `explain`; install and `.gitignore` changes need the maintainer;
+    adapted from https://github.com/Graphify-Labs/graphify (Apache-2.0,
+    see its `LICENSE` and `NOTICE`).
+  - `issue-autopilot/`: takes unattended work without a named issue —
+    filters the open issues to an eligible pool, picks one at random
+    (reproducible with a seed, previewable with `--dry-run`), then hands
+    it through `workspace-setup`, `code-assist`, `pr-gate`,
+    `change-review` and `branch-finishing` to one PR that waits for human
+    review; never merges.
 
-  To add, adapt or vendor a skill, use `skill-intake`. It places the skill
+  To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
   `ln -s ../../.agents/skills/<name> .claude/skills/<name>`, and records
   its licence in `NOTICE` and its purpose here.
@@ -298,13 +391,16 @@ working.
 
 For any meaningful engineering request, start with front-door triage:
 
-- **Epic automation**: Use `epic-auto-ship` to orchestrate all stories
-  of an Epic end-to-end — it classifies stories as parallel or sequential,
-  runs `auto-ship` sessions concurrently or in order, validates each story
-  PR, merges them into a `feature/<epic>` branch, runs Epic-level checks,
-  and opens an epic PR for the maintainer to merge into `main`. Use
-  `auto-ship` instead when picking up a single story from an Epic. For
-  scheduled pickup, pair either skill with the `schedule` skill.
+- **Epic automation**: Use `auto-ship` with an Epic issue number to
+  orchestrate all stories end-to-end — it classifies stories as parallel
+  or sequential, manages an `epic/<N>` branch, runs sessions concurrently
+  or in order, validates each story PR, merges them into the epic branch,
+  runs Epic-level checks, and opens an epic PR for the maintainer to merge
+  into `main`. Use `auto-ship` with a Story issue number to build a single
+  story. For scheduled pickup, pair with the `schedule` skill.
+- **Unattended pickup**: Use `issue-autopilot` when asked to take on any
+  eligible open issue without naming one. It selects one at random and
+  stops at an open PR; `--dry-run` previews the pick.
 - **Change work**: Use `workspace-setup` first to get a branch or worktree
   and a baseline (worktree creation needs maintainer consent). Then use
   `agent-sop` (`codebase-summary`, `pdd`, `code-task-generator`, or
@@ -317,6 +413,9 @@ For any meaningful engineering request, start with front-door triage:
 - **Product planning**: Use `roadmap-planning` first to break the area into
   epics and stories; then use the `pdd` workflow of `agent-sop` to turn a
   story into a design and implementation plan. Ground it in `docs/PRD.md`.
+- **Sharpen a plan**: Use `grilling` to settle a story's or design's open
+  decisions with the maintainer before `pdd`, `code-task-generator` or
+  `decision-records`.
 - **Ideation**: Use `adhd` for open-ended, high-stakes decisions such as
   architecture, naming, API surface, or fuzzy debugging, or when the user
   asks for `/adhd` or brainstorming. Its pre-flight gate decides whether a
@@ -338,8 +437,22 @@ For any meaningful engineering request, start with front-door triage:
   writing any code, and escalates failures it cannot auto-fix to a pinned
   siding comment so the pipeline never stalls. Use `address-pr-comments`
   instead when CI is already green and only review comments remain.
+- **Debugging**: Use `systematic-debugging` for any bug, test or CI
+  failure whose root cause is not yet known, before changing code.
+- **UI work**: Use `frontend-design` to build or reshape an `apps/web`
+  screen or component; `webapp-testing` shows it rendered;
+  `web-design-guidelines` reviews the result.
+- **Codebase questions**: Use `code-graph` for structural questions
+  (callers, dependency paths, how parts connect) that one search will not
+  answer.
+- **Docs and diagrams**: Use `diagram-design` when a document or PR needs
+  a diagram, and `humanizer` to edit prose for PR bodies, issues and docs
+  before posting.
+- **Pausing work**: Use `handoff` when stopping before a story is done.
 - **Review work**: Use `change-review` for code reviews (request mode
   dispatches an independent reviewer; receive mode responds to feedback).
+  Use `simplicity-review` to check a diff or the repository for
+  over-engineering and Principle VIII.
   Use `plan-analysis` to review a feature's planning documents against
   each other and the principles. Use `address-pr-comments` to work through
   a PR's open review threads on GitHub: fetch, triage, fix (with maintainer
@@ -355,6 +468,21 @@ For any meaningful engineering request, start with front-door triage:
   post-launch check and rollback plan. Every publish needs maintainer
   approval. Do not invoke it until the npm launcher and cross-platform
   binaries exist (PRD Phase 0).
+- **Research**: Use `deep-research` for any investigation needing current
+  evidence, source comparison or multi-dimension synthesis — technology
+  evaluation, competitive analysis, architecture decisions, opportunity
+  identification. It auto-selects a research mode, validates claims with
+  labelled confidence levels, and routes findings to the appropriate skill
+  for action with a prepared handoff payload.
+- **Commit changes**: Use `write-commit` to stage and commit work following
+  the project's `[#N]: subject` format. It extracts the issue number from
+  the branch, auto-stages tracked files if nothing is staged, and verifies
+  the commit. `code-assist` delegates its commit phase here automatically;
+  invoke it directly for a standalone commit outside a full build flow.
+- **Tech stack teardown**: Use `stack-recon` when asked to
+  reverse-engineer or document the full technology stack of a codebase or
+  installed application — phrases like "tech stack teardown", "what technologies
+  does this use", "reverse-engineer the stack" or "full stack breakdown".
 - **All other requests**: Use normal conversational or investigative behavior
   without forcing an SOP workflow.
 
@@ -388,13 +516,10 @@ Run `scripts/setup-dev.sh` once after cloning. It enables the shared git
 hooks in `.githooks/` (`git config core.hooksPath .githooks`), which apply
 to every committer, human or agent:
 
-- `commit-msg` requires a title in one of two forms: `[#N]: subject`
-  (the preferred form, where N is the issue number) or the conventional
-  `type(scope)?: subject` with `type` one of `feat`, `fix`, `docs`,
-  `chore`, `refactor`, `test`, `build`, `ci`, `perf` or `revert`. Both
-  forms cap the subject at 72 characters and forbid a trailing period.
-  Git's own `Merge`, `Revert`, `fixup!`, `squash!` and `amend!` titles
-  pass. It rejects AI attribution (Principle VII); human
+- `commit-msg` requires the title to be `[#N]: subject`, where N is the
+  GitHub issue number. The subject must be ≤ 72 characters with no
+  trailing period. Git's own `Merge`, `Revert`, `fixup!`, `squash!` and
+  `amend!` titles pass. It rejects AI attribution (Principle VII); human
   `Co-Authored-By` lines pass.
 - `pre-commit` blocks commits on `main` and `master`, staged secret files
   (`.env`, `*.pem`, `id_rsa` and similar) and files over 5 MB, and a new
@@ -431,7 +556,7 @@ code. Change checks and patterns there only.
   `.github/labels.json` (dry run). Add `--apply` to create and update
   labels, and `--prune` to list labels not in the file; deleting them
   needs `--apply --prune --yes` and the maintainer's approval.
-- `bash .agents/skills/skill-intake/scripts/check-skill.sh [<name>]` —
+- `bash .agents/skills/skill-creator/scripts/check-skill.sh [<name>]` —
   check a project skill's name, frontmatter, symlink, licence, `NOTICE`
   entry and `AGENTS.md` registration (all skills when no name is given).
 
@@ -459,7 +584,7 @@ status check with a stable name, and each runs one script, so
 | --- | --- | --- |
 | `commits` | `scripts/check-commits.sh [<range>]` | a commit in the PR (or push) has a title that is neither `[#N]: subject` nor a conventional commit, or has AI attribution; names each SHA |
 | `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not `[#N]: subject` or a conventional commit, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label needs none), a skills PR (title `feat(skills):`, `[#N]:`, or label `area:skills`) has no `Scenarios` heading, or the head branch breaks the branch convention |
-| `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-intake`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
+| `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-creator`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
 | `sop` | `scripts/check-sop.sh` | a tracked `*.sop.md` or an `agent-sop/references/*.md` SOP fails `validate-sop.sh` |
 | `notice` | `scripts/check-notice.sh` | a `docs/reference/<project>/` has no `LICENSE` or is not listed in `docs/reference/README.md` |
 | `links` | `node scripts/check-links.mjs` | a relative link in `AGENTS.md`, `README.md`, `docs/**` (except `docs/reference/`) or `.agents/skills/**` points at a missing file |
@@ -554,10 +679,10 @@ VII. Conventions here cover how those rules are applied:
   `.agents/skills/`.
 - Each `docs/reference/<project>/` keeps the project's `LICENSE` and is
   listed in `docs/reference/README.md`.
-- Branches are named `<type>/<short-kebab-slug>[-<issue>]`, where `<type>`
-  is one of `feat`, `fix`, `docs`, `chore`, `refactor` or `test`, and the
-  issue number is appended when the work comes from an issue (for example
-  `feat/ingenious-exec-stub-42`). Branch from an up-to-date `origin/main`.
+- Branches are named `<type>/<issue-number>`, where `<type>`
+  is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test` or `task`,
+  and `<issue-number>` is the GitHub issue number (for example `feat/42`,
+  `task/335`). Branch from an up-to-date `origin/main`.
   Rename a harness-made branch before its first push (`workspace-setup`);
   CI's `pr-body` check rejects other names.
 - Git worktrees made by hand go in `.worktrees/<slug>/` at the repository
