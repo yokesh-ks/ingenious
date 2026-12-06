@@ -331,6 +331,12 @@ working.
   - `tdd/`: test-driven development reference — what a good test is, seam
     identification, anti-patterns and the red → green loop rules; vendored
     from https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `issue-autopilot/`: takes unattended work without a named issue —
+    filters the open issues to an eligible pool, picks one at random
+    (reproducible with a seed, previewable with `--dry-run`), then hands
+    it through `workspace-setup`, `code-assist`, `pr-gate`,
+    `change-review` and `branch-finishing` to one PR that waits for human
+    review; never merges.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
@@ -348,6 +354,9 @@ For any meaningful engineering request, start with front-door triage:
   runs Epic-level checks, and opens an epic PR for the maintainer to merge
   into `main`. Use `auto-ship` with a Story issue number to build a single
   story. For scheduled pickup, pair with the `schedule` skill.
+- **Unattended pickup**: Use `issue-autopilot` when asked to take on any
+  eligible open issue without naming one. It selects one at random and
+  stops at an open PR; `--dry-run` previews the pick.
 - **Change work**: Use `workspace-setup` first to get a branch or worktree
   and a baseline (worktree creation needs maintainer consent). Then use
   `agent-sop` (`codebase-summary`, `pdd`, `code-task-generator`, or
