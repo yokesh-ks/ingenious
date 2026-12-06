@@ -6,12 +6,13 @@ description: Use when you have pasted external content — a LinkedIn post, arti
 # Signal intake
 
 Classify pasted external content into one of 13 actionable categories,
-append a structured entry to `docs/signal/log.md`, and offer downstream
-actions appropriate to the category.
+append a structured entry to the category's signal file under `docs/signal/`,
+and offer downstream actions appropriate to the category.
 
 Each entry records: date, source URL or description, category, one-paragraph
-summary, and a "what this means for Ingenious" field. The log is a durable,
-searchable record of signals that informed the project.
+summary, and a "what this means for Ingenious" field. The signal files are
+durable, searchable records of signals that informed the project, organised
+by category so each file stays focused.
 
 ## When not to use it
 
@@ -39,10 +40,11 @@ event it describes. Note who published it and when if stated.
 
 Extract every URL from the pasted content. Identify the primary reference —
 the repo, article, release note or announcement the signal is actually about.
-Fetch it and note:
+Follow all redirects (link shorteners such as `lnkd.in` or `bit.ly` must be
+resolved to the final URL before logging — only the final destination URL is
+logged; the shortener is discarded). Fetch the primary reference and note:
 
-- the resolved URL (follow redirects; link shorteners such as `lnkd.in` or
-  `bit.ly` must be resolved before logging);
+- the final resolved URL;
 - any key facts the pasted text omitted: licence, version, benchmark
   methodology, caveats, breaking changes, API surface;
 - whether the primary source contradicts or meaningfully extends the pasted
@@ -139,13 +141,31 @@ Write:
 - **What this means for Ingenious** (1–2 sentences): the concrete next step,
   naming the exact thing to change or watch.
 
-Ensure `docs/signal/log.md` exists (create with the header below if not).
+Determine the target file from the category slug table:
+
+| Category | File |
+|---|---|
+| 1. Product opportunity | `docs/signal/product-opportunity.md` |
+| 2. Build process improvement | `docs/signal/build-process-improvement.md` |
+| 3. Agent skill opportunity | `docs/signal/agent-skill-opportunity.md` |
+| 4. Team / agent process | `docs/signal/team-agent-process.md` |
+| 5. Strategic / roadmap signal | `docs/signal/strategic-roadmap-signal.md` |
+| 6. Tool / platform update | `docs/signal/tool-platform-update.md` |
+| 7. Protocol / standard update | `docs/signal/protocol-standard-update.md` |
+| 8. Market / ecosystem signal | `docs/signal/market-ecosystem-signal.md` |
+| 9. Security / sandbox | `docs/signal/security-sandbox.md` |
+| 10. Platform capability | `docs/signal/platform-capability.md` |
+| 11. UX / interaction pattern | `docs/signal/ux-interaction-pattern.md` |
+| 12. Ecosystem / dependency | `docs/signal/ecosystem-dependency.md` |
+| 13. Regulatory / compliance | `docs/signal/regulatory-compliance.md` |
+
+Ensure the target file exists (create with the header below if not).
 Prepend a new entry:
 
 ```markdown
-## <date> — <category name>
+## <date> — <title or brief description>
 
-**Source:** <resolved URL or description> *(via <original URL> if shortened)*
+**Source:** <resolved final URL or description>
 **Category:** <number>. <category name>
 
 ### Summary
@@ -163,17 +183,20 @@ Prepend a new entry:
 ---
 ```
 
-The file header (created once, never repeated):
+The file header (created once per file, never repeated):
 
 ```markdown
-# Signal log
+# Signal log — <Category Name>
 
-External signals that could inform Ingenious's direction, process or build.
+External signals classified as "<Category Name>" that could inform Ingenious's direction, process or build.
 Entries are added by `/signal-intake`; each is classified, summarised and
 linked to a downstream action where relevant.
 
 ---
 ```
+
+After creating or updating a category file, update `docs/signal/README.md`
+to list it if not already present (see the README format in the Outputs section).
 
 ### 5. Draft action and confirm
 
@@ -203,7 +226,7 @@ offer to add a comment instead of opening a new one.
 ### 6. Report
 
 ```
-Logged: docs/signal/log.md — <date> — <category name>
+Logged: docs/signal/<category-slug>.md — <date> — <brief description>
 Action: <issue #N created | #N commented | skill-creator pre-flight noted | decision-records triggered | log only>
 ```
 
@@ -212,8 +235,9 @@ Action: <issue #N created | #N commented | skill-creator pre-flight noted | deci
 - About to log a signal without reading the pasted content first.
 - About to skip step 1b when a URL is present — the pasted snippet is the
   author's framing, not the source; always fetch the primary reference.
-- About to log a resolved URL that is still a shortener domain (`lnkd.in`,
-  `bit.ly`, `t.co`) — follow redirects until a real URL is reached.
+- About to log a shortener URL (`lnkd.in`, `bit.ly`, `t.co`) in the Source
+  field — follow redirects until the final destination URL is reached; only
+  that URL goes in the entry.
 - About to skip step 3 — a summary without analysis produces vague issues.
 - About to draft an issue body without checking for duplicates first.
 - About to infer "what this means for Ingenious" from the category name alone
@@ -222,11 +246,28 @@ Action: <issue #N created | #N commented | skill-creator pre-flight noted | deci
   failed — mark them as unverified.
 - About to execute any action before the maintainer says yes (Principle IV).
 - About to log a market/ecosystem signal (category 8) anywhere except
-  `docs/signal/log.md` — it must never appear in product docs (Principle VII).
+  `docs/signal/market-ecosystem-signal.md` — it must never appear in product
+  docs (Principle VII).
 - About to create more than one log entry per invocation.
 
 ## Outputs
 
-- `docs/signal/log.md`: one new entry prepended.
+- `docs/signal/<category-slug>.md`: one new entry prepended in the matching
+  category file (created with a header if it does not yet exist).
+- `docs/signal/README.md`: index listing all category files; updated when a
+  new category file is created. Format:
+
+  ```markdown
+  # Signal log index
+
+  Per-category signal files under `docs/signal/`. Entries are added by
+  `/signal-intake`.
+
+  | Category | File |
+  |---|---|
+  | 1. Product opportunity | [product-opportunity.md](product-opportunity.md) |
+  | … | … |
+  ```
+
 - Optionally: a GitHub issue stub, an ADR stub, or a skill pre-flight note —
   only after maintainer approval.
