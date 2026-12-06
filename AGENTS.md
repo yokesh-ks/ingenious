@@ -322,6 +322,12 @@ working.
     auto-fixable issues, and produces a structured `READY` / `BLOCKED` /
     `ESCALATION` report; invoked by `auto-ship` before raising or
     updating PRs; never commits, pushes or creates PRs itself.
+  - `stack-recon/`: produces a structured, evidence-backed breakdown of
+    every technology layer in a codebase or installed application — language,
+    framework, build, testing, CI/CD, infra, observability, data and auth layers,
+    each claim citing a specific file or dependency entry, with inline hedging for
+    inferred or speculative claims; output follows the numbered-section table
+    format in `references/output-format.md`.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with
@@ -400,6 +406,10 @@ For any meaningful engineering request, start with front-door triage:
   the branch, auto-stages tracked files if nothing is staged, and verifies
   the commit. `code-assist` delegates its commit phase here automatically;
   invoke it directly for a standalone commit outside a full build flow.
+- **Tech stack teardown**: Use `stack-recon` when asked to
+  reverse-engineer or document the full technology stack of a codebase or
+  installed application — phrases like "tech stack teardown", "what technologies
+  does this use", "reverse-engineer the stack" or "full stack breakdown".
 - **All other requests**: Use normal conversational or investigative behavior
   without forcing an SOP workflow.
 
