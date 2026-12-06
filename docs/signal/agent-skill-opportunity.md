@@ -214,3 +214,22 @@ Several entries are directly relevant to Ingenious: `taste-skill` (stop generic 
 Priority candidates for `skill-creator` evaluation: `taste-skill`, `impeccable`, `Understand-Anything` (codebase graph — could inform PRD §6.2 workspace panel design), and `headroom` (token compression, related to issue #346). Run `skill-creator` pre-flight on each before adding.
 
 ---
+
+## 2026-12-06 — Charlie Hills: 25 skills that give Claude "a whole office" (4 GitHub repos)
+
+**Source:** https://charliehills.ai/aios
+**Category:** 3. Agent skill opportunity
+
+### Summary
+
+An independent practitioner published a curated guide of 25 Claude skills from four GitHub repos (Anthropic's official skills, Superpowers, Marketing Skills, Remotion), organised by project phase: (1) Design it — Frontend Design; (2) Package it — DOCX, PPTX and PDF; (3) Market it — Copywriting and SEO Audit; (4) Build it — Skill Creator and Git Worktrees; (5) Verify it — Systematic Debugging, Webapp Testing. Install line per skill; each loads when that job comes up. The post positions skill collections as building a "whole office" around Claude, eliminating repeated re-explanation.
+
+### Analysis
+
+This signal validates Ingenious's existing skill portfolio (`.agents/skills/`) and reinforces the "one skill per job" design principle already embedded in `AGENTS.md`. The five-phase organisation (Design → Package → Market → Build → Verify) maps closely to Ingenious's feature-delivery stages (`docs/feature-delivery.md`). The Marketing and Packaging phases (DOCX, PPTX, Copywriting) are outside Ingenious's current PRD scope but indicate demand for broader skill coverage. The guide's install-line pattern (one command per skill) is consistent with Ingenious's `skill-creator` onboarding flow. The MIT-compatible skills from Superpowers and Remotion could be candidates for future vendoring.
+
+### What this means for Ingenious
+
+Log as validation of the "skill-per-job" and phase-based skill organisation approach. Cross-reference with `docs/feature-delivery.md` to confirm skill coverage at each stage. The Superpowers and Remotion skill patterns are worth reviewing for future `skill-creator` additions.
+
+---
