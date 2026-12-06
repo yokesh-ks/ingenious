@@ -16,7 +16,9 @@ own license:
 
 - .agents/skills/skill-creator/ is derived from
   https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent,
-  under the MIT License. See .agents/skills/skill-creator/LICENSE.
+  under the MIT License; and from https://github.com/mattpocock/skills,
+  Copyright (c) 2026 Matt Pocock, under the MIT License. See
+  .agents/skills/skill-creator/LICENSE.
 
 - .agents/skills/workspace-setup/ is derived from
   https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent,
@@ -96,6 +98,45 @@ own license:
 - .agents/skills/tdd/ is derived from
   https://github.com/mattpocock/skills, Copyright (c) 2026 Matt Pocock,
   under the MIT License. See .agents/skills/tdd/LICENSE.
+
+- .agents/skills/systematic-debugging/ is derived from
+  https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent,
+  under the MIT License; and from https://github.com/mattpocock/skills,
+  Copyright (c) 2026 Matt Pocock, under the MIT License. See
+  .agents/skills/systematic-debugging/LICENSE.
+
+- .agents/skills/simplicity-review/ is derived from
+  https://github.com/StarQuant/ponytail-skill, Copyright (c) 2026
+  DietrichGebert, under the MIT License. See
+  .agents/skills/simplicity-review/LICENSE.
+
+- .agents/skills/grilling/ is derived from
+  https://github.com/mattpocock/skills, Copyright (c) 2026 Matt Pocock,
+  under the MIT License. See .agents/skills/grilling/LICENSE.
+
+- .agents/skills/handoff/ is derived from
+  https://github.com/mattpocock/skills, Copyright (c) 2026 Matt Pocock,
+  under the MIT License. See .agents/skills/handoff/LICENSE.
+
+- .agents/skills/humanizer/ is derived from
+  https://github.com/blader/humanizer, Copyright (c) 2025 Siqi Chen,
+  under the MIT License. See .agents/skills/humanizer/LICENSE.
+
+- .agents/skills/diagram-design/ is derived from
+  https://github.com/cathrynlavery/diagram-design, Copyright (c) 2025
+  Cathryn Lavery, under the MIT License. See
+  .agents/skills/diagram-design/LICENSE.
+
+- .agents/skills/webapp-testing/ is derived from
+  https://github.com/anthropics/skills, Copyright (c) Anthropic, under
+  the Apache License, Version 2.0. See
+  .agents/skills/webapp-testing/LICENSE.
+
+- .agents/skills/code-graph/ is derived from
+  https://github.com/Graphify-Labs/graphify, Copyright (c) 2026 Safi
+  Shamsi and the Graphify contributors, under the Apache License, Version
+  2.0. See .agents/skills/code-graph/LICENSE. The upstream NOTICE is kept
+  in .agents/skills/code-graph/NOTICE.
 
 - docs/reference/<project>/ holds reference documentation describing other
   open-source projects, including excerpts of their source. Each project's

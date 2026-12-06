@@ -135,7 +135,11 @@ Create `.agents/skills/<name>/SKILL.md` from
   material into `references/` and reusable scripts into `scripts/`, and
   link each from the body with when to read or run it. Run bundled scripts
   through their interpreter (`bash scripts/x.sh`), never by bare path.
-- **Writing style:**
+- **Writing style:** read
+  [references/writing-for-agents.md](references/writing-for-agents.md)
+  before writing the description or body. It covers context pointers,
+  the information hierarchy, completion criteria, leading words and
+  pruning. In short:
   - Explain *why* a constraint exists rather than issuing a bare command.
     "Never skip the baseline test — an agent that skips it cannot know
     whether the skill actually helps" teaches; "NEVER SKIP" does not.
