@@ -153,6 +153,8 @@ working.
     the Claude Code implementation lives in `.claude/hooks/`.
   - `working-agreements.md`: how parallel agents claim work, avoid
     collisions, hand off and choose models.
+  - `skill-ecosystem.md`: project skills by development area, and the
+    external skill collections evaluated, adopted, deferred or rejected.
 - `.claude/settings.json`: the agent permission policy and pre-execution
   hooks implemented for Claude Code. Hook scripts live in `.claude/hooks/`;
   they reuse `.githooks/lib/checks.sh` and fail open. See
@@ -331,6 +333,48 @@ working.
   - `tdd/`: test-driven development reference — what a good test is, seam
     identification, anti-patterns and the red → green loop rules; vendored
     from https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `systematic-debugging/`: finds a bug's root cause before any fix — a
+    red-capable feedback loop first, then minimise, ranked falsifiable
+    hypotheses, tagged instrumentation, a regression test and a stop after
+    three failed fixes; adapted from https://github.com/obra/superpowers
+    and https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `simplicity-review/`: reviews a diff, PR or the whole repository only
+    for what can be removed — dead code, single-use abstractions,
+    hand-written standard library, and dependencies outside PRD §8 with no
+    recorded reason (Principle VIII); one line per finding, applies
+    nothing; adapted from https://github.com/StarQuant/ponytail-skill
+    (MIT, see its `LICENSE`).
+  - `frontend-design/`: designs and builds `apps/web` screens and
+    components inside the `docs/design/` system — load the system, write a
+    short design plan with every state, check it for default choices,
+    build with tokens and Shadcn, then look at the rendered result before
+    handing off to `web-design-guidelines`.
+  - `grilling/`: interviews the maintainer in rounds of numbered questions
+    with recommended answers until every decision a story, plan or design
+    needs is settled, looking up facts itself; adapted from
+    https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `handoff/`: compacts a paused session into a dated handoff document in
+    `output/scratchpad/` and the working-agreements handoff comment, built
+    from fresh `git` and check output; adapted from
+    https://github.com/mattpocock/skills (MIT, see its `LICENSE`).
+  - `humanizer/`: edits PR bodies, issues and docs to remove AI-writing
+    patterns without losing facts, plus British spelling and Principle VII
+    rules; adapted from https://github.com/blader/humanizer (MIT, see its
+    `LICENSE`).
+  - `diagram-design/`: Mermaid-first diagrams for the PRD, ADRs, designs
+    and PRs, held to a node budget, one focal point and a caption; SVG only
+    as an exception, on `docs/design/` tokens; adapted from
+    https://github.com/cathrynlavery/diagram-design (MIT, see its
+    `LICENSE`).
+  - `webapp-testing/`: drives the running web UI with the Playwright
+    already in `apps/web` — screenshots in light and dark at several
+    widths, console and network errors, scripted flows; adapted from
+    https://github.com/anthropics/skills (Apache-2.0, see its `LICENSE`).
+  - `code-graph/`: builds an offline, code-only Graphify graph of the
+    repository and answers structural questions with `query`, `path` and
+    `explain`; install and `.gitignore` changes need the maintainer;
+    adapted from https://github.com/Graphify-Labs/graphify (Apache-2.0,
+    see its `LICENSE` and `NOTICE`).
   - `issue-autopilot/`: takes unattended work without a named issue —
     filters the open issues to an eligible pool, picks one at random
     (reproducible with a seed, previewable with `--dry-run`), then hands
@@ -369,6 +413,9 @@ For any meaningful engineering request, start with front-door triage:
 - **Product planning**: Use `roadmap-planning` first to break the area into
   epics and stories; then use the `pdd` workflow of `agent-sop` to turn a
   story into a design and implementation plan. Ground it in `docs/PRD.md`.
+- **Sharpen a plan**: Use `grilling` to settle a story's or design's open
+  decisions with the maintainer before `pdd`, `code-task-generator` or
+  `decision-records`.
 - **Ideation**: Use `adhd` for open-ended, high-stakes decisions such as
   architecture, naming, API surface, or fuzzy debugging, or when the user
   asks for `/adhd` or brainstorming. Its pre-flight gate decides whether a
@@ -390,8 +437,22 @@ For any meaningful engineering request, start with front-door triage:
   writing any code, and escalates failures it cannot auto-fix to a pinned
   siding comment so the pipeline never stalls. Use `address-pr-comments`
   instead when CI is already green and only review comments remain.
+- **Debugging**: Use `systematic-debugging` for any bug, test or CI
+  failure whose root cause is not yet known, before changing code.
+- **UI work**: Use `frontend-design` to build or reshape an `apps/web`
+  screen or component; `webapp-testing` shows it rendered;
+  `web-design-guidelines` reviews the result.
+- **Codebase questions**: Use `code-graph` for structural questions
+  (callers, dependency paths, how parts connect) that one search will not
+  answer.
+- **Docs and diagrams**: Use `diagram-design` when a document or PR needs
+  a diagram, and `humanizer` to edit prose for PR bodies, issues and docs
+  before posting.
+- **Pausing work**: Use `handoff` when stopping before a story is done.
 - **Review work**: Use `change-review` for code reviews (request mode
   dispatches an independent reviewer; receive mode responds to feedback).
+  Use `simplicity-review` to check a diff or the repository for
+  over-engineering and Principle VIII.
   Use `plan-analysis` to review a feature's planning documents against
   each other and the principles. Use `address-pr-comments` to work through
   a PR's open review threads on GitHub: fetch, triage, fix (with maintainer
