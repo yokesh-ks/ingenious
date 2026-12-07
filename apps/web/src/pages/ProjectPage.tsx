@@ -81,6 +81,7 @@ function SessionPane({
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
   const lastTurnRef = useRef<TurnRecord | null>(null);
+  const notifiedTurnRef = useRef<number | null>(null);
 
   // Browser notification for turn completion/failure
   useEffect(() => {
@@ -109,6 +110,7 @@ function SessionPane({
           const outcome = lastTurn.status === "completed" ? "completed" : "failed";
           const message = `${project.name}: Turn ${outcome}`;
           new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+          notifiedTurnRef.current = lastTurn.turn;
         } else if (Notification.permission !== "denied" && project?.name) {
           // Request permission for future turns
           Notification.requestPermission().then((permission) => {
@@ -116,6 +118,7 @@ function SessionPane({
               const outcome = lastTurn.status === "completed" ? "completed" : "failed";
               const message = `${project.name}: Turn ${outcome}`;
               new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+              notifiedTurnRef.current = lastTurn.turn;
             }
           });
         }
@@ -124,6 +127,27 @@ function SessionPane({
 
     lastTurnRef.current = lastTurn;
   }, [state.turns, project?.name]);
+
+  // Handle race condition: if project loads after a turn completed,
+  // notify for that turn if it hasn't been notified yet.
+  useEffect(() => {
+    if (!project?.name) return;
+    const lastTurn = state.turns[state.turns.length - 1];
+    if (!lastTurn || lastTurn.status === "running") return;
+    if (notifiedTurnRef.current === lastTurn.turn) return;
+
+    if (
+      (lastTurn.status === "completed" || lastTurn.status === "failed") &&
+      document.visibilityState === "hidden" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      const outcome = lastTurn.status === "completed" ? "completed" : "failed";
+      const message = `${project.name}: Turn ${outcome}`;
+      new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+      notifiedTurnRef.current = lastTurn.turn;
+    }
+  }, [project?.name, state.turns]);
 
   return (
     <OpenFileContext.Provider value={openFile}>
