@@ -14,6 +14,11 @@ own license:
   Copyright (c) 2026 ADHD contributors, under the MIT License. See
   .agents/skills/adhd/LICENSE.
 
+- .agents/skills/skill-distill/ is derived from
+  https://github.com/sybil-solutions/skill-distill, Copyright (c)
+  2026 Sybil Solutions, under the MIT License. See
+  .agents/skills/skill-distill/LICENSE.
+
 - .agents/skills/skill-creator/ is derived from
   https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent,
   under the MIT License; and from https://github.com/mattpocock/skills,
