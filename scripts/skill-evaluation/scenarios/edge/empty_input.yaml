@@ -1,0 +1,117 @@
+# Edge case scenario template
+# Copy this to your skill's evaluations/scenarios/edge/ directory and customize
+
+scenarios:
+  - name: empty_input
+    category: edge
+    description: "Skill handles empty input gracefully"
+    inputs:
+      # --input: ""
+    expected_outputs:
+      # Define expected behavior for empty input
+      # stdout: ""
+      # stderr: ""
+    expected_exit_code: 0  # Or 1 depending on skill design
+    timeout: 30
+    tags: ["edge-case", "empty-input"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: very_long_input
+    category: edge
+    description: "Skill handles very long input without issues"
+    inputs:
+      # --input: "x" * 10000  # Very long string
+    expected_outputs:
+      # Define expected behavior
+    expected_exit_code: 0
+    timeout: 60
+    tags: ["edge-case", "long-input", "performance"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: special_characters
+    category: edge
+    description: "Skill handles special characters in input"
+    inputs:
+      # --input: "special chars: \n\t\"'\\`$&*()"
+    expected_outputs:
+      # Define expected behavior
+    expected_exit_code: 0
+    timeout: 30
+    tags: ["edge-case", "special-chars", "security"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: unicode_input
+    category: edge
+    description: "Skill handles Unicode input correctly"
+    inputs:
+      # --input: "Unicode: 你好 🌍 café naïve résumé"
+    expected_outputs:
+      # Define expected behavior
+    expected_exit_code: 0
+    timeout: 30
+    tags: ["edge-case", "unicode", "i18n"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: concurrent_execution
+    category: edge
+    description: "Skill handles concurrent execution safely"
+    inputs:
+      # Run multiple instances simultaneously
+    expected_outputs:
+      # Define expected behavior (no corruption, proper locking)
+    expected_exit_code: 0
+    timeout: 60
+    tags: ["edge-case", "concurrency", "safety"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: interrupted_execution
+    category: edge
+    description: "Skill handles interruption (SIGINT/SIGTERM) gracefully"
+    inputs:
+      # Send interrupt signal during execution
+    expected_outputs:
+      # Define expected cleanup behavior
+    expected_exit_code: 130  # SIGINT exit code
+    timeout: 30
+    tags: ["edge-case", "interruption", "cleanup"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: missing_dependencies
+    category: edge
+    description: "Skill handles missing external dependencies gracefully"
+    inputs:
+      # Run without required external tools/services
+    expected_outputs:
+      stderr: "not found"  # Or "missing" or "not installed"
+    expected_exit_code: 1
+    timeout: 30
+    tags: ["edge-case", "dependencies", "error-handling"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: permission_denied
+    category: edge
+    description: "Skill handles permission errors gracefully"
+    inputs:
+      # Try to access restricted file/directory
+    expected_outputs:
+      stderr: "permission"  # Expected permission error
+    expected_exit_code: 1
+    timeout: 30
+    tags: ["edge-case", "permissions", "error-handling"]
+    prerequisites: []
+    setup: []
+    teardown: []
