@@ -1,6 +1,8 @@
 ---
 name: pr-gate
 description: Use before creating or updating a Pull Request to validate code changes locally. Dynamically inspects the stack, detects affected packages, runs all applicable checks (build, lint, type-check, format, tests, deps), fixes failures, and reports PR readiness. Triggers include "run pr-gate", "validate before PR", "check before opening a PR", "local CI check", "pre-PR validation". Also invoked as a subroutine by auto-ship before raising or updating PRs.
+license: Apache-2.0
+compatibility: Requires git, Node.js with npm, Rust (cargo) and the GitHub CLI (gh).
 ---
 
 # PR Gate
@@ -110,7 +112,7 @@ applies; skip only when no tooling or config exists for it.
 | Rust tests | `server/` modified | `cd server && cargo test --workspace` |
 | API types drift | `server/src/api-types` modified | `cd server && UPDATE_API_TYPES=1 cargo test -p api-types` |
 | Git hooks | Any commit work | `bash scripts/test-hooks.sh` |
-| Skill compliance | `.agents/skills/` modified | `bash .agents/skills/skill-creator/scripts/check-skill.sh` |
+| Skill compliance | `.agents/skills/` modified | `python3 .agents/skills/skill-creator/scripts/check_skill.py` |
 | SOP compliance | `*.sop.md` modified | SOPs validated per `check-sop.sh` logic |
 | Links | `docs/` or `AGENTS.md` modified | `node scripts/check-links.mjs` |
 

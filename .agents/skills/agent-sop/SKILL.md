@@ -1,6 +1,8 @@
 ---
 name: agent-sop
 description: "Run structured Agent SOP workflows for software projects. Use when the agent needs to: (1) analyze a repository and generate agent-facing documentation such as AGENTS.md, README.md, or architecture notes, (2) turn a rough feature or product idea into a researched design and implementation plan, (3) break a design or feature description into structured code task files, or (4) implement a code task with a guided TDD workflow."
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh), git and Python 3.
 ---
 
 # Agent SOP

@@ -1,6 +1,8 @@
 ---
 name: issue-create
 description: Use when an agent needs to create a GitHub issue (Epic, Story, Bug, or Chore) with correct type, fields, sub-issue link, and project board status. Every skill that currently calls `gh issue create` directly will invoke this skill instead.
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh), git and Python 3.
 ---
 
 # Issue create
@@ -151,7 +153,7 @@ Clean up: `rm -f "$BODY_FILE"`
 ## Automation
 
 Agents that can run shell scripts may invoke
-[scripts/issue-create.sh](scripts/issue-create.sh) directly instead of
+[scripts/issue_create.py](scripts/issue_create.py) directly instead of
 following the manual steps above. It accepts the same inputs as CLI flags
 (`--type`, `--title`, `--body`, `--parent`, `--area`, `--priority`,
 `--effort`, `--milestone`) and handles validation, temp file, project
@@ -159,7 +161,7 @@ field updates and cleanup internally.
 
 ## References
 
-- [scripts/issue-create.sh](scripts/issue-create.sh)
+- [scripts/issue_create.py](scripts/issue_create.py)
 - Issue templates: `.github/ISSUE_TEMPLATE/`
 - Project board fields and ids: `docs/process/project-board.md`
 - Label definitions: `.github/labels.json`

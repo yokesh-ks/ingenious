@@ -2,6 +2,7 @@
 name: simplicity-review
 description: Use when a diff, branch, PR or the whole repository should be checked for over-engineering or for Principle VIII (Simplicity first). Triggers include "is this over-engineered", "what can we delete", "review for bloat", "simplicity check", "Principle VIII check", "do we need this dependency", "find dead code", a new dependency or crate added to package.json or Cargo.toml, and a new abstraction with only one user.
 license: MIT
+compatibility: Requires git and the GitHub CLI (gh).
 ---
 
 # Simplicity review

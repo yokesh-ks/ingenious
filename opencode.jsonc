@@ -45,8 +45,8 @@
     { "action": "shell", "resource": "scripts/check-*", "effect": "allow" },
     { "action": "shell", "resource": "scripts/test-hooks.sh", "effect": "allow" },
     { "action": "shell", "resource": "scripts/setup-dev.sh", "effect": "allow" },
-    { "action": "shell", "resource": ".agents/skills/agent-sop/scripts/validate-sop.sh *", "effect": "allow" },
-    { "action": "shell", "resource": ".agents/skills/skill-intake/scripts/check-skill.sh *", "effect": "allow" },
+    { "action": "shell", "resource": ".agents/skills/agent-sop/scripts/validate_sop.py *", "effect": "allow" },
+    { "action": "shell", "resource": ".agents/skills/skill-creator/scripts/check_skill.py *", "effect": "allow" },
 
     // ask — branch deletion, label sync, workflow toggle
     { "action": "shell", "resource": "git worktree remove *", "effect": "ask" },

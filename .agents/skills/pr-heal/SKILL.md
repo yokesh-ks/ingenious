@@ -1,6 +1,8 @@
 ---
 name: pr-heal
 description: Use when a PR has open CI failures, open review comments, or both and they all need to be fixed and addressed in one pass. Triggers include "fix CI and address PR comments", "heal the PR", "fix all CI failures", "pr-heal", "address all PR feedback and fix CI", "the PR has failing checks and review comments". Also use when a previous pr-heal run was interrupted and needs to resume.
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh), git and Python 3.
 ---
 
 # PR Heal
@@ -39,7 +41,7 @@ Do not proceed if either check fails.
 ### 1. Read the ledger
 
 ```bash
-bash .agents/skills/pr-heal/scripts/read-ledger.sh <pr_number>
+python3 .agents/skills/pr-heal/scripts/read_ledger.py <pr_number>
 ```
 
 The script searches for a `<!-- ig-ci-ledger -->` comment on the PR and
@@ -63,7 +65,7 @@ stale. Write an updated ledger with the new `head_sha` and empty arrays.
 ### 2. Fetch PR state
 
 ```bash
-bash .agents/skills/pr-heal/scripts/fetch-pr-state.sh <pr_number>
+python3 .agents/skills/pr-heal/scripts/fetch_pr_state.py <pr_number>
 ```
 
 Outputs JSON with:
@@ -80,13 +82,13 @@ log to the scratchpad: `output/scratchpad/pr-heal/<pr_number>/<job>.log`.
 For each failing job not already in the ledger as `"status": "fixed"`:
 
 ```bash
-bash .agents/skills/pr-heal/scripts/fingerprint-ci-log.sh \
+python3 .agents/skills/pr-heal/scripts/fingerprint_ci_log.py \
   output/scratchpad/pr-heal/<pr_number>/<job>.log
 ```
 
 The script strips variable lines (timestamps, run IDs, `##[group]` markers,
 blank lines), takes the first 60 surviving error lines, and prints a
-SHA-256. See `scripts/fingerprint-ci-log.sh` for the stripping rules.
+SHA-256. See `scripts/fingerprint_ci_log.py` for the stripping rules.
 
 Compare each fingerprint against `ci_attempts[job].fingerprints` in the
 ledger. A job whose current fingerprint already appears in the ledger is
@@ -176,7 +178,7 @@ For each bucket-(b) thread:
   right!").
 - Post the reply:
   ```bash
-  bash .agents/skills/address-pr-comments/scripts/reply-thread.sh \
+  python3 .agents/skills/address-pr-comments/scripts/reply_thread.py \
     <thread_id> <body>
   ```
   Do **not** pass `--resolve`. The thread stays open for the reviewer to
@@ -189,7 +191,7 @@ Do not resolve any bucket-(c) thread until the linked CI check is
 confirmed green (Track A step 7). Once it is:
 
 ```bash
-bash .agents/skills/address-pr-comments/scripts/reply-thread.sh \
+python3 .agents/skills/address-pr-comments/scripts/reply_thread.py \
   <thread_id> "Fixed in \`<sha>\`." --resolve
 ```
 
@@ -207,7 +209,7 @@ the ledger.
 After execution, if any jobs are stuck:
 
 ```bash
-bash .agents/skills/pr-heal/scripts/upsert-comment.sh \
+python3 .agents/skills/pr-heal/scripts/upsert_comment.py \
   <pr_number> ig-blocked-items <body_file>
 ```
 
@@ -223,14 +225,14 @@ The body is a human-readable table:
 ```
 
 The script searches for the sentinel tag, patches the existing comment if
-found, or creates a new one. See `scripts/upsert-comment.sh`.
+found, or creates a new one. See `scripts/upsert_comment.py`.
 
 ### 8. Update ledger
 
 After step 7, write the final ledger state:
 
 ```bash
-bash .agents/skills/pr-heal/scripts/upsert-comment.sh \
+python3 .agents/skills/pr-heal/scripts/upsert_comment.py \
   <pr_number> ig-ci-ledger <ledger_json_file>
 ```
 

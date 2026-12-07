@@ -2,6 +2,8 @@
 name: plan-analysis
 description: Use when a feature's planning documents (story issue, pdd design and plan, code task files) exist and someone asks whether the plan is ready to build, to check, analyse, review or sanity-check a plan, spec or task list before code-assist, or to look for gaps, contradictions, missing tasks or principle violations across them. Also use after building, when asked what is still missing, whether everything in the plan was built, whether the work has converged, or to record the remaining work as tasks.
 license: MIT
+compatibility: Requires the GitHub CLI (gh).
+
 ---
 
 # Plan analysis

@@ -2,6 +2,8 @@
 name: verify-before-done
 description: Use when about to say work is done, fixed, passing, working, complete or ready; before committing, pushing, opening a PR, closing an issue, or ticking a task or acceptance-criteria box; when writing a PR "Status" section, an issue closing comment or a "no regressions" line; when a subagent or helper reports success; or when someone says "it passed earlier", "skip that check", "it was already failing", "docs don't need checks" or "just say it's verified".
 license: MIT
+compatibility: Requires git, Node.js with npm, Rust (cargo) and Python 3.
+
 ---
 
 # Verify before done
@@ -52,8 +54,8 @@ memory or a guess. Today:
 
 | Change | Proving command |
 | --- | --- |
-| A new or edited SOP (`*.sop.md`) | `bash .agents/skills/agent-sop/scripts/validate-sop.sh <file>`, once per file |
-| A project skill in `.agents/skills/` | `bash .agents/skills/skill-creator/scripts/check-skill.sh <name>` |
+| A new or edited SOP (`*.sop.md`) | `python3 .agents/skills/agent-sop/scripts/validate_sop.py <file>`, once per file |
+| A project skill in `.agents/skills/` | `python3 .agents/skills/skill-creator/scripts/check_skill.py <name>` |
 | GitHub labels (`.github/labels.json`) | `node scripts/sync-labels.mjs` (dry run) shows no differences |
 | Reference docs under `docs/reference/` | `node scripts/generate-docs.mjs`, then `git diff --stat` on the output |
 | Anything else (PRD, README, ADRs, prose) | No automated check exists. Go to step 3's "no check" rule. |
@@ -79,7 +81,7 @@ there was one (`git diff`, `grep`). Never write "verified", "tests pass" or
 ### 4. Read the whole result
 
 Read the exit code, the error and warning counts and every failure line.
-A tool can stop at the first error (`validate-sop.sh` does), so a single
+A tool can stop at the first error (`validate_sop.py` does), so a single
 failure line may hide more; say so.
 
 ### 5. Compare with the baseline
@@ -151,7 +153,7 @@ asked for if the evidence contradicts it; write the true one instead.
 | Tests pass | Test command output after the last edit, 0 failures | An earlier run, "should pass" |
 | Linter clean | Linter output, 0 errors | A partial run, extrapolation |
 | Build succeeds | Build command, exit 0 | Lint passing, logs that look fine |
-| SOP valid | `validate-sop.sh` exit 0 on each changed SOP | A run on some of them |
+| SOP valid | `validate_sop.py` exit 0 on each changed SOP | A run on some of them |
 | Bug fixed | The original symptom reproduced, now gone | Code changed, assumed fixed |
 | Regression test works | Seen failing without the fix, passing with it | Passing once |
 | No regressions | Every changed target run now and compared with the baseline | A baseline line, a skipped target |

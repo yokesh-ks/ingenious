@@ -1,7 +1,9 @@
 ---
 name: dependency-check
-description: Use when you want to detect file-level conflicts between parallel in-progress branches before work starts or before a merge — computes changed-file sets per branch, reports overlapping files and conflicting branch pairs, flags hot files, recommends a landing order, and outputs a machine-readable summary suitable for use inside auto-ship.
+description: Use when you want to detect file-level conflicts between parallel in-progress branches before work starts or before a merge — computes changed-file sets per branch, reports overlapping files and conflicting branch pairs, flags hot files, recommends a landing order, and outputs a machine-readable summary suitable for use inside auto-ship. Also use for the dependency-drift-check scheduled run across all open PRs.
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
+
 ---
 
 # dependency-check

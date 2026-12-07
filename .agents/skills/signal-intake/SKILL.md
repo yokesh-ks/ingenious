@@ -1,6 +1,8 @@
 ---
 name: signal-intake
 description: Use when you have pasted external content — a LinkedIn post, article, announcement, release note, discussion, or any signal that might affect Ingenious's direction, process or build — and want to classify it, record it in the signal log, and optionally trigger a downstream action. Triggers include "process this", "log this signal", "capture this", "intake this article/post/announcement", "what should I do with this?", or any paste of external material with no other instruction.
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh), git, curl and jq.
 ---
 
 # Signal intake

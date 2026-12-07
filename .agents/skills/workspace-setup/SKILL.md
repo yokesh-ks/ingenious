@@ -1,7 +1,8 @@
 ---
 name: workspace-setup
-description: Use when about to start implementation, a bug fix, a refactor or any other change work in this repository, before the first edit. Triggers include "implement issue #N", "work on issue #N", "start on <feature>", "fix <bug>", "get set up to …", "create a branch for …", "make a worktree", or noticing that you are on main, on someone else's branch, or in a checkout with uncommitted changes you did not make.
+description: "Use when about to start implementation, a bug fix, a refactor or any other change work in this repository, before the first edit. Triggers include \"implement issue #N\", \"work on issue #N\", \"start on <feature>\", \"fix <bug>\", \"get set up to …\", \"create a branch for …\", \"make a worktree\", or noticing that you are on main, on someone else's branch, or in a checkout with uncommitted changes you did not make."
 license: MIT
+compatibility: Requires git, the GitHub CLI (gh), Rust (cargo) and Node.js with npm.
 ---
 
 # Workspace setup
@@ -142,7 +143,7 @@ instead of inventing a command.
 Run the validation commands listed in `AGENTS.md` → **Development and
 validation** that apply before any change is made (tests, lint, build).
 Commands that only apply to files you will change, such as
-`validate-sop.sh <file>`, have nothing to check yet: list them as "not
+`validate_sop.py <file>`, have nothing to check yet: list them as "not
 applicable at baseline".
 
 Write `output/scratchpad/<project>/baseline.md` in the workspace, where
