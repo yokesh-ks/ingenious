@@ -1,0 +1,22 @@
+# Basic success scenario template
+# Copy this to your skill's evaluations/scenarios/success/ directory and customize
+
+scenarios:
+  - name: basic_execution
+    category: success
+    description: "Skill executes successfully with valid inputs"
+    inputs:
+      # Add skill-specific arguments here
+      # --arg: "value"
+    expected_outputs:
+      stdout: ""  # Expected stdout content (substring match)
+      # stderr: ""  # Expected stderr content (substring match)
+    expected_exit_code: 0
+    timeout: 30
+    tags: ["basic", "smoke"]
+    # Prerequisites that must be met before running
+    prerequisites: []
+    # Setup commands to run before the scenario
+    setup: []
+    # Teardown commands to run after the scenario
+    teardown: []
