@@ -81,15 +81,18 @@ body:
     id: how-to-verify
     attributes:
       label: How to verify
-      description: Commands to run or a manual check that shows the outcome works.
-      placeholder: "npx ingenious, then …"
+      description: Commands to run or a manual check that shows the outcome works end to end.
+      placeholder: |
+        1. Run `npx ingenious`
+        2. Open the session panel
+        3. Confirm that X appears without errors
     validations:
       required: true
   - type: dropdown
     id: next-step
     attributes:
       label: Next step
-      description: The workflow to run next. pdd when a design choice is still open; code-task-generator then code-assist when the outcome, criteria and areas are clear.
+      description: "pdd: a design or API decision is still open. code-task-generator then code-assist: outcome, criteria and affected areas are all clear."
       options:
         - pdd
         - code-task-generator then code-assist

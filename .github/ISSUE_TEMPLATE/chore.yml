@@ -15,7 +15,8 @@ body:
       label: Done when
       description: Checks a reviewer can run or observe.
       placeholder: |
-        - [ ] <observable check>
+        - [ ] `scripts/check-all.sh` passes
+        - [ ] No new warnings in `cargo clippy`
     validations:
       required: true
   - type: dropdown
