@@ -155,6 +155,12 @@ working.
     collisions, hand off and choose models.
   - `skill-ecosystem.md`: project skills by development area, and the
     external skill collections evaluated, adopted, deferred or rejected.
+- `docs/agent-skills/`: how project skills are built and checked —
+  `standards.md` (the Agent Skills specification,
+  https://agentskills.io/specification, plus Ingenious's licensing, linking
+  and registration rules, each marked error, warning or review),
+  `authoring.md` (writing skills that trigger and help) and
+  `validation.md` (running `check_skill.py`, every message and its fix).
 - `.claude/settings.json`: the agent permission policy and pre-execution
   hooks implemented for Claude Code. Hook scripts live in `.claude/hooks/`;
   they reuse `.githooks/lib/checks.sh` and fail open. See
@@ -195,7 +201,8 @@ working.
   - `adhd/`: parallel divergent ideation, vendored from
     https://github.com/UditAkhourii/adhd (MIT, see its `LICENSE`).
   - `skill-creator/`: the standard way to add, adapt, vendor or check a
-    project skill, adapted from https://github.com/obra/superpowers (MIT,
+    project skill against the Agent Skills specification and
+    `docs/agent-skills/standards.md`, adapted from https://github.com/obra/superpowers (MIT,
     see its `LICENSE`).
   - `find-skills/`: discovers installed project skills and suggests external
     skills that could be adapted; scans `.agents/skills/` frontmatter, searches
@@ -207,7 +214,7 @@ working.
     findings in `file:line` format; adapted from
     https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
   - `skill-reviewer/`: audits an existing skill for readiness, trigger
-    accuracy, workflow completeness and safety boundaries; runs `check-skill.sh`
+    accuracy, workflow completeness and safety boundaries; runs `check_skill.py`
     for structural compliance then applies a semantic rubric in
     `references/review-rubric.md`; assigns `blocked`/`revise`/`ready` and an
     assurance level; adapted from https://github.com/bytedance/deer-flow (MIT,
@@ -249,6 +256,20 @@ working.
     and AI attribution rules, links the issue and project board, and
     cleans up the workspace, adapted from
     https://github.com/obra/superpowers (MIT, see its `LICENSE`).
+  - `branch-cleanup/`: lists remote branches whose PRs merged over 7 days
+    ago (and stale ones to check), posts one proposal comment, and deletes
+    only branches the maintainer names in chat; also prunes local branches
+    whose upstream is gone. Run weekly by the `branch-cleanup` scheduled
+    task, which only proposes.
+  - `epic-health/`: reports on each In Progress epic — stories, matched
+    PRs and CI, the `epic/<N>` branch and quiet stories — in one health
+    comment per epic that it edits in place, and adds `stale` after 14
+    quiet days. Run daily by the `daily-epic-health` scheduled task.
+  - `pr-sweep/`: checks every open PR for CI failing over an hour, review
+    threads waiting over 24 hours, merge conflicts and "ready to merge",
+    in one status comment per PR that it edits in place; reports only
+    (no fixes, merges or auto-merge). Run hourly on weekdays by the
+    `pr-health-check` scheduled task.
   - `retrospective/`: reviews a completed epic against its evidence
     (issues, PRs, review threads, ADRs, commits), produces a sourced
     retrospective document with an acceptance verdict, and proposes
@@ -550,15 +571,19 @@ code. Change checks and patterns there only.
   messages and commits in a throwaway repository.
 - `node scripts/generate-docs.mjs` — regenerate a reference doc set from
   `.docs-input/pages.json`.
-- `.agents/skills/agent-sop/scripts/validate-sop.sh <file.sop.md>` — validate the
+- `python3 .agents/skills/agent-sop/scripts/validate_sop.py <file.sop.md>` — validate the
   structure of a new or edited SOP.
 - `node scripts/sync-labels.mjs` — compare GitHub labels with
   `.github/labels.json` (dry run). Add `--apply` to create and update
   labels, and `--prune` to list labels not in the file; deleting them
   needs `--apply --prune --yes` and the maintainer's approval.
-- `bash .agents/skills/skill-creator/scripts/check-skill.sh [<name>]` —
-  check a project skill's name, frontmatter, symlink, licence, `NOTICE`
-  entry and `AGENTS.md` registration (all skills when no name is given).
+- `python3 .agents/skills/skill-creator/scripts/check_skill.py [<name>]` —
+  check a project skill against the Agent Skills specification (frontmatter
+  fields, name, description and compatibility limits, size) and the
+  Ingenious rules (relative links, symlink, licence, `NOTICE` entry,
+  `AGENTS.md` registration); all skills when no name is given. Rules are in
+  `docs/agent-skills/standards.md`; its tests run with
+  `python3 -m pytest .agents/skills/skill-creator/scripts/tests`.
 
 Agents follow the permission policy in
 [`docs/process/agent-permissions.md`](docs/process/agent-permissions.md):
@@ -584,8 +609,8 @@ status check with a stable name, and each runs one script, so
 | --- | --- | --- |
 | `commits` | `scripts/check-commits.sh [<range>]` | a commit in the PR (or push) has a title that is neither `[#N]: subject` nor a conventional commit, or has AI attribution; names each SHA |
 | `pr-body` | `scripts/check-pr-body.sh <title> <body-file> [<labels> [<head-branch>]]` | the PR title is not `[#N]: subject` or a conventional commit, the body has AI attribution, the body links no issue (`Closes`, `Fixes`, `Resolves` or `Refs #N`; a PR with the `chore` label needs none), a skills PR (title `feat(skills):`, `[#N]:`, or label `area:skills`) has no `Scenarios` heading, or the head branch breaks the branch convention |
-| `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-creator`'s `check-skill.sh`: frontmatter, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
-| `sop` | `scripts/check-sop.sh` | a tracked `*.sop.md` or an `agent-sop/references/*.md` SOP fails `validate-sop.sh` |
+| `skills` | `scripts/check-skills.sh` | a skill in `.agents/skills/` fails `skill-creator`'s `check_skill.py`: spec frontmatter, a broken relative link, `.claude/skills/` symlink, `LICENSE` and `NOTICE` for a `license:` field, or the bullet in this file |
+| `sop` | `scripts/check-sop.sh` | a tracked `*.sop.md`, an `agent-sop/references/*.md` SOP or a change to `agent-sop/scripts/**` fails `validate_sop.py` |
 | `notice` | `scripts/check-notice.sh` | a `docs/reference/<project>/` has no `LICENSE` or is not listed in `docs/reference/README.md` |
 | `links` | `node scripts/check-links.mjs` | a relative link in `AGENTS.md`, `README.md`, `docs/**` (except `docs/reference/`) or `.agents/skills/**` points at a missing file |
 | `prd-names` | `scripts/check-prd-names.sh` | `docs/PRD.md` contains a name from `.github/prd-banned-names.txt` |
@@ -597,7 +622,7 @@ status check with a stable name, and each runs one script, so
 Rust types) and `scripts/check-web.sh` (job `web`: biome, Vitest, type
 check and build) on every pull request and push to `main`.
 
-`validate-sop.sh` rejects any file not named `*.sop.md`, but the agent-sop
+`validate_sop.py` rejects any file not named `*.sop.md`, but the agent-sop
 references follow the same structure, so `check-sop.sh` validates each
 one as a temporary `*.sop.md` copy. The workflow pins third-party actions
 to a full commit SHA and grants only `contents: read` (plus

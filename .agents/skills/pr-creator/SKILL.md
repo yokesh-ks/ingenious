@@ -1,6 +1,8 @@
 ---
 name: pr-creator
-description: Use when a branch needs a GitHub pull request created — no verify or review gates required. Triggers include "create a PR", "open a PR", "make a pull request", "pr-creator", "push and open a PR", "open a pull request for issue #N". Also use as a subroutine from other skills (such as auto-ship or branch-finishing) when the PR-creation step must run standalone.
+description: "Use when a branch needs a GitHub pull request created — no verify or review gates required. Triggers include \"create a PR\", \"open a PR\", \"make a pull request\", \"pr-creator\", \"push and open a PR\", \"open a pull request for issue #N\". Also use as a subroutine from other skills (such as auto-ship or branch-finishing) when the PR-creation step must run standalone."
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh) and git.
 ---
 
 # PR Creator

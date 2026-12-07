@@ -2,6 +2,8 @@
 name: webapp-testing
 description: Use when the running Ingenious web UI must be checked in a real browser, such as looking at a screen after a UI change, screenshotting it in light and dark themes or at narrow widths, reproducing a UI bug, checking console errors, or driving a click-through flow end to end. Triggers include "check it in the browser", "take a screenshot", "does the page load", "test the UI end to end", "look at the rendered result" and "the button does nothing".
 license: Apache-2.0
+compatibility: Requires Node.js with npm (Playwright via npx playwright install) and Rust (cargo).
+
 ---
 
 # Web app testing

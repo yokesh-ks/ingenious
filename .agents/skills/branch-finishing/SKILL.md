@@ -2,6 +2,8 @@
 name: branch-finishing
 description: Use when a story is implemented, verified and reviewed, and the branch is ready to land. Triggers include "finish this branch", "open a PR", "merge this", "push and PR", "I'm done with this branch", "land this change", "ship it", or noticing that verify-before-done and change-review have both passed.
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
+
 ---
 
 # Branch finishing

@@ -1,7 +1,8 @@
 ---
 name: retrospective
-description: Use when an epic or milestone closes and the team wants to learn from it. Gathers evidence of what was delivered, analyses what went well and what didn't, gives an acceptance verdict against the epic's done-when checks, and proposes owned action items — especially improvements to AGENTS.md, principles, skills and agent memory. Proposes changes; the human decides. Triggers include "run a retro", "retrospective on epic #N", "what did we learn from this epic", and "retro the milestone".
+description: "Use when an epic or milestone closes and the team wants to learn from it. Gathers evidence of what was delivered, analyses what went well and what didn't, gives an acceptance verdict against the epic's done-when checks, and proposes owned action items — especially improvements to AGENTS.md, principles, skills and agent memory. Proposes changes; the human decides. Triggers include \"run a retro\", \"retrospective on epic #N\", \"what did we learn from this epic\", and \"retro the milestone\"."
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
 ---
 
 # Retrospective

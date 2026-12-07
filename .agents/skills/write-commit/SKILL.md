@@ -1,6 +1,8 @@
 ---
 name: write-commit
 description: Use when asked to write a commit message, stage changes, or commit. Triggers include "write a commit message", "stage and commit", "commit staged changes", "compose commit". For end-to-end branch landing (verify → review → PR), use `branch-finishing` instead.
+license: Apache-2.0
+compatibility: Requires git and the GitHub CLI (gh).
 ---
 
 # Write Commit

@@ -2,6 +2,7 @@
 name: code-graph
 description: Use when a question about the Ingenious codebase needs its structure rather than one text search, such as "what calls this", "how does a session request flow from the web UI to the agent", "what depends on this crate", "how do these two modules connect", "where would this change ripple", or exploring an unfamiliar area across apps/web and server before planning or refactoring. Also use when a graphify-out/ folder already exists.
 license: Apache-2.0
+compatibility: Requires the graphify Python package, Python 3.11+ and uv (optional).
 ---
 
 # Code graph

@@ -49,6 +49,16 @@ Copy the upstream licence file into `.agents/skills/<name>/LICENSE`
 unchanged. Do not reformat it, update the year or add Ingenious's name. If
 upstream also has a `NOTICE`, copy it to `.agents/skills/<name>/NOTICE`.
 
+### A skill Ingenious wrote (a)
+
+A new skill is Ingenious's own code under Apache 2.0. It may carry a copy of
+the root `LICENSE`, byte for byte, with `license: Apache-2.0` in its
+frontmatter. It gets no `NOTICE` entry and no Provenance section.
+`check_skill.py` treats a skill as Ingenious's own only when all three hold:
+`license: Apache-2.0`, a `LICENSE` identical to the root one, and no
+`## Provenance` section. An adapted or vendored Apache-2.0 skill has a
+Provenance section, so it still needs its `NOTICE` entry.
+
 ## `NOTICE` entry
 
 Add one entry per skill to the root `NOTICE`, in the bulleted list of

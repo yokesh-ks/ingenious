@@ -13,10 +13,10 @@ its default-branch head, not only its README.
 | Area | Project skills | Gap left |
 | --- | --- | --- |
 | Product planning and requirements | `roadmap-planning`, `agent-sop` (`pdd`), `grilling`, `adhd`, `plan-analysis` | — |
-| Issue and project management | `issue-create`, `issue-triage`, `issue-autopilot`, `create-branch`, `roadmap-planning` | — |
+| Issue and project management | `issue-create`, `issue-triage`, `issue-autopilot`, `create-branch`, `roadmap-planning`, `epic-health` | — |
 | Architecture and technical design | `decision-records`, `adhd`, `stack-recon`, `code-graph`, `diagram-design` | — |
 | Development workflow | `workspace-setup`, `agent-sop` (`code-assist`), `tdd`, `systematic-debugging`, `write-commit`, `handoff` | — |
-| Code quality and PR automation | `change-review`, `simplicity-review`, `pr-gate`, `pr-creator`, `pr-heal`, `address-pr-comments`, `branch-finishing`, `dependency-check` | — |
+| Code quality and PR automation | `change-review`, `simplicity-review`, `pr-gate`, `pr-creator`, `pr-heal`, `address-pr-comments`, `branch-finishing`, `branch-cleanup`, `pr-sweep`, `dependency-check` | — |
 | Testing and QA | `tdd`, `verify-before-done`, `pr-gate`, `webapp-testing` | No end-to-end suite in CI (by choice) |
 | UI/UX and design consistency | `frontend-design`, `web-design-guidelines`, `webapp-testing` | — |
 | Research and knowledge | `deep-research`, `signal-intake`, `stack-recon`, `code-graph` | — |

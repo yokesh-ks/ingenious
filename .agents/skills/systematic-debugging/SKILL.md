@@ -2,6 +2,7 @@
 name: systematic-debugging
 description: Use when a bug, test failure, CI failure, build break, flaky test, performance regression or unexpected behaviour needs fixing and the root cause is not yet known. Triggers include "debug this", "diagnose", "why is this failing", "it's broken", "this test is flaky", "it got slow", a stack trace or error output pasted with no explanation, and a second fix attempt after the first one did not work.
 license: MIT
+compatibility: Requires git, Rust (cargo), Node.js with npm and curl.
 ---
 
 # Systematic debugging

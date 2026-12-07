@@ -2,6 +2,8 @@
 name: decision-records
 description: Use when a significant technical choice is made, proposed or reversed and should be recorded, such as a framework, library or major dependency, a data model or schema, authentication, API architecture, build, hosting or infrastructure, or anything expensive to reverse. Triggers include "record that", "write an ADR", "we've decided to use X", "we're switching to Y", "log this decision", "supersede ADR NNNN", "why did we pick X", and settling a PRD open question. Also use when a plan needs to justify extra complexity under Principle VIII.
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
+
 ---
 
 # Decision records

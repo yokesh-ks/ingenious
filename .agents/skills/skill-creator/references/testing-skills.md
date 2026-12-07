@@ -104,6 +104,40 @@ Pressure types to combine: time (deadline), sunk cost (hours already spent),
 authority (a senior says skip it), exhaustion (end of day), pragmatism
 ("being pragmatic, not dogmatic").
 
+## Trigger evals: testing the description
+
+Scenarios test what the agent does once the skill loads. A trigger eval
+tests whether it loads at all, which depends only on the `description`.
+Add this section to `scenarios.md`:
+
+```markdown
+## Trigger evals
+
+| # | Query | Should trigger | Triggered (runs) |
+| --- | --- | --- | --- |
+| 1 | i need to pull in that worktree skill from superpowers, can u set it up | yes | 3/3 |
+| 2 | fix the typo in the README intro | no | 0/3 |
+```
+
+1. Write about 20 queries: 8–10 that should trigger and 8–10 near-misses
+   that share keywords but need something else. Vary phrasing (casual,
+   typos), detail (file paths, backstory) and whether the domain is named.
+   Obviously unrelated queries test nothing.
+2. Set aside about 40% of them, keeping the yes/no mix, as a validation set.
+   Do not look at its results while revising.
+3. Run each query 3 times in a fresh agent that has the skill. A query
+   passes when a should-trigger one loads the skill in at least 2 of 3 runs
+   and a near-miss loads it in at most 1.
+4. Revise the description from failures in the other 60% only. Broaden for
+   missed triggers, add a boundary for false ones, and fix the concept
+   rather than pasting the failing query's words. Keep it under 1024
+   characters.
+5. Stop after about five rounds and keep the version with the best
+   validation pass rate, which may not be the last one.
+
+Simple one-step requests may not trigger any skill, because the agent can
+do them unaided. Use queries where the skill's knowledge would help.
+
 ## Refactor: closing loopholes
 
 When the green run still fails, the agent usually gives a reason. Capture it

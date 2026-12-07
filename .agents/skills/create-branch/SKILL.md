@@ -1,6 +1,9 @@
 ---
 name: create-branch
-description: Use when asked to create, prepare, or switch to a Git branch for a GitHub issue. Triggers include "create a branch for issue #N", "set up a branch for #N", "prepare the branch", "get a branch ready", or when another skill (such as auto-ship or workspace-setup) needs a branch derived from an issue's type and number. Use for any GitHub issue type without hardcoding supported types.
+description: "Use when asked to create, prepare, or switch to a Git branch for a GitHub issue. Triggers include \"create a branch for issue #N\", \"set up a branch for #N\", \"prepare the branch\", \"get a branch ready\", or when another skill (such as auto-ship or workspace-setup) needs a branch derived from an issue's type and number. Use for any GitHub issue type without hardcoding supported types."
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh) and git.
+
 ---
 
 # Create Branch

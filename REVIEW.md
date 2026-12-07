@@ -104,7 +104,7 @@ GitHub issue instead of a PRD section; do not report it under I or II.
 - A vendored skill keeps its upstream `LICENSE` in its own folder and is
   recorded in `NOTICE`.
 - A new or edited SOP passes
-  `.agents/skills/agent-sop/scripts/validate-sop.sh <file.sop.md>`, and the
+  `python3 .agents/skills/agent-sop/scripts/validate_sop.py <file.sop.md>`, and the
   description shows the output.
 
 **`scripts/` and `tools/`**
