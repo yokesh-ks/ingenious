@@ -55,16 +55,22 @@ class TestUpsertComment:
     @patch('upsert_comment.run_cmd')
     def test_find_existing_comment_found(self, mock_run_cmd):
         """Test find_existing_comment when found."""
-        mock_run_cmd.return_value = Mock(stdout='123\n')
-        
+        import json
+        mock_run_cmd.side_effect = [
+            Mock(returncode=0, stdout="owner/repo\n"),  # get_repo_name()
+            Mock(returncode=0, stdout=json.dumps([{"id": "456", "body": "<!-- sentinel --> body"}]) + '\n'),
+        ]
         comment_id = find_existing_comment("123", "sentinel")
-        assert comment_id == "123"
-    
+        assert comment_id == "456"
+
     @patch('upsert_comment.run_cmd')
     def test_find_existing_comment_not_found(self, mock_run_cmd):
         """Test find_existing_comment when not found."""
-        mock_run_cmd.return_value = Mock(stdout='')
-        
+        import json
+        mock_run_cmd.side_effect = [
+            Mock(returncode=0, stdout="owner/repo\n"),
+            Mock(returncode=0, stdout=json.dumps([]) + '\n'),
+        ]
         comment_id = find_existing_comment("123", "sentinel")
         assert comment_id is None
     

@@ -7,7 +7,7 @@ import pytest
 import subprocess
 import tempfile
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch, MagicMock, mock_open
 
 # Add parent directory to path for imports
 import sys
@@ -152,51 +152,44 @@ class TestValidateTemplateBody:
     """Tests for validate_template_body function."""
     
     @patch('issue_create.Path.exists')
-    @patch('builtins.__import__')
-    def test_valid_template(self, mock_import, mock_exists):
+    def test_valid_template(self, mock_exists):
         """Test valid template body."""
         mock_exists.return_value = True
-        
-        # Mock yaml module
-        mock_yaml = Mock()
-        mock_yaml.safe_load.return_value = {
-            "body": [
-                {"type": "input", "attributes": {"label": "Description", "required": True}},
-                {"type": "input", "attributes": {"label": "Steps", "required": False}},
-            ]
-        }
-        
-        def import_side_effect(name, *args, **kwargs):
-            if name == 'yaml':
-                return mock_yaml
-            return __import__(name, *args, **kwargs)
-        
-        mock_import.side_effect = import_side_effect
-        
-        body = "### Description\nTest\n### Steps\n1. Do this"
-        assert validate_template_body("Story", body) is True
-    
+        template_content = (
+            "body:\n"
+            "- type: input\n"
+            "  attributes:\n"
+            "    label: Description\n"
+            "  validations:\n"
+            "    required: true\n"
+            "- type: input\n"
+            "  attributes:\n"
+            "    label: Steps\n"
+            "  validations:\n"
+            "    required: false\n"
+        )
+        m = mock_open(read_data=template_content)
+        m.return_value.readlines.return_value = template_content.splitlines(keepends=True)
+        with patch('builtins.open', m):
+            body = "### Description\nTest\n### Steps\n1. Do this"
+            assert validate_template_body("Story", body) is True
+
     @patch('issue_create.Path.exists')
-    @patch('builtins.__import__')
-    def test_missing_required_section(self, mock_import, mock_exists):
+    def test_missing_required_section(self, mock_exists):
         """Test missing required section."""
         mock_exists.return_value = True
-        
-        mock_yaml = Mock()
-        mock_yaml.safe_load.return_value = {
-            "body": [
-                {"type": "input", "attributes": {"label": "Description", "required": True}},
-            ]
-        }
-        
-        def import_side_effect(name, *args, **kwargs):
-            if name == 'yaml':
-                return mock_yaml
-            return __import__(name, *args, **kwargs)
-        
-        mock_import.side_effect = import_side_effect
-        
-        body = "### Steps\n1. Do this"
+        template_content = (
+            "body:\n"
+            "- type: input\n"
+            "  attributes:\n"
+            "    label: Description\n"
+            "  validations:\n"
+            "    required: true\n"
+        )
+        m = mock_open(read_data=template_content)
+        m.return_value.readlines.return_value = template_content.splitlines(keepends=True)
+        with patch('builtins.open', m):
+            body = "### Steps\n1. Do this"
         assert validate_template_body("Story", body) is False
     
     @patch('issue_create.Path.exists')
