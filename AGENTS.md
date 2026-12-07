@@ -200,6 +200,8 @@ working.
   - `agent-sop/`: structured SOP workflows for change work and planning.
   - `adhd/`: parallel divergent ideation, vendored from
     https://github.com/UditAkhourii/adhd (MIT, see its `LICENSE`).
+  - `skill-distill/`: distils a successful coding-agent session into a skill that lets an open-weight model reproduce the task, vendored from
+    https://github.com/sybil-solutions/skill-distill (MIT, see its `LICENSE`).
   - `skill-creator/`: the standard way to add, adapt, vendor or check a
     project skill against the Agent Skills specification and
     `docs/agent-skills/standards.md`, adapted from https://github.com/obra/superpowers (MIT,
