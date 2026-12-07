@@ -11,6 +11,10 @@ body:
     attributes:
       label: What happened
       description: What you saw, including any error message.
+      placeholder: |
+        I ran `npx ingenious`, clicked X, and saw:
+
+        Error: ...
     validations:
       required: true
   - type: textarea
@@ -18,6 +22,7 @@ body:
     attributes:
       label: What was expected
       description: What should have happened, with the PRD section or doc that says so if you know it.
+      placeholder: "The panel should have opened without an error. See PRD §X."
     validations:
       required: true
   - type: textarea
@@ -58,8 +63,8 @@ body:
     id: logs
     attributes:
       label: Logs or screenshots
-      description: Paste logs as text; drag screenshots in.
-      render: text
+      description: Paste terminal output or logs as text; drag screenshots in.
+      render: shell
   - type: dropdown
     id: severity
     attributes:
@@ -75,6 +80,11 @@ body:
     attributes:
       label: Regression test idea
       description: A test that would fail now and pass once this is fixed.
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Anything else that might help — related issues, workarounds, links.
   - type: dropdown
     id: area
     attributes:
