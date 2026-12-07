@@ -8,7 +8,7 @@ at least `revise`; a structural `fail` sets it to `blocked`.
 
 ## 1. Structural compliance
 
-Run `check-skill.sh`. Each error is a `fail`.
+Run `check_skill.py`. Each error is a `fail`.
 
 Checklist (manual fallback):
 - `name` frontmatter is kebab-case and matches the folder name

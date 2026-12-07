@@ -1,5 +1,5 @@
 #!/bin/sh
-# Validate SOP structure with agent-sop's validate-sop.sh. POSIX sh.
+# Validate SOP structure with agent-sop's validate_sop.py. POSIX sh.
 # CI job: sop.
 #
 # Checks every tracked *.sop.md file and the SOPs bundled in
@@ -10,7 +10,7 @@
 # Usage: scripts/check-sop.sh
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-validator=$root/.agents/skills/agent-sop/scripts/validate-sop.sh
+validator=$root/.agents/skills/agent-sop/scripts/validate_sop.py
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -26,7 +26,7 @@ for f in $files; do
 		cp "$root/$f" "$target"
 		;;
 	esac
-	if bash "$validator" "$target" >"$tmp/out" 2>&1; then
+	if python3 "$validator" "$target" >"$tmp/out" 2>&1; then
 		printf 'ok    %s\n' "$f"
 	else
 		failed=$((failed + 1))

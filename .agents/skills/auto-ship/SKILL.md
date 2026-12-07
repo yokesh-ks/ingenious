@@ -1,6 +1,8 @@
 ---
 name: auto-ship
 description: Use when you want to build a GitHub Epic or Story end-to-end automatically. For an Epic, classifies stories as parallel/sequential/blocked, manages an epic feature branch, runs story sessions in the right order and concurrency, validates each PR, opens an epic PR, and reports a summary. For a Story, claims the issue, builds it using the standard pipeline, opens a PR with auto-merge enabled, and stewards the PR through CI and review until it merges or closes.
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh), git and Python 3.
 ---
 
 # auto-ship
@@ -211,7 +213,7 @@ If called with a bare epic number and no `--base` (legacy single-story
 mode), run the picker script to find the next claimable story:
 
 ```bash
-bash .agents/skills/auto-ship/scripts/pick-issue.sh <epic-issue-number>
+python3 .agents/skills/auto-ship/scripts/pick_issue.py <epic-issue-number>
 ```
 
 The script prints `<number> <title>` for the first unassigned, unblocked

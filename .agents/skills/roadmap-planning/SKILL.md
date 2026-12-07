@@ -1,7 +1,8 @@
 ---
 name: roadmap-planning
-description: Use when deciding what to build first or next from docs/PRD.md, turning the PRD into milestones, epics or stories on the GitHub project board, breaking an epic into stories, updating the roadmap after a PRD change, a new decision record or a retrospective finding, or asking how far along a phase or milestone is. Triggers include "plan what to build first", "set up the roadmap", "break this epic into stories", "refine epic #N", "the PRD changed, update the roadmap", "replan", "what's next", "Phase 0 status" and edits to docs/ROADMAP.md.
+description: "Use when deciding what to build first or next from docs/PRD.md, turning the PRD into milestones, epics or stories on the GitHub project board, breaking an epic into stories, updating the roadmap after a PRD change, a new decision record or a retrospective finding, or asking how far along a phase or milestone is. Triggers include \"plan what to build first\", \"set up the roadmap\", \"break this epic into stories\", \"refine epic #N\", \"the PRD changed, update the roadmap\", \"replan\", \"what's next\", \"Phase 0 status\" and edits to docs/ROADMAP.md."
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
 ---
 
 # Roadmap planning

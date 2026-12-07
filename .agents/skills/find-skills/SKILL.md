@@ -1,7 +1,9 @@
 ---
 name: find-skills
-description: Use when you want to discover what skills are available, find a skill for a specific task, or check whether a skill exists before creating one. Triggers: "how do I do X", "is there a skill for X", "find a skill for X", "what skills exist", "can you do X automatically", "do we have something for X", "I want to automate X", "what can I use for X".
+description: "Use when you want to discover what skills are available, find a skill for a specific task, or check whether a skill exists before creating one. Triggers: how do I do X, is there a skill for X, find a skill for X, what skills exist, can you do X automatically, do we have something for X, I want to automate X, what can I use for X."
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
+
 ---
 
 # Find skills

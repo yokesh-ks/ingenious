@@ -133,7 +133,7 @@ gh run list --branch feat/slug-318
 
 **What it checks:** If `git diff` or `git status` shows tracked file
 changes **and** the session transcript contains no verification command
-(`scripts/check-all.sh`, `verify-before-done`, `validate-sop.sh`,
+(`scripts/check-all.sh`, `verify-before-done`, `validate_sop.py`,
 `test-hooks.sh`, or individual `check-*.sh` scripts):
 
 - **Blocking path** (when `output/scratchpad/` exists): exits 2 with a

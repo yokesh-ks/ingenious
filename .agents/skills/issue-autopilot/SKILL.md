@@ -1,6 +1,8 @@
 ---
 name: issue-autopilot
 description: Use when asked to pick up unattended work without naming an issue — "/issue-autopilot", "pick a random issue and fix it", "grab any open issue and raise a PR", "work on something from the backlog", "autopilot an issue", "what could you take on by yourself?" — or to preview that pick with "--dry-run", or to repeat a pick with "--seed N". Also use for scheduled runs that should take one eligible issue each time.
+license: Apache-2.0
+compatibility: Requires Python 3 and the GitHub CLI (gh).
 ---
 
 # Issue autopilot

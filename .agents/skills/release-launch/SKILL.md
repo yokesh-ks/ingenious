@@ -2,6 +2,7 @@
 name: release-launch
 description: Use before publishing a Ingenious npm release. Runs a readiness check, derives the version from conventional commits, walks through the Ingenious-specific pre-launch checklist (OS binaries, npx smoke test, localhost binding, package contents, licences), stages the rollout through npm dist-tags, tags the release on GitHub, runs a post-launch check and keeps a written rollback plan ready. Every publish, tag or release action needs explicit maintainer approval. Triggers include "release Ingenious", "publish to npm", "launch v<x.y.z>", "cut a release", "ship this version".
 license: MIT
+compatibility: Requires the GitHub CLI (gh), Node.js with npm and git.
 ---
 
 # Release launch

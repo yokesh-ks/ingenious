@@ -2,6 +2,7 @@
 name: tdd
 description: Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
 license: MIT
+compatibility: Requires git, Rust (cargo) and Node.js with npm.
 ---
 
 # Test-Driven Development

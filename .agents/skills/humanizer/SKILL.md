@@ -2,6 +2,7 @@
 name: humanizer
 description: Use when prose for people should be edited or reviewed for AI-writing tells before it is posted or merged, such as a PR body, issue, handoff or review comment, ADR, retrospective, PRD section, README or docs page. Triggers include "make this sound less AI", "tighten this PR description", "clean up this prose", "this reads like a chatbot", and drafts with not-X-but-Y contrasts, one-line closers, forced triads, dashes everywhere, inflated claims or bold labels.
 license: MIT
+compatibility: Requires Node.js with npm.
 ---
 
 # Humanizer

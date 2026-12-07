@@ -1,6 +1,8 @@
 ---
 name: stack-recon
 description: Use when asked to reverse-engineer, analyse or document the full technology stack of a codebase or application — phrases like "tech stack teardown", "what technologies does this use", "reverse-engineer the stack", "identify all layers of the tooling", "full stack breakdown", or "what's this built with?" when the goal is a comprehensive, structured analysis rather than a single tool lookup or migration plan.
+license: Apache-2.0
+compatibility: Requires git, the GitHub CLI (gh), curl and jq.
 ---
 
 # Stack Recon
@@ -51,9 +53,12 @@ When the target is an installed desktop application, detect the OS and search th
 7. Fallback: `find /opt /usr/lib /usr/share ~/.local/share -name "<name>" -maxdepth 3 2>/dev/null`
 
 **Windows** (`$env:OS` → `Windows_NT`)
-1. `C:\Program Files\<Name>esources\`
-2. `C:\Program Files (x86)\<Name>esources\`
-3. `%LOCALAPPDATA%\Programs\<Name>esources\`
+1. `C:\Program Files\<Name>
+esources\`
+2. `C:\Program Files (x86)\<Name>
+esources\`
+3. `%LOCALAPPDATA%\Programs\<Name>
+esources\`
 4. `%APPDATA%\<Name>\`
 5. Fallback: `Get-ChildItem "C:\Program Files", "C:\Program Files (x86)", "$env:LOCALAPPDATA\Programs" -Filter <Name> -Recurse -Depth 2`
 

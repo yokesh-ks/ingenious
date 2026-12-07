@@ -2,6 +2,7 @@
 name: address-pr-comments
 description: Use when review feedback has arrived on the current branch's PR and the comments need to be fetched, triaged, fixed and replied to on GitHub. Triggers include "address PR comments", "handle review feedback", "work through the PR threads", "fix the review comments" and "respond to PR review".
 license: Apache-2.0 AND MIT
+compatibility: Requires the GitHub CLI (gh), git and Python 3.
 ---
 
 # Address PR comments
@@ -45,7 +46,7 @@ If either check fails, do not proceed.
 Run the fetch script from the skill's directory:
 
 ```bash
-bash .agents/skills/address-pr-comments/scripts/fetch-comments.sh
+python3 .agents/skills/address-pr-comments/scripts/fetch_comments.py
 ```
 
 It outputs JSON with `pull_request`, `conversation_comments`, `reviews`
@@ -119,7 +120,7 @@ Push only after the maintainer agrees and all checks pass.
 For each item, reply **in the thread itself** using:
 
 ```bash
-bash .agents/skills/address-pr-comments/scripts/reply-thread.sh <thread_id> <body> [--resolve]
+python3 .agents/skills/address-pr-comments/scripts/reply_thread.py <thread_id> <body> [--resolve]
 ```
 
 Reply content by category:
@@ -137,7 +138,7 @@ Never post performative agreement ("Great catch!", "You're absolutely
 right!", "Excellent suggestion!").
 
 For conversation comments and review bodies (not inline threads), reply
-with `gh pr comment <number> --body <body>` instead of `reply-thread.sh`.
+with `gh pr comment <number> --body <body>` instead of `reply_thread.py`.
 
 ### 9. Report
 
@@ -179,13 +180,13 @@ Adapted from:
 - https://github.com/openai/skills, path
   `skills/.curated/gh-address-comments/`, commit `49f948f`, Apache-2.0
   License, Copyright (c) OpenAI.  Ingenious ported `fetch_comments.py` to bash
-  and `gh api graphql` as `scripts/fetch-comments.sh`; kept the
+  and `gh api graphql` as `scripts/fetch_comments.py`; kept the
   authenticate-first check, the numbered summary with human selection, and
   the pagination of every connection.
 - https://github.com/mnapoli/skill-address-pr-review, commit `db7024d`,
   MIT License, Copyright (c) Matthieu Napoli.  Ingenious kept the GraphQL
   `addPullRequestReviewThreadReply` and `resolveReviewThread` pattern as
-  `scripts/reply-thread.sh`; kept the rule to resolve only fixed threads
+  `scripts/reply_thread.py`; kept the rule to resolve only fixed threads
   and leave pushback threads open.
 
 Ideas studied (no text copied): pgplex/pgschema `review_comments`

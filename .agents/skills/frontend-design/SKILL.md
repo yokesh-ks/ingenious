@@ -1,6 +1,9 @@
 ---
 name: frontend-design
 description: Use when building a new screen, panel, component, dialog, empty state or flow in apps/web, or reshaping how an existing one looks or reads, before or while writing the TSX and Tailwind classes. Triggers include "design this screen", "build the UI for", "make this look right", "lay out the panel", "add an empty state", "redesign the composer", "what should this component look like", and turning a story with a UI acceptance criterion into components.
+license: Apache-2.0
+compatibility: Requires Node.js with npm (including Playwright via npx).
+
 ---
 
 # Frontend design

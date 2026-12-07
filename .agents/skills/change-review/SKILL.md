@@ -2,6 +2,8 @@
 name: change-review
 description: Use when a change is ready for review before merging to main, after completing a story, when stuck or before a risky refactor (request mode); or when review feedback has arrived and must be evaluated and acted on (receive mode). Triggers include "review this change", "get a review", "I got feedback", "respond to review", "push back on a comment", and "handle this review".
 license: MIT
+compatibility: Requires the GitHub CLI (gh) and git.
+
 ---
 
 # Change review

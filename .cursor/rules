@@ -11,8 +11,8 @@
 - cargo add, cargo install
 - curl, wget, all web fetches (unrestricted)
 - node scripts/*, scripts/check-*.sh, scripts/test-hooks.sh
-- .agents/skills/agent-sop/scripts/validate-sop.sh
-- .agents/skills/skill-intake/scripts/check-skill.sh
+- .agents/skills/agent-sop/scripts/validate_sop.py
+- .agents/skills/skill-creator/scripts/check_skill.py
 
 ## Always ask before
 - git worktree remove

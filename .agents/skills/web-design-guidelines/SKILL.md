@@ -1,7 +1,8 @@
 ---
 name: web-design-guidelines
-description: Use when reviewing web UI code for design quality, accessibility, layout correctness, or Ingenious stack conventions. Triggers: "review my UI", "check accessibility", "audit design", "review UX", "check my component", "does this follow our design conventions", "review the web SPA", "check against best practices".
+description: "Use when reviewing web UI code for design quality, accessibility, layout correctness, or Ingenious stack conventions. Triggers: review my UI, check accessibility, audit design, review UX, check my component, does this follow our design conventions, review the web SPA, check against best practices."
 license: MIT
+compatibility: Requires curl and Node.js with npm.
 ---
 
 # Web design guidelines

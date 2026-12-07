@@ -1,6 +1,8 @@
 ---
 name: issue-triage
-description: Use when an issue needs to be classified and routed — applying Issue Type, area labels, Priority and Size project fields, and moving it to Todo when complete, or posting a comment listing what still needs human input. Invoked by the triage-sweep scheduled agent or the maintainer directly.
+description: Use when an issue needs to be classified and routed — applying Issue Type, area labels, Priority and Size project fields, and moving it to Todo when complete, or posting a comment listing what still needs human input. Also use to sweep all untriaged open issues ("triage the backlog", the triage-sweep scheduled run). Invoked by the triage-sweep scheduled agent or the maintainer directly.
+license: Apache-2.0
+compatibility: Requires the GitHub CLI (gh) and Python 3.
 ---
 
 # Issue triage

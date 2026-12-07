@@ -1,7 +1,8 @@
 ---
 name: deep-research
-description: Use when you need to research a topic, technology, tool, AI development, architecture decision, competitor or product opportunity. Triggers: "research X", "investigate X", "what is X", "compare X and Y", "how does X work", "is X production-ready", "what are the alternatives to X", "deep dive into X", "analyse X for Ingenious", "find out about X", "evaluate X". Use for any question where current evidence, source comparison or multi-dimension synthesis matters.
+description: "Use when you need to research a topic, technology, tool, AI development, architecture decision, competitor or product opportunity. Triggers: research X, investigate X, what is X, compare X and Y, how does X work, is X production-ready, what are the alternatives to X, deep dive into X, analyse X for Ingenious, find out about X, evaluate X. Use for any question where current evidence, source comparison or multi-dimension synthesis matters."
 license: MIT
+compatibility: Requires the GitHub CLI (gh).
 ---
 
 # Deep research

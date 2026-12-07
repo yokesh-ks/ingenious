@@ -2,6 +2,7 @@
 name: handoff
 description: Use when work stops before it is done and another agent or a later session must pick it up, such as "hand this off", "write a handoff", "I'm pausing this", "save where we are", "summarise this session for the next agent", a session nearing its context limit, or switching agents mid-story.
 license: MIT
+compatibility: Requires git and the GitHub CLI (gh).
 ---
 
 # Handoff

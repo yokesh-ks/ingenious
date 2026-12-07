@@ -13,7 +13,7 @@ This is about agents building Ingenious. Ingenious's own approval system is PRD
 
 | Tier | Actions |
 |---|---|
-| **Allow** (no prompt) | Read files; `git status`, `diff`, `log`, `show`, `branch`, `fetch`; `git add`, `commit` (hooks still apply); `git switch` and `checkout -b`; `git push` (not forced); `git worktree add` and `list`; all `gh` subcommands (deny rules still block destructive ones); `npm install`, `npm ci`, `npm run`, `npx`; `cargo add`, `cargo install`; `curl`, `wget`; all web fetches (unrestricted); `node scripts/*`, `scripts/check-*.sh`, `scripts/test-hooks.sh`, `validate-sop.sh`, `check-skill.sh`; the project's test, lint and build commands |
+| **Allow** (no prompt) | Read files; `git status`, `diff`, `log`, `show`, `branch`, `fetch`; `git add`, `commit` (hooks still apply); `git switch` and `checkout -b`; `git push` (not forced); `git worktree add` and `list`; all `gh` subcommands (deny rules still block destructive ones); `npm install`, `npm ci`, `npm run`, `npx`; `cargo add`, `cargo install`; `curl`, `wget`; all web fetches (unrestricted); `node scripts/*`, `scripts/check-*.sh`, `scripts/test-hooks.sh`, `validate_sop.py`, `check_skill.py`; the project's test, lint and build commands |
 | **Ask** (confirm each time) | `git worktree remove`; `git branch -d / -D`; `node scripts/sync-labels.mjs --apply`; `gh workflow enable/disable` |
 | **Deny** (never) | See the table below |
 
