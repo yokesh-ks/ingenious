@@ -801,7 +801,8 @@ mod tests {
                 "web_fetch",
                 "bash",
                 "todo_write",
-                "ask_user_question"
+                "ask_user_question",
+                "subagent"
             ]
         );
         assert!(body["tools"][0]["input_schema"].is_object());

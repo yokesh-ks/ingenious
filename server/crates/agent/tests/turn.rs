@@ -600,7 +600,8 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "web_fetch",
             "bash",
             "todo_write",
-            "ask_user_question"
+            "ask_user_question",
+            "subagent"
         ]
     );
 }

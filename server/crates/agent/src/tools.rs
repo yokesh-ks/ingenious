@@ -27,6 +27,8 @@ pub const WEB_FETCH: &str = "web_fetch";
 pub const TODO_WRITE: &str = "todo_write";
 /// Runs in the agent rather than here, since it waits for the user.
 pub const ASK_USER_QUESTION: &str = "ask_user_question";
+/// Runs in the agent rather than here, since it spawns a helper agent.
+pub const SUBAGENT: &str = "subagent";
 
 const MAX_READ_BYTES: usize = 200_000;
 const DEFAULT_READ_LINES: usize = 2_000;
@@ -240,6 +242,19 @@ impl ToolBox {
                         }
                     },
                     "required": ["questions"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SUBAGENT,
+                description: "Hand a focused job to a helper agent that runs in parallel and reports back. The helper has its own context and does not add its steps to the main thread. Use for research, writing tests, or investigating a failure.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "task": { "type": "string", "description": "The focused job for the helper agent. Be specific about what to do and what to return." },
+                        "context_files": { "type": "array", "items": { "type": "string" }, "description": "Optional list of file paths to give the helper as context." }
+                    },
+                    "required": ["task"],
                     "additionalProperties": false
                 }),
             },
@@ -786,6 +801,7 @@ fn normalize(path: &Path) -> PathBuf {
     }
     out
 }
+
 
 /// Readable text from an HTML page: scripts, styles and comments dropped,
 /// block tags turned into line breaks, common entities decoded and blank
