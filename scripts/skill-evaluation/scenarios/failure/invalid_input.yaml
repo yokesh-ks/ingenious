@@ -1,0 +1,46 @@
+# Invalid input failure scenario template
+# Copy this to your skill's evaluations/scenarios/failure/ directory and customize
+
+scenarios:
+  - name: invalid_arguments
+    category: failure
+    description: "Skill handles invalid arguments gracefully"
+    inputs:
+      # Add invalid arguments that should cause failure
+      # --invalid-arg: "value"
+    expected_outputs:
+      stderr: "error"  # Expected error message in stderr (substring match)
+      # stdout: ""  # Expected stdout content
+    expected_exit_code: 1  # Non-zero exit code expected
+    timeout: 30
+    tags: ["validation", "error-handling"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: missing_required_input
+    category: failure
+    description: "Skill fails with clear error when required input is missing"
+    inputs: {}
+    expected_outputs:
+      stderr: "required"  # Expected error about missing required input
+    expected_exit_code: 1
+    timeout: 30
+    tags: ["validation", "required-input"]
+    prerequisites: []
+    setup: []
+    teardown: []
+
+  - name: invalid_file_path
+    category: failure
+    description: "Skill handles non-existent file paths gracefully"
+    inputs:
+      # --file: "/non/existent/path"
+    expected_outputs:
+      stderr: "not found"  # Expected error about missing file
+    expected_exit_code: 1
+    timeout: 30
+    tags: ["validation", "file-handling"]
+    prerequisites: []
+    setup: []
+    teardown: []
