@@ -3,6 +3,7 @@
 Unit tests for read_ledger.py
 """
 
+import json
 import pytest
 import tempfile
 from pathlib import Path
@@ -50,7 +51,7 @@ class TestReadLedger:
         # First call: gh repo view; second call: gh api comments
         mock_run_cmd.side_effect = [
             Mock(returncode=0, stdout="owner/repo\n"),
-            Mock(returncode=0, stdout=f'[{{"id": 1, "body": {repr(sentinel_body)}}}]\n'),
+            Mock(returncode=0, stdout=json.dumps([{"id": 1, "body": sentinel_body}]) + '\n'),
         ]
         monkeypatch.setattr(sys, 'argv', ['read_ledger.py', '42'])
         main()
