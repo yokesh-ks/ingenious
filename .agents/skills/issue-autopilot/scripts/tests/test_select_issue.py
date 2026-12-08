@@ -7,7 +7,7 @@ import pytest
 import sys
 import json
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -17,11 +17,13 @@ from select_issue import current_repo, order_key, main
 
 class TestCurrentRepo:
     """Tests for current_repo function."""
-    
+
     @patch('select_issue.run')
     def test_current_repo(self, mock_run):
-        """Test getting current repo."""
-        mock_run.return_value = '{"owner": {"login": "testowner"}, "name": "testrepo"}'
+        """Test getting current repo via REST."""
+        mock_result = Mock()
+        mock_result.stdout = '{"owner": {"login": "testowner"}, "name": "testrepo"}'
+        mock_run.return_value = mock_result
         owner, name = current_repo()
         assert owner == "testowner"
         assert name == "testrepo"
@@ -29,156 +31,145 @@ class TestCurrentRepo:
 
 class TestOrderKey:
     """Tests for order_key function."""
-    
+
     def test_order_key_deterministic(self):
         """Test order_key is deterministic for same seed."""
-        key1 = order_key(42, 1)
-        key2 = order_key(42, 1)
-        assert key1 == key2
-    
+        assert order_key(42, 1) == order_key(42, 1)
+
     def test_order_key_different_seeds(self):
         """Test order_key differs for different seeds."""
-        key1 = order_key(42, 1)
-        key2 = order_key(43, 1)
-        assert key1 != key2
-    
+        assert order_key(42, 1) != order_key(43, 1)
+
     def test_order_key_different_numbers(self):
         """Test order_key differs for different issue numbers."""
-        key1 = order_key(42, 1)
-        key2 = order_key(42, 2)
-        assert key1 != key2
+        assert order_key(42, 1) != order_key(42, 2)
 
 
-def make_issue(number, title, labels=None, body="", issue_type="Story", assignees=None, milestone=None, open_prs=None, project_items=None):
-    """Helper to create issue dict with all required fields."""
+def make_issue(number, title, labels=None, body="", assignees=None, milestone=None, open_prs=None):
+    """Helper to create a normalised issue dict as returned by fetch_issues_rest."""
     return {
         "number": number,
         "title": title,
         "url": f"https://github.com/test/test/issues/{number}",
-        "labels": {"nodes": [{"name": l} for l in (labels or [])]},
         "body": body,
-        "issueType": {"name": issue_type} if issue_type else None,
+        "createdAt": "2026-01-01T00:00:00Z",
+        "issueType": None,
+        "labels": {"nodes": [{"name": l} for l in (labels or [])]},
         "assignees": {"nodes": [{"login": a} for a in (assignees or [])]},
         "milestone": {"title": milestone} if milestone else None,
-        "closedByPullRequestsReferences": {"nodes": [{"number": n, "state": "OPEN"} for n in (open_prs or [])]},
-        "projectItems": {"nodes": [{"fieldValueByName": {"name": s}} for s in (project_items or [])]},
+        "closedByPullRequestsReferences": {
+            "nodes": [{"number": n, "state": "OPEN"} for n in (open_prs or [])]
+        },
     }
 
 
 class TestMain:
     """Tests for main function."""
-    
-    @patch('select_issue.current_repo')
-    @patch('select_issue.fetch_issues')
-    def test_main_basic(self, mock_fetch, mock_repo, monkeypatch, capsys):
-        """Test main with basic options."""
-        mock_repo.return_value = ("owner", "repo")
-        mock_fetch.return_value = [
-            make_issue(1, "Story 1", labels=["story"], body="refs #123")
-        ]
-        
-        monkeypatch.setattr(sys, 'argv', ['select_issue.py', '--seed', '42'])
-        
-        main()
-        
+
+    def _run_main(self, issues, argv, monkeypatch, capsys, pr_refs=None):
+        """Run main with mocked fetch functions."""
+        monkeypatch.setattr(sys, 'argv', argv)
+        with patch('select_issue.current_repo', return_value=("owner", "repo")), \
+             patch('select_issue.fetch_issues_rest', return_value=issues), \
+             patch('select_issue.fetch_pr_issue_refs', return_value=pr_refs or {}), \
+             patch('select_issue.fetch_status_graphql', return_value=None):
+            main()
         captured = capsys.readouterr()
-        data = json.loads(captured.out)
+        return json.loads(captured.out)
+
+    def test_main_basic(self, monkeypatch, capsys):
+        """Test main with basic options."""
+        issues = [make_issue(1, "Story 1", labels=["story"])]
+        data = self._run_main(issues, ['select_issue.py', '--seed', '42'], monkeypatch, capsys)
         assert data['seed'] == 42
         assert data['pool_size'] == 1
         assert data['order'][0]['number'] == 1
-    
-    @patch('select_issue.current_repo')
-    @patch('select_issue.fetch_issues')
-    def test_main_with_label_filter(self, mock_fetch, mock_repo, monkeypatch, capsys):
+
+    def test_main_with_label_filter(self, monkeypatch, capsys):
         """Test main with label filter."""
-        mock_repo.return_value = ("owner", "repo")
-        mock_fetch.return_value = [
-            make_issue(1, "Story 1", labels=["story", "area:web-ui"], body="refs #123"),
-            make_issue(2, "Bug 1", labels=["bug"], body="refs #123", issue_type="Bug"),
+        issues = [
+            make_issue(1, "Story 1", labels=["story", "area:web-ui"]),
+            make_issue(2, "Bug 1", labels=["bug"]),
         ]
-        
-        monkeypatch.setattr(sys, 'argv', ['select_issue.py', '--seed', '42', '--label', 'area:web-ui'])
-        
-        main()
-        
-        captured = capsys.readouterr()
-        data = json.loads(captured.out)
+        data = self._run_main(
+            issues,
+            ['select_issue.py', '--seed', '42', '--label', 'area:web-ui'],
+            monkeypatch, capsys,
+        )
         assert data['pool_size'] == 1
         assert data['order'][0]['number'] == 1
-    
-    @patch('select_issue.current_repo')
-    @patch('select_issue.fetch_issues')
-    def test_main_exclude_label(self, mock_fetch, mock_repo, monkeypatch, capsys):
-        """Test main with exclude label."""
-        mock_repo.return_value = ("owner", "repo")
-        mock_fetch.return_value = [
-            make_issue(1, "Story 1", labels=["story"], body="refs #123"),
-            make_issue(2, "Story 2", labels=["story", "blocked"], body="refs #123"),
+
+    def test_main_exclude_label(self, monkeypatch, capsys):
+        """Test that issues with an excluded label are dropped."""
+        issues = [
+            make_issue(1, "Story 1", labels=["story"]),
+            make_issue(2, "Story 2", labels=["story", "blocked"]),
         ]
-        
-        monkeypatch.setattr(sys, 'argv', ['select_issue.py', '--seed', '42'])
-        
-        main()
-        
-        captured = capsys.readouterr()
-        data = json.loads(captured.out)
+        data = self._run_main(issues, ['select_issue.py', '--seed', '42'], monkeypatch, capsys)
         assert data['pool_size'] == 1
         assert data['order'][0]['number'] == 1
-    
-    @patch('select_issue.current_repo')
-    @patch('select_issue.fetch_issues')
-    def test_main_exclude_number(self, mock_fetch, mock_repo, monkeypatch, capsys):
-        """Test main with exclude number."""
-        mock_repo.return_value = ("owner", "repo")
-        mock_fetch.return_value = [
-            make_issue(1, "Story 1", labels=["story"], body="refs #123"),
-            make_issue(2, "Story 2", labels=["story"], body="refs #123"),
+
+    def test_main_exclude_number(self, monkeypatch, capsys):
+        """Test --exclude drops the given issue number."""
+        issues = [
+            make_issue(1, "Story 1", labels=["story"]),
+            make_issue(2, "Story 2", labels=["story"]),
         ]
-        
-        monkeypatch.setattr(sys, 'argv', ['select_issue.py', '--seed', '42', '--exclude', '1'])
-        
-        main()
-        
-        captured = capsys.readouterr()
-        data = json.loads(captured.out)
+        data = self._run_main(
+            issues,
+            ['select_issue.py', '--seed', '42', '--exclude', '1'],
+            monkeypatch, capsys,
+        )
         assert data['pool_size'] == 1
         assert data['order'][0]['number'] == 2
-    
-    @patch('select_issue.current_repo')
-    @patch('select_issue.fetch_issues')
-    def test_main_include_assigned(self, mock_fetch, mock_repo, monkeypatch, capsys):
-        """Test main with include-assigned flag."""
-        mock_repo.return_value = ("owner", "repo")
-        mock_fetch.return_value = [
-            make_issue(1, "Story 1", labels=["story"], body="refs #123", assignees=["user"]),
-        ]
-        
-        monkeypatch.setattr(sys, 'argv', ['select_issue.py', '--seed', '42', '--include-assigned'])
-        
-        main()
-        
-        captured = capsys.readouterr()
-        data = json.loads(captured.out)
+
+    def test_main_include_assigned(self, monkeypatch, capsys):
+        """Test --include-assigned keeps assigned issues."""
+        issues = [make_issue(1, "Story 1", labels=["story"], assignees=["user"])]
+        data = self._run_main(
+            issues,
+            ['select_issue.py', '--seed', '42', '--include-assigned'],
+            monkeypatch, capsys,
+        )
         assert data['pool_size'] == 1
         assert data['order'][0]['number'] == 1
-    
-    @patch('select_issue.current_repo')
-    @patch('select_issue.fetch_issues')
-    def test_main_include_epics(self, mock_fetch, mock_repo, monkeypatch, capsys):
-        """Test main with include-epics flag."""
-        mock_repo.return_value = ("owner", "repo")
-        mock_fetch.return_value = [
-            make_issue(1, "Epic 1", labels=["epic"], body="refs #123", issue_type="Epic"),
-        ]
-        
-        monkeypatch.setattr(sys, 'argv', ['select_issue.py', '--seed', '42', '--include-epics'])
-        
-        main()
-        
-        captured = capsys.readouterr()
-        data = json.loads(captured.out)
+
+    def test_main_include_epics(self, monkeypatch, capsys):
+        """Test --include-epics keeps issues with the epic label."""
+        issues = [make_issue(1, "Epic 1", labels=["epic"])]
+        data = self._run_main(
+            issues,
+            ['select_issue.py', '--seed', '42', '--include-epics'],
+            monkeypatch, capsys,
+        )
         assert data['pool_size'] == 1
         assert data['order'][0]['number'] == 1
+
+    def test_main_open_pr_excludes(self, monkeypatch, capsys):
+        """Test that an issue with an open linked PR is excluded."""
+        issues = [make_issue(1, "Story 1", labels=["story"])]
+        data = self._run_main(
+            issues,
+            ['select_issue.py', '--seed', '42'],
+            monkeypatch, capsys,
+            pr_refs={1: [99]},
+        )
+        assert data['pool_size'] == 0
+        assert data['excluded'][0]['number'] == 1
+        assert "open linked PR" in data['excluded'][0]['reason']
+
+    def test_main_status_warning_when_graphql_unavailable(self, monkeypatch, capsys):
+        """Test that --status emits a warning when GraphQL is unavailable."""
+        issues = [make_issue(1, "Story 1", labels=["story"])]
+        data = self._run_main(
+            issues,
+            ['select_issue.py', '--seed', '42', '--status', 'Todo'],
+            monkeypatch, capsys,
+        )
+        assert "warnings" in data
+        assert any("GraphQL is unavailable" in w for w in data["warnings"])
+        # Issue should still be in the pool (status filter skipped)
+        assert data['pool_size'] == 1
 
 
 if __name__ == "__main__":
