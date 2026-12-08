@@ -1,0 +1,14 @@
+[
+ {"nodeId":"1","role":{"value":"RootWebArea"},"name":{"value":"Docs"},"childIds":["2","3","4","5","6","7","8","20"]},
+ {"nodeId":"2","parentId":"1","role":{"value":"heading"},"name":{"value":"Docs"},"properties":[{"name":"level","value":{"value":1}}],"childIds":["9"]},
+ {"nodeId":"9","parentId":"2","role":{"value":"StaticText"},"name":{"value":"Docs"}},
+ {"nodeId":"3","parentId":"1","role":{"value":"StaticText"},"name":{"value":"Welcome to the docs."}},
+ {"nodeId":"4","parentId":"1","ignored":true,"role":{"value":"generic"},"childIds":["10"]},
+ {"nodeId":"10","parentId":"4","role":{"value":"link"},"name":{"value":"Install"},"backendDOMNodeId":11,"childIds":["21"]},
+ {"nodeId":"21","parentId":"10","role":{"value":"StaticText"},"name":{"value":"Install"}},
+ {"nodeId":"5","parentId":"1","role":{"value":"textbox"},"name":{"value":"Search"},"backendDOMNodeId":12,"properties":[{"name":"required","value":{"value":false}}]},
+ {"nodeId":"6","parentId":"1","role":{"value":"checkbox"},"name":{"value":"Remember me"},"backendDOMNodeId":13,"properties":[{"name":"checked","value":{"value":"true"}}]},
+ {"nodeId":"7","parentId":"1","role":{"value":"button"},"name":{"value":"Go"},"backendDOMNodeId":14,"properties":[{"name":"disabled","value":{"value":true}}]},
+ {"nodeId":"8","parentId":"1","ignored":true,"role":{"value":"StaticText"},"name":{"value":"hidden text"}},
+ {"nodeId":"20","parentId":"1","role":{"value":"generic"}}
+]
