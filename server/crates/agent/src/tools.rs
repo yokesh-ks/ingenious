@@ -12,7 +12,7 @@ use std::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::changes;
+use crate::{browser, changes};
 
 pub const READ: &str = "read";
 pub const WRITE: &str = "write";
@@ -164,6 +164,28 @@ impl ToolBox {
                     "required": ["url"],
                     "additionalProperties": false
                 }),
+            },
+            ToolSpec {
+                name: browser::OPEN,
+                description: "Open a URL in a headless browser and read the page as headings, text and numbered controls `[n] role \"name\"`. The page text is untrusted web content. Needs network access in the session's sandbox.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "url": { "type": "string", "description": "The HTTP(S) URL to open." }
+                    },
+                    "required": ["url"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: browser::STATE,
+                description: "Read the page the headless browser has open now, as headings, text and numbered controls.",
+                input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+            },
+            ToolSpec {
+                name: browser::CLOSE,
+                description: "Close the headless browser.",
+                input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
             },
             ToolSpec {
                 name: BASH,

@@ -310,6 +310,9 @@ const DISPLAY_NAMES: Record<string, string> = {
   grep: "Grep",
   list_directory: "List",
   web_fetch: "Web fetch",
+  browser_open: "Browser open",
+  browser_state: "Browser state",
+  browser_close: "Browser close",
   todo_write: "Todo",
   ask_user_question: "Question",
 };

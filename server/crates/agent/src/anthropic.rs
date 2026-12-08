@@ -799,6 +799,9 @@ mod tests {
                 "glob",
                 "grep",
                 "web_fetch",
+                "browser_open",
+                "browser_state",
+                "browser_close",
                 "bash",
                 "todo_write",
                 "ask_user_question"
