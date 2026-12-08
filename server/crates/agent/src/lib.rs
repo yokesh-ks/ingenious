@@ -1622,6 +1622,8 @@ impl Agent {
                         browsers.insert(session_id.to_string(), started);
                     }
                     Err(err) => {
+                        // Do not leave a profile folder behind after a failed start.
+                        let _ = std::fs::remove_dir_all(profile.parent().unwrap_or(&profile));
                         let meta = (err == browser::detect::NOT_FOUND)
                             .then(|| serde_json::json!({ "browserMissing": true }));
                         return tools::ToolOutcome {
