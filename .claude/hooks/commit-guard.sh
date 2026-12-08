@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# PreToolUse hook: block git commit / gh pr create / gh pr edit whose
-# message or body contains AI attribution.  Reuses .githooks/lib/checks.sh.
+# PreToolUse hook: block git commit / gh PR / issue comment writes whose
+# message or body contains AI attribution. Reuses .githooks/lib/checks.sh.
 # Fails open (exit 0, no decision) when it cannot parse the command.
 
 set -uo pipefail
@@ -25,7 +25,7 @@ COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/nul
 # git commit without -m and editor-based commits have no inline message;
 # .githooks/commit-msg enforces attribution at commit time regardless.
 case "$COMMAND" in
-  git\ commit*\ -m* | gh\ pr\ create* | gh\ pr\ edit*) ;;
+  git\ commit*\ -m* | gh\ pr\ create* | gh\ pr\ edit* | gh\ pr\ comment* | gh\ issue\ comment* | gh\ api*\ comment*) ;;
   *) exit 0 ;;
 esac
 
