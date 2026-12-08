@@ -13,6 +13,7 @@ import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
 import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
+import { useProject } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
 import { useSession } from "@/features/session/hooks/use-session";
 import type { TurnRecord } from "@/features/session/session-reducer";
@@ -75,9 +76,78 @@ function SessionPane({
     answerApproval,
     answerQuestion,
   } = useSession(sessionId);
+  const { project } = useProject(projectId);
   const panel = useRef<WorkspacePanelControl>(null);
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
+  const lastTurnRef = useRef<TurnRecord | null>(null);
+  const notifiedTurnRef = useRef<number | null>(null);
+
+  // Browser notification for turn completion/failure
+  useEffect(() => {
+    const lastTurn = state.turns[state.turns.length - 1];
+    const prevTurn = lastTurnRef.current;
+
+    if (!lastTurn || lastTurn.status === "running") {
+      lastTurnRef.current = lastTurn;
+      return;
+    }
+
+    // Only notify on status change to completed or failed
+    if (
+      prevTurn &&
+      prevTurn.turn === lastTurn.turn &&
+      prevTurn.status !== "running" &&
+      prevTurn.status === lastTurn.status
+    ) {
+      return;
+    }
+
+    if (lastTurn.status === "completed" || lastTurn.status === "failed") {
+      // Check if tab is in background
+      if (document.visibilityState === "hidden" && "Notification" in window) {
+        if (Notification.permission === "granted" && project?.name) {
+          const outcome = lastTurn.status === "completed" ? "completed" : "failed";
+          const message = `${project.name}: Turn ${outcome}`;
+          new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+          notifiedTurnRef.current = lastTurn.turn;
+        } else if (Notification.permission !== "denied" && project?.name) {
+          // Request permission for future turns
+          Notification.requestPermission().then((permission) => {
+            if (permission === "granted") {
+              const outcome = lastTurn.status === "completed" ? "completed" : "failed";
+              const message = `${project.name}: Turn ${outcome}`;
+              new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+              notifiedTurnRef.current = lastTurn.turn;
+            }
+          });
+        }
+      }
+    }
+
+    lastTurnRef.current = lastTurn;
+  }, [state.turns, project?.name]);
+
+  // Handle race condition: if project loads after a turn completed,
+  // notify for that turn if it hasn't been notified yet.
+  useEffect(() => {
+    if (!project?.name) return;
+    const lastTurn = state.turns[state.turns.length - 1];
+    if (!lastTurn || lastTurn.status === "running") return;
+    if (notifiedTurnRef.current === lastTurn.turn) return;
+
+    if (
+      (lastTurn.status === "completed" || lastTurn.status === "failed") &&
+      document.visibilityState === "hidden" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      const outcome = lastTurn.status === "completed" ? "completed" : "failed";
+      const message = `${project.name}: Turn ${outcome}`;
+      new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+      notifiedTurnRef.current = lastTurn.turn;
+    }
+  }, [project?.name, state.turns]);
 
   return (
     <OpenFileContext.Provider value={openFile}>
