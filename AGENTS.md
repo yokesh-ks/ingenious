@@ -77,7 +77,8 @@ agents work on this repository. It is not an Ingenious product feature (see VII)
 - Commits, PRs, issues, docs and code MUST NOT carry AI attribution: no
   `Co-Authored-By` trailers for an AI, no "Generated with" lines, no
   "Assisted by the code-assist SOP" footer, and no AI listed as author or
-  owner. This holds even where an SOP or tool suggests otherwise.
+  owner. Status comments and issue/PR comments must follow the same rule.
+  This holds even where an SOP or tool suggests otherwise.
 
 *Reason:* the product is presented on its own terms, and the maintainer is
 the author of record.
