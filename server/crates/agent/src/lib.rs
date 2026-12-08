@@ -248,7 +248,7 @@ impl Agent {
         true
     }
 
-    fn policy(&self, session_id: &str) -> Option<sandbox::Policy> {
+    pub fn policy(&self, session_id: &str) -> Option<sandbox::Policy> {
         let sessions = self.sessions.lock().unwrap();
         let session = sessions.get(session_id).filter(|s| s.tools.is_some())?;
         Some(session.policy.clone().unwrap_or_else(|| {
