@@ -311,6 +311,7 @@ describe("execution cell parts", () => {
     );
     expect(toolHint("glob", { pattern: "**/*.md", include: "docs" })).toBe("**/*.md (docs)");
     expect(toolHint("web_fetch", { url: "https://example.com/a" })).toBe("example.com/a");
+    expect(toolHint("browser_open", { url: "https://example.com/a" })).toBe("example.com/a");
     expect(toolHint("todo_write", {})).toBeNull();
   });
 

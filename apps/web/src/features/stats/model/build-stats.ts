@@ -116,6 +116,7 @@ export function toolHint(name: string, args: JsonValue): string | null {
     }
     case "bash":
       return clip((pick("description") ?? pick("command") ?? "").split("\n")[0], 30);
+    case "browser_open":
     case "web_fetch": {
       const url = pick("url");
       return url === null ? null : clip(url.replace(/^https?:\/\//, ""), 34);
