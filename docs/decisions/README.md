@@ -24,3 +24,4 @@ new ADR that supersedes the old one. See
 | [0014](0014-search-files-with-ignore-globset-and-regex.md) | Search files with ignore, globset and regex; strip HTML in-house | Proposed | 2026-11-07 |
 | [0015](0015-preview-documents-with-pdfjs-fortunesheet-and-a-libreoffice-kit.md) | Preview documents with PDF.js, FortuneSheet and a LibreOffice kit | Accepted | 2026-11-08 |
 | [0016](0016-rename-the-product-to-ingenious.md) | Rename the product to Ingenious | Proposed | 2026-12-02 |
+| [0017](0017-drive-the-browser-over-cdp-with-tokio-tungstenite.md) | Drive the browser over the DevTools Protocol with tokio-tungstenite | Proposed | 2026-12-08 |
