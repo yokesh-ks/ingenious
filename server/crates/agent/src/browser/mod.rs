@@ -35,6 +35,7 @@ impl Browser {
         let (child, port) = launch::start(&exe, profile).await?;
         let list: Vec<Value> = reqwest::Client::builder()
             .no_proxy()
+            .timeout(Duration::from_secs(10))
             .build()
             .map_err(|e| e.to_string())?
             .get(format!("http://127.0.0.1:{port}/json/list"))
