@@ -8,6 +8,7 @@ import ApprovalModePicker from "@/features/sandbox/components/ApprovalModePicker
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
 import SandboxBadge from "@/features/sandbox/components/SandboxBadge";
+import SandboxSettings from "@/features/sandbox/components/SandboxSettings";
 import { useModelCatalog } from "@/features/sandbox/hooks/use-model-catalog";
 import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
@@ -83,7 +84,12 @@ function SessionPane({
     <OpenFileContext.Provider value={openFile}>
       <div className="flex min-h-0 flex-1 gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <SandboxBadge sandbox={sandbox} />
+          <div className="flex items-center justify-between">
+            <SandboxBadge sandbox={sandbox} />
+            {sandbox && (
+              <SandboxSettings sandbox={sandbox} sessionId={sessionId} onChange={() => {}} />
+            )}
+          </div>
           {view === "chat" && (
             <SessionWorkspace
               state={state}
