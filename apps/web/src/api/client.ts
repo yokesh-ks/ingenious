@@ -26,6 +26,7 @@ import type {
   PushResult,
   RenameProjectRequest,
   SandboxInfo,
+  SandboxPolicyRequest,
   Session,
   SessionDefaults,
   SessionEnvelope,
@@ -212,6 +213,12 @@ export const api = {
       `/api/sessions/${encodeURIComponent(sessionId)}/approval-mode`,
       { mode } satisfies SetApprovalModeRequest,
       "PUT",
+    ),
+  setSandboxPolicy: (sessionId: string, network: boolean) =>
+    post<SandboxInfo>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/sandbox`,
+      { network } satisfies SandboxPolicyRequest,
+      "PATCH",
     ),
   /** A session's logged events with a sequence number above `after`. */
   sessionEvents: (sessionId: string, after = 0) =>

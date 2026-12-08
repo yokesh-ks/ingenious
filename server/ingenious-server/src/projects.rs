@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
-use agent::{model::ModelError, tools::ToolBox};
+use agent::{model::ModelError, sandbox, tools::ToolBox};
 use api_types::{
     ApiError, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
     CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
     ModelCatalog, OpenInRequest, OpenProjectRequest, PickedFolder, Project, PushResult,
-    RenameProjectRequest, SandboxInfo, Session, SessionEnvelope, SessionEvent,
-    SetApprovalModeRequest, SetSessionModelRequest, TitleSource, UpdateSessionRequest,
+    RenameProjectRequest, SandboxInfo, SandboxPolicyRequest, Session, SessionEnvelope,
+    SessionEvent, SetApprovalModeRequest, SetSessionModelRequest, TitleSource,
+    UpdateSessionRequest,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -71,7 +72,10 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/stats", get(session_stats))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
         .route("/sessions/{id}/model", put(set_session_model))
-        .route("/sessions/{id}/sandbox", get(session_sandbox))
+        .route(
+            "/sessions/{id}/sandbox",
+            get(session_sandbox).patch(update_sandbox),
+        )
         .route("/fs/pick-folder", post(pick_folder))
         .route("/models", get(model_catalog))
 }
@@ -716,6 +720,37 @@ async fn session_sandbox(
     Path(id): Path<String>,
 ) -> ApiResult<SandboxInfo> {
     crate::routes::ensure_open(&state, &id).await;
+    state
+        .agent
+        .sandbox_info(&id)
+        .map(Json)
+        .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+}
+
+/// Updates a session's sandbox policy; the agent uses it from its next
+/// action, and every open tab hears about it.
+async fn update_sandbox(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SandboxPolicyRequest>,
+) -> ApiResult<SandboxInfo> {
+    crate::routes::ensure_open(&state, &id).await;
+    // Get the current policy to preserve writable folders, then update network
+    let current_policy = state
+        .agent
+        .policy(&id)
+        .unwrap_or_else(|| sandbox::Policy::project(std::path::Path::new(".")));
+    let policy = sandbox::Policy {
+        writable: current_policy.writable,
+        network: body.network,
+    };
+    let success = state.agent.set_sandbox_policy(&id, policy);
+    if !success {
+        return Err(ApiFailure(
+            StatusCode::NOT_FOUND,
+            "session not found".into(),
+        ));
+    }
     state
         .agent
         .sandbox_info(&id)
