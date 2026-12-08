@@ -2,6 +2,7 @@
 //! what happens as session events (PRD §6.1 Agent loop).
 
 pub mod anthropic;
+pub mod browser;
 pub mod changes;
 pub mod commands;
 pub mod instructions;
@@ -189,6 +190,9 @@ pub struct Agent {
     sandbox: sandbox::Sandbox,
     events: EventService,
     sessions: Arc<Mutex<HashMap<String, SessionState>>>,
+    /// Each session's headless browser, started on first use. Dropping one
+    /// kills the browser, so closing a session closes it.
+    browsers: Arc<tokio::sync::Mutex<HashMap<String, browser::Browser>>>,
 }
 
 impl Agent {
@@ -206,6 +210,7 @@ impl Agent {
             sandbox: sandbox::Sandbox::Off,
             events,
             sessions: Arc::default(),
+            browsers: Arc::default(),
         }
     }
 
@@ -223,6 +228,9 @@ impl Agent {
     /// Closes a session that no longer exists, so nothing can use it again.
     pub fn close_session(&self, session_id: &str) {
         self.sessions.lock().unwrap().remove(session_id);
+        if let Ok(mut browsers) = self.browsers.try_lock() {
+            browsers.remove(session_id);
+        }
     }
 
     /// The sandbox and writable folders of an open session.
@@ -1184,6 +1192,13 @@ impl Agent {
                 .run_web_fetch(session_id, call_id, &input, started_at)
                 .await;
         }
+        if matches!(
+            name.as_str(),
+            browser::OPEN | browser::STATE | browser::CLOSE
+        ) {
+            let outcome = self.run_browser(session_id, &name, &input).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if name == tools::TODO_WRITE {
             let outcome = self.write_todos(session_id, &call_id, &input);
             return self.finish_tool(session_id, call_id, outcome, started_at);
@@ -1563,6 +1578,86 @@ impl Agent {
 
     /// Fetches a web page as text, when the session's sandbox allows the
     /// network (PRD §6.1 Sandbox, ADR 0014).
+    /// `browser_open`, `browser_state` and `browser_close`.
+    async fn run_browser(
+        &self,
+        session_id: &str,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let mut browsers = self.browsers.lock().await;
+        if name == browser::CLOSE {
+            let closed = browsers.remove(session_id).is_some();
+            return tools::ToolOutcome {
+                output: if closed {
+                    "Browser closed."
+                } else {
+                    "No browser was open."
+                }
+                .into(),
+                is_error: false,
+                meta: None,
+            };
+        }
+        if name == browser::OPEN {
+            let network = self.policy(session_id).is_some_and(|policy| policy.network);
+            let Some(url) = input["url"].as_str() else {
+                return tools::ToolOutcome::error("missing string argument: url");
+            };
+            if !url.starts_with("http://") && !url.starts_with("https://") {
+                return tools::ToolOutcome::error("only http and https URLs can be opened");
+            }
+            if !network {
+                return tools::ToolOutcome::error(
+                    "Network access is off for this session, so the page was not opened. \
+                     The user can allow network access in the session's sandbox settings.",
+                );
+            }
+            if !browsers.contains_key(session_id) {
+                let profile = std::env::temp_dir()
+                    .join(format!("ingenious-browser-{session_id}"))
+                    .join(".ingenious-browser");
+                match browser::Browser::launch(&profile).await {
+                    Ok(started) => {
+                        browsers.insert(session_id.to_string(), started);
+                    }
+                    Err(err) => {
+                        // Do not leave a profile folder behind after a failed start.
+                        let _ = std::fs::remove_dir_all(profile.parent().unwrap_or(&profile));
+                        let meta = (err == browser::detect::NOT_FOUND)
+                            .then(|| serde_json::json!({ "browserMissing": true }));
+                        return tools::ToolOutcome {
+                            output: err,
+                            is_error: true,
+                            meta,
+                        };
+                    }
+                }
+            }
+            return match browsers.get_mut(session_id).unwrap().open(url).await {
+                Ok(text) => tools::ToolOutcome {
+                    output: text,
+                    is_error: false,
+                    meta: None,
+                },
+                Err(err) => tools::ToolOutcome::error(err),
+            };
+        }
+        match browsers.get_mut(session_id) {
+            None => {
+                tools::ToolOutcome::error("No page is open. Call browser_open with a URL first.")
+            }
+            Some(open) => match open.state().await {
+                Ok(text) => tools::ToolOutcome {
+                    output: text,
+                    is_error: false,
+                    meta: None,
+                },
+                Err(err) => tools::ToolOutcome::error(err),
+            },
+        }
+    }
+
     async fn run_web_fetch(
         &self,
         session_id: &str,

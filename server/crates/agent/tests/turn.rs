@@ -598,6 +598,9 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "glob",
             "grep",
             "web_fetch",
+            "browser_open",
+            "browser_state",
+            "browser_close",
             "bash",
             "todo_write",
             "ask_user_question"
