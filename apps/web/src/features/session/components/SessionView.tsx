@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import FailureRow from "@/features/chat/components/FailureRow";
 import ProcessGroup from "@/features/chat/components/ProcessGroup";
 import ReplyFooter from "@/features/chat/components/ReplyFooter";
+import ShareReply from "@/features/chat/components/ShareReply";
 import TurnControl, { RunningStatus } from "@/features/chat/components/TurnControl";
 import {
   buildChat,
@@ -25,6 +26,7 @@ import {
   type ChatTurn,
 } from "@/features/chat/model/build-chat";
 import { formatClock } from "@/features/chat/model/format";
+import type { ShareSource } from "@/features/chat/model/share";
 import type {
   SessionItem,
   SessionMessage,
@@ -46,6 +48,8 @@ interface SessionViewProps {
   hasOlder?: boolean;
   loadingOlder?: boolean;
   onLoadOlder?: () => void;
+  /** Project and session names a shared reply carries; without them replies have no share action. */
+  shareSource?: ShareSource;
 }
 
 /**
@@ -119,6 +123,15 @@ function UserMessage({ item }: { item: SessionMessage }) {
   );
 }
 
+/** A finished reply's share action, under it; nothing without a source. */
+function ReplyShare({ text, source }: { text: string; source?: ShareSource }) {
+  return source ? (
+    <div className="flex items-center gap-3">
+      <ShareReply text={text} source={source} />
+    </div>
+  ) : null;
+}
+
 /** A reply: the assistant's text as Markdown, outside any bubble. */
 const Reply = memo(function Reply({ item }: { item: SessionMessage }) {
   return (
@@ -160,8 +173,14 @@ function Turn({
   turn,
   folded,
   onToggle,
+  shareSource,
   ...handlers
-}: { turn: ChatTurn; folded: boolean; onToggle: (turn: number) => void } & Handlers) {
+}: {
+  turn: ChatTurn;
+  folded: boolean;
+  onToggle: (turn: number) => void;
+  shareSource?: ShareSource;
+} & Handlers) {
   const live = turn.status === "running";
   // The last reply of a finished turn carries the turn's footer.
   const lastReply = live
@@ -182,10 +201,18 @@ function Turn({
             return node.item === lastReply ? (
               <div key={node.item.id} className="flex flex-col gap-1">
                 <Reply item={node.item} />
-                <ReplyFooter text={node.item.text} usage={turn.usage} at={turn.endedAt} />
+                <ReplyFooter
+                  text={node.item.text}
+                  usage={turn.usage}
+                  at={turn.endedAt}
+                  share={shareSource}
+                />
               </div>
             ) : (
-              <Reply key={node.item.id} item={node.item} />
+              <div key={node.item.id} className="flex flex-col gap-1">
+                <Reply item={node.item} />
+                {!live && <ReplyShare text={node.item.text} source={shareSource} />}
+              </div>
             );
           case "steer":
             return <UserMessage key={node.item.id} item={node.item} />;
@@ -218,6 +245,7 @@ export default function SessionView({
   loadingOlder = false,
   onLoadOlder,
   turns = NO_TURNS,
+  shareSource,
 }: SessionViewProps) {
   const nodes = useMemo(() => buildChat({ messages, turns }), [messages, turns]);
   // Turns the user folded or unfolded; the rest follow their default.
@@ -272,6 +300,7 @@ export default function SessionView({
                     turn={node}
                     folded={folds[node.turn] ?? node.collapsible}
                     onToggle={toggleTurn}
+                    shareSource={shareSource}
                     onAnswerApproval={onAnswerApproval}
                     onAnswerQuestion={onAnswerQuestion}
                   />
@@ -282,7 +311,10 @@ export default function SessionView({
                     onAnswerQuestion={onAnswerQuestion}
                   />
                 ) : node.kind === "reply" ? (
-                  <Reply item={node.item} />
+                  <div className="flex flex-col gap-1">
+                    <Reply item={node.item} />
+                    <ReplyShare text={node.item.text} source={shareSource} />
+                  </div>
                 ) : node.kind === "notice" ? (
                   <Notice item={node.item} />
                 ) : (

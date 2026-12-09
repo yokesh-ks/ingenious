@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ApprovalDecision, QuestionAnswer } from "@/api/types";
+import type { ShareSource } from "@/features/chat/model/share";
 import type { SessionState } from "@/features/session/session-reducer";
 import Composer from "./Composer";
 import SessionView from "./SessionView";
@@ -15,6 +16,8 @@ interface SessionWorkspaceProps {
   hasOlder?: boolean;
   loadingOlder?: boolean;
   onLoadOlder?: () => void;
+  /** Project and session names a shared reply carries. */
+  shareSource?: ShareSource;
   /** A row directly above the composer, as wide as it is. */
   composerBar?: ReactNode;
   /** Controls at the left of the composer's bottom row. */
@@ -39,6 +42,7 @@ export default function SessionWorkspace({
   hasOlder,
   loadingOlder,
   onLoadOlder,
+  shareSource,
   composerBar,
   startControls,
   endControls,
@@ -64,6 +68,7 @@ export default function SessionWorkspace({
             hasOlder={hasOlder}
             loadingOlder={loadingOlder}
             onLoadOlder={onLoadOlder}
+            shareSource={shareSource}
           />,
         )}
       </div>
