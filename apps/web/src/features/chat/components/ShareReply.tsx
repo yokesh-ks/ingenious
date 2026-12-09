@@ -24,7 +24,13 @@ export default function ShareReply({ text, source }: { text: string; source: Sha
       }
       return;
     }
-    await navigator.clipboard?.writeText(body).then(() => setCopied(true));
+    if (!navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(body);
+      setCopied(true);
+    } catch {
+      // The clipboard refused the write (permissions).
+    }
   };
 
   return (
