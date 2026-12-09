@@ -3,9 +3,12 @@
 ## Project overview
 
 Ingenious is a web-native coding harness (Agent, web platform and
-board). The repository is currently in the planning phase: it holds the
-product requirements document and reference research, with no application
-code yet.
+board). The repository holds a working implementation: a Rust backend
+(`server/`) that runs an agent over a local project, and a React web UI
+(`apps/web/`) with the session view, workspace panel, and Trajectory and
+Statistics tabs. It is pre-release: the PRD is Draft v0.5, and
+`docs/ROADMAP.md` tracks Phases 0 and 1 mostly closed, Phases 2 and 3
+still unplanned, and the npm release not yet published.
 
 ## Principles
 
@@ -134,8 +137,9 @@ working.
   See ADR [0009](docs/decisions/0009-feature-based-web-ui-structure.md).
 - `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the
   binary, wiring only) and `crates/{api-types,db,services,agent,git,utils}`
-  mapping to the PRD §8 module list. `agent` and `git` are stubs until a
-  PRD P0 feature needs them (see ADR
+  mapping to the PRD §8 module list. `agent` holds the model providers, tools,
+  shell and sandbox; `git` holds the git integration; `services` holds
+  projects, workspace, terminal and stats (see ADR
   [0003](docs/decisions/0003-server-cargo-workspace.md)).
 - `docs/PRD.md`: product requirements document — the source of truth for
   scope and features.
