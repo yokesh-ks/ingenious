@@ -15,6 +15,8 @@ interface SessionWorkspaceProps {
   hasOlder?: boolean;
   loadingOlder?: boolean;
   onLoadOlder?: () => void;
+  /** The project whose files the composer's `@` mentions offer. */
+  projectId?: string;
   /** A row directly above the composer, as wide as it is. */
   composerBar?: ReactNode;
   /** Controls at the left of the composer's bottom row. */
@@ -39,6 +41,7 @@ export default function SessionWorkspace({
   hasOlder,
   loadingOlder,
   onLoadOlder,
+  projectId,
   composerBar,
   startControls,
   endControls,
@@ -73,6 +76,7 @@ export default function SessionWorkspace({
           onSend={onSend}
           busy={state.running}
           onStop={onStop}
+          projectId={projectId}
           focusOnMount
           startControls={startControls}
           endControls={endControls}

@@ -88,6 +88,7 @@ function SessionPane({
             <SessionWorkspace
               state={state}
               connected={connected}
+              projectId={projectId}
               onSend={send}
               onStop={stop}
               onAnswerApproval={answerApproval}
