@@ -1,17 +1,17 @@
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { api } from "@/api/client";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
-import { api } from "@/api/client";
 import {
   findMentionToken,
   insertMention,
-  matchFiles,
   type MentionToken,
+  matchFiles,
   splitPath,
 } from "@/lib/file-mentions";
 import { matchSlashCommands } from "@/lib/slash-commands";
@@ -50,6 +50,8 @@ export default function Composer({
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
+  /** Where to put the caret once the inserted mention is rendered. */
+  const pendingCaret = useRef<number | null>(null);
   const token: MentionToken | null = projectId ? findMentionToken(value, caret) : null;
   const mentionKey = token ? `${token.start}:${token.query}` : null;
   const mentions =
@@ -59,6 +61,12 @@ export default function Composer({
   useEffect(() => {
     if (focusOnMount) input.current?.focus();
   }, [focusOnMount]);
+  useEffect(() => {
+    if (pendingCaret.current === null) return;
+    input.current?.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  });
+
   const wantsFiles = token !== null && files === null;
   useEffect(() => {
     if (!wantsFiles || !projectId) return;
@@ -91,7 +99,7 @@ export default function Composer({
     setValue(next.text);
     setCaret(next.caret);
     setMentionIndex(0);
-    requestAnimationFrame(() => input.current?.setSelectionRange(next.caret, next.caret));
+    pendingCaret.current = next.caret;
     input.current?.focus();
   }
 
@@ -158,9 +166,7 @@ export default function Composer({
                 }}
               >
                 <span className="font-mono">{name}</span>
-                {folder && (
-                  <span className="min-w-0 truncate text-muted-foreground">{folder}</span>
-                )}
+                {folder && <span className="min-w-0 truncate text-muted-foreground">{folder}</span>}
               </div>
             );
           })}
@@ -179,7 +185,11 @@ export default function Composer({
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           aria-controls={
-            mentions.length > 0 ? "file-mentions" : commands.length > 0 ? "slash-commands" : undefined
+            mentions.length > 0
+              ? "file-mentions"
+              : commands.length > 0
+                ? "slash-commands"
+                : undefined
           }
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
