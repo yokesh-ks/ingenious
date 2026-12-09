@@ -132,6 +132,15 @@ describe("ReplyFooter", () => {
     expect(await screen.findByRole("button", { name: "Copied to share" })).toBeInTheDocument();
   });
 
+  it("does nothing, without throwing, when there is no share sheet or clipboard", async () => {
+    Object.assign(navigator, { share: undefined, clipboard: undefined });
+    render(
+      <ReplyFooter text="Hi" usage={null} at={null} share={{ project: "demo", session: "Fix" }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Share reply" }));
+    expect(screen.getByRole("button", { name: "Share reply" })).toBeInTheDocument();
+  });
+
   it("has no share action without a source", () => {
     render(<ReplyFooter text="x" usage={null} at={null} />);
     expect(screen.queryByRole("button", { name: "Share reply" })).not.toBeInTheDocument();
