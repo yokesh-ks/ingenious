@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/api/client";
 import Composer from "../../components/Composer";
 
 function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
@@ -130,6 +131,51 @@ describe("Composer", () => {
       const { input } = setup();
       await userEvent.type(input, "/init focus");
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("file mentions", () => {
+    beforeEach(() => {
+      vi.spyOn(api, "projectFiles").mockResolvedValue({
+        files: ["apps/web/src/App.tsx", "docs/App.tsx", "server/main.rs"],
+        truncated: false,
+      });
+    });
+
+    it("lists matching files with their folders as the user types after @", async () => {
+      const { input } = setup({ projectId: "p1" });
+      await userEvent.type(input, "@app");
+      expect(await screen.findAllByRole("option")).toHaveLength(2);
+      expect(screen.getByText("apps/web/src")).toBeInTheDocument();
+      expect(screen.getByText("docs")).toBeInTheDocument();
+    });
+
+    it("inserts the chosen path and sends it with the message", async () => {
+      const { input, onSend } = setup({ projectId: "p1" });
+      await userEvent.type(input, "fix @main");
+      await userEvent.click(await screen.findByRole("option", { name: /main\.rs/ }));
+      expect(input).toHaveValue("fix @server/main.rs ");
+      await userEvent.type(input, "now{Enter}");
+      expect(onSend).toHaveBeenCalledWith("fix @server/main.rs now");
+    });
+
+    it("picks with Enter instead of sending, and closes on Escape", async () => {
+      const { input, onSend } = setup({ projectId: "p1" });
+      await userEvent.type(input, "@main");
+      await screen.findByRole("option");
+      await userEvent.type(input, "{Enter}");
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("@server/main.rs ");
+      await userEvent.type(input, "@ap");
+      await screen.findAllByRole("option");
+      await userEvent.type(input, "{Escape}");
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
+
+    it("does nothing special without a project", async () => {
+      const { input } = setup();
+      await userEvent.type(input, "@app");
+      expect(api.projectFiles).not.toHaveBeenCalled();
     });
   });
 });

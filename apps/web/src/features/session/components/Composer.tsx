@@ -6,6 +6,14 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
+import { api } from "@/api/client";
+import {
+  findMentionToken,
+  insertMention,
+  matchFiles,
+  type MentionToken,
+  splitPath,
+} from "@/lib/file-mentions";
 import { matchSlashCommands } from "@/lib/slash-commands";
 
 interface ComposerProps {
@@ -15,6 +23,8 @@ interface ComposerProps {
   busy?: boolean;
   /** Stops the running turn. */
   onStop?: () => void;
+  /** The project whose files `@` offers; without it `@` does nothing special. */
+  projectId?: string;
   /** Focus the message box when the composer appears. */
   focusOnMount?: boolean;
   /** Controls at the left of the box's bottom row. */
@@ -27,6 +37,7 @@ export default function Composer({
   onSend,
   busy = false,
   onStop,
+  projectId,
   focusOnMount = false,
   startControls,
   endControls,
@@ -34,12 +45,33 @@ export default function Composer({
   const [value, setValue] = useState("");
   /** The text the slash-command menu was dismissed for with Escape. */
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const [caret, setCaret] = useState(0);
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [dismissedMention, setDismissedMention] = useState<string | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
+  const token: MentionToken | null = projectId ? findMentionToken(value, caret) : null;
+  const mentionKey = token ? `${token.start}:${token.query}` : null;
+  const mentions =
+    token && files && mentionKey !== dismissedMention ? matchFiles(files, token.query) : [];
   const commands = dismissedFor === value ? [] : matchSlashCommands(value);
 
   useEffect(() => {
     if (focusOnMount) input.current?.focus();
   }, [focusOnMount]);
+  const wantsFiles = token !== null && files === null;
+  useEffect(() => {
+    if (!wantsFiles || !projectId) return;
+    let cancelled = false;
+    api
+      .projectFiles(projectId)
+      .then((list) => !cancelled && setFiles(list.files))
+      .catch(() => !cancelled && setFiles([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsFiles, projectId]);
+
   const canSend = value.trim() !== "";
 
   function handleSubmit(event?: FormEvent) {
@@ -50,6 +82,16 @@ export default function Composer({
 
   function complete(name: string) {
     setValue(`/${name}`);
+    input.current?.focus();
+  }
+
+  function mention(path: string) {
+    if (!token) return;
+    const next = insertMention(value, caret, token, path);
+    setValue(next.text);
+    setCaret(next.caret);
+    setMentionIndex(0);
+    requestAnimationFrame(() => input.current?.setSelectionRange(next.caret, next.caret));
     input.current?.focus();
   }
 
@@ -93,16 +135,73 @@ export default function Composer({
           ))}
         </div>
       )}
+      {mentions.length > 0 && (
+        <div
+          id="file-mentions"
+          role="listbox"
+          aria-label="Project files"
+          className="absolute bottom-full left-0 mb-2 w-full max-w-md overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+        >
+          {mentions.map((path, index) => {
+            const { name, folder } = splitPath(path);
+            return (
+              <div
+                key={path}
+                role="option"
+                aria-selected={index === Math.min(mentionIndex, mentions.length - 1)}
+                tabIndex={-1}
+                className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => mention(path)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") mention(path);
+                }}
+              >
+                <span className="font-mono">{name}</span>
+                {folder && (
+                  <span className="min-w-0 truncate text-muted-foreground">{folder}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <InputGroup>
         <InputGroupTextarea
           ref={input}
           placeholder="Ask Ingenious to do something…"
           className="p-3.5"
           value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-controls={commands.length > 0 ? "slash-commands" : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setCaret(event.target.selectionStart);
+            setMentionIndex(0);
+          }}
+          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+          aria-controls={
+            mentions.length > 0 ? "file-mentions" : commands.length > 0 ? "slash-commands" : undefined
+          }
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
+            if (mentions.length > 0) {
+              const active = Math.min(mentionIndex, mentions.length - 1);
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setMentionIndex((active + step + mentions.length) % mentions.length);
+                return;
+              }
+              if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
+                event.preventDefault();
+                mention(mentions[active]);
+                return;
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setDismissedMention(mentionKey);
+                return;
+              }
+            }
             if (event.key === "Escape" && commands.length > 0) {
               event.preventDefault();
               setDismissedFor(value);
