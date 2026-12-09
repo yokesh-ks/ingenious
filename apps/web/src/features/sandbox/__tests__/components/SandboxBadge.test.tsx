@@ -13,9 +13,17 @@ const info = (over: Partial<SandboxInfo> = {}): SandboxInfo => ({
 });
 
 describe("SandboxBadge", () => {
-  it("shows nothing while the sandbox works", () => {
-    const { container } = render(<SandboxBadge sandbox={info()} />);
-    expect(container).toBeEmptyDOMElement();
+  it("shows the sandbox name and writable folders while the sandbox works", () => {
+    render(<SandboxBadge sandbox={info()} />);
+    const badge = screen.getByRole("group", { name: /sandbox/i });
+    expect(badge).toHaveTextContent("sandbox-exec");
+    expect(badge).toHaveTextContent("/Users/me/code/ingenious");
+    expect(badge).toHaveTextContent(/network off/i);
+  });
+
+  it("says when the network is available", () => {
+    render(<SandboxBadge sandbox={info({ network: true })} />);
+    expect(screen.getByRole("group", { name: /sandbox/i })).toHaveTextContent(/network on/i);
   });
 
   it("warns when the sandbox is unavailable and says why", () => {
