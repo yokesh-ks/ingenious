@@ -50,6 +50,7 @@ function SessionPane({
   savingMode,
   onModelChange,
   savingModel,
+  sessionTitle,
 }: {
   projectId: string;
   sessionId: string;
@@ -60,8 +61,10 @@ function SessionPane({
   savingMode: boolean;
   onModelChange: (model: SessionModel) => void;
   savingModel: boolean;
+  sessionTitle: string;
 }) {
   const git = useGitStatus(projectId);
+  const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
   const {
     state,
@@ -77,7 +80,6 @@ function SessionPane({
     answerApproval,
     answerQuestion,
   } = useSession(sessionId);
-  const { project } = useProject(projectId);
   const panel = useRef<WorkspacePanelControl>(null);
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
@@ -170,6 +172,11 @@ function SessionPane({
               hasOlder={hasOlder}
               loadingOlder={loadingOlder}
               onLoadOlder={loadOlder}
+              shareSource={
+                project
+                  ? { project: project.name, session: sessionTitle || "Untitled session" }
+                  : undefined
+              }
               footer={<SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />}
               composerBar={
                 <div className="flex items-center justify-between gap-2">
@@ -323,6 +330,7 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
             savingMode={savingMode}
             onModelChange={changeModel}
             savingModel={savingModel}
+            sessionTitle={active?.title ?? ""}
           />
         )
       )}
