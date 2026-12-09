@@ -3,19 +3,23 @@ import type { Usage } from "@/api/types";
 import { useCopy } from "@/components/markdown/code-tools";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatClock, formatTokens, totalTokens } from "../model/format";
+import type { ShareSource } from "../model/share";
+import ShareReply from "./ShareReply";
 
 /**
- * The line under a turn's last reply: Copy, the tokens the turn used (with
+ * The line under a turn's last reply: Copy, Share, the tokens the turn used (with
  * each bucket on hover) and when it finished.
  */
 export default function ReplyFooter({
   text,
   usage,
   at,
+  share,
 }: {
   text: string;
   usage: Usage | null;
   at: number | null;
+  share?: ShareSource;
 }) {
   const { copied, copy } = useCopy(text);
   return (
@@ -29,6 +33,7 @@ export default function ReplyFooter({
         >
           {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
         </button>
+        {share && <ShareReply text={text} source={share} />}
         {usage && (
           <Tooltip>
             <TooltipTrigger asChild>

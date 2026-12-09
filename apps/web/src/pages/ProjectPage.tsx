@@ -13,6 +13,7 @@ import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
 import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
+import { useProject } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
 import { useSession } from "@/features/session/hooks/use-session";
 import type { TurnRecord } from "@/features/session/session-reducer";
@@ -48,6 +49,7 @@ function SessionPane({
   savingMode,
   onModelChange,
   savingModel,
+  sessionTitle,
 }: {
   projectId: string;
   sessionId: string;
@@ -58,8 +60,10 @@ function SessionPane({
   savingMode: boolean;
   onModelChange: (model: SessionModel) => void;
   savingModel: boolean;
+  sessionTitle: string;
 }) {
   const git = useGitStatus(projectId);
+  const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
   const {
     state,
@@ -95,6 +99,11 @@ function SessionPane({
               hasOlder={hasOlder}
               loadingOlder={loadingOlder}
               onLoadOlder={loadOlder}
+              shareSource={
+                project
+                  ? { project: project.name, session: sessionTitle || "Untitled session" }
+                  : undefined
+              }
               footer={<SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />}
               composerBar={
                 <div className="flex items-center justify-between gap-2">
@@ -248,6 +257,7 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
             savingMode={savingMode}
             onModelChange={changeModel}
             savingModel={savingModel}
+            sessionTitle={active?.title ?? ""}
           />
         )
       )}

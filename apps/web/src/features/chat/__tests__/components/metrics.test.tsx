@@ -101,4 +101,48 @@ describe("ReplyFooter", () => {
     expect(screen.getByRole("button", { name: "Copy reply" })).toBeInTheDocument();
     expect(screen.queryByText(/Usage/)).not.toBeInTheDocument();
   });
+
+  it("shares the reply with the project and session named", async () => {
+    const share = vi.fn(async () => {});
+    Object.assign(navigator, { share });
+    render(
+      <ReplyFooter
+        text="**Done**"
+        usage={null}
+        at={null}
+        share={{ project: "demo", session: "Fix" }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Share reply" }));
+    expect(share).toHaveBeenCalledWith({
+      title: "demo · Fix",
+      text: "**Done**\n\n— demo · Fix",
+    });
+    Object.assign(navigator, { share: undefined });
+  });
+
+  it("copies the shared form when the browser has no share sheet", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { share: undefined, clipboard: { writeText } });
+    render(
+      <ReplyFooter text="Hi" usage={null} at={null} share={{ project: "demo", session: "Fix" }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Share reply" }));
+    expect(writeText).toHaveBeenCalledWith("Hi\n\n— demo · Fix");
+    expect(await screen.findByRole("button", { name: "Copied to share" })).toBeInTheDocument();
+  });
+
+  it("does nothing, without throwing, when there is no share sheet or clipboard", async () => {
+    Object.assign(navigator, { share: undefined, clipboard: undefined });
+    render(
+      <ReplyFooter text="Hi" usage={null} at={null} share={{ project: "demo", session: "Fix" }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Share reply" }));
+    expect(screen.getByRole("button", { name: "Share reply" })).toBeInTheDocument();
+  });
+
+  it("has no share action without a source", () => {
+    render(<ReplyFooter text="x" usage={null} at={null} />);
+    expect(screen.queryByRole("button", { name: "Share reply" })).not.toBeInTheDocument();
+  });
 });
