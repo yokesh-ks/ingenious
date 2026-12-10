@@ -1,6 +1,6 @@
 ---
 name: release-launch
-description: Use before publishing a Ingenious npm release. Runs a readiness check, derives the version from conventional commits, walks through the Ingenious-specific pre-launch checklist (OS binaries, npx smoke test, localhost binding, package contents, licences), stages the rollout through npm dist-tags, tags the release on GitHub, runs a post-launch check and keeps a written rollback plan ready. Every publish, tag or release action needs explicit maintainer approval. Triggers include "release Ingenious", "publish to npm", "launch v<x.y.z>", "cut a release", "ship this version".
+description: Use when preparing to publish an Ingenious npm release, such as "release Ingenious", "publish to npm", "launch v<x.y.z>", "cut a release", "ship this version", or before any npm publish, dist-tag change, git tag or GitHub release for Ingenious.
 license: MIT
 compatibility: Requires the GitHub CLI (gh), Node.js with npm and git.
 ---
@@ -99,108 +99,23 @@ Work through every item below. For each item record one of:
 Do not move to step 4 until all items are ✓ or the user accepts a skip
 with a written reason.
 
-Use `references/pre-launch-checklist.md` as the working document: copy
-it to `output/planning/release-v${VERSION}/pre-launch-checklist.md` and
+Use [references/pre-launch-checklist.md](references/pre-launch-checklist.md)
+as the working document: copy it to `output/planning/release-v${VERSION}/pre-launch-checklist.md` and
 fill in the result column.
 
-#### 3a. Binaries built
+Work through items 3a–3h, whose commands and pass criteria are in
+[references/pre-launch-steps.md](references/pre-launch-steps.md):
 
-Confirm that a binary exists for each PRD §8 target:
-
-| Target | Path pattern |
+| Item | Check |
 | --- | --- |
-| macOS arm64 | `dist/ingenious-macos-arm64` |
-| macOS x64 | `dist/ingenious-macos-x64` |
-| Linux x64 | `dist/ingenious-linux-x64` |
-| Linux arm64 | `dist/ingenious-linux-arm64` |
-| Windows x64 | `dist/ingenious-win-x64.exe` |
-
-```bash
-ls -lh dist/ingenious-*
-```
-
-All five must exist and be non-zero.
-
-#### 3b. Launcher selects the right binary
-
-Read the `bin` entry in `package.json` and confirm the launcher script
-selects the correct platform binary on each OS. A manual trace or a unit
-test output suffices; record what was checked.
-
-Note (PRD R1): WSL users run the Linux binary; the launcher must not
-attempt the Windows binary inside WSL.
-
-#### 3c. Smoke test from the packed tarball
-
-```bash
-npm pack
-TARBALL=$(ls ingenious-*.tgz | tail -1)
-npx "./$TARBALL"
-```
-
-The test passes when, on at least one OS:
-- the server starts (no crash within 10 s);
-- the browser opens to `http://localhost:<port>`;
-- a prompt edits a file and the edit appears in the working directory.
-
-This is the PRD §9 Phase 0 exit criterion. Record the OS and result.
-
-#### 3d. localhost-only binding
-
-Confirm the server binds to `127.0.0.1` (or `::1`) only, not `0.0.0.0`.
-Check the server source or the output of:
-
-```bash
-npx "./$TARBALL" &
-sleep 3
-ss -tlnp 2>/dev/null | grep <port> || netstat -an | grep <port>
-kill %1
-```
-
-This is PRD R3.
-
-#### 3e. Package contents — no secrets
-
-```bash
-npm pack --dry-run 2>&1 | grep -E "^npm notice"
-```
-
-Review the file list. Confirm:
-- No `.env`, `*.pem`, `id_rsa`, `*.key`, or credential files.
-- No `node_modules/` unless intentional and size-approved.
-- Binary files for all five targets are present.
-- `LICENSE` and `NOTICE` are in the package root.
-
-#### 3f. Third-party licences
-
-Confirm that the licences of all bundled npm dependencies have been
-reviewed and are compatible with Apache 2.0. A generated SBOM or the
-output of `npx license-checker --summary` is sufficient evidence.
-
-#### 3g. Release notes
-
-Write the release notes from the merged PRs since the last tag:
-
-```bash
-LAST_TAG_DATE=$(git log -1 --format=%aI "$LAST_TAG" 2>/dev/null || echo "1970-01-01T00:00:00Z")
-gh pr list --state merged --base main \
-  --search "merged:>${LAST_TAG_DATE}" \
-  --json number,title,mergedAt | jq -r '.[] | "- #\(.number) \(.title)"'
-```
-
-The notes must:
-- Group changes by type (`feat`, `fix`, `docs`, …).
-- Include a **Breaking changes** section if any `!` or `BREAKING CHANGE`
-  commits are present.
-- Contain no AI attribution.
-
-Save to `output/planning/release-v${VERSION}/RELEASE_NOTES.md`.
-
-#### 3h. Time to first response
-
-Verify (or estimate from timing the smoke test) that a new user running
-`npx ingenious` for the first time reaches an agent response within
-5 minutes (PRD §10). Record the measured or estimated time.
+| 3a. Binaries built | A non-zero binary exists for each of the five PRD §8 targets |
+| 3b. Launcher | The launcher picks the right platform binary; WSL runs the Linux binary (PRD R1) |
+| 3c. Smoke test | `npm pack`, then `npx` from the tarball starts the server, opens the browser and a prompt edits a file (PRD §9) |
+| 3d. localhost-only | The server binds `127.0.0.1` or `::1`, never `0.0.0.0` (PRD R3) |
+| 3e. Package contents | No secrets or `node_modules/`; all five binaries, `LICENSE` and `NOTICE` present |
+| 3f. Third-party licences | Bundled dependency licences reviewed and compatible with Apache 2.0 |
+| 3g. Release notes | Written from merged PRs, grouped by type, no AI attribution, saved to `RELEASE_NOTES.md` |
+| 3h. Time to first response | A first-time `npx ingenious` reaches an agent response within 5 minutes (PRD §10) |
 
 ---
 
@@ -289,31 +204,11 @@ Show the command; confirm with the user before running.
 
 ### 6. Post-launch check
 
-Within 48 hours of promoting to `latest`, check the following. Record
-results in `output/planning/release-v${VERSION}/post-launch.md`.
-
-1. **Fresh install.** Run `npx ingenious@latest` on a clean machine
-   or container (no prior install). Confirm the smoke test from step 3c
-   still passes.
-
-2. **New issues.** Check for issues opened after the release:
-
-   ```bash
-   SINCE=$(date -u -v-48H +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || \
-           date -u --date '48 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-   gh issue list --state open \
-     --search "created:>${SINCE}" \
-     --json number,title,labels
-   ```
-
-   Triage any `bug` or `P0`/`P1` issues. If a critical bug is found,
-   move to the rollback plan (step 7).
-
-3. **npm download count** (optional, informational):
-
-   ```bash
-   npm info ingenious --json | jq '.dist-tags, .time["${VERSION}"]'
-   ```
+Within 48 hours of promoting to `latest`, run the fresh-install,
+new-issue and download checks in
+[references/post-launch-check.md](references/post-launch-check.md) and record the
+results in `output/planning/release-v${VERSION}/post-launch.md`. If a critical
+bug is found, move to the rollback plan (step 7).
 
 ---
 
