@@ -1,5 +1,6 @@
 import {
   ArchiveIcon,
+  FolderIcon,
   GitBranchIcon,
   KeyRoundIcon,
   type LucideIcon,
@@ -8,7 +9,13 @@ import {
 } from "lucide-react";
 import { matchPath } from "@/lib/router";
 
-export type SettingsSectionId = "appearance" | "providers" | "defaults" | "github" | "archived";
+export type SettingsSectionId =
+  | "appearance"
+  | "providers"
+  | "defaults"
+  | "projects"
+  | "github"
+  | "archived";
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -23,6 +30,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "appearance", label: "Appearance", to: "/settings/appearance", icon: PaletteIcon },
   { id: "providers", label: "Providers", to: "/settings/providers", icon: KeyRoundIcon },
   { id: "defaults", label: "Session defaults", to: "/settings/defaults", icon: SlidersIcon },
+  { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
   { id: "github", label: "GitHub", to: "/settings/github", icon: GitBranchIcon },
   { id: "archived", label: "Archived Sessions", to: "/settings/archived", icon: ArchiveIcon },
 ];
