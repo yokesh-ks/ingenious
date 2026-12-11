@@ -17,6 +17,7 @@ import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
 import { useProject } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
+import { useReplyRatings } from "@/features/session/hooks/use-reply-ratings";
 import { useSession } from "@/features/session/hooks/use-session";
 import type { TurnRecord } from "@/features/session/session-reducer";
 import StatisticsView from "@/features/stats/components/StatisticsView";
@@ -84,6 +85,7 @@ function SessionPane({
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   /** Where `/model` was typed, for focus to return to. */
   const modelMenuReturn = useRef<HTMLElement | null>(null);
+  const { ratings, rate } = useReplyRatings(sessionId);
   /** Why `/model` cannot open the model list; `null` when it can. */
   function modelBlockedReason(): string | null {
     if (state.running) return "The model can't change while a turn is running.";
@@ -202,6 +204,8 @@ function SessionPane({
               onStop={stop}
               onAnswerApproval={answerApproval}
               onAnswerQuestion={answerQuestion}
+              ratings={ratings}
+              onRate={rate}
               hasOlder={hasOlder}
               loadingOlder={loadingOlder}
               onLoadOlder={loadOlder}

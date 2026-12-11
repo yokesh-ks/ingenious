@@ -1,6 +1,6 @@
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApprovalDecision, QuestionAnswer } from "@/api/types";
+import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
 import { Bubble, BubbleContent } from "@/components/ai-elements/bubble";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
@@ -44,6 +44,10 @@ interface SessionViewProps {
   onAnswerApproval?: (callId: string, decision: ApprovalDecision) => void;
   /** Answers a tool call's question card. */
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
+  /** The user's rating of each turn's reply, by turn number. */
+  ratings?: Record<number, ReplyRating>;
+  /** Rates a turn's reply; `null` clears it. Without it no rating shows. */
+  onRate?: (turn: number, rating: ReplyRating | null) => void;
   /** Whether older events exist that are not loaded yet. */
   hasOlder?: boolean;
   loadingOlder?: boolean;
@@ -174,12 +178,16 @@ function Turn({
   folded,
   onToggle,
   shareSource,
+  rating,
+  onRate,
   ...handlers
 }: {
   turn: ChatTurn;
   folded: boolean;
   onToggle: (turn: number) => void;
   shareSource?: ShareSource;
+  rating?: ReplyRating;
+  onRate?: (turn: number, rating: ReplyRating | null) => void;
 } & Handlers) {
   const live = turn.status === "running";
   // The last reply of a finished turn carries the turn's footer.
@@ -206,6 +214,8 @@ function Turn({
                   usage={turn.usage}
                   at={turn.endedAt}
                   share={shareSource}
+                  rating={rating ?? null}
+                  onRate={onRate && ((value) => onRate(turn.turn, value))}
                 />
               </div>
             ) : (
@@ -246,6 +256,8 @@ export default function SessionView({
   onLoadOlder,
   turns = NO_TURNS,
   shareSource,
+  ratings,
+  onRate,
 }: SessionViewProps) {
   const nodes = useMemo(() => buildChat({ messages, turns }), [messages, turns]);
   // Turns the user folded or unfolded; the rest follow their default.
@@ -301,6 +313,8 @@ export default function SessionView({
                     folded={folds[node.turn] ?? node.collapsible}
                     onToggle={toggleTurn}
                     shareSource={shareSource}
+                    rating={ratings?.[node.turn]}
+                    onRate={onRate}
                     onAnswerApproval={onAnswerApproval}
                     onAnswerQuestion={onAnswerQuestion}
                   />

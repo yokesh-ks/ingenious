@@ -25,6 +25,7 @@ import type {
   ProviderModel,
   PushResult,
   RenameProjectRequest,
+  ReplyRating,
   SandboxInfo,
   SandboxPolicyRequest,
   Session,
@@ -33,8 +34,10 @@ import type {
   SessionModel,
   SessionStats,
   SetApprovalModeRequest,
+  SetRatingRequest,
   SetSessionModelRequest,
   TerminalShells,
+  TurnRating,
   UpdateSessionRequest,
 } from "./types";
 
@@ -220,6 +223,16 @@ export const api = {
       `/api/sessions/${encodeURIComponent(sessionId)}/sandbox`,
       { network } satisfies SandboxPolicyRequest,
       "PATCH",
+    ),
+  /** The turns of a session whose reply the user rated. */
+  sessionRatings: (sessionId: string) =>
+    request<TurnRating[]>(`/api/sessions/${encodeURIComponent(sessionId)}/ratings`),
+  /** Rates a turn's reply, or clears the rating with `null`. */
+  setRating: (sessionId: string, turn: number, rating: ReplyRating | null) =>
+    post<TurnRating[]>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/ratings/${turn}`,
+      { rating } satisfies SetRatingRequest,
+      "PUT",
     ),
   /** A session's logged events with a sequence number above `after`. */
   sessionEvents: (sessionId: string, after = 0) =>
