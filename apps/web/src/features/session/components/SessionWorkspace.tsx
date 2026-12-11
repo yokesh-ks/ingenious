@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ApprovalDecision, QuestionAnswer } from "@/api/types";
+import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
 import type { ShareSource } from "@/features/chat/model/share";
 import type { SessionState } from "@/features/session/session-reducer";
 import Composer from "./Composer";
@@ -12,6 +12,9 @@ interface SessionWorkspaceProps {
   onStop: () => void;
   onAnswerApproval: (callId: string, decision: ApprovalDecision) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
+  /** The user's rating of each turn's reply, by turn number. */
+  ratings?: Record<number, ReplyRating>;
+  onRate?: (turn: number, rating: ReplyRating | null) => void;
   /** Whether older events exist that are not loaded yet. */
   hasOlder?: boolean;
   loadingOlder?: boolean;
@@ -43,6 +46,8 @@ export default function SessionWorkspace({
   onStop,
   onAnswerApproval,
   onAnswerQuestion,
+  ratings,
+  onRate,
   hasOlder,
   loadingOlder,
   onLoadOlder,
@@ -71,6 +76,8 @@ export default function SessionWorkspace({
             error={state.error}
             onAnswerApproval={onAnswerApproval}
             onAnswerQuestion={onAnswerQuestion}
+            ratings={ratings}
+            onRate={onRate}
             hasOlder={hasOlder}
             loadingOlder={loadingOlder}
             onLoadOlder={onLoadOlder}
