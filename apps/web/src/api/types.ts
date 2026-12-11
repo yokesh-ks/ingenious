@@ -9,6 +9,12 @@ export type ApprovalMode = "ask" | "auto_edit" | "full_auto";
 
 export type SetApprovalModeRequest = { mode: ApprovalMode, };
 
+export type ReplyRating = "up" | "down";
+
+export type TurnRating = { turn: number, rating: ReplyRating, };
+
+export type SetRatingRequest = { rating: ReplyRating | null, };
+
 export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 export type SessionModel = { provider: string, model: string, effort: ReasoningEffort, };

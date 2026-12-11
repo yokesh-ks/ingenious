@@ -1,5 +1,5 @@
-import { CheckIcon, CopyIcon } from "lucide-react";
-import type { Usage } from "@/api/types";
+import { CheckIcon, CopyIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import type { ReplyRating, Usage } from "@/api/types";
 import { useCopy } from "@/components/markdown/code-tools";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatClock, formatTokens, totalTokens } from "../model/format";
@@ -12,10 +12,16 @@ export default function ReplyFooter({
   text,
   usage,
   at,
+  rating = null,
+  onRate,
 }: {
   text: string;
   usage: Usage | null;
   at: number | null;
+  /** The reply's rating, if the user gave one. */
+  rating?: ReplyRating | null;
+  /** Rates the reply; `null` clears it. Without it no rating shows. */
+  onRate?: (rating: ReplyRating | null) => void;
 }) {
   const { copied, copy } = useCopy(text);
   return (
@@ -29,6 +35,12 @@ export default function ReplyFooter({
         >
           {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
         </button>
+        {onRate && (
+          <>
+            <RateButton kind="up" rating={rating} onRate={onRate} />
+            <RateButton kind="down" rating={rating} onRate={onRate} />
+          </>
+        )}
         {usage && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -53,5 +65,32 @@ export default function ReplyFooter({
         {at !== null && <span className="tabular-nums">{formatClock(at)}</span>}
       </div>
     </TooltipProvider>
+  );
+}
+
+/** A thumb: pressing it rates the reply, pressing it again clears it. */
+function RateButton({
+  kind,
+  rating,
+  onRate,
+}: {
+  kind: ReplyRating;
+  rating: ReplyRating | null;
+  onRate: (rating: ReplyRating | null) => void;
+}) {
+  const pressed = rating === kind;
+  const Icon = kind === "up" ? ThumbsUpIcon : ThumbsDownIcon;
+  return (
+    <button
+      type="button"
+      aria-label={kind === "up" ? "Good reply" : "Bad reply"}
+      aria-pressed={pressed}
+      onClick={() => onRate(pressed ? null : kind)}
+      className={`inline-flex size-6 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground ${
+        pressed ? "bg-muted text-foreground" : ""
+      }`}
+    >
+      <Icon className="size-3.5" fill={pressed ? "currentColor" : "none"} />
+    </button>
   );
 }

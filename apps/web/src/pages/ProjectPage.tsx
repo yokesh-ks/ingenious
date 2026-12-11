@@ -14,6 +14,7 @@ import ProjectPicker from "@/features/session/components/ProjectPicker";
 import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
+import { useReplyRatings } from "@/features/session/hooks/use-reply-ratings";
 import { useSession } from "@/features/session/hooks/use-session";
 import type { TurnRecord } from "@/features/session/session-reducer";
 import StatisticsView from "@/features/stats/components/StatisticsView";
@@ -75,6 +76,7 @@ function SessionPane({
     answerApproval,
     answerQuestion,
   } = useSession(sessionId);
+  const { ratings, rate } = useReplyRatings(sessionId);
   const panel = useRef<WorkspacePanelControl>(null);
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
@@ -92,6 +94,8 @@ function SessionPane({
               onStop={stop}
               onAnswerApproval={answerApproval}
               onAnswerQuestion={answerQuestion}
+              ratings={ratings}
+              onRate={rate}
               hasOlder={hasOlder}
               loadingOlder={loadingOlder}
               onLoadOlder={loadOlder}

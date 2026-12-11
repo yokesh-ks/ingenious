@@ -92,6 +92,44 @@ pub struct SetApprovalModeRequest {
     pub mode: ApprovalMode,
 }
 
+/// A user's rating of an agent reply (PRD §6.2 Live session view).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ReplyRating {
+    Up,
+    Down,
+}
+
+impl ReplyRating {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Up => "up",
+            Self::Down => "down",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "up" => Some(Self::Up),
+            "down" => Some(Self::Down),
+            _ => None,
+        }
+    }
+}
+
+/// The rating of one turn's final reply; turns are numbered from 1.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TurnRating {
+    pub turn: u32,
+    pub rating: ReplyRating,
+}
+
+/// Body of `PUT /api/sessions/{id}/ratings/{turn}`; `null` clears the rating.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetRatingRequest {
+    pub rating: Option<ReplyRating>,
+}
+
 /// The provider, model and reasoning effort a session talks to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionModel {
@@ -1064,6 +1102,9 @@ pub fn typescript_bindings() -> String {
         Project::decl(&cfg),
         ApprovalMode::decl(&cfg),
         SetApprovalModeRequest::decl(&cfg),
+        ReplyRating::decl(&cfg),
+        TurnRating::decl(&cfg),
+        SetRatingRequest::decl(&cfg),
         ReasoningEffort::decl(&cfg),
         SessionModel::decl(&cfg),
         SetSessionModelRequest::decl(&cfg),
