@@ -4,7 +4,13 @@ import { ApiRequestError, api } from "../client";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const project = { id: "p1", name: "ingenious", path: "/code/ingenious", last_opened_at: 1 };
+const project = {
+  id: "p1",
+  name: "ingenious",
+  path: "/code/ingenious",
+  last_opened_at: 1,
+  missing: false,
+};
 
 describe("api client", () => {
   it("lists recent projects", async () => {
@@ -62,7 +68,7 @@ describe("api client", () => {
   });
 
   it("renames, opens and deletes a project by its encoded id", async () => {
-    const project = { id: "a b", name: "n", path: "/p", last_opened_at: 1 };
+    const project = { id: "a b", name: "n", path: "/p", last_opened_at: 1, missing: false };
     const fetch = fakeFetch({
       "PATCH /api/projects/a%20b": project,
       "POST /api/projects/a%20b/open-in": project,
