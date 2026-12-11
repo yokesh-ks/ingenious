@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import AppearanceSection from "@/features/settings/components/AppearanceSection";
 import ArchivedSessionsPage from "@/features/settings/components/ArchivedSessionsPage";
 import GitHubSection from "@/features/settings/components/GitHubSection";
+import ProjectsSection from "@/features/settings/components/ProjectsSection";
 import ProviderKeys from "@/features/settings/components/ProviderKeys";
 import SessionDefaultsForm from "@/features/settings/components/SessionDefaultsForm";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/features/settings/settings-sections";
@@ -11,6 +12,7 @@ const PAGES: Record<SettingsSectionId, ComponentType> = {
   archived: ArchivedSessionsPage,
   providers: ProviderKeys,
   defaults: SessionDefaultsForm,
+  projects: ProjectsSection,
   github: GitHubSection,
 };
 

@@ -76,6 +76,7 @@ function post<T>(path: string, body: unknown, method = "POST"): Promise<T> {
 
 export const api = {
   recentProjects: () => request<Project[]>("/api/projects"),
+  allProjects: () => request<Project[]>("/api/projects?all=true"),
   openProject: (path: string) =>
     post<Project>("/api/projects", { path } satisfies OpenProjectRequest),
   getProject: (id: string) => request<Project>(`/api/projects/${encodeURIComponent(id)}`),

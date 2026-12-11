@@ -4,8 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeFetch } from "@/test/fake-fetch";
 import ProjectPicker from "../../components/ProjectPicker";
 
-const ingenious = { id: "p1", name: "ingenious", path: "/code/ingenious", last_opened_at: 2 };
-const other = { id: "p2", name: "other", path: "/code/other", last_opened_at: 1 };
+const ingenious = {
+  id: "p1",
+  name: "ingenious",
+  path: "/code/ingenious",
+  last_opened_at: 2,
+  missing: false,
+};
+const other = { id: "p2", name: "other", path: "/code/other", last_opened_at: 1, missing: false };
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -27,7 +27,9 @@ function renderNav() {
 describe("ProjectsNav", () => {
   it("lists recent projects", async () => {
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [
+        { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1, missing: false },
+      ],
     });
     renderNav();
     expect(await screen.findByRole("button", { name: "ingenious" })).toBeInTheDocument();
@@ -57,6 +59,7 @@ describe("ProjectsNav", () => {
         name: "ingenious",
         path: "/home/ingenious",
         last_opened_at: 2,
+        missing: false,
       },
     });
     renderNav();
@@ -95,7 +98,13 @@ describe("ProjectsNav", () => {
   });
 
   describe("project row actions", () => {
-    const ingenious = { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 };
+    const ingenious = {
+      id: "p1",
+      name: "ingenious",
+      path: "/f",
+      last_opened_at: 1,
+      missing: false,
+    };
 
     async function openMenu() {
       await userEvent.click(await screen.findByRole("button", { name: "Actions for ingenious" }));
@@ -199,7 +208,13 @@ describe("ProjectsNav", () => {
   });
 
   describe("session row actions", () => {
-    const ingenious = { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 };
+    const ingenious = {
+      id: "p1",
+      name: "ingenious",
+      path: "/f",
+      last_opened_at: 1,
+      missing: false,
+    };
     const session = (over = {}) => ({
       id: "s1",
       project_id: "p1",
@@ -324,7 +339,9 @@ describe("ProjectsNav", () => {
 
   it("expanding a project navigates to it and lists its sessions", async () => {
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [
+        { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1, missing: false },
+      ],
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",
@@ -347,7 +364,9 @@ describe("ProjectsNav", () => {
   it("highlights the active session and auto-expands its project", async () => {
     window.history.replaceState(null, "", "/projects/p1/sessions/s1");
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [
+        { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1, missing: false },
+      ],
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",
@@ -369,7 +388,9 @@ describe("ProjectsNav", () => {
   it("clicking a session connects its socket", async () => {
     window.history.replaceState(null, "", "/projects/p1");
     fakeFetch({
-      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 }],
+      "GET /api/projects": [
+        { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1, missing: false },
+      ],
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",

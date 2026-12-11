@@ -113,8 +113,22 @@ impl From<ProjectError> for ApiFailure {
 
 type ApiResult<T> = Result<Json<T>, ApiFailure>;
 
-async fn recent_projects(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Project>> {
-    Ok(Json(projects::recent_projects(&state.db).await?))
+#[derive(Deserialize)]
+struct ProjectsQuery {
+    /// True lists every project, not just the most recent ones.
+    #[serde(default)]
+    all: bool,
+}
+
+async fn recent_projects(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<ProjectsQuery>,
+) -> ApiResult<Vec<Project>> {
+    Ok(Json(if query.all {
+        projects::all_projects(&state.db).await?
+    } else {
+        projects::recent_projects(&state.db).await?
+    }))
 }
 
 async fn open_project(
