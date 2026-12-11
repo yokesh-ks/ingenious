@@ -157,6 +157,55 @@ pub async fn update_session(
     Ok(done.rows_affected() == 1)
 }
 
+/// Every rated turn of a session, in turn order, as `(turn, rating)`.
+pub async fn list_ratings(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<Vec<(i64, String)>, DbError> {
+    Ok(
+        sqlx::query_as(
+            "SELECT turn, rating FROM reply_ratings WHERE session_id = ?1 ORDER BY turn",
+        )
+        .bind(session_id)
+        .fetch_all(pool)
+        .await?,
+    )
+}
+
+/// Rates a turn's reply, or clears the rating when `rating` is `None`.
+/// False when the session does not exist.
+pub async fn set_rating(
+    pool: &SqlitePool,
+    session_id: &str,
+    turn: i64,
+    rating: Option<&str>,
+) -> Result<bool, DbError> {
+    if get_session(pool, session_id).await?.is_none() {
+        return Ok(false);
+    }
+    match rating {
+        Some(rating) => {
+            sqlx::query(
+                "INSERT INTO reply_ratings (session_id, turn, rating) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (session_id, turn) DO UPDATE SET rating = excluded.rating",
+            )
+            .bind(session_id)
+            .bind(turn)
+            .bind(rating)
+            .execute(pool)
+            .await?;
+        }
+        None => {
+            sqlx::query("DELETE FROM reply_ratings WHERE session_id = ?1 AND turn = ?2")
+                .bind(session_id)
+                .bind(turn)
+                .execute(pool)
+                .await?;
+        }
+    }
+    Ok(true)
+}
+
 /// Deletes one session; false when it does not exist.
 pub async fn delete_session(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
     let done = sqlx::query("DELETE FROM sessions WHERE id = ?1")

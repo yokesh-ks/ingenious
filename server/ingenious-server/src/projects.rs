@@ -72,6 +72,8 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
         .route("/sessions/{id}/model", put(set_session_model))
         .route("/sessions/{id}/sandbox", get(session_sandbox))
+        .route("/sessions/{id}/ratings", get(list_ratings))
+        .route("/sessions/{id}/ratings/{turn}", put(set_rating))
         .route("/fs/pick-folder", post(pick_folder))
         .route("/models", get(model_catalog))
 }
@@ -206,6 +208,25 @@ fn ensure_idle(state: &AppState, session_id: &str, action: &str) -> Result<(), A
         ));
     }
     Ok(())
+}
+
+/// The rated turns of a session.
+async fn list_ratings(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<api_types::TurnRating>> {
+    Ok(Json(projects::list_ratings(&state.db, &id).await?))
+}
+
+/// Rates a turn's reply, or clears its rating; returns the rated turns.
+async fn set_rating(
+    State(state): State<Arc<AppState>>,
+    Path((id, turn)): Path<(String, u32)>,
+    Json(body): Json<api_types::SetRatingRequest>,
+) -> ApiResult<Vec<api_types::TurnRating>> {
+    Ok(Json(
+        projects::set_rating(&state.db, &id, turn, body.rating).await?,
+    ))
 }
 
 /// Renames, pins or archives a session.
@@ -1878,6 +1899,51 @@ mod tests {
             .await
             .unwrap();
         (res.status(), res.json().await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_reply_rating_is_kept_changed_and_cleared() {
+        let (api, _) = start().await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let sid = sessions[0]["id"].as_str().unwrap();
+        let list = format!("{api}/sessions/{sid}/ratings");
+        let (_, none) = get_json(&list).await;
+        assert_eq!(none, json!([]));
+
+        let (status, rated) = send(
+            reqwest::Method::PUT,
+            &format!("{list}/2"),
+            json!({ "rating": "up" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rated, json!([{ "turn": 2, "rating": "up" }]));
+
+        let (_, changed) = send(
+            reqwest::Method::PUT,
+            &format!("{list}/2"),
+            json!({ "rating": "down" }),
+        )
+        .await;
+        assert_eq!(changed, json!([{ "turn": 2, "rating": "down" }]));
+        let (_, listed) = get_json(&list).await;
+        assert_eq!(listed, changed);
+
+        let (_, cleared) = send(
+            reqwest::Method::PUT,
+            &format!("{list}/2"),
+            json!({ "rating": null }),
+        )
+        .await;
+        assert_eq!(cleared, json!([]));
+
+        let (status, _) = send(
+            reqwest::Method::PUT,
+            &format!("{api}/sessions/missing/ratings/1"),
+            json!({ "rating": "up" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

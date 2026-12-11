@@ -239,6 +239,38 @@ pub async fn update_session(
     get_session(pool, id).await
 }
 
+/// A session's rated turns, in turn order.
+pub async fn list_ratings(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<Vec<api_types::TurnRating>, ProjectError> {
+    let rows = db::list_ratings(pool, session_id).await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(turn, rating)| {
+            Some(api_types::TurnRating {
+                turn: u32::try_from(turn).ok()?,
+                rating: api_types::ReplyRating::parse(&rating)?,
+            })
+        })
+        .collect())
+}
+
+/// Rates a turn's reply (or clears the rating) and returns the session's
+/// rated turns.
+pub async fn set_rating(
+    pool: &SqlitePool,
+    session_id: &str,
+    turn: u32,
+    rating: Option<api_types::ReplyRating>,
+) -> Result<Vec<api_types::TurnRating>, ProjectError> {
+    let stored = rating.map(api_types::ReplyRating::as_str);
+    if !db::set_rating(pool, session_id, i64::from(turn), stored).await? {
+        return Err(ProjectError::NotFound);
+    }
+    list_ratings(pool, session_id).await
+}
+
 /// Creates the record of a fork of `session_id`: same project, model and
 /// approval mode. The caller copies the session's log.
 pub async fn create_fork(pool: &SqlitePool, session_id: &str) -> Result<Session, ProjectError> {
