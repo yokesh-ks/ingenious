@@ -204,3 +204,26 @@ async fn new_sessions_ask_for_approval_and_the_mode_can_change() {
         Err(ProjectError::NotFound)
     ));
 }
+
+#[tokio::test]
+async fn all_projects_lists_every_project_and_marks_a_deleted_folder() {
+    let pool = pool().await;
+    let mut kept = Vec::new();
+    for i in 0..22 {
+        let path = repo(&format!("app{i}"));
+        projects::open_project(&pool, path.to_str().unwrap())
+            .await
+            .unwrap();
+        kept.push(path);
+    }
+    assert_eq!(projects::recent_projects(&pool).await.unwrap().len(), 20);
+
+    let gone = kept.remove(0);
+    fs::remove_dir_all(&gone).unwrap();
+
+    let all = projects::all_projects(&pool).await.unwrap();
+    assert_eq!(all.len(), 22);
+    let missing: Vec<_> = all.iter().filter(|p| p.missing).collect();
+    assert_eq!(missing.len(), 1);
+    assert_eq!(missing[0].path, gone.to_string_lossy());
+}

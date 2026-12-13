@@ -10,6 +10,8 @@ pub struct Project {
     pub path: String,
     #[ts(type = "number")]
     pub last_opened_at: i64,
+    /// True when the project's folder is no longer on disk.
+    pub missing: bool,
 }
 
 /// How hard the model thinks before answering (PRD §6.1 Models and

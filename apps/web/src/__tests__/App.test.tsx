@@ -26,7 +26,13 @@ describe("App", () => {
     window.history.replaceState(null, "", "/projects/p1/sessions/s1");
     fakeFetch({
       "GET /api/projects": [],
-      "GET /api/projects/p1": { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1 },
+      "GET /api/projects/p1": {
+        id: "p1",
+        name: "ingenious",
+        path: "/f",
+        last_opened_at: 1,
+        missing: false,
+      },
       "GET /api/projects/p1/sessions": [
         {
           id: "s1",
@@ -121,6 +127,7 @@ describe("App", () => {
       ["Appearance", "/settings/appearance"],
       ["Providers", "/settings/providers"],
       ["Session defaults", "/settings/defaults"],
+      ["Projects", "/settings/projects"],
       ["GitHub", "/settings/github"],
       ["Archived Sessions", "/settings/archived"],
     ]);

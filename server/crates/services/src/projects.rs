@@ -37,6 +37,7 @@ pub fn now_ms() -> i64 {
 
 fn project(row: ProjectRow) -> Project {
     Project {
+        missing: !std::path::Path::new(&row.path).is_dir(),
         id: row.id,
         name: row.name,
         path: row.path,
@@ -83,6 +84,12 @@ pub async fn open_project(pool: &SqlitePool, path: &str) -> Result<Project, Proj
 
 pub async fn recent_projects(pool: &SqlitePool) -> Result<Vec<Project>, ProjectError> {
     let rows = db::recent_projects(pool, RECENT_LIMIT).await?;
+    Ok(rows.into_iter().map(project).collect())
+}
+
+/// Every project the user has opened, newest first, with no limit.
+pub async fn all_projects(pool: &SqlitePool) -> Result<Vec<Project>, ProjectError> {
+    let rows = db::recent_projects(pool, i64::MAX).await?;
     Ok(rows.into_iter().map(project).collect())
 }
 

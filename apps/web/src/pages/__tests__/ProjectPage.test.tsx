@@ -20,7 +20,13 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const project = { id: "p1", name: "ingenious", path: "/code/ingenious", last_opened_at: 1 };
+const project = {
+  id: "p1",
+  name: "ingenious",
+  path: "/code/ingenious",
+  last_opened_at: 1,
+  missing: false,
+};
 const session = (id: string, title: string, model: SessionModel | null = null) => ({
   id,
   project_id: "p1",

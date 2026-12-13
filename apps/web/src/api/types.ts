@@ -3,7 +3,11 @@
 
 export type JsonValue = number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null;
 
-export type Project = { id: string, name: string, path: string, last_opened_at: number, };
+export type Project = { id: string, name: string, path: string, last_opened_at: number, 
+/**
+ * True when the project's folder is no longer on disk.
+ */
+missing: boolean, };
 
 export type ApprovalMode = "ask" | "auto_edit" | "full_auto";
 
