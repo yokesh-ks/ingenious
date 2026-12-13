@@ -114,7 +114,7 @@ function SessionPane({
         } else if (Notification.permission !== "denied" && project?.name) {
           // Request permission for future turns
           Notification.requestPermission().then((permission) => {
-            if (permission === "granted") {
+            if (permission === "granted" && document.visibilityState === "hidden") {
               const outcome = lastTurn.status === "completed" ? "completed" : "failed";
               const message = `${project.name}: Turn ${outcome}`;
               new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
