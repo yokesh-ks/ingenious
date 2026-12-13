@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { SandboxInfo } from "@/api/types";
 import { Label } from "@/components/ui/label";
@@ -7,7 +7,6 @@ import { Switch } from "@/components/ui/switch";
 interface SandboxSettingsProps {
   sandbox: SandboxInfo | null;
   sessionId: string;
-  onChange: (network: boolean) => void;
   disabled?: boolean;
 }
 
@@ -15,7 +14,6 @@ interface SandboxSettingsProps {
 export default function SandboxSettings({
   sandbox,
   sessionId,
-  onChange,
   disabled = false,
 }: SandboxSettingsProps) {
   const [saving, setSaving] = useState(false);
@@ -23,21 +21,23 @@ export default function SandboxSettings({
 
   const networkEnabled = sandbox?.network ?? false;
 
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
+
   const handleToggle = useCallback(
     async (checked: boolean) => {
-      if (disabled || saving) return;
+      if (disabled || savingRef.current) return;
       setSaving(true);
       setError(null);
       try {
         await api.setSandboxPolicy(sessionId, checked);
-        onChange(checked);
       } catch (err) {
         setError((err as Error).message);
       } finally {
         setSaving(false);
       }
     },
-    [disabled, saving, sessionId, onChange],
+    [disabled, sessionId],
   );
 
   if (!sandbox) {
