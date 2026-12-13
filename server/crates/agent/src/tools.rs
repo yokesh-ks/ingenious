@@ -247,7 +247,7 @@ impl ToolBox {
             },
             ToolSpec {
                 name: SUBAGENT,
-                description: "Hand a focused job to a helper agent that runs in parallel and reports back. The helper has its own context and does not add its steps to the main thread. Use for research, writing tests, or investigating a failure.",
+                description: "Hand a focused job to a helper agent that runs sequentially and reports back. The helper has its own context and does not add its steps to the main thread. Use for research, writing tests, or investigating a failure.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
