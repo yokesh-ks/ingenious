@@ -395,11 +395,9 @@ working.
     adapted from https://github.com/Graphify-Labs/graphify (Apache-2.0,
     see its `LICENSE` and `NOTICE`).
   - `issue-autopilot/`: takes unattended work without a named issue —
-    filters the open issues to an eligible pool, prefers P0/P1 issues
-    first, picks at random within that tier (reproducible with a seed,
-    previewable with `--dry-run`), skips the run when 3 or more
-    autopilot-opened PRs are already unreviewed, then hands the selected
-    issue through `workspace-setup`, `code-assist`, `pr-gate`,
+    filters the open issues to an eligible pool, picks one at random
+    (reproducible with a seed, previewable with `--dry-run`), then hands
+    it through `workspace-setup`, `code-assist`, `pr-gate`,
     `change-review` and `branch-finishing` to one PR that waits for human
     review; never merges. Run every 2 hours by the `issue-autopilot`
     scheduled task.
