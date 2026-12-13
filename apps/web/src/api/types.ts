@@ -9,6 +9,8 @@ export type ApprovalMode = "ask" | "auto_edit" | "full_auto";
 
 export type SetApprovalModeRequest = { mode: ApprovalMode, };
 
+export type SandboxPolicyRequest = { network: boolean, };
+
 export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 export type SessionModel = { provider: string, model: string, effort: ReasoningEffort, };
