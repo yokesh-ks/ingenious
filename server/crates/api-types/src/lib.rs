@@ -92,6 +92,12 @@ pub struct SetApprovalModeRequest {
     pub mode: ApprovalMode,
 }
 
+/// Body of `PATCH /api/sessions/{id}/sandbox`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SandboxPolicyRequest {
+    pub network: bool,
+}
+
 /// The provider, model and reasoning effort a session talks to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionModel {
@@ -1064,6 +1070,7 @@ pub fn typescript_bindings() -> String {
         Project::decl(&cfg),
         ApprovalMode::decl(&cfg),
         SetApprovalModeRequest::decl(&cfg),
+        SandboxPolicyRequest::decl(&cfg),
         ReasoningEffort::decl(&cfg),
         SessionModel::decl(&cfg),
         SetSessionModelRequest::decl(&cfg),
