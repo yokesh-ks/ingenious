@@ -86,9 +86,7 @@ function SessionPane({
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex items-center justify-between">
             <SandboxBadge sandbox={sandbox} />
-            {sandbox && (
-              <SandboxSettings sandbox={sandbox} sessionId={sessionId} onChange={() => {}} />
-            )}
+            {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}
           </div>
           {view === "chat" && (
             <SessionWorkspace

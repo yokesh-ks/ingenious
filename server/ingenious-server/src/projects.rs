@@ -735,11 +735,24 @@ async fn update_sandbox(
     Json(body): Json<SandboxPolicyRequest>,
 ) -> ApiResult<SandboxInfo> {
     crate::routes::ensure_open(&state, &id).await;
+    // Prevent changing sandbox policy while a turn is running
+    if state.agent.is_running(&id) {
+        return Err(ApiFailure(
+            StatusCode::CONFLICT,
+            "the sandbox policy can change once this turn has finished".into(),
+        ));
+    }
+    // Get the session's project folder for the fallback policy
+    let project_folder = services::projects::session_folder(&state.db, &id)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
     // Get the current policy to preserve writable folders, then update network
     let current_policy = state
         .agent
         .policy(&id)
-        .unwrap_or_else(|| sandbox::Policy::project(std::path::Path::new(".")));
+        .unwrap_or_else(|| sandbox::Policy::project(&project_folder));
     let policy = sandbox::Policy {
         writable: current_policy.writable,
         network: body.network,
