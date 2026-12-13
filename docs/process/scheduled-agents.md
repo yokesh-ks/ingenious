@@ -7,5 +7,4 @@
 | issue-autopilot | [automation/issue-autopilot.md](automation/issue-autopilot.md) |
 | triage-sweep | [automation/triage-sweep.md](automation/triage-sweep.md) |
 | pr-health-check | [automation/pr-health-check.md](automation/pr-health-check.md) |
-| merge-ready-nudge | [automation/merge-ready-nudge.md](automation/merge-ready-nudge.md) |
 | branch-cleanup | [automation/branch-cleanup.md](automation/branch-cleanup.md) |
