@@ -268,11 +268,6 @@ working.
     PRs and CI, the `epic/<N>` branch and quiet stories — in one health
     comment per epic that it edits in place, and adds `stale` after 14
     quiet days. Not scheduled; invoke directly on request.
-  - `pr-sweep/`: checks every open PR for CI failing over an hour, review
-    threads waiting over 24 hours, merge conflicts and "ready to merge",
-    in one status comment per PR that it edits in place; reports only
-    (no fixes, merges or auto-merge). Not scheduled; invoke directly on
-    request. The `pr-health-check` scheduled task uses `pr-heal` instead.
   - `retrospective/`: reviews a completed epic against its evidence
     (issues, PRs, review threads, ADRs, commits), produces a sourced
     retrospective document with an acceptance verdict, and proposes
