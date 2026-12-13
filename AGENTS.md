@@ -267,12 +267,7 @@ working.
   - `epic-health/`: reports on each In Progress epic — stories, matched
     PRs and CI, the `epic/<N>` branch and quiet stories — in one health
     comment per epic that it edits in place, and adds `stale` after 14
-    quiet days. Run daily by the `daily-epic-health` scheduled task.
-  - `pr-sweep/`: checks every open PR for CI failing over an hour, review
-    threads waiting over 24 hours, merge conflicts and "ready to merge",
-    in one status comment per PR that it edits in place; reports only
-    (no fixes, merges or auto-merge). Run hourly on weekdays by the
-    `pr-health-check` scheduled task.
+    quiet days. Not scheduled; invoke directly on request.
   - `retrospective/`: reviews a completed epic against its evidence
     (issues, PRs, review threads, ADRs, commits), produces a sourced
     retrospective document with an acceptance verdict, and proposes
@@ -404,7 +399,8 @@ working.
     (reproducible with a seed, previewable with `--dry-run`), then hands
     it through `workspace-setup`, `code-assist`, `pr-gate`,
     `change-review` and `branch-finishing` to one PR that waits for human
-    review; never merges.
+    review; never merges. Run every 2 hours by the `issue-autopilot`
+    scheduled task.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill
   in `.agents/skills/<name>/`, links it with

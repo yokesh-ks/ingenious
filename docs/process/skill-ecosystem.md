@@ -16,7 +16,7 @@ its default-branch head, not only its README.
 | Issue and project management | `issue-create`, `issue-triage`, `issue-autopilot`, `create-branch`, `roadmap-planning`, `epic-health` | — |
 | Architecture and technical design | `decision-records`, `adhd`, `stack-recon`, `code-graph`, `diagram-design` | — |
 | Development workflow | `workspace-setup`, `agent-sop` (`code-assist`), `tdd`, `systematic-debugging`, `write-commit`, `handoff` | — |
-| Code quality and PR automation | `change-review`, `simplicity-review`, `pr-gate`, `pr-creator`, `pr-heal`, `address-pr-comments`, `branch-finishing`, `branch-cleanup`, `pr-sweep`, `dependency-check` | — |
+| Code quality and PR automation | `change-review`, `simplicity-review`, `pr-gate`, `pr-creator`, `pr-heal`, `address-pr-comments`, `branch-finishing`, `branch-cleanup`, `dependency-check` | — |
 | Testing and QA | `tdd`, `verify-before-done`, `pr-gate`, `webapp-testing` | No end-to-end suite in CI (by choice) |
 | UI/UX and design consistency | `frontend-design`, `web-design-guidelines`, `webapp-testing` | — |
 | Research and knowledge | `deep-research`, `signal-intake`, `stack-recon`, `code-graph` | — |
