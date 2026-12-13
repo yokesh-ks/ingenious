@@ -6,7 +6,7 @@ use std::{
 
 use agent::tools::{
     html_to_text, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP, READ,
-    TODO_WRITE, WEB_FETCH, WRITE,
+    SUBAGENT, TODO_WRITE, WEB_FETCH, WRITE,
 };
 use serde_json::json;
 
@@ -75,7 +75,8 @@ fn specs_describe_the_file_tools_and_the_shell() {
             WEB_FETCH,
             BASH,
             TODO_WRITE,
-            ASK_USER_QUESTION
+            ASK_USER_QUESTION,
+            SUBAGENT
         ]
     );
     for spec in project.tools().specs() {
