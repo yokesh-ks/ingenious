@@ -1774,55 +1774,13 @@ impl Agent {
         // Create a subagent session ID
         let subagent_session_id = format!("{}-subagent-{}", session_id, call_id);
 
-        // Get the model client
-        let model_client = match model_choice {
-            Some((provider, model)) => {
-                match self.providers.resolve(&providers::ModelChoice {
-                    provider,
-                    model,
-                    effort: None,
-                }) {
-                    Ok(client) => client,
-                    Err(err) => {
-                        let outcome = tools::ToolOutcome::error(format!("failed to get model client: {}", err));
-                        let ended_at = services::log::now_ms();
-                        self.events.publish(SessionEvent::ToolResult {
-                            session_id: session_id.to_string(),
-                            call_id: call_id.clone(),
-                            output: outcome.output.clone(),
-                            is_error: outcome.is_error,
-                            exit_code: None,
-                            meta: None,
-                            started_at,
-                            ended_at,
-                        });
-                        return ContentBlock::ToolResult {
-                            tool_use_id: call_id,
-                            content: outcome.output,
-                            is_error: outcome.is_error,
-                        };
-                    }
-                }
-            }
-            None => {
-                let outcome = tools::ToolOutcome::error("no model configured for session");
-                let ended_at = services::log::now_ms();
-                self.events.publish(SessionEvent::ToolResult {
-                    session_id: session_id.to_string(),
-                    call_id: call_id.clone(),
-                    output: outcome.output.clone(),
-                    is_error: outcome.is_error,
-                    exit_code: None,
-                    meta: None,
-                    started_at,
-                    ended_at,
-                });
-                return ContentBlock::ToolResult {
-                    tool_use_id: call_id,
-                    content: outcome.output,
-                    is_error: outcome.is_error,
-                };
-            }
+        // Get the parent session's approval mode for the subagent
+        let approval_mode = {
+            let sessions = self.sessions.lock().unwrap();
+            sessions
+                .get(session_id)
+                .and_then(|s| s.approval_mode)
+                .unwrap_or(api_types::ApprovalMode::FullAuto)
         };
 
         // Run the subagent in a separate task
@@ -1831,10 +1789,12 @@ impl Agent {
         let sandbox = self.sandbox.clone();
         let task_clone = task.clone();
         let context_files_clone = context_files.clone();
+        let context_clone = context.clone();
         let tools_clone = tools.clone();
         let call_id_clone = call_id.clone();
         let session_id_clone = session_id.to_string();
         let subagent_session_id_clone = subagent_session_id.clone();
+        let approval_mode_clone = approval_mode;
 
         // Use a oneshot channel to get the result back
         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -1844,8 +1804,9 @@ impl Agent {
             let mut subagent = Agent::with_providers((*providers).clone(), events);
             subagent.sandbox = sandbox;
 
-            // Open a session for the subagent
+            // Open a session for the subagent with inherited approval mode
             subagent.open_session(&subagent_session_id_clone, tools_clone.clone());
+            subagent.set_approval_mode(&subagent_session_id_clone, approval_mode_clone);
 
             // Build the prompt for the subagent
             let prompt = format!(
@@ -1854,7 +1815,7 @@ impl Agent {
                 if context_files_clone.is_empty() {
                     "None".to_string()
                 } else {
-                    context_files_clone.join(", ")
+                    context_clone
                 }
             );
 
@@ -1983,8 +1944,12 @@ async fn run_subagent_turn(
 
         // Execute tool calls directly using ToolBox (avoiding agent.run_tool which holds MutexGuard across await)
         let mut next = Vec::with_capacity(calls.len());
+        let events = agent.events.clone();
+        let approval_mode = agent.approval_mode(session_id).unwrap_or(api_types::ApprovalMode::FullAuto);
+        let sandbox = agent.sandbox().clone();
+        let policy = agent.policy(session_id).unwrap_or_else(|| sandbox::Policy::project(tools.root()));
         for (call_id, name, input) in calls {
-            let result = run_subagent_tool(&tools, call_id, name, input, cancelled.clone()).await;
+            let result = run_subagent_tool(&tools, &events, session_id, approval_mode, turn, step, call_id, name, input, cancelled.clone(), &sandbox, &policy).await;
             next.push(result);
         }
 
@@ -1999,10 +1964,17 @@ async fn run_subagent_turn(
 /// This is a simplified version of Agent::run_tool that doesn't require the sessions mutex.
 async fn run_subagent_tool(
     tools: &ToolBox,
+    events: &EventService,
+    session_id: &str,
+    approval_mode: api_types::ApprovalMode,
+    turn: u32,
+    step: u32,
     call_id: String,
     name: String,
     input: serde_json::Value,
     cancelled: watch::Receiver<bool>,
+    sandbox: &sandbox::Sandbox,
+    policy: &sandbox::Policy,
 ) -> ContentBlock {
     // Check for interruption
     if *cancelled.borrow() {
@@ -2013,11 +1985,172 @@ async fn run_subagent_tool(
         };
     }
 
+    let started_at = services::log::now_ms();
+
+    // Handle special tools that the main agent handles specially
+    if name == tools::ASK_USER_QUESTION {
+        // Subagents cannot ask user questions - return an error
+        let ended_at = services::log::now_ms();
+        events.publish(SessionEvent::ToolResult {
+            session_id: session_id.to_string(),
+            call_id: call_id.clone(),
+            output: "Subagents cannot use ask_user_question".to_string(),
+            is_error: true,
+            exit_code: None,
+            meta: None,
+            started_at,
+            ended_at,
+        });
+        return ContentBlock::ToolResult {
+            tool_use_id: call_id,
+            content: "Subagents cannot use ask_user_question".to_string(),
+            is_error: true,
+        };
+    }
+    if name == tools::TODO_WRITE {
+        // Subagents cannot write todos - return an error
+        let ended_at = services::log::now_ms();
+        events.publish(SessionEvent::ToolResult {
+            session_id: session_id.to_string(),
+            call_id: call_id.clone(),
+            output: "Subagents cannot use todo_write".to_string(),
+            is_error: true,
+            exit_code: None,
+            meta: None,
+            started_at,
+            ended_at,
+        });
+        return ContentBlock::ToolResult {
+            tool_use_id: call_id,
+            content: "Subagents cannot use todo_write".to_string(),
+            is_error: true,
+        };
+    }
+    if name == tools::WEB_FETCH {
+        // Subagents cannot fetch web content - return an error
+        let ended_at = services::log::now_ms();
+        events.publish(SessionEvent::ToolResult {
+            session_id: session_id.to_string(),
+            call_id: call_id.clone(),
+            output: "Subagents cannot use web_fetch".to_string(),
+            is_error: true,
+            exit_code: None,
+            meta: None,
+            started_at,
+            ended_at,
+        });
+        return ContentBlock::ToolResult {
+            tool_use_id: call_id,
+            content: "Subagents cannot use web_fetch".to_string(),
+            is_error: true,
+        };
+    }
+
+    // Publish ToolCall event for observability
+    events.publish(SessionEvent::ToolCall {
+        session_id: session_id.to_string(),
+        call_id: call_id.clone(),
+        name: name.clone(),
+        args: input.clone(),
+        turn,
+        step,
+    });
+
+    // Check approval for EDIT, WRITE, BASH
+    let (kind, key): (Option<api_types::ApprovalKind>, Option<String>) = match name.as_str() {
+        tools::EDIT | tools::WRITE => (
+            Some(api_types::ApprovalKind::Edit),
+            ToolBox::changed_path(&name, &input)
+                .and_then(|path| tools.project_path(&path).ok()),
+        ),
+        tools::BASH => (
+            Some(api_types::ApprovalKind::Command),
+            input["command"].as_str().map(String::from),
+        ),
+        _ => (None, None),
+    };
+
+    if let (Some(kind), Some(key)) = (kind, key) {
+        let allowed_key = format!("{kind:?}:{key}");
+        let needed = match kind {
+            api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
+            api_types::ApprovalKind::Command => approval_mode != api_types::ApprovalMode::FullAuto,
+        };
+        if needed {
+            // For subagents, we don't have an approval mechanism, so deny
+            let ended_at = services::log::now_ms();
+            let output = format!("Subagent requires approval for {name} but cannot prompt user");
+            events.publish(SessionEvent::ToolResult {
+                session_id: session_id.to_string(),
+                call_id: call_id.clone(),
+                output: output.clone(),
+                is_error: true,
+                exit_code: None,
+                meta: None,
+                started_at,
+                ended_at,
+            });
+            return ContentBlock::ToolResult {
+                tool_use_id: call_id,
+                content: output,
+                is_error: true,
+            };
+        }
+    }
+
     // For tools that work under a folder, we don't track baselines or instructions for subagents
     let edited = ToolBox::changed_path(&name, &input).and_then(|path| tools.project_path(&path).ok());
 
     let tools = tools.clone();
     let tracked = edited.clone();
+
+    // For BASH, we need to stream output
+    if name == tools::BASH {
+        if let Some(command) = input["command"].as_str() {
+            use crate::shell::{run_in, Line};
+            let call_id_for_shell = call_id.clone();
+            let shell_outcome = run_in(
+                sandbox,
+                policy,
+                tools.root(),
+                command,
+                move |line: Line| {
+                    events.publish(SessionEvent::ToolOutput {
+                        session_id: session_id.to_string(),
+                        call_id: call_id_for_shell.clone(),
+                        stream: line.stream,
+                        text: line.text,
+                    });
+                },
+                cancelled,
+            )
+            .await;
+
+            let ended_at = services::log::now_ms();
+            let output = shell_outcome.output;
+            let is_error = shell_outcome.is_error;
+            let exit_code = shell_outcome.exit_code;
+            events.publish(SessionEvent::ToolResult {
+                session_id: session_id.to_string(),
+                call_id: call_id.clone(),
+                output: output.clone(),
+                is_error,
+                exit_code,
+                meta: Some(serde_json::json!({
+                    "cwd": tools.root().display().to_string(),
+                    "exit_code": exit_code,
+                    "duration_ms": ended_at.saturating_sub(started_at),
+                })),
+                started_at,
+                ended_at,
+            });
+            return ContentBlock::ToolResult {
+                tool_use_id: call_id,
+                content: output,
+                is_error,
+            };
+        }
+    }
 
     let (mut outcome, baseline, current, nested) =
         tokio::task::spawn_blocking(move || {
@@ -2041,6 +2174,18 @@ async fn run_subagent_tool(
     outcome
         .output
         .push_str(&instructions::render_nested(&nested));
+
+    let ended_at = services::log::now_ms();
+    events.publish(SessionEvent::ToolResult {
+        session_id: session_id.to_string(),
+        call_id: call_id.clone(),
+        output: outcome.output.clone(),
+        is_error: outcome.is_error,
+        exit_code: None,
+        meta: None,
+        started_at,
+        ended_at,
+    });
 
     ContentBlock::ToolResult {
         tool_use_id: call_id,
