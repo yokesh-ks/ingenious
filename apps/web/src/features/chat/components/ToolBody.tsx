@@ -12,7 +12,7 @@ import TodoList from "./cards/TodoList";
 /**
  * What an opened tool row shows: the approval card while one waits, the
  * question card, or the call's own card (terminal, file, diff, plan or
- * text), with Inspect under it.
+ * text). Inspect sits under every one of them.
  */
 export default function ToolBody({
   tool,
@@ -23,29 +23,26 @@ export default function ToolBody({
   onAnswerApproval?: (callId: string, decision: ApprovalDecision) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
 }) {
-  if (tool.question) {
-    return (
-      <QuestionPanel
-        card={tool.question}
-        onSubmit={onAnswerQuestion && ((answers) => onAnswerQuestion(tool.callId, answers))}
-      />
-    );
-  }
   const waiting = tool.approval?.status === "pending";
   return (
     <div className="flex flex-col gap-1">
-      {tool.approval && (
-        <ApprovalPanel
-          approval={tool.approval}
-          onAnswer={onAnswerApproval && ((decision) => onAnswerApproval(tool.callId, decision))}
+      {tool.question ? (
+        <QuestionPanel
+          card={tool.question}
+          onSubmit={onAnswerQuestion && ((answers) => onAnswerQuestion(tool.callId, answers))}
         />
-      )}
-      {!waiting && (
+      ) : (
         <>
-          <Card tool={tool} />
-          <InspectButton callId={tool.callId} />
+          {tool.approval && (
+            <ApprovalPanel
+              approval={tool.approval}
+              onAnswer={onAnswerApproval && ((decision) => onAnswerApproval(tool.callId, decision))}
+            />
+          )}
+          {!waiting && <Card tool={tool} />}
         </>
       )}
+      <InspectButton callId={tool.callId} />
     </div>
   );
 }
