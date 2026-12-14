@@ -403,7 +403,7 @@ working.
     (reproducible with a seed, previewable with `--dry-run`), then hands
     it through `workspace-setup`, `code-assist`, `pr-gate`,
     `change-review` and `branch-finishing` to one PR that waits for human
-    review; never merges. Run every 2 hours by the `issue-autopilot`
+    review; never merges. Run every 3 hours by the `issue-autopilot`
     scheduled task.
 
   To add, adapt or vendor a skill, use `skill-creator`. It places the skill

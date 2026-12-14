@@ -2,9 +2,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Schedule** | Every 2 hours (`0 */2 * * *`) |
+| **Schedule** | Every 3 hours (`0 */3 * * *`) |
 | **Skill invoked** | `issue-autopilot` |
-| **Prompt** | `/issue-autopilot Repository: yokesh-ks/ingenious. This is the scheduled run every 2 hours. Follow .agents/skills/issue-autopilot/SKILL.md.` |
+| **Prompt** | `/issue-autopilot Repo: yokesh-ks/ingenious.` |
 
 ## Trigger conditions
 
