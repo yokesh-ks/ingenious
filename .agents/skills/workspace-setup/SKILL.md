@@ -7,10 +7,11 @@ compatibility: Requires git, the GitHub CLI (gh), Rust (cargo) and Node.js with 
 
 # Workspace setup
 
-Give change work its own correctly named branch, and a git worktree when the
-checkout is not safe to share, then record a clean baseline before the first
-edit. Isolation keeps `main` and other agents' work intact. The baseline
-lets you tell new failures from ones that were already there.
+Give change work its own worktree branched from `origin/main`, then record a
+clean baseline before the first edit. Every piece of change work gets a
+worktree — no exceptions. Isolation keeps `main` and other agents' work
+intact. The baseline lets you tell new failures from ones that were already
+there.
 
 **Core rule:** detect before you create. Never nest a worktree, and never
 touch changes you did not make.
@@ -56,20 +57,19 @@ git worktree list
   as a normal checkout.
 - Otherwise you are in the main checkout. Continue.
 
-### 2. Name and create the branch
+### 2. Resolve the issue and determine the branch name
 
-An issue is always required before creating a branch.
+An issue is always required before creating a worktree or branch.
 
 **If no issue number was provided**, invoke `issue-create` first. Gather the
 minimum inputs (`type`, `title`, `area`) from the user or the task
 description, then create the issue and use the returned number below.
 
-**Once an issue number is in hand**, delegate to `create-branch`. Pass the
-issue number and `origin/main` as the source branch (or the explicit base
-the user requested). `create-branch` handles issue-type discovery, slug
-normalisation, `git check-ref-format` validation, preflight checks and
-checkout. If it succeeds, skip to step 5. If it reports a conflict (dirty
-tree, existing branch), handle it per step 4 and re-invoke.
+**Once an issue number is in hand**, ask `create-branch` to resolve the
+branch name only — issue-type discovery, slug normalisation and
+`git check-ref-format` validation — but do **not** let it create or check
+out the branch yet. The worktree (step 4) will pass the resolved name to
+`git worktree add` and then invoke `create-branch` from inside it.
 
 ### 3. Fetch the base
 
@@ -77,51 +77,37 @@ tree, existing branch), handle it per step 4 and re-invoke.
 git fetch origin main
 ```
 
-Branch from `origin/main`, never from the current branch or another
+Always branch from `origin/main`, never from the current branch or another
 feature branch, unless the user asks for a different base. If the fetch
 fails (offline, no remote), say so and ask whether to continue from the
 local `main`.
 
-### 4. Choose the isolation
+### 4. Create the worktree
 
-For issue-based work, `create-branch` (step 2) already created and checked
-out the branch on a clean tree. This step handles the worktree case and
-non-issue branches.
-
-| Situation | Action |
-| --- | --- |
-| Clean tree, `create-branch` succeeded | Branch is already checked out. Continue to step 5. |
-| `git status --porcelain` shows changes you did not make | Propose a worktree and **ask** before creating it. |
-| The user says another agent or session is working in this checkout | Propose a worktree and ask. |
-| The user asked for a worktree, or `AGENTS.md`/your instructions declare a worktree preference | Create one without asking; then invoke `create-branch` from inside it. |
-
-Never stash, reset, discard, commit or carry over changes you did not make.
-If the user declines a worktree on a dirty tree, stop and ask how they
-want their changes handled; do not switch branches over them.
-
-Ask in one line, for example:
-
-> The checkout has uncommitted changes (`README.md`, `scratch-notes.txt`)
-> that aren't mine. May I create a worktree at
-> `.worktrees/fix-board-column-order-43` on a new branch
-> `fix/board-column-order-43` from `origin/main`? Your changes stay
-> untouched.
-
-**Creating the worktree.** If your agent has its own worktree tool (for
-example a worktree command or flag), use it: it manages placement and
-cleanup that a manual `git worktree add` would bypass. Otherwise:
+Every piece of change work gets its own worktree — no exceptions, no asking.
 
 ```bash
 git check-ignore -q .worktrees/ || echo "add .worktrees/ to .gitignore first"
-git worktree add .worktrees/<slug> -b <branch> origin/main
+git worktree add .worktrees/<slug> origin/main
 cd .worktrees/<slug>
 ```
 
-`<slug>` is the branch name with `/` replaced by `-`. Keep the trailing
-slash in the check: without it Git cannot match the `.worktrees/` pattern
-before the directory exists. If `.worktrees/` is not ignored, stop and tell the user rather than creating it. If
-`git worktree add` is refused (sandbox or permissions), say so and ask
-before working in place.
+`<slug>` is the resolved branch name with `/` replaced by `-`. Keep the
+trailing slash in the ignore check: without it Git cannot match the
+`.worktrees/` pattern before the directory exists. If `.worktrees/` is not
+ignored, stop and tell the user rather than creating it. If `git worktree add`
+is refused (sandbox or permissions), say so and stop — do not fall back to
+working in place.
+
+If your agent has its own worktree tool (for example a worktree command or
+flag), use it: it manages placement and cleanup that a manual
+`git worktree add` would bypass.
+
+**After** the worktree exists, invoke `create-branch` from inside it. Pass
+the resolved branch name and `origin/main` as the base. `create-branch`
+creates and checks out the branch inside the worktree.
+
+Never stash, reset, discard or commit changes you did not make.
 
 ### 5. Set up the project
 
@@ -193,8 +179,8 @@ its branch is merged or abandoned, and only with the user's agreement.
 
 ## Outputs
 
-- A branch named `<type>/<slug>[-<issue>]`, and a worktree under
-  `.worktrees/<slug>/` when step 4 called for one.
+- A worktree under `.worktrees/<slug>/` branched from `origin/main`, with a
+  branch named `<type>/<slug>[-<issue>]` checked out inside it.
 - `output/scratchpad/<project>/baseline.md` (Git-ignored).
 
 ## Common rationalisations
@@ -217,6 +203,8 @@ Stop and go back a step if you notice any of these:
   `git clean` on changes you did not make;
 - creating a branch without an issue number — invoke `issue-create` first if one is missing;
 - naming a branch manually instead of invoking `create-branch`;
+- invoking `create-branch` before the worktree exists — resolve the name first, create the worktree, then invoke it from inside;
+- skipping the worktree and working in the main checkout for any reason;
 - a base other than a freshly fetched `origin/main` that the user did not
   ask for;
 - editing files before `baseline.md` exists.
@@ -227,8 +215,7 @@ Adapted from the `using-git-worktrees` skill in
 https://github.com/obra/superpowers, path `skills/using-git-worktrees/`,
 commit `2ce8aa15d05bd57213e6f746f953aafb7ded7a8b`, MIT License, Copyright
 (c) 2025 Jesse Vincent. See `LICENSE`. Ingenious kept isolation detection with
-the submodule guard, consent before creating a worktree, preferring the
-agent's own worktree tool and the clean-baseline step. It added the branch
-naming convention, the plain-branch default, the baseline file, and reading
-setup and checks from `AGENTS.md` in place of the generic multi-language
-setup list.
+the submodule guard, preferring the agent's own worktree tool and the
+clean-baseline step. It added mandatory worktree creation from `origin/main`,
+the branch naming convention, the baseline file, and reading setup and checks
+from `AGENTS.md` in place of the generic multi-language setup list.
