@@ -87,8 +87,8 @@ local `main`.
 Every piece of change work gets its own worktree — no exceptions, no asking.
 
 ```bash
-git check-ignore -q .worktrees/ || echo "add .worktrees/ to .gitignore first"
-git worktree add .worktrees/<slug> origin/main
+git check-ignore -q .worktrees/ || { echo "add .worktrees/ to .gitignore first"; exit 1; }
+git worktree add .worktrees/<slug> origin/main || { echo "git worktree add failed — check sandbox permissions"; exit 1; }
 cd .worktrees/<slug>
 ```
 
