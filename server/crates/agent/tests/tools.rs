@@ -5,8 +5,8 @@ use std::{
 };
 
 use agent::tools::{
-    html_to_text, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP, READ,
-    SUBAGENT, TODO_WRITE, WEB_FETCH, WRITE,
+    html_to_text, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP, READ, SUBAGENT,
+    TODO_WRITE, WEB_FETCH, WRITE,
 };
 use serde_json::json;
 

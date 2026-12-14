@@ -824,7 +824,6 @@ fn normalize(path: &Path) -> PathBuf {
     out
 }
 
-
 /// Readable text from an HTML page: scripts, styles and comments dropped,
 /// block tags turned into line breaks, common entities decoded and blank
 /// runs collapsed. Basic by design (ADR 0014).
