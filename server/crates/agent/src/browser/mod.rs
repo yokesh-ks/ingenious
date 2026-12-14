@@ -69,7 +69,9 @@ impl Browser {
         if let Some(error) = result["errorText"].as_str() {
             return Err(format!("cannot open {url}: {error}"));
         }
-        for _ in 0..40 {
+        const PAGE_LOAD_POLLS: u32 = 40;
+        const PAGE_LOAD_POLL_MS: u64 = 250; // 40 × 250 ms = 10 s total
+        for _ in 0..PAGE_LOAD_POLLS {
             let ready = self
                 .cdp
                 .call(
@@ -80,7 +82,7 @@ impl Browser {
             if ready["result"]["value"] == "complete" {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(250)).await;
+            tokio::time::sleep(Duration::from_millis(PAGE_LOAD_POLL_MS)).await;
         }
         self.state().await
     }
