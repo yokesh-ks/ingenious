@@ -1809,7 +1809,7 @@ impl Agent {
             .unwrap_or_default();
 
         // Get the current session's tools and model to spawn a helper
-        let (tools, model_choice) = {
+        let (tools, _) = {
             let sessions = self.sessions.lock().unwrap();
             let session = sessions.get(session_id);
             if let Some(s) = session {
@@ -1886,8 +1886,6 @@ impl Agent {
         let context_files_clone = context_files.clone();
         let context_clone = context.clone();
         let tools_clone = tools.clone();
-        let call_id_clone = call_id.clone();
-        let session_id_clone = session_id.to_string();
         let subagent_session_id_clone = subagent_session_id.clone();
         let approval_mode_clone = approval_mode;
 
@@ -1916,7 +1914,8 @@ impl Agent {
 
             // Run the subagent turn and wait for completion
             // We need to run the turn and capture the final assistant message
-            let result = run_subagent_turn(&subagent, &subagent_session_id_clone, prompt, tools_clone).await;
+            let result =
+                run_subagent_turn(&subagent, &subagent_session_id_clone, prompt, tools_clone).await;
             let _ = tx.send(result);
         });
 
@@ -1986,7 +1985,9 @@ async fn run_subagent_turn(
     // This is a simplified version that runs one turn and extracts the text
 
     // Create a conversation with the prompt
-    let conversation = vec![model::ChatMessage::user(vec![model::ContentBlock::Text { text: prompt }])];
+    let conversation = vec![model::ChatMessage::user(vec![model::ContentBlock::Text {
+        text: prompt,
+    }])];
 
     // Run the turn
     let (_cancel, cancelled) = tokio::sync::watch::channel(false);
@@ -2004,7 +2005,13 @@ async fn run_subagent_turn(
         };
 
         let reply = agent
-            .model_step(&at, &conversation, &mut cancelled.clone(), &tools, &mut StepTiming::new())
+            .model_step(
+                &at,
+                &conversation,
+                &mut cancelled.clone(),
+                &tools,
+                &mut StepTiming::new(),
+            )
             .await
             .map_err(|e| format!("model error: {}", e))?;
 
@@ -2040,11 +2047,29 @@ async fn run_subagent_turn(
         // Execute tool calls directly using ToolBox (avoiding agent.run_tool which holds MutexGuard across await)
         let mut next = Vec::with_capacity(calls.len());
         let events = agent.events.clone();
-        let approval_mode = agent.approval_mode(session_id).unwrap_or(api_types::ApprovalMode::FullAuto);
+        let approval_mode = agent
+            .approval_mode(session_id)
+            .unwrap_or(api_types::ApprovalMode::FullAuto);
         let sandbox = agent.sandbox().clone();
-        let policy = agent.policy(session_id).unwrap_or_else(|| sandbox::Policy::project(tools.root()));
+        let policy = agent
+            .policy(session_id)
+            .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
         for (call_id, name, input) in calls {
-            let result = run_subagent_tool(&tools, &events, session_id, approval_mode, turn, step, call_id, name, input, cancelled.clone(), &sandbox, &policy).await;
+            let result = run_subagent_tool(
+                &tools,
+                &events,
+                session_id,
+                approval_mode,
+                turn,
+                step,
+                call_id,
+                name,
+                input,
+                cancelled.clone(),
+                &sandbox,
+                &policy,
+            )
+            .await;
             next.push(result);
         }
 
@@ -2057,6 +2082,7 @@ async fn run_subagent_turn(
 
 /// Execute a tool for the subagent without holding MutexGuard across await points.
 /// This is a simplified version of Agent::run_tool that doesn't require the sessions mutex.
+#[allow(clippy::too_many_arguments)]
 async fn run_subagent_tool(
     tools: &ToolBox,
     events: &EventService,
@@ -2155,8 +2181,7 @@ async fn run_subagent_tool(
     let (kind, key): (Option<api_types::ApprovalKind>, Option<String>) = match name.as_str() {
         tools::EDIT | tools::WRITE => (
             Some(api_types::ApprovalKind::Edit),
-            ToolBox::changed_path(&name, &input)
-                .and_then(|path| tools.project_path(&path).ok()),
+            ToolBox::changed_path(&name, &input).and_then(|path| tools.project_path(&path).ok()),
         ),
         tools::BASH => (
             Some(api_types::ApprovalKind::Command),
@@ -2165,8 +2190,7 @@ async fn run_subagent_tool(
         _ => (None, None),
     };
 
-    if let (Some(kind), Some(key)) = (kind, key) {
-        let allowed_key = format!("{kind:?}:{key}");
+    if let (Some(kind), Some(_key)) = (kind, key) {
         let needed = match kind {
             api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
             api_types::ApprovalKind::Command => approval_mode != api_types::ApprovalMode::FullAuto,
@@ -2193,11 +2217,7 @@ async fn run_subagent_tool(
         }
     }
 
-    // For tools that work under a folder, we don't track baselines or instructions for subagents
-    let edited = ToolBox::changed_path(&name, &input).and_then(|path| tools.project_path(&path).ok());
-
     let tools = tools.clone();
-    let tracked = edited.clone();
 
     // For BASH, we need to stream output
     if name == tools::BASH {
@@ -2247,24 +2267,16 @@ async fn run_subagent_tool(
         }
     }
 
-    let (mut outcome, baseline, current, nested) =
-        tokio::task::spawn_blocking(move || {
-            let baseline = tracked
-                .as_deref()
-                .and_then(|path| tools.read_text(path).ok());
-            let outcome = tools.run(&name, &input);
-            let current = tracked
-                .as_deref()
-                .filter(|_| !outcome.is_error)
-                .and_then(|path| tools.read_text(path).ok());
-            let nested = Vec::new(); // Subagents don't load nested instructions
-            (outcome, baseline, current, nested)
-        })
-        .await
-        .unwrap_or_else(|err| {
-            let outcome = tools::ToolOutcome::error(format!("tool failed: {err}"));
-            (outcome, None, None, Vec::new())
-        });
+    let (mut outcome, nested) = tokio::task::spawn_blocking(move || {
+        let outcome = tools.run(&name, &input);
+        let nested: Vec<(String, String)> = Vec::new(); // Subagents don't load nested instructions
+        (outcome, nested)
+    })
+    .await
+    .unwrap_or_else(|err| {
+        let outcome = tools::ToolOutcome::error(format!("tool failed: {err}"));
+        (outcome, Vec::new())
+    });
 
     outcome
         .output
