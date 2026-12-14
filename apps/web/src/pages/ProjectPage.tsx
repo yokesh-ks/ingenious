@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/api/client";
 import type { ApprovalMode, SessionModel } from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
@@ -80,9 +81,41 @@ function SessionPane({
     answerApproval,
     answerQuestion,
   } = useSession(sessionId);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  /** Where `/model` was typed, for focus to return to. */
+  const modelMenuReturn = useRef<HTMLElement | null>(null);
+  /** Why `/model` cannot open the model list; `null` when it can. */
+  function modelBlockedReason(): string | null {
+    if (state.running) return "The model can't change while a turn is running.";
+    if (savingModel) return "The model is still being saved.";
+    if (!catalog) return "The list of models isn't available yet.";
+    if (!(model ?? catalog.default)) return "No model is set up. Add a provider in Settings.";
+    return null;
+  }
+  /** `/model`: opens the composer's model list, when the model can change. */
+  function openModelMenu(): boolean {
+    const reason = modelBlockedReason();
+    if (reason) {
+      toast.info(reason);
+      return false;
+    }
+    modelMenuReturn.current = document.activeElement as HTMLElement | null;
+    setModelMenuOpen(true);
+    return true;
+  }
+  function returnFromModelMenu(event: Event) {
+    if (!modelMenuReturn.current) return;
+    event.preventDefault();
+    modelMenuReturn.current.focus();
+    modelMenuReturn.current = null;
+  }
   const panel = useRef<WorkspacePanelControl>(null);
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
+  // The list lives in the chat view; don't let it reopen on coming back.
+  useEffect(() => {
+    if (view !== "chat") setModelMenuOpen(false);
+  }, [view]);
   const lastTurnRef = useRef<TurnRecord | null>(null);
   const notifiedTurnRef = useRef<number | null>(null);
 
@@ -197,8 +230,12 @@ function SessionPane({
                   catalog={catalog}
                   onChange={onModelChange}
                   disabled={savingModel || state.running}
+                  open={modelMenuOpen}
+                  onOpenChange={setModelMenuOpen}
+                  onCloseAutoFocus={returnFromModelMenu}
                 />
               }
+              onModelCommand={openModelMenu}
             />
           )}
           {view === "trajectory" && (

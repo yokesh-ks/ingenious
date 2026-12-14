@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalMode, SessionModel } from "@/api/types";
 import { catalog } from "@/test/catalog";
@@ -245,6 +246,79 @@ describe("ProjectPage", () => {
     ).toBeInTheDocument();
     const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ model: sonnet });
+  });
+
+  it("/model opens the model list and applies the choice without messaging the agent", async () => {
+    const opus = { provider: "anthropic", model: "claude-opus-5-5", effort: "max" } as SessionModel;
+    let model = opus;
+    const fetch = fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/models": catalog,
+      "GET /api/projects/p1/sessions": () => ({ body: [session("s1", "Older", model)] }),
+      "PUT /api/sessions/s1/model": (init: RequestInit | undefined) => {
+        model = JSON.parse(String(init?.body)).model;
+        return { body: session("s1", "Older", model) };
+      },
+    });
+    render(<ProjectPage projectId="p1" sessionId="s1" />);
+    await screen.findByRole("button", { name: /^model:/i });
+    const input = screen.getByPlaceholderText(/ask ingenious/i);
+    await userEvent.type(input, "/model{Enter}");
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Claude Sonnet 5.5" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Model: Claude Sonnet 5.5" }),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue("");
+    const sent = FakeSocket.instances.flatMap((socket) => socket.sent);
+    expect(sent.join("")).not.toContain("/model");
+    expect(fetch.mock.calls.some(([, init]) => String(init?.body).includes("/model"))).toBe(false);
+  });
+
+  it.each(["{Escape}", "{Enter}"])(
+    "returns to the message box when the /model list closes with %s",
+    async (key) => {
+      fakeFetch({
+        "GET /api/projects/p1": project,
+        "GET /api/models": catalog,
+        "GET /api/projects/p1/sessions": [session("s1", "Older")],
+      });
+      render(<ProjectPage projectId="p1" sessionId="s1" />);
+      await screen.findByRole("button", { name: /^model:/i });
+      const input = screen.getByPlaceholderText(/ask ingenious/i);
+      await userEvent.type(input, "/model{Enter}");
+      await screen.findByRole("menu");
+      await userEvent.keyboard(key);
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await waitFor(() => expect(input).toHaveFocus());
+    },
+  );
+
+  it("/model keeps the text and says why while a turn runs", async () => {
+    const info = vi.spyOn(toast, "info");
+    fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/models": catalog,
+      "GET /api/projects/p1/sessions": [session("s1", "Older")],
+      "GET /api/sessions/s1/events": [],
+    });
+    render(<ProjectPage projectId="p1" sessionId="s1" />);
+    await screen.findByRole("button", { name: /^model:/i });
+    // The page opens one socket for the session list and one for the session.
+    const sockets = [...FakeSocket.instances];
+    for (const socket of sockets) await openSocket(socket);
+    act(() => {
+      for (const socket of sockets) {
+        socket.emit({ type: "turn_started", session_id: "s1", turn: 1 }, 1);
+      }
+    });
+    const input = screen.getByPlaceholderText(/ask ingenious/i);
+    await userEvent.type(input, "/model{Enter}");
+
+    expect(info).toHaveBeenCalledWith("The model can't change while a turn is running.");
+    expect(input).toHaveValue("/model");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(sockets.flatMap((socket) => socket.sent).join("")).not.toContain("/model");
   });
 
   it("shows why the model could not be changed", async () => {
