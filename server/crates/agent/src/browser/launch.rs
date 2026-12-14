@@ -19,7 +19,7 @@ pub async fn start(exe: &Path, profile: &Path) -> Result<(Child, u16), String> {
     std::fs::create_dir_all(profile).map_err(|err| format!("cannot create profile: {err}"))?;
     let mut command = Command::new(exe);
     // Chrome refuses to start as root (a container, say) without this.
-    if std::env::var_os("INGENIOUS_BROWSER_NO_SANDBOX").is_some() {
+    if std::env::var("INGENIOUS_BROWSER_NO_SANDBOX").ok().filter(|v| !v.is_empty()).is_some() {
         command.arg("--no-sandbox");
     }
     let mut child = command
