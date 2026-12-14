@@ -26,6 +26,8 @@ interface SessionWorkspaceProps {
   startControls?: ReactNode;
   /** Controls at the right of the composer's bottom row. */
   endControls?: ReactNode;
+  /** Opens the model list for the composer's `/model` command. */
+  onModelCommand?: () => boolean;
   /** A line under the composer, such as the session's metrics. */
   footer?: ReactNode;
   /** Wraps the conversation, such as in the session's view tabs; it
@@ -49,6 +51,7 @@ export default function SessionWorkspace({
   composerBar,
   startControls,
   endControls,
+  onModelCommand,
   footer,
   frame = (chat) => chat,
 }: SessionWorkspaceProps) {
@@ -85,6 +88,7 @@ export default function SessionWorkspace({
           focusOnMount
           startControls={startControls}
           endControls={endControls}
+          onModelCommand={onModelCommand}
         />
         {footer}
       </div>

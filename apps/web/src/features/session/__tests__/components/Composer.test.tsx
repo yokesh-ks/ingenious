@@ -134,6 +134,80 @@ describe("Composer", () => {
     });
   });
 
+  describe("/model", () => {
+    it("is offered only when the model can be chosen from here", async () => {
+      const { input } = setup();
+      await userEvent.type(input, "/");
+      expect(screen.queryByRole("option", { name: /\/model/i })).not.toBeInTheDocument();
+    });
+
+    it("is listed with the other commands", async () => {
+      const { input } = setup({ onModelCommand: vi.fn(() => true) });
+      await userEvent.type(input, "/");
+      expect(screen.getByRole("option", { name: /\/model/i })).toBeInTheDocument();
+    });
+
+    it("can be picked with the arrow keys", async () => {
+      const { input } = setup({ onModelCommand: vi.fn(() => true) });
+      await userEvent.type(input, "/{ArrowDown}");
+      expect(screen.getByRole("option", { name: /\/model/i })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await userEvent.type(input, "{Enter}");
+      expect(input).toHaveValue("/model");
+    });
+
+    it("wraps around the list with the arrow keys", async () => {
+      const { input } = setup({ onModelCommand: vi.fn(() => true) });
+      await userEvent.type(input, "/{ArrowUp}{Tab}");
+      expect(input).toHaveValue("/model");
+    });
+
+    it("opens the model list on Enter and sends nothing", async () => {
+      const onModelCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onModelCommand });
+      await userEvent.type(input, "/model{Enter}");
+      expect(onModelCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("");
+    });
+
+    it("completes a partial command before running it", async () => {
+      const onModelCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onModelCommand });
+      await userEvent.type(input, "/mo{Enter}");
+      expect(input).toHaveValue("/model");
+      expect(onModelCommand).not.toHaveBeenCalled();
+      expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it("runs from the send button too", async () => {
+      const onModelCommand = vi.fn(() => true);
+      const { input, button, onSend } = setup({ onModelCommand });
+      await userEvent.type(input, "/model");
+      await userEvent.click(button);
+      expect(onModelCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it("keeps arguments in the box and still sends nothing", async () => {
+      const onModelCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onModelCommand });
+      await userEvent.type(input, "/model opus{Enter}");
+      expect(onModelCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("/model opus");
+    });
+
+    it("keeps the text, unsent, when the list cannot open", async () => {
+      const { input, onSend } = setup({ onModelCommand: vi.fn(() => false) });
+      await userEvent.type(input, "/model{Enter}");
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("/model");
+    });
+  });
+
   describe("file mentions", () => {
     beforeEach(() => {
       vi.spyOn(api, "projectFiles").mockResolvedValue({

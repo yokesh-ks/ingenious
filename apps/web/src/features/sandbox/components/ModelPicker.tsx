@@ -20,6 +20,11 @@ interface ModelPickerProps {
   onChange: (model: SessionModel) => void;
   /** True while a turn runs or a change is being saved. */
   disabled?: boolean;
+  /** Set with `onOpenChange` to open the menu from elsewhere. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Runs as the menu closes; prevent the default to move focus elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** The session's model and reasoning effort, changeable from a small menu. */
@@ -28,6 +33,9 @@ export default function ModelPicker({
   catalog,
   onChange,
   disabled = false,
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
 }: ModelPickerProps) {
   const current = model ?? catalog?.default ?? null;
   if (!current) return null;
@@ -48,7 +56,7 @@ export default function ModelPicker({
   }
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -63,7 +71,12 @@ export default function ModelPicker({
           <ChevronDownIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="end" className="max-h-96 w-60 overflow-y-auto">
+      <DropdownMenuContent
+        side="top"
+        align="end"
+        className="max-h-96 w-60 overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {catalog?.providers.map((provider) => (
           <DropdownMenuGroup key={provider.id}>
             <DropdownMenuLabel>{provider.name}</DropdownMenuLabel>

@@ -14,7 +14,7 @@ import {
   matchFiles,
   splitPath,
 } from "@/lib/file-mentions";
-import { matchSlashCommands } from "@/lib/slash-commands";
+import { isModelCommand, matchSlashCommands } from "@/lib/slash-commands";
 
 interface ComposerProps {
   /** Sends the trimmed text; returns false when it could not be sent. */
@@ -31,6 +31,9 @@ interface ComposerProps {
   startControls?: ReactNode;
   /** Controls at the right of the box's bottom row, before the send button. */
   endControls?: ReactNode;
+  /** Opens the model list for `/model`; returns false when it cannot open.
+   * Without it `/model` is not offered. */
+  onModelCommand?: () => boolean;
 }
 
 export default function Composer({
@@ -41,6 +44,7 @@ export default function Composer({
   focusOnMount = false,
   startControls,
   endControls,
+  onModelCommand,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   /** The text the slash-command menu was dismissed for with Escape. */
@@ -49,6 +53,7 @@ export default function Composer({
   const [files, setFiles] = useState<string[] | null>(null);
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [commandIndex, setCommandIndex] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
   /** Where to put the caret once the inserted mention is rendered. */
   const pendingCaret = useRef<number | null>(null);
@@ -56,7 +61,11 @@ export default function Composer({
   const mentionKey = token ? `${token.start}:${token.query}` : null;
   const mentions =
     token && files && mentionKey !== dismissedMention ? matchFiles(files, token.query) : [];
-  const commands = dismissedFor === value ? [] : matchSlashCommands(value);
+  const commands =
+    dismissedFor === value
+      ? []
+      : matchSlashCommands(value).filter((command) => command.name !== "model" || onModelCommand);
+  const activeCommand = Math.min(commandIndex, commands.length - 1);
 
   useEffect(() => {
     if (focusOnMount) input.current?.focus();
@@ -85,6 +94,13 @@ export default function Composer({
   function handleSubmit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSend) return;
+    if (onModelCommand && isModelCommand(value)) {
+      // Never sent to the agent. Arguments stay in the box rather than be lost.
+      // The list returns focus to whatever has it now, so make that the box.
+      input.current?.focus();
+      if (onModelCommand() && value.trim() === "/model") setValue("");
+      return;
+    }
     if (onSend(value.trim())) setValue("");
   }
 
@@ -103,11 +119,11 @@ export default function Composer({
     input.current?.focus();
   }
 
-  /** Fills the first suggested command; false when the text is already it. */
-  function completeFirst(): boolean {
-    const first = commands[0];
-    if (!first || value === `/${first.name}`) return false;
-    complete(first.name);
+  /** Fills the selected command; false when the text is already it. */
+  function completeSelected(): boolean {
+    const selected = commands[activeCommand];
+    if (!selected || value === `/${selected.name}`) return false;
+    complete(selected.name);
     return true;
   }
 
@@ -128,7 +144,7 @@ export default function Composer({
             <div
               key={command.name}
               role="option"
-              aria-selected={index === 0}
+              aria-selected={index === activeCommand}
               tabIndex={-1}
               className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
               onMouseDown={(event) => event.preventDefault()}
@@ -182,6 +198,7 @@ export default function Composer({
             setValue(event.target.value);
             setCaret(event.target.selectionStart);
             setMentionIndex(0);
+            setCommandIndex(0);
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           aria-controls={
@@ -212,15 +229,19 @@ export default function Composer({
                 return;
               }
             }
-            if (event.key === "Escape" && commands.length > 0) {
+            if (commands.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              event.preventDefault();
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              setCommandIndex((activeCommand + step + commands.length) % commands.length);
+            } else if (event.key === "Escape" && commands.length > 0) {
               event.preventDefault();
               setDismissedFor(value);
             } else if (event.key === "Tab" && !event.shiftKey && commands.length > 0) {
               event.preventDefault();
-              completeFirst();
+              completeSelected();
             } else if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              if (!completeFirst()) handleSubmit();
+              if (!completeSelected()) handleSubmit();
             }
           }}
         />
