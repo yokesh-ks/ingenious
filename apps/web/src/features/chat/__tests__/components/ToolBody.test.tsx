@@ -232,6 +232,43 @@ describe("ToolBody", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  const approval = {
+    kind: "command",
+    command: "npm test",
+    path: null,
+    diff: null,
+    status: "pending",
+  } as const;
+  const questions = [
+    { id: "q", question: "Which?", header: null, options: [], multi_select: false },
+  ];
+
+  it.each<[string, Partial<ToolItem>]>([
+    ["waiting for approval", { name: "bash", status: "running", output: null, approval }],
+    [
+      "waiting for an answer",
+      {
+        name: "ask_user_question",
+        status: "running",
+        output: null,
+        question: { questions, answers: null, status: "pending" },
+      },
+    ],
+    [
+      "with an answered question",
+      {
+        name: "ask_user_question",
+        question: { questions, answers: [{ id: "q", selected: [] }], status: "answered" },
+      },
+    ],
+  ])("offers Inspect on a call %s", async (_, overrides) => {
+    window.history.replaceState(null, "", "/projects/p/sessions/s");
+    render(<ToolBody tool={tool(overrides)} />);
+    await userEvent.click(screen.getByRole("button", { name: "Inspect" }));
+    expect(window.location.search).toBe("?view=trajectory&record=tool%3At1");
+    window.history.replaceState(null, "", "/");
+  });
+
   describe("approval cards", () => {
     const pending = (overrides: Partial<ToolItem>) =>
       tool({ status: "running", output: null, ...overrides });
