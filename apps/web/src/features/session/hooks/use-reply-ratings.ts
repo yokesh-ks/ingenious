@@ -20,7 +20,7 @@ export function useReplyRatings(sessionId: string) {
     api
       .sessionRatings(sessionId)
       .then((list) => current && setRatings(byTurn(list)))
-      .catch(() => {});
+      .catch((err) => console.error("Failed to load ratings:", err));
     return () => {
       current = false;
     };
@@ -36,6 +36,8 @@ export function useReplyRatings(sessionId: string) {
       });
       api.setRating(sessionId, turn, rating).catch(() =>
         setRatings((all) => {
+          // Only roll back if the rating hasn't been changed by another call.
+          if ((all[turn] ?? null) !== rating) return all;
           const { [turn]: _, ...rest } = all;
           return before ? { ...rest, [turn]: before } : rest;
         }),

@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use api_types::{ApprovalMode, Project, Session, SessionModel};
+use tracing::warn;
 use db::{DbError, ProjectRow, SessionModelRow, SessionRow};
 use sqlx::SqlitePool;
 
@@ -255,10 +256,15 @@ pub async fn list_ratings(
     Ok(rows
         .into_iter()
         .filter_map(|(turn, rating)| {
-            Some(api_types::TurnRating {
-                turn: u32::try_from(turn).ok()?,
-                rating: api_types::ReplyRating::parse(&rating)?,
-            })
+            let turn_u32 = u32::try_from(turn)
+                .map_err(|_| warn!("skipping rating row: turn {turn} out of u32 range"))
+                .ok()?;
+            let parsed = api_types::ReplyRating::parse(&rating)
+                .or_else(|| {
+                    warn!("skipping rating row: unrecognised rating value {rating:?}");
+                    None
+                })?;
+            Some(api_types::TurnRating { turn: turn_u32, rating: parsed })
         })
         .collect())
 }
