@@ -1,5 +1,6 @@
 import type { ModelCatalog, ReasoningEffort, SessionModel } from "@/api/types";
 import { effortLabel, fitEffort } from "@/lib/models";
+import ModelDetailsPanel from "./ModelDetailsPanel";
 
 export const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -10,8 +11,9 @@ interface ModelFieldsProps {
   onChange: (value: SessionModel) => void;
 }
 
-/** Provider, model and reasoning effort pickers. Changing the provider picks
- * its first model, and each model offers only its own efforts. */
+/** Provider, model and reasoning effort pickers, with the chosen model's
+ * figures. Changing the provider picks its first model, and each model offers
+ * only its own efforts. */
 export default function ModelFields({ catalog, value, onChange }: ModelFieldsProps) {
   const provider = catalog.providers.find((p) => p.id === value.provider);
   const model = provider?.models.find((m) => m.id === value.model);
@@ -64,6 +66,7 @@ export default function ModelFields({ catalog, value, onChange }: ModelFieldsPro
           ))}
         </select>
       </label>
+      {model && <ModelDetailsPanel details={model.details} />}
       {model && model.efforts.length > 0 && (
         <label className="flex flex-col gap-1 text-sm">
           Reasoning effort

@@ -231,7 +231,7 @@ impl OpenAiCompatProvider {
                         id: m.id.into(),
                         name: m.name.into(),
                         efforts: m.efforts.to_vec(),
-                        context_window: None,
+                        details: Default::default(),
                     };
                     (info, Some(m.max_tokens))
                 })
@@ -263,7 +263,7 @@ impl OpenAiCompatProvider {
                         id: m.id.clone(),
                         name: m.name.clone(),
                         efforts: Vec::new(),
-                        context_window: m.context_window,
+                        details: crate::providers::reported_details(name, m),
                     };
                     (info, None)
                 })
@@ -338,7 +338,7 @@ impl CustomizableProvider for OpenAiCompatProvider {
             provider.base_url = base_url.to_string();
         }
         if let Some(picks) = models {
-            provider.models = fit_models(&self.models(), picks)
+            provider.models = fit_models(&self.name, &self.models(), picks)
                 .into_iter()
                 .map(|info| {
                     let cap = self

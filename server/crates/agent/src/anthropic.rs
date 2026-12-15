@@ -103,7 +103,7 @@ impl AnthropicProvider {
             first_party: false,
             base_url: without_version(base_url),
             key: Arc::new(std::sync::RwLock::new(None)),
-            models: Some(fit_models(&[], models)),
+            models: Some(fit_models(name, &[], models)),
         }
     }
 
@@ -139,7 +139,7 @@ impl ModelProvider for AnthropicProvider {
                 name: (*name).into(),
                 // Every Claude model offered takes all five levels.
                 efforts: api_types::ReasoningEffort::ALL.to_vec(),
-                context_window: None,
+                details: Default::default(),
             })
             .collect()
     }
@@ -182,7 +182,7 @@ impl CustomizableProvider for AnthropicProvider {
             provider.base_url = without_version(base_url);
         }
         if let Some(picks) = models {
-            provider.models = Some(fit_models(&self.models(), picks));
+            provider.models = Some(fit_models(&self.name, &self.models(), picks));
         }
         Arc::new(provider)
     }

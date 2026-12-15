@@ -10,7 +10,7 @@ use std::{
 use agent::{
     anthropic::{AnthropicProvider, DEFAULT_MODEL},
     model::{ModelClient, ModelError, ModelEvent, ModelRequest},
-    providers::{ModelChoice, ModelInfo, ModelProvider, Providers},
+    providers::{CustomizableProvider, ModelChoice, ModelInfo, ModelProvider, Providers},
     tools::ToolBox,
     Agent, AgentError,
 };
@@ -57,7 +57,14 @@ impl ModelProvider for EchoProvider {
                 name: m.to_uppercase(),
                 efforts: api_types::ReasoningEffort::ALL.to_vec(),
                 // Model "x" says how long its context is; the others don't.
-                context_window: (*m == "x").then_some(128_000),
+                details: agent::providers::reported_details(
+                    "Echo",
+                    &api_types::ProviderModel {
+                        id: m.to_string(),
+                        name: m.to_string(),
+                        context_window: (*m == "x").then_some(128_000),
+                    },
+                ),
             })
             .collect()
     }
@@ -205,6 +212,58 @@ fn a_provider_without_a_key_is_neither_listed_nor_the_default() {
     assert_eq!(providers.default_choice(), Some(pick.clone()));
     assert_eq!(providers.catalog().providers.len(), 1);
     assert_eq!(providers.check_usable(&pick), Ok(()));
+}
+
+#[test]
+fn a_catalog_model_shows_the_shipped_catalog_figures() {
+    let mut providers = Providers::new();
+    providers.register(Arc::new(AnthropicProvider::new(Some("sk-1".into()))));
+    let catalog = providers.catalog();
+    let model = &catalog.providers[0].models[0];
+    assert_eq!(model.id, DEFAULT_MODEL);
+    let shipped = agent::catalog::source();
+    for figure in [
+        &model.details.context_window,
+        &model.details.input_price,
+        &model.details.output_price,
+    ] {
+        assert_eq!(figure.as_ref().map(|f| &f.source), Some(&shipped));
+    }
+}
+
+#[test]
+fn a_model_missing_from_the_catalog_has_no_figures() {
+    let (a, _) = echo("a", vec!["a1"]);
+    let mut providers = Providers::new();
+    providers.register(a);
+    let catalog = providers.catalog();
+    assert_eq!(
+        catalog.providers[0].models[0].details,
+        api_types::ModelDetails::default()
+    );
+}
+
+#[test]
+fn a_figure_the_provider_reports_comes_before_the_catalogs() {
+    let provider = AnthropicProvider::new(Some("sk-1".into())).customized(
+        None,
+        Some(&[api_types::ProviderModel {
+            id: DEFAULT_MODEL.into(),
+            name: "Opus".into(),
+            context_window: Some(42),
+        }]),
+    );
+    let mut providers = Providers::new();
+    providers.register(provider);
+    let details = providers.details("anthropic", DEFAULT_MODEL);
+    let window = details.context_window.unwrap();
+    assert_eq!(window.value, 42);
+    assert_eq!(window.source.kind, api_types::FigureSourceKind::Provider);
+    // The catalog still fills in what the provider did not say.
+    assert_eq!(
+        details.input_price.unwrap().source,
+        agent::catalog::source()
+    );
 }
 
 #[test]
