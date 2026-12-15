@@ -118,6 +118,8 @@ export interface Approval {
   diff: string | null;
   /** For a drafted skill, the folders it may be saved to, the default first. */
   skillFolders?: SkillSource[];
+  /** The drafted skill changes one that already exists. */
+  skillUpdate?: boolean;
   status: "pending" | ApprovalDecision;
 }
 
@@ -300,6 +302,7 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
           path: event.path,
           diff: event.diff,
           ...(event.skill_folders?.length ? { skillFolders: event.skill_folders } : {}),
+          ...(event.skill_update ? { skillUpdate: true } : {}),
           status: "pending",
         },
       };

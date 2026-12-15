@@ -598,6 +598,35 @@ describe("sessionReducer", () => {
     });
   });
 
+  it("marks a proposed change to an existing skill as an update", () => {
+    const asked = apply(
+      sent("change its format"),
+      {
+        type: "tool_call",
+        session_id: S,
+        call_id: "t1",
+        name: "skill_save",
+        args: {},
+        turn: 1,
+        step: 1,
+      },
+      {
+        type: "approval_requested",
+        session_id: S,
+        call_id: "t1",
+        kind: "skill",
+        command: null,
+        path: "release-notes",
+        diff: "-old\n+new\n",
+        skill_folders: ["user"],
+        skill_update: true,
+      },
+    );
+    expect(asked.messages[1]).toMatchObject({
+      approval: { kind: "skill", skillFolders: ["user"], skillUpdate: true },
+    });
+  });
+
   describe("questions and plans", () => {
     const question = {
       id: "color",

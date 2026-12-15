@@ -26,7 +26,8 @@ const TITLES = {
 /**
  * The approval card: the exact command or diff, and the answer buttons. A
  * drafted skill shows its files as a diff and one save button for each
- * folder it may go to; it has no "Always allow".
+ * folder it may go to; it has no "Always allow". A proposed change to an
+ * existing skill shows "Update skill <name>" and a single update button.
  */
 export default function ApprovalPanel({
   approval,
@@ -54,7 +55,9 @@ export default function ApprovalPanel({
       aria-label="Approval needed"
     >
       <CardHeader className="bg-[#e5ad1c] py-2 rounded-none">
-        <CardTitle className="text-xs font-medium">{TITLES[approval.kind]}</CardTitle>
+        <CardTitle className="text-xs font-medium">
+          {approval.skillUpdate ? `Update skill ${approval.path ?? ""}?` : TITLES[approval.kind]}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         {approval.command !== null && (
@@ -78,7 +81,7 @@ export default function ApprovalPanel({
                   variant={i === 0 ? "default" : "secondary"}
                   onClick={() => onAnswer("approve", folder)}
                 >
-                  {SAVE_TO[folder] ?? "Save"}
+                  {approval.skillUpdate ? "Update skill" : (SAVE_TO[folder] ?? "Save")}
                 </Button>
               ))
             ) : (
@@ -87,7 +90,11 @@ export default function ApprovalPanel({
               </Button>
             )}
             <Button size="sm" variant="outline" onClick={() => onAnswer("deny")}>
-              {approval.kind === "skill" ? "Don't save" : "Deny"}
+              {approval.skillUpdate
+                ? "Don't update"
+                : approval.kind === "skill"
+                  ? "Don't save"
+                  : "Deny"}
             </Button>
             {approval.kind !== "skill" && (
               <Button size="sm" variant="ghost" onClick={() => onAnswer("always_allow")}>

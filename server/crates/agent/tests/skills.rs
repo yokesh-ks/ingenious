@@ -766,3 +766,149 @@ async fn a_read_only_turn_cannot_save_a_skill() {
     assert!(!names.contains(&skills::SAVE), "{names:?}");
     assert!(!tools.allows(skills::SAVE));
 }
+
+// ---- proposing an improvement to a skill, kept as versions ----
+
+/// The approval request for a skill: (call id, diff, folders, update).
+async fn skill_request(
+    rx: &mut broadcast::Receiver<SessionEnvelope>,
+) -> (String, String, Vec<SkillSource>, bool) {
+    loop {
+        let event = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+            .await
+            .expect("timed out waiting for the approval request")
+            .unwrap()
+            .event;
+        match event {
+            SessionEvent::ApprovalRequested {
+                call_id,
+                diff,
+                skill_folders,
+                skill_update,
+                ..
+            } => return (call_id, diff.unwrap(), skill_folders, skill_update),
+            SessionEvent::TurnEnded { .. } => panic!("the turn ended without asking"),
+            _ => {}
+        }
+    }
+}
+
+fn update_call(id: &str, name: &str, body: &str) -> Vec<ModelEvent> {
+    vec![tool_use(
+        id,
+        "skill_save",
+        json!({ "name": name, "files": { "SKILL.md": skill_md(name, "Notes", body) }, "replace": true }),
+    )]
+}
+
+#[tokio::test]
+async fn an_approved_update_saves_a_new_version_and_a_declined_one_changes_nothing() {
+    let user = folder(&[]);
+    let (agent, _model, mut rx, _) = setup(
+        folder(&[]),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![
+            save_call(
+                "notes",
+                json!({ "SKILL.md": skill_md("notes", "Notes", "Use bullets.") }),
+            ),
+            vec![text("ok")],
+            update_call("c2", "notes", "Use a table."),
+            vec![text("ok")],
+            update_call("c3", "notes", "Use prose."),
+            vec![text("ok")],
+        ],
+    );
+    let dir = user.join("notes");
+    agent.send_message("s1", "save it as a skill").unwrap();
+    let (call_id, _, _, update) = skill_request(&mut rx).await;
+    assert!(!update);
+    agent.answer_approval("s1", &call_id, ApprovalDecision::Approve);
+    turn(&mut rx).await;
+    assert_eq!(agent::skill_versions::list(&dir).len(), 1);
+
+    agent
+        .send_message("s1", "the output should be a table")
+        .unwrap();
+    let (call_id, diff, folders, update) = skill_request(&mut rx).await;
+    assert!(update);
+    assert_eq!(folders, vec![SkillSource::User]);
+    assert!(
+        diff.contains("-Use bullets.") && diff.contains("+Use a table."),
+        "{diff}"
+    );
+    agent.answer_approval("s1", &call_id, ApprovalDecision::Approve);
+    let events = turn(&mut rx).await;
+    assert!(!tool_result(&events).1);
+    let versions = agent::skill_versions::list(&dir);
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[1].session_id.as_deref(), Some("s1"));
+    let latest = agent::skill_versions::files(&dir, &versions[1].id).unwrap();
+    assert!(latest[0].1.contains("Use a table."));
+    assert!(std::fs::read_to_string(dir.join("SKILL.md"))
+        .unwrap()
+        .contains("Use a table."));
+
+    // Declined: the skill and its versions stay as they were.
+    agent.send_message("s1", "now use prose").unwrap();
+    let (call_id, ..) = skill_request(&mut rx).await;
+    agent.answer_approval("s1", &call_id, ApprovalDecision::Deny);
+    let events = turn(&mut rx).await;
+    assert!(tool_result(&events).1);
+    assert_eq!(agent::skill_versions::list(&dir), versions);
+    assert!(std::fs::read_to_string(dir.join("SKILL.md"))
+        .unwrap()
+        .contains("Use a table."));
+}
+
+#[tokio::test]
+async fn updating_a_hand_written_project_skill_keeps_its_original_as_a_version() {
+    let project = folder(&[(
+        ".agents/skills/notes/SKILL.md",
+        &skill_md("notes", "Notes", "Use bullets."),
+    )]);
+    let user = folder(&[]);
+    let (agent, _model, mut rx, _) = setup(
+        project.clone(),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![update_call("c1", "notes", "Use a table."), vec![text("ok")]],
+    );
+    agent
+        .send_message("s1", "the output should be a table")
+        .unwrap();
+    let (call_id, _, folders, update) = skill_request(&mut rx).await;
+    assert!(update);
+    // The update goes back to the project, though the user has a folder too.
+    assert_eq!(folders, vec![SkillSource::Project]);
+    agent.answer_approval_to(
+        "s1",
+        &call_id,
+        ApprovalDecision::Approve,
+        Some(SkillSource::User),
+    );
+    turn(&mut rx).await;
+
+    let dir = project.join(".agents/skills/notes");
+    assert!(!user.join("notes").exists());
+    let versions = agent::skill_versions::list(&dir);
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[0].session_id, None);
+    let original = agent::skill_versions::files(&dir, &versions[0].id).unwrap();
+    assert!(original[0].1.contains("Use bullets."));
+    // The versions sit apart from the skills, so no skill is found there.
+    assert!(project
+        .join(".agents/skills/.ingenious-versions/notes")
+        .is_dir());
+    let names: Vec<_> = SkillFolders::default()
+        .available(Some(&project))
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert_eq!(names, vec!["notes"]);
+}
