@@ -22,7 +22,7 @@ export default function ArchivedSessionsPage() {
       setLoading(true);
       setError(null);
       try {
-        const projects = await api.recentProjects();
+        const [projects, chats] = await Promise.all([api.recentProjects(), api.listChats()]);
         const sessionsByProject = await Promise.all(
           projects.map((project) => api.listSessions(project.id)),
         );
@@ -33,6 +33,10 @@ export default function ArchivedSessionsPage() {
             .map((s) => ({ ...s, projectName: project.name }));
           allArchived.push(...archived);
         });
+        // Archived chats have no project; they share a group of their own.
+        allArchived.push(
+          ...chats.filter((c) => c.archived).map((c) => ({ ...c, projectName: "Chats" })),
+        );
 
         allArchived.sort(
           (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
@@ -66,7 +70,9 @@ export default function ArchivedSessionsPage() {
   }
 
   async function deleteSession(session: ArchivedSessionWithProject) {
-    if (!window.confirm(`Permanently delete "${session.title}"? This cannot be undone.`)) {
+    const files =
+      session.kind === "chat" ? " Its scratch folder and every file in it are deleted too." : "";
+    if (!window.confirm(`Permanently delete "${session.title}"? This cannot be undone.${files}`)) {
       return;
     }
     setError(null);

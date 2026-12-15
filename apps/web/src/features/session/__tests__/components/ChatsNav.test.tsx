@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/api/types";
@@ -88,5 +88,136 @@ describe("ChatsNav", () => {
     await userEvent.click(await screen.findByRole("button", { name: "New chat" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No model provider is set up");
     expect(window.location.pathname).toBe("/");
+  });
+
+  it("pins a chat and shows the pinned chats first", async () => {
+    let pinned = false;
+    const fetch = fakeFetch({
+      "GET /api/chats": () => ({
+        body: pinned
+          ? [chat("c2", "Older", { pinned: true }), chat("c1", "Newer")]
+          : [chat("c1", "Newer"), chat("c2", "Older")],
+      }),
+      "PATCH /api/sessions/c2": () => {
+        pinned = true;
+        return { body: chat("c2", "Older", { pinned: true }) };
+      },
+    });
+    renderNav();
+    await screen.findByRole("link", { name: "Older" });
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Newer", "Older"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Pin Older" }));
+
+    await screen.findByLabelText("Pinned");
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Older", "Newer"]);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/sessions/c2",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ pinned: true }) }),
+    );
+  });
+
+  it("offers no fork, pull request or open-folder items for a chat", async () => {
+    fakeFetch({ "GET /api/chats": [chat("c1", "Notes")] });
+    renderNav();
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Notes" }));
+
+    expect(await screen.findByRole("menuitem", { name: /rename/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /pin chat/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /archive chat/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /delete chat/i })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /fork/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /pull request/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /open in/i })).toBeNull();
+  });
+
+  it("archives a chat out of the list", async () => {
+    let archived = false;
+    fakeFetch({
+      "GET /api/chats": () => ({
+        body: [chat("c1", "Notes", { archived }), chat("c2", "Plan")],
+      }),
+      "PATCH /api/sessions/c1": () => {
+        archived = true;
+        return { body: chat("c1", "Notes", { archived: true }) };
+      },
+    });
+    renderNav();
+    await userEvent.click(await screen.findByRole("button", { name: "Archive Notes" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Notes" })).toBeNull());
+    expect(screen.getByRole("link", { name: "Plan" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archived (1)" })).toBeInTheDocument();
+  });
+
+  it("keeps archived chats under an Archived group, from where they are restored", async () => {
+    let archived = true;
+    const fetch = fakeFetch({
+      "GET /api/chats": () => ({ body: [chat("c1", "Notes", { archived }), chat("c2", "Plan")] }),
+      "PATCH /api/sessions/c1": () => {
+        archived = false;
+        return { body: chat("c1", "Notes") };
+      },
+    });
+    renderNav();
+    await userEvent.click(await screen.findByRole("button", { name: "Archived (1)" }));
+    expect(screen.getByRole("link", { name: "Notes" })).toHaveAttribute("href", "/chats/c1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Restore Notes" }));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /archived/i })).toBeNull());
+    expect(screen.getByRole("link", { name: "Notes" })).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/sessions/c1",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ archived: false }) }),
+    );
+  });
+
+  it("asks before deleting a chat, naming it and its files, then leaves it", async () => {
+    window.history.replaceState(null, "", "/chats/c1");
+    let deleted = false;
+    const fetch = fakeFetch({
+      "GET /api/chats": () => ({ body: deleted ? [] : [chat("c1", "Notes")] }),
+      "DELETE /api/sessions/c1": () => {
+        deleted = true;
+        return { body: chat("c1", "Notes") };
+      },
+    });
+    renderNav();
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Notes" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /delete chat/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent('Delete chat "Notes"?');
+    expect(dialog).toHaveTextContent(/deletes its scratch folder with every file in it/i);
+    expect(fetch).not.toHaveBeenCalledWith("/api/sessions/c1", expect.anything());
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete chat" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/sessions/c1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(window.location.pathname).toBe("/");
+    expect(await screen.findByText(/no chats yet/i)).toBeInTheDocument();
+  });
+
+  it("keeps the chat and shows why when the server refuses to delete it", async () => {
+    fakeFetch({
+      "GET /api/chats": [chat("c1", "Notes", { running: true })],
+      "DELETE /api/sessions/c1": () => ({
+        status: 409,
+        body: { error: "stop the session before deleting it" },
+      }),
+    });
+    renderNav();
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Notes" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /delete chat/i }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete chat" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("stop the session");
+    // The dialog hides the page behind it from assistive tech while it is open.
+    expect(screen.getByRole("link", { name: /notes/i, hidden: true })).toBeInTheDocument();
   });
 });

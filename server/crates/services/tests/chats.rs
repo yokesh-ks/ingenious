@@ -74,3 +74,38 @@ async fn a_chat_cannot_be_forked_into_a_project() {
         Err(ProjectError::NoProject)
     ));
 }
+
+#[test]
+fn only_a_folder_directly_inside_the_chats_folder_is_deleted() {
+    let base = std::env::temp_dir().join(format!("ig-chat-delete-{}", std::process::id()));
+    let root = base.join("chats");
+    let chat = root.join("abc");
+    let outside = base.join("elsewhere");
+    let nested = chat.join("inner");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(chat.join("notes.md"), "hi").unwrap();
+
+    assert!(chats::remove_chat_folder(&root, &outside).is_err());
+    assert!(outside.is_dir());
+    assert!(chats::remove_chat_folder(&root, &root).is_err());
+    assert!(root.is_dir());
+    assert!(chats::remove_chat_folder(&root, &nested).is_err());
+    assert!(nested.is_dir());
+    assert!(chats::remove_chat_folder(&root, &root.join("abc/../../elsewhere")).is_err());
+    assert!(outside.is_dir());
+    #[cfg(unix)]
+    {
+        // A link inside the chats folder that leads out is not followed.
+        let link = root.join("link");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        assert!(chats::remove_chat_folder(&root, &link).is_err());
+        assert!(outside.is_dir());
+    }
+
+    chats::remove_chat_folder(&root, &chat).unwrap();
+    assert!(!chat.exists());
+    // Gone already: nothing to do.
+    chats::remove_chat_folder(&root, &chat).unwrap();
+    let _ = std::fs::remove_dir_all(&base);
+}
