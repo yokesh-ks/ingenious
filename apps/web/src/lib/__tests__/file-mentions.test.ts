@@ -24,6 +24,7 @@ describe("matchFiles", () => {
     expect(matchFiles(["app/x.ts", "y/app.ts"], "app")).toEqual(["y/app.ts", "app/x.ts"]);
     const many = Array.from({ length: 30 }, (_, i) => `f${i}.ts`);
     expect(matchFiles(many, "")).toHaveLength(8);
+    expect(matchFiles(many, "", 20)).toHaveLength(20);
   });
 });
 

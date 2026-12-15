@@ -21,9 +21,9 @@ export function findMentionToken(text: string, caret: number): MentionToken | nu
 
 /**
  * The files whose path contains `query` (ignoring case), file-name matches
- * first, at most `MAX_MENTION_MATCHES`. `files` keeps its order within each group.
+ * first, at most `limit`. `files` keeps its order within each group.
  */
-export function matchFiles(files: string[], query: string): string[] {
+export function matchFiles(files: string[], query: string, limit = MAX_MENTION_MATCHES): string[] {
   const needle = query.toLowerCase();
   const byName: string[] = [];
   const byPath: string[] = [];
@@ -32,9 +32,9 @@ export function matchFiles(files: string[], query: string): string[] {
     if (!path.includes(needle)) continue;
     const name = path.slice(path.lastIndexOf("/") + 1);
     (name.includes(needle) ? byName : byPath).push(file);
-    if (byName.length >= MAX_MENTION_MATCHES) break;
+    if (byName.length >= limit) break;
   }
-  return [...byName, ...byPath].slice(0, MAX_MENTION_MATCHES);
+  return [...byName, ...byPath].slice(0, limit);
 }
 
 /** Splits a path into its file name and the folder it sits in ("" at the root). */

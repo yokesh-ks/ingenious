@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
+import type { FoundSession } from "@/api/types";
 import Composer from "../../components/Composer";
 
 function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
@@ -334,6 +335,66 @@ describe("Composer", () => {
       await userEvent.type(input, "{Enter}");
       expect(onUndoCommand).not.toHaveBeenCalled();
       expect(screen.getByText(/already acted on this message/i)).toBeInTheDocument();
+    });
+  });
+
+  describe("search", () => {
+    const found: FoundSession = {
+      id: "s9",
+      project_id: "p2",
+      project_name: "Other app",
+      kind: "project",
+      folder: null,
+      title: "Fix the login bug",
+      created_at: 1,
+      updated_at: 2,
+      running: false,
+      model: null,
+      approval_mode: "full_auto",
+      pinned: false,
+      archived: false,
+    };
+    beforeEach(() => {
+      vi.spyOn(api, "projectFiles").mockResolvedValue({
+        files: ["apps/web/src/login.tsx", "server/main.rs"],
+        truncated: false,
+      });
+      vi.spyOn(api, "searchSessions").mockResolvedValue([found]);
+    });
+
+    it("opens from /search and from Ctrl+P, listing files and sessions together", async () => {
+      const { input } = setup({ projectId: "p1" });
+      await userEvent.type(input, "/search{Enter}");
+      const box = await screen.findByRole("combobox", { name: /search files and sessions/i });
+      await userEvent.type(box, "login");
+      expect(await screen.findByRole("option", { name: /login\.tsx/ })).toBeInTheDocument();
+      expect(await screen.findByRole("option", { name: /fix the login bug/i })).toBeInTheDocument();
+      expect(api.searchSessions).toHaveBeenLastCalledWith("login", 20);
+      await userEvent.keyboard("{Escape}");
+
+      await userEvent.type(input, "{Control>}p{/Control}");
+      expect(
+        await screen.findByRole("combobox", { name: /search files and sessions/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("inserts a chosen file's path into the prompt", async () => {
+      const { input, onSend } = setup({ projectId: "p1" });
+      await userEvent.type(input, "fix");
+      await userEvent.type(input, "{Control>}p{/Control}");
+      await userEvent.type(await screen.findByRole("combobox"), "main");
+      await userEvent.click(await screen.findByRole("option", { name: /main\.rs/ }));
+      expect(input).toHaveValue("fix @server/main.rs ");
+      expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it("opens a chosen session", async () => {
+      window.history.pushState(null, "", "/");
+      const { input } = setup({ projectId: "p1" });
+      await userEvent.type(input, "{Control>}p{/Control}");
+      await userEvent.click(await screen.findByRole("option", { name: /fix the login bug/i }));
+      expect(window.location.pathname).toBe("/projects/p2/sessions/s9");
+      window.history.pushState(null, "", "/");
     });
   });
 

@@ -11,6 +11,7 @@ import type {
   FileChange,
   FileContent,
   FileList,
+  FoundSession,
   GitHubConnection,
   GitStatus,
   ModelCatalog,
@@ -290,6 +291,12 @@ export const api = {
   /** Summarises a session's conversation so far; resolves once it is logged. */
   compactSession: (sessionId: string) =>
     post<void>(`/api/sessions/${encodeURIComponent(sessionId)}/compact`, {}),
+  /** Sessions and chats whose title contains `query`, most recently active
+   * first, at most `limit`. */
+  searchSessions: (query: string, limit: number) =>
+    request<FoundSession[]>(
+      `/api/sessions/search?${new URLSearchParams({ q: query, limit: String(limit) })}`,
+    ),
   /** Undoes the user's last message in a session; rejects with the reason
    * when it cannot be undone. */
   undoMessage: (sessionId: string) =>

@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use api_types::{ApprovalMode, Project, Session, SessionKind, SessionModel};
+use api_types::{ApprovalMode, FoundSession, Project, Session, SessionKind, SessionModel};
 use db::{DbError, ProjectRow, SessionModelRow, SessionRow};
 use sqlx::SqlitePool;
 
@@ -274,6 +274,38 @@ pub async fn list_sessions(
     get_project(pool, project_id).await?;
     let rows = db::list_sessions(pool, project_id).await?;
     Ok(rows.into_iter().map(session).collect())
+}
+
+/// Most sessions a search returns.
+pub const MAX_FOUND_SESSIONS: i64 = 50;
+
+/// The sessions and chats whose title contains `query`, ignoring case,
+/// most recently active first, at most `limit` (capped at
+/// [`MAX_FOUND_SESSIONS`]), each with its project's name.
+pub async fn search_sessions(
+    pool: &SqlitePool,
+    query: &str,
+    limit: i64,
+) -> Result<Vec<FoundSession>, ProjectError> {
+    let rows = db::search_sessions(pool, query.trim(), limit.clamp(1, MAX_FOUND_SESSIONS)).await?;
+    let names: std::collections::HashMap<String, String> = db::recent_projects(pool, i64::MAX)
+        .await?
+        .into_iter()
+        .map(|p| (p.id, p.name))
+        .collect();
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let project_name = row
+                .project_id
+                .as_ref()
+                .and_then(|id| names.get(id).cloned());
+            FoundSession {
+                session: session(row),
+                project_name,
+            }
+        })
+        .collect())
 }
 
 /// Renames, pins or archives a session and returns the updated session.
