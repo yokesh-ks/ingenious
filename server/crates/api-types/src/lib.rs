@@ -755,7 +755,8 @@ pub struct FileChange {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct SessionTranscript {
     pub session_id: String,
-    pub project_id: String,
+    /// `None` for a chat, which has no project (PRD §6.2 Chats).
+    pub project_id: Option<String>,
     pub title: String,
     /// Milliseconds since the Unix epoch.
     #[ts(type = "number")]
