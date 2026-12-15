@@ -250,6 +250,24 @@ export default function Composer({
     input.current?.focus();
   }
 
+  /** Runs `command` as `text` (the command and any arguments), unless it
+   * does not apply to the session now. */
+  function run(command: SlashCommand, text: string) {
+    const reason = command.unavailable(context);
+    if (reason) {
+      setNotice(`/${command.name}: ${reason}`);
+      return;
+    }
+    if (command.runs === "app") {
+      // Never sent to the agent. Arguments stay in the box rather than be lost.
+      // A menu it opens returns focus to whatever has it now, so make that the box.
+      input.current?.focus();
+      if (appCommands[command.name]?.() && text === `/${command.name}`) setValue("");
+      return;
+    }
+    if (onSend(text)) setValue("");
+  }
+
   function complete(name: string) {
     setValue(`/${name}`);
     input.current?.focus();
