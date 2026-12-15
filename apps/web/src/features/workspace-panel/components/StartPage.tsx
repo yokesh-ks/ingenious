@@ -172,8 +172,11 @@ function Entry({
 /** The panel's front page: a compass over the things it can open. */
 export default function StartPage({
   onOpen,
+  changes = true,
 }: {
   onOpen: (kind: Exclude<TabKind, "start" | "file">, shell?: TabShell) => void;
+  /** False hides Code review and changes, as in a chat, which has no git. */
+  changes?: boolean;
 }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-3.5 px-6 after:shrink after:basis-[10%] after:content-['']">
@@ -186,12 +189,14 @@ export default function StartPage({
         shortcut={shortcutLabel("alt", "P")}
         onPick={() => onOpen("files")}
       />
-      <Entry
-        icon={GitCompareArrowsIcon}
-        title="Code review and changes"
-        description="Review code changes in this session"
-        onPick={() => onOpen("changes")}
-      />
+      {changes && (
+        <Entry
+          icon={GitCompareArrowsIcon}
+          title="Code review and changes"
+          description="Review code changes in this session"
+          onPick={() => onOpen("changes")}
+        />
+      )}
       <TerminalEntry onOpen={(shell) => onOpen("terminal", shell)} />
       <Entry
         icon={BoxIcon}

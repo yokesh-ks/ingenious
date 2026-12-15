@@ -61,7 +61,7 @@ describe("TerminalPanel", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("shows the shell's output and sends what the user types", async () => {
-    render(<TerminalPanel projectId="p1" />);
+    render(<TerminalPanel folder="p1" />);
     const term = xterm.instances[0];
     expect(term.opened).toBe(true);
     const socket = FakeSocket.latest();
@@ -77,7 +77,7 @@ describe("TerminalPanel", () => {
   });
 
   it("offers a restart after the shell exits", async () => {
-    render(<TerminalPanel projectId="p1" />);
+    render(<TerminalPanel folder="p1" />);
     const socket = FakeSocket.latest();
     await openSocket(socket);
     act(() => socket.emitRaw(JSON.stringify({ type: "exit" })));
@@ -88,7 +88,7 @@ describe("TerminalPanel", () => {
   });
 
   it("disposes the terminal when it closes", () => {
-    const { unmount } = render(<TerminalPanel projectId="p1" />);
+    const { unmount } = render(<TerminalPanel folder="p1" />);
     unmount();
     expect(xterm.instances[0].disposed).toBe(true);
   });

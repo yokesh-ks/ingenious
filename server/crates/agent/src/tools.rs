@@ -68,11 +68,30 @@ impl ToolOutcome {
 #[derive(Debug, Clone)]
 pub struct ToolBox {
     root: PathBuf,
+    /// False for a chat, whose scratch folder holds no project instructions
+    /// (PRD §6.2 Chats).
+    instructions: bool,
 }
 
 impl ToolBox {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            instructions: true,
+        }
+    }
+
+    /// Tools for a chat's scratch folder: no `AGENTS.md` is loaded from it.
+    pub fn for_chat(root: impl Into<PathBuf>) -> Self {
+        Self {
+            instructions: false,
+            ..Self::new(root)
+        }
+    }
+
+    /// Whether the agent loads `AGENTS.md` files from the folder.
+    pub fn loads_instructions(&self) -> bool {
+        self.instructions
     }
 
     /// The project folder the tools work in.

@@ -9,7 +9,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { api } from "@/api/client";
+import { api, type FolderSource } from "@/api/client";
 import {
   IconButton,
   languageOf,
@@ -348,12 +348,12 @@ document.open();document.write(html);document.close();
 
 /** A page running in a sandbox with no access to Ingenious. */
 export function HtmlViewer({
-  projectId,
+  folder,
   path,
   content,
   name,
 }: {
-  projectId: string;
+  folder: FolderSource;
   path: string;
   content: string;
   name: string;
@@ -369,7 +369,7 @@ export function HtmlViewer({
       const relative = decodeURIComponent(suffix === -1 ? reference : reference.slice(0, suffix));
       const target = parseFileLink(relative, base.replace(/\/$/, ""));
       if (!target) throw new Error("HTML dependency must use a relative file path");
-      return (await api.projectFile(projectId, target.path)).content;
+      return (await api.projectFile(folder, target.path)).content;
     };
     packHtml(content, read).then(
       (assets) => {
@@ -383,7 +383,7 @@ export function HtmlViewer({
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [projectId, path, content]);
+  }, [folder, path, content]);
   if (frame?.content !== content) {
     return <DocumentLoading />;
   }

@@ -80,6 +80,19 @@ function post<T>(path: string, body: unknown, method = "POST"): Promise<T> {
   });
 }
 
+/**
+ * Whose folder a workspace route reads: a project, by its id, or a session's
+ * own folder, such as a chat's scratch folder (PRD §6.2 Chats).
+ */
+export type FolderSource = string | { session: string };
+
+/** The base of a folder source's routes. */
+export function folderRoute(folder: FolderSource): string {
+  return typeof folder === "string"
+    ? `/api/projects/${encodeURIComponent(folder)}`
+    : `/api/sessions/${encodeURIComponent(folder.session)}`;
+}
+
 export const api = {
   recentProjects: () => request<Project[]>("/api/projects"),
   allProjects: () => request<Project[]>("/api/projects?all=true"),
@@ -105,27 +118,27 @@ export const api = {
   /** Opens the project's folder, or one of its files, in a program on the
    * user's machine. */
   openProjectIn: (
-    id: string,
+    folder: FolderSource,
     app: OpenApp,
     path: string | null = null,
     application: string | null = null,
   ) =>
-    post<Project>(`/api/projects/${encodeURIComponent(id)}/open-in`, {
+    post<Project | Session>(`${folderRoute(folder)}/open-in`, {
       app,
       path,
       application,
     } satisfies OpenInRequest),
   /** The programs that can open a project file. */
-  fileApplications: (id: string, path: string) =>
+  fileApplications: (folder: FolderSource, path: string) =>
     request<FileApplications>(
-      `/api/projects/${encodeURIComponent(id)}/file/applications?path=${encodeURIComponent(path)}`,
+      `${folderRoute(folder)}/file/applications?path=${encodeURIComponent(path)}`,
     ),
   /** Where the panel reads an Office file from, converted to a PDF. */
-  officePdfUrl: (id: string, path: string) =>
-    `/api/projects/${encodeURIComponent(id)}/file/office-pdf?path=${encodeURIComponent(path)}`,
+  officePdfUrl: (folder: FolderSource, path: string) =>
+    `${folderRoute(folder)}/file/office-pdf?path=${encodeURIComponent(path)}`,
   /** Where the panel's viewers read an image, PDF or sheet from. */
-  rawFileUrl: (id: string, path: string) =>
-    `/api/projects/${encodeURIComponent(id)}/file/raw?path=${encodeURIComponent(path)}`,
+  rawFileUrl: (folder: FolderSource, path: string) =>
+    `${folderRoute(folder)}/file/raw?path=${encodeURIComponent(path)}`,
   /** Renames, pins or archives a session. */
   updateSession: (id: string, update: UpdateSessionRequest) =>
     post<Session>(`/api/sessions/${encodeURIComponent(id)}`, update, "PATCH"),
@@ -147,24 +160,18 @@ export const api = {
   listChats: () => request<Session[]>("/api/chats"),
   /** Starts a chat in a new scratch folder, with the server's default model. */
   createChat: () => post<Session>("/api/chats", {}),
-  closeTerminal: (projectId: string, tab: string) =>
-    request<void>(
-      `/api/projects/${encodeURIComponent(projectId)}/terminal?${new URLSearchParams({ tab })}`,
-      { method: "DELETE" },
-    ),
+  closeTerminal: (folder: FolderSource, tab: string) =>
+    request<void>(`${folderRoute(folder)}/terminal?${new URLSearchParams({ tab })}`, {
+      method: "DELETE",
+    }),
   /** The installed shells a terminal can run, the default first. */
   terminalShells: () => request<TerminalShells>("/api/terminal/shells"),
   /** One folder's direct entries; an empty path is the project's top. */
-  projectDirectory: (id: string, path: string) =>
-    request<DirectoryListing>(
-      `/api/projects/${encodeURIComponent(id)}/directory?path=${encodeURIComponent(path)}`,
-    ),
-  projectFiles: (projectId: string) =>
-    request<FileList>(`/api/projects/${encodeURIComponent(projectId)}/files`),
-  projectFile: (projectId: string, path: string) =>
-    request<FileContent>(
-      `/api/projects/${encodeURIComponent(projectId)}/file?${new URLSearchParams({ path })}`,
-    ),
+  projectDirectory: (folder: FolderSource, path: string) =>
+    request<DirectoryListing>(`${folderRoute(folder)}/directory?path=${encodeURIComponent(path)}`),
+  projectFiles: (folder: FolderSource) => request<FileList>(`${folderRoute(folder)}/files`),
+  projectFile: (folder: FolderSource, path: string) =>
+    request<FileContent>(`${folderRoute(folder)}/file?${new URLSearchParams({ path })}`),
   createBranch: (projectId: string, name: string) =>
     post<GitStatus>(`/api/projects/${encodeURIComponent(projectId)}/git/branch`, { name }),
   commit: (projectId: string, message: string) =>

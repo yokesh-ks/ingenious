@@ -1,3 +1,4 @@
+import type { FolderSource } from "@/api/client";
 import "@xterm/xterm/css/xterm.css";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
@@ -19,13 +20,13 @@ function themeColors() {
   };
 }
 
-/** An interactive shell in the project folder (ADR 0007). */
+/** An interactive shell in the project folder, or a chat's scratch folder (ADR 0007). */
 export default function TerminalPanel({
-  projectId,
+  folder,
   tab,
   shell,
 }: {
-  projectId: string;
+  folder: FolderSource;
   tab?: string;
   shell?: string;
 }) {
@@ -33,7 +34,7 @@ export default function TerminalPanel({
   const container = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const { status, send, resize, restart } = useTerminal(
-    projectId,
+    folder,
     (bytes) => term.current?.write(bytes),
     { tab, shell },
   );

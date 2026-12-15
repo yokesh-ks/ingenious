@@ -22,6 +22,7 @@ function chat(id: string, title: string, extra: Partial<Session> = {}): Session 
     id,
     project_id: null,
     kind: "chat",
+    folder: null,
     title,
     created_at: 1,
     updated_at: 1,

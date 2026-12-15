@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, type FolderSource } from "@/api/client";
 import type { ApprovalMode, SessionModel } from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
 import GitBadge from "@/features/git/components/GitBadge";
@@ -56,7 +56,8 @@ function ProjectComposerBar({ projectId }: { projectId: string }) {
 
 /**
  * An open session: header, chat and the workspace panel. A chat (`projectId`
- * `null`) has no project, so no branch, project picker or workspace panel.
+ * `null`) has no project, so no branch or project picker, and its panel
+ * browses its scratch folder.
  */
 export function SessionPane({
   projectId,
@@ -69,9 +70,12 @@ export function SessionPane({
   onModelChange,
   savingModel,
   sessionTitle,
+  chatFolder = null,
 }: {
   projectId: string | null;
   sessionId: string;
+  /** A chat's scratch folder, shown in its workspace panel. */
+  chatFolder?: string | null;
   model: SessionModel | null;
   catalog: ReturnType<typeof useModelCatalog>["catalog"];
   approvalMode: ApprovalMode;
@@ -127,6 +131,10 @@ export function SessionPane({
     modelMenuReturn.current = null;
   }
   const panel = useRef<WorkspacePanelControl>(null);
+  const folder = useMemo<FolderSource>(
+    () => projectId ?? { session: sessionId },
+    [projectId, sessionId],
+  );
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
   // The list lives in the chat view; don't let it reopen on coming back.
@@ -274,18 +282,17 @@ export function SessionPane({
             />
           )}
         </div>
-        {projectId && (
-          <WorkspacePanel
-            key={sessionId}
-            projectId={projectId}
-            sessionId={sessionId}
-            changedFiles={state.changedFiles}
-            onRevertAll={revertAll}
-            busy={state.running}
-            control={panel}
-            log={{ events, hasOlder, loadingOlder, onLoadOlder: loadOlder }}
-          />
-        )}
+        <WorkspacePanel
+          key={sessionId}
+          folder={folder}
+          folderPath={chatFolder ?? ""}
+          sessionId={sessionId}
+          changedFiles={state.changedFiles}
+          onRevertAll={revertAll}
+          busy={state.running}
+          control={panel}
+          log={{ events, hasOlder, loadingOlder, onLoadOlder: loadOlder }}
+        />
       </div>
     </OpenFileContext.Provider>
   );

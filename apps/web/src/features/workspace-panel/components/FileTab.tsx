@@ -6,7 +6,7 @@ import {
   WrapTextIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ApiRequestError, api } from "@/api/client";
+import { ApiRequestError, api, type FolderSource } from "@/api/client";
 import ResizeHandle from "@/components/layout/ResizeHandle";
 import {
   DropdownMenu,
@@ -47,7 +47,7 @@ import WorkspaceTree from "./WorkspaceTree";
 
 /** The file's text, read when the tab opens and again on `reload` or when
  * `changeKey` moves. Reading again keeps the old text on screen. */
-function useFileText(projectId: string, path: string, skip: boolean, changeKey: string) {
+function useFileText(folder: FolderSource, path: string, skip: boolean, changeKey: string) {
   const [content, setContent] = useState<string | null>(null);
   const [failure, setFailure] = useState<FileFailure | null>(null);
   const [loading, setLoading] = useState(!skip);
@@ -57,7 +57,7 @@ function useFileText(projectId: string, path: string, skip: boolean, changeKey: 
     if (skip) return;
     const id = ++request.current;
     setLoading(true);
-    api.projectFile(projectId, path).then(
+    api.projectFile(folder, path).then(
       (file) => {
         if (id !== request.current) return;
         setContent(file.content);
@@ -70,7 +70,7 @@ function useFileText(projectId: string, path: string, skip: boolean, changeKey: 
         setLoading(false);
       },
     );
-  }, [projectId, path, skip]);
+  }, [folder, path, skip]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new path starts empty
   useEffect(() => {
@@ -144,7 +144,7 @@ const EMPTY =
 /** One open file: its path and controls over the file, with the project
  * tree beside it when shown. */
 export default function FileTab({
-  projectId,
+  folder,
   rootPath,
   tab,
   tree,
@@ -152,7 +152,7 @@ export default function FileTab({
   changeKey,
   onOpenInPlace,
 }: {
-  projectId: string;
+  folder: FolderSource;
   rootPath: string;
   tab: PanelTab;
   tree: Tree;
@@ -167,14 +167,14 @@ export default function FileTab({
   const [choice, setChoice] = useState<{ path: string; id: ViewerId } | null>(null);
   const selected = viewers.find((v) => choice?.path === path && v.id === choice.id) ?? viewers[0];
   const { content, failure, loading, read } = useFileText(
-    projectId,
+    folder,
     path,
     unviewable || selected.bytes === true,
     changeKey,
   );
   const [revisit, setRevisit] = useState(0);
-  const rawUrl = `${api.rawFileUrl(projectId, path)}&v=${revisit}`;
-  const officeUrl = `${api.officePdfUrl(projectId, path)}&v=${revisit}`;
+  const rawUrl = `${api.rawFileUrl(folder, path)}&v=${revisit}`;
+  const officeUrl = `${api.officePdfUrl(folder, path)}&v=${revisit}`;
   const [missingFonts, setMissingFonts] = useState<string[]>([]);
   const fileName = path.split("/").pop() ?? path;
   const reload = () => {
@@ -246,7 +246,7 @@ export default function FileTab({
       <div className={EMPTY}>
         <StatusIcon path={path} />
         <p className="m-0">Preview is not available for this file type yet.</p>
-        <OpenTarget projectId={projectId} path={path} prominent />
+        <OpenTarget folder={folder} path={path} prominent />
       </div>
     );
   } else if (selected.id === "image") {
@@ -267,7 +267,7 @@ export default function FileTab({
       selected.id === "markdown" ? (
         <MarkdownViewer path={path} content={content} />
       ) : selected.id === "html" ? (
-        <HtmlViewer projectId={projectId} path={path} content={content} name={fileName} />
+        <HtmlViewer folder={folder} path={path} content={content} name={fileName} />
       ) : selected.id === "code" ? (
         <CodeViewer path={path} content={content} wrap={wrap} />
       ) : (
@@ -279,7 +279,7 @@ export default function FileTab({
       <div className={EMPTY}>
         <StatusIcon path={path} />
         <p className="m-0">{failureLine(failure)}</p>
-        {recourse === "open" && <OpenTarget projectId={projectId} path={path} prominent />}
+        {recourse === "open" && <OpenTarget folder={folder} path={path} prominent />}
         {recourse === "retry" && (
           <button
             type="button"
@@ -354,7 +354,7 @@ export default function FileTab({
             <RefreshCwIcon aria-hidden />
           </ToolButton>
         )}
-        <OpenTarget projectId={projectId} path={path} />
+        <OpenTarget folder={folder} path={path} />
         <ToolButton
           ref={toggleButton}
           aria-label={shown ? "Hide file tree" : "Show file tree"}

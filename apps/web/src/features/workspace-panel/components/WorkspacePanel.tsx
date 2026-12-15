@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { api } from "@/api/client";
+import { api, type FolderSource } from "@/api/client";
 import type { SessionEnvelope } from "@/api/types";
 import ResizeHandle from "@/components/layout/ResizeHandle";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -146,13 +146,13 @@ function PaneDivider({
 
 /** Gives a floating tab a file tree of its own. */
 function OwnTree({
-  projectId,
+  folder,
   children,
 }: {
-  projectId: string;
+  folder: FolderSource;
   children: (tree: ReturnType<typeof useWorkspaceTree>) => ReactNode;
 }) {
-  return children(useWorkspaceTree(projectId));
+  return children(useWorkspaceTree(folder));
 }
 
 /** The collapsed panel: out of view at its usual size, with no transform,
@@ -233,7 +233,8 @@ function DropOverlay({ target }: { target: DropTarget }) {
  * a terminal keeps running while another tab or a collapsed panel hides it.
  */
 export default function WorkspacePanel({
-  projectId,
+  folder,
+  folderPath = "",
   sessionId,
   changedFiles,
   onRevertAll,
@@ -241,7 +242,10 @@ export default function WorkspacePanel({
   control,
   log,
 }: {
-  projectId: string;
+  /** The folder the panel browses: a project's, or a chat's scratch folder by its session. */
+  folder: FolderSource;
+  /** The full path of a session's folder; a project's comes from the project. */
+  folderPath?: string;
   /** Whose panel this is; each session keeps its own. */
   sessionId: string;
   changedFiles: FileChange[];
@@ -260,11 +264,13 @@ export default function WorkspacePanel({
   const aside = useRef<HTMLElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   // Each pane keeps its own tree; two panes at most, so two trees.
-  const firstTree = useWorkspaceTree(projectId);
-  const secondTree = useWorkspaceTree(projectId);
+  const firstTree = useWorkspaceTree(folder);
+  const secondTree = useWorkspaceTree(folder);
   const trees = [firstTree, secondTree];
-  const { project } = useProject(projectId);
-  const rootPath = project?.path ?? "";
+  // A chat's folder is no git repository: it has no changes to review.
+  const isProject = typeof folder === "string";
+  const { project } = useProject(isProject ? folder : null);
+  const rootPath = isProject ? (project?.path ?? "") : folderPath;
   // The glow restarts by remounting; each reveal gets a new key.
   const [glow, setGlow] = useState<{ pane: string; serial: number } | null>(null);
   const rooms = useRef<Record<string, boolean>>({});
@@ -357,7 +363,7 @@ export default function WorkspacePanel({
 
   const endTerminal = (tab: PanelTab) => {
     if (tab.kind !== "terminal") return;
-    api.closeTerminal(projectId, terminalTab(tab.id)).catch((err: Error) => {
+    api.closeTerminal(folder, terminalTab(tab.id)).catch((err: Error) => {
       console.warn("Could not close the terminal", err);
     });
   };
@@ -494,7 +500,7 @@ export default function WorkspacePanel({
   /** A tab's content; `pane` is absent while the tab floats. */
   const body = (tab: PanelTab, pane: Pane | null): ReactNode => {
     if (!pane && (tab.kind === "files" || tab.kind === "file")) {
-      return <OwnTree projectId={projectId}>{(own) => content(tab, null, own)}</OwnTree>;
+      return <OwnTree folder={folder}>{(own) => content(tab, null, own)}</OwnTree>;
     }
     return content(tab, pane, pane ? trees[pane.slot] : firstTree);
   };
@@ -506,11 +512,16 @@ export default function WorkspacePanel({
   ): ReactNode => {
     switch (tab.kind) {
       case "start":
-        return <StartPage onOpen={(kind, shell) => openPageIn(kind, pane?.id, shell)} />;
+        return (
+          <StartPage
+            changes={isProject}
+            onOpen={(kind, shell) => openPageIn(kind, pane?.id, shell)}
+          />
+        );
       case "files":
         return (
           <FilesPage
-            projectId={projectId}
+            folder={folder}
             rootPath={rootPath}
             tree={tree}
             onOpen={(path) => openFile({ path })}
@@ -520,7 +531,7 @@ export default function WorkspacePanel({
         const change = changedFiles.find((f) => f.path === tab.path);
         return (
           <FileTab
-            projectId={projectId}
+            folder={folder}
             rootPath={rootPath}
             tab={tab}
             tree={tree}
@@ -536,7 +547,7 @@ export default function WorkspacePanel({
         return <ChangedFilesPanel files={changedFiles} onRevertAll={onRevertAll} busy={busy} />;
       case "terminal":
         return tab.shell === undefined ? null : (
-          <TerminalPanel projectId={projectId} tab={terminalTab(tab.id)} shell={tab.shell?.path} />
+          <TerminalPanel folder={folder} tab={terminalTab(tab.id)} shell={tab.shell?.path} />
         );
     }
   };

@@ -68,6 +68,9 @@ pub fn render_nested(found: &[(String, String)]) -> String {
 }
 
 fn read(tools: &ToolBox, rel: &str) -> Option<String> {
+    if !tools.loads_instructions() {
+        return None;
+    }
     match tools.read_text(rel) {
         Ok(Some(text)) if !text.trim().is_empty() => Some(text.trim_end().to_string()),
         Ok(_) => None,

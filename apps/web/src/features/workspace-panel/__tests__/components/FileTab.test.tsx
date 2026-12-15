@@ -50,7 +50,7 @@ function setup(
   const control = createRef<WorkspacePanelControl>();
   render(
     <WorkspacePanel
-      projectId="p1"
+      folder="p1"
       sessionId="s1"
       log={NO_LOG}
       changedFiles={[]}
@@ -301,7 +301,7 @@ describe("when the agent works on an open file", () => {
     const control = createRef<WorkspacePanelControl>();
     const view = (diff: string | null, busy: boolean) => (
       <WorkspacePanel
-        projectId="p1"
+        folder="p1"
         sessionId="s1"
         log={NO_LOG}
         changedFiles={diff === null ? [] : [{ path: "a.txt", diff, additions: 1, deletions: 0 }]}
@@ -424,7 +424,7 @@ describe("viewers for other kinds of file", () => {
     const control: { current: WorkspacePanelControl | null } = { current: null };
     render(
       <WorkspacePanel
-        projectId="p1"
+        folder="p1"
         sessionId="s1"
         log={NO_LOG}
         changedFiles={[]}
@@ -513,7 +513,7 @@ describe("viewers for other kinds of file", () => {
     const control: { current: WorkspacePanelControl | null } = { current: null };
     render(
       <WorkspacePanel
-        projectId="p1"
+        folder="p1"
         sessionId="s1"
         log={NO_LOG}
         changedFiles={[]}

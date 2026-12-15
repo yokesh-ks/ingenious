@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type FolderSource, folderRoute } from "@/api/client";
 import type { TerminalInput, TerminalNotice } from "@/api/types";
 
 export type TerminalStatus = "connecting" | "open" | "exited" | "closed";
@@ -13,10 +14,10 @@ interface Options {
 
 const defaultCreateSocket = (url: string) => new WebSocket(url);
 
-/** The WebSocket URL of a project's terminal, on the page's own host. */
+/** The WebSocket URL of a project's or a session folder's terminal, on the page's own host. */
 export function terminalSocketUrl(
   location: Pick<Location, "protocol" | "host">,
-  projectId: string,
+  folder: FolderSource,
   tab?: string,
   shell?: string,
 ): string {
@@ -25,7 +26,7 @@ export function terminalSocketUrl(
   if (tab) params.set("tab", tab);
   if (shell) params.set("shell", shell);
   const query = params.size > 0 ? `?${params}` : "";
-  return `${scheme}//${location.host}/api/projects/${encodeURIComponent(projectId)}/terminal${query}`;
+  return `${scheme}//${location.host}${folderRoute(folder)}/terminal${query}`;
 }
 
 /**
@@ -33,7 +34,7 @@ export function terminalSocketUrl(
  * shell keeps running on the server when this unmounts.
  */
 export function useTerminal(
-  projectId: string,
+  folder: FolderSource,
   onOutput: (bytes: Uint8Array) => void,
   { createSocket = defaultCreateSocket, tab, shell }: Options = {},
 ) {
@@ -46,7 +47,7 @@ export function useTerminal(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `generation` reconnects on restart
   useEffect(() => {
     setStatus("connecting");
-    const socket = createSocket(terminalSocketUrl(window.location, projectId, tab, shell));
+    const socket = createSocket(terminalSocketUrl(window.location, folder, tab, shell));
     socket.binaryType = "arraybuffer";
     socketRef.current = socket;
     let exited = false;
@@ -72,7 +73,7 @@ export function useTerminal(
       socket.close();
       socketRef.current = null;
     };
-  }, [projectId, tab, createSocket, generation]);
+  }, [folder, tab, createSocket, generation]);
 
   const post = useCallback((message: TerminalInput) => {
     const socket = socketRef.current;

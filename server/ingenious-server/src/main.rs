@@ -5,6 +5,22 @@ mod settings;
 mod state;
 mod terminal;
 
+#[cfg(test)]
+mod test_support {
+    use std::path::PathBuf;
+
+    /// Every test in this binary keeps its chats in one throwaway data
+    /// folder, since the folder comes from the environment.
+    pub(crate) fn chat_data_dir() -> &'static PathBuf {
+        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        DIR.get_or_init(|| {
+            let dir = std::env::temp_dir().join(format!("ig-api-data-{}", std::process::id()));
+            std::env::set_var(utils::DATA_DIR_ENV, &dir);
+            dir
+        })
+    }
+}
+
 use std::{
     fs,
     net::SocketAddr,
