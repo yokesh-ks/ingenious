@@ -38,7 +38,33 @@ export type ModelOption = { id: string, name: string,
 /**
  * The efforts this model accepts; empty when it has no effort setting.
  */
-efforts: Array<ReasoningEffort>, };
+efforts: Array<ReasoningEffort>, 
+/**
+ * What the model offers and charges, as far as Ingenious knows.
+ */
+details: ModelDetails, };
+
+export type FigureSourceKind = "catalog" | "provider" | "user";
+
+export type FigureSource = { kind: FigureSourceKind, name: string, 
+/**
+ * `YYYY-MM-DD`; `None` for a figure saved before sources had dates.
+ */
+date: string | null, };
+
+export type Figure = { value: number, source: FigureSource, };
+
+export type Capability = { value: boolean, source: FigureSource, };
+
+export type ModelDetails = { 
+/**
+ * How many tokens the model's context holds.
+ */
+context_window: Figure | null, 
+/**
+ * The longest reply, in tokens.
+ */
+max_output: Figure | null, input_price: Figure | null, output_price: Figure | null, cache_read_price: Figure | null, cache_write_price: Figure | null, tools: Capability | null, images: Capability | null, reasoning: Capability | null, };
 
 export type ProviderOption = { id: string, name: string, models: Array<ModelOption>, };
 

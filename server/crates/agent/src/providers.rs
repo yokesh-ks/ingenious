@@ -6,7 +6,8 @@
 use std::sync::{Arc, RwLock};
 
 use api_types::{
-    ModelCatalog, ModelOption, ProviderModel, ProviderOption, ReasoningEffort, SessionModel,
+    Figure, FigureSource, FigureSourceKind, ModelCatalog, ModelDetails, ModelOption, ProviderModel,
+    ProviderOption, ReasoningEffort, SessionModel,
 };
 use serde::{Deserialize, Serialize};
 
@@ -32,8 +33,9 @@ pub struct ModelInfo {
     pub name: String,
     /// The efforts this model accepts; empty when it has no effort setting.
     pub efforts: Vec<ReasoningEffort>,
-    /// How many tokens its context holds; `None` when unknown.
-    pub context_window: Option<u64>,
+    /// What the provider or the user says about it. The shipped catalog fills
+    /// in the rest when the model is offered (see [`Providers::details`]).
+    pub details: ModelDetails,
 }
 
 impl ModelInfo {
@@ -137,25 +139,36 @@ pub async fn try_request(provider: &dyn ModelProvider) -> Result<(), ModelError>
     Ok(())
 }
 
-/// `picks` as this provider's models: one it already knows keeps its effort
-/// options, and Ingenious assumes nothing about any other.
-pub fn fit_models(known: &[ModelInfo], picks: &[ProviderModel]) -> Vec<ModelInfo> {
+/// The figures `pick` carries from `provider`'s model list.
+pub fn reported_details(provider: &str, pick: &ProviderModel) -> ModelDetails {
+    ModelDetails {
+        context_window: pick.context_window.map(|value| Figure {
+            value,
+            source: FigureSource {
+                kind: FigureSourceKind::Provider,
+                name: provider.to_string(),
+                date: None,
+            },
+        }),
+        ..ModelDetails::default()
+    }
+}
+
+/// `picks` as the models of the provider named `provider`: one it already
+/// knows keeps its effort options and figures, and Ingenious assumes nothing
+/// about any other.
+pub fn fit_models(provider: &str, known: &[ModelInfo], picks: &[ProviderModel]) -> Vec<ModelInfo> {
     picks
         .iter()
-        .map(|pick| ModelInfo {
-            id: pick.id.clone(),
-            name: pick.name.clone(),
-            efforts: known
-                .iter()
-                .find(|m| m.id == pick.id)
-                .map(|m| m.efforts.clone())
-                .unwrap_or_default(),
-            context_window: pick.context_window.or_else(|| {
-                known
-                    .iter()
-                    .find(|m| m.id == pick.id)
-                    .and_then(|m| m.context_window)
-            }),
+        .map(|pick| {
+            let known = known.iter().find(|m| m.id == pick.id);
+            ModelInfo {
+                id: pick.id.clone(),
+                name: pick.name.clone(),
+                efforts: known.map(|m| m.efforts.clone()).unwrap_or_default(),
+                details: reported_details(provider, pick)
+                    .or(known.map(|m| m.details.clone()).unwrap_or_default()),
+            }
         })
         .collect()
 }
@@ -289,6 +302,16 @@ impl Providers {
             .find(|m| m.id == model)
     }
 
+    /// What Ingenious knows about `model` of `provider`: the provider's or the
+    /// user's figures first, then the shipped catalog's.
+    pub fn details(&self, provider: &str, model: &str) -> ModelDetails {
+        let own = self
+            .model_info(provider, model)
+            .map(|m| m.details)
+            .unwrap_or_default();
+        own.or(crate::catalog::details(provider, model))
+    }
+
     /// The effort to send for `choice`: none when its model does not offer
     /// it, as a session saved before the model's options changed can ask for.
     pub fn effort_for(&self, choice: &ModelChoice) -> Option<ReasoningEffort> {
@@ -328,6 +351,7 @@ impl Providers {
                         .models()
                         .into_iter()
                         .map(|m| ModelOption {
+                            details: m.details.or(crate::catalog::details(p.id(), &m.id)),
                             id: m.id,
                             name: m.name,
                             efforts: m.efforts,
@@ -374,7 +398,7 @@ impl ModelProvider for FixedProvider {
             id: "default".into(),
             name: "Default".into(),
             efforts: ReasoningEffort::ALL.to_vec(),
-            context_window: None,
+            details: ModelDetails::default(),
         }]
     }
     fn client(&self, _: &str) -> Arc<dyn ModelClient> {

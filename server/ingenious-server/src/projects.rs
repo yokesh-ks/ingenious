@@ -1569,7 +1569,7 @@ mod tests {
                     } else {
                         ReasoningEffort::ALL.to_vec()
                     },
-                    context_window: None,
+                    details: Default::default(),
                 })
                 .collect()
         }
@@ -1618,13 +1618,18 @@ mod tests {
         let (status, catalog) = get_json(&format!("{api}/models")).await;
 
         assert_eq!(status, StatusCode::OK);
+        // The shipped catalog does not list the stub's models, so every
+        // figure is unknown.
+        let unknown = serde_json::to_value(api_types::ModelDetails::default()).unwrap();
         assert_eq!(
             catalog,
             json!({
                 "providers": [{ "id": "stub", "name": "Stub", "models": [
-                    { "id": "fast", "name": "FAST", "efforts": ["low", "medium"] },
+                    { "id": "fast", "name": "FAST", "efforts": ["low", "medium"],
+                      "details": unknown },
                     { "id": "smart", "name": "SMART",
-                      "efforts": ["low", "medium", "high", "xhigh", "max"] }
+                      "efforts": ["low", "medium", "high", "xhigh", "max"],
+                      "details": unknown }
                 ]}],
                 "default": { "provider": "stub", "model": "fast", "effort": "low" }
             })

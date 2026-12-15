@@ -57,6 +57,25 @@ describe("NewSessionForm", () => {
     expect(onStart).toHaveBeenCalledWith({ provider: "stub", model: "echo", effort: "high" });
   });
 
+  it("shows a catalog model's context limit and prices with their source and date", () => {
+    setup();
+    const details = screen.getByRole("region", { name: "Model details" });
+    expect(details).toHaveTextContent("Context1M tokens");
+    expect(details).toHaveTextContent("Input$4.00");
+    expect(details).toHaveTextContent("Output$20.00");
+    expect(details).toHaveTextContent("Source: Model catalog, 2026-12-15.");
+  });
+
+  it("shows Unknown for a model missing from the catalog", async () => {
+    const { model } = setup();
+    await userEvent.selectOptions(model(), "claude-sonnet-5-5");
+    const details = screen.getByRole("region", { name: "Model details" });
+    expect(details).toHaveTextContent("ContextUnknown");
+    expect(details).toHaveTextContent("InputUnknown");
+    expect(details).toHaveTextContent("OutputUnknown");
+    expect(details).not.toHaveTextContent("Free");
+  });
+
   it("offers only the efforts the chosen model accepts", async () => {
     const { provider, effort } = setup();
     await userEvent.selectOptions(provider(), "stub");

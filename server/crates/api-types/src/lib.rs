@@ -168,6 +168,91 @@ pub struct ModelOption {
     pub name: String,
     /// The efforts this model accepts; empty when it has no effort setting.
     pub efforts: Vec<ReasoningEffort>,
+    /// What the model offers and charges, as far as Ingenious knows.
+    pub details: ModelDetails,
+}
+
+/// Where a model figure came from (PRD §6.1 Model details).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FigureSourceKind {
+    /// The catalog that ships with Ingenious.
+    Catalog,
+    /// The provider's own model list.
+    Provider,
+    /// Entered by the user in Settings.
+    User,
+}
+
+/// A figure's source, by name, and the day it was read or entered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FigureSource {
+    pub kind: FigureSourceKind,
+    pub name: String,
+    /// `YYYY-MM-DD`; `None` for a figure saved before sources had dates.
+    #[serde(default)]
+    pub date: Option<String>,
+}
+
+/// A whole-number model figure, such as a token count or a price.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Figure {
+    #[ts(type = "number")]
+    pub value: u64,
+    pub source: FigureSource,
+}
+
+/// Whether a model supports something, and who says so.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Capability {
+    pub value: bool,
+    pub source: FigureSource,
+}
+
+/// What a model offers and charges (PRD §6.1 Model details). Each figure is
+/// `None` when unknown, which is never the same as zero. Prices are whole
+/// numbers of millionths of a US dollar per million tokens (so $0.075 is
+/// 75000), because the server's `ModelInfo` derives `Eq`, which floating point
+/// numbers do not have.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ModelDetails {
+    /// How many tokens the model's context holds.
+    #[serde(default)]
+    pub context_window: Option<Figure>,
+    /// The longest reply, in tokens.
+    #[serde(default)]
+    pub max_output: Option<Figure>,
+    #[serde(default)]
+    pub input_price: Option<Figure>,
+    #[serde(default)]
+    pub output_price: Option<Figure>,
+    #[serde(default)]
+    pub cache_read_price: Option<Figure>,
+    #[serde(default)]
+    pub cache_write_price: Option<Figure>,
+    #[serde(default)]
+    pub tools: Option<Capability>,
+    #[serde(default)]
+    pub images: Option<Capability>,
+    #[serde(default)]
+    pub reasoning: Option<Capability>,
+}
+
+impl ModelDetails {
+    /// These figures, each unknown one taken from `fallback`.
+    pub fn or(self, fallback: ModelDetails) -> ModelDetails {
+        ModelDetails {
+            context_window: self.context_window.or(fallback.context_window),
+            max_output: self.max_output.or(fallback.max_output),
+            input_price: self.input_price.or(fallback.input_price),
+            output_price: self.output_price.or(fallback.output_price),
+            cache_read_price: self.cache_read_price.or(fallback.cache_read_price),
+            cache_write_price: self.cache_write_price.or(fallback.cache_write_price),
+            tools: self.tools.or(fallback.tools),
+            images: self.images.or(fallback.images),
+            reasoning: self.reasoning.or(fallback.reasoning),
+        }
+    }
 }
 
 /// A model provider and the models it offers, the default first.
@@ -1166,6 +1251,11 @@ pub fn typescript_bindings() -> String {
         SessionModel::decl(&cfg),
         SetSessionModelRequest::decl(&cfg),
         ModelOption::decl(&cfg),
+        FigureSourceKind::decl(&cfg),
+        FigureSource::decl(&cfg),
+        Figure::decl(&cfg),
+        Capability::decl(&cfg),
+        ModelDetails::decl(&cfg),
         ProviderOption::decl(&cfg),
         ModelCatalog::decl(&cfg),
         CreateSessionRequest::decl(&cfg),

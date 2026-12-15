@@ -217,7 +217,7 @@ impl Settings {
                 .map(|m| ProviderModel {
                     id: m.id,
                     name: m.name,
-                    context_window: m.context_window,
+                    context_window: m.details.context_window.map(|f| f.value),
                 })
                 .collect(),
         }

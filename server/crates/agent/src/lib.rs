@@ -3,6 +3,7 @@
 
 pub mod anthropic;
 pub mod browser;
+pub mod catalog;
 pub mod changes;
 pub mod commands;
 pub mod instructions;
@@ -284,14 +285,12 @@ impl Agent {
     }
 
     /// How many tokens `model` of `provider` holds in its context, when its
-    /// provider says.
+    /// provider, the user or the shipped catalog says.
     fn context_window(&self, provider: &str, model: &str) -> Option<u64> {
         self.providers
-            .get(provider)?
-            .models()
-            .into_iter()
-            .find(|m| m.id == model)?
+            .details(provider, model)
             .context_window
+            .map(|f| f.value)
     }
 
     pub fn providers(&self) -> &Providers {

@@ -401,8 +401,8 @@ fn user_message_event_serializes() {
 #[test]
 fn session_model_and_catalog_serialize_as_the_frontend_expects() {
     use api_types::{
-        CreateSessionRequest, ModelCatalog, ModelOption, ProviderOption, ReasoningEffort,
-        SessionModel,
+        CreateSessionRequest, Figure, FigureSource, FigureSourceKind, ModelCatalog, ModelDetails,
+        ModelOption, ProviderOption, ReasoningEffort, SessionModel,
     };
     let model = SessionModel {
         provider: "anthropic".into(),
@@ -434,6 +434,17 @@ fn session_model_and_catalog_serialize_as_the_frontend_expects() {
                 id: "claude-opus-5-5".into(),
                 name: "Claude Opus 5.5".into(),
                 efforts: ReasoningEffort::ALL.to_vec(),
+                details: ModelDetails {
+                    input_price: Some(Figure {
+                        value: 75_000,
+                        source: FigureSource {
+                            kind: FigureSourceKind::Catalog,
+                            name: "Catalog".into(),
+                            date: Some("2026-12-15".into()),
+                        },
+                    }),
+                    ..ModelDetails::default()
+                },
             }],
         }],
         default: Some(model),
@@ -447,6 +458,11 @@ fn session_model_and_catalog_serialize_as_the_frontend_expects() {
         value["providers"][0]["models"][0]["name"],
         "Claude Opus 5.5"
     );
+    // Prices are whole numbers; an unknown figure is null, never zero.
+    let details = &value["providers"][0]["models"][0]["details"];
+    assert_eq!(details["input_price"]["value"], 75_000);
+    assert_eq!(details["input_price"]["source"]["kind"], "catalog");
+    assert_eq!(details["output_price"], json!(null));
 
     let ts = typescript_bindings();
     assert!(ts.contains("export type ReasoningEffort"), "{ts}");
