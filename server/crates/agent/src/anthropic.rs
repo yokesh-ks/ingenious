@@ -826,7 +826,8 @@ mod tests {
                 "bash",
                 "todo_write",
                 "ask_user_question",
-                "subagent"
+                "subagent",
+                "skill_save"
             ]
         );
         assert!(body["tools"][0]["input_schema"].is_object());

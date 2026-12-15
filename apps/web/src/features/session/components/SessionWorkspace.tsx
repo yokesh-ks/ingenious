@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo } from "react";
-import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
+import type { ApprovalDecision, QuestionAnswer, ReplyRating, SkillSource } from "@/api/types";
 import type { ShareSource } from "@/features/chat/model/share";
 import type { SendOptions } from "@/features/session/hooks/use-session";
 import type { SessionState } from "@/features/session/session-reducer";
@@ -12,7 +12,7 @@ interface SessionWorkspaceProps {
   connected: boolean;
   onSend: (text: string, options?: SendOptions) => boolean;
   onStop: () => void;
-  onAnswerApproval: (callId: string, decision: ApprovalDecision) => void;
+  onAnswerApproval: (callId: string, decision: ApprovalDecision, folder?: SkillSource) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
   /** The user's rating of each turn's reply, by turn number. */
   ratings?: Record<number, ReplyRating>;

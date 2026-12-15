@@ -1,4 +1,4 @@
-import type { ApprovalDecision, QuestionAnswer } from "@/api/types";
+import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/api/types";
 import type { ToolItem } from "@/features/session/session-reducer";
 import { toolKind } from "@/features/session/tool-names";
 import ApprovalPanel from "./cards/ApprovalPanel";
@@ -21,7 +21,7 @@ export default function ToolBody({
   onAnswerQuestion,
 }: {
   tool: ToolItem;
-  onAnswerApproval?: (callId: string, decision: ApprovalDecision) => void;
+  onAnswerApproval?: (callId: string, decision: ApprovalDecision, folder?: SkillSource) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
 }) {
   const waiting = tool.approval?.status === "pending";
@@ -37,7 +37,9 @@ export default function ToolBody({
           {tool.approval && (
             <ApprovalPanel
               approval={tool.approval}
-              onAnswer={onAnswerApproval && ((decision) => onAnswerApproval(tool.callId, decision))}
+              onAnswer={
+                onAnswerApproval && ((...answer) => onAnswerApproval(tool.callId, ...answer))
+              }
             />
           )}
           {tool.helper && <HelperCalls helper={tool.helper} />}

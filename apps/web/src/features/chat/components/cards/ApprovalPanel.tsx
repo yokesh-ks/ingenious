@@ -1,4 +1,4 @@
-import type { ApprovalDecision } from "@/api/types";
+import type { ApprovalDecision, SkillSource } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import DiffView from "@/features/git/components/DiffView";
@@ -11,13 +11,29 @@ const ANSWERS: Record<ApprovalDecision, string> = {
   always_allow: "Always allowed",
 };
 
-/** The approval card: the exact command or diff, and the answer buttons. */
+/** Where a drafted skill can be saved, as its save button says it. */
+const SAVE_TO: Partial<Record<SkillSource, string>> = {
+  user: "Save to my skills",
+  project: "Save to this project",
+};
+
+const TITLES = {
+  command: "Run this command?",
+  edit: "Apply this edit?",
+  skill: "Save this skill?",
+};
+
+/**
+ * The approval card: the exact command or diff, and the answer buttons. A
+ * drafted skill shows its files as a diff and one save button for each
+ * folder it may go to; it has no "Always allow".
+ */
 export default function ApprovalPanel({
   approval,
   onAnswer,
 }: {
   approval: Approval;
-  onAnswer?: (decision: ApprovalDecision) => void;
+  onAnswer?: (decision: ApprovalDecision, folder?: SkillSource) => void;
 }) {
   if (approval.status !== "pending") {
     return (
@@ -31,7 +47,6 @@ export default function ApprovalPanel({
       </p>
     );
   }
-  const what = approval.kind === "command" ? "Run this command?" : "Apply this edit?";
   return (
     <Card
       className="mb-1.5 border border-[#e5ad1c] p-0 rounded-sm gap-4"
@@ -39,7 +54,7 @@ export default function ApprovalPanel({
       aria-label="Approval needed"
     >
       <CardHeader className="bg-[#e5ad1c] py-2 rounded-none">
-        <CardTitle className="text-xs font-medium">{what}</CardTitle>
+        <CardTitle className="text-xs font-medium">{TITLES[approval.kind]}</CardTitle>
       </CardHeader>
       <CardContent>
         {approval.command !== null && (
@@ -55,15 +70,30 @@ export default function ApprovalPanel({
       {onAnswer && (
         <CardFooter className="mb-4">
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => onAnswer("approve")}>
-              Approve
-            </Button>
+            {approval.kind === "skill" ? (
+              (approval.skillFolders ?? []).map((folder, i) => (
+                <Button
+                  key={folder}
+                  size="sm"
+                  variant={i === 0 ? "default" : "secondary"}
+                  onClick={() => onAnswer("approve", folder)}
+                >
+                  {SAVE_TO[folder] ?? "Save"}
+                </Button>
+              ))
+            ) : (
+              <Button size="sm" onClick={() => onAnswer("approve")}>
+                Approve
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={() => onAnswer("deny")}>
-              Deny
+              {approval.kind === "skill" ? "Don't save" : "Deny"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => onAnswer("always_allow")}>
-              Always allow
-            </Button>
+            {approval.kind !== "skill" && (
+              <Button size="sm" variant="ghost" onClick={() => onAnswer("always_allow")}>
+                Always allow
+              </Button>
+            )}
           </div>
         </CardFooter>
       )}

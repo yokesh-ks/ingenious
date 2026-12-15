@@ -304,6 +304,38 @@ describe("ToolBody", () => {
       expect(onAnswerApproval).toHaveBeenCalledWith("t1", "always_allow");
     });
 
+    it("shows a drafted skill as a diff with a save button for each folder", async () => {
+      const onAnswerApproval = vi.fn();
+      render(
+        <ToolBody
+          tool={pending({
+            name: "skill_save",
+            approval: {
+              kind: "skill",
+              command: null,
+              path: "release-notes",
+              diff: "@@ -0,0 +1 @@\n+List the merged changes.\n",
+              skillFolders: ["user", "project"],
+              status: "pending",
+            },
+          })}
+          onAnswerApproval={onAnswerApproval}
+        />,
+      );
+      const card = screen.getByRole("region", { name: /approval needed/i });
+      expect(card).toHaveTextContent("Save this skill?");
+      expect(card).toHaveTextContent("release-notes");
+      expect(card).toHaveTextContent("+List the merged changes.");
+      expect(screen.queryByRole("button", { name: /always allow/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Save to this project" }));
+      expect(onAnswerApproval).toHaveBeenCalledWith("t1", "approve", "project");
+      await userEvent.click(screen.getByRole("button", { name: "Save to my skills" }));
+      expect(onAnswerApproval).toHaveBeenCalledWith("t1", "approve", "user");
+      await userEvent.click(screen.getByRole("button", { name: "Don't save" }));
+      expect(onAnswerApproval).toHaveBeenLastCalledWith("t1", "deny");
+    });
+
     it("shows the diff an edit would make", () => {
       render(
         <ToolBody

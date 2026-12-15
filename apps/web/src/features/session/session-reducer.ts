@@ -7,6 +7,7 @@ import type {
   Question,
   QuestionAnswer,
   SessionEvent,
+  SkillSource,
   TodoItem,
   Usage,
 } from "@/api/types";
@@ -115,6 +116,8 @@ export interface Approval {
   command: string | null;
   path: string | null;
   diff: string | null;
+  /** For a drafted skill, the folders it may be saved to, the default first. */
+  skillFolders?: SkillSource[];
   status: "pending" | ApprovalDecision;
 }
 
@@ -296,6 +299,7 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
           command: event.command,
           path: event.path,
           diff: event.diff,
+          ...(event.skill_folders?.length ? { skillFolders: event.skill_folders } : {}),
           status: "pending",
         },
       };

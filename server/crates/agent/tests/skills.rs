@@ -15,7 +15,9 @@ use agent::{
     tools::ToolBox,
     Agent,
 };
-use api_types::{SessionEnvelope, SessionEvent, SkillSource};
+use api_types::{
+    ApprovalDecision, ApprovalKind, ApprovalMode, SessionEnvelope, SessionEvent, SkillSource,
+};
 use serde_json::json;
 use services::{log::LogRecord, EventService};
 use tokio::sync::{broadcast, mpsc};
@@ -486,4 +488,281 @@ async fn an_unknown_or_turned_off_skill_cannot_be_run() {
     disabled.write().unwrap().insert(user.join("notes"));
     assert!(matches!(run("notes"), Err(agent::AgentError::Command(_))));
     assert!(model.requests.lock().unwrap().is_empty());
+}
+
+// ---- saving a skill drafted from the session's work ----
+
+/// Events up to the approval request for a drafted skill:
+/// (call id, name, diff, the folders it may be saved to).
+async fn skill_approval(
+    rx: &mut broadcast::Receiver<SessionEnvelope>,
+) -> (String, String, String, Vec<SkillSource>) {
+    loop {
+        let event = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+            .await
+            .expect("timed out waiting for the approval request")
+            .unwrap()
+            .event;
+        match event {
+            SessionEvent::ApprovalRequested {
+                call_id,
+                kind,
+                path,
+                diff,
+                skill_folders,
+                ..
+            } => {
+                assert_eq!(kind, ApprovalKind::Skill);
+                return (call_id, path.unwrap(), diff.unwrap(), skill_folders);
+            }
+            SessionEvent::TurnEnded { .. } => panic!("the turn ended without asking"),
+            _ => {}
+        }
+    }
+}
+
+fn save_call(name: &str, files: serde_json::Value) -> Vec<ModelEvent> {
+    vec![tool_use(
+        "c1",
+        "skill_save",
+        json!({ "name": name, "files": files }),
+    )]
+}
+
+fn tool_result(events: &[SessionEvent]) -> (String, bool) {
+    events
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::ToolResult {
+                output, is_error, ..
+            } => Some((output.clone(), *is_error)),
+            _ => None,
+        })
+        .expect("a tool result")
+}
+
+#[tokio::test]
+async fn a_drafted_skill_waits_for_approval_even_in_full_auto_and_saves_where_chosen() {
+    let project = folder(&[("README.md", "hi")]);
+    let user = folder(&[]);
+    let release = skill_md(
+        "release-notes",
+        "Write release notes",
+        "List the merged changes.",
+    );
+    let (agent, model, mut rx, _) = setup(
+        project.clone(),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![
+            save_call(
+                "release-notes",
+                json!({ "scripts/collect.sh": "git log --oneline\n", "SKILL.md": release }),
+            ),
+            vec![text("Saved.")],
+            vec![text("hi")],
+        ],
+    );
+    agent.set_approval_mode("s1", ApprovalMode::FullAuto);
+    agent.send_message("s1", "turn this into a skill").unwrap();
+
+    let (call_id, name, diff, folders) = skill_approval(&mut rx).await;
+    assert_eq!(name, "release-notes");
+    assert_eq!(folders, vec![SkillSource::User, SkillSource::Project]);
+    assert!(diff.contains("+List the merged changes."), "{diff}");
+    assert!(diff.contains("+git log --oneline"), "{diff}");
+    // SKILL.md comes first in the diff.
+    assert!(diff.find("SKILL.md").unwrap() < diff.find("collect.sh").unwrap());
+    // Nothing is written before the user approves.
+    let saved = project.join(".agents/skills/release-notes");
+    assert!(!saved.exists());
+    assert!(!user.join("release-notes").exists());
+
+    assert!(agent.answer_approval_to(
+        "s1",
+        &call_id,
+        ApprovalDecision::Approve,
+        Some(SkillSource::Project)
+    ));
+    let events = turn(&mut rx).await;
+    let (output, is_error) = tool_result(&events);
+    assert!(!is_error, "{output}");
+    assert_eq!(
+        std::fs::read_to_string(saved.join("SKILL.md")).unwrap(),
+        release
+    );
+    assert_eq!(
+        std::fs::read_to_string(saved.join("scripts/collect.sh")).unwrap(),
+        "git log --oneline\n"
+    );
+    assert!(!user.join("release-notes").exists());
+
+    // A new session lists it, so the agent can load it when it applies.
+    agent.open_session("s2", ToolBox::new(project.clone()));
+    agent.send_message("s2", "hi").unwrap();
+    turn(&mut rx).await;
+    let requests = model.requests.lock().unwrap();
+    let system = requests.last().unwrap().system.clone().unwrap();
+    assert!(
+        system.contains("release-notes: Write release notes"),
+        "{system}"
+    );
+}
+
+#[tokio::test]
+async fn an_approved_skill_goes_to_the_users_skills_unless_another_folder_is_chosen() {
+    let user = folder(&[]);
+    let (agent, _model, mut rx, _) = setup(
+        folder(&[]),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![
+            save_call(
+                "notes",
+                json!({ "SKILL.md": skill_md("notes", "Take notes", "Write it down.") }),
+            ),
+            vec![text("ok")],
+        ],
+    );
+    agent.send_message("s1", "save that as a skill").unwrap();
+    let (call_id, ..) = skill_approval(&mut rx).await;
+    agent.answer_approval("s1", &call_id, ApprovalDecision::Approve);
+    let events = turn(&mut rx).await;
+    assert!(!tool_result(&events).1);
+    assert!(user.join("notes/SKILL.md").is_file());
+}
+
+#[tokio::test]
+async fn a_denied_skill_is_not_saved() {
+    let user = folder(&[]);
+    let (agent, _model, mut rx, _) = setup(
+        folder(&[]),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![
+            save_call(
+                "notes",
+                json!({ "SKILL.md": skill_md("notes", "Take notes", "Write it down.") }),
+            ),
+            vec![text("ok")],
+        ],
+    );
+    agent.set_approval_mode("s1", ApprovalMode::FullAuto);
+    agent.send_message("s1", "save that as a skill").unwrap();
+    let (call_id, ..) = skill_approval(&mut rx).await;
+    agent.answer_approval("s1", &call_id, ApprovalDecision::Deny);
+    let events = turn(&mut rx).await;
+    let (output, is_error) = tool_result(&events);
+    assert!(is_error);
+    assert!(output.contains("not saved"), "{output}");
+    assert!(!user.join("notes").exists());
+}
+
+#[tokio::test]
+async fn an_invalid_draft_is_refused_without_asking() {
+    let user = folder(&[]);
+    for (name, files, error) in [
+        (
+            "Weekly Report",
+            json!({ "SKILL.md": skill_md("Weekly Report", "x", "y") }),
+            "invalid skill name",
+        ),
+        (
+            "weekly-report",
+            json!({ "SKILL.md": skill_md("other", "x", "y") }),
+            "names the skill",
+        ),
+        (
+            "weekly-report",
+            json!({ "SKILL.md": "no frontmatter" }),
+            "invalid SKILL.md",
+        ),
+        (
+            "weekly-report",
+            json!({ "notes.md": "x" }),
+            "must include SKILL.md",
+        ),
+        (
+            "weekly-report",
+            json!({ "SKILL.md": skill_md("weekly-report", "x", "y"), "../evil.sh": "x" }),
+            "not a relative path",
+        ),
+    ] {
+        let (agent, _model, mut rx, _) = setup(
+            folder(&[]),
+            SkillFolders {
+                user: Some(user.clone()),
+                ..Default::default()
+            },
+            vec![save_call(name, files), vec![text("ok")]],
+        );
+        agent.send_message("s1", "save it").unwrap();
+        let events = turn(&mut rx).await;
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e, SessionEvent::ApprovalRequested { .. })));
+        let (output, is_error) = tool_result(&events);
+        assert!(is_error);
+        assert!(output.contains(error), "{output}");
+    }
+    assert_eq!(std::fs::read_dir(&user).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn an_existing_skill_is_not_overwritten_unless_the_draft_replaces_it() {
+    let user = folder(&[("notes/SKILL.md", &skill_md("notes", "Old", "Old body."))]);
+    let folders = SkillFolders {
+        user: Some(user.clone()),
+        ..Default::default()
+    };
+    let new = skill_md("notes", "New", "New body.");
+    let (agent, _model, mut rx, _) = setup(
+        folder(&[]),
+        folders,
+        vec![
+            save_call("notes", json!({ "SKILL.md": new })),
+            vec![text("ok")],
+            vec![tool_use(
+                "c2",
+                "skill_save",
+                json!({ "name": "notes", "files": { "SKILL.md": new }, "replace": true }),
+            )],
+            vec![text("ok")],
+        ],
+    );
+    agent.send_message("s1", "save it").unwrap();
+    let events = turn(&mut rx).await;
+    let (output, is_error) = tool_result(&events);
+    assert!(is_error);
+    assert!(output.contains("already exists"), "{output}");
+    assert!(std::fs::read_to_string(user.join("notes/SKILL.md"))
+        .unwrap()
+        .contains("Old body."));
+
+    agent.send_message("s1", "replace my notes skill").unwrap();
+    let (call_id, _, diff, _) = skill_approval(&mut rx).await;
+    assert!(
+        diff.contains("-Old body.") && diff.contains("+New body."),
+        "{diff}"
+    );
+    agent.answer_approval("s1", &call_id, ApprovalDecision::Approve);
+    turn(&mut rx).await;
+    assert_eq!(
+        std::fs::read_to_string(user.join("notes/SKILL.md")).unwrap(),
+        new
+    );
+}
+
+#[tokio::test]
+async fn a_read_only_turn_cannot_save_a_skill() {
+    let tools = ToolBox::new(folder(&[])).read_only();
+    let names: Vec<_> = tools.specs().iter().map(|s| s.name).collect();
+    assert!(!names.contains(&skills::SAVE), "{names:?}");
+    assert!(!tools.allows(skills::SAVE));
 }

@@ -565,6 +565,39 @@ describe("sessionReducer", () => {
     expect(answered.messages[1]).toMatchObject({ approval: { status: "deny" } });
   });
 
+  it("keeps the folders a drafted skill may be saved to on its approval", () => {
+    const asked = apply(
+      sent("make it a skill"),
+      {
+        type: "tool_call",
+        session_id: S,
+        call_id: "t1",
+        name: "skill_save",
+        args: {},
+        turn: 1,
+        step: 1,
+      },
+      {
+        type: "approval_requested",
+        session_id: S,
+        call_id: "t1",
+        kind: "skill",
+        command: null,
+        path: "release-notes",
+        diff: "+++ b/release-notes/SKILL.md\n+hi\n",
+        skill_folders: ["user", "project"],
+      },
+    );
+    expect(asked.messages[1]).toMatchObject({
+      approval: {
+        kind: "skill",
+        path: "release-notes",
+        skillFolders: ["user", "project"],
+        status: "pending",
+      },
+    });
+  });
+
   describe("questions and plans", () => {
     const question = {
       id: "color",

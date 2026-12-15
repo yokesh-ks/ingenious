@@ -1,6 +1,6 @@
 import { CheckIcon, CopyIcon, Undo2Icon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
+import type { ApprovalDecision, QuestionAnswer, ReplyRating, SkillSource } from "@/api/types";
 import { Bubble, BubbleContent } from "@/components/ai-elements/bubble";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
@@ -44,7 +44,7 @@ interface SessionViewProps {
   running: boolean;
   error: string | null;
   /** Answers a tool call's approval card. */
-  onAnswerApproval?: (callId: string, decision: ApprovalDecision) => void;
+  onAnswerApproval?: (callId: string, decision: ApprovalDecision, folder?: SkillSource) => void;
   /** Answers a tool call's question card. */
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
   /** The user's rating of each turn's reply, by turn number. */
@@ -101,7 +101,7 @@ function ErrorAlert({ message }: { message: string }) {
 const NO_TURNS: TurnRecord[] = [];
 
 interface Handlers {
-  onAnswerApproval?: (callId: string, decision: ApprovalDecision) => void;
+  onAnswerApproval?: (callId: string, decision: ApprovalDecision, folder?: SkillSource) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
 }
 

@@ -379,6 +379,19 @@ describe("useSession", () => {
     });
   });
 
+  it("sends the folder a drafted skill is saved to with the approval", async () => {
+    const { result } = setup();
+    await openSocket(FakeSocket.latest());
+    act(() => result.current.answerApproval("t1", "approve", "project"));
+    expect(JSON.parse(FakeSocket.latest().sent[0])).toEqual({
+      type: "answer_approval",
+      session_id: "s1",
+      call_id: "t1",
+      decision: "approve",
+      skill_folder: "project",
+    });
+  });
+
   it("sends a question card's answers for its session", async () => {
     const { result } = setup();
     await openSocket(FakeSocket.latest());
