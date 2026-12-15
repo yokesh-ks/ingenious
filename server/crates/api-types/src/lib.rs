@@ -1,8 +1,10 @@
+mod agents;
 mod schedules;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub use agents::*;
 pub use schedules::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
@@ -1845,6 +1847,9 @@ pub fn typescript_bindings() -> String {
         SkillVersion::decl(&cfg),
         SkillVersionFile::decl(&cfg),
         SkillVersionDetail::decl(&cfg),
+        ProjectAgent::decl(&cfg),
+        AgentProblem::decl(&cfg),
+        ProjectAgents::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

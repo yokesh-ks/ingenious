@@ -1,3 +1,4 @@
+mod agents;
 mod chat_folders;
 mod exec;
 mod extensions;

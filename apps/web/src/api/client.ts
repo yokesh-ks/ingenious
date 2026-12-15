@@ -25,6 +25,7 @@ import type {
   PickedFolder,
   PluginList,
   Project,
+  ProjectAgents,
   ProviderKeyStatus,
   ProviderKeyTest,
   ProviderModel,
@@ -114,6 +115,9 @@ export const api = {
   openProject: (path: string) =>
     post<Project>("/api/projects", { path } satisfies OpenProjectRequest),
   getProject: (id: string) => request<Project>(`/api/projects/${encodeURIComponent(id)}`),
+  /** The agents the project defines in `.agents/agents/`, and its broken agent files. */
+  projectAgents: (id: string) =>
+    request<ProjectAgents>(`/api/projects/${encodeURIComponent(id)}/agents`),
   renameProject: (id: string, name: string) =>
     post<Project>(
       `/api/projects/${encodeURIComponent(id)}`,

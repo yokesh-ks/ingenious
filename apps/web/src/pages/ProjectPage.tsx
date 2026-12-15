@@ -11,6 +11,7 @@ import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
 import SandboxBadge from "@/features/sandbox/components/SandboxBadge";
 import SandboxSettings from "@/features/sandbox/components/SandboxSettings";
 import { useModelCatalog } from "@/features/sandbox/hooks/use-model-catalog";
+import { useProjectAgents } from "@/features/sandbox/hooks/use-project-agents";
 import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
 import { useSessionView } from "@/features/session/components/SessionTabs";
@@ -351,6 +352,22 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
     setError,
   );
   const active = sessions?.find((s) => s.id === sessionId) ?? null;
+  const agents = useProjectAgents(projectId);
+  // A broken agent file is reported once each time the project opens.
+  useEffect(() => {
+    const problems = agents?.problems ?? [];
+    if (problems.length === 0) return;
+    toast.warning(
+      problems.length === 1
+        ? "An agent file in this project could not be read"
+        : `${problems.length} agent files in this project could not be read`,
+      {
+        id: `agent-problems-${projectId}`,
+        description: problems.map((p) => `${p.path}: ${p.error}`).join("\n"),
+        duration: 10_000,
+      },
+    );
+  }, [agents, projectId]);
   // Guards against creating a second first session when the effect below
   // runs again before the first request returns.
   const creating = useRef(false);

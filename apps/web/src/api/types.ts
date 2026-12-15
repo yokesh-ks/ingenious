@@ -705,6 +705,25 @@ export type SkillVersionDetail = { version: SkillVersion, files: Array<SkillVers
  */
 compared_with: string | null, diff: string, };
 
+export type ProjectAgent = { name: string, description: string, 
+/**
+ * The tools the agent may use, by name; `None` lets it use every
+ * tool the session has.
+ */
+tools: Array<string> | null, 
+/**
+ * The agent's file, relative to the project folder.
+ */
+path: string, };
+
+export type AgentProblem = { 
+/**
+ * The file, relative to the project folder.
+ */
+path: string, error: string, };
+
+export type ProjectAgents = { agents: Array<ProjectAgent>, problems: Array<AgentProblem>, };
+
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
