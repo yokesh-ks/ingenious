@@ -50,3 +50,13 @@ export function formatDuration(ms: number): string {
   if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
+
+/** When a late run was due: the clock time alone on the day it started,
+ * the day too otherwise. */
+export function formatDue(dueAt: number, startedAt: number): string {
+  const due = new Date(dueAt);
+  if (due.toDateString() === new Date(startedAt).toDateString()) {
+    return due.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+  return formatWhen(dueAt);
+}

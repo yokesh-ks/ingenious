@@ -138,8 +138,12 @@ pub(crate) fn spawn(state: Arc<AppState>, clock: Clock) {
             Ok(n) => tracing::warn!(n, "marked scheduled runs cut short by a stop as failed"),
             Err(err) => tracing::error!(%err, "cannot tidy up unfinished scheduled runs"),
         }
+        // Runs that fell due while Ingenious was not running start once
+        // now, marked late; paused schedules do not catch up.
+        let mut catching_up = true;
         loop {
-            tick(&state, &clock, &tz).await;
+            tick(&state, &clock, &tz, catching_up).await;
+            catching_up = false;
             let wait = match schedules::earliest_next_run(&state.db).await {
                 Ok(Some(at)) => Duration::from_millis((at - clock()).max(0) as u64).min(MAX_SLEEP),
                 Ok(None) => MAX_SLEEP,
@@ -159,8 +163,15 @@ pub(crate) fn spawn(state: Arc<AppState>, clock: Clock) {
 /// Starts a run of every schedule due now and moves each one's next run to
 /// the rule's first time after now, so runs missed in the meantime collapse
 /// into this one. A schedule whose previous run is still going records a
-/// skipped run instead. Returns the runs recorded.
-pub(crate) async fn tick(state: &Arc<AppState>, clock: &Clock, tz: &TimeZone) -> Vec<ScheduleRun> {
+/// skipped run instead. With `catching_up`, the first look after Ingenious
+/// starts, the runs are marked late: they fell due while it was not
+/// running. Returns the runs recorded.
+pub(crate) async fn tick(
+    state: &Arc<AppState>,
+    clock: &Clock,
+    tz: &TimeZone,
+    catching_up: bool,
+) -> Vec<ScheduleRun> {
     let now = clock();
     let due = match schedules::due_schedules(&state.db, now).await {
         Ok(due) => due,
@@ -189,13 +200,13 @@ pub(crate) async fn tick(state: &Arc<AppState>, clock: &Clock, tz: &TimeZone) ->
                         started_at: now,
                         finished_at: Some(now),
                         status: ScheduleRunStatus::Skipped.as_str(),
-                        late: false,
+                        late: catching_up,
                         error: Some("the previous run was still going"),
                     },
                 )
                 .await
             }
-            Ok(None) => start_run(state, clock, &schedule, due_at, false).await,
+            Ok(None) => start_run(state, clock, &schedule, due_at, catching_up).await,
             Err(err) => Err(err),
         };
         match run {
@@ -712,11 +723,11 @@ mod tests {
 
         // Not due yet: nothing runs.
         now.store(june_first(&tz, 8, 59), std::sync::atomic::Ordering::SeqCst);
-        assert!(tick(&state, &clock, &tz).await.is_empty());
+        assert!(tick(&state, &clock, &tz, false).await.is_empty());
 
         let mut events = state.events.subscribe();
         now.store(nine, std::sync::atomic::Ordering::SeqCst);
-        let runs = tick(&state, &clock, &tz).await;
+        let runs = tick(&state, &clock, &tz, false).await;
         assert_eq!(runs.len(), 1);
         let run = &runs[0];
         assert_eq!(run.status, ScheduleRunStatus::Running);
@@ -817,11 +828,11 @@ mod tests {
             .unwrap();
 
         now.store(june_first(&tz, 8, 30), std::sync::atomic::Ordering::SeqCst);
-        let first = tick(&state, &clock, &tz).await.remove(0);
+        let first = tick(&state, &clock, &tz, false).await.remove(0);
         assert_eq!(first.status, ScheduleRunStatus::Running);
 
         now.store(june_first(&tz, 9, 0), std::sync::atomic::Ordering::SeqCst);
-        let second = tick(&state, &clock, &tz).await.remove(0);
+        let second = tick(&state, &clock, &tz, false).await.remove(0);
         assert_eq!(second.status, ScheduleRunStatus::Skipped);
         assert_eq!(second.session_id, None);
         assert_eq!(second.due_at, june_first(&tz, 9, 0));
@@ -856,13 +867,13 @@ mod tests {
         let schedule = schedules::create_schedule(&state.db, &request, june_first(&tz, 8, 0), &tz)
             .await
             .unwrap();
-        let run = tick(&state, &clock, &tz).await.remove(0);
+        let run = tick(&state, &clock, &tz, false).await.remove(0);
         assert_eq!(run.status, ScheduleRunStatus::Failed);
         assert_eq!(run.session_id, None);
         assert!(run.error.unwrap().contains("removed"));
         assert_eq!(run.finished_at, Some(june_first(&tz, 9, 0)));
         // It is not tried again until its next time.
-        assert!(tick(&state, &clock, &tz).await.is_empty());
+        assert!(tick(&state, &clock, &tz, false).await.is_empty());
         let after = schedules::get_schedule(&state.db, &schedule.id)
             .await
             .unwrap();
@@ -900,5 +911,85 @@ mod tests {
         assert_eq!(after[0].id, run.id);
         assert_eq!(after[0].status, ScheduleRunStatus::Failed);
         assert_eq!(after[0].finished_at, Some(5));
+    }
+
+    #[tokio::test]
+    async fn runs_missed_while_stopped_start_once_and_late() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let schedule = daily_at_nine(&state, june_first(&tz, 8, 0), &tz).await;
+        let paused = daily_at_nine(&state, june_first(&tz, 8, 0), &tz).await;
+        sqlx::query("UPDATE schedules SET paused = 1 WHERE id = ?1")
+            .bind(&paused.id)
+            .execute(&state.db)
+            .await
+            .unwrap();
+        // Stopped from before 09:00 on June 1st until 10:00 on June 4th:
+        // four 09:00 runs were missed.
+        let day = 24 * 3_600_000;
+        let restart = june_first(&tz, 10, 0) + 3 * day;
+        let (_, clock) = fake_clock(restart);
+
+        let runs = tick(&state, &clock, &tz, true).await;
+
+        assert_eq!(runs.len(), 1, "one run however many were missed");
+        let run = &runs[0];
+        assert_eq!(run.schedule_id, schedule.id);
+        assert!(run.late);
+        assert_eq!(run.due_at, june_first(&tz, 9, 0));
+        assert_eq!(run.started_at, restart);
+        let after = schedules::get_schedule(&state.db, &schedule.id)
+            .await
+            .unwrap();
+        assert_eq!(after.next_run_at, Some(june_first(&tz, 9, 0) + 4 * day));
+        // Nothing more runs until then, and the paused one never caught up.
+        assert!(tick(&state, &clock, &tz, false).await.is_empty());
+        assert!(schedules::list_runs(&state.db, &paused.id)
+            .await
+            .unwrap()
+            .is_empty());
+        let done = finished(&state, &schedule.id, &run.id).await;
+        assert!(done.late);
+    }
+
+    #[tokio::test]
+    async fn a_run_on_time_is_not_late() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        daily_at_nine(&state, june_first(&tz, 8, 0), &tz).await;
+        let (_, clock) = fake_clock(june_first(&tz, 9, 0));
+        let runs = tick(&state, &clock, &tz, false).await;
+        assert!(!runs[0].late);
+    }
+
+    #[tokio::test]
+    async fn the_scheduler_catches_up_when_it_starts() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = schedules::local_zone();
+        let past = now_ms() - 3 * 3_600_000;
+        let request: CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Hourly",
+            "prompt": "go",
+            "rule": { "kind": "hourly", "minute": 0 },
+            "model": model(),
+        }))
+        .unwrap();
+        let schedule = schedules::create_schedule(&state.db, &request, past, &tz)
+            .await
+            .unwrap();
+
+        spawn(state.clone(), Arc::new(now_ms));
+
+        let mut runs = Vec::new();
+        for _ in 0..200 {
+            runs = schedules::list_runs(&state.db, &schedule.id).await.unwrap();
+            if !runs.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert!(runs[0].late);
+        assert_eq!(Some(runs[0].due_at), schedule.next_run_at);
     }
 }
