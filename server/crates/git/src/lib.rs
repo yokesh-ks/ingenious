@@ -153,6 +153,11 @@ fn has_head(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok()
 }
 
+/// Makes `dir` a new git repository, as `git init` does.
+pub fn init(dir: &Path) -> Result<(), String> {
+    git(dir, &["init", "--quiet"]).map(|_| ())
+}
+
 /// Whether `dir` is inside a git work tree.
 pub fn is_repository(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--is-inside-work-tree"]).is_ok()

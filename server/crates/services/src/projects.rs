@@ -27,6 +27,15 @@ pub enum ProjectError {
     NoProject,
     #[error("cannot create the chat's folder: {0}")]
     ChatFolder(std::io::Error),
+    #[error("only a chat can be moved into a project")]
+    NotAChat,
+    /// The parent folder or name a chat cannot move to, and why.
+    #[error("{0}")]
+    MoveTarget(String),
+    #[error("{0} already exists; choose another name")]
+    TargetExists(String),
+    #[error("cannot move the chat's folder: {0}")]
+    MoveFailed(String),
     #[error(transparent)]
     Db(#[from] DbError),
 }

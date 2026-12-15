@@ -6,10 +6,10 @@ use agent::{model::ModelError, sandbox, tools::ToolBox, AgentError};
 use api_types::{
     ApiError, ApprovalMode, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
     CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
-    ModelCatalog, OpenInRequest, OpenProjectRequest, PickedFolder, Project, PullRequestResult,
-    PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest, Session, SessionEnvelope,
-    SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
-    SetSessionModelRequest, TitleSource, UpdateSessionRequest,
+    ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
+    PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest,
+    Session, SessionEnvelope, SessionEvent, SessionModel, SetApprovalModeRequest,
+    SetProjectNetworkRequest, SetSessionModelRequest, TitleSource, UpdateSessionRequest,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -42,6 +42,7 @@ pub fn router() -> Router<Arc<AppState>> {
             axum::routing::patch(update_session).delete(delete_session),
         )
         .route("/sessions/{id}/fork", post(fork_session))
+        .route("/sessions/{id}/move-to-project", post(move_to_project))
         .route("/projects/{id}/files", get(project_files::<PROJECT>))
         .route("/projects/{id}/file", get(project_file::<PROJECT>))
         .route("/projects/{id}/file/raw", get(project_file_raw::<PROJECT>))
@@ -139,8 +140,15 @@ impl From<ProjectError> for ApiFailure {
             ProjectError::Folder(_)
             | ProjectError::BlankName
             | ProjectError::BlankTitle
-            | ProjectError::NoProject => StatusCode::BAD_REQUEST,
+            | ProjectError::NoProject
+            | ProjectError::NotAChat
+            | ProjectError::MoveTarget(_) => StatusCode::BAD_REQUEST,
+            ProjectError::TargetExists(_) => StatusCode::CONFLICT,
             ProjectError::NotFound => StatusCode::NOT_FOUND,
+            ProjectError::MoveFailed(e) => {
+                tracing::error!(error = %e, "cannot move a chat into a project");
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
             ProjectError::ChatFolder(e) => {
                 tracing::error!(error = %e, "cannot create a chat's folder");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -389,6 +397,40 @@ async fn delete_session(
         .map_err(|e| ApiFailure::internal(e.to_string()))?
         .map_err(ApiFailure::internal)?;
     }
+    Ok(Json(session))
+}
+
+/// Turns a chat into a project (PRD §6.2 Chats): its scratch folder moves to
+/// the folder the user chose and becomes a git repository, and the chat, with
+/// its history, becomes the project's session. Refused while the chat runs.
+/// Returns the session, now in its project.
+async fn move_to_project(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<MoveToProjectRequest>,
+) -> ApiResult<Session> {
+    ensure_idle(&state, &id, "moving")?;
+    let (mut session, project) =
+        services::chats::move_chat_to_project(&state.db, &id, &body.parent, &body.name).await?;
+    // The chat's terminal ran in the old folder.
+    state
+        .terminals
+        .close_project(&crate::terminal::terminal_owner::<SESSION>(&id));
+    // Reopen the agent in the new folder: its tools, sandbox and the
+    // project's `AGENTS.md` follow it, and its history comes from the log.
+    let was_open = state.agent.is_open(&id);
+    state.agent.close_session(&id);
+    if was_open {
+        crate::routes::ensure_open(&state, &id).await;
+        if let Some(sandbox) = state.agent.sandbox_info(&id) {
+            state.events.publish(SessionEvent::SandboxChanged {
+                session_id: id.clone(),
+                sandbox,
+            });
+        }
+    }
+    tracing::info!(session = %id, project = %project.id, "moved a chat into a project");
+    session.running = state.agent.is_running(&id);
     Ok(Json(session))
 }
 
@@ -3495,6 +3537,136 @@ mod tests {
         assert!(!folder.exists());
         let (_, listed) = get_json(&format!("{api}/chats")).await;
         assert!(!listed.as_array().unwrap().iter().any(|c| c["id"] == id));
+    }
+
+    /// Waits until `id` has no running turn.
+    async fn until_idle(state: &AppState, id: &str) {
+        for _ in 0..200 {
+            if !state.agent.is_running(id) {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("the turn kept running");
+    }
+
+    #[tokio::test]
+    async fn moving_a_chat_opens_its_folder_as_a_git_project_with_its_history() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, state) = start_with(Arc::new(WritesHello(Default::default()))).await;
+        let (_, chat) = post_json(
+            &format!("{api}/chats"),
+            json!({ "approval_mode": "full_auto" }),
+        )
+        .await;
+        let id = chat["id"].as_str().unwrap();
+        crate::routes::handle_client_message(
+            &state,
+            &json!({ "type": "send_message", "session_id": id, "text": "write hello.txt" })
+                .to_string(),
+        )
+        .await;
+        let scratch = data.join("chats").join(id);
+        for _ in 0..200 {
+            if scratch.join("hello.txt").is_file() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        until_idle(&state, id).await;
+        let (_, before) = get_json(&format!("{api}/sessions/{id}/events")).await;
+        let parent = folders().join("plain");
+
+        let (status, moved) = post_json(
+            &format!("{api}/sessions/{id}/move-to-project"),
+            json!({ "parent": parent.to_string_lossy(), "name": "greeting" }),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK, "{moved}");
+        let target = parent.join("greeting");
+        assert_eq!(moved["id"], id);
+        assert_eq!(moved["kind"], "project");
+        assert_eq!(moved["folder"], Value::Null);
+        let project_id = moved["project_id"].as_str().unwrap();
+        let (_, project) = get_json(&format!("{api}/projects/{project_id}")).await;
+        assert_eq!(project["path"], target.to_string_lossy().as_ref());
+        assert_eq!(
+            fs::read_to_string(target.join("hello.txt")).unwrap(),
+            "hi\n"
+        );
+        assert!(!scratch.exists());
+        let (status, git) = get_json(&format!("{api}/projects/{project_id}/git/status")).await;
+        assert_eq!(status, StatusCode::OK, "{git}");
+        assert_eq!(git["changed"], 1);
+        // The chat is the project's session, its history intact.
+        let (_, sessions) = get_json(&format!("{api}/projects/{project_id}/sessions")).await;
+        assert_eq!(sessions.as_array().unwrap().len(), 1);
+        assert_eq!(sessions[0]["id"], id);
+        let (_, after) = get_json(&format!("{api}/sessions/{id}/events")).await;
+        let events = after.as_array().unwrap();
+        assert!(events.len() >= before.as_array().unwrap().len());
+        assert_eq!(
+            &events[..before.as_array().unwrap().len()],
+            before.as_array().unwrap().as_slice()
+        );
+        // Its agent now works in the project's folder.
+        assert_eq!(
+            state.agent.sandbox_info(id).unwrap().writable,
+            vec![target.to_string_lossy().into_owned()]
+        );
+        let (_, chats) = get_json(&format!("{api}/chats")).await;
+        assert!(!chats.as_array().unwrap().iter().any(|c| c["id"] == id));
+    }
+
+    #[tokio::test]
+    async fn a_chat_is_not_moved_while_it_runs_or_onto_an_existing_folder() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, state) = start_with(Arc::new(HangModel::default())).await;
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+        let scratch = data.join("chats").join(id);
+        let parent = folders();
+        let url = format!("{api}/sessions/{id}/move-to-project");
+
+        state.agent.send_message(id, "work").unwrap();
+        let (status, body) = post_json(
+            &url,
+            json!({ "parent": parent.to_string_lossy(), "name": "fresh" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert!(body["error"].as_str().unwrap().contains("moving"), "{body}");
+        assert!(!parent.join("fresh").exists());
+        assert!(state.agent.interrupt(id));
+        until_idle(&state, id).await;
+
+        let (status, body) = post_json(
+            &url,
+            json!({ "parent": parent.to_string_lossy(), "name": "plain" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert!(
+            body["error"].as_str().unwrap().contains("already exists"),
+            "{body}"
+        );
+        assert!(scratch.is_dir());
+
+        let (status, _) = post_json(
+            &url,
+            json!({ "parent": parent.to_string_lossy(), "name": "../escape" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (_, project_session) = project_with_sessions(&api, 1).await;
+        let sid = project_session[0]["id"].as_str().unwrap();
+        let (status, body) = post_json(
+            &format!("{api}/sessions/{sid}/move-to-project"),
+            json!({ "parent": parent.to_string_lossy(), "name": "other" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     }
 
     #[tokio::test]

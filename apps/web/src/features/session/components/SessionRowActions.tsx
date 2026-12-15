@@ -4,6 +4,7 @@ import {
   CodeIcon,
   CopyIcon,
   DownloadIcon,
+  FolderInputIcon,
   FolderOpenIcon,
   GitForkIcon,
   GitPullRequestCreateIcon,
@@ -38,6 +39,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import MoveToProjectDialog from "@/features/session/components/MoveToProjectDialog";
 import RenameDialog from "@/features/session/components/RenameDialog";
 import { exportTranscript } from "@/features/session/export-transcript";
 import { CHAT_LIST, notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
@@ -73,6 +75,7 @@ export default function SessionRowActions({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moving, setMoving] = useState(false);
   const listId = project ? project.id : CHAT_LIST;
   const base = project ? `/projects/${project.id}` : "/chats";
   const noun = project ? "session" : "chat";
@@ -219,6 +222,11 @@ export default function SessionRowActions({
                 </DropdownMenuItem>
               </>
             )}
+            {!project && (
+              <DropdownMenuItem onSelect={() => setMoving(true)}>
+                <FolderInputIcon /> Move to project
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={copyId}>
               <CopyIcon /> Copy {Noun} ID
@@ -292,6 +300,21 @@ export default function SessionRowActions({
         }}
         onClose={() => setRenaming(false)}
       />
+      {!project && (
+        <MoveToProjectDialog
+          open={moving}
+          chat={session}
+          onMoved={(moved) => {
+            setMoving(false);
+            notifySessionsChanged(CHAT_LIST, session.id);
+            if (moved.project_id) {
+              notifySessionsChanged(moved.project_id);
+              navigate(`/projects/${moved.project_id}/sessions/${moved.id}`);
+            }
+          }}
+          onClose={() => setMoving(false)}
+        />
+      )}
       {!project && (
         <AlertDialog open={deleting} onOpenChange={(open) => !open && setDeleting(false)}>
           <AlertDialogContent>

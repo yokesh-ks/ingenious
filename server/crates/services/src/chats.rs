@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use api_types::{Session, SessionModel};
+use api_types::{Project, Session, SessionKind, SessionModel};
 use db::SessionModelRow;
 use sqlx::SqlitePool;
 
@@ -67,4 +67,177 @@ pub fn remove_chat_folder(chats_root: &Path, folder: &Path) -> Result<(), String
     }
     std::fs::remove_dir_all(&folder)
         .map_err(|err| format!("cannot delete the chat's folder: {err}"))
+}
+
+/// Turns chat `session_id` into a project (PRD §6.2 Chats): its scratch
+/// folder moves to `parent`/`name`, which must not exist yet, becomes a git
+/// repository and opens as a project whose session is the chat. The caller
+/// makes sure the chat is not running.
+pub async fn move_chat_to_project(
+    pool: &SqlitePool,
+    session_id: &str,
+    parent: &str,
+    name: &str,
+) -> Result<(Session, Project), ProjectError> {
+    let chat = projects::get_session(pool, session_id).await?;
+    let source = match (&chat.kind, &chat.folder) {
+        (SessionKind::Chat, Some(folder)) => PathBuf::from(folder),
+        _ => return Err(ProjectError::NotAChat),
+    };
+    let target = move_target(parent, name)?;
+    let (from, to) = (source.clone(), target.clone());
+    blocking(move || -> Result<(), ProjectError> {
+        if from.exists() {
+            move_folder(&from, &to).map_err(|err| ProjectError::MoveFailed(err.to_string()))?;
+        } else {
+            std::fs::create_dir(&to).map_err(|err| ProjectError::MoveFailed(err.to_string()))?;
+        }
+        Ok(())
+    })
+    .await??;
+    match finish_move(pool, session_id, &target).await {
+        Ok(moved) => Ok(moved),
+        Err(err) => {
+            // Put the files back where the chat still looks for them.
+            let (from, to) = (target, source);
+            let restored = match blocking(move || move_folder(&from, &to)).await {
+                Ok(done) => done.map_err(|e| e.to_string()),
+                Err(e) => Err(e.to_string()),
+            };
+            if let Err(restore) = restored {
+                tracing::error!(%restore, %session_id, "cannot put a chat's folder back");
+            }
+            Err(err)
+        }
+    }
+}
+
+/// Makes the moved folder a repository, opens it and files the chat in it.
+async fn finish_move(
+    pool: &SqlitePool,
+    session_id: &str,
+    target: &Path,
+) -> Result<(Session, Project), ProjectError> {
+    let dir = target.to_path_buf();
+    blocking(move || git::init(&dir).map_err(ProjectError::MoveFailed)).await??;
+    let project = projects::open_project(pool, &target.to_string_lossy()).await?;
+    if !db::move_chat_to_project(pool, session_id, &project.id, now_ms()).await? {
+        return Err(ProjectError::NotAChat);
+    }
+    Ok((projects::get_session(pool, session_id).await?, project))
+}
+
+/// Runs blocking file work off the async runtime.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, ProjectError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|err| ProjectError::MoveFailed(err.to_string()))
+}
+
+/// The folder a chat moves to: `name` inside the existing folder `parent`.
+/// Refused when `name` is not a plain folder name or the folder exists.
+pub fn move_target(parent: &str, name: &str) -> Result<PathBuf, ProjectError> {
+    let parent = Path::new(parent.trim());
+    if !parent.is_absolute() {
+        return Err(ProjectError::MoveTarget(
+            "the parent folder path must be absolute".into(),
+        ));
+    }
+    let parent = parent
+        .canonicalize()
+        .ok()
+        .filter(|p| p.is_dir())
+        .ok_or_else(|| ProjectError::MoveTarget("the parent folder does not exist".into()))?;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(ProjectError::MoveTarget(
+            "the project name cannot be empty".into(),
+        ));
+    }
+    if name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
+        return Err(ProjectError::MoveTarget(format!(
+            "{name} is not a folder name"
+        )));
+    }
+    let target = parent.join(name);
+    if std::fs::symlink_metadata(&target).is_ok() {
+        return Err(ProjectError::TargetExists(target.display().to_string()));
+    }
+    Ok(target)
+}
+
+/// Moves folder `from` to `to`, which must not exist: a rename, or a copy
+/// then a delete when the two are on different file systems.
+pub fn move_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    copy_then_delete(from, to)
+}
+
+fn copy_then_delete(from: &Path, to: &Path) -> std::io::Result<()> {
+    if let Err(err) = copy_tree(from, to) {
+        let _ = std::fs::remove_dir_all(to);
+        return Err(err);
+    }
+    if let Err(err) = std::fs::remove_dir_all(from) {
+        // The copy is complete; a leftover source harms nothing.
+        tracing::warn!(%err, from = %from.display(), "cannot delete a moved folder");
+    }
+    Ok(())
+}
+
+/// Copies folder `from` to the new folder `to`, keeping symbolic links as
+/// links.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let (source, dest) = (entry.path(), to.join(entry.file_name()));
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_tree(&source, &dest)?;
+        } else if kind.is_symlink() {
+            copy_link(&source, &dest)?;
+        } else {
+            std::fs::copy(&source, &dest)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn copy_link(source: &Path, dest: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(std::fs::read_link(source)?, dest)
+}
+
+#[cfg(not(unix))]
+fn copy_link(source: &Path, dest: &Path) -> std::io::Result<()> {
+    std::fs::copy(source, dest).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copying_across_file_systems_keeps_every_file_and_removes_the_source() {
+        let dir = std::env::temp_dir().join(format!("ig-copy-move-{}", std::process::id()));
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::create_dir_all(from.join("nested")).unwrap();
+        std::fs::write(from.join("a.txt"), "a").unwrap();
+        std::fs::write(from.join("nested/b.csv"), "b").unwrap();
+
+        copy_then_delete(&from, &to).unwrap();
+
+        assert_eq!(std::fs::read_to_string(to.join("a.txt")).unwrap(), "a");
+        assert_eq!(
+            std::fs::read_to_string(to.join("nested/b.csv")).unwrap(),
+            "b"
+        );
+        assert!(!from.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

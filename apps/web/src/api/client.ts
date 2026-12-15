@@ -14,6 +14,7 @@ import type {
   GitHubConnection,
   GitStatus,
   ModelCatalog,
+  MoveToProjectRequest,
   OpenApp,
   OpenInRequest,
   OpenProjectRequest,
@@ -146,6 +147,9 @@ export const api = {
   /** Deletes a session permanently. Returns the deleted session. */
   deleteSession: (id: string) =>
     request<Session>(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** Turns a chat into a project; returns the session, now in that project. */
+  moveToProject: (id: string, target: MoveToProjectRequest) =>
+    post<Session>(`/api/sessions/${encodeURIComponent(id)}/move-to-project`, target),
   /** Starts a new session from a copy of this one. */
   forkSession: (id: string) =>
     request<Session>(`/api/sessions/${encodeURIComponent(id)}/fork`, { method: "POST" }),
