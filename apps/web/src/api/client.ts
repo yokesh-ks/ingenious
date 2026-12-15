@@ -22,6 +22,7 @@ import type {
   ProviderKeyStatus,
   ProviderKeyTest,
   ProviderModel,
+  PullRequestResult,
   PushResult,
   RenameProjectRequest,
   ReplyRating,
@@ -203,6 +204,8 @@ export const api = {
     post<PushResult>(`/api/projects/${encodeURIComponent(projectId)}/git/push`, {}),
   draftCommitMessage: (sessionId: string) =>
     post<CommitMessageDraft>(`/api/sessions/${encodeURIComponent(sessionId)}/commit-message`, {}),
+  openPullRequest: (sessionId: string) =>
+    post<PullRequestResult>(`/api/sessions/${encodeURIComponent(sessionId)}/pull-request`, {}),
   gitStatus: (projectId: string) =>
     request<GitStatus>(`/api/projects/${encodeURIComponent(projectId)}/git/status`),
   modelCatalog: () => request<ModelCatalog>("/api/models"),

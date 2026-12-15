@@ -5,6 +5,7 @@ import {
   CopyIcon,
   FolderOpenIcon,
   GitForkIcon,
+  GitPullRequestCreateIcon,
   MoreHorizontalIcon,
   PinIcon,
   PinOffIcon,
@@ -79,6 +80,12 @@ export default function SessionRowActions({
       navigate(`/projects/${project.id}/sessions/${created.id}`);
     });
 
+  const openPullRequest = () =>
+    attempt(async () => {
+      const pr = await api.openPullRequest(session.id);
+      window.open(pr.url, "_blank", "noopener,noreferrer");
+    });
+
   const archive = () =>
     attempt(async () => {
       await api.updateSession(session.id, { archived: true });
@@ -151,6 +158,9 @@ export default function SessionRowActions({
             <DropdownMenuItem onSelect={fork}>
               <GitForkIcon /> Fork session
               <DropdownMenuShortcut>{shortcutLabel("shift", "F")}</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={openPullRequest}>
+              <GitPullRequestCreateIcon /> Open pull request
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={copyId}>

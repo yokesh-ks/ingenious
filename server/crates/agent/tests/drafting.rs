@@ -82,3 +82,43 @@ async fn an_empty_reply_is_an_error() {
     let (agent, _) = agent(Ok("   "));
     assert!(agent.draft_commit_message("s1", "M a").await.is_err());
 }
+
+#[tokio::test]
+async fn a_pull_request_draft_comes_from_the_changes_without_tools() {
+    let (agent, seen) = agent(Ok("  fix: handle empty input\n\nGuards the parser.  \n"));
+
+    let draft = agent
+        .draft_pull_request("s1", "M src/parse.rs\n+if input.is_empty()")
+        .await
+        .unwrap();
+
+    assert_eq!(draft, "fix: handle empty input\n\nGuards the parser.");
+    let requests = seen.lock().unwrap();
+    assert!(requests[0].tools.is_empty());
+    let sent = serde_json::to_string(&requests[0].messages).unwrap();
+    assert!(sent.contains("src/parse.rs"), "{sent}");
+    assert!(sent.contains("pull request"), "{sent}");
+}
+
+#[tokio::test]
+async fn a_pull_request_draft_does_not_join_the_conversation() {
+    let (agent, seen) = agent(Ok("chore: tidy\n\nTidies things."));
+    agent.draft_pull_request("s1", "M a").await.unwrap();
+    agent.draft_pull_request("s1", "M b").await.unwrap();
+    assert_eq!(seen.lock().unwrap()[1].messages.len(), 1);
+}
+
+#[tokio::test]
+async fn a_pull_request_draft_model_failure_or_unknown_session_is_an_error() {
+    let (agent, _) = agent(Err(ModelError::MissingApiKey {
+        provider: "Anthropic".into(),
+    }));
+    assert!(matches!(
+        agent.draft_pull_request("s1", "M a").await,
+        Err(AgentError::Model(ModelError::MissingApiKey { .. }))
+    ));
+    assert!(matches!(
+        agent.draft_pull_request("nope", "M a").await,
+        Err(AgentError::UnknownSession)
+    ));
+}
