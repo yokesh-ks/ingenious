@@ -42,6 +42,7 @@ function renderActions(onError = vi.fn()) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("SessionRowActions", () => {
@@ -92,10 +93,8 @@ describe("SessionRowActions", () => {
       },
     ];
     fakeFetch({ "GET /api/sessions/s1/events": events });
-    const createObjectURL = vi.fn().mockReturnValue("blob:fake");
-    const revokeObjectURL = vi.fn();
-    URL.createObjectURL = createObjectURL;
-    URL.revokeObjectURL = revokeObjectURL;
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:fake");
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const click = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(click);
     const onError = renderActions();
