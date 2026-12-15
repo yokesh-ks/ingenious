@@ -128,6 +128,7 @@ describe("App", () => {
       ["Notifications", "/settings/notifications"],
       ["Providers", "/settings/providers"],
       ["Session defaults", "/settings/defaults"],
+      ["Shortcuts", "/settings/shortcuts"],
       ["Projects", "/settings/projects"],
       ["GitHub", "/settings/github"],
       ["Archived Sessions", "/settings/archived"],
