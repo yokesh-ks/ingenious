@@ -615,7 +615,8 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "bash",
             "todo_write",
             "ask_user_question",
-            "subagent"
+            "subagent",
+            "skill_save"
         ]
     );
 }

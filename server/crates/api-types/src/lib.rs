@@ -790,6 +790,11 @@ pub enum ClientMessage {
         session_id: String,
         call_id: String,
         decision: ApprovalDecision,
+        /// For a drafted skill, the folder to save it to: `user` or
+        /// `project`; the card's default when absent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        skill_folder: Option<SkillSource>,
     },
     /// Answer the question card for tool call `call_id`, one answer per
     /// question. An answer with nothing selected and no custom text skips
@@ -932,6 +937,9 @@ pub enum TodoStatus {
 pub enum ApprovalKind {
     Edit,
     Command,
+    /// A skill the agent drafted, to save (PRD §6.1 Skills). Asked in
+    /// every approval mode.
+    Skill,
 }
 
 /// The user's answer to an approval card.
@@ -1225,7 +1233,8 @@ pub enum SessionEvent {
         mode: ApprovalMode,
     },
     /// The agent waits for the user to approve tool call `call_id`: the
-    /// exact command, or the file and the diff the edit would make.
+    /// exact command, or the file and the diff the edit would make. For a
+    /// skill, `path` is its name and `diff` holds its files.
     ApprovalRequested {
         session_id: String,
         call_id: String,
@@ -1233,6 +1242,11 @@ pub enum SessionEvent {
         command: Option<String>,
         path: Option<String>,
         diff: Option<String>,
+        /// The skills folders a drafted skill may be saved to, the default
+        /// first; empty for any other approval.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<SkillSource>>", optional)]
+        skill_folders: Vec<SkillSource>,
     },
     /// The approval card for `call_id` was answered (a stopped turn counts
     /// as denied).

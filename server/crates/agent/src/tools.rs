@@ -200,6 +200,7 @@ impl ToolBox {
     pub fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = self.all_specs();
         specs.push(skills::spec());
+        specs.push(skills::save_spec());
         specs.retain(|spec| self.allows(spec.name));
         specs
     }

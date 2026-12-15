@@ -320,3 +320,129 @@ pub fn spec() -> ToolSpec {
         }),
     }
 }
+
+/// The tool that saves a skill the agent drafted.
+pub const SAVE: &str = "skill_save";
+
+/// A skill the agent drafted with `skill_save`: its name and its files,
+/// by path inside the skill's folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Draft {
+    pub name: String,
+    pub files: Vec<(String, String)>,
+    /// Whether it may replace a skill of the same name.
+    pub replace: bool,
+}
+
+/// The draft a `skill_save` call gives: a valid name, a `SKILL.md` whose
+/// frontmatter names the same skill and describes it, and every other file
+/// at a relative path inside the skill's folder.
+pub fn parse_draft(input: &serde_json::Value) -> Result<Draft, String> {
+    let name = input["name"]
+        .as_str()
+        .ok_or("missing string argument: name")?
+        .trim()
+        .to_string();
+    if !valid_name(&name) {
+        return Err(format!(
+            "invalid skill name {name:?}: use lowercase letters, digits and single hyphens \
+             (kebab-case), at most 64 characters"
+        ));
+    }
+    let raw = input["files"]
+        .as_object()
+        .ok_or("missing object argument: files")?;
+    let mut files = Vec::with_capacity(raw.len());
+    for (path, content) in raw {
+        let content = content
+            .as_str()
+            .ok_or_else(|| format!("the content of {path} must be a string"))?;
+        let clean = relative_path(path)?;
+        files.push((clean, content.to_string()));
+    }
+    let skill_md = files
+        .iter()
+        .find(|(path, _)| path == FILE_NAME)
+        .ok_or("files must include SKILL.md")?;
+    let (declared, _) = parse(&skill_md.1).map_err(|err| format!("invalid SKILL.md: {err}"))?;
+    if declared != name {
+        return Err(format!(
+            "SKILL.md names the skill {declared:?}, but the call saves {name:?}"
+        ));
+    }
+    files.sort_by(|a, b| (a.0 != FILE_NAME, &a.0).cmp(&(b.0 != FILE_NAME, &b.0)));
+    Ok(Draft {
+        name,
+        files,
+        replace: input["replace"].as_bool().unwrap_or(false),
+    })
+}
+
+/// `path` as a `/`-separated path inside a skill's folder, or why it is
+/// not one.
+fn relative_path(path: &str) -> Result<String, String> {
+    let parts: Vec<&str> = path.split(['/', '\\']).collect();
+    let inside = !path.is_empty()
+        && !path.starts_with(['/', '\\'])
+        && !path.contains(':')
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && *p != "." && *p != "..");
+    if !inside {
+        return Err(format!(
+            "{path:?} is not a relative path inside the skill's folder"
+        ));
+    }
+    Ok(parts.join("/"))
+}
+
+/// Writes `draft` into `folder` (a skills folder) as `folder/<name>/`, and
+/// returns the skill's folder. A skill already there is replaced only when
+/// the draft says so.
+pub fn save(draft: &Draft, folder: &Path) -> Result<PathBuf, String> {
+    let dir = folder.join(&draft.name);
+    if dir.exists() && !draft.replace {
+        return Err(format!(
+            "a skill named {} already exists at {}; call skill_save again with replace: true \
+             to replace it",
+            draft.name,
+            dir.display()
+        ));
+    }
+    for (path, content) in &draft.files {
+        let file = dir.join(path);
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        }
+        fs::write(&file, content).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
+    }
+    Ok(dir)
+}
+
+/// The `skill_save` tool as sent to the model.
+pub fn save_spec() -> ToolSpec {
+    ToolSpec {
+        name: SAVE,
+        description: "Save a reusable skill drafted from this session's work, when the user asks \
+                      to turn the work into a skill. Give SKILL.md, whose frontmatter between \
+                      --- lines has `name` (the same kebab-case name) and `description` (what \
+                      the skill does and when to use it), followed by the instructions; add any \
+                      scripts it needs. The user sees the files as a diff and chooses whether \
+                      to save them and where; nothing is saved without their approval.",
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "description": "The skill's name, in kebab-case." },
+                "files": {
+                    "type": "object",
+                    "description": "The skill's files: each key a path inside the skill's folder (SKILL.md, scripts/report.py), each value the file's whole content.",
+                    "additionalProperties": { "type": "string" }
+                },
+                "replace": { "type": "boolean", "description": "Replace a skill of the same name. Only when the user asked to update that skill." }
+            },
+            "required": ["name", "files"],
+            "additionalProperties": false
+        }),
+    }
+}

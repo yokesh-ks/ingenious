@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ApiRequestError, api } from "@/api/client";
-import type { ApprovalDecision, ClientMessage, QuestionAnswer, SessionEnvelope } from "@/api/types";
+import type {
+  ApprovalDecision,
+  ClientMessage,
+  QuestionAnswer,
+  SessionEnvelope,
+  SkillSource,
+} from "@/api/types";
 import { initialSessionState, sessionReducer } from "../session-reducer";
 import { type EventStore, emptyEventStore, mergeEvents, startAtTurn } from "../store/event-store";
 
@@ -232,8 +238,15 @@ export function useSession(
   }, [post, sessionId]);
 
   const answerApproval = useCallback(
-    (callId: string, decision: ApprovalDecision) => {
-      if (!post({ type: "answer_approval", session_id: sessionId, call_id: callId, decision })) {
+    (callId: string, decision: ApprovalDecision, folder?: SkillSource) => {
+      const message: ClientMessage = {
+        type: "answer_approval",
+        session_id: sessionId,
+        call_id: callId,
+        decision,
+        ...(folder && { skill_folder: folder }),
+      };
+      if (!post(message)) {
         dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
       }
     },

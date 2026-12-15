@@ -174,8 +174,12 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
             session_id,
             call_id,
             decision,
+            skill_folder,
         } => {
-            if !state.agent.answer_approval(&session_id, &call_id, decision) {
+            if !state
+                .agent
+                .answer_approval_to(&session_id, &call_id, decision, skill_folder)
+            {
                 tracing::debug!(%session_id, %call_id, "no approval card waiting");
             }
         }

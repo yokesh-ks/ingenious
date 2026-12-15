@@ -620,6 +620,7 @@ fn approval_requests_and_answers_serialize() {
         command: Some("ls".into()),
         path: None,
         diff: None,
+        skill_folders: Vec::new(),
     };
     assert_eq!(
         serde_json::to_value(&request).unwrap(),
@@ -646,9 +647,22 @@ fn approval_requests_and_answers_serialize() {
         ClientMessage::AnswerApproval {
             session_id: "s".into(),
             call_id: "t1".into(),
-            decision: ApprovalDecision::Deny
+            decision: ApprovalDecision::Deny,
+            skill_folder: None,
         }
     );
+    let save: ClientMessage = serde_json::from_value(json!({
+        "type": "answer_approval", "session_id": "s", "call_id": "t2",
+        "decision": "approve", "skill_folder": "project"
+    }))
+    .unwrap();
+    assert!(matches!(
+        save,
+        ClientMessage::AnswerApproval {
+            skill_folder: Some(api_types::SkillSource::Project),
+            ..
+        }
+    ));
 }
 
 #[test]

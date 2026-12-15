@@ -1,6 +1,6 @@
 import { BrainIcon, ChevronDownIcon, ChevronUpIcon, FileInputIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
-import type { ApprovalDecision, QuestionAnswer } from "@/api/types";
+import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/api/types";
 import Markdown from "@/components/markdown/Markdown";
 import { useOpenFile } from "@/lib/open-file";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import ToolBody from "./ToolBody";
 export interface RowHandlers {
   /** Opens a file a row links to. */
   onOpenFile?: (path: string) => void;
-  onAnswerApproval?: (callId: string, decision: ApprovalDecision) => void;
+  onAnswerApproval?: (callId: string, decision: ApprovalDecision, folder?: SkillSource) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
 }
 

@@ -339,4 +339,5 @@ const DISPLAY_NAMES: Record<string, string> = {
   present_files: "Present files",
   subagent: "Helper",
   skill_load: "Load skill",
+  skill_save: "Save skill",
 };

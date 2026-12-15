@@ -145,6 +145,8 @@ struct SessionState {
     approval_mode: Option<api_types::ApprovalMode>,
     /// Approval cards waiting for an answer, by tool call id.
     approvals: HashMap<String, tokio::sync::oneshot::Sender<ApprovalDecision>>,
+    /// The folder the user chose for a drafted skill, by tool call id.
+    skill_folders: HashMap<String, api_types::SkillSource>,
     /// Commands and edited files the user always allows this session.
     allowed: BTreeSet<String>,
     /// What the session's commands may write and reach; the project
@@ -763,6 +765,27 @@ impl Agent {
 
     /// Answers the approval card for `call_id`. False when no card for it
     /// is waiting.
+    /// Like [`Agent::answer_approval`]; for a drafted skill, `folder` is
+    /// where to save it.
+    pub fn answer_approval_to(
+        &self,
+        session_id: &str,
+        call_id: &str,
+        decision: ApprovalDecision,
+        folder: Option<api_types::SkillSource>,
+    ) -> bool {
+        if let Some(folder) = folder {
+            let mut sessions = self.sessions.lock().unwrap();
+            if let Some(session) = sessions
+                .get_mut(session_id)
+                .filter(|s| s.approvals.contains_key(call_id))
+            {
+                session.skill_folders.insert(call_id.to_string(), folder);
+            }
+        }
+        self.answer_approval(session_id, call_id, decision)
+    }
+
     pub fn answer_approval(
         &self,
         session_id: &str,
@@ -1880,6 +1903,11 @@ impl Agent {
             let refused = tools::ToolOutcome::error(tools.refusal(&name));
             return self.finish_tool(session_id, call_id, refused, services::log::now_ms());
         }
+        if name == skills::SAVE {
+            return self
+                .save_skill(session_id, tools, call_id, &input, cancelled)
+                .await;
+        }
         if let Some(denied) = self
             .approve(
                 session_id,
@@ -2126,6 +2154,7 @@ impl Agent {
             let needed = match kind {
                 ApprovalKind::Edit => mode == ApprovalMode::Ask,
                 ApprovalKind::Command => mode != ApprovalMode::FullAuto,
+                ApprovalKind::Skill => true,
             };
             if !needed || session.allowed.contains(&allowed_key) {
                 return None;
@@ -2134,7 +2163,7 @@ impl Agent {
         }
 
         let (command, path, diff) = match kind {
-            ApprovalKind::Command => (Some(key.clone()), None, None),
+            ApprovalKind::Command | ApprovalKind::Skill => (Some(key.clone()), None, None),
             ApprovalKind::Edit => {
                 let preview = {
                     let (tools, input, name) = (tools.clone(), input.clone(), name.to_string());
@@ -2167,6 +2196,7 @@ impl Agent {
             command,
             path,
             diff,
+            skill_folders: Vec::new(),
         });
 
         let decision = tokio::select! {
@@ -2250,6 +2280,144 @@ impl Agent {
                 "path": path,
             })),
         }
+    }
+
+    /// Saves a skill the agent drafted (`skill_save`, PRD §6.1 Skills)
+    /// once the user approves its files, in every approval mode, into the
+    /// skills folder they choose.
+    async fn save_skill(
+        &self,
+        session_id: &str,
+        tools: &ToolBox,
+        call_id: String,
+        input: &serde_json::Value,
+        mut cancelled: watch::Receiver<bool>,
+    ) -> ContentBlock {
+        let started_at = services::log::now_ms();
+        let fail = |message: String| tools::ToolOutcome::error(message);
+        let draft = match skills::parse_draft(input) {
+            Ok(draft) => draft,
+            Err(err) => return self.finish_tool(session_id, call_id, fail(err), started_at),
+        };
+        let project = skill_project(tools).map(|p| p.join(skills::PROJECT_FOLDER));
+        let mut folders = Vec::new();
+        if self.skills.user.is_some() {
+            folders.push(api_types::SkillSource::User);
+        }
+        if project.is_some() {
+            folders.push(api_types::SkillSource::Project);
+        }
+        if folders.is_empty() {
+            let err = "there is no skills folder to save to".to_string();
+            return self.finish_tool(session_id, call_id, fail(err), started_at);
+        }
+        let existing = self
+            .skills
+            .installed(skill_project(tools))
+            .into_iter()
+            .find(|s| s.name == draft.name && s.source != api_types::SkillSource::BuiltIn);
+        if let (Some(existing), false) = (&existing, draft.replace) {
+            let err = format!(
+                "a skill named {} already exists at {}; choose another name, or call \
+                 skill_save with replace: true if the user asked to replace it",
+                draft.name,
+                existing.dir.display()
+            );
+            return self.finish_tool(session_id, call_id, fail(err), started_at);
+        }
+        let diff: String = draft
+            .files
+            .iter()
+            .map(|(path, content)| {
+                let before = existing
+                    .as_ref()
+                    .and_then(|s| std::fs::read_to_string(s.dir.join(path)).ok());
+                changes::unified_diff(
+                    &format!("{}/{path}", draft.name),
+                    before.as_deref(),
+                    Some(content),
+                )
+                .diff
+            })
+            .collect();
+
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        {
+            let mut sessions = self.sessions.lock().unwrap();
+            let Some(session) = sessions.get_mut(session_id) else {
+                let err = AgentError::UnknownSession.to_string();
+                return self.finish_tool(session_id, call_id, fail(err), started_at);
+            };
+            session.approvals.insert(call_id.clone(), tx);
+        }
+        self.events.publish(SessionEvent::ApprovalRequested {
+            session_id: session_id.to_string(),
+            call_id: call_id.clone(),
+            kind: ApprovalKind::Skill,
+            command: None,
+            path: Some(draft.name.clone()),
+            diff: Some(diff),
+            skill_folders: folders.clone(),
+        });
+        let decision = tokio::select! {
+            answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
+            _ = cancelled.wait_for(|stop| *stop) => ApprovalDecision::Deny,
+        };
+        let chosen = {
+            let mut sessions = self.sessions.lock().unwrap();
+            sessions.get_mut(session_id).and_then(|session| {
+                session.approvals.remove(&call_id);
+                session.skill_folders.remove(&call_id)
+            })
+        };
+        self.events.publish(SessionEvent::ApprovalResolved {
+            session_id: session_id.to_string(),
+            call_id: call_id.clone(),
+            decision,
+        });
+        if decision == ApprovalDecision::Deny {
+            let output = if *cancelled.borrow() {
+                INTERRUPTED_TOOL.to_string()
+            } else {
+                "The user did not approve the skill, so it was not saved.".to_string()
+            };
+            return self.finish_tool(session_id, call_id, fail(output), started_at);
+        }
+        let source = chosen.filter(|f| folders.contains(f)).unwrap_or(folders[0]);
+        let folder = match source {
+            api_types::SkillSource::Project => project,
+            _ => self.skills.user.clone(),
+        };
+        let saved = {
+            let draft = draft.clone();
+            tokio::task::spawn_blocking(move || match folder {
+                Some(folder) => skills::save(&draft, &folder),
+                None => Err("there is no skills folder to save to".to_string()),
+            })
+            .await
+            .unwrap_or_else(|err| Err(format!("cannot save the skill: {err}")))
+        };
+        let outcome = match saved {
+            Ok(dir) => {
+                let path = dir.to_string_lossy().into_owned();
+                tools::ToolOutcome {
+                    output: format!(
+                        "Saved the {} skill to {path}. It is available from the next turn and \
+                         in new sessions.",
+                        draft.name
+                    ),
+                    is_error: false,
+                    meta: Some(serde_json::json!({
+                        "name": draft.name,
+                        "source": source,
+                        "path": path,
+                        "files": draft.files.iter().map(|(p, _)| p).collect::<Vec<_>>(),
+                    })),
+                }
+            }
+            Err(err) => fail(err),
+        };
+        self.finish_tool(session_id, call_id, outcome, started_at)
     }
 
     /// Publishes a tool's result and returns it for the model.
@@ -3043,6 +3211,7 @@ async fn run_subagent_tool(
         let needed = match kind {
             api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
             api_types::ApprovalKind::Command => approval_mode != api_types::ApprovalMode::FullAuto,
+            api_types::ApprovalKind::Skill => true,
         };
         if needed {
             // For subagents, we don't have an approval mechanism, so deny
