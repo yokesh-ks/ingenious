@@ -6,6 +6,7 @@ import {
   MessageCircleQuestionIcon,
   PencilIcon,
   SearchIcon,
+  SparklesIcon,
   SquareTerminalIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -20,5 +21,6 @@ export const CATEGORY_ICONS: Record<Category, typeof WrenchIcon> = {
   webFetch: GlobeIcon,
   plan: ListChecksIcon,
   questions: MessageCircleQuestionIcon,
+  skills: SparklesIcon,
   tools: WrenchIcon,
 };

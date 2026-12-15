@@ -21,6 +21,7 @@ export type Category =
   | "webFetch"
   | "plan"
   | "questions"
+  | "skills"
   | "tools";
 
 const LABELS: Record<Category, { running: string; done: string }> = {
@@ -32,6 +33,7 @@ const LABELS: Record<Category, { running: string; done: string }> = {
   webFetch: { running: "Visiting web pages", done: "Visited web pages" },
   plan: { running: "Updating the plan", done: "Updated the plan" },
   questions: { running: "Waiting for your action", done: "Asked questions" },
+  skills: { running: "Loading skills", done: "Loaded skills" },
   tools: { running: "Calling tools", done: "Called tools" },
 };
 
@@ -55,6 +57,8 @@ export function category(name: string): Category {
       return "plan";
     case "question":
       return "questions";
+    case "skill":
+      return "skills";
     default:
       return "tools";
   }
@@ -334,4 +338,5 @@ const DISPLAY_NAMES: Record<string, string> = {
   ask_user_question: "Question",
   present_files: "Present files",
   subagent: "Helper",
+  skill_load: "Load skill",
 };

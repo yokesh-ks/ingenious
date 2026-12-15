@@ -13,6 +13,7 @@ export type ToolKind =
   | "bash"
   | "plan"
   | "question"
+  | "skill"
   | "other";
 
 const KINDS: Record<string, ToolKind> = {
@@ -32,6 +33,7 @@ const KINDS: Record<string, ToolKind> = {
   run_shell: "bash",
   todo_write: "plan",
   ask_user_question: "question",
+  skill_load: "skill",
 };
 
 export function toolKind(name: string): ToolKind {

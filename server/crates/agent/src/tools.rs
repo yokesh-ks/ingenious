@@ -12,7 +12,7 @@ use std::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::{browser, changes};
+use crate::{browser, changes, skills};
 
 pub const READ: &str = "read";
 pub const WRITE: &str = "write";
@@ -108,6 +108,8 @@ pub struct ToolBox {
     presents_files: bool,
     /// Offers and runs no tool at all, for a quick answer.
     none: bool,
+    /// Offers [`skills::LOAD`], when the session has skills to load.
+    skills: bool,
 }
 
 impl ToolBox {
@@ -118,6 +120,16 @@ impl ToolBox {
             read_only: false,
             presents_files: false,
             none: false,
+            skills: false,
+        }
+    }
+
+    /// The same tools, offering `skill_load` when `skills` is true (PRD
+    /// §6.1 Skills).
+    pub fn with_skill_tool(&self, skills: bool) -> Self {
+        Self {
+            skills,
+            ..self.clone()
         }
     }
 
@@ -173,9 +185,11 @@ impl ToolBox {
 
     /// Whether the model may call `name` with these tools.
     pub fn allows(&self, name: &str) -> bool {
+        // Loading a skill changes no file, so a read-only turn may too.
         !self.none
-            && (!self.read_only || READ_ONLY.contains(&name))
+            && (!self.read_only || READ_ONLY.contains(&name) || name == skills::LOAD)
             && (name != PRESENT_FILES || self.presents_files)
+            && (name != skills::LOAD || self.skills)
     }
 
     /// The project folder the tools work in.
@@ -185,6 +199,7 @@ impl ToolBox {
 
     pub fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = self.all_specs();
+        specs.push(skills::spec());
         specs.retain(|spec| self.allows(spec.name));
         specs
     }

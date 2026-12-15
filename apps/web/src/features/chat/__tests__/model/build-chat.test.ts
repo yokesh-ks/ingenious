@@ -12,6 +12,7 @@ import {
   formatDuration,
   groupTitle,
   rowDetail,
+  toolDisplayName,
 } from "../../model/build-chat";
 
 const S = "s1";
@@ -253,6 +254,21 @@ describe("buildChat", () => {
       ]),
     );
     expect(groups(turn)[0].title).toBe("Ran commands and read files");
+  });
+
+  it("titles a group that loaded a skill and names the skill in its row", () => {
+    const turn = turnOf(
+      fold([
+        user("write my weekly report"),
+        started(1),
+        call("t1", "skill_load", { name: "weekly-report" }),
+        result("t1"),
+        ended(1),
+      ]),
+    );
+    expect(groups(turn)[0].title).toBe("Loaded skills");
+    expect(toolDisplayName("skill_load")).toBe("Load skill");
+    expect(rowDetail({ name: "weekly-report" }).text).toBe("weekly-report");
   });
 });
 

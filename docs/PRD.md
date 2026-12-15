@@ -147,8 +147,11 @@ The agent can hand focused jobs (research a module, write tests, investigate a f
 #### Code review command (`/review`) — P1
 Reviews uncommitted changes, a commit, or a whole branch and returns prioritized findings without changing any files.
 
-#### Skills and hooks — P2
-**Skills** are reusable instruction packs the agent loads when relevant (e.g. "release process"). **Hooks** run user scripts before or after tool calls (e.g. format after every edit, block certain commands).
+#### Skills — P1
+**Skills** are reusable instruction packs the agent loads when relevant (e.g. "release process"). A skill is a folder whose `SKILL.md` gives its name, a description and its instructions. Skills live in the user's skills folder (`~/.agents/skills/`), available to every chat and project and shared with other agents that read that folder, in a project's `.agents/skills/`, and among the skills that ship with Ingenious; a project skill wins over a user skill of the same name. Only each skill's name and description sit in the agent's context until a task matches one; the agent then loads that skill's instructions, and the session log names the skill it loaded.
+
+#### Hooks — P2
+**Hooks** run user scripts before or after tool calls (e.g. format after every edit, block certain commands).
 
 #### Cloud tasks — P2
 Send a task to a remote Ingenious environment, close the laptop, and apply the finished result to the local repository later.
