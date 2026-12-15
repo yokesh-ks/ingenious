@@ -108,6 +108,10 @@ struct SessionState {
     /// Question cards waiting for an answer, by tool call id, with the
     /// ids of the questions they ask.
     questions: HashMap<String, PendingQuestion>,
+    /// The tokens the latest request with reported usage held, prompt and
+    /// reply, and how many messages of the conversation they cover; what
+    /// came after is estimated, to decide when to compact.
+    context_mark: Option<(usize, u64)>,
 }
 
 /// The `ask_user_question` result the model reads.
@@ -984,6 +988,7 @@ impl Agent {
             .collect();
         self.log(session_id, &LogRecord::History { messages });
         session.history = history;
+        session.context_mark = None;
     }
 
     /// Asks `model` for a summary of `messages`, fitted to `window` when it
@@ -1111,6 +1116,9 @@ impl Agent {
         // A failed exchange does not join the history, so a retry does not
         // replay the failed prompt. An interrupted one does: every tool call
         // in it has a result, so the conversation stays valid.
+        if result.is_err() {
+            session.context_mark = None;
+        }
         if result.is_ok() {
             for message in conversation.iter().skip(session.history.len()) {
                 match serde_json::to_value(message) {
@@ -1154,7 +1162,31 @@ impl Agent {
         mut cancelled: watch::Receiver<bool>,
         tools: &ToolBox,
     ) -> Result<Ending, TurnFailure> {
+        // Where this turn's own messages start; the ones before it are the
+        // first to be summarised.
+        let mut turn_start = conversation.len().saturating_sub(1);
+        let mut overflowed = false;
         for step in 1..=MAX_STEPS as u32 {
+            // A lone message has nothing to summarise.
+            let window = self
+                .session_window(session_id)
+                .filter(|_| conversation.len() > 1);
+            if let Some(window) = window {
+                if self.estimate_request(session_id, conversation, tools)
+                    >= compaction::limit(window)
+                {
+                    self.compact_turn(
+                        session_id,
+                        conversation,
+                        &mut turn_start,
+                        window,
+                        false,
+                        &cancelled,
+                        tools,
+                    )
+                    .await?;
+                }
+            }
             self.events.publish(SessionEvent::StepStarted {
                 session_id: session_id.to_string(),
                 turn,
@@ -1166,6 +1198,7 @@ impl Agent {
                 turn,
                 step,
             };
+            let sent = conversation.len();
             let outcome = self
                 .run_step(&at, conversation, &mut cancelled, tools, &mut timing)
                 .await;
@@ -1179,8 +1212,48 @@ impl Agent {
                 first_token_ms: timing.first_token_ms(),
                 generation_ms: timing.generation_ms(),
             });
-            if let Some(ending) = outcome? {
-                return Ok(ending);
+            if let Some(usage) = timing.usage {
+                let tokens = usage.input + usage.cache_read + usage.cache_write + usage.output;
+                if let Some(session) = self.sessions.lock().unwrap().get_mut(session_id) {
+                    // The reply, when there is one, follows what was sent.
+                    session.context_mark = Some((sent + 1, tokens));
+                }
+            }
+            match outcome {
+                // The prompt did not fit after all: summarise everything
+                // and try again, once a turn.
+                Err(failure) if compaction::is_overflow(&failure.message) => {
+                    let Some(window) = self.session_window(session_id) else {
+                        return Err(TurnFailure {
+                            message: format!(
+                                "{}. This model's context window is not known, so Ingenious \
+                                 does not compact the session automatically; use /compact \
+                                 to summarise it.",
+                                failure.message
+                            ),
+                            ..failure
+                        });
+                    };
+                    if overflowed {
+                        return Err(failure);
+                    }
+                    overflowed = true;
+                    self.compact_turn(
+                        session_id,
+                        conversation,
+                        &mut turn_start,
+                        window,
+                        true,
+                        &cancelled,
+                        tools,
+                    )
+                    .await?;
+                }
+                outcome => {
+                    if let Some(ending) = outcome? {
+                        return Ok(ending);
+                    }
+                }
             }
         }
         Err(TurnFailure {
@@ -1247,6 +1320,119 @@ impl Agent {
         }
         conversation.push(ChatMessage::user(next));
         Ok(None)
+    }
+
+    /// The context window of the session's model, when known. A session
+    /// whose window is not known is never compacted automatically.
+    fn session_window(&self, session_id: &str) -> Option<u64> {
+        let model_ref = {
+            let sessions = self.sessions.lock().unwrap();
+            sessions.get(session_id)?.model_ref.clone()?
+        };
+        self.context_window(&model_ref.0, &model_ref.1)
+    }
+
+    /// About how many tokens a request with `conversation` holds: the
+    /// latest reported usage plus an estimate of what came after it, or an
+    /// estimate of everything when no usage covers it.
+    fn estimate_request(
+        &self,
+        session_id: &str,
+        conversation: &[ChatMessage],
+        tools: &ToolBox,
+    ) -> u64 {
+        let (mark, system) = {
+            let sessions = self.sessions.lock().unwrap();
+            let session = sessions.get(session_id);
+            (
+                session.and_then(|s| s.context_mark),
+                session.and_then(|s| s.system.clone()).unwrap_or_default(),
+            )
+        };
+        match mark {
+            Some((covered, tokens)) if covered <= conversation.len() => {
+                tokens + compaction::estimate_tokens(&conversation[covered..])
+            }
+            _ => {
+                let tools = serde_json::to_string(&tools.specs()).map_or(0, |t| t.len());
+                compaction::estimate_tokens(conversation) + ((system.len() + tools) / 4) as u64
+            }
+        }
+    }
+
+    /// Summarises the running turn's conversation because it nears the
+    /// model's `window`, and carries the turn on from the summary. Keeps the
+    /// turn's own messages after the summary when they fit, unless `whole`;
+    /// otherwise the summary takes them in too and the model is asked to
+    /// continue.
+    #[allow(clippy::too_many_arguments)]
+    async fn compact_turn(
+        &self,
+        session_id: &str,
+        conversation: &mut Vec<ChatMessage>,
+        turn_start: &mut usize,
+        window: u64,
+        whole: bool,
+        cancelled: &watch::Receiver<bool>,
+        tools: &ToolBox,
+    ) -> Result<(), TurnFailure> {
+        let (model, effort, system) = {
+            let sessions = self.sessions.lock().unwrap();
+            let session = sessions.get(session_id);
+            (
+                session.and_then(|s| s.model.clone()),
+                session.and_then(|s| s.effort),
+                session.and_then(|s| s.system.clone()).unwrap_or_default(),
+            )
+        };
+        // Without a model the step fails on its own, with the reason.
+        let Some(model) = model else { return Ok(()) };
+        let start = (*turn_start).min(conversation.len());
+        let overhead = (system.len() + serde_json::to_string(&tools.specs()).map_or(0, |t| t.len()))
+            as u64
+            / 4;
+        let keep_turn = !whole
+            && start > 0
+            && compaction::estimate_tokens(&conversation[start..]) + overhead
+                < compaction::limit(window) / 2;
+        let (older, rest) = if keep_turn {
+            (&conversation[..start], conversation[start..].to_vec())
+        } else {
+            (
+                &conversation[..],
+                vec![ChatMessage::user_text(compaction::CONTINUE)],
+            )
+        };
+        let summary = self
+            .summarize(model, effort, older, Some(window), cancelled.clone())
+            .await;
+        let (summary, usage) = match summary {
+            Ok(done) => done,
+            // Stopped: the next step sees it and ends the turn.
+            Err(_) if *cancelled.borrow() => return Ok(()),
+            Err(message) => {
+                return Err(TurnFailure {
+                    code: "COMPACTION_FAILED",
+                    message: format!("could not compact the session: {message}"),
+                })
+            }
+        };
+        let history = compaction::summary_history(&summary);
+        {
+            let mut sessions = self.sessions.lock().unwrap();
+            let session = sessions.entry(session_id.to_string()).or_default();
+            self.replace_history(session_id, session, history.clone());
+        }
+        self.events.publish(SessionEvent::Compacted {
+            session_id: session_id.to_string(),
+            trigger: CompactionTrigger::Auto,
+            summary,
+            usage,
+        });
+        *turn_start = history.len();
+        *conversation = history;
+        conversation.extend(rest);
+        Ok(())
     }
 
     fn take_pending(&self, session_id: &str) -> Vec<String> {

@@ -16,7 +16,8 @@ import UsageBreakdown from "./UsageBreakdown";
  * with the cache hit (each bucket on hover), and how much of the context
  * the last request used. A provider that reports no usage shows that, not
  * zero tokens. The estimated cost shows only when every price the usage
- * needs is known.
+ * needs is known. Without a known context window the session is never
+ * compacted automatically, and the line says so.
  * Totals come from the server's fold of the whole log, reloaded whenever
  * `refreshKey` changes (a step settles or a turn ends).
  */
@@ -78,6 +79,11 @@ export default function SessionMetrics({
       {stats.estimated_cost !== null && (
         <span title="Estimated from the model's prices">
           {`Est. cost ${formatCost(stats.estimated_cost)}`}
+        </span>
+      )}
+      {stats.context_window === null && (
+        <span title="Use /compact to summarise the session by hand">
+          Context limit unknown · no auto-compact
         </span>
       )}
       {context !== null && (
