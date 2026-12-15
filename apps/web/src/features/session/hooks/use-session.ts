@@ -8,6 +8,9 @@ import { type EventStore, emptyEventStore, mergeEvents, startAtTurn } from "../s
 export interface SendOptions {
   /** Ask for a quick answer: the turn offers the model no tools. */
   quickAnswer?: boolean;
+  /** Run this skill: its instructions go with the message, which may then
+   * be empty (PRD §6.1 Skills). */
+  skill?: string;
 }
 
 export function sessionSocketUrl(location: Pick<Location, "protocol" | "host">): string {
@@ -189,7 +192,7 @@ export function useSession(
   const send = useCallback(
     (text: string, options: SendOptions = {}): boolean => {
       const trimmed = text.trim();
-      if (!trimmed) return false;
+      if (!trimmed && !options.skill) return false;
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
@@ -201,6 +204,7 @@ export function useSession(
         text: trimmed,
         // A quick answer offers the model no tools (PRD §6.2 Chats).
         ...(options.quickAnswer ? { tools: false } : {}),
+        ...(options.skill ? { skill: options.skill } : {}),
       };
       socket.send(JSON.stringify(message));
       dispatch({ kind: "send", text: trimmed });

@@ -260,6 +260,7 @@ export function SessionPane({
               state={state}
               connected={connected}
               projectId={projectId ?? undefined}
+              sessionId={sessionId}
               onSend={send}
               onStop={stop}
               onAnswerApproval={answerApproval}

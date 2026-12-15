@@ -398,6 +398,55 @@ describe("Composer", () => {
     });
   });
 
+  describe("skills", () => {
+    beforeEach(() => {
+      vi.spyOn(api, "sessionSkills").mockResolvedValue([
+        {
+          name: "weekly-report",
+          description: "Write the weekly report",
+          source: "user",
+          path: "/home/a/.agents/skills/weekly-report",
+          enabled: true,
+        },
+      ]);
+    });
+
+    it("lists the session's skills beside the commands, with their descriptions", async () => {
+      const { input } = setup({ sessionId: "s1" });
+      await userEvent.type(input, "/");
+      const option = await screen.findByRole("option", { name: /\/weekly-report/ });
+      expect(option).toHaveTextContent("Write the weekly report");
+      expect(screen.getByRole("option", { name: /\/init/ })).toBeInTheDocument();
+      expect(api.sessionSkills).toHaveBeenCalledWith("s1");
+    });
+
+    it("runs a chosen skill with the next message", async () => {
+      const { input, onSend } = setup({ sessionId: "s1" });
+      await userEvent.type(input, "/week");
+      await userEvent.click(await screen.findByRole("option", { name: /\/weekly-report/ }));
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("/weekly-report ");
+      await userEvent.type(input, "for May{Enter}");
+      expect(onSend).toHaveBeenCalledWith("for May", { skill: "weekly-report" });
+      expect(input).toHaveValue("");
+    });
+
+    it("runs a skill typed alone", async () => {
+      const { input, onSend } = setup({ sessionId: "s1" });
+      await userEvent.type(input, "/weekly-report");
+      await screen.findByRole("option", { name: /\/weekly-report/ });
+      await userEvent.type(input, " {Enter}");
+      expect(onSend).toHaveBeenCalledWith("", { skill: "weekly-report" });
+    });
+
+    it("does not list skills without a session", async () => {
+      const { input } = setup();
+      await userEvent.type(input, "/");
+      expect(screen.queryByRole("option", { name: /weekly-report/ })).not.toBeInTheDocument();
+      expect(api.sessionSkills).not.toHaveBeenCalled();
+    });
+  });
+
   describe("file mentions", () => {
     beforeEach(() => {
       vi.spyOn(api, "projectFiles").mockResolvedValue({

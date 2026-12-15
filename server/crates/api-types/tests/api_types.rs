@@ -19,8 +19,24 @@ fn client_send_message_uses_snake_case_tag() {
             session_id: "s1".into(),
             text: "hello".into(),
             tools: true,
+            skill: None,
         }
     );
+}
+
+#[test]
+fn a_message_can_run_a_skill_by_name() {
+    let msg: ClientMessage = serde_json::from_value(json!({
+        "type": "send_message",
+        "session_id": "s1",
+        "text": "",
+        "skill": "weekly-report"
+    }))
+    .unwrap();
+    assert!(matches!(
+        msg,
+        ClientMessage::SendMessage { skill: Some(ref name), .. } if name == "weekly-report"
+    ));
 }
 
 #[test]

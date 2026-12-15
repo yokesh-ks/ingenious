@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { findSlashCommand, matchSlashCommands, SLASH_COMMANDS } from "../slash-commands";
+import {
+  findSlashCommand,
+  matchSlashCommands,
+  SLASH_COMMANDS,
+  skillCommands,
+} from "../slash-commands";
 
 describe("matchSlashCommands", () => {
   it("lists every command for a bare slash", () => {
@@ -94,5 +99,31 @@ describe("command availability", () => {
 
   it("holds back /model where the model cannot be chosen", () => {
     expect(command("model").unavailable({ ...idle, canChooseModel: false })).not.toBeNull();
+  });
+});
+
+describe("skillCommands", () => {
+  const skills = skillCommands([
+    { name: "weekly-report", description: "Write the weekly report" },
+    { name: "review", description: "A skill named like a built-in command" },
+  ]);
+
+  it("lists skills after the built-in commands, with their descriptions", () => {
+    const listed = matchSlashCommands("/", skills);
+    expect(listed.slice(0, SLASH_COMMANDS.length)).toEqual(SLASH_COMMANDS);
+    expect(listed.slice(SLASH_COMMANDS.length).map((c) => [c.name, c.description, c.runs])).toEqual(
+      [["weekly-report", "Write the weekly report", "skill"]],
+    );
+    expect(matchSlashCommands("/we", skills).map((c) => c.name)).toEqual(["weekly-report"]);
+  });
+
+  it("finds a skill with the words after it, and keeps a built-in command's name", () => {
+    expect(findSlashCommand("/weekly-report for May", skills)?.runs).toBe("skill");
+    expect(findSlashCommand("/review", skills)?.runs).toBe("agent");
+    expect(findSlashCommand("/weekly-report")).toBeNull();
+  });
+
+  it("holds a skill back while a turn runs", () => {
+    expect(skills[0].unavailable({ busy: true, canChooseModel: true })).toMatch(/turn is running/i);
   });
 });

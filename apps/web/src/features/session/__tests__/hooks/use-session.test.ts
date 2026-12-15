@@ -91,6 +91,22 @@ describe("useSession", () => {
     });
   });
 
+  it("runs a skill by name, with or without words", async () => {
+    const { result } = setup();
+    await openSocket(FakeSocket.latest());
+
+    act(() => {
+      expect(result.current.send("", { skill: "weekly-report" })).toBe(true);
+    });
+
+    expect(JSON.parse(FakeSocket.latest().sent[0])).toEqual({
+      type: "send_message",
+      session_id: "s1",
+      text: "",
+      skill: "weekly-report",
+    });
+  });
+
   it("does not send blank messages", async () => {
     const { result } = setup();
     await openSocket(FakeSocket.latest());

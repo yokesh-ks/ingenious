@@ -23,6 +23,8 @@ interface SessionWorkspaceProps {
   onLoadOlder?: () => void;
   /** The project whose files the composer's `@` mentions offer. */
   projectId?: string;
+  /** The session whose skills the composer's `/` list offers. */
+  sessionId?: string;
   /** Project and session names a shared reply carries. */
   shareSource?: ShareSource;
   /** A row directly above the composer, as wide as it is. */
@@ -65,6 +67,7 @@ export default function SessionWorkspace({
   loadingOlder,
   onLoadOlder,
   projectId,
+  sessionId,
   shareSource,
   composerBar,
   startControls,
@@ -113,6 +116,7 @@ export default function SessionWorkspace({
           busy={state.running}
           onStop={onStop}
           projectId={projectId}
+          sessionId={sessionId}
           focusOnMount
           startControls={startControls}
           endControls={endControls}
