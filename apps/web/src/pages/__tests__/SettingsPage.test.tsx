@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProviderKeyStatus } from "@/api/types";
 import { PROVIDER_LOGOS } from "@/features/settings/logos/provider-logos";
-import { catalog } from "@/test/catalog";
+import { catalog, noDetails } from "@/test/catalog";
 import { fakeFetch } from "@/test/fake-fetch";
 import SettingsPage from "../SettingsPage";
 
@@ -857,6 +857,90 @@ describe("SettingsPage — custom providers", () => {
     await waitFor(() => expect(within(form).getByLabelText("Model ID 1")).toHaveValue("fetched"));
     expect(within(form).getByLabelText("Provider ID")).toHaveValue("my-gateway");
     expect(within(form).getByRole("button", { name: "Create provider" })).toBeEnabled();
+  });
+
+  it("takes a new model's context limit, prices and capabilities", async () => {
+    const { fetch, panel } = await open({ "POST /api/settings/custom-providers": added });
+    await fillDetails(panel);
+    await addModel(panel, "model-a");
+    await userEvent.click(within(panel).getByRole("button", { name: "Details of model 1" }));
+    const details = within(panel).getByRole("group", { name: "Details of model 1" });
+    await userEvent.type(within(details).getByLabelText("Context limit (tokens)"), "128000");
+    await userEvent.type(within(details).getByLabelText(/^Input price/), "0.5");
+    await userEvent.type(within(details).getByLabelText(/^Output price/), "0");
+    await userEvent.selectOptions(within(details).getByLabelText("Tools"), "yes");
+    await userEvent.click(within(panel).getByRole("button", { name: "Create provider" }));
+
+    await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
+    const post = fetch.mock.calls.find(
+      ([url, init]) => init?.method === "POST" && String(url).endsWith("/custom-providers"),
+    );
+    const mine = { kind: "user", name: "You", date: null };
+    expect(JSON.parse(String(post?.[1]?.body)).models[0].details).toEqual({
+      context_window: { value: 128_000, source: mine },
+      max_output: null,
+      input_price: { value: 500_000, source: mine },
+      output_price: { value: 0, source: mine },
+      cache_read_price: null,
+      cache_write_price: null,
+      tools: { value: true, source: mine },
+      images: null,
+      reasoning: null,
+    });
+  });
+
+  it("changes and clears a custom model's details", async () => {
+    const mine = { kind: "user" as const, name: "You", date: "2026-12-01" };
+    const provider: ProviderKeyStatus = {
+      ...added,
+      default_models: [
+        {
+          id: "model-a",
+          name: "A",
+          details: {
+            ...noDetails,
+            context_window: { value: 32_000, source: mine },
+            input_price: { value: 500_000, source: mine },
+          },
+        },
+      ],
+    };
+    const fetch = fakeFetch({
+      "GET /api/settings/providers": [provider],
+      "PUT /api/settings/providers/my-gateway/customization": provider,
+    });
+    render(<SettingsPage section="providers" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const panel = screen.getByRole("form");
+    await userEvent.click(within(panel).getByRole("button", { name: "Details of model 1" }));
+    const details = within(panel).getByRole("group", { name: "Details of model 1" });
+    expect(details).toHaveTextContent("Entered by you, 2026-12-01");
+    const context = within(details).getByLabelText("Context limit (tokens)");
+    expect(context).toHaveValue("32000");
+    await userEvent.clear(context);
+    await userEvent.type(context, "64000");
+    await userEvent.clear(within(details).getByLabelText(/^Input price/));
+    await userEvent.click(within(panel).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true),
+    );
+    const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+    const sent = JSON.parse(String(put?.[1]?.body)).models[0].details;
+    expect(sent.context_window).toEqual({
+      value: 64_000,
+      source: { kind: "user", name: "You", date: null },
+    });
+    expect(sent.input_price).toBeNull();
+  });
+
+  it("offers no details editor for a provider Ingenious ships", async () => {
+    fakeFetch({ "GET /api/settings/providers": [saved] });
+    render(<SettingsPage section="providers" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(
+      within(screen.getByRole("form")).queryByRole("button", { name: "Details of model 1" }),
+    ).not.toBeInTheDocument();
   });
 
   it("asks for a URL and key before fetching", async () => {
