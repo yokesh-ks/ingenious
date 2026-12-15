@@ -340,6 +340,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   todo_write: "Todo",
   ask_user_question: "Question",
   present_files: "Present files",
+  preview_open: "Open preview",
   subagent: "Helper",
   skill_load: "Load skill",
   skill_save: "Save skill",

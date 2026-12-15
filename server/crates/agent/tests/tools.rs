@@ -84,6 +84,7 @@ fn specs_describe_the_file_tools_and_the_shell() {
             TODO_WRITE,
             ASK_USER_QUESTION,
             SUBAGENT,
+            agent::tools::PREVIEW_OPEN,
             agent::skills::SAVE
         ]
     );

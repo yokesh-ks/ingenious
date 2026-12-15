@@ -159,6 +159,17 @@ describe("openPreview", () => {
     expect(state.tabs.map((t) => t.port)).toEqual([8765, undefined, 3000]);
   });
 
+  it("keeps the page the agent opened, and moves a shown port to a new page", () => {
+    let state = openPreview(initialTabs(), 5173, "/about");
+    expect(state.tabs).toEqual([{ id: "preview-2", kind: "preview", port: 5173, page: "/about" }]);
+    state = openPreview(state, 5173, "/");
+    expect(state.tabs).toEqual([{ id: "preview-2", kind: "preview", port: 5173 }]);
+    state = openPreview(state, 5173, "/docs");
+    expect(state.tabs[0].page).toBe("/docs");
+    // Opening the port with no page leaves it where it is.
+    expect(openPreview(state, 5173).tabs[0].page).toBe("/docs");
+  });
+
   it("opens an empty preview from Start as often as asked", () => {
     let state = openTab(initialTabs(), "preview");
     state = openTab(state, "preview");

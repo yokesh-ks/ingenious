@@ -3,9 +3,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { PaneHeader, ToolButton } from "./pane-parts";
 
 /** Where the server shows `port` for `sessionId`: its preview proxy, on
- * `localhost` only. */
-export const previewUrl = (sessionId: string, port: number) =>
-  `/preview/${encodeURIComponent(sessionId)}/${port}/`;
+ * `localhost` only. `page` is a path inside the app, starting with `/`. */
+export const previewUrl = (sessionId: string, port: number, page = "/") =>
+  `/preview/${encodeURIComponent(sessionId)}/${port}/${page.replace(/^\/+/, "")}`;
 
 /** A port number from what the user typed, or `null`. */
 export function parsePort(text: string): number | null {
@@ -23,10 +23,13 @@ export function parsePort(text: string): number | null {
 export default function PreviewTab({
   sessionId,
   port,
+  page,
   onPort,
 }: {
   sessionId: string;
   port?: number;
+  /** The page inside the app, starting with `/`; its root when absent. */
+  page?: string;
   onPort: (port: number) => void;
 }) {
   const [text, setText] = useState(port ? String(port) : "");
@@ -48,7 +51,7 @@ export default function PreviewTab({
     else onPort(next);
   };
 
-  const url = port ? previewUrl(sessionId, port) : null;
+  const url = port ? previewUrl(sessionId, port, page) : null;
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-[1_1_auto] flex-col">

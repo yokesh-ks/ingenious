@@ -1,11 +1,19 @@
-import { BrainIcon, ChevronDownIcon, ChevronUpIcon, FileInputIcon } from "lucide-react";
+import {
+  AppWindowIcon,
+  BrainIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  FileInputIcon,
+} from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/api/types";
 import Markdown from "@/components/markdown/Markdown";
 import { useOpenFile } from "@/lib/open-file";
+import { useOpenPreview } from "@/lib/open-preview";
 import { cn } from "@/lib/utils";
 import type { ProcessItem } from "../model/build-chat";
 import { category, rowDetail, toolDisplayName } from "../model/build-chat";
+import { PREVIEW_OPEN, previewDetail, previewTarget } from "../model/preview-open";
 import { CATEGORY_ICONS } from "./category-icons";
 import ToolBody from "./ToolBody";
 
@@ -43,6 +51,7 @@ export default function ChatRow({
   const [toggled, setToggled] = useState<boolean | null>(null);
   const open = toggled ?? waiting;
   const openFile = useOpenFile();
+  const openPreview = useOpenPreview();
   const openFromPanel = (path: string) => openFile?.({ path });
   const toggle = () => setToggled(!open);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -65,12 +74,18 @@ export default function ChatRow({
     : item.role === "context"
       ? "Context injection"
       : "Think";
-  const detail = isTool
-    ? rowDetail(item.args)
-    : item.role === "context"
-      ? { text: item.summary, path: null }
-      : { text: firstLine(item.text), path: null };
+  const isPreview = isTool && item.name === PREVIEW_OPEN;
+  const detail = isPreview
+    ? { text: previewDetail(item.args), path: null }
+    : isTool
+      ? rowDetail(item.args)
+      : item.role === "context"
+        ? { text: item.summary, path: null }
+        : { text: firstLine(item.text), path: null };
   const failed = isTool && item.status === "error";
+  // An opened preview links to its tab (PRD §6.2 Workspace panel).
+  const preview =
+    isPreview && item.status === "done" && openPreview ? previewTarget(item.meta) : null;
   const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
 
   return (
@@ -124,6 +139,19 @@ export default function ChatRow({
               detail.text
             )}
           </span>
+        )}
+        {preview && (
+          <button
+            type="button"
+            className="inline-flex shrink-0 items-center gap-1 rounded px-1 text-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            onClick={(e) => {
+              e.stopPropagation();
+              openPreview?.(preview.port, preview.page);
+            }}
+          >
+            <AppWindowIcon aria-hidden className="size-3.5" />
+            Open preview
+          </button>
         )}
       </div>
       {open && (

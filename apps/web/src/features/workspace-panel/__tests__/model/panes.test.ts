@@ -122,6 +122,18 @@ describe("previews", () => {
     expect(openPreviewTab(floated, 8765)).toEqual(raiseFloat(floated, floated.floats[0].id));
   });
 
+  it("opens the agent's page, in a floating tab too, and a new port starts at its root", () => {
+    let layout = openPreviewTab(initialLayout(), 5173, "/about");
+    const id = layout.panes[0].tabs.active;
+    expect(layout.panes[0].tabs.tabs[0].page).toBe("/about");
+    layout = floatTab(layout, id, floatRectAt(10, 10));
+    layout = openPreviewTab(layout, 5173, "/docs");
+    expect(layout.floats[0].tab.page).toBe("/docs");
+    layout = setPreviewPort(layout, id, 3000);
+    expect(layout.floats[0].tab).toMatchObject({ port: 3000 });
+    expect(layout.floats[0].tab.page).toBeUndefined();
+  });
+
   it("opens a new port in the active pane, and a tab can change its port", () => {
     let layout = openPage(initialLayout(), "preview");
     const id = layout.panes[0].tabs.active;

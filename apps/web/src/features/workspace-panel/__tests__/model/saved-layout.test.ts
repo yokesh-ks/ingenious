@@ -20,15 +20,16 @@ describe("the saved panel", () => {
     expect(back?.layout.panes).toHaveLength(2);
   });
 
-  it("keeps a preview's port", () => {
+  it("keeps a preview's port and page", () => {
     writePanel("s1", {
       open: true,
       fullscreen: false,
-      layout: openPreviewTab(initialLayout(), 5173),
+      layout: openPreviewTab(initialLayout(), 5173, "/about"),
     });
     expect(readPanel("s1")?.layout.panes[0].tabs.tabs[0]).toMatchObject({
       kind: "preview",
       port: 5173,
+      page: "/about",
     });
   });
 

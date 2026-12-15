@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileChange } from "@/features/session/session-reducer";
 import { fakeFetch } from "@/test/fake-fetch";
-import WorkspacePanel from "../../components/WorkspacePanel";
+import WorkspacePanel, { type WorkspacePanelControl } from "../../components/WorkspacePanel";
 
 // xterm needs a real canvas; its mount and lifetime are what matter here.
 const NO_LOG = { events: [], hasOlder: false, loadingOlder: false, onLoadOlder: () => {} };
@@ -112,6 +113,29 @@ describe("WorkspacePanel", () => {
     expect(within(panel()).getByTitle("Preview of port 8765")).toHaveAttribute(
       "src",
       expect.stringMatching(/^\/preview\/.+\/8765\/$/),
+    );
+  });
+
+  it("opens itself on the Preview tab the agent asks for", async () => {
+    const control = createRef<WorkspacePanelControl>();
+    render(
+      <WorkspacePanel
+        folder="p1"
+        sessionId="s1"
+        log={NO_LOG}
+        changedFiles={[]}
+        onRevertAll={vi.fn()}
+        busy={false}
+        control={control}
+      />,
+    );
+    expect(panel()).not.toBeVisible();
+    act(() => control.current?.openPreview(5173, "/about"));
+    expect(panel()).toBeVisible();
+    expect(tabs()).toEqual(["Preview 5173"]);
+    expect(within(panel()).getByTitle("Preview of port 5173")).toHaveAttribute(
+      "src",
+      "/preview/s1/5173/about",
     );
   });
 

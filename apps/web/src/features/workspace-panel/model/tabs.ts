@@ -18,6 +18,9 @@ export interface PanelTab {
   title?: string;
   /** A preview tab's port; `undefined` until the user enters one. */
   port?: number;
+  /** A preview tab's page inside the app, starting with `/`; the app's
+   * root when absent. */
+  page?: string;
 }
 
 export interface TabShell {
@@ -112,21 +115,26 @@ export function openFile(state: PanelTabs, path: string, options: OpenFileOption
   return { tabs: [...state.tabs, tab], active: tab.id, next };
 }
 
-/** One tab per previewed port: a port already shown is selected. Otherwise
- * its preview takes the place of Start, and is added at the end if Start
- * is not showing. */
-export function openPreview(state: PanelTabs, port: number): PanelTabs {
+/** A preview's page as a tab keeps it: absent for the app's root. */
+const pageField = (page?: string) => (page && page !== "/" ? { page } : {});
+
+/** One tab per previewed port: a port already shown is selected, and moves
+ * to `page` when one is given. Otherwise its preview takes the place of
+ * Start, and is added at the end if Start is not showing. */
+export function openPreview(state: PanelTabs, port: number, page?: string): PanelTabs {
   const current = activeTab(state);
   const existing = state.tabs.find((t) => t.kind === "preview" && t.port === port);
   if (existing) {
     return {
       ...state,
-      tabs: state.tabs.filter((t) => !(isStart(current) && t.id === current?.id)),
+      tabs: state.tabs
+        .filter((t) => !(isStart(current) && t.id === current?.id))
+        .map((t) => (t.id === existing.id && page !== undefined ? withPage(t, page) : t)),
       active: existing.id,
     };
   }
   const [made, next] = make(state, "preview");
-  const tab = { ...made, port };
+  const tab = { ...made, port, ...pageField(page) };
   if (isStart(current) && current) {
     return {
       tabs: state.tabs.map((t) => (t.id === current.id ? tab : t)),
@@ -135,6 +143,12 @@ export function openPreview(state: PanelTabs, port: number): PanelTabs {
     };
   }
   return { tabs: [...state.tabs, tab], active: tab.id, next };
+}
+
+/** A preview tab moved to `page`. */
+export function withPage(tab: PanelTab, page: string): PanelTab {
+  const { page: _old, ...rest } = tab;
+  return { ...rest, ...pageField(page) };
 }
 
 export const activate = (state: PanelTabs, id: string): PanelTabs => ({ ...state, active: id });

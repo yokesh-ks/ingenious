@@ -15,6 +15,7 @@ const WITHOUT_EFFECT = new Set([
   "todo_write",
   "ask_user_question",
   "present_files",
+  "preview_open",
 ]);
 
 /** The message `/undo` and the Undo action would take back, and why they

@@ -14,6 +14,7 @@ import {
   type PanelTabs,
   type TabKind,
   type TabShell,
+  withPage,
 } from "./tabs";
 
 export interface Pane {
@@ -164,23 +165,28 @@ const mapTab = (
 });
 
 /** One tab per previewed port across the panel: a port shown in either pane
- * or a floating tab is selected there. */
-export function openPreviewTab(layout: PanelLayout, port: number): PanelLayout {
+ * or a floating tab is selected there, and moves to `page` when one is
+ * given. */
+export function openPreviewTab(layout: PanelLayout, port: number, page?: string): PanelLayout {
   const floating = layout.floats.find((f) => f.tab.kind === "preview" && f.tab.port === port);
-  if (floating) return raiseFloat(layout, floating.id);
+  if (floating) {
+    const moved =
+      page === undefined ? layout : mapTab(layout, floating.tab.id, (t) => withPage(t, page));
+    return raiseFloat(moved, floating.id);
+  }
   const holder = layout.panes.find((p) =>
     p.tabs.tabs.some((t) => t.kind === "preview" && t.port === port),
   );
   const paneId = holder?.id ?? activePaneOf(layout).id;
   return focusPane(
-    inPane(layout, paneId, (tabs) => openPreview(tabs, port)),
+    inPane(layout, paneId, (tabs) => openPreview(tabs, port, page)),
     paneId,
   );
 }
 
-/** Points a preview tab at another port. */
+/** Points a preview tab at another port, at the app's root. */
 export const setPreviewPort = (layout: PanelLayout, tabId: string, port: number): PanelLayout =>
-  mapTab(layout, tabId, (tab) => ({ ...tab, port }));
+  mapTab(layout, tabId, (tab) => ({ ...withPage(tab, "/"), port }));
 
 export const renameTab = (layout: PanelLayout, tabId: string, title: string): PanelLayout =>
   mapTab(layout, tabId, (tab) => ({ ...tab, title }));

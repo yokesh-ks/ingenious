@@ -147,6 +147,7 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             | SessionEvent::SessionStarted { .. } => unreachable!(),
             SessionEvent::ChangesReverted { paths, .. } => format!("reverted:{paths:?}"),
             SessionEvent::TodosUpdated { todos, .. } => format!("todos:{}", todos.len()),
+            SessionEvent::PreviewOpened { port, .. } => format!("preview:{port}"),
             SessionEvent::QuestionAsked { call_id, .. } => format!("question:{call_id}"),
             SessionEvent::QuestionAnswered { call_id, .. } => format!("answer:{call_id}"),
             SessionEvent::HelperToolCall { helper, name, .. } => format!("helper:{helper}:{name}"),
@@ -616,6 +617,7 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "todo_write",
             "ask_user_question",
             "subagent",
+            "preview_open",
             "skill_save"
         ]
     );

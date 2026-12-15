@@ -1449,6 +1449,15 @@ pub enum SessionEvent {
         call_id: String,
         todos: Vec<TodoItem>,
     },
+    /// The agent opened the session's Preview tab on `port` at `path` (a
+    /// page inside the app, starting with `/`) with `preview_open` (tool
+    /// call `call_id`; PRD §6.2 Workspace panel).
+    PreviewOpened {
+        session_id: String,
+        call_id: String,
+        port: u16,
+        path: String,
+    },
     /// The agent waits for the user to answer `questions` (tool call
     /// `call_id`).
     QuestionAsked {
@@ -1811,6 +1820,7 @@ impl SessionEvent {
             | Self::ApprovalResolved { session_id, .. }
             | Self::SandboxChanged { session_id, .. }
             | Self::TodosUpdated { session_id, .. }
+            | Self::PreviewOpened { session_id, .. }
             | Self::QuestionAsked { session_id, .. }
             | Self::QuestionAnswered { session_id, .. }
             | Self::SkillLoaded { session_id, .. } => session_id,

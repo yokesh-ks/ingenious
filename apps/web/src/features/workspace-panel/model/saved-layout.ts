@@ -15,6 +15,7 @@ const tab = z.object({
   shell: z.object({ name: z.string(), path: z.string() }).nullable().optional(),
   title: z.string().optional(),
   port: z.number().int().min(1).max(65535).optional(),
+  page: z.string().startsWith("/").optional(),
 });
 
 const pane = z.object({

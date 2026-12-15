@@ -31,6 +31,9 @@ pub const ASK_USER_QUESTION: &str = "ask_user_question";
 pub const SUBAGENT: &str = "subagent";
 /// Shows the user a chat's result files as cards (PRD §6.2 Chats).
 pub const PRESENT_FILES: &str = "present_files";
+/// Runs in the agent rather than here, since it opens the session's
+/// Preview tab (PRD §6.2 Workspace panel).
+pub const PREVIEW_OPEN: &str = "preview_open";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -44,6 +47,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     TODO_WRITE,
     ASK_USER_QUESTION,
     PRESENT_FILES,
+    PREVIEW_OPEN,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -588,6 +592,19 @@ impl ToolBox {
                         }
                     },
                     "required": ["paths"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: PREVIEW_OPEN,
+                description: "Open the user's Preview tab on a web app you started, so they see it beside the chat. Start the server first so that it outlives the command: a command's background jobs are stopped when it ends, so give the server a session of its own (e.g. `setsid npm run dev > dev.log 2>&1 & sleep 2`), then call this with its port. Only a port a program your own commands started listens on can be shown; it is served on localhost only.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "The port the server listens on, on 127.0.0.1." },
+                        "path": { "type": "string", "description": "Optional page to open, relative to the app's root, such as \"/about\". Defaults to \"/\"." }
+                    },
+                    "required": ["port"],
                     "additionalProperties": false
                 }),
             },

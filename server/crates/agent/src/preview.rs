@@ -30,6 +30,52 @@ pub fn is_listening(port: u16) -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(500)).is_ok()
 }
 
+/// How long `preview_open` waits for a server that is still starting.
+pub const OPEN_WAIT: Duration = Duration::from_secs(3);
+
+/// The port and page a `preview_open` call names. The page is a path
+/// inside the app, starting with `/`; `/` when none is given.
+pub fn parse_open(input: &serde_json::Value) -> Result<(u16, String), String> {
+    let port = input["port"]
+        .as_u64()
+        .ok_or("missing integer argument: port")?;
+    let port = u16::try_from(port)
+        .ok()
+        .filter(|p| *p > 0)
+        .ok_or_else(|| format!("port {port} is not a port: give a number from 1 to 65535"))?;
+    let path = match &input["path"] {
+        serde_json::Value::Null => "",
+        serde_json::Value::String(path) => path.trim(),
+        _ => return Err("path must be a string, such as \"/about\"".into()),
+    };
+    let page = path.split(['?', '#']).next().unwrap_or_default();
+    if path.contains("://")
+        || path.starts_with("//")
+        || path.contains('\\')
+        || page.split('/').any(|part| part == "..")
+    {
+        return Err(format!(
+            "path {path:?} must be a page inside the app, such as \"/about\""
+        ));
+    }
+    Ok((port, format!("/{}", path.trim_start_matches('/'))))
+}
+
+/// True once something accepts connections on `127.0.0.1:port`, waiting
+/// up to `wait` for a server that is still starting.
+pub fn wait_listening(port: u16, wait: Duration) -> bool {
+    let until = std::time::Instant::now() + wait;
+    loop {
+        if is_listening(port) {
+            return true;
+        }
+        if std::time::Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 /// True when a program one of `session_id`'s commands started listens on
 /// `port`.
 pub fn opened_by(session_id: &str, port: u16) -> bool {
@@ -126,6 +172,35 @@ mod tests {
             in_session("it's", "echo hi"),
             "export INGENIOUS_SESSION='it'\\''s'\necho hi"
         );
+    }
+
+    #[test]
+    fn an_open_call_names_a_port_and_a_page_inside_the_app() {
+        let open = |input| parse_open(&input);
+        assert_eq!(
+            open(serde_json::json!({ "port": 5173 })),
+            Ok((5173, "/".into()))
+        );
+        assert_eq!(
+            open(serde_json::json!({ "port": 8000, "path": "about?x=1" })),
+            Ok((8000, "/about?x=1".into()))
+        );
+        assert_eq!(
+            open(serde_json::json!({ "port": 8000, "path": "/a/b/" })),
+            Ok((8000, "/a/b/".into()))
+        );
+        for bad in [
+            serde_json::json!({}),
+            serde_json::json!({ "port": 0 }),
+            serde_json::json!({ "port": 70000 }),
+            serde_json::json!({ "port": "8000" }),
+            serde_json::json!({ "port": 8000, "path": "http://example.com/" }),
+            serde_json::json!({ "port": 8000, "path": "//example.com" }),
+            serde_json::json!({ "port": 8000, "path": "/../secret" }),
+            serde_json::json!({ "port": 8000, "path": 3 }),
+        ] {
+            assert!(open(bad.clone()).is_err(), "{bad}");
+        }
     }
 
     #[cfg(target_os = "linux")]
