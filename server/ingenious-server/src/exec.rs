@@ -140,6 +140,14 @@ impl ExecReport {
     }
 }
 
+/// Why a run stopped at an approval that a wider approval mode would allow.
+fn approval_needed(what: &str) -> String {
+    format!(
+        "the agent needs approval to {what}, and nobody can answer it in exec; \
+         rerun with --approval-mode auto-edit or full-auto to allow it"
+    )
+}
+
 /// Runs `ingenious exec` with the database at `db_path` and the built-in
 /// skills in `builtin_skills_dir`, and returns the process's exit code.
 /// Ctrl-C stops the task.
@@ -265,16 +273,18 @@ pub async fn run(
                 path,
                 ..
             } if needs_input.is_none() => {
-                let what = match kind {
+                needs_input = Some(match kind {
                     ApprovalKind::Command => {
-                        format!("run `{}`", command.unwrap_or_default())
+                        approval_needed(&format!("run `{}`", command.unwrap_or_default()))
                     }
-                    ApprovalKind::Edit => format!("edit {}", path.unwrap_or_default()),
-                };
-                needs_input = Some(format!(
-                    "the agent needs approval to {what}, and nobody can answer it in exec; \
-                     rerun with --approval-mode auto-edit or full-auto to allow it"
-                ));
+                    ApprovalKind::Edit => {
+                        approval_needed(&format!("edit {}", path.unwrap_or_default()))
+                    }
+                    // Saving a skill always asks, in every approval mode.
+                    ApprovalKind::Skill => "the agent asked to save a skill, which always needs \
+                                            an answer, and nobody can answer it in exec"
+                        .to_string(),
+                });
                 state.agent.interrupt(&session_id);
             }
             SessionEvent::QuestionAsked { .. } if needs_input.is_none() => {

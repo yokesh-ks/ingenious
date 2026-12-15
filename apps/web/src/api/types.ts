@@ -378,7 +378,7 @@ export type TerminalNotice = { "type": "exit" };
 
 export type ApiError = { error: string, };
 
-export type ApprovalKind = "edit" | "command";
+export type ApprovalKind = "edit" | "command" | "skill";
 
 export type ApprovalDecision = "approve" | "deny" | "always_allow";
 
@@ -387,7 +387,17 @@ export type ClientMessage = { "type": "send_message", session_id: string, text: 
  * False sends the message as a quick answer: the turn offers the
  * model no tools (PRD §6.2 Chats).
  */
-tools?: boolean, } | { "type": "interrupt", session_id: string, } | { "type": "revert_all", session_id: string, } | { "type": "answer_approval", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, };
+tools?: boolean, 
+/**
+ * A skill the user ran by name: its instructions go with the
+ * message (PRD §6.1 Skills). `text` may then be empty.
+ */
+skill?: string, } | { "type": "interrupt", session_id: string, } | { "type": "revert_all", session_id: string, } | { "type": "answer_approval", session_id: string, call_id: string, decision: ApprovalDecision, 
+/**
+ * For a drafted skill, the folder to save it to: `user` or
+ * `project`; the card's default when absent.
+ */
+skill_folder?: SkillSource, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, };
 
 export type OutputStream = "stdout" | "stderr";
 
@@ -502,6 +512,25 @@ export type TodoItem = { content: string, status: TodoStatus, };
 
 export type TodoStatus = "pending" | "in_progress" | "completed";
 
+export type SkillSource = "project" | "user" | "built_in";
+
+export type Skill = { 
+/**
+ * Names the skill in `/api/skills/{id}`: its source, its project for
+ * a project skill, and its name.
+ */
+id: string, name: string, description: string, source: SkillSource, 
+/**
+ * The skill's folder.
+ */
+path: string, enabled: boolean, 
+/**
+ * The project a project skill belongs to, and its name.
+ */
+project_id: string | null, project: string | null, };
+
+export type SetSkillEnabledRequest = { enabled: boolean, };
+
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
@@ -555,7 +584,20 @@ helper: string, call_id: string, name: string, args: JsonValue, turn: number, st
 /**
  * The helper's own step that made the call.
  */
-helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, };
+helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, 
+/**
+ * The skills folders a drafted skill may be saved to, the default
+ * first; empty for any other approval.
+ */
+skill_folders?: Array<SkillSource>, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+/**
+ * The skill's folder.
+ */
+path: string, 
+/**
+ * The `skill_load` call that loaded it; absent when the user ran it.
+ */
+call_id?: string, };
 
 export type SessionEnvelope = { seq: number, 
 /**
@@ -615,7 +657,20 @@ helper: string, call_id: string, name: string, args: JsonValue, turn: number, st
 /**
  * The helper's own step that made the call.
  */
-helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, });
+helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, 
+/**
+ * The skills folders a drafted skill may be saved to, the default
+ * first; empty for any other approval.
+ */
+skill_folders?: Array<SkillSource>, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+/**
+ * The skill's folder.
+ */
+path: string, 
+/**
+ * The `skill_load` call that loaded it; absent when the user ran it.
+ */
+call_id?: string, });
 
 export type SessionTranscript = { session_id: string, 
 /**
