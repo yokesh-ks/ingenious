@@ -29,6 +29,7 @@ import type {
   ReplyRating,
   SandboxInfo,
   SandboxPolicyRequest,
+  ServerInfo,
   Session,
   SessionDefaults,
   SessionEnvelope,
@@ -215,6 +216,7 @@ export const api = {
     request<ProviderKeyTest>(`/api/settings/providers/${encodeURIComponent(provider)}/key/test`, {
       method: "POST",
     }),
+  serverInfo: () => request<ServerInfo>("/api/server"),
   sessionDefaults: () => request<SessionDefaults>("/api/settings/defaults"),
   setSessionDefaults: (defaults: SessionDefaults) =>
     post<SessionDefaults>("/api/settings/defaults", defaults, "PUT"),

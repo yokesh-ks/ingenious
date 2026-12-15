@@ -7,6 +7,7 @@ import {
   KeyRoundIcon,
   type LucideIcon,
   PaletteIcon,
+  ServerIcon,
   SlidersIcon,
 } from "lucide-react";
 import { matchPath } from "@/lib/router";
@@ -19,7 +20,8 @@ export type SettingsSectionId =
   | "shortcuts"
   | "projects"
   | "github"
-  | "archived";
+  | "archived"
+  | "server";
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -39,6 +41,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
   { id: "github", label: "GitHub", to: "/settings/github", icon: GitBranchIcon },
   { id: "archived", label: "Archived Sessions", to: "/settings/archived", icon: ArchiveIcon },
+  { id: "server", label: "Server", to: "/settings/server", icon: ServerIcon },
 ];
 
 /** The settings page at `path`; `null` for any other path. */

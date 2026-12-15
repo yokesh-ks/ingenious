@@ -1,6 +1,7 @@
 mod github;
 mod projects;
 mod routes;
+mod server_info;
 mod settings;
 mod state;
 mod terminal;
@@ -162,6 +163,7 @@ async fn main() -> anyhow::Result<()> {
 
     let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
     let app = routes::router()
+        .merge(server_info::router(server_info::info(&args.db_path)))
         .fallback_service(serve_dir)
         .with_state(state);
 

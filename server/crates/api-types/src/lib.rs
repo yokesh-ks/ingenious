@@ -309,6 +309,15 @@ pub struct SessionDefaults {
     pub approval_mode: ApprovalMode,
 }
 
+/// The server the web UI talks to (`GET /api/server`, PRD §6.2 Settings).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ServerInfo {
+    /// The server's version.
+    pub version: String,
+    /// The folder holding its database, keys and session logs.
+    pub data_dir: String,
+}
+
 /// Whether a session belongs to a project or is a chat (PRD §6.2 Chats).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1376,6 +1385,7 @@ pub fn typescript_bindings() -> String {
         ModelCatalog::decl(&cfg),
         CreateSessionRequest::decl(&cfg),
         SessionDefaults::decl(&cfg),
+        ServerInfo::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
         OpenProjectRequest::decl(&cfg),

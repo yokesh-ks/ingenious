@@ -157,6 +157,7 @@ describe("App", () => {
       ["Projects", "/settings/projects"],
       ["GitHub", "/settings/github"],
       ["Archived Sessions", "/settings/archived"],
+      ["Server", "/settings/server"],
     ]);
     expect(within(nav).getByRole("link", { name: "Appearance" })).toHaveAttribute(
       "aria-current",
@@ -176,6 +177,17 @@ describe("App", () => {
     );
     // The rail still shows Settings as the current section.
     expect(document.querySelector('a[href="/settings"]')).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens the Server page with no session or provider set up", async () => {
+    fakeFetch({
+      "GET /api/projects": [],
+      "GET /api/server": { version: "0.4.2", data_dir: "/data/ingenious" },
+    });
+    window.history.replaceState(null, "", "/settings/server");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Server" })).toBeInTheDocument();
+    expect(await screen.findByText("/data/ingenious")).toBeInTheDocument();
   });
 
   it("does not treat an unknown settings path as a page", async () => {
