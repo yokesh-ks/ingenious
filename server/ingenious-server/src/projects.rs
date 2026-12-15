@@ -6,8 +6,8 @@ use agent::{model::ModelError, sandbox, tools::ToolBox};
 use api_types::{
     ApiError, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
     CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
-    ModelCatalog, OpenInRequest, OpenProjectRequest, PickedFolder, Project, PushResult,
-    RenameProjectRequest, SandboxInfo, SandboxPolicyRequest, Session, SessionEnvelope,
+    ModelCatalog, OpenInRequest, OpenProjectRequest, PickedFolder, Project, PullRequestResult,
+    PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest, Session, SessionEnvelope,
     SessionEvent, SetApprovalModeRequest, SetSessionModelRequest, TitleSource,
     UpdateSessionRequest,
 };
@@ -58,6 +58,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/projects/{id}/git/commit", post(commit))
         .route("/projects/{id}/git/push", post(push))
         .route("/sessions/{id}/commit-message", post(draft_commit_message))
+        .route("/sessions/{id}/pull-request", post(open_pull_request))
         .route("/terminal/shells", get(crate::terminal::terminal_shells))
         .route(
             "/projects/{id}/terminal",
@@ -83,6 +84,7 @@ pub fn router() -> Router<Arc<AppState>> {
 }
 
 /// A failed request: its status and a message for the user.
+#[derive(Debug)]
 pub struct ApiFailure(StatusCode, String);
 
 impl ApiFailure {
@@ -411,6 +413,49 @@ async fn draft_commit_message(
         .await
         .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
     Ok(Json(CommitMessageDraft { message }))
+}
+
+/// Opens a pull request from the session's branch, with a title and
+/// summary drafted by its agent from the changes already committed and
+/// pushed.
+async fn open_pull_request(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<PullRequestResult> {
+    let session = projects::get_session(&state.db, &id).await?;
+    crate::routes::ensure_open(&state, &id).await;
+    let (owner, repo) = in_project(&state, &session.project_id, git::remote_owner_repo).await?;
+    let (branch, base) = in_project(&state, &session.project_id, |dir| {
+        let status = git::status(dir)?;
+        let branch = status
+            .branch
+            .filter(|_| !status.detached)
+            .ok_or_else(|| "check out a branch before opening a pull request".to_string())?;
+        Ok((branch, git::default_base(dir)))
+    })
+    .await?;
+    let base_branch = base.strip_prefix("origin/").unwrap_or(&base).to_string();
+    let changes = in_project(&state, &session.project_id, move |dir| {
+        git::describe_branch_changes(dir, &base, MAX_DRAFT_DIFF_BYTES)
+    })
+    .await?;
+    let draft = state
+        .agent
+        .draft_pull_request(&id, &changes)
+        .await
+        .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
+    let (title, body) = draft.split_once("\n\n").unwrap_or((draft.as_str(), ""));
+    let pr = crate::github::open_pull_request(
+        &state,
+        &owner,
+        &repo,
+        title.trim(),
+        body.trim(),
+        &branch,
+        &base_branch,
+    )
+    .await?;
+    Ok(Json(pr))
 }
 
 /// Largest file the viewer shows.
@@ -1093,6 +1138,131 @@ mod tests {
             .with_state(state.clone());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         (format!("http://{addr}/api"), state)
+    }
+
+    /// Like [`start_with`], with a GitHub connection stored and the
+    /// GitHub API pointed at `github_api`.
+    async fn start_with_github(
+        model: Arc<dyn ModelClient>,
+        github_api: String,
+    ) -> (String, Arc<AppState>) {
+        let dir = folders();
+        let log = SessionLog::open(dir.join("logs")).unwrap();
+        let events = EventService::with_log(Arc::new(log));
+        let pool = db::connect(":memory:").await.unwrap();
+        let secrets =
+            services::secrets::SecretStore::open(pool.clone(), &dir.join("secret.key")).unwrap();
+        secrets.set("github-token", "ghp_good").await.unwrap();
+        let state = Arc::new(AppState {
+            db: pool,
+            agent: Agent::new(model, events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: crate::settings::Settings {
+                secrets: Some(secrets),
+                github_api: Some(github_api),
+                ..Default::default()
+            },
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new()
+            .nest("/api", router())
+            .with_state(state.clone());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{addr}/api"), state)
+    }
+
+    /// A stand-in GitHub API that opens a pull request for `acme/widgets`
+    /// from `feat/x`.
+    async fn fake_github_pulls() -> String {
+        let app = Router::new().route(
+            "/repos/acme/widgets/pulls",
+            axum::routing::post(|Json(body): Json<Value>| async move {
+                if body["head"] == "feat/x" {
+                    (
+                        StatusCode::CREATED,
+                        Json(json!({
+                            "html_url": "https://github.com/acme/widgets/pull/9",
+                            "number": 9
+                        })),
+                    )
+                } else {
+                    (
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        Json(json!({ "message": "unexpected head" })),
+                    )
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn opening_a_pull_request_from_a_session() {
+        let (api, _) = start_with_github(Arc::new(Drafter), fake_github_pulls().await).await;
+        let (pid, repo) = git_project(&api).await;
+        let run = |args: &[&str]| {
+            assert!(std::process::Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .status()
+                .unwrap()
+                .success());
+        };
+        run(&[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/acme/widgets.git",
+        ]);
+        let head = std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        let head = String::from_utf8_lossy(&head.stdout).trim().to_string();
+        run(&["update-ref", "refs/remotes/origin/main", &head]);
+        run(&[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ]);
+        run(&["switch", "-q", "-c", "feat/x"]);
+        fs::write(repo.join("b.txt"), "b\n").unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "second"]);
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+
+        let (status, body) =
+            post_json(&format!("{api}/sessions/{sid}/pull-request"), json!({})).await;
+
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(
+            body,
+            json!({ "url": "https://github.com/acme/widgets/pull/9", "number": 9 })
+        );
+    }
+
+    #[tokio::test]
+    async fn opening_a_pull_request_without_a_github_connection_is_reported() {
+        let (api, _) = start_with(Arc::new(Drafter)).await;
+        let (pid, _) = git_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+
+        let (status, body) =
+            post_json(&format!("{api}/sessions/{sid}/pull-request"), json!({})).await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(
+            body["error"].as_str().unwrap().contains("no remote"),
+            "{body}"
+        );
     }
 
     async fn post_json(url: &str, body: Value) -> (StatusCode, Value) {

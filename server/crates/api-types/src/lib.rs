@@ -385,6 +385,15 @@ pub struct CommitMessageDraft {
     pub message: String,
 }
 
+/// Body of `POST /api/sessions/{id}/pull-request`: the pull request just
+/// opened on the project's GitHub remote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PullRequestResult {
+    /// Its page on GitHub.
+    pub url: String,
+    pub number: i64,
+}
+
 /// Where a provider's API key comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1166,6 +1175,7 @@ pub fn typescript_bindings() -> String {
         CommitResult::decl(&cfg),
         PushResult::decl(&cfg),
         CommitMessageDraft::decl(&cfg),
+        PullRequestResult::decl(&cfg),
         TerminalShell::decl(&cfg),
         TerminalShells::decl(&cfg),
         TerminalInput::decl(&cfg),

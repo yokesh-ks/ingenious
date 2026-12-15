@@ -251,6 +251,12 @@ url: string, branch: string, };
 
 export type CommitMessageDraft = { message: string, };
 
+export type PullRequestResult = { 
+/**
+ * Its page on GitHub.
+ */
+url: string, number: bigint, };
+
 export type TerminalShell = { 
 /**
  * The executable's name, as a tab shows it.

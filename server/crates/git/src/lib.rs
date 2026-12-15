@@ -177,6 +177,82 @@ pub fn describe_changes(dir: &Path, limit: usize) -> Result<String, String> {
     Ok(format!("Changed files:\n{files}\nDiff:\n{diff}"))
 }
 
+/// The changes already committed on the current branch since it diverged
+/// from `base` (for example `"origin/main"`), in the same shape as
+/// [`describe_changes`]: the changed files, then the diff, cut to about
+/// `limit` bytes.
+pub fn describe_branch_changes(dir: &Path, base: &str, limit: usize) -> Result<String, String> {
+    let range = format!("{base}...HEAD");
+    let files = String::from_utf8_lossy(&git(dir, &["diff", "--stat", &range])?).into_owned();
+    let diff = git(dir, &["diff", &range])?;
+    let mut diff = String::from_utf8_lossy(&diff).into_owned();
+    let budget = limit.saturating_sub(files.len());
+    if diff.len() > budget {
+        let mut end = budget;
+        while !diff.is_char_boundary(end) {
+            end -= 1;
+        }
+        diff.truncate(end);
+        diff.push_str("\n[diff cut: it is longer than shown]");
+    }
+    Ok(format!("Changed files:\n{files}\nDiff:\n{diff}"))
+}
+
+/// The remote's default branch as `origin/<name>` (read from
+/// `refs/remotes/origin/HEAD`), or `"origin/main"` when that ref is
+/// missing, as in a shallow clone.
+pub fn default_base(dir: &Path) -> String {
+    git(dir, &["symbolic-ref", "refs/remotes/origin/HEAD"])
+        .ok()
+        .and_then(|out| {
+            String::from_utf8_lossy(&out)
+                .trim()
+                .strip_prefix("refs/remotes/")
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| "origin/main".to_string())
+}
+
+/// The `(owner, repo)` of a GitHub remote URL, over HTTPS or SSH, with or
+/// without a `.git` suffix. `None` when `url` is not a github.com remote.
+pub fn owner_repo_from_url(url: &str) -> Option<(String, String)> {
+    let path = url
+        .strip_prefix("https://github.com/")
+        .or_else(|| url.strip_prefix("http://github.com/"))
+        .or_else(|| url.strip_prefix("git@github.com:"))
+        .or_else(|| url.strip_prefix("ssh://git@github.com/"))?;
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, repo) = path.split_once('/')?;
+    if owner.is_empty() || repo.is_empty() {
+        return None;
+    }
+    Some((owner.to_string(), repo.to_string()))
+}
+
+/// The `(owner, repo)` of the current branch's remote (see [`push_with`]
+/// for which remote that is).
+pub fn remote_owner_repo(dir: &Path) -> Result<(String, String), String> {
+    let remotes = String::from_utf8_lossy(&git(dir, &["remote"])?).into_owned();
+    let remotes: Vec<&str> = remotes
+        .lines()
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+        .collect();
+    let remote = if remotes.contains(&"origin") {
+        "origin"
+    } else {
+        match remotes.as_slice() {
+            [only] => only,
+            [] => return Err("no remote to open a pull request on".into()),
+            _ => return Err("several remotes and none is named origin".into()),
+        }
+    };
+    let url = String::from_utf8_lossy(&git(dir, &["remote", "get-url", remote])?)
+        .trim()
+        .to_string();
+    owner_repo_from_url(&url).ok_or_else(|| format!("{url} is not a GitHub remote"))
+}
+
 /// Pushes the current branch to its remote (`origin`, or the only remote),
 /// setting it as the branch's upstream.
 pub fn push(dir: &Path) -> Result<PushResult, String> {

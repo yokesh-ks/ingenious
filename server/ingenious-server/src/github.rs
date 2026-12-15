@@ -4,9 +4,10 @@
 
 use std::sync::Arc;
 
-use api_types::{ConnectGitHubRequest, GitHubConnection};
+use api_types::{ConnectGitHubRequest, GitHubConnection, PullRequestResult};
 use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
 use serde::Deserialize;
+use serde_json::json;
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -79,6 +80,71 @@ async fn login_for(api: &str, token: &str) -> Result<String, ApiFailure> {
     }
 }
 
+#[derive(Deserialize)]
+struct PullRequest {
+    html_url: String,
+    number: i64,
+}
+
+#[derive(Deserialize)]
+struct GitHubError {
+    message: String,
+}
+
+/// Opens a pull request from `head` into `base` on `owner/repo`, with the
+/// stored token. `owner`/`repo`/`head`/`base` travel in the request body,
+/// never interpolated into a URL path, so none needs escaping here.
+pub async fn open_pull_request(
+    state: &AppState,
+    owner: &str,
+    repo: &str,
+    title: &str,
+    body: &str,
+    head: &str,
+    base: &str,
+) -> Result<PullRequestResult, ApiFailure> {
+    let token = token(state).await.ok_or_else(|| {
+        ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "connect a GitHub account in Settings first",
+        )
+    })?;
+    let api = state.settings.github_api.as_deref().unwrap_or(DEFAULT_API);
+    let res = reqwest::Client::new()
+        .post(format!("{api}/repos/{owner}/{repo}/pulls"))
+        .bearer_auth(&token)
+        .header("user-agent", "ingenious")
+        .header("accept", "application/vnd.github+json")
+        .json(&json!({ "title": title, "body": body, "head": head, "base": base }))
+        .send()
+        .await
+        .map_err(|e| {
+            ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+        })?;
+    let status = res.status();
+    if status.is_success() {
+        let pr = res.json::<PullRequest>().await.map_err(|e| {
+            ApiFailure::new(
+                StatusCode::BAD_GATEWAY,
+                format!("unexpected GitHub reply: {e}"),
+            )
+        })?;
+        return Ok(PullRequestResult {
+            url: pr.html_url,
+            number: pr.number,
+        });
+    }
+    let message = res
+        .json::<GitHubError>()
+        .await
+        .map(|e| e.message)
+        .unwrap_or_else(|_| status.to_string());
+    Err(ApiFailure::new(
+        StatusCode::BAD_GATEWAY,
+        format!("GitHub would not open the pull request: {message}"),
+    ))
+}
+
 /// Checks a personal access token with GitHub and stores it.
 async fn connect(
     State(state): State<Arc<AppState>>,
@@ -125,7 +191,7 @@ mod tests {
     use std::sync::Mutex;
 
     use agent::Agent;
-    use axum::http::HeaderMap;
+    use axum::{http::HeaderMap, response::IntoResponse};
     use serde_json::{json, Value};
     use services::{secrets::SecretStore, EventService};
 
@@ -143,26 +209,47 @@ mod tests {
         }
     }
 
-    /// A stand-in for the GitHub API that accepts one token.
+    /// A stand-in for the GitHub API that accepts one token, and opens a
+    /// pull request for one `owner/repo`.
     async fn fake_github(seen: Arc<Mutex<Vec<String>>>) -> String {
-        let app = Router::new().route(
-            "/user",
-            get(move |headers: HeaderMap| {
-                let seen = seen.clone();
-                async move {
-                    let auth = headers["authorization"].to_str().unwrap().to_string();
-                    seen.lock().unwrap().push(auth.clone());
-                    if auth == "Bearer ghp_good" {
-                        (StatusCode::OK, Json(json!({ "login": "octo" })))
+        let app = Router::new()
+            .route(
+                "/user",
+                get(move |headers: HeaderMap| {
+                    let seen = seen.clone();
+                    async move {
+                        let auth = headers["authorization"].to_str().unwrap().to_string();
+                        seen.lock().unwrap().push(auth.clone());
+                        if auth == "Bearer ghp_good" {
+                            (StatusCode::OK, Json(json!({ "login": "octo" })))
+                        } else {
+                            (
+                                StatusCode::UNAUTHORIZED,
+                                Json(json!({ "message": "Bad credentials" })),
+                            )
+                        }
+                    }
+                }),
+            )
+            .route(
+                "/repos/acme/widgets/pulls",
+                axum::routing::post(|Json(body): Json<Value>| async move {
+                    if body["head"] == "feat/x" {
+                        (
+                            StatusCode::CREATED,
+                            Json(json!({
+                                "html_url": "https://github.com/acme/widgets/pull/9",
+                                "number": 9
+                            })),
+                        )
                     } else {
                         (
-                            StatusCode::UNAUTHORIZED,
-                            Json(json!({ "message": "Bad credentials" })),
+                            StatusCode::UNPROCESSABLE_ENTITY,
+                            Json(json!({ "message": "No commits between main and feat/none" })),
                         )
                     }
-                }
-            }),
-        );
+                }),
+            );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -273,6 +360,77 @@ mod tests {
         assert_eq!(status, 200);
         assert!(body.contains("\"connected\":false"));
         assert_eq!(token(&state).await, None);
+    }
+
+    /// The status and body text an [`ApiFailure`] would send.
+    async fn failure_text(err: ApiFailure) -> (StatusCode, String) {
+        let resp = err.into_response();
+        let status = resp.status();
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn opening_a_pull_request_returns_its_url_and_number() {
+        let (url, state) = start(fake_github(Arc::default()).await).await;
+        call(
+            reqwest::Method::PUT,
+            &url,
+            Some(json!({ "token": "ghp_good" })),
+        )
+        .await;
+
+        let pr = open_pull_request(
+            &state,
+            "acme",
+            "widgets",
+            "Add widgets",
+            "Adds some widgets",
+            "feat/x",
+            "main",
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(pr.url, "https://github.com/acme/widgets/pull/9");
+        assert_eq!(pr.number, 9);
+    }
+
+    #[tokio::test]
+    async fn opening_a_pull_request_without_a_connection_is_a_bad_request() {
+        let (_, state) = start(fake_github(Arc::default()).await).await;
+
+        let err = open_pull_request(&state, "acme", "widgets", "t", "b", "feat/x", "main")
+            .await
+            .unwrap_err();
+        let (status, body) = failure_text(err).await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body.contains("connect a GitHub account"), "{body}");
+    }
+
+    #[tokio::test]
+    async fn githubs_rejection_is_reported_with_its_message() {
+        let (url, state) = start(fake_github(Arc::default()).await).await;
+        call(
+            reqwest::Method::PUT,
+            &url,
+            Some(json!({ "token": "ghp_good" })),
+        )
+        .await;
+
+        let err = open_pull_request(&state, "acme", "widgets", "t", "b", "feat/none", "main")
+            .await
+            .unwrap_err();
+        let (status, body) = failure_text(err).await;
+
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(
+            body.contains("No commits between main and feat/none"),
+            "{body}"
+        );
     }
 
     #[tokio::test]

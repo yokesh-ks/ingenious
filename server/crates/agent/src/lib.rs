@@ -643,13 +643,45 @@ impl Agent {
         session_id: &str,
         changes: &str,
     ) -> Result<String, AgentError> {
-        let (model, effort, asked) = {
+        let prompt = format!(
+            "Write a git commit message for the changes below. Use a conventional \
+             commit title (type(scope): subject, at most 72 characters, no trailing \
+             period), then a blank line and a short body saying what changed and why. \
+             Reply with the commit message only.\n\n{}",
+            self.asked_for_block(session_id, changes)?
+        );
+        self.draft(session_id, prompt).await
+    }
+
+    /// Asks the session's model for a pull request title and summary
+    /// describing `changes` in the light of what the user asked for in this
+    /// session. A one-off request: it does not join the conversation. The
+    /// reply is the title on its own line, a blank line, then the summary.
+    pub async fn draft_pull_request(
+        &self,
+        session_id: &str,
+        changes: &str,
+    ) -> Result<String, AgentError> {
+        let prompt = format!(
+            "Write a pull request title and summary for the changes below. The \
+             title is a single line, at most 72 characters, no trailing period. \
+             Then a blank line and a short summary, in a sentence or two, of what \
+             changed and why. Reply with the title and summary only, in that \
+             order, nothing else.\n\n{}",
+            self.asked_for_block(session_id, changes)?
+        );
+        self.draft(session_id, prompt).await
+    }
+
+    /// The "what the user asked for" block shared by the drafting prompts.
+    fn asked_for_block(&self, session_id: &str, changes: &str) -> Result<String, AgentError> {
+        let asked: Vec<String> = {
             let sessions = self.sessions.lock().unwrap();
             let session = sessions
                 .get(session_id)
                 .filter(|s| s.tools.is_some())
                 .ok_or(AgentError::UnknownSession)?;
-            let asked: Vec<String> = session
+            session
                 .history
                 .iter()
                 .filter(|m| m.role == model::Role::User)
@@ -658,10 +690,8 @@ impl Agent {
                     ContentBlock::Text { text } => Some(text.clone()),
                     _ => None,
                 })
-                .collect();
-            (session.model.clone(), session.effort, asked)
+                .collect()
         };
-        let model = model.ok_or(ModelError::NoProvider)?;
         let asked = asked
             .iter()
             .rev()
@@ -670,18 +700,28 @@ impl Agent {
             .map(|t| format!("- {}", t.chars().take(500).collect::<String>()))
             .collect::<Vec<_>>()
             .join("\n");
-        let prompt = format!(
-            "Write a git commit message for the changes below. Use a conventional \
-             commit title (type(scope): subject, at most 72 characters, no trailing \
-             period), then a blank line and a short body saying what changed and why. \
-             Reply with the commit message only.\n\nWhat the user asked for in this \
-             session:\n{}\n\n{changes}",
+        Ok(format!(
+            "What the user asked for in this session:\n{}\n\n{changes}",
             if asked.is_empty() {
                 "(nothing yet)".to_string()
             } else {
                 asked
             }
-        );
+        ))
+    }
+
+    /// Sends `prompt` as a one-off request to the session's model and
+    /// returns its trimmed text reply.
+    async fn draft(&self, session_id: &str, prompt: String) -> Result<String, AgentError> {
+        let (model, effort) = {
+            let sessions = self.sessions.lock().unwrap();
+            let session = sessions
+                .get(session_id)
+                .filter(|s| s.tools.is_some())
+                .ok_or(AgentError::UnknownSession)?;
+            (session.model.clone(), session.effort)
+        };
+        let model = model.ok_or(ModelError::NoProvider)?;
         let mut rx = model.stream(ModelRequest {
             messages: vec![ChatMessage::user_text(prompt)],
             tools: Vec::new(),
