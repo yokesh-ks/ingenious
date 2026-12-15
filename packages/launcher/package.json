@@ -7,7 +7,8 @@
     "ingenious": "./bin/ingenious.js"
   },
   "files": [
-    "bin/"
+    "bin/",
+    "skills/"
   ],
   "engines": {
     "node": ">=22.19.0"

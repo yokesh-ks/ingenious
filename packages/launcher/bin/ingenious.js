@@ -59,6 +59,17 @@ function openBrowser(url) {
   });
 }
 
+// The skills that ship with Ingenious (PRD §6.1 Skills), unless the user
+// passed their own folder.
+const BUILTIN_SKILLS = path.join(__dirname, "..", "skills", "builtin");
+
+function withBuiltinSkills(args) {
+  const given = args.some(
+    (a) => a === "--builtin-skills-dir" || a.startsWith("--builtin-skills-dir="),
+  );
+  return given ? args : ["--builtin-skills-dir", BUILTIN_SKILLS, ...args];
+}
+
 function runExec(bin, args) {
   const child = spawn(bin, args, { stdio: "inherit" });
   child.on("error", (err) => {
@@ -101,7 +112,8 @@ function main() {
   // Headless mode): its arguments go to the binary as they are, and its
   // exit code is the launcher's.
   if (process.argv[2] === "exec") {
-    runExec(bin, process.argv.slice(2));
+    const [exec, ...rest] = process.argv.slice(2);
+    runExec(bin, [exec, ...withBuiltinSkills(rest)]);
     return;
   }
 
@@ -116,9 +128,9 @@ function main() {
   const hasStaticDir = serverArgs.some(
     (a) => a === "--static-dir" || a.startsWith("--static-dir="),
   );
-  const args = hasStaticDir
-    ? serverArgs
-    : ["--static-dir", staticDir, ...serverArgs];
+  const args = withBuiltinSkills(
+    hasStaticDir ? serverArgs : ["--static-dir", staticDir, ...serverArgs],
+  );
 
   // Word and PowerPoint previews convert through a Node helper in this package.
   const server = spawn(bin, args, {
