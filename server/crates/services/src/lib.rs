@@ -4,6 +4,7 @@ pub mod folders;
 pub mod log;
 pub mod office;
 pub mod projects;
+pub mod schedules;
 pub mod secrets;
 pub mod stats;
 pub mod terminal;

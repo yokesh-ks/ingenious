@@ -1,0 +1,211 @@
+import { type FormEvent, useId, useState } from "react";
+import type {
+  CreateScheduleRequest,
+  ModelCatalog,
+  Schedule,
+  ScheduleRule,
+  SessionModel,
+} from "@/api/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { selectClass } from "@/features/sandbox/components/ModelFields";
+import ModelPicker from "@/features/sandbox/components/ModelPicker";
+import { clockTime, WEEKDAYS } from "../model/rules";
+
+type RuleKind = ScheduleRule["kind"];
+
+const KINDS: { kind: RuleKind; label: string }[] = [
+  { kind: "hourly", label: "Hourly" },
+  { kind: "daily", label: "Daily" },
+  { kind: "weekly", label: "Weekly" },
+  { kind: "cron", label: "Cron" },
+];
+
+interface ScheduleFormProps {
+  catalog: ModelCatalog;
+  /** The schedule being edited; a new one when left out. */
+  initial?: Schedule;
+  onSubmit: (body: CreateScheduleRequest) => void;
+  onCancel: () => void;
+  /** True while the schedule is being saved. */
+  saving?: boolean;
+  /** Why the last save failed. */
+  error?: string | null;
+}
+
+/** The fields of a rule's form, kept for every kind so switching back and
+ * forth loses nothing. */
+function ruleFields(rule: ScheduleRule | undefined) {
+  const fields = { kind: "daily" as RuleKind, minute: 0, time: "09:00", weekday: 1, cron: "" };
+  if (!rule) return fields;
+  fields.kind = rule.kind;
+  if (rule.kind === "hourly") fields.minute = rule.minute;
+  if (rule.kind === "daily" || rule.kind === "weekly") {
+    fields.time = clockTime(rule.hour, rule.minute);
+  }
+  if (rule.kind === "weekly") fields.weekday = rule.weekday;
+  if (rule.kind === "cron") fields.cron = rule.expression;
+  return fields;
+}
+
+function buildRule(fields: ReturnType<typeof ruleFields>): ScheduleRule {
+  const [hour, minute] = fields.time.split(":").map(Number);
+  switch (fields.kind) {
+    case "hourly":
+      return { kind: "hourly", minute: fields.minute };
+    case "daily":
+      return { kind: "daily", hour, minute };
+    case "weekly":
+      return { kind: "weekly", weekday: fields.weekday, hour, minute };
+    case "cron":
+      return { kind: "cron", expression: fields.cron.trim() };
+  }
+}
+
+/** A schedule's name, prompt, repeat rule and model (PRD §6.2 Scheduled chats). */
+export default function ScheduleForm({
+  catalog,
+  initial,
+  onSubmit,
+  onCancel,
+  saving = false,
+  error = null,
+}: ScheduleFormProps) {
+  const id = useId();
+  const [name, setName] = useState(initial?.name ?? "");
+  const [prompt, setPrompt] = useState(initial?.prompt ?? "");
+  const [rule, setRule] = useState(() => ruleFields(initial?.rule));
+  const [model, setModel] = useState<SessionModel | null>(
+    initial?.model ?? catalog.default ?? null,
+  );
+
+  const ready =
+    name.trim() !== "" &&
+    prompt.trim() !== "" &&
+    model !== null &&
+    (rule.kind !== "cron" || rule.cron.trim() !== "") &&
+    (rule.kind === "hourly" || rule.kind === "cron" || rule.time !== "");
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!ready || !model) return;
+    onSubmit({ name: name.trim(), prompt: prompt.trim(), rule: buildRule(rule), model });
+  }
+
+  return (
+    <form
+      aria-label={initial ? `Edit ${initial.name}` : "New schedule"}
+      className="flex flex-col gap-3 rounded-lg border p-4"
+      onSubmit={submit}
+    >
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor={`${id}-name`}>Name</label>
+        <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor={`${id}-prompt`}>Prompt</label>
+        <Textarea
+          id={`${id}-prompt`}
+          rows={4}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          Repeat
+          <select
+            className={selectClass}
+            value={rule.kind}
+            onChange={(e) => setRule({ ...rule, kind: e.target.value as RuleKind })}
+          >
+            {KINDS.map(({ kind, label }) => (
+              <option key={kind} value={kind}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {rule.kind === "hourly" && (
+          <div className="flex flex-col gap-1 text-sm">
+            <label htmlFor={`${id}-minute`}>Minutes past the hour</label>
+            <Input
+              id={`${id}-minute`}
+              type="number"
+              min={0}
+              max={59}
+              className="w-24"
+              value={rule.minute}
+              onChange={(e) =>
+                setRule({ ...rule, minute: Math.min(59, Math.max(0, Number(e.target.value))) })
+              }
+            />{" "}
+          </div>
+        )}
+        {rule.kind === "weekly" && (
+          <label className="flex flex-col gap-1 text-sm">
+            Day
+            <select
+              className={selectClass}
+              value={rule.weekday}
+              onChange={(e) => setRule({ ...rule, weekday: Number(e.target.value) })}
+            >
+              {WEEKDAYS.map((day, i) => (
+                <option key={day} value={i}>
+                  {day}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(rule.kind === "daily" || rule.kind === "weekly") && (
+          <div className="flex flex-col gap-1 text-sm">
+            <label htmlFor={`${id}-time`}>Time</label>
+            <Input
+              id={`${id}-time`}
+              type="time"
+              className="w-32"
+              value={rule.time}
+              onChange={(e) => setRule({ ...rule, time: e.target.value })}
+            />{" "}
+          </div>
+        )}
+        {rule.kind === "cron" && (
+          <div className="flex min-w-60 flex-1 flex-col gap-1 text-sm">
+            <label htmlFor={`${id}-cron`}>Cron expression</label>
+            <Input
+              id={`${id}-cron`}
+              className="font-mono"
+              placeholder="*/30 * * * *"
+              value={rule.cron}
+              onChange={(e) => setRule({ ...rule, cron: e.target.value })}
+            />{" "}
+          </div>
+        )}
+      </div>
+      {rule.kind === "cron" && (
+        <p className="text-xs text-muted-foreground">
+          Five fields: minute, hour, day of month, month and day of week, in your local time.
+        </p>
+      )}
+      <div className="flex items-center gap-2 text-sm">
+        <span>Model</span>
+        <ModelPicker model={model} catalog={catalog} onChange={setModel} />
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={saving || !ready}>
+          {initial ? "Save" : "Create schedule"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

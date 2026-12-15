@@ -3,6 +3,7 @@ mod extensions;
 mod github;
 mod projects;
 mod routes;
+mod schedules;
 mod server_info;
 mod settings;
 mod skills;

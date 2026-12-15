@@ -1,0 +1,43 @@
+import type { ScheduleRule } from "@/api/types";
+
+export const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** `hour`:`minute` as `09:05`. */
+export function clockTime(hour: number, minute: number): string {
+  return `${pad(hour)}:${pad(minute)}`;
+}
+
+/** A repeat rule in words, such as "Every day at 09:00". */
+export function describeRule(rule: ScheduleRule): string {
+  switch (rule.kind) {
+    case "hourly":
+      return rule.minute === 0 ? "Every hour, on the hour" : `Every hour at ${rule.minute} past`;
+    case "daily":
+      return `Every day at ${clockTime(rule.hour, rule.minute)}`;
+    case "weekly":
+      return `Every ${WEEKDAYS[rule.weekday] ?? "week"} at ${clockTime(rule.hour, rule.minute)}`;
+    case "cron":
+      return `Cron: ${rule.expression}`;
+  }
+}
+
+/** A time as the user's own clock and calendar show it. */
+export function formatWhen(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
