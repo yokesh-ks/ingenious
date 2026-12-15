@@ -172,6 +172,22 @@ impl ToolBox {
     /// The extension tool named `name`, if it is one.
     pub fn extension(&self, name: &str) -> Option<&extensions::ExtensionTool> {
         self.extensions.get(name)
+
+    }
+
+    /// The same tools for a chat started with `text`, its chat folder's
+    /// instruction, which goes in the system prompt in place of
+    /// `AGENTS.md` (PRD §6.2 Chats).
+    pub fn with_chat_instructions(self, text: Option<String>) -> Self {
+        Self {
+            chat_instructions: text.filter(|t| !t.trim().is_empty()),
+            ..self
+        }
+    }
+
+    /// The chat folder's instruction this chat started with, if any.
+    pub fn chat_instructions(&self) -> Option<&str> {
+        self.chat_instructions.as_deref()
     }
 
     /// The same tools, keeping folder `rel` inside the root read-only: the

@@ -255,7 +255,11 @@ pinned: boolean,
 /**
  * Archived sessions are hidden from the list until restored.
  */
-archived: boolean, };
+archived: boolean, 
+/**
+ * The chat folder a chat is filed under; absent outside one.
+ */
+chat_folder_id?: string, };
 
 export type OpenProjectRequest = { path: string, };
 
