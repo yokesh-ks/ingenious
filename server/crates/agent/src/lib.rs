@@ -178,6 +178,9 @@ struct SessionState {
     undo: Vec<UndoPoint>,
     /// How many helper agents the session has started; names them.
     helpers: u32,
+    /// The project agent the session acts as, as last read from its file;
+    /// `None` for the default agent (PRD §6.2 Composer).
+    agent: Option<agents::AgentDef>,
 }
 
 impl SessionState {
@@ -667,6 +670,57 @@ impl Agent {
 
     /// Moves an open session to the model in `choice`, from its next model
     /// call. False when the session is not open.
+    /// Makes `session_id` act as the project agent `agent` from its next
+    /// request, or as the default agent for `None` (PRD §6.2 Composer): the
+    /// agent's instructions join the system prompt and only the tools it
+    /// names are offered. Refused, saying which, when the agent names a
+    /// tool the session does not have, and while a turn runs.
+    pub fn set_agent(
+        &self,
+        session_id: &str,
+        agent: Option<agents::AgentDef>,
+    ) -> Result<(), AgentError> {
+        let tools = {
+            let sessions = self.sessions.lock().unwrap();
+            let session = sessions
+                .get(session_id)
+                .filter(|s| s.tools.is_some())
+                .ok_or(AgentError::UnknownSession)?;
+            if session.running {
+                return Err(AgentError::Command(
+                    "the agent can change once this turn has finished".into(),
+                ));
+            }
+            session.tools.clone().unwrap_or_else(|| ToolBox::new("."))
+        };
+        let skills = self.skills_for(&tools);
+        if let Some(agent) = &agent {
+            let every = tools
+                .with_agent(None, None)
+                .with_skill_tool(!skills.is_empty())
+                .with_extensions(self.extensions.tools())
+                .specs();
+            let available: Vec<&str> = every.iter().map(|spec| spec.name).collect();
+            if let Some(reason) = agent.refusal(&available) {
+                return Err(AgentError::Command(reason));
+            }
+        }
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .get_mut(session_id)
+            .filter(|s| s.tools.is_some())
+            .ok_or(AgentError::UnknownSession)?;
+        apply_agent(session, agent);
+        set_skills(session, &skills);
+        Ok(())
+    }
+
+    /// The project agent `session_id` acts as, by name.
+    pub fn session_agent(&self, session_id: &str) -> Option<String> {
+        let sessions = self.sessions.lock().unwrap();
+        Some(sessions.get(session_id)?.agent.as_ref()?.name.clone())
+    }
+
     pub fn set_model(&self, session_id: &str, choice: &ModelChoice) -> Result<bool, AgentError> {
         let model = self.providers.resolve(choice)?;
         let effort = self.providers.effort_for(choice);
@@ -1014,7 +1068,7 @@ impl Agent {
             session.pending.push(text.to_string());
             self.events.publish(user_message(MessageSource::Steering));
         };
-        let tools = {
+        let (tools, agent_name) = {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions
                 .get_mut(session_id)
@@ -1029,8 +1083,19 @@ impl Agent {
                 steer(session);
                 return Ok(());
             }
-            session.tools.clone()
+            (
+                session.tools.clone(),
+                session.agent.as_ref().map(|a| a.name.clone()),
+            )
         };
+        // The agent's file is read again, so an edit to it applies from this
+        // message; a file broken since keeps the version last read.
+        let agent = agent_name.and_then(|name| {
+            let project = tools.as_ref().and_then(skill_project)?;
+            agents::find(project, &name)
+                .inspect_err(|err| tracing::warn!(%err, %session_id, "keeping the agent as read"))
+                .ok()
+        });
         // A slash command is shown as typed; the model gets what it stands
         // for. Expanding one reads the project and runs git, so it happens
         // outside the lock.
@@ -1072,6 +1137,9 @@ impl Agent {
             }
             steer(session);
             return Ok(());
+        }
+        if agent.is_some() {
+            apply_agent(session, agent);
         }
         set_skills(session, &skills);
         self.events.publish(user_message(MessageSource::Human));
@@ -1413,6 +1481,7 @@ impl Agent {
             session_id: session_id.clone(),
             turn,
             quick_answer: !tools.offers_tools(),
+            agent: tools.agent().map(str::to_string),
         });
         let result = self
             .run_steps(&session_id, turn, &mut conversation, cancelled, &tools)
@@ -3478,13 +3547,27 @@ fn skill_project(tools: &ToolBox) -> Option<&std::path::Path> {
     tools.loads_instructions().then(|| tools.root())
 }
 
+/// Makes `session` act as `agent`, limiting its tools to those the agent
+/// names; call [`set_skills`] after, to rebuild the system prompt.
+fn apply_agent(session: &mut SessionState, agent: Option<agents::AgentDef>) {
+    if let Some(tools) = session.tools.take() {
+        session.tools = Some(tools.with_agent(
+            agent.as_ref().map(|a| a.name.as_str()),
+            agent.as_ref().and_then(|a| a.tools.clone()),
+        ));
+    }
+    session.agent = agent;
+}
+
 /// Lists `skills` in the session's system prompt beside its project
-/// instructions, and offers `skill_load` when there is one to load.
+/// instructions and the instructions of the agent it acts as, and offers
+/// `skill_load` when there is one to load.
 fn set_skills(session: &mut SessionState, skills: &[skills::Skill]) {
     let parts: Vec<String> = session
         .project_instructions
         .iter()
         .cloned()
+        .chain(session.agent.as_ref().map(agents::AgentDef::system_prompt))
         .chain(skills::system_prompt(skills))
         .collect();
     session.system = (!parts.is_empty()).then(|| parts.join("\n\n"));

@@ -72,10 +72,11 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
     if state.agent.is_open(session_id) {
         return;
     }
-    let (mode, chat) = match services::projects::get_session(&state.db, session_id).await {
+    let (mode, chat, agent) = match services::projects::get_session(&state.db, session_id).await {
         Ok(session) => (
             session.approval_mode,
             session.kind == api_types::SessionKind::Chat,
+            session.agent,
         ),
         Err(_) => return,
     };
@@ -102,12 +103,18 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
                 state.agent.open_session(session_id, tools);
             }
             crate::projects::apply_project_network(state, session_id, &folder).await;
+            if let Some(agent) = &agent {
+                crate::agents::restore(state, session_id, agent, &folder).await;
+            }
         }
         Ok(Some((folder, None))) => {
             state
                 .agent
                 .open_session(session_id, tools_in(&folder).await);
             crate::projects::apply_project_network(state, session_id, &folder).await;
+            if let Some(agent) = &agent {
+                crate::agents::restore(state, session_id, agent, &folder).await;
+            }
         }
         Ok(None) => {}
         Err(err) => tracing::warn!(%err, %session_id, "cannot look up session"),

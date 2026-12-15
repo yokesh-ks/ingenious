@@ -3018,6 +3018,7 @@ mod tests {
             session_id: id.into(),
             turn: 1,
             quick_answer: false,
+            agent: None,
         });
         state.events.publish(SessionEvent::StepEnded {
             session_id: id.into(),

@@ -61,6 +61,9 @@ pub struct SessionRow {
     pub folder: Option<String>,
     /// The chat folder a chat is filed under, if any.
     pub chat_folder_id: Option<String>,
+    /// The project agent the session acts as, by name; `None` for the
+    /// default agent.
+    pub agent: Option<String>,
 }
 
 /// What to change about a session; `None` leaves that part as it is.
@@ -107,10 +110,11 @@ type SessionTuple = (
     String,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 const SESSION_COLUMNS: &str = "id, project_id, title, created_at, updated_at, provider, model, \
-     effort, approval_mode, pinned_at, archived_at, kind, folder, chat_folder_id";
+     effort, approval_mode, pinned_at, archived_at, kind, folder, chat_folder_id, agent";
 
 fn session(row: SessionTuple) -> SessionRow {
     let (
@@ -128,6 +132,7 @@ fn session(row: SessionTuple) -> SessionRow {
         kind,
         folder,
         chat_folder_id,
+        agent,
     ) = row;
     let model = match (provider, model, effort) {
         (Some(provider), Some(model), Some(effort)) => Some(SessionModelRow {
@@ -150,6 +155,7 @@ fn session(row: SessionTuple) -> SessionRow {
         kind,
         folder,
         chat_folder_id,
+        agent,
     }
 }
 
@@ -261,6 +267,21 @@ pub async fn set_session_model(
             .bind(&model.effort)
             .execute(pool)
             .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// Sets the project agent a session acts as (`None` for the default
+/// agent); false when the session does not exist.
+pub async fn set_session_agent(
+    pool: &SqlitePool,
+    id: &str,
+    agent: Option<&str>,
+) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE sessions SET agent = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(agent)
+        .execute(pool)
+        .await?;
     Ok(done.rows_affected() == 1)
 }
 

@@ -266,7 +266,7 @@ function Turn({
         }
       })}
       {!lastReply && <ResultFileCards files={presented} />}
-      {live && <RunningStatus startedAt={turn.startedAt} />}
+      {live && <RunningStatus startedAt={turn.startedAt} agent={turn.agent} />}
       {turn.failure && <FailureRow failure={turn.failure} />}
     </div>
   );

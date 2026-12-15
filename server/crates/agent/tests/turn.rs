@@ -1147,6 +1147,7 @@ mod restart {
             session_id: "s1".into(),
             turn: 0,
             quick_answer: false,
+            agent: None,
         })
         .unwrap();
         drop(log);
@@ -1205,6 +1206,7 @@ mod restart {
                 session_id: "s1".into(),
                 turn,
                 quick_answer: false,
+                agent: None,
             })
             .unwrap();
             log.append_event(&SessionEvent::TurnEnded {

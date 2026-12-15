@@ -57,6 +57,7 @@ fn a_quick_answer_message_offers_no_tools_and_its_turn_says_so() {
         session_id: "s1".into(),
         turn: 2,
         quick_answer: true,
+        agent: None,
     };
     assert_eq!(
         serde_json::to_value(&quick).unwrap(),
@@ -67,10 +68,22 @@ fn a_quick_answer_message_offers_no_tools_and_its_turn_says_so() {
         session_id: "s1".into(),
         turn: 2,
         quick_answer: false,
+        agent: None,
     };
     assert_eq!(
         serde_json::to_value(&ordinary).unwrap(),
         json!({ "type": "turn_started", "session_id": "s1", "turn": 2 })
+    );
+    // A turn run as a project agent names it.
+    let as_agent = SessionEvent::TurnStarted {
+        session_id: "s1".into(),
+        turn: 3,
+        quick_answer: false,
+        agent: Some("reviewer".into()),
+    };
+    assert_eq!(
+        serde_json::to_value(&as_agent).unwrap(),
+        json!({ "type": "turn_started", "session_id": "s1", "turn": 3, "agent": "reviewer" })
     );
 }
 
@@ -112,6 +125,7 @@ fn event_session_id_accessor_covers_every_variant() {
             session_id: "a".into(),
             turn: 1,
             quick_answer: false,
+            agent: None,
         },
         SessionEvent::StepStarted {
             session_id: "a".into(),

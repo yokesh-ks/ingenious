@@ -107,6 +107,8 @@ export interface ChatTurn {
   endedAt: number | null;
   /** The tokens its steps used. */
   usage: TurnRecord["usage"];
+  /** The project agent it ran as; absent or `null` for the default agent. */
+  agent?: string | null;
   nodes: TurnNode[];
 }
 
@@ -179,6 +181,7 @@ function buildTurn(record: TurnRecord, items: SessionItem[]): ChatTurn {
     failure: record.failure,
     endedAt: record.endedAt,
     usage: record.usage,
+    agent: record.agent ?? null,
     nodes,
   };
 }

@@ -368,6 +368,11 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub chat_folder_id: Option<String>,
+    /// The project agent the session acts as, by name; absent for the
+    /// default agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub agent: Option<String>,
 }
 
 /// A folder grouping chats under a shared instruction (PRD §6.2 Chats).
@@ -1137,6 +1142,11 @@ pub enum SessionEvent {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[ts(as = "Option<bool>", optional)]
         quick_answer: bool,
+        /// The project agent the turn runs as (PRD §6.2 Composer); absent
+        /// for the default agent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        agent: Option<String>,
     },
     /// One model request of a turn began; steps are numbered from 1.
     StepStarted {
@@ -1850,6 +1860,7 @@ pub fn typescript_bindings() -> String {
         ProjectAgent::decl(&cfg),
         AgentProblem::decl(&cfg),
         ProjectAgents::decl(&cfg),
+        SetSessionAgentRequest::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),
