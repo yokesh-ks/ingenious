@@ -6,6 +6,7 @@ pub mod browser;
 pub mod catalog;
 pub mod changes;
 pub mod commands;
+pub mod compaction;
 pub mod instructions;
 pub mod model;
 pub mod openai_compat;
@@ -22,8 +23,8 @@ use std::{
 };
 
 use api_types::{
-    ApprovalDecision, ApprovalKind, ApprovalMode, HeaderReason, MessageSource, ModelRef,
-    QuestionAnswer, SessionEvent, TodoItem, TodoStatus, ToolSchema, TurnEndReason,
+    ApprovalDecision, ApprovalKind, ApprovalMode, CompactionTrigger, HeaderReason, MessageSource,
+    ModelRef, QuestionAnswer, SessionEvent, TodoItem, TodoStatus, ToolSchema, TurnEndReason,
 };
 use services::{log::LogRecord, EventService};
 use tokio::sync::watch;
@@ -53,6 +54,10 @@ pub enum AgentError {
     /// A slash command that cannot run, and why.
     #[error("{0}")]
     Command(String),
+    #[error("this session has nothing to compact yet")]
+    NothingToCompact,
+    #[error("could not compact the session: {0}")]
+    Compaction(String),
 }
 
 #[derive(Default)]
@@ -406,6 +411,18 @@ impl Agent {
                     session.originals.entry(path).or_insert(content);
                 }
                 LogRecord::Originals { originals } => session.originals = originals,
+                LogRecord::History { messages } => {
+                    session.history = messages
+                        .into_iter()
+                        .filter_map(|message| match serde_json::from_value(message) {
+                            Ok(message) => Some(message),
+                            Err(err) => {
+                                tracing::warn!(%err, %session_id, "skipping unreadable message");
+                                None
+                            }
+                        })
+                        .collect();
+                }
                 LogRecord::Event { event, .. } => match event {
                     // A message is logged before its turn starts, so a
                     // restart between the two still leaves a turn open.
@@ -888,6 +905,140 @@ impl Agent {
             });
         }
         Ok(())
+    }
+
+    /// Summarises the session's conversation so far, so later requests send
+    /// the summary in its place (PRD §6.1 Context management). The summary
+    /// is logged, so it outlives a restart. Messages sent meanwhile start a
+    /// turn once it is done. Fails while a turn runs.
+    pub async fn compact(&self, session_id: &str) -> Result<(), AgentError> {
+        let (history, model, effort, window, cancelled) = {
+            let mut sessions = self.sessions.lock().unwrap();
+            let session = sessions
+                .get_mut(session_id)
+                .filter(|s| s.tools.is_some())
+                .ok_or(AgentError::UnknownSession)?;
+            if session.running {
+                return Err(AgentError::TurnRunning);
+            }
+            if session.history.is_empty() {
+                return Err(AgentError::NothingToCompact);
+            }
+            let model = session.model.clone().ok_or(ModelError::NoProvider)?;
+            let window = session
+                .model_ref
+                .as_ref()
+                .and_then(|(provider, model)| self.context_window(provider, model));
+            let (cancel, cancelled) = watch::channel(false);
+            session.running = true;
+            session.cancel = Some(cancel);
+            (
+                session.history.clone(),
+                model,
+                session.effort,
+                window,
+                cancelled,
+            )
+        };
+        let summary = self
+            .summarize(model, effort, &history, window, cancelled)
+            .await;
+
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions.entry(session_id.to_string()).or_default();
+        session.running = false;
+        session.cancel = None;
+        let result = match summary {
+            Ok((summary, usage)) => {
+                self.replace_history(session_id, session, compaction::summary_history(&summary));
+                self.events.publish(SessionEvent::Compacted {
+                    session_id: session_id.to_string(),
+                    trigger: CompactionTrigger::Manual,
+                    summary,
+                    usage,
+                });
+                Ok(())
+            }
+            Err(err) => Err(AgentError::Compaction(err)),
+        };
+        let leftover = std::mem::take(&mut session.pending);
+        if !leftover.is_empty() {
+            let mut next = session.history.clone();
+            next.push(ChatMessage::user(text_blocks(leftover)));
+            self.start_turn(session, session_id.to_string(), next, false);
+        }
+        result
+    }
+
+    /// Makes `history` the session's conversation and logs it in place of
+    /// every message before it.
+    fn replace_history(
+        &self,
+        session_id: &str,
+        session: &mut SessionState,
+        history: Vec<ChatMessage>,
+    ) {
+        let messages = history
+            .iter()
+            .filter_map(|message| serde_json::to_value(message).ok())
+            .collect();
+        self.log(session_id, &LogRecord::History { messages });
+        session.history = history;
+    }
+
+    /// Asks `model` for a summary of `messages`, fitted to `window` when it
+    /// is known. Returns the summary and the tokens the request used.
+    async fn summarize(
+        &self,
+        model: Arc<dyn ModelClient>,
+        effort: Option<api_types::ReasoningEffort>,
+        messages: &[ChatMessage],
+        window: Option<u64>,
+        mut cancelled: watch::Receiver<bool>,
+    ) -> Result<(String, Option<api_types::Usage>), String> {
+        // About three characters a token, in 60% of the window, leaves room
+        // for the instructions and the summary.
+        let max_chars = window.map(|w| (w / 10 * 6).saturating_mul(3) as usize);
+        let transcript = compaction::transcript(messages, max_chars);
+        let mut rx = model.stream(ModelRequest {
+            messages: vec![ChatMessage::user_text(compaction::request_text(
+                &transcript,
+            ))],
+            tools: Vec::new(),
+            system: Some(compaction::SYSTEM.to_string()),
+            effort,
+            max_tokens: None,
+        });
+        let mut text = String::new();
+        let mut message = None;
+        let mut usage = None;
+        loop {
+            let item = tokio::select! {
+                item = rx.recv() => item,
+                _ = cancelled.wait_for(|stop| *stop) => return Err("stopped by the user".into()),
+            };
+            let Some(item) = item else { break };
+            match item.map_err(|err| err.to_string())? {
+                ModelEvent::TextDelta(chunk) => text.push_str(&chunk),
+                ModelEvent::Message(content) => message = Some(content),
+                ModelEvent::Usage(reported) => usage = Some(reported),
+                ModelEvent::ReasoningDelta(_) | ModelEvent::ToolCallDelta => {}
+            }
+        }
+        if let Some(content) = message {
+            text = content
+                .into_iter()
+                .filter_map(|block| match block {
+                    ContentBlock::Text { text } => Some(text),
+                    _ => None,
+                })
+                .collect();
+        }
+        let summary = text.trim();
+        if summary.is_empty() {
+            return Err("the model returned an empty summary".into());
+        }
+        Ok((summary.to_string(), usage))
     }
 
     /// Stops the running turn in `session_id` at its next step. Returns

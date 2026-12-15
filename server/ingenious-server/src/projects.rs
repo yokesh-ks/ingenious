@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent::{model::ModelError, sandbox, tools::ToolBox};
+use agent::{model::ModelError, sandbox, tools::ToolBox, AgentError};
 use api_types::{
     ApiError, ApprovalMode, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
     CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
@@ -99,6 +99,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/events", get(session_events))
         .route("/sessions/{id}/changes", get(session_changes))
         .route("/sessions/{id}/stats", get(session_stats))
+        .route("/sessions/{id}/compact", post(compact_session))
         .route("/sessions/{id}/transcript", get(session_transcript))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
         .route("/sessions/{id}/model", put(set_session_model))
@@ -1197,6 +1198,28 @@ async fn session_stats(
         .collect();
     stats.estimated_cost = services::stats::estimate_cost(priced.iter().map(|(u, d)| (u, d)));
     Ok(Json(stats))
+}
+
+/// Summarises a session's conversation so far, so later requests send less
+/// (PRD §6.1 Context management). Answers once the summary is logged.
+async fn compact_session(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    projects::get_session(&state.db, &id).await?;
+    crate::routes::ensure_open(&state, &id).await;
+    state.agent.compact(&id).await.map_err(|err| {
+        let status = match err {
+            AgentError::UnknownSession => StatusCode::NOT_FOUND,
+            AgentError::TurnRunning => StatusCode::CONFLICT,
+            AgentError::NothingToCompact | AgentError::Model(ModelError::NoProvider) => {
+                StatusCode::BAD_REQUEST
+            }
+            _ => StatusCode::BAD_GATEWAY,
+        };
+        ApiFailure(status, err.to_string())
+    })?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// A session's transcript to export as JSON: its messages, tool calls and
@@ -3025,6 +3048,52 @@ mod tests {
         let (status, after) = get_json(&format!("{api}/sessions/{id}/stats")).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(after, stats);
+    }
+
+    #[tokio::test]
+    async fn a_session_is_compacted_on_request_and_the_summary_is_logged() {
+        let usage = api_types::Usage {
+            input: 10,
+            output: 5,
+            cache_read: 0,
+            cache_write: 0,
+        };
+        let (api, state) = start_with(Arc::new(ReportsUsage(usage))).await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let id = sessions[0]["id"].as_str().unwrap();
+        let compact = |id: &str| format!("{api}/sessions/{id}/compact");
+
+        let (status, body) = post_json(&compact(id), json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"]
+            .as_str()
+            .unwrap()
+            .contains("nothing to compact"));
+        let (status, _) = post_json(&compact("nope"), json!({})).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        state.agent.send_message(id, "hello").unwrap();
+        wait_until_idle(&state, id).await;
+        let res = reqwest::Client::new()
+            .post(compact(id))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+        let (_, events) = get_json(&format!("{api}/sessions/{id}/events")).await;
+        let compacted: Vec<_> = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["type"] == "compacted")
+            .collect();
+        assert_eq!(compacted.len(), 1);
+        assert_eq!(compacted[0]["trigger"], "manual");
+        assert_eq!(compacted[0]["summary"], "ok");
+        // The summary request's tokens count toward the session's usage.
+        let (_, stats) = get_json(&format!("{api}/sessions/{id}/stats")).await;
+        assert_eq!(stats["usage"]["input"], 20);
     }
 
     #[tokio::test]

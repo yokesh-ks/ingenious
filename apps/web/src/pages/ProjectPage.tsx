@@ -138,6 +138,19 @@ export function SessionPane({
     );
     return true;
   }
+  /** `/compact`: summarises the conversation so far, between turns. */
+  function compactSession(): boolean {
+    if (state.running) {
+      toast.info("The session can be compacted once this turn has finished.");
+      return false;
+    }
+    toast.promise(api.compactSession(sessionId), {
+      loading: "Compacting the session…",
+      success: "Session compacted",
+      error: (err: Error) => `Could not compact the session: ${err.message}`,
+    });
+    return true;
+  }
   function returnFromModelMenu(event: Event) {
     if (!modelMenuReturn.current) return;
     event.preventDefault();
@@ -278,6 +291,7 @@ export function SessionPane({
               onModelCommand={openModelMenu}
               gitRepository={projectId !== null && !git.error}
               onExportCommand={exportSession}
+              onCompactCommand={compactSession}
             />
           )}
           {view === "trajectory" && (

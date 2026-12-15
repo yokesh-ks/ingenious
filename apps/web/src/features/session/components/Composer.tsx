@@ -45,6 +45,9 @@ interface ComposerProps {
   /** Exports the session's transcript for `/export`; returns false when it
    * cannot start. Without it `/export` is dimmed. */
   onExportCommand?: () => boolean;
+  /** Compacts the session for `/compact`; returns false when it cannot
+   * start. Without it `/compact` is dimmed. */
+  onCompactCommand?: () => boolean;
 }
 
 export default function Composer({
@@ -58,6 +61,7 @@ export default function Composer({
   onModelCommand,
   gitRepository,
   onExportCommand,
+  onCompactCommand,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   /** The text the slash-command menu was dismissed for with Escape. */
@@ -81,12 +85,14 @@ export default function Composer({
     canChooseModel: Boolean(onModelCommand),
     gitRepository,
     canExport: Boolean(onExportCommand),
+    canCompact: Boolean(onCompactCommand),
   };
   /** The web UI's own commands, by name; each returns false when it could
    * not run. */
   const appCommands: Record<string, (() => boolean) | undefined> = {
     model: onModelCommand,
     export: onExportCommand,
+    compact: onCompactCommand,
   };
   const commands = dismissedFor === value ? [] : matchSlashCommands(value);
   const activeCommand = Math.min(commandIndex, commands.length - 1);

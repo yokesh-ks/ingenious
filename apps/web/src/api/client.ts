@@ -281,6 +281,9 @@ export const api = {
    * results, in order. */
   sessionTranscript: (sessionId: string) =>
     request<SessionTranscript>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript`),
+  /** Summarises a session's conversation so far; resolves once it is logged. */
+  compactSession: (sessionId: string) =>
+    post<void>(`/api/sessions/${encodeURIComponent(sessionId)}/compact`, {}),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),
 };

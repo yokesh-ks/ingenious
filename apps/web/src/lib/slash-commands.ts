@@ -8,6 +8,8 @@ export interface CommandContext {
   gitRepository?: boolean;
   /** The web UI can export the session's transcript. */
   canExport?: boolean;
+  /** The web UI can compact the session. */
+  canCompact?: boolean;
 }
 
 /** A command typed in the composer. */
@@ -59,6 +61,12 @@ export const SLASH_COMMANDS: SlashCommand[] = [
       if (!canChooseModel) return "Not available here";
       return busy ? BUSY : null;
     },
+  },
+  {
+    name: "compact",
+    description: "Summarise the conversation so far to shrink its context",
+    runs: "app",
+    unavailable: (context) => (context.canCompact ? idleOnly(context) : "Not available here"),
   },
 ];
 

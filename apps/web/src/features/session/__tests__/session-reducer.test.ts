@@ -505,6 +505,32 @@ describe("sessionReducer", () => {
     expect(state.messages[1]).toMatchObject({ role: "notice", text: "Approval mode: Full-auto" });
   });
 
+  it("notes a compaction and keeps its summary to read", () => {
+    const state = apply(sent("go"), {
+      type: "compacted",
+      session_id: S,
+      trigger: "manual",
+      summary: "The user wants the tests fixed.",
+      usage: null,
+    });
+    expect(state.messages[1]).toMatchObject({ role: "notice", text: "Session compacted" });
+    expect(state.messages[2]).toMatchObject({
+      role: "context",
+      kind: "compaction",
+      text: "The user wants the tests fixed.",
+    });
+    const auto = apply(sent("go"), {
+      type: "compacted",
+      session_id: S,
+      trigger: "auto",
+      summary: "s",
+      usage: null,
+    });
+    expect(auto.messages[1]).toMatchObject({
+      text: "Session compacted near the context limit",
+    });
+  });
+
   it("puts a pending approval on the tool call, then its answer", () => {
     const asked = apply(
       sent("go"),
