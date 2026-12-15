@@ -345,7 +345,12 @@ export type ApprovalKind = "edit" | "command";
 
 export type ApprovalDecision = "approve" | "deny" | "always_allow";
 
-export type ClientMessage = { "type": "send_message", session_id: string, text: string, } | { "type": "interrupt", session_id: string, } | { "type": "revert_all", session_id: string, } | { "type": "answer_approval", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, };
+export type ClientMessage = { "type": "send_message", session_id: string, text: string, 
+/**
+ * False sends the message as a quick answer: the turn offers the
+ * model no tools (PRD §6.2 Chats).
+ */
+tools?: boolean, } | { "type": "interrupt", session_id: string, } | { "type": "revert_all", session_id: string, } | { "type": "answer_approval", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, };
 
 export type OutputStream = "stdout" | "stderr";
 
@@ -464,7 +469,12 @@ export type SessionEvent = { "type": "session_started", session_id: string, cwd:
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
  */
-source: MessageSource, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
+source: MessageSource, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, 
+/**
+ * The turn answers with no tools, as the user asked (PRD §6.2
+ * Chats); absent for an ordinary turn.
+ */
+quick_answer?: boolean, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
 /**
  * Token usage the provider reported; `None` when it reported none.
  */
@@ -511,7 +521,12 @@ ts: number, } & ({ "type": "session_started", session_id: string, cwd: string, p
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
  */
-source: MessageSource, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
+source: MessageSource, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, 
+/**
+ * The turn answers with no tools, as the user asked (PRD §6.2
+ * Chats); absent for an ordinary turn.
+ */
+quick_answer?: boolean, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
 /**
  * Token usage the provider reported; `None` when it reported none.
  */

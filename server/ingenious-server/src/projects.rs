@@ -2932,6 +2932,7 @@ mod tests {
         state.events.publish(SessionEvent::TurnStarted {
             session_id: id.into(),
             turn: 1,
+            quick_answer: false,
         });
         state.events.publish(SessionEvent::StepEnded {
             session_id: id.into(),

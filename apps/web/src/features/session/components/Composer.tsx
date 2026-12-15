@@ -1,4 +1,4 @@
-import { ArrowUpIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, SquareIcon, ZapIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import {
@@ -7,6 +7,8 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import type { SendOptions } from "@/features/session/hooks/use-session";
 import {
   findMentionToken,
   insertMention,
@@ -23,7 +25,7 @@ import {
 
 interface ComposerProps {
   /** Sends the trimmed text; returns false when it could not be sent. */
-  onSend: (text: string) => boolean;
+  onSend: (text: string, options?: SendOptions) => boolean;
   /** True while a turn runs: a message sent now steers it. */
   busy?: boolean;
   /** Stops the running turn. */
@@ -48,6 +50,8 @@ interface ComposerProps {
   /** Compacts the session for `/compact`; returns false when it cannot
    * start. Without it `/compact` is dimmed. */
   onCompactCommand?: () => boolean;
+  /** Offers the quick-answer toggle (a chat's composer, PRD §6.2 Chats). */
+  quickAnswer?: boolean;
 }
 
 export default function Composer({
@@ -62,8 +66,11 @@ export default function Composer({
   gitRepository,
   onExportCommand,
   onCompactCommand,
+  quickAnswer = false,
 }: ComposerProps) {
   const [value, setValue] = useState("");
+  /** Whether the next message asks for a quick answer; off after each send. */
+  const [quick, setQuick] = useState(false);
   /** The text the slash-command menu was dismissed for with Escape. */
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [caret, setCaret] = useState(0);
@@ -129,7 +136,15 @@ export default function Composer({
       run(command, value.trim());
       return;
     }
-    if (onSend(value.trim())) setValue("");
+    send(value.trim());
+  }
+
+  /** Sends `text` to the agent, as a quick answer when the toggle is on. */
+  function send(text: string) {
+    const asQuick = quickAnswer && quick;
+    if (!(asQuick ? onSend(text, { quickAnswer: true }) : onSend(text))) return;
+    setValue("");
+    if (asQuick) setQuick(false);
   }
 
   /** Runs `command` as `text` (the command and any arguments), unless it
@@ -147,7 +162,7 @@ export default function Composer({
       if (appCommands[command.name]?.() && text === `/${command.name}`) setValue("");
       return;
     }
-    if (onSend(text)) setValue("");
+    send(text);
   }
 
   function complete(name: string) {
@@ -317,6 +332,25 @@ export default function Composer({
         />
         <InputGroupAddon align="block-end">
           {startControls}
+          {quickAnswer && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <InputGroupButton
+                    type="button"
+                    variant={quick ? "secondary" : "ghost"}
+                    aria-label="Quick answer"
+                    aria-pressed={quick}
+                    onClick={() => setQuick((on) => !on)}
+                  >
+                    <ZapIcon />
+                    <span className="hidden sm:inline">Quick answer</span>
+                  </InputGroupButton>
+                </TooltipTrigger>
+                <TooltipContent>Reply fast with no tools, for the next message only</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
           <div className="ml-auto flex min-w-0 items-center gap-2">
             {endControls}
             {busy && onStop && (

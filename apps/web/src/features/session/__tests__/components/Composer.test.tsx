@@ -354,4 +354,41 @@ describe("Composer", () => {
       expect(api.projectFiles).not.toHaveBeenCalled();
     });
   });
+
+  describe("quick answer", () => {
+    it("is offered only where the session asks for it, off by default", () => {
+      setup();
+      expect(screen.queryByRole("button", { name: "Quick answer" })).toBeNull();
+    });
+
+    it("sends the next message as a quick answer, then turns itself off", async () => {
+      const { input, onSend } = setup({ quickAnswer: true });
+      const toggle = screen.getByRole("button", { name: "Quick answer" });
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await userEvent.type(input, "capital of France?{Enter}");
+
+      expect(onSend).toHaveBeenLastCalledWith("capital of France?", { quickAnswer: true });
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await userEvent.type(input, "and of Spain?{Enter}");
+      expect(onSend).toHaveBeenLastCalledWith("and of Spain?");
+    });
+
+    it("stays on when the message could not be sent", async () => {
+      const onSend = vi.fn(() => false);
+      const { input } = setup({ onSend, quickAnswer: true });
+      const toggle = screen.getByRole("button", { name: "Quick answer" });
+      await userEvent.click(toggle);
+      await userEvent.type(input, "hi{Enter}");
+      expect(toggle).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("explains itself in a tooltip", async () => {
+      setup({ quickAnswer: true });
+      await userEvent.hover(screen.getByRole("button", { name: "Quick answer" }));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(/no tools/i);
+    });
+  });
 });
