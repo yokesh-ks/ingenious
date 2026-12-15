@@ -391,6 +391,7 @@ pub struct CommitMessageDraft {
 pub struct PullRequestResult {
     /// Its page on GitHub.
     pub url: String,
+    #[ts(type = "number")]
     pub number: i64,
 }
 

@@ -445,6 +445,7 @@ async fn open_pull_request(
         .await
         .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
     let (title, body) = draft.split_once("\n\n").unwrap_or((draft.as_str(), ""));
+    let title = title.lines().next().unwrap_or("");
     let pr = crate::github::open_pull_request(
         &state,
         &owner,
