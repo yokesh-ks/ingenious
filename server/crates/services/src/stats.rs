@@ -22,6 +22,7 @@ pub fn fold<'a>(events: impl IntoIterator<Item = &'a SessionEvent>) -> SessionSt
                 }
                 stats.model_ms += first_token_ms.unwrap_or(0) + generation_ms.unwrap_or(0);
                 if let Some(usage) = usage {
+                    stats.usage_steps += 1;
                     stats.usage.input += usage.input;
                     stats.usage.output += usage.output;
                     stats.usage.cache_read += usage.cache_read;
@@ -108,6 +109,7 @@ mod tests {
         let stats = fold(&events);
         assert_eq!(stats.turns, 1);
         assert_eq!(stats.steps, 3);
+        assert_eq!(stats.usage_steps, 2);
         assert_eq!(stats.usage, usage(120, 80, 8_100, 50));
         assert_eq!(stats.model_ms, 300 + 500 + 200 + 100 + 300);
         assert_eq!(stats.tool_ms, 35);
@@ -142,6 +144,7 @@ mod tests {
         let stats = fold(&events);
         assert_eq!(stats.turns, 1);
         assert_eq!(stats.steps, 0);
+        assert_eq!(stats.usage_steps, 0);
         assert_eq!(stats.tool_ms, 0);
         assert_eq!(stats.context_window, None);
     }

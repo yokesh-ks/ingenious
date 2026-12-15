@@ -774,7 +774,10 @@ pub struct SessionStats {
     pub turns: u32,
     /// Model requests that settled.
     pub steps: u32,
-    /// Summed token usage over every step.
+    /// Steps whose provider reported the tokens they used; with steps but
+    /// none of these, the provider reports no usage.
+    pub usage_steps: u32,
+    /// Summed token usage over every step that reported it.
     pub usage: Usage,
     /// Summed time from each step's start to its settled reply.
     #[ts(type = "number")]

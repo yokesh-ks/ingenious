@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { formatClock, formatTokens, totalTokens } from "../model/format";
 import type { ShareSource } from "../model/share";
 import ShareReply from "./ShareReply";
+import UsageBreakdown from "./UsageBreakdown";
 
 /**
  * The line under a turn's last reply: Copy, Share, the tokens the turn used (with
@@ -54,16 +55,7 @@ export default function ReplyFooter({
               </button>
             </TooltipTrigger>
             <TooltipContent>
-              <dl className="grid grid-cols-[auto_auto] gap-x-3 tabular-nums">
-                <dt>Input</dt>
-                <dd>{formatTokens(usage.input)}</dd>
-                <dt>Output</dt>
-                <dd>{formatTokens(usage.output)}</dd>
-                <dt>Cache read</dt>
-                <dd>{formatTokens(usage.cache_read)}</dd>
-                <dt>Cache write</dt>
-                <dd>{formatTokens(usage.cache_write)}</dd>
-              </dl>
+              <UsageBreakdown usage={usage} />
             </TooltipContent>
           </Tooltip>
         )}

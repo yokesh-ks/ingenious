@@ -2885,6 +2885,88 @@ mod tests {
         assert_eq!(res.status(), StatusCode::NOT_FOUND);
     }
 
+    /// Replies "ok" and reports `.0` as the tokens it used.
+    struct ReportsUsage(api_types::Usage);
+
+    impl ModelClient for ReportsUsage {
+        fn stream(&self, _: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+            let usage = self.0;
+            let (tx, rx) = mpsc::channel(4);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(ModelEvent::TextDelta("ok".into()))).await;
+                let _ = tx.send(Ok(ModelEvent::Usage(usage))).await;
+            });
+            rx
+        }
+    }
+
+    /// Serves `state`'s API and returns its base URL.
+    async fn serve(state: Arc<AppState>) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new().nest("/api", router()).with_state(state);
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}/api")
+    }
+
+    async fn wait_until_idle(state: &AppState, id: &str) {
+        for _ in 0..200 {
+            if !state.agent.is_running(id) {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("the turn did not end");
+    }
+
+    #[tokio::test]
+    async fn usage_totals_match_the_reported_usage_and_survive_a_restart() {
+        let logs = folders().join("logs");
+        let usage = api_types::Usage {
+            input: 1_200,
+            output: 340,
+            cache_read: 5_000,
+            cache_write: 60,
+        };
+        let events = EventService::with_log(Arc::new(SessionLog::open(&logs).unwrap()));
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::new(Arc::new(ReportsUsage(usage)), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let api = serve(state.clone()).await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let id = sessions[0]["id"].as_str().unwrap();
+        for text in ["one", "two"] {
+            state.agent.send_message(id, text).unwrap();
+            wait_until_idle(&state, id).await;
+        }
+
+        let (_, stats) = get_json(&format!("{api}/sessions/{id}/stats")).await;
+        assert_eq!(stats["steps"], 2);
+        assert_eq!(stats["usage_steps"], 2);
+        assert_eq!(
+            stats["usage"],
+            json!({ "input": 2_400, "output": 680, "cache_read": 10_000, "cache_write": 120 })
+        );
+
+        // A new server on the same database and logs, as after a restart.
+        let events = EventService::with_log(Arc::new(SessionLog::open(&logs).unwrap()));
+        let restarted = Arc::new(AppState {
+            db: state.db.clone(),
+            agent: Agent::new(Arc::new(NoModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let api = serve(restarted).await;
+        let (status, after) = get_json(&format!("{api}/sessions/{id}/stats")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(after, stats);
+    }
+
     #[tokio::test]
     async fn a_running_session_exports_its_transcript_so_far() {
         let (api, state) = start_with(Arc::new(HangModel::default())).await;

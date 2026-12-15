@@ -9,6 +9,7 @@ import SessionMetrics from "../../components/SessionMetrics";
 const stats: SessionStats = {
   turns: 1,
   steps: 6,
+  usage_steps: 6,
   usage: { input: 80_000, output: 3_400, cache_read: 160_000, cache_write: 10_000 },
   model_ms: 40_000,
   tool_ms: 2_000,
@@ -45,6 +46,43 @@ describe("SessionMetrics", () => {
     const bar = await screen.findByRole("group", { name: "Session metrics" });
     expect(bar).not.toHaveTextContent("tok/s");
     expect(screen.queryByLabelText(/of context used/)).not.toBeInTheDocument();
+  });
+
+  it("shows each bucket of the usage on hover", async () => {
+    fakeFetch({ "GET /api/sessions/s1/stats": stats });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    await userEvent.hover(await screen.findByText(/253K tok/));
+    const tip = await screen.findByRole("tooltip");
+    expect(tip).toHaveTextContent(/Input\s*80K/);
+    expect(tip).toHaveTextContent(/Output\s*3.4K/);
+    expect(tip).toHaveTextContent(/Cache read\s*160K/);
+    expect(tip).toHaveTextContent(/Cache write\s*10K/);
+    expect(tip).not.toHaveTextContent("not reported");
+  });
+
+  it("says which steps reported no usage", async () => {
+    fakeFetch({ "GET /api/sessions/s1/stats": { ...stats, usage_steps: 4 } });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    await userEvent.hover(await screen.findByText(/253K tok/));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Usage not reported for 2 of 6 steps",
+    );
+  });
+
+  it("says when the provider reports no usage, rather than zero", async () => {
+    fakeFetch({
+      "GET /api/sessions/s1/stats": {
+        ...stats,
+        usage_steps: 0,
+        usage: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
+        decode_ms: 0,
+        decode_tokens: 0,
+      },
+    });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    const bar = await screen.findByRole("group", { name: "Session metrics" });
+    expect(bar).toHaveTextContent("Usage not reported");
+    expect(bar).not.toHaveTextContent(/\b0 tok/);
   });
 
   it("shows nothing before the first step", async () => {
