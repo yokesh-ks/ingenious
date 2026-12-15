@@ -30,6 +30,7 @@ describe("SessionMetrics", () => {
     render(<SessionMetrics sessionId="s1" refreshKey="a" />);
     const bar = await screen.findByRole("group", { name: "Session metrics" });
     expect(bar).toHaveTextContent("1 turns 6 steps · 161 tok/s");
+    expect(bar).not.toHaveTextContent("Context limit unknown");
     expect(bar).toHaveTextContent("253K tok · Cache hit 64%");
     expect(screen.getByLabelText("8% of context used")).toBeInTheDocument();
   });
@@ -47,6 +48,7 @@ describe("SessionMetrics", () => {
     const bar = await screen.findByRole("group", { name: "Session metrics" });
     expect(bar).not.toHaveTextContent("tok/s");
     expect(screen.queryByLabelText(/of context used/)).not.toBeInTheDocument();
+    expect(bar).toHaveTextContent("Context limit unknown · no auto-compact");
   });
 
   it("labels the cost as an estimate", async () => {

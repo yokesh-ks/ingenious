@@ -326,3 +326,189 @@ async fn a_failed_summary_leaves_the_conversation_as_it_was() {
         ]
     );
 }
+
+fn usage(input: u64, output: u64) -> Usage {
+    Usage {
+        input,
+        output,
+        cache_read: 0,
+        cache_write: 0,
+    }
+}
+
+fn too_long() -> Vec<Result<ModelEvent, ModelError>> {
+    vec![Err(ModelError::Api {
+        status: 400,
+        message: "prompt is too long: 1200000 tokens > 1000000 maximum".into(),
+    })]
+}
+
+fn ended_completed(events: &[SessionEvent]) -> bool {
+    matches!(
+        events.last(),
+        Some(SessionEvent::TurnEnded {
+            reason: api_types::TurnEndReason::Completed,
+            ..
+        })
+    )
+}
+
+#[tokio::test]
+async fn a_session_near_its_context_window_is_compacted_and_the_turn_carries_on() {
+    let logs = temp_dir("logs");
+    let model = FakeModel::replying(vec![
+        // The first turn fills 34,500 of the window's 40,000 tokens.
+        reply_with_usage("The bug is in parse().", usage(34_000, 500)),
+        reply_with_usage("Asked about a bug; it is in parse().", summary_usage()),
+        reply("I fixed parse(), as found earlier."),
+    ]);
+    let (agent, mut rx) = start(model.clone(), Some(40_000), &logs);
+    agent.send_message("s1", "Where is the bug?").unwrap();
+    turn_events(&mut rx).await;
+
+    agent.send_message("s1", "Fix it").unwrap();
+    let events = turn_events(&mut rx).await;
+    assert!(ended_completed(&events), "{events:?}");
+    assert_eq!(
+        compacted(&events),
+        [(
+            CompactionTrigger::Auto,
+            "Asked about a bug; it is in parse().".to_string(),
+            Some(summary_usage())
+        )]
+    );
+
+    // The summary was made from the earlier turn ...
+    let requests = model.requests();
+    let asked = serde_json::to_string(&requests[1].messages).unwrap();
+    assert!(asked.contains("Where is the bug?") && asked.contains("in parse()"));
+    // ... and the turn's request carries it, with the new message kept.
+    let mut expected = compaction::summary_history("Asked about a bug; it is in parse().");
+    expected.push(ChatMessage::user_text("Fix it"));
+    assert_eq!(requests[2].messages, expected);
+}
+
+#[tokio::test]
+async fn a_request_the_provider_finds_too_long_is_compacted_and_retried() {
+    let logs = temp_dir("logs");
+    let model = FakeModel::replying(vec![
+        reply("Noted: the port is 8080."),
+        too_long(),
+        reply("Port 8080 was noted; the user wants it changed."),
+        reply("Changed the port from 8080."),
+    ]);
+    let (agent, mut rx) = start(model.clone(), Some(1_000_000), &logs);
+    agent.send_message("s1", "The port is 8080").unwrap();
+    turn_events(&mut rx).await;
+
+    agent.send_message("s1", "Change the port").unwrap();
+    let events = turn_events(&mut rx).await;
+    assert!(ended_completed(&events), "{events:?}");
+    assert_eq!(compacted(&events).len(), 1);
+
+    let requests = model.requests();
+    // Everything, the new message too, went into the summary ...
+    let asked = serde_json::to_string(&requests[2].messages).unwrap();
+    assert!(asked.contains("The port is 8080") && asked.contains("Change the port"));
+    // ... and the model was asked to carry on from it.
+    let mut expected =
+        compaction::summary_history("Port 8080 was noted; the user wants it changed.");
+    expected.push(ChatMessage::user_text(compaction::CONTINUE));
+    assert_eq!(requests[3].messages, expected);
+}
+
+#[tokio::test]
+async fn a_model_without_a_known_context_window_is_never_compacted() {
+    let logs = temp_dir("logs");
+    let model = FakeModel::replying(vec![
+        reply_with_usage("Hello", usage(5_000_000, 10)),
+        too_long(),
+    ]);
+    let (agent, mut rx) = start(model.clone(), None, &logs);
+    agent.send_message("s1", "hi").unwrap();
+    turn_events(&mut rx).await;
+
+    agent.send_message("s1", "more").unwrap();
+    let events = turn_events(&mut rx).await;
+    assert!(compacted(&events).is_empty());
+    assert_eq!(model.requests().len(), 2);
+    let Some(SessionEvent::TurnEnded {
+        reason: api_types::TurnEndReason::Error { message, .. },
+        ..
+    }) = events.last()
+    else {
+        panic!("the turn should fail: {events:?}");
+    };
+    assert!(message.contains("context window is not known"), "{message}");
+}
+
+#[tokio::test]
+async fn an_automatic_summary_outlives_a_restart() {
+    let logs = temp_dir("logs");
+    {
+        let model = FakeModel::replying(vec![
+            reply_with_usage("A", usage(34_000, 500)),
+            reply("Summary of A."),
+            reply("B"),
+        ]);
+        let (agent, mut rx) = start(model, Some(40_000), &logs);
+        agent.send_message("s1", "first").unwrap();
+        turn_events(&mut rx).await;
+        agent.send_message("s1", "second").unwrap();
+        turn_events(&mut rx).await;
+    }
+    let model = FakeModel::replying(vec![reply("C")]);
+    let (agent, mut rx) = start(model.clone(), Some(40_000), &logs);
+    agent.send_message("s1", "third").unwrap();
+    turn_events(&mut rx).await;
+    let mut expected = compaction::summary_history("Summary of A.");
+    expected.extend([
+        ChatMessage::user_text("second"),
+        ChatMessage::assistant_text("B"),
+        ChatMessage::user_text("third"),
+    ]);
+    assert_eq!(model.requests()[0].messages, expected);
+}
+
+#[tokio::test]
+async fn a_turn_compacted_between_its_steps_keeps_its_own_tool_calls() {
+    use agent::model::ContentBlock;
+    let logs = temp_dir("logs");
+    let call = ContentBlock::ToolUse {
+        id: "r1".into(),
+        name: "read".into(),
+        input: serde_json::json!({ "file_path": "missing.txt" }),
+    };
+    let model = FakeModel::replying(vec![
+        reply("Hello"),
+        vec![
+            Ok(ModelEvent::Message(vec![call.clone()])),
+            Ok(ModelEvent::Usage(usage(34_000, 500))),
+        ],
+        reply("Greeted the user."),
+        reply("The file is missing."),
+    ]);
+    let (agent, mut rx) = start(model.clone(), Some(40_000), &logs);
+    agent.send_message("s1", "hi").unwrap();
+    turn_events(&mut rx).await;
+
+    agent.send_message("s1", "Read missing.txt").unwrap();
+    let events = turn_events(&mut rx).await;
+    assert!(ended_completed(&events), "{events:?}");
+    assert_eq!(compacted(&events).len(), 1);
+
+    // Only the earlier turn was summarised; this turn's call and its result
+    // follow the summary unchanged.
+    let requests = model.requests();
+    let sent = &requests[3].messages;
+    assert_eq!(
+        sent[..2],
+        compaction::summary_history("Greeted the user.")[..]
+    );
+    assert_eq!(sent[2], ChatMessage::user_text("Read missing.txt"));
+    assert_eq!(sent[3], ChatMessage::assistant(vec![call]));
+    assert!(matches!(
+        sent[4].content[..],
+        [ContentBlock::ToolResult { ref tool_use_id, .. }] if tool_use_id == "r1"
+    ));
+}

@@ -130,7 +130,7 @@ When picking a model, the user sees its context limit and its input and output p
 Every session is recorded as an append-only log of messages, tool calls and results. Sessions survive server restarts and can be resumed, forked, or replayed for debugging. Each entry records when it happened, and each model request records where it starts and ends, when its first token arrived and the token usage the provider reported, so a session can be measured after the fact. The session row's menu and the composer's `/export` command export a session's transcript as JSON: its messages, tool calls and their results in order, including a session that is still running.
 
 #### Context management — P1
-When a long session approaches the model's context limit, older parts are summarized automatically so the agent can keep working without losing the thread. The user can also compact a session on demand with `/compact` in the composer. The summary is recorded in the session log, so it survives a server restart, and the session carries on from it.
+When a long session approaches the model's context limit, older parts are summarized automatically so the agent can keep working without losing the thread. The user can also compact a session on demand with `/compact` in the composer. The summary is recorded in the session log, so it survives a server restart, and the session carries on from it. A session whose model has no known context limit is never compacted automatically, and the session says so.
 
 #### Image input — P1
 Screenshots, mockups and diagrams can be attached to a prompt; the agent uses them as context (for example, "make the page look like this").
