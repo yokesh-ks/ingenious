@@ -19,6 +19,7 @@ const stats: SessionStats = {
   decode_tokens: 3_220,
   last_context_tokens: 10_240,
   context_window: 128_000,
+  estimated_cost: 420_000,
 };
 
 describe("SessionMetrics", () => {
@@ -46,6 +47,21 @@ describe("SessionMetrics", () => {
     const bar = await screen.findByRole("group", { name: "Session metrics" });
     expect(bar).not.toHaveTextContent("tok/s");
     expect(screen.queryByLabelText(/of context used/)).not.toBeInTheDocument();
+  });
+
+  it("labels the cost as an estimate", async () => {
+    fakeFetch({ "GET /api/sessions/s1/stats": stats });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    const bar = await screen.findByRole("group", { name: "Session metrics" });
+    expect(bar).toHaveTextContent("Est. cost $0.42");
+  });
+
+  it("shows tokens only when a price is unknown", async () => {
+    fakeFetch({ "GET /api/sessions/s1/stats": { ...stats, estimated_cost: null } });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    const bar = await screen.findByRole("group", { name: "Session metrics" });
+    expect(bar).toHaveTextContent("253K tok");
+    expect(bar).not.toHaveTextContent(/cost|\$/);
   });
 
   it("shows each bucket of the usage on hover", async () => {

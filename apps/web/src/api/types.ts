@@ -404,7 +404,13 @@ last_context_tokens: number,
 /**
  * The latest request's model context window, when known.
  */
-context_window: number | null, };
+context_window: number | null, 
+/**
+ * What the reported usage would cost at each model's prices, in
+ * millionths of a US dollar: an estimate. `None` when no usage was
+ * reported or a price the usage needs is unknown.
+ */
+estimated_cost: number | null, };
 
 export type Question = { 
 /**

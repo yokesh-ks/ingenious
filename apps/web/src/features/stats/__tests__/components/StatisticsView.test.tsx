@@ -82,6 +82,7 @@ const stats: SessionStats = {
   decode_tokens: 1_240,
   last_context_tokens: 24_000,
   context_window: null,
+  estimated_cost: null,
 };
 
 function view(props: Partial<Parameters<typeof StatisticsView>[0]> = {}) {

@@ -4,6 +4,7 @@ import { useSessionStats } from "@/features/stats/hooks/use-session-stats";
 import {
   cacheHitPercent,
   contextPercent,
+  formatCost,
   formatTokens,
   formatTps,
   totalTokens,
@@ -14,7 +15,8 @@ import UsageBreakdown from "./UsageBreakdown";
  * The line under the composer: turns and steps with output speed, tokens
  * with the cache hit (each bucket on hover), and how much of the context
  * the last request used. A provider that reports no usage shows that, not
- * zero tokens.
+ * zero tokens. The estimated cost shows only when every price the usage
+ * needs is known.
  * Totals come from the server's fold of the whole log, reloaded whenever
  * `refreshKey` changes (a step settles or a turn ends).
  */
@@ -72,6 +74,11 @@ export default function SessionMetrics({
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
+      )}
+      {stats.estimated_cost !== null && (
+        <span title="Estimated from the model's prices">
+          {`Est. cost ${formatCost(stats.estimated_cost)}`}
+        </span>
       )}
       {context !== null && (
         <span className="flex items-center gap-1">
