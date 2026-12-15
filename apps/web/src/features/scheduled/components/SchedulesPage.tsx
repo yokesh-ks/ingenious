@@ -8,6 +8,7 @@ import { useModelCatalog } from "@/features/sandbox/hooks/use-model-catalog";
 import { describeModel } from "@/lib/models";
 import { schedulesApi } from "../api/schedules";
 import { describeRule, formatWhen } from "../model/rules";
+import RunHistory from "./RunHistory";
 import ScheduleForm from "./ScheduleForm";
 
 /** The rail's Scheduled section: every schedule with its repeat rule and its
@@ -19,6 +20,7 @@ export default function SchedulesPage() {
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,18 +100,30 @@ export default function SchedulesPage() {
               <p className="text-xs text-muted-foreground">
                 {describeRule(schedule.rule)} · {describeModel(schedule.model, catalog).model}
               </p>
-              <p className="text-xs">
-                {schedule.next_run_at === null ? (
-                  "No next run while paused"
-                ) : (
-                  <>
-                    Next run{" "}
-                    <time dateTime={new Date(schedule.next_run_at).toISOString()}>
-                      {formatWhen(schedule.next_run_at)}
-                    </time>
-                  </>
-                )}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs">
+                  {schedule.next_run_at === null ? (
+                    "No next run while paused"
+                  ) : (
+                    <>
+                      Next run{" "}
+                      <time dateTime={new Date(schedule.next_run_at).toISOString()}>
+                        {formatWhen(schedule.next_run_at)}
+                      </time>
+                    </>
+                  )}
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={historyOf === schedule.id}
+                  aria-label={`Run history of ${schedule.name}`}
+                  onClick={() => setHistoryOf(historyOf === schedule.id ? null : schedule.id)}
+                >
+                  History
+                </Button>
+              </div>
+              {historyOf === schedule.id && <RunHistory scheduleId={schedule.id} />}
             </li>
           ))}
         </ul>

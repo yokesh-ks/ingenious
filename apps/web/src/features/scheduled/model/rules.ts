@@ -41,3 +41,12 @@ export function formatWhen(ms: number): string {
     minute: "2-digit",
   });
 }
+
+/** How long a run took, such as "45s", "3m 20s" or "1h 5m". */
+export function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}

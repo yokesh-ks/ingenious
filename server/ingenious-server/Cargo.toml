@@ -30,6 +30,7 @@ reqwest.workspace = true
 utils.workspace = true
 
 [dev-dependencies]
+jiff.workspace = true
 tokio-tungstenite.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true

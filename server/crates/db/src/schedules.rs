@@ -160,3 +160,193 @@ pub async fn delete_schedule(pool: &SqlitePool, id: &str) -> Result<bool, DbErro
         .await?;
     Ok(done.rows_affected() == 1)
 }
+
+/// Every unpaused schedule whose next run is at or before `now`.
+pub async fn due_schedules(pool: &SqlitePool, now: i64) -> Result<Vec<ScheduleRow>, DbError> {
+    let rows: Vec<ScheduleTuple> = sqlx::query_as(&format!(
+        "SELECT {SCHEDULE_COLUMNS} FROM schedules
+         WHERE paused = 0 AND next_run_at IS NOT NULL AND next_run_at <= ?1
+         ORDER BY next_run_at, id"
+    ))
+    .bind(now)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(schedule).collect())
+}
+
+/// The soonest next run of any unpaused schedule.
+pub async fn earliest_next_run(pool: &SqlitePool) -> Result<Option<i64>, DbError> {
+    let (at,): (Option<i64>,) = sqlx::query_as(
+        "SELECT min(next_run_at) FROM schedules WHERE paused = 0 AND next_run_at IS NOT NULL",
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(at)
+}
+
+/// Sets when a schedule next runs.
+pub async fn set_next_run(
+    pool: &SqlitePool,
+    id: &str,
+    next_run_at: Option<i64>,
+) -> Result<(), DbError> {
+    sqlx::query("UPDATE schedules SET next_run_at = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(next_run_at)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunRow {
+    pub id: String,
+    pub schedule_id: String,
+    pub session_id: Option<String>,
+    pub due_at: i64,
+    pub started_at: i64,
+    pub finished_at: Option<i64>,
+    pub status: String,
+    pub late: bool,
+    pub error: Option<String>,
+    /// The presented files as JSON.
+    pub files: String,
+}
+
+/// A run to record.
+#[derive(Debug, Clone, Copy)]
+pub struct NewRun<'a> {
+    pub schedule_id: &'a str,
+    pub session_id: Option<&'a str>,
+    pub due_at: i64,
+    pub started_at: i64,
+    /// Set for a run that ends as it is recorded, such as a skipped one.
+    pub finished_at: Option<i64>,
+    pub status: &'a str,
+    pub late: bool,
+    pub error: Option<&'a str>,
+}
+
+type RunTuple = (
+    String,
+    String,
+    Option<String>,
+    i64,
+    i64,
+    Option<i64>,
+    String,
+    bool,
+    Option<String>,
+    String,
+);
+
+const RUN_COLUMNS: &str =
+    "id, schedule_id, session_id, due_at, started_at, finished_at, status, late, error, files";
+
+fn run(row: RunTuple) -> RunRow {
+    let (id, schedule_id, session_id, due_at, started_at, finished_at, status, late, error, files) =
+        row;
+    RunRow {
+        id,
+        schedule_id,
+        session_id,
+        due_at,
+        started_at,
+        finished_at,
+        status,
+        late,
+        error,
+        files,
+    }
+}
+
+pub async fn insert_run(pool: &SqlitePool, new: NewRun<'_>) -> Result<RunRow, DbError> {
+    let row: RunTuple = sqlx::query_as(&format!(
+        "INSERT INTO schedule_runs (id, schedule_id, session_id, due_at, started_at, finished_at,
+                                    status, late, error)
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         RETURNING {RUN_COLUMNS}"
+    ))
+    .bind(new.schedule_id)
+    .bind(new.session_id)
+    .bind(new.due_at)
+    .bind(new.started_at)
+    .bind(new.finished_at)
+    .bind(new.status)
+    .bind(new.late)
+    .bind(new.error)
+    .fetch_one(pool)
+    .await?;
+    Ok(run(row))
+}
+
+/// Records how a running run ended. Does nothing to a run already finished
+/// or deleted with its schedule.
+pub async fn finish_run(
+    pool: &SqlitePool,
+    id: &str,
+    finished_at: i64,
+    status: &str,
+    error: Option<&str>,
+    files: &str,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE schedule_runs SET finished_at = ?2, status = ?3, error = ?4, files = ?5
+         WHERE id = ?1 AND status = 'running'",
+    )
+    .bind(id)
+    .bind(finished_at)
+    .bind(status)
+    .bind(error)
+    .bind(files)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// A schedule's runs, newest first, at most `limit`.
+pub async fn list_runs(
+    pool: &SqlitePool,
+    schedule_id: &str,
+    limit: i64,
+) -> Result<Vec<RunRow>, DbError> {
+    let rows: Vec<RunTuple> = sqlx::query_as(&format!(
+        "SELECT {RUN_COLUMNS} FROM schedule_runs WHERE schedule_id = ?1
+         ORDER BY started_at DESC, rowid DESC LIMIT ?2"
+    ))
+    .bind(schedule_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(run).collect())
+}
+
+/// The schedule's run that is still going, if any.
+pub async fn running_run(pool: &SqlitePool, schedule_id: &str) -> Result<Option<RunRow>, DbError> {
+    let row: Option<RunTuple> = sqlx::query_as(&format!(
+        "SELECT {RUN_COLUMNS} FROM schedule_runs
+         WHERE schedule_id = ?1 AND status = 'running' LIMIT 1"
+    ))
+    .bind(schedule_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(run))
+}
+
+/// Marks every run still recorded as running as failed with `error`: no
+/// run outlives the process that started it.
+pub async fn fail_unfinished_runs(
+    pool: &SqlitePool,
+    now: i64,
+    error: &str,
+) -> Result<u64, DbError> {
+    let done = sqlx::query(
+        "UPDATE schedule_runs SET status = 'failed', finished_at = ?1, error = ?2
+         WHERE status = 'running'",
+    )
+    .bind(now)
+    .bind(error)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected())
+}

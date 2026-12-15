@@ -72,4 +72,17 @@ describe("SchedulesPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create schedule" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("never runs");
   });
+
+  it("opens a schedule's run history", async () => {
+    fakeFetch({
+      "GET /api/schedules": [digest],
+      "GET /api/models": catalog,
+      "GET /api/schedules/s1/runs": [],
+    });
+    render(<SchedulesPage />);
+    const toggle = await screen.findByRole("button", { name: "Run history of Morning digest" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+  });
 });

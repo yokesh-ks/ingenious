@@ -1,19 +1,25 @@
-//! HTTP API for scheduled chats (PRD §6.2 Scheduled chats).
+//! Scheduled chats (PRD §6.2 Scheduled chats): their HTTP API and the
+//! scheduler that starts each run as a new Full-auto chat at its due time.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use agent::model::ModelError;
-use api_types::{CreateScheduleRequest, Schedule, SessionModel, UpdateScheduleRequest};
+use agent::{model::ModelError, tools::ToolBox};
+use api_types::{
+    ApprovalMode, CreateScheduleRequest, PresentedFile, PresentedFiles, Schedule, ScheduleRun,
+    ScheduleRunStatus, SessionEvent, SessionModel, TurnEndReason, UpdateScheduleRequest,
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
     routing::get,
     Json, Router,
 };
+use db::schedules::NewRun;
 use services::{
     projects::now_ms,
-    schedules::{self, ScheduleError},
+    schedules::{self, ScheduleError, TimeZone},
 };
+use tokio::sync::{broadcast::error::RecvError, Notify};
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -24,6 +30,7 @@ pub fn router() -> Router<Arc<AppState>> {
             "/schedules/{id}",
             axum::routing::patch(update_schedule).delete(delete_schedule),
         )
+        .route("/schedules/{id}/runs", get(list_runs))
 }
 
 impl From<ScheduleError> for ApiFailure {
@@ -69,6 +76,7 @@ async fn create_schedule(
     check_model(&state, &body.model)?;
     let schedule =
         schedules::create_schedule(&state.db, &body, now_ms(), &schedules::local_zone()).await?;
+    wake_scheduler();
     Ok(Json(schedule))
 }
 
@@ -84,6 +92,7 @@ async fn update_schedule(
     let schedule =
         schedules::update_schedule(&state.db, &id, &body, now_ms(), &schedules::local_zone())
             .await?;
+    wake_scheduler();
     Ok(Json(schedule))
 }
 
@@ -94,6 +103,293 @@ async fn delete_schedule(
 ) -> Result<StatusCode, ApiFailure> {
     schedules::delete_schedule(&state.db, &id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// A schedule's run history, newest first.
+async fn list_runs(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<ScheduleRun>> {
+    Ok(Json(schedules::list_runs(&state.db, &id).await?))
+}
+
+/// Where the scheduler reads the time, in milliseconds since the Unix epoch;
+/// tests set it by hand.
+pub(crate) type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
+
+/// The longest the scheduler sleeps between looks, so a changed system
+/// clock or a sleeping machine delays a run by at most this.
+const MAX_SLEEP: Duration = Duration::from_secs(60);
+
+/// Wakes the scheduler to look again, after a schedule's times changed.
+static WAKE: Notify = Notify::const_new();
+
+fn wake_scheduler() {
+    WAKE.notify_one();
+}
+
+/// Starts the scheduler: it sleeps until the earliest next run (or a
+/// schedule changes) and then starts every run that is due.
+pub(crate) fn spawn(state: Arc<AppState>, clock: Clock) {
+    tokio::spawn(async move {
+        let tz = schedules::local_zone();
+        match schedules::fail_unfinished_runs(&state.db, clock()).await {
+            Ok(0) => {}
+            Ok(n) => tracing::warn!(n, "marked scheduled runs cut short by a stop as failed"),
+            Err(err) => tracing::error!(%err, "cannot tidy up unfinished scheduled runs"),
+        }
+        loop {
+            tick(&state, &clock, &tz).await;
+            let wait = match schedules::earliest_next_run(&state.db).await {
+                Ok(Some(at)) => Duration::from_millis((at - clock()).max(0) as u64).min(MAX_SLEEP),
+                Ok(None) => MAX_SLEEP,
+                Err(err) => {
+                    tracing::error!(%err, "cannot read when schedules next run");
+                    MAX_SLEEP
+                }
+            };
+            tokio::select! {
+                _ = tokio::time::sleep(wait) => {}
+                _ = WAKE.notified() => {}
+            }
+        }
+    });
+}
+
+/// Starts a run of every schedule due now and moves each one's next run to
+/// the rule's first time after now, so runs missed in the meantime collapse
+/// into this one. A schedule whose previous run is still going records a
+/// skipped run instead. Returns the runs recorded.
+pub(crate) async fn tick(state: &Arc<AppState>, clock: &Clock, tz: &TimeZone) -> Vec<ScheduleRun> {
+    let now = clock();
+    let due = match schedules::due_schedules(&state.db, now).await {
+        Ok(due) => due,
+        Err(err) => {
+            tracing::error!(%err, "cannot read due schedules");
+            return Vec::new();
+        }
+    };
+    let mut runs = Vec::new();
+    for schedule in due {
+        let due_at = schedule.next_run_at.unwrap_or(now);
+        // Moved first, so a run that fails to start is not tried again at
+        // once.
+        if let Err(err) = schedules::advance(&state.db, &schedule, now, tz).await {
+            tracing::error!(%err, id = %schedule.id, "cannot move a schedule's next run");
+            continue;
+        }
+        let run = match schedules::running_run(&state.db, &schedule.id).await {
+            Ok(Some(_)) => {
+                schedules::record_run(
+                    &state.db,
+                    NewRun {
+                        schedule_id: &schedule.id,
+                        session_id: None,
+                        due_at,
+                        started_at: now,
+                        finished_at: Some(now),
+                        status: ScheduleRunStatus::Skipped.as_str(),
+                        late: false,
+                        error: Some("the previous run was still going"),
+                    },
+                )
+                .await
+            }
+            Ok(None) => start_run(state, clock, &schedule, due_at, false).await,
+            Err(err) => Err(err),
+        };
+        match run {
+            Ok(run) => runs.push(run),
+            Err(err) => tracing::error!(%err, id = %schedule.id, "cannot record a scheduled run"),
+        }
+    }
+    runs
+}
+
+/// Starts one run of `schedule`: a new chat in Full-auto mode, inside the
+/// sandbox, that is sent the schedule's prompt. A run that cannot start is
+/// recorded as failed, with why.
+pub(crate) async fn start_run(
+    state: &Arc<AppState>,
+    clock: &Clock,
+    schedule: &Schedule,
+    due_at: i64,
+    late: bool,
+) -> Result<ScheduleRun, ScheduleError> {
+    let started_at = clock();
+    let record = |session_id: Option<String>, error: Option<String>| {
+        let schedule_id = schedule.id.clone();
+        async move {
+            let failed = error.is_some();
+            schedules::record_run(
+                &state.db,
+                NewRun {
+                    schedule_id: &schedule_id,
+                    session_id: session_id.as_deref(),
+                    due_at,
+                    started_at,
+                    finished_at: failed.then_some(started_at),
+                    status: if failed {
+                        ScheduleRunStatus::Failed
+                    } else {
+                        ScheduleRunStatus::Running
+                    }
+                    .as_str(),
+                    late,
+                    error: error.as_deref(),
+                },
+            )
+            .await
+        }
+    };
+    let session_id = match open_chat(state, schedule).await {
+        Ok(id) => id,
+        Err(why) => return record(None, Some(why)).await,
+    };
+    // Subscribed before the prompt is sent, so no event is missed.
+    let events = state.events.subscribe();
+    if let Err(err) =
+        services::projects::record_message(&state.db, &session_id, &schedule.prompt).await
+    {
+        tracing::warn!(%err, %session_id, "cannot record a scheduled chat's activity");
+    }
+    if let Err(err) = state.agent.send_message(&session_id, &schedule.prompt) {
+        return record(Some(session_id), Some(err.to_string())).await;
+    }
+    let run = record(Some(session_id.clone()), None).await?;
+    tokio::spawn(watch_run(
+        state.clone(),
+        clock.clone(),
+        run.id.clone(),
+        session_id,
+        events,
+    ));
+    Ok(run)
+}
+
+/// Creates the run's chat, named after the schedule, and opens it in
+/// Full-auto mode: nobody is there to approve, so the sandbox is the guard.
+async fn open_chat(state: &AppState, schedule: &Schedule) -> Result<String, String> {
+    check_model(state, &schedule.model).map_err(|err| err.message().to_string())?;
+    let (session, folder) = services::chats::create_chat(&state.db, Some(&schedule.model))
+        .await
+        .map_err(|err| err.to_string())?;
+    let session = services::projects::update_session(
+        &state.db,
+        &session.id,
+        Some(&schedule.name),
+        None,
+        None,
+    )
+    .await
+    .unwrap_or(session);
+    let session = crate::projects::start_session(
+        state,
+        session,
+        ToolBox::for_chat(folder),
+        &schedule.model,
+        ApprovalMode::FullAuto,
+    )
+    .await
+    .map_err(|err| err.message().to_string())?;
+    Ok(session.id)
+}
+
+/// Follows a run's chat until its turn ends and records how it went and the
+/// files it presented. A question or an approval ends the run, since nobody
+/// is there to answer it.
+async fn watch_run(
+    state: Arc<AppState>,
+    clock: Clock,
+    run_id: String,
+    session_id: String,
+    mut events: tokio::sync::broadcast::Receiver<api_types::SessionEnvelope>,
+) {
+    let mut calls: HashMap<String, String> = HashMap::new();
+    let mut files: Vec<PresentedFile> = Vec::new();
+    let mut needs_input: Option<&str> = None;
+    let mut tick = tokio::time::interval(Duration::from_millis(500));
+    let ending = loop {
+        let envelope = tokio::select! {
+            received = events.recv() => received,
+            _ = tick.tick() => {
+                // A lagging receiver can lose the turn's end; a turn that is
+                // no longer running has ended.
+                if state.agent.is_running(&session_id) {
+                    continue;
+                }
+                match events.try_recv() {
+                    Ok(envelope) => Ok(envelope),
+                    Err(_) => break None,
+                }
+            }
+        };
+        let event = match envelope {
+            Ok(envelope) => envelope.event,
+            Err(RecvError::Lagged(_)) => continue,
+            Err(RecvError::Closed) => break None,
+        };
+        if event.session_id() != session_id {
+            continue;
+        }
+        match event {
+            SessionEvent::ToolCall { call_id, name, .. } => {
+                calls.insert(call_id, name);
+            }
+            SessionEvent::ToolResult {
+                call_id,
+                meta: Some(meta),
+                is_error: false,
+                ..
+            } if calls.get(&call_id).map(String::as_str) == Some(agent::tools::PRESENT_FILES) => {
+                if let Ok(presented) = serde_json::from_value::<PresentedFiles>(meta) {
+                    for file in presented.files {
+                        if !files.iter().any(|f| f.path == file.path) {
+                            files.push(file);
+                        }
+                    }
+                }
+            }
+            SessionEvent::ApprovalRequested { .. } if needs_input.is_none() => {
+                needs_input =
+                    Some("the agent asked for an approval, and nobody was there to give it");
+                state.agent.interrupt(&session_id);
+            }
+            SessionEvent::QuestionAsked { .. } if needs_input.is_none() => {
+                needs_input = Some("the agent asked a question, and nobody was there to answer it");
+                state.agent.interrupt(&session_id);
+            }
+            SessionEvent::TurnEnded { reason, .. } => break Some(reason),
+            _ => {}
+        }
+    };
+    let (status, error) = match (ending, needs_input) {
+        (_, Some(why)) => (ScheduleRunStatus::Failed, Some(why.to_string())),
+        (Some(TurnEndReason::Completed), None) => (ScheduleRunStatus::Completed, None),
+        (Some(TurnEndReason::Interrupted), None) => (
+            ScheduleRunStatus::Interrupted,
+            Some("the run was stopped before it finished".to_string()),
+        ),
+        (Some(TurnEndReason::Error { message, .. }), None) => {
+            (ScheduleRunStatus::Failed, Some(message))
+        }
+        (None, None) => (
+            ScheduleRunStatus::Failed,
+            Some("the run ended, but how it ended was lost".to_string()),
+        ),
+    };
+    if let Err(err) = schedules::finish_run(
+        &state.db,
+        &run_id,
+        clock(),
+        status,
+        error.as_deref(),
+        &files,
+    )
+    .await
+    {
+        tracing::error!(%err, %run_id, "cannot record how a scheduled run ended");
+    }
 }
 
 #[cfg(test)]
@@ -304,5 +600,305 @@ mod tests {
         }
         let (_, listed) = send(reqwest::Method::GET, &url, json!(null)).await;
         assert_eq!(listed, json!([]));
+    }
+
+    /// Writes `date.txt`, presents it, then replies "done".
+    struct WritesAndPresents(std::sync::Mutex<usize>);
+
+    impl ModelClient for WritesAndPresents {
+        fn stream(
+            &self,
+            _: ModelRequest,
+        ) -> mpsc::Receiver<Result<ModelEvent, agent::model::ModelError>> {
+            use agent::model::ContentBlock;
+            let mut calls = self.0.lock().unwrap();
+            *calls += 1;
+            let event = match *calls {
+                1 => ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "w1".into(),
+                    name: "write".into(),
+                    input: json!({ "file_path": "date.txt", "content": "2026-06-01\n" }),
+                }]),
+                2 => ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "p1".into(),
+                    name: "present_files".into(),
+                    input: json!({ "paths": ["date.txt"] }),
+                }]),
+                _ => ModelEvent::TextDelta("done".into()),
+            };
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(event)).await;
+            });
+            rx
+        }
+    }
+
+    /// Replies only once `release` is notified.
+    struct Waits(Arc<tokio::sync::Notify>);
+
+    impl ModelClient for Waits {
+        fn stream(
+            &self,
+            _: ModelRequest,
+        ) -> mpsc::Receiver<Result<ModelEvent, agent::model::ModelError>> {
+            let release = self.0.clone();
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                release.notified().await;
+                let _ = tx.send(Ok(ModelEvent::TextDelta("done".into()))).await;
+            });
+            rx
+        }
+    }
+
+    pub(crate) fn new_york() -> TimeZone {
+        TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap()
+    }
+
+    /// 2026-06-01 at `hh:mm` in New York.
+    pub(crate) fn june_first(tz: &TimeZone, hh: i8, mm: i8) -> i64 {
+        let dt = jiff::civil::DateTime::new(2026, 6, 1, hh, mm, 0, 0).unwrap();
+        tz.to_ambiguous_timestamp(dt)
+            .compatible()
+            .unwrap()
+            .as_millisecond()
+    }
+
+    /// A clock the test sets, and the scheduler reads.
+    pub(crate) fn fake_clock(at: i64) -> (Arc<std::sync::atomic::AtomicI64>, Clock) {
+        let now = Arc::new(std::sync::atomic::AtomicI64::new(at));
+        let read = now.clone();
+        (
+            now,
+            Arc::new(move || read.load(std::sync::atomic::Ordering::SeqCst)),
+        )
+    }
+
+    pub(crate) async fn daily_at_nine(state: &AppState, now: i64, tz: &TimeZone) -> Schedule {
+        let request: CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Date file",
+            "prompt": "Write today's date to a file",
+            "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+            "model": model(),
+        }))
+        .unwrap();
+        schedules::create_schedule(&state.db, &request, now, tz)
+            .await
+            .unwrap()
+    }
+
+    /// Waits for run `id` of `schedule` to finish.
+    pub(crate) async fn finished(state: &AppState, schedule: &str, id: &str) -> ScheduleRun {
+        for _ in 0..200 {
+            let runs = schedules::list_runs(&state.db, schedule).await.unwrap();
+            let run = runs.into_iter().find(|r| r.id == id).unwrap();
+            if run.status != ScheduleRunStatus::Running {
+                return run;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("the run did not finish");
+    }
+
+    #[tokio::test]
+    async fn at_its_due_time_a_schedule_runs_as_a_new_full_auto_chat() {
+        let state = state_with(Arc::new(WritesAndPresents(Default::default()))).await;
+        let tz = new_york();
+        let (now, clock) = fake_clock(june_first(&tz, 8, 0));
+        let schedule = daily_at_nine(&state, june_first(&tz, 8, 0), &tz).await;
+        let nine = june_first(&tz, 9, 0);
+        assert_eq!(schedule.next_run_at, Some(nine));
+
+        // Not due yet: nothing runs.
+        now.store(june_first(&tz, 8, 59), std::sync::atomic::Ordering::SeqCst);
+        assert!(tick(&state, &clock, &tz).await.is_empty());
+
+        let mut events = state.events.subscribe();
+        now.store(nine, std::sync::atomic::Ordering::SeqCst);
+        let runs = tick(&state, &clock, &tz).await;
+        assert_eq!(runs.len(), 1);
+        let run = &runs[0];
+        assert_eq!(run.status, ScheduleRunStatus::Running);
+        assert_eq!((run.due_at, run.started_at, run.late), (nine, nine, false));
+        let session_id = run.session_id.clone().unwrap();
+        let after = schedules::get_schedule(&state.db, &schedule.id)
+            .await
+            .unwrap();
+        assert_eq!(after.next_run_at, Some(nine + 24 * 3_600_000));
+
+        // The chat is named after the schedule, runs in Full-auto mode and
+        // may write only in its own scratch folder.
+        let chat = services::projects::get_session(&state.db, &session_id)
+            .await
+            .unwrap();
+        assert_eq!(chat.kind, api_types::SessionKind::Chat);
+        assert_eq!(chat.title, "Date file");
+        assert_eq!(chat.approval_mode, ApprovalMode::FullAuto);
+        let folder = std::path::PathBuf::from(chat.folder.clone().unwrap());
+        let sandbox = state.agent.sandbox_info(&session_id).unwrap();
+        assert_eq!(
+            sandbox.writable,
+            [folder.canonicalize().unwrap().to_string_lossy().to_string()]
+        );
+
+        let done = finished(&state, &schedule.id, &run.id).await;
+        assert_eq!(
+            done.status,
+            ScheduleRunStatus::Completed,
+            "{:?}",
+            done.error
+        );
+        // Finished by the scheduler's clock, which the test holds at nine.
+        assert_eq!(done.finished_at, Some(nine));
+        assert_eq!(
+            done.files,
+            [PresentedFile {
+                path: "date.txt".into(),
+                name: "date.txt".into()
+            }]
+        );
+        assert_eq!(
+            std::fs::read_to_string(folder.join("date.txt")).unwrap(),
+            "2026-06-01\n"
+        );
+        let mut prompt = None;
+        while let Ok(envelope) = events.try_recv() {
+            if let SessionEvent::UserMessage {
+                session_id: s,
+                text,
+                ..
+            } = envelope.event
+            {
+                if s == session_id {
+                    prompt = Some(text);
+                }
+            }
+        }
+        assert_eq!(prompt.as_deref(), Some("Write today's date to a file"));
+
+        // The history lists it over HTTP.
+        let api = serve(state.clone()).await;
+        let (status, history) = send(
+            reqwest::Method::GET,
+            &format!("{api}/schedules/{}/runs", schedule.id),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(history[0]["session_id"], session_id.as_str());
+        assert_eq!(history[0]["status"], "completed");
+        assert_eq!(history[0]["files"][0]["name"], "date.txt");
+        let (status, _) = send(
+            reqwest::Method::GET,
+            &format!("{api}/schedules/nope/runs"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_run_due_while_the_last_is_still_going_is_skipped() {
+        let release = Arc::new(tokio::sync::Notify::new());
+        let state = state_with(Arc::new(Waits(release.clone()))).await;
+        let tz = new_york();
+        let start = june_first(&tz, 8, 0);
+        let (now, clock) = fake_clock(start);
+        let request: CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Every half hour",
+            "prompt": "Check",
+            "rule": { "kind": "cron", "expression": "*/30 * * * *" },
+            "model": model(),
+        }))
+        .unwrap();
+        let schedule = schedules::create_schedule(&state.db, &request, start, &tz)
+            .await
+            .unwrap();
+
+        now.store(june_first(&tz, 8, 30), std::sync::atomic::Ordering::SeqCst);
+        let first = tick(&state, &clock, &tz).await.remove(0);
+        assert_eq!(first.status, ScheduleRunStatus::Running);
+
+        now.store(june_first(&tz, 9, 0), std::sync::atomic::Ordering::SeqCst);
+        let second = tick(&state, &clock, &tz).await.remove(0);
+        assert_eq!(second.status, ScheduleRunStatus::Skipped);
+        assert_eq!(second.session_id, None);
+        assert_eq!(second.due_at, june_first(&tz, 9, 0));
+        let history = schedules::list_runs(&state.db, &schedule.id).await.unwrap();
+        let statuses: Vec<_> = history.iter().map(|r| r.status).collect();
+        assert_eq!(
+            statuses,
+            [ScheduleRunStatus::Skipped, ScheduleRunStatus::Running]
+        );
+
+        now.store(june_first(&tz, 9, 5), std::sync::atomic::Ordering::SeqCst);
+        release.notify_one();
+        let done = finished(&state, &schedule.id, &first.id).await;
+        assert_eq!(done.status, ScheduleRunStatus::Completed);
+        // It took 35 minutes by the scheduler's clock.
+        assert_eq!(done.finished_at, Some(june_first(&tz, 9, 5)));
+        assert_eq!(done.started_at, june_first(&tz, 8, 30));
+    }
+
+    #[tokio::test]
+    async fn a_run_that_cannot_start_is_recorded_as_failed() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let (_, clock) = fake_clock(june_first(&tz, 9, 0));
+        let request: CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Gone",
+            "prompt": "go",
+            "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+            "model": { "provider": "removed", "model": "x", "effort": "high" },
+        }))
+        .unwrap();
+        let schedule = schedules::create_schedule(&state.db, &request, june_first(&tz, 8, 0), &tz)
+            .await
+            .unwrap();
+        let run = tick(&state, &clock, &tz).await.remove(0);
+        assert_eq!(run.status, ScheduleRunStatus::Failed);
+        assert_eq!(run.session_id, None);
+        assert!(run.error.unwrap().contains("removed"));
+        assert_eq!(run.finished_at, Some(june_first(&tz, 9, 0)));
+        // It is not tried again until its next time.
+        assert!(tick(&state, &clock, &tz).await.is_empty());
+        let after = schedules::get_schedule(&state.db, &schedule.id)
+            .await
+            .unwrap();
+        assert_eq!(
+            after.next_run_at,
+            Some(june_first(&tz, 9, 0) + 24 * 3_600_000)
+        );
+    }
+
+    #[tokio::test]
+    async fn runs_left_going_by_a_stop_are_marked_failed() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let schedule = daily_at_nine(&state, june_first(&tz, 8, 0), &tz).await;
+        let run = schedules::record_run(
+            &state.db,
+            NewRun {
+                schedule_id: &schedule.id,
+                session_id: None,
+                due_at: 1,
+                started_at: 1,
+                finished_at: None,
+                status: "running",
+                late: false,
+                error: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            schedules::fail_unfinished_runs(&state.db, 5).await.unwrap(),
+            1
+        );
+        let after = schedules::list_runs(&state.db, &schedule.id).await.unwrap();
+        assert_eq!(after[0].id, run.id);
+        assert_eq!(after[0].status, ScheduleRunStatus::Failed);
+        assert_eq!(after[0].finished_at, Some(5));
     }
 }

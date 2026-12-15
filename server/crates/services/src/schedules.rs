@@ -8,11 +8,11 @@
 //! that happens twice (clocks go back) runs once, the first time.
 
 use api_types::{
-    CreateScheduleRequest, ReasoningEffort, Schedule, ScheduleRule, SessionModel,
-    UpdateScheduleRequest,
+    CreateScheduleRequest, PresentedFile, ReasoningEffort, Schedule, ScheduleRule, ScheduleRun,
+    ScheduleRunStatus, SessionModel, UpdateScheduleRequest,
 };
 use db::{
-    schedules::{ScheduleFields, ScheduleRow},
+    schedules::{NewRun, RunRow, ScheduleFields, ScheduleRow},
     DbError, SessionModelRow,
 };
 use jiff::civil::DateTime;
@@ -408,6 +408,99 @@ pub async fn delete_schedule(pool: &SqlitePool, id: &str) -> Result<(), Schedule
     } else {
         Err(ScheduleError::NotFound)
     }
+}
+
+/// How many runs a schedule's history lists.
+pub const HISTORY_LIMIT: i64 = 100;
+
+fn run(row: RunRow) -> ScheduleRun {
+    ScheduleRun {
+        status: row.status.parse().unwrap_or(ScheduleRunStatus::Failed),
+        files: serde_json::from_str(&row.files).unwrap_or_default(),
+        id: row.id,
+        schedule_id: row.schedule_id,
+        session_id: row.session_id,
+        due_at: row.due_at,
+        started_at: row.started_at,
+        finished_at: row.finished_at,
+        late: row.late,
+        error: row.error,
+    }
+}
+
+/// A schedule's runs, newest first.
+pub async fn list_runs(pool: &SqlitePool, id: &str) -> Result<Vec<ScheduleRun>, ScheduleError> {
+    get_schedule(pool, id).await?;
+    let rows = db::schedules::list_runs(pool, id, HISTORY_LIMIT).await?;
+    Ok(rows.into_iter().map(run).collect())
+}
+
+/// Every unpaused schedule due at `now`.
+pub async fn due_schedules(pool: &SqlitePool, now: i64) -> Result<Vec<Schedule>, ScheduleError> {
+    let rows = db::schedules::due_schedules(pool, now).await?;
+    Ok(rows.into_iter().map(schedule).collect())
+}
+
+/// The soonest next run of any unpaused schedule.
+pub async fn earliest_next_run(pool: &SqlitePool) -> Result<Option<i64>, ScheduleError> {
+    Ok(db::schedules::earliest_next_run(pool).await?)
+}
+
+/// Moves a schedule's next run to the rule's first time after `now`. A rule
+/// that no longer runs leaves the schedule without a next run.
+pub async fn advance(
+    pool: &SqlitePool,
+    schedule: &Schedule,
+    now: i64,
+    tz: &TimeZone,
+) -> Result<Option<i64>, ScheduleError> {
+    let next = match next_run(&schedule.rule, now, tz) {
+        Ok(next) => Some(next),
+        Err(ScheduleError::Invalid(why)) => {
+            tracing::warn!(%why, id = %schedule.id, "a schedule has no next run");
+            None
+        }
+        Err(err) => return Err(err),
+    };
+    db::schedules::set_next_run(pool, &schedule.id, next).await?;
+    Ok(next)
+}
+
+/// The schedule's run that is still going, if any.
+pub async fn running_run(
+    pool: &SqlitePool,
+    schedule_id: &str,
+) -> Result<Option<ScheduleRun>, ScheduleError> {
+    Ok(db::schedules::running_run(pool, schedule_id)
+        .await?
+        .map(run))
+}
+
+/// Records a run.
+pub async fn record_run(pool: &SqlitePool, new: NewRun<'_>) -> Result<ScheduleRun, ScheduleError> {
+    Ok(run(db::schedules::insert_run(pool, new).await?))
+}
+
+/// Records how a running run ended, with the files it presented.
+pub async fn finish_run(
+    pool: &SqlitePool,
+    id: &str,
+    finished_at: i64,
+    status: ScheduleRunStatus,
+    error: Option<&str>,
+    files: &[PresentedFile],
+) -> Result<(), ScheduleError> {
+    let files = serde_json::to_string(files).expect("file names are plain data");
+    db::schedules::finish_run(pool, id, finished_at, status.as_str(), error, &files).await?;
+    Ok(())
+}
+
+/// Marks runs a previous process left running as failed.
+pub async fn fail_unfinished_runs(pool: &SqlitePool, now: i64) -> Result<u64, ScheduleError> {
+    Ok(
+        db::schedules::fail_unfinished_runs(pool, now, "Ingenious stopped before the run finished")
+            .await?,
+    )
 }
 
 #[cfg(test)]
