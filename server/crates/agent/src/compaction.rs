@@ -38,13 +38,38 @@ pub fn limit(window: u64) -> u64 {
     window / 100 * 85 + window % 100 * 85 / 100
 }
 
-/// A rough token count for `messages`: about four characters a token.
+/// About what one image costs, in tokens: providers scale a large image
+/// down to about a megapixel, which comes to some 1,600 tokens.
+pub const IMAGE_TOKENS: u64 = 1_600;
+
+/// A rough token count for `messages`: about four characters a token, and
+/// [`IMAGE_TOKENS`] an image, whose base64 data says nothing of its cost.
 pub fn estimate_tokens(messages: &[ChatMessage]) -> u64 {
-    messages
+    let totals = messages
         .iter()
-        .map(|m| serde_json::to_string(m).map_or(0, |s| s.len()))
-        .sum::<usize>() as u64
-        / 4
+        .map(|m| {
+            let images = m
+                .content
+                .iter()
+                .filter(|block| matches!(block, ContentBlock::Image { .. }))
+                .count();
+            let chars = if images == 0 {
+                serde_json::to_string(m).map_or(0, |s| s.len())
+            } else {
+                let rest: Vec<_> = m
+                    .content
+                    .iter()
+                    .filter(|block| !matches!(block, ContentBlock::Image { .. }))
+                    .collect();
+                serde_json::to_string(&rest).map_or(0, |s| s.len())
+            };
+            (chars, images as u64 * IMAGE_TOKENS)
+        })
+        .fold((0u64, 0u64), |(chars, tokens), (more, images)| {
+            (chars + more as u64, tokens + images)
+        });
+    let (chars, images) = totals;
+    chars / 4 + images
 }
 
 /// Whether a failed request's message says the prompt did not fit the
@@ -101,6 +126,9 @@ pub fn transcript(messages: &[ChatMessage], max_chars: Option<usize>) -> String 
                     },
                     clip(content, MAX_RESULT_CHARS)
                 )),
+                // The summary request carries no images; the line naming
+                // each one stays as text.
+                ContentBlock::Image { .. } => Some("[Image]".to_string()),
                 _ => None,
             })
             .collect();
@@ -192,6 +220,35 @@ mod tests {
         assert!(text.contains("src/main.rs"));
         assert!(!text.contains("secret"));
         assert!(text.contains("… [5 more characters]]"));
+    }
+
+    #[test]
+    fn images_show_as_a_placeholder_and_count_as_a_fixed_cost() {
+        let image = ContentBlock::Image {
+            source: crate::model::ImageSource::Base64 {
+                media_type: "image/png".into(),
+                data: "A".repeat(400_000),
+            },
+        };
+        let messages = [ChatMessage::user(vec![
+            ContentBlock::Text {
+                text: "[Attached image: mockup.png]".into(),
+            },
+            image,
+            ContentBlock::Text {
+                text: "Make it look like this".into(),
+            },
+        ])];
+        let text = transcript(&messages, None);
+        assert_eq!(
+            text,
+            "## User\n[Attached image: mockup.png]\n[Image]\nMake it look like this\n\n"
+        );
+        let tokens = estimate_tokens(&messages);
+        assert!(
+            tokens > IMAGE_TOKENS && tokens < IMAGE_TOKENS + 100,
+            "{tokens}"
+        );
     }
 
     #[test]

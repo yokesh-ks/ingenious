@@ -10,6 +10,7 @@ pub mod commands;
 pub mod compaction;
 pub mod extensions;
 pub mod hooks;
+pub mod images;
 pub mod instructions;
 pub mod model;
 pub mod openai_compat;
@@ -68,6 +69,9 @@ pub enum AgentError {
     /// The last message cannot be undone, and why.
     #[error("{0}")]
     Undo(UndoRefusal),
+    /// An attached image cannot be sent, and why (PRD §6.1 Image input).
+    #[error("{0}")]
+    Image(String),
 }
 
 /// Why the last message cannot be undone.
@@ -109,6 +113,8 @@ pub struct MessageOptions {
     /// A skill the user ran by name, whose instructions go with the
     /// message.
     pub skill: Option<String>,
+    /// Images attached to the message, sent to the model as image parts.
+    pub images: Vec<api_types::ImageAttachment>,
 }
 
 impl Default for MessageOptions {
@@ -116,6 +122,7 @@ impl Default for MessageOptions {
         Self {
             offer_tools: true,
             skill: None,
+            images: Vec::new(),
         }
     }
 }
@@ -126,8 +133,9 @@ struct SessionState {
     tools: Option<ToolBox>,
     history: Vec<ChatMessage>,
     running: bool,
-    /// Messages sent while a turn runs; the turn reads them at its next step.
-    pending: Vec<String>,
+    /// Messages sent while a turn runs, as the blocks they go to the model
+    /// as; the turn reads them at its next step.
+    pending: Vec<ContentBlock>,
     /// Set to true to stop the running turn.
     cancel: Option<watch::Sender<bool>>,
     /// Each file the agent edited, with its content before the first edit
@@ -1074,7 +1082,7 @@ impl Agent {
             text,
             MessageOptions {
                 offer_tools,
-                skill: None,
+                ..MessageOptions::default()
             },
         )
     }
@@ -1088,11 +1096,31 @@ impl Agent {
         text: &str,
         options: MessageOptions,
     ) -> Result<(), AgentError> {
-        let MessageOptions { offer_tools, skill } = options;
+        let MessageOptions {
+            offer_tools,
+            skill,
+            images,
+        } = options;
         let text = text.trim();
-        if text.is_empty() && skill.is_none() {
+        if text.is_empty() && skill.is_none() && images.is_empty() {
             return Err(AgentError::EmptyMessage);
         }
+        let image_infos = images::check_all(&images).map_err(AgentError::Image)?;
+        if !images.is_empty() {
+            self.check_reads_images(session_id)?;
+        }
+        // Each image follows a line naming it, so the user can refer to it.
+        let image_blocks: Vec<ContentBlock> = images
+            .iter()
+            .flat_map(|image| {
+                [
+                    ContentBlock::Text {
+                        text: format!("[Attached image: {}]", image.name),
+                    },
+                    images::block(image),
+                ]
+            })
+            .collect();
         // A skill run by name is shown as the user typed it.
         let shown = match &skill {
             Some(name) if text.is_empty() => format!("/{name}"),
@@ -1103,9 +1131,15 @@ impl Agent {
             session_id: session_id.to_string(),
             text: shown.clone(),
             source,
+            images: image_infos.clone(),
         };
         let steer = |session: &mut SessionState| {
-            session.pending.push(text.to_string());
+            session.pending.extend(image_blocks.iter().cloned());
+            if !text.is_empty() {
+                session.pending.push(ContentBlock::Text {
+                    text: text.to_string(),
+                });
+            }
             self.events.publish(user_message(MessageSource::Steering));
         };
         let (tools, agent_name) = {
@@ -1185,10 +1219,11 @@ impl Agent {
         self.events.publish(user_message(MessageSource::Human));
         let (prompt, read_only) = match expansion {
             Some(expansion) => (expansion.prompt, expansion.read_only),
-            None if text.is_empty() => (
-                format!("Follow the {} skill.", skill.as_deref().unwrap_or_default()),
-                false,
-            ),
+            None if text.is_empty() => match skill.as_deref() {
+                Some(name) => (format!("Follow the {name} skill."), false),
+                // A message of images alone: they are the request.
+                None => (String::new(), false),
+            },
             None => (text.to_string(), false),
         };
         let notes = std::mem::take(&mut session.notes);
@@ -1209,7 +1244,10 @@ impl Agent {
             });
             content.push(ContentBlock::Text { text: instructions });
         }
-        content.push(ContentBlock::Text { text: prompt });
+        content.extend(image_blocks);
+        if !prompt.is_empty() {
+            content.push(ContentBlock::Text { text: prompt });
+        }
         conversation.push(ChatMessage::user(content));
         let turn_tools = match session.tools.as_ref() {
             Some(all) if !offer_tools => all.without_tools(),
@@ -1385,7 +1423,7 @@ impl Agent {
         let leftover = std::mem::take(&mut session.pending);
         if !leftover.is_empty() {
             let mut next = session.history.clone();
-            next.push(ChatMessage::user(text_blocks(leftover)));
+            next.push(ChatMessage::user(leftover));
             if let Some(all) = session.tools.clone() {
                 self.start_turn(session, session_id.to_string(), next, all);
             }
@@ -1564,7 +1602,7 @@ impl Agent {
 
         if !leftover.is_empty() {
             let mut next = session.history.clone();
-            next.push(ChatMessage::user(text_blocks(leftover)));
+            next.push(ChatMessage::user(leftover));
             if let Some(all) = session.tools.clone() {
                 self.start_turn(session, session_id, next, all);
             }
@@ -1751,7 +1789,7 @@ impl Agent {
             .await;
             next.extend(results);
         }
-        next.extend(text_blocks(self.take_pending(session_id)));
+        next.extend(self.take_pending(session_id));
         if *cancelled.borrow() {
             if !next.is_empty() {
                 conversation.push(ChatMessage::user(next));
@@ -1764,6 +1802,24 @@ impl Agent {
         }
         conversation.push(ChatMessage::user(next));
         Ok(None)
+    }
+
+    /// Refuses images when the session's model is known not to read them;
+    /// a model whose support is unknown is sent them.
+    fn check_reads_images(&self, session_id: &str) -> Result<(), AgentError> {
+        let model_ref = {
+            let sessions = self.sessions.lock().unwrap();
+            sessions.get(session_id).and_then(|s| s.model_ref.clone())
+        };
+        let Some((provider, model)) = model_ref else {
+            return Ok(());
+        };
+        match self.providers.details(&provider, &model).images {
+            Some(capability) if !capability.value => Err(AgentError::Image(format!(
+                "{model} cannot read images; choose a model that can, or remove the images"
+            ))),
+            _ => Ok(()),
+        }
     }
 
     /// The context window of the session's model, when known. A session
@@ -1879,7 +1935,7 @@ impl Agent {
         Ok(())
     }
 
-    fn take_pending(&self, session_id: &str) -> Vec<String> {
+    fn take_pending(&self, session_id: &str) -> Vec<ContentBlock> {
         let mut sessions = self.sessions.lock().unwrap();
         sessions
             .get_mut(session_id)
@@ -1924,14 +1980,26 @@ impl Agent {
             return Err(error);
         };
         let specs = tools.specs();
+        // Providers refuse tool calls in a request that offers no tools,
+        // so a quick answer sees earlier calls as text.
+        let mut messages = if specs.is_empty() {
+            without_tool_blocks(conversation)
+        } else {
+            conversation.to_vec()
+        };
+        // Images sent before a switch to a model known not to read them
+        // stay in the log but go to it as a note.
+        let reads_images = model_ref.as_ref().is_none_or(|(provider, model)| {
+            self.providers
+                .details(provider, model)
+                .images
+                .is_none_or(|c| c.value)
+        });
+        if !reads_images {
+            images::replace_images(&mut messages);
+        }
         let request = ModelRequest {
-            // Providers refuse tool calls in a request that offers no tools,
-            // so a quick answer sees earlier calls as text.
-            messages: if specs.is_empty() {
-                without_tool_blocks(conversation)
-            } else {
-                conversation.to_vec()
-            },
+            messages,
             tools: specs,
             system,
             effort,

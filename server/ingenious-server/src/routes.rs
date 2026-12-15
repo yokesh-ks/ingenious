@@ -34,8 +34,14 @@ pub fn router() -> Router<Arc<AppState>> {
         .merge(crate::preview::router())
 }
 
+/// The largest message the browser may send: room for a message's images
+/// at their largest, base64-encoded (PRD §6.1 Image input).
+const MAX_CLIENT_MESSAGE_BYTES: usize = 96 * 1024 * 1024;
+
 pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
-    ws.on_upgrade(move |socket| handle_socket(socket, state))
+    ws.max_message_size(MAX_CLIENT_MESSAGE_BYTES)
+        .max_frame_size(MAX_CLIENT_MESSAGE_BYTES)
+        .on_upgrade(move |socket| handle_socket(socket, state))
 }
 
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
@@ -138,6 +144,7 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
             text,
             tools,
             skill,
+            images,
         } => {
             ensure_open(state, &session_id).await;
             // A skill run by name is recorded as typed.
@@ -158,6 +165,7 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
             let options = agent::MessageOptions {
                 offer_tools: tools,
                 skill,
+                images,
             };
             if let Err(err) = state.agent.send_message_opts(&session_id, &text, options) {
                 state.events.publish(SessionEvent::Error {

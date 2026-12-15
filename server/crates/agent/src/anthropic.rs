@@ -849,6 +849,36 @@ mod tests {
     }
 
     #[test]
+    fn request_body_sends_an_image_as_a_base64_image_block() {
+        let req = ModelRequest {
+            messages: vec![ChatMessage::user(vec![
+                ContentBlock::Image {
+                    source: crate::model::ImageSource::Base64 {
+                        media_type: "image/png".into(),
+                        data: "iVBORw0KGgo=".into(),
+                    },
+                },
+                ContentBlock::Text {
+                    text: "What is this?".into(),
+                },
+            ])],
+            tools: vec![],
+            system: None,
+            effort: None,
+            max_tokens: None,
+        };
+        assert_eq!(
+            request_body("m", &req)["messages"],
+            json!([{ "role": "user", "content": [
+                { "type": "image", "source": {
+                    "type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo=",
+                } },
+                { "type": "text", "text": "What is this?" },
+            ] }])
+        );
+    }
+
+    #[test]
     fn request_body_sends_the_system_prompt() {
         let req = ModelRequest {
             messages: vec![ChatMessage::user_text("hi")],

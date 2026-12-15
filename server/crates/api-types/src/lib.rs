@@ -903,6 +903,27 @@ fn offer_tools() -> bool {
     true
 }
 
+/// An image attached to a message in the composer (PRD §6.1 Image input).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ImageAttachment {
+    /// The file's name, such as `mockup.png`.
+    pub name: String,
+    /// `image/png`, `image/jpeg`, `image/gif` or `image/webp`.
+    pub media_type: String,
+    /// The image's bytes, base64-encoded.
+    pub data: String,
+}
+
+/// An image a message carried, as the session log names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ImageInfo {
+    pub name: String,
+    pub media_type: String,
+    /// The image's size in bytes.
+    #[ts(type = "number")]
+    pub bytes: u64,
+}
+
 /// Messages the browser sends to the server over the session WebSocket.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -922,6 +943,11 @@ pub enum ClientMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         skill: Option<String>,
+        /// Images attached to the message; they reach the model as image
+        /// parts (PRD §6.1 Image input). `text` may then be empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<ImageAttachment>>", optional)]
+        images: Vec<ImageAttachment>,
     },
     /// Stop the running turn in `session_id` at its next step.
     Interrupt { session_id: String },
@@ -1140,6 +1166,10 @@ pub enum SessionEvent {
         /// How it reached the agent; `human` in logs written before ADR 0012.
         #[serde(default)]
         source: MessageSource,
+        /// The images attached to it, by name (PRD §6.1 Image input).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<ImageInfo>>", optional)]
+        images: Vec<ImageInfo>,
     },
     /// What the next model request is sent with; logged for the session's
     /// first request and whenever the provider, model, reply cap or tool
@@ -1875,6 +1905,8 @@ pub fn typescript_bindings() -> String {
         ApiError::decl(&cfg),
         ApprovalKind::decl(&cfg),
         ApprovalDecision::decl(&cfg),
+        ImageAttachment::decl(&cfg),
+        ImageInfo::decl(&cfg),
         ClientMessage::decl(&cfg),
         OutputStream::decl(&cfg),
         SandboxInfo::decl(&cfg),

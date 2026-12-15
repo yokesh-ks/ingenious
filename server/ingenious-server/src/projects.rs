@@ -3484,6 +3484,83 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_image_sent_over_the_socket_reaches_the_model_and_the_transcript_names_it() {
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start_with(model.clone()).await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let id = sessions[0]["id"].as_str().unwrap();
+        let mut rx = state.events.subscribe();
+        let image = json!({
+            "name": "mockup.png",
+            "media_type": "image/png",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+        });
+
+        crate::routes::handle_client_message(
+            &state,
+            &json!({
+                "type": "send_message",
+                "session_id": id,
+                "text": "Make the page look like this",
+                "images": [image],
+            })
+            .to_string(),
+        )
+        .await;
+        for _ in 0..200 {
+            if !model.0.lock().unwrap().is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let sent = model.0.lock().unwrap()[0].messages.clone();
+        assert!(sent
+            .last()
+            .unwrap()
+            .content
+            .iter()
+            .any(|block| matches!(block, agent::model::ContentBlock::Image { .. })));
+
+        let (_, transcript) = get_json(&format!("{api}/sessions/{id}/transcript")).await;
+        let message = transcript["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["type"] == "user_message")
+            .cloned()
+            .unwrap();
+        assert_eq!(
+            message["images"],
+            json!([{ "name": "mockup.png", "media_type": "image/png", "bytes": 24 }])
+        );
+
+        // An image no model can read is refused with a message saying why.
+        while state.agent.is_running(id) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        crate::routes::handle_client_message(
+            &state,
+            &json!({
+                "type": "send_message",
+                "session_id": id,
+                "text": "and this",
+                "images": [{ "name": "scan.tiff", "media_type": "image/tiff", "data": "SUkqAA==" }],
+            })
+            .to_string(),
+        )
+        .await;
+        let mut refusal = None;
+        while let Ok(envelope) = rx.try_recv() {
+            if let SessionEvent::Error { message, .. } = envelope.event {
+                refusal = Some(message);
+            }
+        }
+        let refusal = refusal.expect("no error event");
+        assert!(refusal.contains("scan.tiff"), "{refusal}");
+        assert_eq!(model.0.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn a_running_session_exports_its_transcript_so_far() {
         let (api, state) = start_with(Arc::new(HangModel::default())).await;
         let (project_id, sessions) = project_with_sessions(&api, 1).await;
