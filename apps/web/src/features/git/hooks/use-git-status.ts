@@ -20,15 +20,19 @@ const REFRESH_ON = new Set([
   "interrupted",
 ]);
 
-/** The project's branch and change counts, kept current as the agent works. */
+/**
+ * The project's branch and change counts, kept current as the agent works.
+ * A chat (`null`) has no project, so no status is read.
+ */
 export function useGitStatus(
-  projectId: string,
+  projectId: string | null,
   { createSocket = defaultCreateSocket }: Options = {},
 ) {
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
+    if (projectId === null) return;
     api.gitStatus(projectId).then(
       (found) => {
         setStatus(found);
@@ -42,6 +46,7 @@ export function useGitStatus(
   }, [projectId]);
 
   useEffect(() => {
+    if (projectId === null) return;
     reload();
     const socket = createSocket(sessionSocketUrl(window.location));
     socket.onmessage = (message: MessageEvent<string>) => {
@@ -53,7 +58,7 @@ export function useGitStatus(
       }
     };
     return () => socket.close();
-  }, [reload, createSocket]);
+  }, [projectId, reload, createSocket]);
 
   return { status, error, reload };
 }

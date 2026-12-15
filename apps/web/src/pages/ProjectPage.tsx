@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type FolderSource } from "@/api/client";
-import type { ApprovalMode, SessionModel } from "@/api/types";
+import type { ApprovalMode, GitStatus, SessionModel } from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
 import GitBadge from "@/features/git/components/GitBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
@@ -45,12 +45,17 @@ interface ProjectPageProps {
 }
 
 /** The git branch and status above the composer of a project's session. */
-function ProjectComposerBar({ projectId }: { projectId: string }) {
-  const git = useGitStatus(projectId);
+function ProjectComposerBar({
+  projectId,
+  status,
+}: {
+  projectId: string;
+  status: GitStatus | null;
+}) {
   return (
     <div className="flex items-center justify-between gap-2">
       <ProjectPicker projectId={projectId} />
-      <GitBadge status={git.status} />
+      <GitBadge status={status} />
     </div>
   );
 }
@@ -88,6 +93,7 @@ export function SessionPane({
 }) {
   const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
+  const git = useGitStatus(projectId);
   const {
     state,
     events,
@@ -248,7 +254,9 @@ export function SessionPane({
                   : undefined
               }
               footer={<SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />}
-              composerBar={projectId && <ProjectComposerBar projectId={projectId} />}
+              composerBar={
+                projectId && <ProjectComposerBar projectId={projectId} status={git.status} />
+              }
               startControls={
                 <ApprovalModePicker
                   mode={approvalMode}
@@ -268,7 +276,7 @@ export function SessionPane({
                 />
               }
               onModelCommand={openModelMenu}
-              gitRepository={!git.error}
+              gitRepository={projectId !== null && !git.error}
               onExportCommand={exportSession}
             />
           )}
