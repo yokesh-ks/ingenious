@@ -1469,6 +1469,96 @@ mod tests {
         assert_eq!(seen.lock().unwrap()[1], "Bearer gw-secret-5678");
     }
 
+    /// The settings API with DeepSeek as Ingenious ships it, with a key.
+    async fn start_with_deepseek() -> (String, Arc<AppState>) {
+        let spec = agent::openai_compat::PROVIDERS
+            .iter()
+            .find(|spec| spec.id == "deepseek")
+            .unwrap();
+        let deepseek =
+            agent::openai_compat::OpenAiCompatProvider::new(spec, Some("ds-secret".into()));
+        let mut keys = BTreeMap::new();
+        keys.insert(
+            "deepseek".to_string(),
+            ProviderKey {
+                name: spec.name.into(),
+                handle: deepseek.key_handle(),
+                env_var: spec.env_var.into(),
+                adapter: Some(Arc::new(deepseek.clone())),
+                ..Default::default()
+            },
+        );
+        let mut providers = Providers::new();
+        providers.register(Arc::new(deepseek));
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::with_providers(providers, events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Settings {
+                providers: Arc::new(RwLock::new(keys)),
+                ..Default::default()
+            },
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new()
+            .nest("/api", router())
+            .with_state(state.clone());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{addr}/api/settings/providers"), state)
+    }
+
+    #[tokio::test]
+    async fn a_shipped_provider_offers_only_the_models_chosen_including_fetched_ones() {
+        let listing = r#"{"data":[{"id":"deepseek-v4-pro"},{"id":"deepseek-next","name":"Next"}]}"#;
+        let (url, _) = fake_models(200, listing).await;
+        let (api, state) = start_with_deepseek().await;
+        let offered = |state: &AppState| -> Vec<(String, usize)> {
+            state.agent.providers().catalog().providers[0]
+                .models
+                .iter()
+                .map(|m| (m.id.clone(), m.efforts.len()))
+                .collect()
+        };
+        assert_eq!(
+            offered(&state),
+            [("deepseek-flash".into(), 3), ("deepseek-v4-pro".into(), 3)]
+        );
+
+        let (status, fetched) = call(
+            reqwest::Method::POST,
+            &format!("{api}/deepseek/models/fetch"),
+            Some(json!({ "base_url": url, "key": null })),
+        )
+        .await;
+        assert_eq!(status, 200, "{fetched}");
+        let fetched: Value = serde_json::from_str(&fetched).unwrap();
+        assert_eq!(fetched[1], json!({ "id": "deepseek-next", "name": "Next" }));
+
+        // The user keeps one shipped model and adds the one only the provider knew.
+        let (status, body) = call(
+            reqwest::Method::PUT,
+            &format!("{api}/deepseek/customization"),
+            Some(json!({ "base_url": null, "models": [
+                { "id": "deepseek-v4-pro", "name": "DeepSeek V4 Pro" },
+                fetched[1],
+            ] })),
+        )
+        .await;
+
+        assert_eq!(status, 200, "{body}");
+        // Only the chosen models are offered, the first as the default; a shipped
+        // model keeps its efforts.
+        assert_eq!(
+            offered(&state),
+            [("deepseek-v4-pro".into(), 3), ("deepseek-next".into(), 0)]
+        );
+        let catalog = state.agent.providers().catalog();
+        assert_eq!(catalog.default.unwrap().model, "deepseek-v4-pro");
+    }
+
     #[tokio::test]
     async fn a_failed_fetch_gives_the_reason_without_the_key() {
         let (url, _) = fake_models(401, r#"{"error":{"message":"bad key draft-key"}}"#).await;
