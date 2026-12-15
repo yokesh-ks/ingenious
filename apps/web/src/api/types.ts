@@ -731,7 +731,12 @@ helper_step: number, } | { "type": "helper_tool_result", session_id: string, hel
  * The skills folders a drafted skill may be saved to, the default
  * first; empty for any other approval.
  */
-skill_folders?: Array<SkillSource>, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+skill_folders?: Array<SkillSource>, 
+/**
+ * For a skill, true when the draft updates an existing skill, in
+ * its own folder, rather than creating one.
+ */
+skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
 /**
  * The skill's folder.
  */
@@ -804,7 +809,12 @@ helper_step: number, } | { "type": "helper_tool_result", session_id: string, hel
  * The skills folders a drafted skill may be saved to, the default
  * first; empty for any other approval.
  */
-skill_folders?: Array<SkillSource>, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+skill_folders?: Array<SkillSource>, 
+/**
+ * For a skill, true when the draft updates an existing skill, in
+ * its own folder, rather than creating one.
+ */
+skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
 /**
  * The skill's folder.
  */

@@ -429,7 +429,10 @@ pub fn save_spec() -> ToolSpec {
                       --- lines has `name` (the same kebab-case name) and `description` (what \
                       the skill does and when to use it), followed by the instructions; add any \
                       scripts it needs. The user sees the files as a diff and chooses whether \
-                      to save them and where; nothing is saved without their approval.",
+                      to save them and where; nothing is saved without their approval. While \
+                      using a skill, you can also propose an improvement to it: call this with \
+                      its name, replace: true and the changed files; the user sees the change \
+                      as a diff, and approving it saves a new version of the skill.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -439,7 +442,7 @@ pub fn save_spec() -> ToolSpec {
                     "description": "The skill's files: each key a path inside the skill's folder (SKILL.md, scripts/report.py), each value the file's whole content.",
                     "additionalProperties": { "type": "string" }
                 },
-                "replace": { "type": "boolean", "description": "Replace a skill of the same name. Only when the user asked to update that skill." }
+                "replace": { "type": "boolean", "description": "Update the existing skill of this name, proposing the change for approval. Leave out for a new skill." }
             },
             "required": ["name", "files"],
             "additionalProperties": false

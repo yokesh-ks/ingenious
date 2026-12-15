@@ -1335,6 +1335,11 @@ pub enum SessionEvent {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(as = "Option<Vec<SkillSource>>", optional)]
         skill_folders: Vec<SkillSource>,
+        /// For a skill, true when the draft updates an existing skill, in
+        /// its own folder, rather than creating one.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(as = "Option<bool>", optional)]
+        skill_update: bool,
     },
     /// The approval card for `call_id` was answered (a stopped turn counts
     /// as denied).

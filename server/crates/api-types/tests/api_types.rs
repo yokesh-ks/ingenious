@@ -622,6 +622,7 @@ fn approval_requests_and_answers_serialize() {
         path: None,
         diff: None,
         skill_folders: Vec::new(),
+        skill_update: false,
     };
     assert_eq!(
         serde_json::to_value(&request).unwrap(),

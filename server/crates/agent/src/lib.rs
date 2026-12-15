@@ -15,6 +15,7 @@ mod openai_responses;
 pub mod providers;
 pub mod sandbox;
 pub mod shell;
+pub mod skill_versions;
 pub mod skills;
 mod sse;
 pub mod tools;
@@ -2243,6 +2244,7 @@ impl Agent {
             path,
             diff,
             skill_folders: Vec::new(),
+            skill_update: false,
         });
 
         let decision = tokio::select! {
@@ -2365,11 +2367,16 @@ impl Agent {
         if let (Some(existing), false) = (&existing, draft.replace) {
             let err = format!(
                 "a skill named {} already exists at {}; choose another name, or call \
-                 skill_save with replace: true if the user asked to replace it",
+                 skill_save with replace: true to propose an update to it",
                 draft.name,
                 existing.dir.display()
             );
             return self.finish_tool(session_id, call_id, fail(err), started_at);
+        }
+        // An update goes back where the skill is (PRD §6.1 Skills).
+        let update = existing.as_ref().map(|s| s.dir.clone());
+        if let Some(skill) = &existing {
+            folders = vec![skill.source];
         }
         let diff: String = draft
             .files
@@ -2404,6 +2411,7 @@ impl Agent {
             path: Some(draft.name.clone()),
             diff: Some(diff),
             skill_folders: folders.clone(),
+            skill_update: update.is_some(),
         });
         let decision = tokio::select! {
             answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
@@ -2430,15 +2438,22 @@ impl Agent {
             return self.finish_tool(session_id, call_id, fail(output), started_at);
         }
         let source = chosen.filter(|f| folders.contains(f)).unwrap_or(folders[0]);
-        let folder = match source {
-            api_types::SkillSource::Project => project,
-            _ => self.skills.user.clone(),
+        let folder = match (&update, source) {
+            (Some(dir), _) => dir.parent().map(std::path::Path::to_path_buf),
+            (None, api_types::SkillSource::Project) => project,
+            (None, _) => self.skills.user.clone(),
         };
         let saved = {
             let draft = draft.clone();
-            tokio::task::spawn_blocking(move || match folder {
-                Some(folder) => skills::save(&draft, &folder),
-                None => Err("there is no skills folder to save to".to_string()),
+            let session = session_id.to_string();
+            tokio::task::spawn_blocking(move || {
+                let folder = folder.ok_or("there is no skills folder to save to")?;
+                // Every saved change is kept as a version, written first.
+                let dir = folder.join(&draft.name);
+                let now = services::log::now_ms() as i64;
+                skill_versions::record_original(&dir, now)?;
+                skill_versions::record(&dir, &dir, &draft.files, now, Some(&session), None)?;
+                skills::save(&draft, &folder)
             })
             .await
             .unwrap_or_else(|err| Err(format!("cannot save the skill: {err}")))
