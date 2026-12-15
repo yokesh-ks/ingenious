@@ -1432,6 +1432,42 @@ async fn session_transcript(
     }))
 }
 
+/// A session's transcript to export as JSON: its messages, tool calls and
+/// their results in order. A running session exports what it has logged
+/// so far.
+async fn session_transcript(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<api_types::SessionTranscript> {
+    let Some(session) = db::get_session(&state.db, &id)
+        .await
+        .map_err(ProjectError::from)?
+    else {
+        return Err(ApiFailure(
+            StatusCode::NOT_FOUND,
+            "session not found".into(),
+        ));
+    };
+    let events = match state.events.log().cloned() {
+        Some(log) => {
+            let id = id.clone();
+            tokio::task::spawn_blocking(move || log.transcript(&id))
+                .await
+                .map_err(|e| ApiFailure::internal(e.to_string()))?
+                .map_err(|e| ApiFailure::internal(e.to_string()))?
+        }
+        None => Vec::new(),
+    };
+    Ok(Json(api_types::SessionTranscript {
+        running: state.agent.is_running(&id),
+        session_id: session.id,
+        project_id: session.project_id,
+        title: session.title,
+        exported_at: services::log::now_ms(),
+        events,
+    }))
+}
+
 /// The files the agent changed in a session, each with its latest diff,
 /// folded from the whole log, so a browser that loaded only the session's
 /// tail still lists every change.
