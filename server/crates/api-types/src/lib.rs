@@ -525,6 +525,16 @@ pub struct PresentedFile {
     pub name: String,
 }
 
+/// Body of `POST /api/sessions/{id}/move-to-project`: where a chat's folder
+/// goes when it becomes a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MoveToProjectRequest {
+    /// The existing folder the project's folder is made in.
+    pub parent: String,
+    /// The project folder's name; no folder of that name may exist yet.
+    pub name: String,
+}
+
 /// A program that can open a project's folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
