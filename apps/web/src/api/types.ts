@@ -323,6 +323,18 @@ parent: string,
  */
 name: string, };
 
+export type PresentedFiles = { files: Array<PresentedFile>, };
+
+export type PresentedFile = { 
+/**
+ * Relative to the session's folder, `/`-separated.
+ */
+path: string, 
+/**
+ * The file's name.
+ */
+name: string, };
+
 export type OpenApp = "file_manager" | "vs_code" | "terminal" | "default_app";
 
 export type OpenInRequest = { app: OpenApp, 

@@ -535,6 +535,22 @@ pub struct MoveToProjectRequest {
     pub name: String,
 }
 
+/// The `meta` of a `present_files` result: the files the agent presented
+/// to the user, shown as cards under its reply (PRD §6.2 Chats).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PresentedFiles {
+    pub files: Vec<PresentedFile>,
+}
+
+/// One presented file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PresentedFile {
+    /// Relative to the session's folder, `/`-separated.
+    pub path: String,
+    /// The file's name.
+    pub name: String,
+}
+
 /// A program that can open a project's folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
