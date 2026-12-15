@@ -318,6 +318,38 @@ fn a_gateway_figure_comes_first_then_the_catalogs_then_none() {
 }
 
 #[test]
+fn a_figure_the_user_entered_comes_before_the_catalogs() {
+    use api_types::{Figure, FigureSource, FigureSourceKind, ModelDetails, ProviderModel};
+    let mine = Figure {
+        value: 1,
+        source: FigureSource {
+            kind: FigureSourceKind::User,
+            name: "You".into(),
+            date: Some("2026-12-15".into()),
+        },
+    };
+    let provider = AnthropicProvider::new(Some("sk-1".into())).customized(
+        None,
+        Some(&[ProviderModel {
+            id: DEFAULT_MODEL.into(),
+            name: "Opus".into(),
+            context_window: None,
+            details: Some(ModelDetails {
+                input_price: Some(mine.clone()),
+                ..ModelDetails::default()
+            }),
+        }]),
+    );
+    let mut providers = Providers::new();
+    providers.register(provider);
+    let shown = &providers.catalog().providers[0].models[0].details;
+    let shipped = agent::catalog::details("anthropic", DEFAULT_MODEL);
+    assert_ne!(shipped.input_price, Some(mine.clone()));
+    assert_eq!(shown.input_price, Some(mine));
+    assert_eq!(shown.output_price, shipped.output_price);
+}
+
+#[test]
 fn the_first_configured_provider_is_the_default_whatever_its_position() {
     let (a, _) = echo("a", vec!["a1"]);
     let mut providers = Providers::new();

@@ -151,6 +151,7 @@ export default function CustomProviderPanel({
           <ModelList
             models={models}
             defaults={null}
+            editDetails
             onChange={setModels}
             fetchModels={fetchModels}
           />

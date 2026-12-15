@@ -1,4 +1,11 @@
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PlusIcon,
+  SearchIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { ProviderKeyStatus, ProviderModel } from "@/api/types";
@@ -15,6 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PROVIDER_KEY_PAGES } from "../provider-key-pages";
+import ModelDetailsEditor from "./ModelDetailsEditor";
 import {
   PANEL,
   PANEL_BODY,
@@ -121,6 +129,7 @@ export default function ProviderKeyPanel({
           <ModelList
             models={models}
             defaults={provider.default_models}
+            editDetails={provider.custom}
             onChange={setModels}
             fetchModels={() =>
               api.fetchProviderModels(provider.provider, {
@@ -206,6 +215,7 @@ function KeyField({
 export function ModelList({
   models,
   defaults,
+  editDetails = false,
   onChange,
   fetchModels,
 }: {
@@ -213,17 +223,29 @@ export function ModelList({
   /** The built-in models; `null` when the provider has no list of its own, so
    * the user's is the only one. */
   defaults: ProviderModel[] | null;
+  /** True for a custom provider, whose models' details the user can enter. */
+  editDetails?: boolean;
   onChange: (models: ProviderModel[] | null) => void;
   /** Asks the provider which models it serves, using what the form shows. */
   fetchModels: () => Promise<ProviderModel[]>;
 }) {
   const [adding, setAdding] = useState(false);
+  /** The rows whose details are open. */
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const toggle = (index: number) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(index)) next.add(index);
+      return next;
+    });
   // The built-in models show as rows too, and any change to them starts the
   // user's own list from them.
   const current = models ?? defaults ?? [];
   const update = (index: number, change: Partial<ProviderModel>) =>
     onChange(current.map((m, i) => (i === index ? { ...m, ...change } : m)));
   const move = (index: number, by: number) => {
+    // Open details follow a row's position, so close them when rows move.
+    setOpen(new Set());
     const next = [...current];
     const [moved] = next.splice(index, 1);
     next.splice(index + by, 0, moved);
@@ -251,53 +273,77 @@ export function ModelList({
         <ul className="flex flex-col gap-2">
           {current.map((model, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: an id changes as it is typed
-            <li key={index} className="flex items-start gap-1 rounded-lg border p-1.5">
-              <div className="flex min-w-0 flex-1 flex-col gap-1 @lg:flex-row">
-                <Input
-                  aria-label={`Model ID ${index + 1}`}
-                  placeholder="Model ID"
-                  value={model.id}
-                  onChange={(e) => update(index, { id: e.target.value })}
-                />
-                <Input
-                  aria-label={`Display name ${index + 1}`}
-                  placeholder="Display name"
-                  value={model.name}
-                  onChange={(e) => update(index, { name: e.target.value })}
-                />
+            <li key={index} className="flex flex-col gap-2 rounded-lg border p-1.5">
+              <div className="flex items-start gap-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-1 @lg:flex-row">
+                  <Input
+                    aria-label={`Model ID ${index + 1}`}
+                    placeholder="Model ID"
+                    value={model.id}
+                    onChange={(e) => update(index, { id: e.target.value })}
+                  />
+                  <Input
+                    aria-label={`Display name ${index + 1}`}
+                    placeholder="Display name"
+                    value={model.name}
+                    onChange={(e) => update(index, { name: e.target.value })}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Move model ${index + 1} up`}
+                  disabled={index === 0}
+                  onClick={() => move(index, -1)}
+                >
+                  <ArrowUpIcon />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Move model ${index + 1} down`}
+                  disabled={index === current.length - 1}
+                  onClick={() => move(index, 1)}
+                >
+                  <ArrowDownIcon />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Delete model ${index + 1}`}
+                  // A provider with its own list cannot be left with none: an empty
+                  // list means the built-in one.
+                  disabled={defaults !== null && current.length === 1}
+                  onClick={() => {
+                    setOpen(new Set());
+                    onChange(current.filter((_, i) => i !== index));
+                  }}
+                >
+                  <Trash2Icon />
+                </Button>
+                {editDetails && (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Details of model ${index + 1}`}
+                    aria-expanded={open.has(index)}
+                    onClick={() => toggle(index)}
+                  >
+                    <SlidersHorizontalIcon />
+                  </Button>
+                )}
               </div>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={`Move model ${index + 1} up`}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-              >
-                <ArrowUpIcon />
-              </Button>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={`Move model ${index + 1} down`}
-                disabled={index === current.length - 1}
-                onClick={() => move(index, 1)}
-              >
-                <ArrowDownIcon />
-              </Button>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={`Delete model ${index + 1}`}
-                // A provider with its own list cannot be left with none: an empty
-                // list means the built-in one.
-                disabled={defaults !== null && current.length === 1}
-                onClick={() => onChange(current.filter((_, i) => i !== index))}
-              >
-                <Trash2Icon />
-              </Button>
+              {editDetails && open.has(index) && (
+                <ModelDetailsEditor
+                  label={`Details of model ${index + 1}`}
+                  details={model.details}
+                  onChange={(details) => update(index, { details })}
+                />
+              )}
             </li>
           ))}
         </ul>

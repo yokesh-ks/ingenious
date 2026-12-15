@@ -180,8 +180,9 @@ fn civil_date(days: u64) -> String {
 }
 
 /// `picks` as the models of the provider named `provider`: one it already
-/// knows keeps its effort options and figures, and Ingenious assumes nothing
-/// about any other.
+/// knows keeps its effort options, and Ingenious assumes nothing about any
+/// other. Figures come from the pick alone, so one the user cleared stays
+/// cleared; the shipped catalog still fills in the rest.
 pub fn fit_models(provider: &str, known: &[ModelInfo], picks: &[ProviderModel]) -> Vec<ModelInfo> {
     picks
         .iter()
@@ -191,8 +192,7 @@ pub fn fit_models(provider: &str, known: &[ModelInfo], picks: &[ProviderModel]) 
                 id: pick.id.clone(),
                 name: pick.name.clone(),
                 efforts: known.map(|m| m.efforts.clone()).unwrap_or_default(),
-                details: reported_details(provider, pick)
-                    .or(known.map(|m| m.details.clone()).unwrap_or_default()),
+                details: reported_details(provider, pick),
             }
         })
         .collect()

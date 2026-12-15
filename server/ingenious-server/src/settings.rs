@@ -460,8 +460,9 @@ async fn save_customizations(
         .map_err(|e| ApiFailure::internal(e.to_string()))
 }
 
-/// The blank-free model list, with each repeated id kept once. `None` when
-/// nothing is left, which means the provider's own list.
+/// The blank-free model list, with each repeated id kept once and the
+/// figures the user entered stamped. `None` when nothing is left, which means
+/// the provider's own list.
 fn clean_models(models: Option<Vec<ProviderModel>>) -> Option<Vec<ProviderModel>> {
     let mut seen = std::collections::HashSet::new();
     let models: Vec<ProviderModel> = models?
@@ -481,11 +482,26 @@ fn clean_models(models: Option<Vec<ProviderModel>>) -> Option<Vec<ProviderModel>
                 id,
                 name,
                 context_window: model.context_window,
-                details: model.details,
+                details: model
+                    .details
+                    .map(stamp_entered)
+                    .filter(|d| *d != ModelDetails::default()),
             })
         })
         .collect();
     (!models.is_empty()).then_some(models)
+}
+
+/// `details` with each figure the user entered named as theirs and dated
+/// today when it has no date yet, which is how the form marks a new value.
+fn stamp_entered(mut details: ModelDetails) -> ModelDetails {
+    for source in details.sources_mut() {
+        if source.kind == FigureSourceKind::User {
+            source.name = "You".to_string();
+            source.date.get_or_insert_with(agent::providers::today);
+        }
+    }
+    details
 }
 
 /// Asks the provider at `base_url` whether it will serve us, so that a wrong
@@ -1715,6 +1731,62 @@ mod tests {
         let model = &state.agent.providers().catalog().providers[0].models[0];
         let source = &model.details.input_price.as_ref().unwrap().source;
         assert_eq!(source.name, "My Gateway");
+    }
+
+    fn entered(value: u64, date: Option<&str>) -> Value {
+        json!({ "value": value, "source": { "kind": "user", "name": "", "date": date } })
+    }
+
+    #[tokio::test]
+    async fn entered_details_are_the_users_and_can_be_changed_and_cleared() {
+        let dir = temp();
+        let (api, state) = start_custom(&dir).await;
+        let mut body = custom_body();
+        body["models"] = json!([{ "id": "model-a", "name": "A", "details": {
+            "context_window": entered(32_000, None),
+            "input_price": entered(500_000, None),
+            "output_price": { "value": 9, "source":
+                { "kind": "provider", "name": "My Gateway", "date": "2026-12-01" } },
+        }}]);
+        let (status, text) = call(
+            reqwest::Method::POST,
+            &format!("{api}/custom-providers"),
+            Some(body),
+        )
+        .await;
+        assert_eq!(status, 200, "{text}");
+        let details = |state: &AppState| {
+            state.agent.providers().catalog().providers[0].models[0]
+                .details
+                .clone()
+        };
+        let shown = details(&state);
+        let input = shown.input_price.unwrap();
+        assert_eq!(input.value, 500_000);
+        assert_eq!(input.source.kind, api_types::FigureSourceKind::User);
+        assert_eq!(input.source.name, "You");
+        assert_eq!(input.source.date, Some(agent::providers::today()));
+        assert_eq!(shown.output_price.unwrap().source.name, "My Gateway");
+
+        // Changed and cleared, then kept across a restart.
+        let (status, text) = call(
+            reqwest::Method::PUT,
+            &format!("{api}/providers/my-gateway/customization"),
+            Some(
+                json!({ "models": [{ "id": "model-a", "name": "A", "details": {
+                    "context_window": entered(64_000, Some("2026-12-02")),
+                }}]}),
+            ),
+        )
+        .await;
+        assert_eq!(status, 200, "{text}");
+        let (_, restarted) = start_custom(&dir).await;
+        let shown = details(&restarted);
+        let window = shown.context_window.unwrap();
+        assert_eq!(window.value, 64_000);
+        assert_eq!(window.source.date.as_deref(), Some("2026-12-02"));
+        assert_eq!(shown.input_price, None);
+        assert_eq!(shown.output_price, None);
     }
 
     #[tokio::test]
