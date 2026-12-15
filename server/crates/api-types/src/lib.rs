@@ -434,12 +434,24 @@ pub struct ProviderModel {
     pub context_window: Option<u64>,
 }
 
-/// Body of `PUT /api/settings/providers/{id}/customization`: what the user
-/// changed about a provider. `None` means use the provider's own.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// What the user changed about a provider, as it is saved. `None` means use
+/// the provider's own.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderCustomization {
     pub base_url: Option<String>,
     pub models: Option<Vec<ProviderModel>>,
+}
+
+/// Body of `PUT /api/settings/providers/{id}/customization`. A new base URL is
+/// checked before it is saved, with `key` when the form holds one; this request
+/// never stores the key.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetProviderCustomizationRequest {
+    pub base_url: Option<String>,
+    pub models: Option<Vec<ProviderModel>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub key: Option<String>,
 }
 
 /// Body of `POST /api/settings/providers/{id}/models/fetch`: what the form
@@ -1143,7 +1155,7 @@ pub fn typescript_bindings() -> String {
         AddCustomProviderRequest::decl(&cfg),
         ProviderKeyTest::decl(&cfg),
         ProviderModel::decl(&cfg),
-        ProviderCustomization::decl(&cfg),
+        SetProviderCustomizationRequest::decl(&cfg),
         FetchModelsRequest::decl(&cfg),
         SetProviderKeyRequest::decl(&cfg),
         GitHubConnection::decl(&cfg),

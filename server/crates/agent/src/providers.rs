@@ -104,6 +104,37 @@ pub trait CustomizableProvider: ModelProvider {
         models: Option<&[ProviderModel]>,
     ) -> Arc<dyn ModelProvider>;
     fn models_request(&self, base_url: &str, key: &str) -> ModelListRequest;
+    /// Like [`CustomizableProvider::customized`], but with its own `key`, to
+    /// try a base URL before saving it.
+    fn probe(
+        &self,
+        base_url: &str,
+        models: Option<&[ProviderModel]>,
+        key: &str,
+    ) -> Arc<dyn ModelProvider>;
+}
+
+/// Sends the smallest real request the provider's first model accepts, since
+/// only a call that needs the key can show it works. Goes through the adapter,
+/// so every provider gets this without extra code.
+pub async fn try_request(provider: &dyn ModelProvider) -> Result<(), ModelError> {
+    let model = provider
+        .models()
+        .into_iter()
+        .next()
+        .ok_or(ModelError::NoProvider)?;
+    let mut replies = provider.client(&model.id).stream(ModelRequest {
+        messages: vec![ChatMessage::user_text("Hi")],
+        tools: Vec::new(),
+        system: None,
+        effort: None,
+        // The smallest reply the OpenAI Responses API allows.
+        max_tokens: Some(16),
+    });
+    while let Some(reply) = replies.recv().await {
+        reply?;
+    }
+    Ok(())
 }
 
 /// `picks` as this provider's models: one it already knows keeps its effort
@@ -276,29 +307,12 @@ impl Providers {
         SessionModel { effort, ..model }
     }
 
-    /// Checks a provider's key with the smallest real request its first model
-    /// accepts, since only a call that needs the key can show it works. Goes
-    /// through the adapter, so every provider gets this without extra code.
+    /// Checks a provider's key with [`try_request`].
     pub async fn test_key(&self, id: &str) -> Result<(), ModelError> {
         let provider = self
             .get(id)
             .ok_or_else(|| ModelError::UnknownProvider(id.to_string()))?;
-        let model = provider
-            .models()
-            .into_iter()
-            .next()
-            .ok_or(ModelError::NoProvider)?;
-        let mut replies = provider.client(&model.id).stream(ModelRequest {
-            messages: vec![ChatMessage::user_text("Hi")],
-            tools: Vec::new(),
-            system: None,
-            effort: None,
-            max_tokens: Some(1),
-        });
-        while let Some(reply) = replies.recv().await {
-            reply?;
-        }
-        Ok(())
+        try_request(provider.as_ref()).await
     }
 
     /// What a new session can pick from: configured providers only. The

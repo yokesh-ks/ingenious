@@ -152,7 +152,7 @@ async fn its_key_can_be_tested_like_any_providers() {
     providers.test_key("nvidia").await.unwrap();
 
     let body = seen.body.lock().unwrap().clone().unwrap();
-    assert_eq!(body["max_tokens"], 1);
+    assert_eq!(body["max_tokens"], 16);
     assert!(body.get("reasoning_effort").is_none());
 }
 

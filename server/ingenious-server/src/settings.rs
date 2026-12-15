@@ -10,12 +10,14 @@ use std::{
 use agent::{
     anthropic::AnthropicProvider,
     openai_compat::{check_base_url, OpenAiCompatProvider},
-    providers::{current_key, fetch_models, CustomizableProvider, KeyHandle, Providers},
+    providers::{
+        current_key, fetch_models, try_request, CustomizableProvider, KeyHandle, Providers,
+    },
 };
 use api_types::{
     AddCustomProviderRequest, ApiProtocol, FetchCustomModelsRequest, FetchModelsRequest, KeySource,
     ProviderCustomization, ProviderKeyStatus, ProviderKeyTest, ProviderModel, SessionDefaults,
-    SetProviderKeyRequest,
+    SetProviderCustomizationRequest, SetProviderKeyRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -138,7 +140,8 @@ impl Settings {
     }
 
     /// Swaps in the adapter with `customization` applied. It shares the
-    /// provider's key, and sessions already open keep their client.
+    /// provider's key. Open sessions keep their client until
+    /// [`agent::Agent::refresh_provider`].
     fn apply_customization(
         &self,
         id: &str,
@@ -482,12 +485,51 @@ fn clean_models(models: Option<Vec<ProviderModel>>) -> Option<Vec<ProviderModel>
     (!models.is_empty()).then_some(models)
 }
 
-/// Saves a provider's base URL and model list; sessions opened afterwards use
-/// them.
+/// Asks the provider at `base_url` whether it will serve us, so that a wrong
+/// URL cannot replace a working one. The model list costs nothing; a gateway
+/// without one is tried with the key test's small request. With no key
+/// there is nothing to ask with.
+async fn check_endpoint(
+    provider: &ProviderKey,
+    base_url: &str,
+    models: Option<&[ProviderModel]>,
+    typed_key: Option<&str>,
+) -> Result<(), ApiFailure> {
+    let Some(adapter) = &provider.adapter else {
+        return Ok(());
+    };
+    let typed_key = typed_key.map(str::trim).filter(|key| !key.is_empty());
+    let Some(key) = typed_key
+        .map(String::from)
+        .or_else(|| current_key(&provider.handle))
+    else {
+        return Ok(());
+    };
+    let listed = list_models(adapter.as_ref(), base_url, &key, &provider.name).await;
+    if listed.is_ok() {
+        return Ok(());
+    }
+    let probe = adapter.probe(base_url, models, &key);
+    let reason = match tokio::time::timeout(KEY_TEST_TIMEOUT, try_request(probe.as_ref())).await {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(err)) => err.to_string().replace(&key, &hint(&key)),
+        Err(_) => format!("no answer within {} seconds", KEY_TEST_TIMEOUT.as_secs()),
+    };
+    Err(ApiFailure::new(
+        StatusCode::BAD_GATEWAY,
+        format!(
+            "{} did not accept {base_url}, so nothing was saved: {reason}",
+            provider.name
+        ),
+    ))
+}
+
+/// Saves a provider's base URL and model list. A new base URL applies to open
+/// sessions from their next request; one the provider rejects saves nothing.
 async fn set_customization(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
-    Json(body): Json<ProviderCustomization>,
+    Json(body): Json<SetProviderCustomizationRequest>,
 ) -> Result<Json<ProviderKeyStatus>, ApiFailure> {
     let known = provider(&state, &id)?;
     let base_url = match body.base_url.as_deref().map(str::trim) {
@@ -500,12 +542,20 @@ async fn set_customization(
         base_url,
         models: clean_models(body.models),
     };
+    let moved = known.customization.base_url != customization.base_url;
+    if let Some(url) = customization.base_url.as_deref().filter(|_| moved) {
+        let models = customization.models.as_deref();
+        check_endpoint(&known, url, models, body.key.as_deref()).await?;
+    }
     let mut all = saved_customizations(&state.db).await;
     all.insert(id.clone(), customization.clone());
     save_customizations(&state, &all).await?;
     state
         .settings
         .apply_customization(&id, customization, state.agent.providers());
+    if moved {
+        state.agent.refresh_provider(&id);
+    }
     if current_key(&known.handle).is_some() {
         record_key_result(&state, &id, Some(true)).await?;
     }
@@ -873,7 +923,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_working_key_passes_with_a_one_token_request() {
+    async fn a_working_key_passes_with_a_small_request() {
         let stream = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
         let (url, seen) = fake_api(200, stream).await;
         let api = start_with_anthropic(&url, Some("sk-good")).await;
@@ -888,7 +938,7 @@ mod tests {
         assert_eq!(status, 200);
         let body: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(body, json!({ "ok": true, "message": null }));
-        assert_eq!(seen.lock().unwrap()[0]["max_tokens"], 1);
+        assert_eq!(seen.lock().unwrap()[0]["max_tokens"], 16);
     }
 
     #[tokio::test]
@@ -1097,12 +1147,13 @@ mod tests {
         let dir = temp();
         let (api, state) = start_custom(&dir).await;
         let provider = with_custom(&api).await;
+        let (url, _) = fake_models(200, r#"{"data":[]}"#).await;
 
         let (status, body) = call(
             reqwest::Method::PUT,
             &format!("{provider}/customization"),
             Some(json!({
-                "base_url": " https://other.example.com/v2/ ",
+                "base_url": format!(" {url}/ "),
                 "models": [
                     { "id": " new-1 ", "name": " New One " },
                     { "id": "new-2", "name": "" },
@@ -1115,7 +1166,7 @@ mod tests {
 
         assert_eq!(status, 200, "{body}");
         let body: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(body["base_url"], "https://other.example.com/v2");
+        assert_eq!(body["base_url"], url);
         assert_eq!(body["default_base_url"], "https://gw.example.com/v1");
         let expected = json!([
             { "id": "new-1", "name": "New One" },
@@ -1157,6 +1208,168 @@ mod tests {
         )
         .await;
         assert_eq!(status, 400);
+    }
+
+    /// Saves `base_url` for the provider at `provider`, with an optional typed key.
+    async fn save_url(provider: &str, base_url: &str, key: Option<&str>) -> (u16, String) {
+        call(
+            reqwest::Method::PUT,
+            &format!("{provider}/customization"),
+            Some(json!({ "base_url": base_url, "models": null, "key": key })),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_base_url_the_provider_rejects_keeps_the_working_one() {
+        let (good, _) = fake_models(200, r#"{"data":[]}"#).await;
+        // Refuses every route: the model list and the message request.
+        let app = Router::new().fallback(|| async {
+            let body = r#"{"error":{"message":"bad key gw-secret-5678"}}"#;
+            (StatusCode::UNAUTHORIZED, body)
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let bad = format!("http://{}/v1", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let dir = temp();
+        let (api, _state) = start_custom(&dir).await;
+        let provider = with_custom(&api).await;
+        assert_eq!(save_url(&provider, &good, None).await.0, 200);
+
+        let (status, body) = save_url(&provider, &bad, None).await;
+
+        assert_eq!(status, 502, "{body}");
+        assert!(
+            body.contains("401") && !body.contains("gw-secret"),
+            "{body}"
+        );
+        let (_, listed) = call(reqwest::Method::GET, &format!("{api}/providers"), None).await;
+        assert!(listed.contains(&good) && !listed.contains(&bad), "{listed}");
+        let (restarted, _) = start_custom(&dir).await;
+        let (_, listed) = call(
+            reqwest::Method::GET,
+            &format!("{restarted}/providers"),
+            None,
+        )
+        .await;
+        assert!(listed.contains(&good) && !listed.contains(&bad), "{listed}");
+    }
+
+    #[tokio::test]
+    async fn a_new_base_url_is_checked_with_the_typed_key_without_storing_it() {
+        let (url, seen) = fake_models(200, r#"{"data":[]}"#).await;
+        let dir = temp();
+        let (api, _state) = start_custom(&dir).await;
+        let provider = with_custom(&api).await;
+
+        let (status, body) = save_url(&provider, &url, Some(" new-key ")).await;
+
+        assert_eq!(status, 200, "{body}");
+        assert!(body.contains("…5678"), "the saved key is untouched: {body}");
+        assert_eq!(seen.lock().unwrap().as_slice(), ["Bearer new-key"]);
+    }
+
+    #[tokio::test]
+    async fn an_unchanged_or_cleared_base_url_is_not_checked() {
+        let (url, seen) = fake_models(200, r#"{"data":[]}"#).await;
+        let dir = temp();
+        let (api, _state) = start_custom(&dir).await;
+        let provider = with_custom(&api).await;
+        save_url(&provider, &url, None).await;
+
+        assert_eq!(save_url(&provider, &url, None).await.0, 200);
+        assert_eq!(save_url(&provider, "", None).await.0, 200);
+
+        assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_gateway_without_a_model_list_is_checked_with_a_small_request() {
+        let stream = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+        let (url, seen) = fake_api(200, stream).await;
+        let dir = temp();
+        let (api, _state) = start_custom(&dir).await;
+        let mut body = custom_body();
+        body["protocol"] = json!("anthropic_messages");
+        call(
+            reqwest::Method::POST,
+            &format!("{api}/custom-providers"),
+            Some(body),
+        )
+        .await;
+
+        let (status, saved) = save_url(&format!("{api}/providers/my-gateway"), &url, None).await;
+
+        assert_eq!(status, 200, "{saved}");
+        assert_eq!(seen.lock().unwrap()[0]["max_tokens"], 16);
+    }
+
+    #[tokio::test]
+    async fn a_web_page_answering_200_is_not_taken_for_a_provider() {
+        // A catch-all site: every route answers 200 with HTML.
+        let app = Router::new().fallback(|| async { "<html><body>Welcome</body></html>" });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let page = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        for protocol in ["openai_chat", "openai_responses", "anthropic_messages"] {
+            let dir = temp();
+            let (api, _state) = start_custom(&dir).await;
+            let mut body = custom_body();
+            body["protocol"] = json!(protocol);
+            call(
+                reqwest::Method::POST,
+                &format!("{api}/custom-providers"),
+                Some(body),
+            )
+            .await;
+
+            let (status, saved) =
+                save_url(&format!("{api}/providers/my-gateway"), &page, None).await;
+
+            assert_eq!(status, 502, "{protocol}: {saved}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_open_session_sends_its_next_request_to_the_new_base_url() {
+        let stream = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+        let (old, old_seen) = fake_api(200, stream).await;
+        let (new, new_seen) = fake_api(200, stream).await;
+        let dir = temp();
+        let (api, state) = start_custom(&dir).await;
+        let mut body = custom_body();
+        body["protocol"] = json!("anthropic_messages");
+        body["base_url"] = json!(old);
+        call(
+            reqwest::Method::POST,
+            &format!("{api}/custom-providers"),
+            Some(body),
+        )
+        .await;
+        let choice = agent::providers::ModelChoice {
+            provider: "my-gateway".into(),
+            model: "model-a".into(),
+            effort: None,
+        };
+        state
+            .agent
+            .open_session_with("s1", agent::tools::ToolBox::new(&dir), &choice)
+            .unwrap();
+
+        let (status, saved) = save_url(&format!("{api}/providers/my-gateway"), &new, None).await;
+        assert_eq!(status, 200, "{saved}");
+        state.agent.send_message("s1", "hello").unwrap();
+
+        // The check asked the new URL once; the session's request is the second.
+        for _ in 0..100 {
+            if new_seen.lock().unwrap().len() + old_seen.lock().unwrap().len() > 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(old_seen.lock().unwrap().len(), 0);
+        assert_eq!(new_seen.lock().unwrap().len(), 2);
     }
 
     /// A stand-in for a provider's model list that records the auth header.
@@ -1278,7 +1491,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_custom_provider_keeps_its_protocol_across_a_restart() {
-        let (url, seen) = fake_api(200, "").await;
+        let (url, seen) = fake_api(200, "data: {\"type\":\"message_stop\"}\n\n").await;
         let dir = temp();
         let (api, _state) = start_custom(&dir).await;
         let mut body = custom_body();

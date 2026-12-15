@@ -61,8 +61,15 @@ export default function ProviderKeyPanel({
     setError(null);
     try {
       // A failed key leaves the rest saved, and trying again only repeats the key.
+      // A rejected base URL saves neither.
       let status = provider;
-      if (customized) status = await api.setProviderCustomization(provider.provider, customization);
+      if (customized) {
+        status = await api.setProviderCustomization(provider.provider, {
+          ...customization,
+          // So a new base URL is checked with the key it will be used with.
+          ...(typedKey && { key: key.trim() }),
+        });
+      }
       if (typedKey) status = await api.setProviderKey(provider.provider, key);
       onSaved(status);
     } catch (err) {
