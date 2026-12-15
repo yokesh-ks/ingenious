@@ -1,8 +1,34 @@
-import { ChevronDownIcon, MessageSquarePlusIcon, PinIcon, RotateCcwIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  ChevronDownIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  MessageSquarePlusIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  PinIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { api } from "@/api/client";
-import type { Session } from "@/api/types";
+import type { ChatFolder, Session } from "@/api/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -15,7 +41,12 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import ChatFolderDialog from "@/features/session/components/ChatFolderDialog";
 import SessionRowActions from "@/features/session/components/SessionRowActions";
+import {
+  notifyChatFoldersChanged,
+  useChatFolders,
+} from "@/features/session/hooks/use-chat-folders";
 import {
   CHAT_LIST,
   notifySessionsChanged,
@@ -23,23 +54,32 @@ import {
 } from "@/features/session/hooks/use-project-sessions";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 
+const ICON_BUTTON =
+  "flex size-5 items-center justify-center rounded-md text-sidebar-foreground outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 ring-sidebar-ring disabled:opacity-50 [&>svg]:size-3.5";
+
 /**
  * The Work sidebar's Chat list: start a chat, pick one, and pin, rename,
- * archive or delete it (PRD §6.2 Chats). Pinned chats come first.
+ * archive or delete it (PRD §6.2 Chats). Pinned chats come first. Chat
+ * folders group chats under a shared instruction, each with its own
+ * new-chat icon; chats outside any folder follow them.
  */
 export default function ChatsNav() {
   const { sessions: chats, archived, error: listError } = useChats();
+  const { folders, error: foldersError } = useChatFolders();
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  /** The folder whose dialog is open: `"new"` for a new one. */
+  const [editing, setEditing] = useState<ChatFolder | "new" | null>(null);
+  const [deleting, setDeleting] = useState<ChatFolder | null>(null);
   const path = usePath();
   const activeId = matchPath("/chats/:sessionId", path)?.sessionId ?? null;
-  const shownError = error ?? listError;
+  const shownError = error ?? listError ?? foldersError;
 
-  async function newChat() {
+  async function newChat(folderId?: string) {
     setError(null);
     setCreating(true);
     try {
-      const created = await api.createChat();
+      const created = await api.createChat(folderId);
       notifySessionsChanged(CHAT_LIST);
       navigate(`/chats/${created.id}`);
     } catch (err) {
@@ -49,16 +89,48 @@ export default function ChatsNav() {
     }
   }
 
+  async function deleteFolder(folder: ChatFolder) {
+    setError(null);
+    try {
+      await api.deleteChatFolder(folder.id);
+      notifyChatFoldersChanged();
+      notifySessionsChanged(CHAT_LIST);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  const known = new Set((folders ?? []).map((f) => f.id));
+  const unfiled = chats?.filter((c) => !c.chat_folder_id || !known.has(c.chat_folder_id)) ?? null;
+  const row = (chat: Session) => (
+    <ChatRow
+      key={chat.id}
+      chat={chat}
+      activeId={activeId}
+      nextId={chats?.find((c) => c.id !== chat.id)?.id ?? null}
+      onError={setError}
+    />
+  );
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel className="text-sm font-semibold">Chats</SidebarGroupLabel>
+      <SidebarGroupAction
+        type="button"
+        title="New folder"
+        aria-label="New folder"
+        className="right-9"
+        onClick={() => setEditing("new")}
+      >
+        <FolderPlusIcon />
+      </SidebarGroupAction>
       <SidebarGroupAction
         type="button"
         title="New chat"
         aria-label="New chat"
         disabled={creating}
         className="disabled:opacity-50"
-        onClick={newChat}
+        onClick={() => newChat()}
       >
         <MessageSquarePlusIcon />
       </SidebarGroupAction>
@@ -72,42 +144,24 @@ export default function ChatsNav() {
           {chats === null && !shownError && (
             <p className="px-2 py-1 text-xs text-muted-foreground">Loading…</p>
           )}
+          {(folders ?? []).map((folder) => (
+            <FolderGroup
+              key={folder.id}
+              folder={folder}
+              creating={creating}
+              onNewChat={() => newChat(folder.id)}
+              onEdit={() => setEditing(folder)}
+              onDelete={() => setDeleting(folder)}
+            >
+              {(chats ?? []).filter((c) => c.chat_folder_id === folder.id).map(row)}
+            </FolderGroup>
+          ))}
           {chats?.length === 0 && (
             <p className="px-2 py-1 text-xs text-muted-foreground">No chats yet.</p>
           )}
-          {chats && chats.length > 0 && (
+          {unfiled && unfiled.length > 0 && (
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
-              {chats.map((chat) => (
-                <SidebarMenuSubItem key={chat.id}>
-                  <SidebarMenuSubButton
-                    asChild
-                    isActive={chat.id === activeId}
-                    className="translate-x-0 pl-2 group-focus-within/menu-sub-item:pr-18 group-hover/menu-sub-item:pr-18"
-                  >
-                    <Link
-                      to={`/chats/${chat.id}`}
-                      aria-current={chat.id === activeId ? "page" : undefined}
-                    >
-                      {chat.running && (
-                        <span
-                          role="status"
-                          aria-label="Running"
-                          className="size-2 shrink-0 animate-pulse rounded-full bg-primary"
-                        />
-                      )}
-                      {chat.pinned && <PinIcon aria-label="Pinned" className="shrink-0" />}
-                      <span className="truncate">{chat.title}</span>
-                    </Link>
-                  </SidebarMenuSubButton>
-                  <SessionRowActions
-                    session={chat}
-                    project={null}
-                    active={chat.id === activeId}
-                    nextSessionId={chats.find((c) => c.id !== chat.id)?.id ?? null}
-                    onError={setError}
-                  />
-                </SidebarMenuSubItem>
-              ))}
+              {unfiled.map(row)}
             </SidebarMenuSub>
           )}
           {archived.length > 0 && (
@@ -115,7 +169,154 @@ export default function ChatsNav() {
           )}
         </SidebarMenu>
       </SidebarGroupContent>
+      <ChatFolderDialog
+        open={editing !== null}
+        folder={editing === "new" ? null : editing}
+        onClose={() => setEditing(null)}
+      />
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete folder "{deleting?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its chats stay in the Chat list, outside any folder, and keep the instruction they
+              started with.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (deleting) deleteFolder(deleting);
+              }}
+            >
+              Delete folder
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SidebarGroup>
+  );
+}
+
+/** One chat's row: its link and its actions. */
+function ChatRow({
+  chat,
+  activeId,
+  nextId,
+  onError,
+}: {
+  chat: Session;
+  activeId: string | null;
+  /** Where to go when this chat, being open, leaves the list. */
+  nextId: string | null;
+  onError: (message: string | null) => void;
+}) {
+  return (
+    <SidebarMenuSubItem>
+      <SidebarMenuSubButton
+        asChild
+        isActive={chat.id === activeId}
+        className="translate-x-0 pl-2 group-focus-within/menu-sub-item:pr-18 group-hover/menu-sub-item:pr-18"
+      >
+        <Link to={`/chats/${chat.id}`} aria-current={chat.id === activeId ? "page" : undefined}>
+          {chat.running && (
+            <span
+              role="status"
+              aria-label="Running"
+              className="size-2 shrink-0 animate-pulse rounded-full bg-primary"
+            />
+          )}
+          {chat.pinned && <PinIcon aria-label="Pinned" className="shrink-0" />}
+          <span className="truncate">{chat.title}</span>
+        </Link>
+      </SidebarMenuSubButton>
+      <SessionRowActions
+        session={chat}
+        project={null}
+        active={chat.id === activeId}
+        nextSessionId={nextId}
+        onError={onError}
+      />
+    </SidebarMenuSubItem>
+  );
+}
+
+/** A chat folder, open by default, with its chats and its actions. */
+function FolderGroup({
+  folder,
+  creating,
+  onNewChat,
+  onEdit,
+  onDelete,
+  children,
+}: {
+  folder: ChatFolder;
+  creating: boolean;
+  onNewChat: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  children: ReactNode[];
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <Collapsible defaultOpen>
+      <SidebarMenuItem>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton className="pr-14 data-[state=closed]:[&>svg:last-child]:-rotate-90">
+            <FolderIcon />
+            <span className="truncate">{folder.name}</span>
+            <ChevronDownIcon className="size-3.5! transition-transform" />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <div className="absolute top-1.5 right-1 flex items-center gap-0.5">
+          <DropdownMenu modal={false} onOpenChange={setMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                title="Folder actions"
+                aria-label={`Actions for folder ${folder.name}`}
+                className={`${ICON_BUTTON} ${menuOpen ? "" : "md:opacity-0"} group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100`}
+              >
+                <MoreHorizontalIcon />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="bottom"
+              align="start"
+              onCloseAutoFocus={(event) => event.preventDefault()}
+            >
+              <DropdownMenuItem onSelect={onEdit}>
+                <PencilIcon /> Edit folder
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash2Icon /> Delete folder
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button
+            type="button"
+            title="New chat in this folder"
+            aria-label={`New chat in ${folder.name}`}
+            disabled={creating}
+            className={ICON_BUTTON}
+            onClick={onNewChat}
+          >
+            <MessageSquarePlusIcon />
+          </button>
+        </div>
+        <CollapsibleContent>
+          <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0 pl-3">
+            {children.length > 0 ? (
+              children
+            ) : (
+              <p className="px-2 py-1 text-xs text-muted-foreground">No chats in this folder.</p>
+            )}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
   );
 }
 

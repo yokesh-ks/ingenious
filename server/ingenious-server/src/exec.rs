@@ -356,6 +356,7 @@ async fn start(state: &AppState, args: &ExecArgs) -> Result<String, String> {
     let body = CreateSessionRequest {
         model: None,
         approval_mode: args.approval_mode.map(Into::into),
+        ..Default::default()
     };
     let (choice, approval_mode) = crate::projects::new_session_choices(state, &body)
         .await

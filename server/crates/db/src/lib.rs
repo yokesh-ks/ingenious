@@ -59,6 +59,8 @@ pub struct SessionRow {
     pub kind: String,
     /// A chat's scratch folder; `None` for a project session.
     pub folder: Option<String>,
+    /// The chat folder a chat is filed under, if any.
+    pub chat_folder_id: Option<String>,
 }
 
 /// What to change about a session; `None` leaves that part as it is.
@@ -104,10 +106,11 @@ type SessionTuple = (
     Option<i64>,
     String,
     Option<String>,
+    Option<String>,
 );
 
 const SESSION_COLUMNS: &str = "id, project_id, title, created_at, updated_at, provider, model, \
-     effort, approval_mode, pinned_at, archived_at, kind, folder";
+     effort, approval_mode, pinned_at, archived_at, kind, folder, chat_folder_id";
 
 fn session(row: SessionTuple) -> SessionRow {
     let (
@@ -124,6 +127,7 @@ fn session(row: SessionTuple) -> SessionRow {
         archived_at,
         kind,
         folder,
+        chat_folder_id,
     ) = row;
     let model = match (provider, model, effort) {
         (Some(provider), Some(model), Some(effort)) => Some(SessionModelRow {
@@ -145,6 +149,7 @@ fn session(row: SessionTuple) -> SessionRow {
         archived: archived_at.is_some(),
         kind,
         folder,
+        chat_folder_id,
     }
 }
 
@@ -385,14 +390,28 @@ pub async fn create_chat_session(
     now: i64,
     model: Option<&SessionModelRow>,
 ) -> Result<SessionRow, DbError> {
+    create_chat_session_in(pool, chats_root, title, now, model, None).await
+}
+
+/// Like [`create_chat_session`], filed under chat folder `chat_folder`
+/// (when given), whose instruction the chat keeps a copy of from now on.
+pub async fn create_chat_session_in(
+    pool: &SqlitePool,
+    chats_root: &std::path::Path,
+    title: &str,
+    now: i64,
+    model: Option<&SessionModelRow>,
+    chat_folder: Option<&str>,
+) -> Result<SessionRow, DbError> {
     let (id,): (String,) = sqlx::query_as("SELECT lower(hex(randomblob(16)))")
         .fetch_one(pool)
         .await?;
     let folder = chats_root.join(&id);
     let row: SessionTuple = sqlx::query_as(&format!(
         "INSERT INTO sessions (id, project_id, kind, folder, title, created_at, updated_at,
-                               provider, model, effort)
-         VALUES (?1, NULL, 'chat', ?2, ?3, ?4, ?4, ?5, ?6, ?7)
+                               provider, model, effort, chat_folder_id, instruction_snapshot)
+         VALUES (?1, NULL, 'chat', ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8,
+                 (SELECT instruction FROM chat_folders WHERE id = ?8))
          RETURNING {SESSION_COLUMNS}"
     ))
     .bind(&id)
@@ -402,9 +421,115 @@ pub async fn create_chat_session(
     .bind(model.map(|m| m.provider.as_str()))
     .bind(model.map(|m| m.model.as_str()))
     .bind(model.map(|m| m.effort.as_str()))
+    .bind(chat_folder)
     .fetch_one(pool)
     .await?;
     Ok(session(row))
+}
+
+/// The copy of its folder's instruction that chat `id` was started with;
+/// `None` when it was started outside a folder.
+pub async fn instruction_snapshot(pool: &SqlitePool, id: &str) -> Result<Option<String>, DbError> {
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT instruction_snapshot FROM sessions WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(row.and_then(|(text,)| text))
+}
+
+/// A folder that groups chats under a shared instruction (PRD §6.2 Chats).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatFolderRow {
+    pub id: String,
+    pub name: String,
+    pub instruction: String,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: i64,
+}
+
+type ChatFolderTuple = (String, String, String, i64);
+
+fn chat_folder((id, name, instruction, created_at): ChatFolderTuple) -> ChatFolderRow {
+    ChatFolderRow {
+        id,
+        name,
+        instruction,
+        created_at,
+    }
+}
+
+pub async fn create_chat_folder(
+    pool: &SqlitePool,
+    name: &str,
+    instruction: &str,
+    now: i64,
+) -> Result<ChatFolderRow, DbError> {
+    let row: ChatFolderTuple = sqlx::query_as(
+        "INSERT INTO chat_folders (id, name, instruction, created_at)
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3)
+         RETURNING id, name, instruction, created_at",
+    )
+    .bind(name)
+    .bind(instruction)
+    .bind(now)
+    .fetch_one(pool)
+    .await?;
+    Ok(chat_folder(row))
+}
+
+/// Every chat folder, by name.
+pub async fn list_chat_folders(pool: &SqlitePool) -> Result<Vec<ChatFolderRow>, DbError> {
+    let rows: Vec<ChatFolderTuple> = sqlx::query_as(
+        "SELECT id, name, instruction, created_at FROM chat_folders
+         ORDER BY lower(name), created_at",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(chat_folder).collect())
+}
+
+pub async fn get_chat_folder(
+    pool: &SqlitePool,
+    id: &str,
+) -> Result<Option<ChatFolderRow>, DbError> {
+    let row: Option<ChatFolderTuple> =
+        sqlx::query_as("SELECT id, name, instruction, created_at FROM chat_folders WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(row.map(chat_folder))
+}
+
+/// Renames a chat folder or changes its instruction (`None` leaves that
+/// part as it is); false when there is no such folder. Chats already
+/// started keep the instruction they started with.
+pub async fn update_chat_folder(
+    pool: &SqlitePool,
+    id: &str,
+    name: Option<&str>,
+    instruction: Option<&str>,
+) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE chat_folders SET name = coalesce(?2, name), instruction = coalesce(?3, instruction)
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(instruction)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// Deletes a chat folder; its chats stay, outside any folder. False when
+/// there is no such folder.
+pub async fn delete_chat_folder(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
+    let done = sqlx::query("DELETE FROM chat_folders WHERE id = ?1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() == 1)
 }
 
 /// Makes chat `id` a session of project `project_id`, with no scratch

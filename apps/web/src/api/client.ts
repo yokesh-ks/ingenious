@@ -2,8 +2,10 @@ import type {
   AddCustomProviderRequest,
   ApiError,
   ApprovalMode,
+  ChatFolder,
   CommitMessageDraft,
   CommitResult,
+  CreateChatFolderRequest,
   DirectoryListing,
   FetchCustomModelsRequest,
   FetchModelsRequest,
@@ -50,6 +52,7 @@ import type {
   Skill,
   TerminalShells,
   TurnRating,
+  UpdateChatFolderRequest,
   UpdateSessionRequest,
 } from "./types";
 
@@ -171,8 +174,22 @@ export const api = {
     ),
   /** Every chat, pinned ones first (PRD §6.2 Chats). */
   listChats: () => request<Session[]>("/api/chats"),
-  /** Starts a chat in a new scratch folder, with the server's default model. */
-  createChat: () => post<Session>("/api/chats", {}),
+  /**
+   * Starts a chat in a new scratch folder, with the server's default model;
+   * in chat folder `folderId` when given, starting with its instruction.
+   */
+  createChat: (folderId?: string) =>
+    post<Session>("/api/chats", folderId ? { folder_id: folderId } : {}),
+  /** Every chat folder, by name (PRD §6.2 Chats). */
+  chatFolders: () => request<ChatFolder[]>("/api/chat-folders"),
+  createChatFolder: (folder: CreateChatFolderRequest) =>
+    post<ChatFolder>("/api/chat-folders", folder),
+  /** Renames a chat folder or changes its instruction, for chats started afterwards. */
+  updateChatFolder: (id: string, update: UpdateChatFolderRequest) =>
+    post<ChatFolder>(`/api/chat-folders/${encodeURIComponent(id)}`, update, "PATCH"),
+  /** Deletes a chat folder; its chats stay, outside any folder. */
+  deleteChatFolder: (id: string) =>
+    request<void>(`/api/chat-folders/${encodeURIComponent(id)}`, { method: "DELETE" }),
   closeTerminal: (folder: FolderSource, tab: string) =>
     request<void>(`${folderRoute(folder)}/terminal?${new URLSearchParams({ tab })}`, {
       method: "DELETE",

@@ -1,3 +1,4 @@
+mod chat_folders;
 mod exec;
 mod extensions;
 mod github;

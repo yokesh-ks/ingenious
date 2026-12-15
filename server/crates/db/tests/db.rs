@@ -68,6 +68,7 @@ async fn sessions_are_created_in_a_project_and_found_by_id() {
             archived: false,
             kind: "project".into(),
             folder: None,
+            chat_folder_id: None,
         }
     );
     assert_eq!(db::get_session(&pool, &s.id).await.unwrap(), Some(s));
@@ -348,6 +349,7 @@ async fn the_chats_migration_keeps_existing_project_sessions() {
             archived: false,
             kind: "project".into(),
             folder: None,
+            chat_folder_id: None,
         }
     );
     assert_eq!(
@@ -371,4 +373,59 @@ async fn a_project_session_still_needs_a_project() {
     .execute(&pool)
     .await;
     assert!(refused.is_err());
+}
+
+#[tokio::test]
+async fn a_chat_started_in_a_folder_keeps_the_instruction_it_started_with() {
+    let pool = pool().await;
+    let root = std::path::Path::new("/chats");
+    let folder = db::create_chat_folder(&pool, "French", "Answer in French.", 1)
+        .await
+        .unwrap();
+    let first = db::create_chat_session_in(&pool, root, "one", 2, None, Some(&folder.id))
+        .await
+        .unwrap();
+    assert_eq!(first.chat_folder_id.as_deref(), Some(folder.id.as_str()));
+
+    assert!(
+        db::update_chat_folder(&pool, &folder.id, None, Some("Answer in German."))
+            .await
+            .unwrap()
+    );
+    let second = db::create_chat_session_in(&pool, root, "two", 3, None, Some(&folder.id))
+        .await
+        .unwrap();
+    let outside = db::create_chat_session(&pool, root, "three", 4, None)
+        .await
+        .unwrap();
+
+    let snapshot = |id: String| {
+        let pool = pool.clone();
+        async move { db::instruction_snapshot(&pool, &id).await.unwrap() }
+    };
+    assert_eq!(
+        snapshot(first.id.clone()).await.as_deref(),
+        Some("Answer in French.")
+    );
+    assert_eq!(
+        snapshot(second.id).await.as_deref(),
+        Some("Answer in German.")
+    );
+    assert_eq!(snapshot(outside.id).await, None);
+    let stored = db::get_chat_folder(&pool, &folder.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.name, "French");
+    assert_eq!(stored.instruction, "Answer in German.");
+
+    // Deleting the folder leaves its chats, outside any folder, with their copy.
+    assert!(db::delete_chat_folder(&pool, &folder.id).await.unwrap());
+    let first = db::get_session(&pool, &first.id).await.unwrap().unwrap();
+    assert_eq!(first.chat_folder_id, None);
+    assert_eq!(
+        snapshot(first.id).await.as_deref(),
+        Some("Answer in French.")
+    );
+    assert!(db::list_chat_folders(&pool).await.unwrap().is_empty());
 }

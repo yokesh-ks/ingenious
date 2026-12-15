@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "@/api/types";
+import type { ChatFolder, Session } from "@/api/types";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { fakeFetch } from "@/test/fake-fetch";
 import { FakeSocket } from "@/test/fake-socket";
@@ -46,6 +46,7 @@ function renderNav() {
 describe("ChatsNav", () => {
   it("lists the chats, linking each to its page", async () => {
     fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": [chat("c1", "Plan the trip", { pinned: true }), chat("c2", "Notes")],
     });
     renderNav();
@@ -57,7 +58,10 @@ describe("ChatsNav", () => {
 
   it("marks the open chat", async () => {
     window.history.replaceState(null, "", "/chats/c2");
-    fakeFetch({ "GET /api/chats": [chat("c1", "One"), chat("c2", "Two")] });
+    fakeFetch({
+      "GET /api/chat-folders": [],
+      "GET /api/chats": [chat("c1", "One"), chat("c2", "Two")],
+    });
     renderNav();
     expect(await screen.findByRole("link", { name: "Two" })).toHaveAttribute(
       "aria-current",
@@ -67,6 +71,7 @@ describe("ChatsNav", () => {
 
   it("starts a new chat from the header icon and opens it", async () => {
     const fetch = fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": [],
       "POST /api/chats": chat("c9", "New session"),
     });
@@ -81,6 +86,7 @@ describe("ChatsNav", () => {
 
   it("shows why a chat could not start", async () => {
     fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": [],
       "POST /api/chats": () => ({ status: 409, body: { error: "No model provider is set up" } }),
     });
@@ -93,6 +99,7 @@ describe("ChatsNav", () => {
   it("pins a chat and shows the pinned chats first", async () => {
     let pinned = false;
     const fetch = fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": () => ({
         body: pinned
           ? [chat("c2", "Older", { pinned: true }), chat("c1", "Newer")]
@@ -118,7 +125,10 @@ describe("ChatsNav", () => {
   });
 
   it("offers no fork, pull request or open-folder items for a chat", async () => {
-    fakeFetch({ "GET /api/chats": [chat("c1", "Notes")] });
+    fakeFetch({
+      "GET /api/chat-folders": [],
+      "GET /api/chats": [chat("c1", "Notes")],
+    });
     renderNav();
     await userEvent.click(await screen.findByRole("button", { name: "Actions for Notes" }));
 
@@ -134,6 +144,7 @@ describe("ChatsNav", () => {
   it("archives a chat out of the list", async () => {
     let archived = false;
     fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": () => ({
         body: [chat("c1", "Notes", { archived }), chat("c2", "Plan")],
       }),
@@ -152,6 +163,7 @@ describe("ChatsNav", () => {
   it("keeps archived chats under an Archived group, from where they are restored", async () => {
     let archived = true;
     const fetch = fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": () => ({ body: [chat("c1", "Notes", { archived }), chat("c2", "Plan")] }),
       "PATCH /api/sessions/c1": () => {
         archived = false;
@@ -176,6 +188,7 @@ describe("ChatsNav", () => {
     window.history.replaceState(null, "", "/chats/c1");
     let deleted = false;
     const fetch = fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": () => ({ body: deleted ? [] : [chat("c1", "Notes")] }),
       "DELETE /api/sessions/c1": () => {
         deleted = true;
@@ -204,6 +217,7 @@ describe("ChatsNav", () => {
 
   it("keeps the chat and shows why when the server refuses to delete it", async () => {
     fakeFetch({
+      "GET /api/chat-folders": [],
       "GET /api/chats": [chat("c1", "Notes", { running: true })],
       "DELETE /api/sessions/c1": () => ({
         status: 409,
@@ -219,5 +233,96 @@ describe("ChatsNav", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("stop the session");
     // The dialog hides the page behind it from assistive tech while it is open.
     expect(screen.getByRole("link", { name: /notes/i, hidden: true })).toBeInTheDocument();
+  });
+
+  describe("chat folders", () => {
+    const french: ChatFolder = {
+      id: "f1",
+      name: "French",
+      instruction: "Answer in French.",
+      created_at: 1,
+    };
+
+    it("lists each folder with its chats, and the other chats after them", async () => {
+      fakeFetch({
+        "GET /api/chat-folders": [french],
+        "GET /api/chats": [chat("c1", "Bonjour", { chat_folder_id: "f1" }), chat("c2", "Notes")],
+      });
+      renderNav();
+      const folder = await screen.findByRole("button", { name: "French" });
+      const link = await screen.findByRole("link", { name: "Bonjour" });
+      expect(folder.closest("li")).toContainElement(link);
+      expect(folder.closest("li")).not.toContainElement(
+        screen.getByRole("link", { name: "Notes" }),
+      );
+    });
+
+    it("creates a folder with a name and an instruction", async () => {
+      const fetch = fakeFetch({
+        "GET /api/chat-folders": [],
+        "GET /api/chats": [],
+        "POST /api/chat-folders": french,
+      });
+      renderNav();
+      await userEvent.click(await screen.findByRole("button", { name: "New folder" }));
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.type(within(dialog).getByLabelText("Name"), "French");
+      await userEvent.type(within(dialog).getByLabelText("Instruction"), "Answer in French.");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Create folder" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/chat-folders",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ name: "French", instruction: "Answer in French." }),
+        }),
+      );
+    });
+
+    it("starts a chat in a folder from the folder's own icon", async () => {
+      const fetch = fakeFetch({
+        "GET /api/chat-folders": [french],
+        "GET /api/chats": [],
+        "POST /api/chats": chat("c9", "New session", { chat_folder_id: "f1" }),
+      });
+      renderNav();
+      await userEvent.click(await screen.findByRole("button", { name: "New chat in French" }));
+
+      expect(window.location.pathname).toBe("/chats/c9");
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/chats",
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ folder_id: "f1" }) }),
+      );
+    });
+
+    it("edits a folder's instruction from its menu", async () => {
+      const fetch = fakeFetch({
+        "GET /api/chat-folders": [french],
+        "GET /api/chats": [],
+        "PATCH /api/chat-folders/f1": { ...french, instruction: "Answer in German." },
+      });
+      renderNav();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Actions for folder French" }),
+      );
+      await userEvent.click(await screen.findByRole("menuitem", { name: /edit folder/i }));
+      const dialog = await screen.findByRole("dialog");
+      const instruction = within(dialog).getByLabelText("Instruction");
+      expect(instruction).toHaveValue("Answer in French.");
+      expect(dialog).toHaveTextContent(/affects only chats started afterwards/i);
+      await userEvent.clear(instruction);
+      await userEvent.type(instruction, "Answer in German.");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/chat-folders/f1",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ name: "French", instruction: "Answer in German." }),
+        }),
+      );
+    });
   });
 });

@@ -25,7 +25,8 @@ pub fn router() -> Router<Arc<AppState>> {
                 .merge(crate::github::router())
                 .merge(crate::skills::router())
                 .merge(crate::extensions::router())
-                .merge(crate::schedules::router()),
+                .merge(crate::schedules::router())
+                .merge(crate::chat_folders::router()),
         )
         .route("/ws", get(ws_handler))
 }
@@ -77,9 +78,19 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         ),
         Err(_) => return,
     };
+    let instructions = if chat {
+        services::chats::instruction_snapshot(&state.db, session_id)
+            .await
+            .unwrap_or_else(|err| {
+                tracing::warn!(%err, %session_id, "cannot read the chat's folder instruction");
+                None
+            })
+    } else {
+        None
+    };
     let tools_in = |folder: &std::path::Path| {
         if chat {
-            ToolBox::for_chat(folder)
+            ToolBox::for_chat(folder).with_chat_instructions(instructions.clone())
         } else {
             ToolBox::new(folder)
         }

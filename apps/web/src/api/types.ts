@@ -83,7 +83,12 @@ model: SessionModel | null,
 /**
  * The approval mode; the saved default when left out.
  */
-approval_mode: ApprovalMode | null, };
+approval_mode: ApprovalMode | null, 
+/**
+ * For a chat, the chat folder to start it in, whose instruction it
+ * keeps from now on (PRD §6.2 Chats).
+ */
+folder_id?: string, };
 
 export type SessionDefaults = { 
 /**
@@ -128,7 +133,17 @@ pinned: boolean,
 /**
  * Archived sessions are hidden from the list until restored.
  */
-archived: boolean, };
+archived: boolean, 
+/**
+ * The chat folder a chat is filed under; absent outside one.
+ */
+chat_folder_id?: string, };
+
+export type ChatFolder = { id: string, name: string, instruction: string, created_at: number, };
+
+export type CreateChatFolderRequest = { name: string, instruction: string, };
+
+export type UpdateChatFolderRequest = { name?: string, instruction?: string, };
 
 export type FoundSession = { project_name: string | null, id: string, 
 /**
@@ -155,7 +170,11 @@ pinned: boolean,
 /**
  * Archived sessions are hidden from the list until restored.
  */
-archived: boolean, };
+archived: boolean, 
+/**
+ * The chat folder a chat is filed under; absent outside one.
+ */
+chat_folder_id?: string, };
 
 export type OpenProjectRequest = { path: string, };
 

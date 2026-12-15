@@ -29,6 +29,8 @@ pub enum ProjectError {
     ChatFolder(std::io::Error),
     #[error("only a chat can be moved into a project")]
     NotAChat,
+    #[error("chat folder not found")]
+    ChatFolderNotFound,
     /// The parent folder or name a chat cannot move to, and why.
     #[error("{0}")]
     MoveTarget(String),
@@ -81,6 +83,7 @@ pub(crate) fn session(row: SessionRow) -> Session {
             .unwrap_or_default(),
         pinned: row.pinned,
         archived: row.archived,
+        chat_folder_id: row.chat_folder_id,
     }
 }
 
