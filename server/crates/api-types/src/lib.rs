@@ -802,6 +802,12 @@ pub struct SessionStats {
     /// The latest request's model context window, when known.
     #[ts(type = "number | null")]
     pub context_window: Option<u64>,
+    /// What the reported usage would cost at each model's prices, in
+    /// millionths of a US dollar: an estimate. `None` when no usage was
+    /// reported or a price the usage needs is unknown.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub estimated_cost: Option<u64>,
 }
 
 /// One question the agent asks with `ask_user_question`.

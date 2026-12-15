@@ -3,6 +3,7 @@ import {
   cacheHitPercent,
   contextPercent,
   formatClock,
+  formatCost,
   formatTokens,
   formatTps,
   totalTokens,
@@ -15,6 +16,16 @@ describe("formatTokens", () => {
     expect(formatTokens(59_900)).toBe("59.9K");
     expect(formatTokens(253_400)).toBe("253K");
     expect(formatTokens(1_240_000)).toBe("1.2M");
+  });
+});
+
+describe("formatCost", () => {
+  it("shows dollars and cents, and a tiny cost as under a cent", () => {
+    expect(formatCost(105_000)).toBe("$0.11");
+    expect(formatCost(1_234_500_000)).toBe("$1,234.50");
+    expect(formatCost(0)).toBe("$0.00");
+    expect(formatCost(4_000)).toBe("<$0.01");
+    expect(formatCost(5_000)).toBe("$0.01");
   });
 });
 

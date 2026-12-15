@@ -15,6 +15,16 @@ export function formatTps(tps: number): string {
   return clamped >= 10 ? String(Math.round(clamped)) : String(Math.round(clamped * 10) / 10);
 }
 
+/**
+ * A cost in millionths of a US dollar as dollars and cents: "$0.42",
+ * "$1,234.50", and "<$0.01" for a cost too small to show in cents.
+ */
+export function formatCost(micros: number): string {
+  if (micros > 0 && micros < 5_000) return "<$0.01";
+  const dollars = micros / 1_000_000;
+  return `$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /** Prompt-side tokens: fresh input, cache reads and cache writes. */
 export function promptTokens(usage: Usage): number {
   return usage.input + usage.cache_read + usage.cache_write;
