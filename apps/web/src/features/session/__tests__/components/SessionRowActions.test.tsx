@@ -11,6 +11,7 @@ const project: Project = {
   path: "/f",
   last_opened_at: 1,
   missing: false,
+  allow_network: false,
 };
 
 const session: Session = {
