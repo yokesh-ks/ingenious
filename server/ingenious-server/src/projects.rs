@@ -128,6 +128,11 @@ impl ApiFailure {
     pub fn internal(message: impl Into<String>) -> Self {
         Self(StatusCode::INTERNAL_SERVER_ERROR, message.into())
     }
+
+    /// Why the request failed, as the browser is told.
+    pub fn message(&self) -> &str {
+        &self.1
+    }
 }
 
 impl IntoResponse for ApiFailure {
@@ -970,7 +975,7 @@ async fn list_chats(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Session
 
 /// The model and approval mode a new session starts with: the request's,
 /// or the saved defaults. Refused when no configured provider can serve it.
-async fn new_session_choices(
+pub(crate) async fn new_session_choices(
     state: &AppState,
     body: &CreateSessionRequest,
 ) -> Result<(SessionModel, ApprovalMode), ApiFailure> {
@@ -992,7 +997,7 @@ async fn new_session_choices(
 }
 
 /// Opens a newly stored session for the agent with `tools` and announces it.
-async fn start_session(
+pub(crate) async fn start_session(
     state: &AppState,
     mut session: Session,
     tools: ToolBox,

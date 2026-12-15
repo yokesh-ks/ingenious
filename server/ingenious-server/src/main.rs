@@ -1,3 +1,4 @@
+mod exec;
 mod github;
 mod projects;
 mod routes;
@@ -39,6 +40,9 @@ use state::AppState;
 #[derive(Parser, Debug)]
 #[command(name = "ingenious-server", about = "Ingenious local server")]
 struct Args {
+    #[command(subcommand)]
+    command: Option<Command>,
+
     /// Port to listen on
     #[arg(long, default_value_t = 3000)]
     port: u16,
@@ -52,21 +56,35 @@ struct Args {
     project_dir: Option<PathBuf>,
 
     /// Path to the SQLite database file
-    #[arg(long, default_value = "ingenious.db")]
+    #[arg(long, default_value = "ingenious.db", global = true)]
     db_path: String,
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum Command {
+    // PRD §6.1 Headless mode.
+    /// Run one task without the web UI, for scripts and CI pipelines
+    Exec(exec::ExecArgs),
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt::init();
-
     let args = Args::parse();
 
-    // Migrate an existing forge.db to ingenious.db on first run after the
-    // rename, so projects, sessions and saved keys survive.
-    if let Err(e) = migrate_legacy_db(&args.db_path) {
-        warn!("failed to migrate forge.db: {e}; starting with a fresh database");
+    if let Some(Command::Exec(exec_args)) = args.command {
+        // Progress and the result own stdout; logs go to stderr.
+        tracing_subscriber::fmt()
+            .with_writer(std::io::stderr)
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
+            )
+            .init();
+        let code = exec::main(&args.db_path, exec_args).await;
+        std::process::exit(code);
     }
+
+    tracing_subscriber::fmt::init();
 
     let index_html = args.static_dir.join("index.html");
     if !index_html.is_file() {
@@ -79,10 +97,10 @@ async fn main() -> anyhow::Result<()> {
         std::process::exit(1);
     }
 
-    let pool = db::connect(&args.db_path).await?;
+    let state = build_state(&args.db_path).await?;
     if let Some(dir) = &args.project_dir {
         let path = dir.canonicalize().unwrap_or_else(|_| dir.clone());
-        match services::projects::open_project(&pool, &path.to_string_lossy()).await {
+        match services::projects::open_project(&state.db, &path.to_string_lossy()).await {
             Ok(project) => info!(project = %project.path, "added project"),
             Err(err) => {
                 eprintln!("error: --project-dir {}: {err}", dir.display());
@@ -90,8 +108,49 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     }
+    let state = Arc::new(state);
+
+    let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
+    let app = routes::router()
+        .merge(server_info::router(server_info::info(&args.db_path)))
+        .fallback_service(serve_dir)
+        .with_state(state);
+
+    let addr = SocketAddr::from(([127, 0, 0, 1], args.port));
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("error: failed to bind {addr}: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    info!("ingenious server listening on http://{addr}");
+
+    let serve = axum::serve(listener, app).with_graceful_shutdown(async {
+        tokio::signal::ctrl_c().await.ok();
+    });
+
+    if let Err(e) = serve.await {
+        eprintln!("error: server error: {e}");
+        std::process::exit(1);
+    }
+
+    Ok(())
+}
+
+/// Opens the database at `db_path` and sets up the agent, its providers and
+/// the saved settings, as both the server and `exec` use them.
+async fn build_state(db_path: &str) -> anyhow::Result<AppState> {
+    // Migrate an existing forge.db to ingenious.db on first run after the
+    // rename, so projects, sessions and saved keys survive.
+    if let Err(e) = migrate_legacy_db(db_path) {
+        warn!("failed to migrate forge.db: {e}; starting with a fresh database");
+    }
+
+    let pool = db::connect(db_path).await?;
     // Session logs live beside the database (ADR 0005).
-    let data_dir = std::path::Path::new(&args.db_path)
+    let data_dir = std::path::Path::new(db_path)
         .parent()
         .unwrap_or(std::path::Path::new("."))
         .to_path_buf();
@@ -151,7 +210,7 @@ async fn main() -> anyhow::Result<()> {
     settings.load_customizations(&pool, &providers).await;
     settings.load_key_results(&pool).await;
     settings.load().await;
-    let state = Arc::new(AppState {
+    Ok(AppState {
         db: pool,
         // Shell commands run in the OS sandbox, or not at all (ADR 0006).
         agent: Agent::with_providers(providers, events.clone())
@@ -159,35 +218,7 @@ async fn main() -> anyhow::Result<()> {
         terminals: services::terminal::Terminals::default(),
         settings,
         events,
-    });
-
-    let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
-    let app = routes::router()
-        .merge(server_info::router(server_info::info(&args.db_path)))
-        .fallback_service(serve_dir)
-        .with_state(state);
-
-    let addr = SocketAddr::from(([127, 0, 0, 1], args.port));
-    let listener = match tokio::net::TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("error: failed to bind {addr}: {e}");
-            std::process::exit(1);
-        }
-    };
-
-    info!("ingenious server listening on http://{addr}");
-
-    let serve = axum::serve(listener, app).with_graceful_shutdown(async {
-        tokio::signal::ctrl_c().await.ok();
-    });
-
-    if let Err(e) = serve.await {
-        eprintln!("error: server error: {e}");
-        std::process::exit(1);
-    }
-
-    Ok(())
+    })
 }
 
 /// Migrate an existing forge.db (and its -wal/-shm sidecars) to db_path on
