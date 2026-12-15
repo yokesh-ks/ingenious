@@ -371,7 +371,12 @@ export type SessionStats = { turns: number,
  */
 steps: number, 
 /**
- * Summed token usage over every step.
+ * Steps whose provider reported the tokens they used; with steps but
+ * none of these, the provider reports no usage.
+ */
+usage_steps: number, 
+/**
+ * Summed token usage over every step that reported it.
  */
 usage: Usage, 
 /**

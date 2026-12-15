@@ -72,6 +72,7 @@ function events(): SessionEnvelope[] {
 const stats: SessionStats = {
   turns: 1,
   steps: 2,
+  usage_steps: 2,
   usage: { input: 4_000, output: 1_240, cache_read: 41_000, cache_write: 0 },
   model_ms: 2_600,
   tool_ms: 80,

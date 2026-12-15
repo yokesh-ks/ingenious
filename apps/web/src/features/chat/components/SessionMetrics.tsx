@@ -1,4 +1,5 @@
 import { DatabaseIcon, GaugeIcon } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSessionStats } from "@/features/stats/hooks/use-session-stats";
 import {
   cacheHitPercent,
@@ -7,10 +8,13 @@ import {
   formatTps,
   totalTokens,
 } from "../model/format";
+import UsageBreakdown from "./UsageBreakdown";
 
 /**
  * The line under the composer: turns and steps with output speed, tokens
- * with the cache hit, and how much of the context the last request used.
+ * with the cache hit (each bucket on hover), and how much of the context
+ * the last request used. A provider that reports no usage shows that, not
+ * zero tokens.
  * Totals come from the server's fold of the whole log, reloaded whenever
  * `refreshKey` changes (a step settles or a turn ends).
  */
@@ -30,6 +34,7 @@ export default function SessionMetrics({
       : null;
   const total = totalTokens(stats.usage);
   const hit = cacheHitPercent(stats.usage);
+  const unreported = stats.steps - stats.usage_steps;
   const context = contextPercent(stats.last_context_tokens, stats.context_window);
 
   return (
@@ -44,12 +49,29 @@ export default function SessionMetrics({
         {`${stats.turns} turns ${stats.steps} steps`}
         {speed && ` · ${speed}`}
       </span>
-      {total > 0 && (
+      {stats.usage_steps === 0 ? (
         <span className="flex items-center gap-1">
           <DatabaseIcon aria-hidden className="size-3.5" />
-          {`${formatTokens(total)} tok`}
-          {hit !== null && ` · Cache hit ${hit}%`}
+          Usage not reported
         </span>
+      ) : (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className="flex items-center gap-1 hover:text-foreground">
+                <DatabaseIcon aria-hidden className="size-3.5" />
+                {`${formatTokens(total)} tok`}
+                {hit !== null && ` · Cache hit ${hit}%`}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <UsageBreakdown usage={stats.usage} />
+              {unreported > 0 && (
+                <p className="mt-1">{`Usage not reported for ${unreported} of ${stats.steps} steps`}</p>
+              )}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       )}
       {context !== null && (
         <span className="flex items-center gap-1">
