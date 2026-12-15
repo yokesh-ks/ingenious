@@ -1210,7 +1210,13 @@ impl Agent {
         }
         if matches!(
             name.as_str(),
-            browser::OPEN | browser::STATE | browser::CLOSE
+            browser::OPEN
+                | browser::STATE
+                | browser::CLOSE
+                | browser::CLICK
+                | browser::TYPE
+                | browser::SCROLL
+                | browser::BACK
         ) {
             let outcome = self.run_browser(session_id, &name, &input).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
@@ -1356,6 +1362,21 @@ impl Agent {
         input: &serde_json::Value,
         mut cancelled: watch::Receiver<bool>,
     ) -> Option<ContentBlock> {
+        // A browser click only needs approval when it would submit a form
+        // or start a download; other clicks run like a page read.
+        let click_n = (name == browser::CLICK).then(|| input["n"].as_u64().unwrap_or(0) as usize);
+        if let Some(n) = click_n {
+            let risky = {
+                let mut browsers = self.browsers.lock().await;
+                match browsers.get_mut(session_id) {
+                    Some(open) => open.is_risky(n).await.unwrap_or(false),
+                    None => false,
+                }
+            };
+            if !risky {
+                return None;
+            }
+        }
         let (kind, key) = match name {
             tools::EDIT | tools::WRITE => (
                 ApprovalKind::Edit,
@@ -1366,6 +1387,10 @@ impl Agent {
             tools::BASH => (
                 ApprovalKind::Command,
                 input["command"].as_str()?.to_string(),
+            ),
+            browser::CLICK => (
+                ApprovalKind::Command,
+                format!("browser click [{}]", click_n?),
             ),
             _ => return None,
         };
@@ -1664,18 +1689,41 @@ impl Agent {
                 Err(err) => tools::ToolOutcome::error(err),
             };
         }
-        match browsers.get_mut(session_id) {
-            None => {
-                tools::ToolOutcome::error("No page is open. Call browser_open with a URL first.")
-            }
-            Some(open) => match open.state().await {
-                Ok(text) => tools::ToolOutcome {
-                    output: text,
-                    is_error: false,
-                    meta: None,
-                },
-                Err(err) => tools::ToolOutcome::error(err),
+        let Some(open) = browsers.get_mut(session_id) else {
+            return tools::ToolOutcome::error(
+                "No page is open. Call browser_open with a URL first.",
+            );
+        };
+        let result = match name {
+            browser::CLICK => match input["n"].as_u64() {
+                Some(n) => open.click(n as usize).await,
+                None => return tools::ToolOutcome::error("missing integer argument: n"),
             },
+            browser::TYPE => match (input["n"].as_u64(), input["text"].as_str()) {
+                (Some(n), Some(text)) => {
+                    open.type_text(n as usize, text, input["enter"].as_bool().unwrap_or(false))
+                        .await
+                }
+                _ => {
+                    return tools::ToolOutcome::error(
+                        "missing argument: n (integer) and text (string)",
+                    )
+                }
+            },
+            browser::SCROLL => match input["direction"].as_str() {
+                Some(direction) => open.scroll(direction).await,
+                None => return tools::ToolOutcome::error("missing string argument: direction"),
+            },
+            browser::BACK => open.back().await,
+            _ => open.state().await,
+        };
+        match result {
+            Ok(text) => tools::ToolOutcome {
+                output: text,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(err),
         }
     }
 

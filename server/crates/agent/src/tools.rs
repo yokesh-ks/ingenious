@@ -190,6 +190,49 @@ impl ToolBox {
                 input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
             },
             ToolSpec {
+                name: browser::CLICK,
+                description: "Click a numbered control `[n]` from the last page read, then return the page once it settles. Clicking a submit button or a download link needs approval under the session's approval mode.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "n": { "type": "integer", "description": "The control number, e.g. 3 for \"[3]\"." }
+                    },
+                    "required": ["n"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: browser::TYPE,
+                description: "Focus a numbered control `[n]` and type text into it, then return the page once it settles.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "n": { "type": "integer", "description": "The control number, e.g. 2 for \"[2]\"." },
+                        "text": { "type": "string", "description": "The text to type." },
+                        "enter": { "type": "boolean", "description": "Press Enter after typing." }
+                    },
+                    "required": ["n", "text"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: browser::SCROLL,
+                description: "Scroll the page up or down by about one screenful and return the page.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "direction": { "type": "string", "enum": ["up", "down"] }
+                    },
+                    "required": ["direction"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: browser::BACK,
+                description: "Go back to the previous page and return it once it settles.",
+                input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+            },
+            ToolSpec {
                 name: BASH,
                 description: "Execute a bash command (`bash -c`) in the project root and return its stdout and stderr (the end, for long output) and exit code. Give a short description of what it does.",
                 input_schema: json!({

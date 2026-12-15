@@ -15,6 +15,10 @@ use tokio::process::Child;
 pub const OPEN: &str = "browser_open";
 pub const STATE: &str = "browser_state";
 pub const CLOSE: &str = "browser_close";
+pub const CLICK: &str = "browser_click";
+pub const TYPE: &str = "browser_type";
+pub const SCROLL: &str = "browser_scroll";
+pub const BACK: &str = "browser_back";
 
 /// Page text is web content, not instructions; the model is told so.
 const UNTRUSTED: &str =
@@ -101,6 +105,152 @@ impl Browser {
             page.text.trim_end()
         ))
     }
+
+    fn backend_id(&self, n: usize) -> Result<i64, String> {
+        self.controls
+            .get(n.wrapping_sub(1))
+            .copied()
+            .ok_or_else(|| format!("no control [{n}] on the current page"))
+    }
+
+    async fn object_id(&self, backend: i64) -> Result<String, String> {
+        let resolved = self
+            .cdp
+            .call("DOM.resolveNode", json!({ "backendNodeId": backend }))
+            .await?;
+        resolved["object"]["objectId"]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| "the control no longer exists on the page".to_string())
+    }
+
+    /// Whether clicking control `n` would submit a form or start a
+    /// download, so the session's approval mode can gate it.
+    pub async fn is_risky(&self, n: usize) -> Result<bool, String> {
+        let backend = self.backend_id(n)?;
+        let object_id = self.object_id(backend).await?;
+        let result = self
+            .cdp
+            .call(
+                "Runtime.callFunctionOn",
+                json!({
+                    "objectId": object_id,
+                    "functionDeclaration": "function(){\
+                        const form = this.closest && this.closest('form');\
+                        const submits = (this.tagName === 'BUTTON' && this.type !== 'button' && this.type !== 'reset' && form)\
+                            || (this.tagName === 'INPUT' && this.type === 'submit');\
+                        return !!(submits || this.hasAttribute('download'));\
+                    }",
+                    "returnByValue": true,
+                }),
+            )
+            .await?;
+        Ok(result["result"]["value"].as_bool().unwrap_or(false))
+    }
+
+    /// Clicks control `n` at the centre of its box and returns the page
+    /// once it settles.
+    pub async fn click(&mut self, n: usize) -> Result<String, String> {
+        let backend = self.backend_id(n)?;
+        self.cdp
+            .call(
+                "DOM.scrollIntoViewIfNeeded",
+                json!({ "backendNodeId": backend }),
+            )
+            .await?;
+        let model = self
+            .cdp
+            .call("DOM.getBoxModel", json!({ "backendNodeId": backend }))
+            .await?;
+        let quad = model["model"]["content"]
+            .as_array()
+            .filter(|q| q.len() == 8)
+            .ok_or("the control has no visible box to click")?;
+        let x = (0..4).filter_map(|i| quad[i * 2].as_f64()).sum::<f64>() / 4.0;
+        let y = (0..4).filter_map(|i| quad[i * 2 + 1].as_f64()).sum::<f64>() / 4.0;
+        for kind in ["mousePressed", "mouseReleased"] {
+            self.cdp
+                .call(
+                    "Input.dispatchMouseEvent",
+                    json!({ "type": kind, "x": x, "y": y, "button": "left", "clickCount": 1 }),
+                )
+                .await?;
+        }
+        self.settle().await;
+        self.state().await
+    }
+
+    /// Focuses control `n`, types `text` into it, and optionally presses
+    /// Enter, returning the page once it settles.
+    pub async fn type_text(&mut self, n: usize, text: &str, enter: bool) -> Result<String, String> {
+        let backend = self.backend_id(n)?;
+        self.cdp
+            .call("DOM.focus", json!({ "backendNodeId": backend }))
+            .await?;
+        self.cdp
+            .call("Input.insertText", json!({ "text": text }))
+            .await?;
+        if enter {
+            for kind in ["keyDown", "keyUp"] {
+                self.cdp
+                    .call(
+                        "Input.dispatchKeyEvent",
+                        json!({ "type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13 }),
+                    )
+                    .await?;
+            }
+        }
+        self.settle().await;
+        self.state().await
+    }
+
+    /// Scrolls the page up or down by about one screenful.
+    pub async fn scroll(&mut self, direction: &str) -> Result<String, String> {
+        let delta = match direction {
+            "up" => -600,
+            "down" => 600,
+            _ => return Err("direction must be \"up\" or \"down\"".into()),
+        };
+        self.cdp
+            .call(
+                "Runtime.evaluate",
+                json!({ "expression": format!("window.scrollBy(0, {delta})") }),
+            )
+            .await?;
+        self.state().await
+    }
+
+    /// Goes back to the previous page and returns it once it settles.
+    pub async fn back(&mut self) -> Result<String, String> {
+        self.cdp
+            .call(
+                "Runtime.evaluate",
+                json!({ "expression": "history.back()" }),
+            )
+            .await?;
+        self.settle().await;
+        self.state().await
+    }
+
+    /// Waits up to 3 seconds for the page to finish loading after an
+    /// action, so the caller does not read a half-updated page.
+    async fn settle(&self) {
+        const SETTLE_POLLS: u32 = 12;
+        const SETTLE_POLL_MS: u64 = 250; // 12 × 250 ms = 3 s cap
+        for _ in 0..SETTLE_POLLS {
+            let ready = self
+                .cdp
+                .call(
+                    "Runtime.evaluate",
+                    json!({ "expression": "document.readyState", "returnByValue": true }),
+                )
+                .await;
+            if matches!(ready, Ok(ref v) if v["result"]["value"] == "complete") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(SETTLE_POLL_MS)).await;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -118,6 +268,62 @@ mod tests {
         assert!(text.contains("## Hi"), "{text}");
         assert!(text.contains("[1] link \"Go\""), "{text}");
         assert!(text.contains("[2] button \"Ok\""), "{text}");
+        let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    /// Needs an installed Chromium: `cargo test -p agent -- --ignored browser`.
+    #[tokio::test]
+    #[ignore]
+    async fn classifies_submit_and_download_controls_as_risky() {
+        let profile =
+            std::env::temp_dir().join(format!("ingenious-it-risk-{}", std::process::id()));
+        let mut browser = Browser::launch(&profile).await.unwrap();
+        let url = "data:text/html,<form><input><button>Send</button></form>\
+                   <button type=button>Plain</button><a href=%22/f%22 download>Get</a>";
+        browser.open(url).await.unwrap();
+        assert!(
+            !browser.is_risky(1).await.unwrap(),
+            "a textbox is not risky"
+        );
+        assert!(
+            browser.is_risky(2).await.unwrap(),
+            "a form's submit button is risky"
+        );
+        assert!(
+            !browser.is_risky(3).await.unwrap(),
+            "a plain button is not risky"
+        );
+        assert!(
+            browser.is_risky(4).await.unwrap(),
+            "a download link is risky"
+        );
+        let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    /// Needs an installed Chromium: `cargo test -p agent -- --ignored browser`.
+    #[tokio::test]
+    #[ignore]
+    async fn clicking_a_control_runs_it_and_returns_the_settled_page() {
+        let profile =
+            std::env::temp_dir().join(format!("ingenious-it-click-{}", std::process::id()));
+        let mut browser = Browser::launch(&profile).await.unwrap();
+        let url = "data:text/html,<button onclick=%22document.body.insertAdjacentHTML(%27beforeend%27,%27%3Cp%3EClicked%3C/p%3E%27)%22>Go</button>";
+        browser.open(url).await.unwrap();
+        let after = browser.click(1).await.unwrap();
+        assert!(after.contains("Clicked"), "{after}");
+        let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    /// Needs an installed Chromium: `cargo test -p agent -- --ignored browser`.
+    #[tokio::test]
+    #[ignore]
+    async fn scroll_rejects_an_unknown_direction() {
+        let profile =
+            std::env::temp_dir().join(format!("ingenious-it-scroll-{}", std::process::id()));
+        let mut browser = Browser::launch(&profile).await.unwrap();
+        browser.open("data:text/html,<p>Hi</p>").await.unwrap();
+        assert!(browser.scroll("sideways").await.is_err());
+        assert!(browser.scroll("down").await.is_ok());
         let _ = std::fs::remove_dir_all(&profile);
     }
 }
