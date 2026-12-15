@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
@@ -369,7 +369,7 @@ describe("Composer", () => {
       await userEvent.type(box, "login");
       expect(await screen.findByRole("option", { name: /login\.tsx/ })).toBeInTheDocument();
       expect(await screen.findByRole("option", { name: /fix the login bug/i })).toBeInTheDocument();
-      expect(api.searchSessions).toHaveBeenLastCalledWith("login", 20);
+      await waitFor(() => expect(api.searchSessions).toHaveBeenLastCalledWith("login", 20));
       await userEvent.keyboard("{Escape}");
 
       await userEvent.type(input, "{Control>}p{/Control}");
