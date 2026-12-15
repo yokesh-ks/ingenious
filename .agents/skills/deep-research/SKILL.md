@@ -3,6 +3,8 @@ name: deep-research
 description: "Use when you need to research a topic, technology, tool, AI development, architecture decision, competitor or product opportunity. Triggers: research X, investigate X, what is X, compare X and Y, how does X work, is X production-ready, what are the alternatives to X, deep dive into X, analyse X for Ingenious, find out about X, evaluate X. Use for any question where current evidence, source comparison or multi-dimension synthesis matters."
 license: MIT
 compatibility: Requires the GitHub CLI (gh).
+metadata:
+  context: fork
 ---
 
 # Deep research
@@ -146,6 +148,14 @@ This skill uses web search and web fetch heavily. If your agent lacks these:
 - Note in the report which sources could not be fetched and why.
 
 The workflow phases and quality standards apply regardless of tooling.
+
+## Gotchas
+
+- **Never present search snippets as evidence.** Fetch the primary page; snippets are summaries written by search engines, not the source.
+- **Date rot.** A claim that was accurate six months ago may be wrong now. Always check the publication date and version. If the page has no date, label the finding `[plausible]` at best.
+- **Single-source trap.** One blog post does not make a consensus. Load-bearing facts need at least two independent sources before being labelled `[verified]`.
+- **Handoff before action.** This skill produces a report and a handoff payload. It does not create issues, write ADRs or update the roadmap. Present the handoff and wait for maintainer approval (Principle IV).
+- **Scope creep.** A "quick" research question that opens into unknown-unknowns should escalate to Deep mode, not be answered with Quick depth. State the escalation explicitly.
 
 ## Provenance
 

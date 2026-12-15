@@ -3,6 +3,8 @@ name: change-review
 description: Use when a change is ready for review before merging to main, after completing a story, when stuck or before a risky refactor (request mode); or when review feedback has arrived and must be evaluated and acted on (receive mode). Triggers include "review this change", "get a review", "I got feedback", "respond to review", "push back on a comment", and "handle this review".
 license: MIT
 compatibility: Requires the GitHub CLI (gh) and git.
+metadata:
+  context: fork
 
 ---
 
@@ -220,6 +222,14 @@ Stop if you notice any of these in your own draft:
 - Fixes committed and `verify-before-done` passed after each one.
 - GitHub thread replies citing the fix SHA.
 - Nothing is written to the repository by this skill itself.
+
+## Gotchas
+
+- **Never review your own work.** Request mode must run in a session that did not author the change. Dispatching the reviewer subagent from the author's session violates the working agreement; use a separate session or a fresh subagent with no prior context on the change.
+- **`verify-before-done` is a hard precondition.** Do not request a review on code that does not pass its own checks. Sending failing code to a reviewer wastes a full review cycle.
+- **Receive mode: understand before writing.** The rule is "no code before all items are triaged". Writing a fix for comment #1 before reading comment #3 risks thrashing. Read and classify every comment first.
+- **Pushback must be technical.** Disagreeing with a finding requires a technical argument citing the PRD, an ADR, a principle or a test result. Personal preference is not a rebuttal.
+- **Open findings block the merge.** A CRITICAL or IMPORTANT finding that the author marked "disagree" is still open. Only the maintainer can override (Principle IV).
 
 ## Provenance
 

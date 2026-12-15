@@ -269,6 +269,14 @@ Stop and go back if you notice any of these:
 - The PR is added to project 34.
 - The worktree is removed (after merge or PR only, if one existed).
 
+## Gotchas
+
+- **Never merge to `main` directly.** Branch protection blocks direct pushes; the PR is the only merge path. `branch-finishing` opens the PR and stops — it does not merge (Principle IV).
+- **Both preconditions are hard gates.** A missing `verify-before-done` or open `change-review` finding means stop, not "proceed with a note". The user may override after reading the gap; the skill may not.
+- **Commit convention is enforced by the hook.** Commit titles must match `[#N]: subject` or the `commit-msg` hook will reject them. The issue number comes from the branch name — a branch without an issue number in the name will cause the commit to be blocked.
+- **Worktree removal is deferred.** The worktree is removed only after the PR is merged or the user explicitly keeps the branch. If the merge fails CI and the PR is updated, the worktree must still exist.
+- **Do not add AI attribution.** No `Co-Authored-By` lines for Claude, no "Generated with" text in the PR body or commit message (Principle VII). The `commit-guard.sh` hook and CI both check for these patterns.
+
 ## Provenance
 
 Adapted from the `finishing-a-development-branch` skill in

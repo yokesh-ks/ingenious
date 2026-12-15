@@ -3,6 +3,8 @@ name: auto-ship
 description: Use when you want to build a GitHub Epic or Story end-to-end automatically. For an Epic, classifies stories as parallel/sequential/blocked, manages an epic feature branch, runs story sessions in the right order and concurrency, validates each PR, opens an epic PR, and reports a summary. For a Story, claims the issue, builds it using the standard pipeline, opens a PR with auto-merge enabled, and stewards the PR through CI and review until it merges or closes.
 license: Apache-2.0
 compatibility: Requires the GitHub CLI (gh), git and Python 3.
+metadata:
+  context: fork
 ---
 
 # auto-ship
@@ -327,3 +329,11 @@ Report:
 - Story issue moved to **Done** on the project board.
 - `output/scratchpad/<project>/baseline.md` (from `workspace-setup`).
 - A comment on the story issue with the PR link.
+
+## Gotchas
+
+- **Never merge the epic PR.** The epic PR waits for the maintainer. `auto-ship` enables GitHub auto-merge on story PRs only; the epic-level merge is a human gate (Principle IV).
+- **Parallel story sessions share hot files.** Stories that touch `AGENTS.md`, `docs/PRD.md`, `apps/web/src/api/types.ts` or `.claude/settings.json` will conflict. Run `dependency-check` before classifying stories as parallel; mark overlapping stories sequential.
+- **A failing story blocks the epic.** If a story session's `pr-gate` check is `BLOCKED`, the epic pauses. Use `pr-heal` on the failing PR rather than skipping it or reordering stories.
+- **`--dry-run` before large epics.** Pass `--dry-run` on any epic with more than five stories to review the execution plan before sessions start. Reclassify before running.
+- **Claimed issues stay claimed.** If the skill is interrupted mid-epic, affected story issues remain assigned and In Progress. Resume by passing the same epic number; do not re-claim stories that already have a PR.
