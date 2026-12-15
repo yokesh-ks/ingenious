@@ -1,0 +1,389 @@
+//! Skills (PRD §6.1 Skills): the agent lists each skill's name and
+//! description, loads a skill's instructions with `skill_load` when a task
+//! matches it, and the session log names the loaded skill.
+
+use std::{
+    collections::VecDeque,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use agent::{
+    model::{ContentBlock, ModelClient, ModelError, ModelEvent, ModelRequest},
+    skills::{self, SkillFolders},
+    tools::ToolBox,
+    Agent,
+};
+use api_types::{SessionEnvelope, SessionEvent, SkillSource};
+use serde_json::json;
+use services::{log::LogRecord, EventService};
+use tokio::sync::{broadcast, mpsc};
+
+#[derive(Default)]
+struct FakeModel {
+    replies: Mutex<VecDeque<Vec<ModelEvent>>>,
+    requests: Mutex<Vec<ModelRequest>>,
+}
+
+impl ModelClient for FakeModel {
+    fn stream(&self, request: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+        self.requests.lock().unwrap().push(request);
+        let steps = self.replies.lock().unwrap().pop_front().unwrap_or_default();
+        let (tx, rx) = mpsc::channel(16);
+        tokio::spawn(async move {
+            for step in steps {
+                if tx.send(Ok(step)).await.is_err() {
+                    return;
+                }
+            }
+        });
+        rx
+    }
+}
+
+fn folder(files: &[(&str, &str)]) -> PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "ig-skills-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, body) in files {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    dir
+}
+
+fn skill_md(name: &str, description: &str, body: &str) -> String {
+    format!("---\nname: {name}\ndescription: {description}\n---\n\n{body}\n")
+}
+
+fn text(chunk: &str) -> ModelEvent {
+    ModelEvent::TextDelta(chunk.into())
+}
+
+fn tool_use(id: &str, name: &str, input: serde_json::Value) -> ModelEvent {
+    ModelEvent::Message(vec![ContentBlock::ToolUse {
+        id: id.into(),
+        name: name.into(),
+        input,
+    }])
+}
+
+async fn turn(rx: &mut broadcast::Receiver<SessionEnvelope>) -> Vec<SessionEvent> {
+    let mut out = Vec::new();
+    loop {
+        let event = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+            .await
+            .expect("timed out waiting for a session event")
+            .unwrap()
+            .event;
+        let end = matches!(event, SessionEvent::TurnEnded { .. });
+        out.push(event);
+        if end {
+            return out;
+        }
+    }
+}
+
+// ---- discovery ----
+
+#[test]
+fn a_project_skill_wins_over_a_user_skill_and_a_user_skill_over_a_built_in_one() {
+    let project = folder(&[(
+        ".agents/skills/release/SKILL.md",
+        &skill_md("release", "Project release steps", "Tag it."),
+    )]);
+    let user = folder(&[
+        (
+            "release/SKILL.md",
+            &skill_md("release", "User release steps", "Push it."),
+        ),
+        (
+            "weekly-report/SKILL.md",
+            &skill_md("weekly-report", "User weekly report", "Write it."),
+        ),
+    ]);
+    let builtin = folder(&[
+        (
+            "weekly-report/SKILL.md",
+            &skill_md("weekly-report", "Built-in weekly report", "Draft it."),
+        ),
+        (
+            "slides/SKILL.md",
+            &skill_md("slides", "Make a slide deck", "Build it."),
+        ),
+    ]);
+    let folders = SkillFolders {
+        user: Some(user.clone()),
+        builtin: Some(builtin.clone()),
+        ..Default::default()
+    };
+    let found: Vec<(String, SkillSource, String)> = folders
+        .available(Some(&project))
+        .into_iter()
+        .map(|s| (s.name, s.source, s.description))
+        .collect();
+    assert_eq!(
+        found,
+        vec![
+            (
+                "release".into(),
+                SkillSource::Project,
+                "Project release steps".into()
+            ),
+            (
+                "slides".into(),
+                SkillSource::BuiltIn,
+                "Make a slide deck".into()
+            ),
+            (
+                "weekly-report".into(),
+                SkillSource::User,
+                "User weekly report".into()
+            ),
+        ]
+    );
+    // Every installed skill is still listed, hidden ones included.
+    assert_eq!(folders.installed(Some(&project)).len(), 5);
+    // A chat has no project, so only the user's and built-in skills.
+    let chat: Vec<SkillSource> = folders.available(None).iter().map(|s| s.source).collect();
+    assert_eq!(
+        chat,
+        vec![SkillSource::User, SkillSource::BuiltIn, SkillSource::User]
+    );
+}
+
+#[test]
+fn a_malformed_skill_is_skipped() {
+    let user = folder(&[
+        ("no-frontmatter/SKILL.md", "Just text."),
+        (
+            "no-description/SKILL.md",
+            "---\nname: no-description\n---\nBody",
+        ),
+        ("Bad_Name/SKILL.md", &skill_md("Bad_Name", "Bad name", "x")),
+        (
+            "other-folder/SKILL.md",
+            &skill_md("mismatch", "Mismatch", "x"),
+        ),
+        ("unclosed/SKILL.md", "---\nname: unclosed\ndescription: x\n"),
+        ("good/SKILL.md", &skill_md("good", "A good skill", "x")),
+        ("loose-file.md", "not a skill"),
+    ]);
+    let folders = SkillFolders {
+        user: Some(user),
+        ..Default::default()
+    };
+    let names: Vec<String> = folders
+        .available(None)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert_eq!(names, vec!["good".to_string()]);
+}
+
+#[test]
+fn a_turned_off_skill_is_not_available() {
+    let user = folder(&[("notes/SKILL.md", &skill_md("notes", "Take notes", "x"))]);
+    let folders = SkillFolders {
+        user: Some(user.clone()),
+        ..Default::default()
+    };
+    folders.disabled.write().unwrap().insert(user.join("notes"));
+    assert!(folders.available(None).is_empty());
+    let installed = folders.installed(None);
+    assert_eq!(installed.len(), 1);
+    assert!(!installed[0].enabled);
+}
+
+#[test]
+fn frontmatter_takes_quoted_and_folded_values() {
+    assert_eq!(
+        skills::parse("---\nname: a\ndescription: \"Use when \\\"x\\\" happens: y\"\n---\n")
+            .unwrap(),
+        ("a".into(), "Use when \"x\" happens: y".into())
+    );
+    assert_eq!(
+        skills::parse("---\nname: 'b'\ndescription: >\n  Two\n  lines\nlicense: MIT\n---\n")
+            .unwrap(),
+        ("b".into(), "Two lines".into())
+    );
+    assert!(skills::parse("---\nname: c\ndescription:\n---\n").is_err());
+}
+
+// ---- the agent ----
+
+fn setup(
+    root: PathBuf,
+    folders: SkillFolders,
+    replies: Vec<Vec<ModelEvent>>,
+) -> (
+    Agent,
+    Arc<FakeModel>,
+    broadcast::Receiver<SessionEnvelope>,
+    PathBuf,
+) {
+    let model = Arc::new(FakeModel {
+        replies: Mutex::new(replies.into()),
+        ..FakeModel::default()
+    });
+    let logs = folder(&[]);
+    let log = services::log::SessionLog::open(&logs).unwrap();
+    let events = EventService::with_log(Arc::new(log));
+    let rx = events.subscribe();
+    let agent = Agent::new(model.clone(), events).with_skills(folders);
+    agent.open_session("s1", ToolBox::new(root));
+    (agent, model, rx, logs)
+}
+
+#[tokio::test]
+async fn a_matching_skill_is_loaded_and_its_instructions_reach_the_model() {
+    let project = folder(&[(
+        ".agents/skills/weekly-report/SKILL.md",
+        &skill_md(
+            "weekly-report",
+            "Write the weekly status report",
+            "Start every report with the word BANANA.",
+        ),
+    )]);
+    let (agent, model, mut rx, logs) = setup(
+        project.clone(),
+        SkillFolders::default(),
+        vec![
+            vec![tool_use(
+                "c1",
+                "skill_load",
+                json!({ "name": "weekly-report" }),
+            )],
+            vec![text("BANANA. This week...")],
+        ],
+    );
+    agent.send_message("s1", "write my weekly report").unwrap();
+    let events = turn(&mut rx).await;
+
+    let requests = model.requests.lock().unwrap();
+    // Only the name and description are in the prompt before the load.
+    let system = requests[0].system.clone().unwrap();
+    assert!(system.contains("weekly-report: Write the weekly status report"));
+    assert!(!system.contains("BANANA"), "{system}");
+    assert!(requests[0].tools.iter().any(|t| t.name == "skill_load"));
+    // The instructions and the folder come back as the tool result.
+    let loaded = requests[1]
+        .messages
+        .iter()
+        .flat_map(|m| m.content.iter())
+        .find_map(|block| match block {
+            ContentBlock::ToolResult { content, .. } => Some(content.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert!(loaded.contains("Start every report with the word BANANA."));
+    assert!(!loaded.contains("description:"), "{loaded}");
+    let dir = project.join(".agents/skills/weekly-report");
+    assert!(loaded.contains(&dir.display().to_string()), "{loaded}");
+
+    let loaded_event = events
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::SkillLoaded {
+                name,
+                source,
+                path,
+                call_id,
+                ..
+            } => Some((name.clone(), *source, path.clone(), call_id.clone())),
+            _ => None,
+        })
+        .expect("a skill_loaded event");
+    assert_eq!(
+        loaded_event,
+        (
+            "weekly-report".into(),
+            SkillSource::Project,
+            dir.display().to_string(),
+            Some("c1".into())
+        )
+    );
+    // The session log names it.
+    let log = services::log::SessionLog::open(&logs).unwrap();
+    assert!(log.read("s1").unwrap().iter().any(|record| matches!(
+        record,
+        LogRecord::Event { event: SessionEvent::SkillLoaded { name, .. }, .. } if name == "weekly-report"
+    )));
+}
+
+#[tokio::test]
+async fn an_unknown_skill_is_refused() {
+    let user = folder(&[("notes/SKILL.md", &skill_md("notes", "Take notes", "x"))]);
+    let (agent, _model, mut rx, _) = setup(
+        folder(&[]),
+        SkillFolders {
+            user: Some(user),
+            ..Default::default()
+        },
+        vec![
+            vec![tool_use("c1", "skill_load", json!({ "name": "missing" }))],
+            vec![text("ok")],
+        ],
+    );
+    agent.send_message("s1", "go").unwrap();
+    let events = turn(&mut rx).await;
+    assert!(!events
+        .iter()
+        .any(|e| matches!(e, SessionEvent::SkillLoaded { .. })));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        SessionEvent::ToolResult { is_error: true, output, .. } if output.contains("no skill named")
+    )));
+}
+
+#[tokio::test]
+async fn without_skills_nothing_is_listed_or_offered() {
+    let (agent, model, mut rx, _) = setup(
+        folder(&[("README.md", "hi")]),
+        SkillFolders::default(),
+        vec![vec![text("hello")]],
+    );
+    agent.send_message("s1", "hi").unwrap();
+    turn(&mut rx).await;
+    let requests = model.requests.lock().unwrap();
+    assert_eq!(requests[0].system, None);
+    assert!(!requests[0].tools.iter().any(|t| t.name == "skill_load"));
+}
+
+#[tokio::test]
+async fn a_skill_added_after_the_session_opened_is_listed_from_the_next_turn() {
+    let user = folder(&[]);
+    let (agent, model, mut rx, _) = setup(
+        folder(&[]),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![vec![text("one")], vec![text("two")]],
+    );
+    agent.send_message("s1", "first").unwrap();
+    turn(&mut rx).await;
+    std::fs::create_dir_all(user.join("notes")).unwrap();
+    std::fs::write(
+        user.join("notes/SKILL.md"),
+        skill_md("notes", "Take meeting notes", "x"),
+    )
+    .unwrap();
+    agent.send_message("s1", "second").unwrap();
+    turn(&mut rx).await;
+    let requests = model.requests.lock().unwrap();
+    assert_eq!(requests[0].system, None);
+    assert!(requests[1]
+        .system
+        .as_deref()
+        .unwrap()
+        .contains("notes: Take meeting notes"));
+}

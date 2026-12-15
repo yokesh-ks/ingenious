@@ -155,6 +155,7 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             } => format!("helper-result:{helper}:{call_id}"),
             SessionEvent::Compacted { trigger, .. } => format!("compacted:{trigger:?}"),
             SessionEvent::MessageUndone { .. } => "undone".to_string(),
+            SessionEvent::SkillLoaded { name, .. } => format!("skill:{name}"),
         })
         .collect()
 }

@@ -1261,6 +1261,31 @@ pub enum SessionEvent {
         call_id: String,
         answers: Option<Vec<QuestionAnswer>>,
     },
+    /// The agent loaded a skill's instructions (PRD §6.1 Skills): with
+    /// `skill_load` (tool call `call_id`) or because the user ran it.
+    SkillLoaded {
+        session_id: String,
+        name: String,
+        source: SkillSource,
+        /// The skill's folder.
+        path: String,
+        /// The `skill_load` call that loaded it; absent when the user ran it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        call_id: Option<String>,
+    },
+}
+
+/// Where a skill comes from (PRD §6.1 Skills).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillSource {
+    /// The project's `.agents/skills/`.
+    Project,
+    /// The user's skills folder, `~/.agents/skills/`.
+    User,
+    /// A skill that ships with Ingenious.
+    BuiltIn,
 }
 
 /// Tokens one model request used, normalized across providers: `input`
@@ -1403,7 +1428,8 @@ impl SessionEvent {
             | Self::SandboxChanged { session_id, .. }
             | Self::TodosUpdated { session_id, .. }
             | Self::QuestionAsked { session_id, .. }
-            | Self::QuestionAnswered { session_id, .. } => session_id,
+            | Self::QuestionAnswered { session_id, .. }
+            | Self::SkillLoaded { session_id, .. } => session_id,
         }
     }
 }
@@ -1499,6 +1525,7 @@ pub fn typescript_bindings() -> String {
         QuestionAnswer::decl(&cfg),
         TodoItem::decl(&cfg),
         TodoStatus::decl(&cfg),
+        SkillSource::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

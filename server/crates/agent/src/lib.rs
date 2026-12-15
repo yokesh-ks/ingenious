@@ -14,6 +14,7 @@ mod openai_responses;
 pub mod providers;
 pub mod sandbox;
 pub mod shell;
+pub mod skills;
 mod sse;
 pub mod tools;
 
@@ -109,9 +110,11 @@ struct SessionState {
     originals: BTreeMap<String, Option<String>>,
     /// Notes for the model, sent with the user's next message.
     notes: Vec<String>,
-    /// The system prompt, built from the project's `AGENTS.md` when the
-    /// session opens.
+    /// The system prompt: the project's `AGENTS.md`, read when the session
+    /// opens, and the skills it can load, listed again for each turn.
     system: Option<String>,
+    /// The project's `AGENTS.md` part of the system prompt.
+    project_instructions: Option<String>,
     /// Nested `AGENTS.md` files already given to the model.
     instructions_loaded: BTreeSet<String>,
     /// The client for the session's provider and model; `None` when no
@@ -256,6 +259,8 @@ pub struct Agent {
     /// Each session's headless browser, started on first use. Dropping one
     /// kills the browser, so closing a session closes it.
     browsers: Arc<tokio::sync::Mutex<HashMap<String, browser::Browser>>>,
+    /// Where sessions find skills besides their project (PRD §6.1 Skills).
+    skills: skills::SkillFolders,
 }
 
 impl Agent {
@@ -274,7 +279,24 @@ impl Agent {
             events,
             sessions: Arc::default(),
             browsers: Arc::default(),
+            skills: skills::SkillFolders::default(),
         }
+    }
+
+    /// Lets sessions load the skills in `folders` as well as their
+    /// project's. Without this, only project skills load.
+    pub fn with_skills(mut self, folders: skills::SkillFolders) -> Self {
+        self.skills = folders;
+        self
+    }
+
+    pub fn skill_folders(&self) -> &skills::SkillFolders {
+        &self.skills
+    }
+
+    /// The skills a session in the folder `tools` works in can load.
+    pub fn skills_for(&self, tools: &ToolBox) -> Vec<skills::Skill> {
+        self.skills.available(skill_project(tools))
     }
 
     /// Runs shell commands under `sandbox`. Without this, commands are
@@ -415,14 +437,16 @@ impl Agent {
         if self.is_open(session_id) {
             return;
         }
-        let system = instructions::system_prompt(&tools);
+        let project_instructions = instructions::system_prompt(&tools);
+        let skills = self.skills_for(&tools);
         let mut sessions = self.sessions.lock().unwrap();
         let session = sessions.entry(session_id.to_string()).or_default();
         if session.tools.is_some() {
             return;
         }
         session.tools = Some(tools);
-        session.system = system;
+        session.project_instructions = project_instructions;
+        set_skills(session, &skills);
         session.model = model;
         session.effort = effort;
         session.model_ref = model_ref;
@@ -900,6 +924,12 @@ impl Agent {
             .and_then(|tools| commands::expand(text, tools))
             .transpose()
             .map_err(AgentError::Command)?;
+        // Skills added, removed or turned off since the last turn apply
+        // from this one.
+        let skills = tools
+            .as_ref()
+            .map(|tools| self.skills_for(tools))
+            .unwrap_or_default();
         let mut sessions = self.sessions.lock().unwrap();
         let session = sessions
             .get_mut(session_id)
@@ -909,6 +939,7 @@ impl Agent {
             steer(session);
             return Ok(());
         }
+        set_skills(session, &skills);
         self.events.publish(user_message(MessageSource::Human));
         let (prompt, read_only) = match expansion {
             Some(expansion) => (expansion.prompt, expansion.read_only),
@@ -1806,6 +1837,13 @@ impl Agent {
         if name == tools::SUBAGENT {
             return self.run_subagent(at, call_id, &input, started_at).await;
         }
+        if name == skills::LOAD {
+            let outcome = match input["name"].as_str() {
+                Some(skill) => self.load_skill(session_id, tools, skill, Some(&call_id)),
+                None => tools::ToolOutcome::error("missing string argument: name"),
+            };
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         // A changed file is diffed against the file as it was before the
         // agent's first change to it in this session.
         let edited =
@@ -2081,6 +2119,44 @@ impl Agent {
             content: output,
             is_error: true,
         })
+    }
+
+    /// Reads skill `name`'s instructions for the model and logs that it was
+    /// loaded (PRD §6.1 Skills); `call_id` is the `skill_load` call that
+    /// asked for it.
+    fn load_skill(
+        &self,
+        session_id: &str,
+        tools: &ToolBox,
+        name: &str,
+        call_id: Option<&str>,
+    ) -> tools::ToolOutcome {
+        let Some(skill) = self.skills.find(skill_project(tools), name) else {
+            return tools::ToolOutcome::error(format!(
+                "There is no skill named {name:?}. Load one listed in <available_skills>."
+            ));
+        };
+        let text = match skill.render() {
+            Ok(text) => text,
+            Err(err) => return tools::ToolOutcome::error(err),
+        };
+        let path = skill.dir.to_string_lossy().into_owned();
+        self.events.publish(SessionEvent::SkillLoaded {
+            session_id: session_id.to_string(),
+            name: skill.name.clone(),
+            source: skill.source,
+            path: path.clone(),
+            call_id: call_id.map(str::to_string),
+        });
+        tools::ToolOutcome {
+            output: text,
+            is_error: false,
+            meta: Some(serde_json::json!({
+                "name": skill.name,
+                "source": skill.source,
+                "path": path,
+            })),
+        }
     }
 
     /// Publishes a tool's result and returns it for the model.
@@ -3037,6 +3113,27 @@ fn instruction_scope(name: &str, input: &serde_json::Value) -> Option<(String, b
 const MAX_TOOL_TEXT: usize = 2_000;
 
 /// `conversation` with its tool calls and results written as text.
+/// The project whose `.agents/skills/` a session in `tools`' folder loads;
+/// `None` for a chat, whose scratch folder is no project.
+fn skill_project(tools: &ToolBox) -> Option<&std::path::Path> {
+    tools.loads_instructions().then(|| tools.root())
+}
+
+/// Lists `skills` in the session's system prompt beside its project
+/// instructions, and offers `skill_load` when there is one to load.
+fn set_skills(session: &mut SessionState, skills: &[skills::Skill]) {
+    let parts: Vec<String> = session
+        .project_instructions
+        .iter()
+        .cloned()
+        .chain(skills::system_prompt(skills))
+        .collect();
+    session.system = (!parts.is_empty()).then(|| parts.join("\n\n"));
+    if let Some(tools) = session.tools.take() {
+        session.tools = Some(tools.with_skill_tool(!skills.is_empty()));
+    }
+}
+
 fn without_tool_blocks(conversation: &[ChatMessage]) -> Vec<ChatMessage> {
     conversation
         .iter()

@@ -58,6 +58,10 @@ struct Args {
     /// Path to the SQLite database file
     #[arg(long, default_value = "ingenious.db", global = true)]
     db_path: String,
+
+    /// Directory holding the skills that ship with Ingenious
+    #[arg(long)]
+    builtin_skills_dir: Option<PathBuf>,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -214,7 +218,12 @@ async fn build_state(db_path: &str) -> anyhow::Result<AppState> {
         db: pool,
         // Shell commands run in the OS sandbox, or not at all (ADR 0006).
         agent: Agent::with_providers(providers, events.clone())
-            .with_sandbox(agent::sandbox::Sandbox::detect()),
+            .with_sandbox(agent::sandbox::Sandbox::detect())
+            .with_skills(agent::skills::SkillFolders {
+                user: agent::skills::user_folder(),
+                builtin: args.builtin_skills_dir.clone(),
+                ..Default::default()
+            }),
         terminals: services::terminal::Terminals::default(),
         settings,
         events,
