@@ -362,6 +362,22 @@ path: string,
  */
 name: string, };
 
+export type ScheduleRule = { "kind": "hourly", minute: number, } | { "kind": "daily", hour: number, minute: number, } | { "kind": "weekly", weekday: number, hour: number, minute: number, } | { "kind": "cron", expression: string, };
+
+export type Schedule = { id: string, name: string, prompt: string, rule: ScheduleRule, model: SessionModel, 
+/**
+ * The chat folder its runs' chats are filed in; `None` for none.
+ */
+folder_id: string | null, paused: boolean, created_at: number, 
+/**
+ * When it next runs; `None` while paused.
+ */
+next_run_at: number | null, };
+
+export type CreateScheduleRequest = { name: string, prompt: string, rule: ScheduleRule, model: SessionModel, folder_id?: string, };
+
+export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: ScheduleRule, model?: SessionModel, };
+
 export type OpenApp = "file_manager" | "vs_code" | "terminal" | "default_app";
 
 export type OpenInRequest = { app: OpenApp, 
