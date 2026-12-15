@@ -1,15 +1,20 @@
 //! Skills (PRD §6.1 Skills, §6.2 Settings): the skills a session can run
 //! by name from the composer, and the Settings page that lists installed
-//! skills, turns each on or off, shows its files and deletes it.
+//! skills, turns each on or off, shows its files and deletes it, and
+//! compares and restores a skill's versions.
 
 use std::{path::PathBuf, sync::Arc};
 
+use agent::skill_versions;
 use agent::skills::Skill;
-use api_types::{FileContent, FileList, Project, SetSkillEnabledRequest, SkillSource};
+use api_types::{
+    FileContent, FileList, Project, SetSkillEnabledRequest, SkillSource, SkillVersion,
+    SkillVersionDetail, SkillVersionFile,
+};
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use serde::Deserialize;
@@ -31,6 +36,12 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/skills/{id}/files", get(skill_files))
         .route("/skills/{id}/file", get(skill_file))
+        .route("/skills/{id}/versions", get(list_versions))
+        .route("/skills/{id}/versions/{version}", get(get_version))
+        .route(
+            "/skills/{id}/versions/{version}/restore",
+            post(restore_version),
+        )
 }
 
 /// Turns off, in `state`'s agent, the skills saved as off.
@@ -295,6 +306,118 @@ async fn skill_file(
         .await
         .map_err(|e| ApiFailure::internal(e.to_string()))?
         .map(Json)
+}
+
+/// `version` as the API shows it, with the title of the session that
+/// saved it.
+async fn describe_version(state: &AppState, version: skill_versions::Version) -> SkillVersion {
+    let session_title = match &version.session_id {
+        Some(id) => services::projects::get_session(&state.db, id)
+            .await
+            .ok()
+            .map(|s| s.title),
+        None => None,
+    };
+    SkillVersion {
+        id: version.id,
+        saved_at: version.saved_at,
+        session_id: version.session_id,
+        session_title,
+        restored_from: version.restored_from,
+    }
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, ApiFailure> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))
+}
+
+/// Skill `id`'s saved versions, oldest first.
+async fn list_versions(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<SkillVersion>>, ApiFailure> {
+    let (skill, _) = find(&state, &id).await?;
+    let versions = blocking(move || skill_versions::list(&skill.dir)).await?;
+    let mut out = Vec::with_capacity(versions.len());
+    for version in versions {
+        out.push(describe_version(&state, version).await);
+    }
+    Ok(Json(out))
+}
+
+#[derive(Deserialize)]
+struct CompareQuery {
+    /// The version to compare with; the one before by default.
+    against: Option<String>,
+}
+
+/// Version `version` of skill `id`: its files and the diff to it.
+async fn get_version(
+    State(state): State<Arc<AppState>>,
+    Path((id, version)): Path<(String, String)>,
+    Query(query): Query<CompareQuery>,
+) -> Result<Json<SkillVersionDetail>, ApiFailure> {
+    let (skill, _) = find(&state, &id).await?;
+    let missing = |err: String| ApiFailure::new(StatusCode::NOT_FOUND, err);
+    let found = blocking(move || {
+        let versions = skill_versions::list(&skill.dir);
+        let at = versions
+            .iter()
+            .position(|v| v.id == version)
+            .ok_or_else(|| format!("no version {version} of this skill"))?;
+        let against = match query.against {
+            Some(other) => Some(other),
+            None => at.checked_sub(1).map(|i| versions[i].id.clone()),
+        };
+        let files = skill_versions::files(&skill.dir, &version)?;
+        let diff = skill_versions::diff(&skill.dir, against.as_deref(), &version)?;
+        Ok::<_, String>((versions[at].clone(), files, against, diff))
+    })
+    .await?
+    .map_err(missing)?;
+    let (found, files, compared_with, diff) = found;
+    Ok(Json(SkillVersionDetail {
+        version: describe_version(&state, found).await,
+        files: files
+            .into_iter()
+            .map(|(path, content)| SkillVersionFile { path, content })
+            .collect(),
+        compared_with,
+        diff,
+    }))
+}
+
+/// Makes version `version` skill `id`'s current content, saved as a new
+/// version; the earlier versions stay. A built-in skill cannot change.
+async fn restore_version(
+    State(state): State<Arc<AppState>>,
+    Path((id, version)): Path<(String, String)>,
+) -> Result<Json<SkillVersion>, ApiFailure> {
+    let (skill, _) = find(&state, &id).await?;
+    if skill.source == SkillSource::BuiltIn {
+        return Err(ApiFailure::new(
+            StatusCode::FORBIDDEN,
+            "a built-in skill cannot be changed",
+        ));
+    }
+    let known = skill_versions::list(&skill.dir)
+        .iter()
+        .any(|v| v.id == version);
+    if !known {
+        return Err(ApiFailure::new(
+            StatusCode::NOT_FOUND,
+            format!("no version {version} of this skill"),
+        ));
+    }
+    let now = services::log::now_ms() as i64;
+    let restored = blocking(move || skill_versions::restore(&skill.dir, &version, now))
+        .await?
+        .map_err(ApiFailure::internal)?;
+    Ok(Json(describe_version(&state, restored).await))
 }
 
 #[cfg(test)]
@@ -600,5 +723,117 @@ mod tests {
         )
         .await;
         assert!(status >= 400);
+    }
+
+    #[tokio::test]
+    async fn a_skills_versions_can_be_compared_and_an_earlier_one_restored() {
+        let (api, state, user, repo) = start().await;
+        let session = new_session(&state, &repo).await;
+        let dir = user.join("notes");
+        let write = |body: &str| {
+            std::fs::write(
+                dir.join("SKILL.md"),
+                format!("---\nname: notes\ndescription: Take meeting notes\n---\n\n{body}\n"),
+            )
+            .unwrap()
+        };
+        let (status, list) = call(
+            reqwest::Method::GET,
+            &format!("{api}/skills/user:notes/versions"),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(list, serde_json::json!([]));
+
+        // Two approved updates, as the agent saves them.
+        skill_versions::record_original(&dir, 1_000).unwrap();
+        for (body, at) in [("Use a table.", 2_000), ("Use a list.", 3_000)] {
+            let file =
+                format!("---\nname: notes\ndescription: Take meeting notes\n---\n\n{body}\n");
+            skill_versions::record(
+                &dir,
+                &dir,
+                &[("SKILL.md".into(), file)],
+                at,
+                Some(&session),
+                None,
+            )
+            .unwrap();
+            write(body);
+        }
+
+        let (_, list) = call(
+            reqwest::Method::GET,
+            &format!("{api}/skills/user:notes/versions"),
+            None,
+        )
+        .await;
+        let versions = list.as_array().unwrap().clone();
+        assert_eq!(versions.len(), 3);
+        assert_eq!(versions[0]["session_id"], Value::Null);
+        assert_eq!(versions[2]["saved_at"], 3_000);
+        assert_eq!(versions[2]["session_id"], session.as_str());
+        assert!(versions[2]["session_title"].is_string());
+        let id = |i: usize| versions[i]["id"].as_str().unwrap().to_string();
+
+        let (status, detail) = call(
+            reqwest::Method::GET,
+            &format!("{api}/skills/user:notes/versions/{}", id(2)),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(detail["compared_with"], id(1).as_str());
+        let diff = detail["diff"].as_str().unwrap();
+        assert!(diff.contains("-Use a table.") && diff.contains("+Use a list."));
+        assert_eq!(detail["files"][0]["path"], "SKILL.md");
+
+        let (_, detail) = call(
+            reqwest::Method::GET,
+            &format!(
+                "{api}/skills/user:notes/versions/{}?against={}",
+                id(2),
+                id(0)
+            ),
+            None,
+        )
+        .await;
+        assert!(detail["diff"].as_str().unwrap().contains("-Do it."));
+
+        let (status, restored) = call(
+            reqwest::Method::POST,
+            &format!("{api}/skills/user:notes/versions/{}/restore", id(0)),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(restored["restored_from"], id(0).as_str());
+        let current = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+        assert!(current.contains("Do it."));
+        let (_, list) = call(
+            reqwest::Method::GET,
+            &format!("{api}/skills/user:notes/versions"),
+            None,
+        )
+        .await;
+        let after = list.as_array().unwrap();
+        assert_eq!(after.len(), 4);
+        assert_eq!(&after[..3], &versions[..]);
+
+        let (status, _) = call(
+            reqwest::Method::POST,
+            &format!("{api}/skills/user:notes/versions/nope/restore"),
+            None,
+        )
+        .await;
+        assert_eq!(status, 404);
+        let (status, _) = call(
+            reqwest::Method::POST,
+            &format!("{api}/skills/built_in:slides/versions/{}/restore", id(0)),
+            None,
+        )
+        .await;
+        assert_eq!(status, 403);
     }
 }
