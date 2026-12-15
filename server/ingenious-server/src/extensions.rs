@@ -9,12 +9,12 @@ use std::sync::Arc;
 use agent::extensions::{mcp::Transport, McpServerConfig, PluginStatus, Status};
 use api_types::{
     ExtensionState, McpSecret, McpSecretInput, McpServer, McpTransport, Plugin, PluginList,
-    PluginProvider, SaveMcpServerRequest,
+    PluginProvider, ReloadedExtensions, SaveMcpServerRequest,
 };
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, put},
+    routing::{get, post, put},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,7 @@ pub fn router() -> Router<Arc<AppState>> {
             put(update_mcp).delete(remove_mcp),
         )
         .route("/settings/plugins", get(list_plugins))
+        .route("/settings/extensions/reload", post(reload))
 }
 
 /// Loads the plugins and starts every saved MCP server, without waiting
@@ -90,6 +91,34 @@ fn plugin_list(state: &AppState, plugins: Vec<PluginStatus>) -> PluginList {
             .unwrap_or_default(),
         plugins: plugins.into_iter().map(describe_plugin).collect(),
     }
+}
+
+/// Reloads every saved MCP server and every plugin without restarting the
+/// server, so a changed one is used from the next request. One that fails
+/// keeps its earlier version in use and says why.
+async fn reload(State(state): State<Arc<AppState>>) -> Json<ReloadedExtensions> {
+    let plugins = state.agent.load_plugins().await;
+    // Held throughout, so a server removed meanwhile is not started again.
+    let _saving = SAVING.lock().await;
+    let saved = saved_servers(&state.db).await;
+    // Every server restarts at once; each reply waits for all of them.
+    let mut starts = Vec::new();
+    for server in &saved {
+        let config = config(&state, server).await;
+        let extensions = state.agent.extensions().clone();
+        starts.push(tokio::spawn(
+            async move { extensions.connect_mcp(config).await },
+        ));
+    }
+    let mut mcp_servers = Vec::new();
+    for (server, start) in saved.iter().zip(starts) {
+        let status = start.await.ok();
+        mcp_servers.push(describe(&state, server, status).await);
+    }
+    Json(ReloadedExtensions {
+        mcp_servers,
+        plugins: plugin_list(&state, plugins),
+    })
 }
 
 /// The plugins found in the plugins folder, loaded or not.
@@ -745,6 +774,85 @@ pub(crate) mod tests {
         assert_eq!(echo["name"], "Echo models");
         assert_eq!(echo["models"][0]["id"], "small");
         assert_eq!(echo["models"][0]["name"], "Small");
+    }
+
+    /// Writes an executable `server.sh` that runs `body`.
+    fn write_script(dir: &std::path::Path, body: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("server.sh");
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    #[tokio::test]
+    async fn a_reload_picks_up_changed_servers_and_plugins_and_keeps_those_that_fail() {
+        let dir = folder();
+        let (api, state) = start_in(&dir).await;
+        let plugins = dir.join("plugins");
+        state.agent.extensions().set_plugin_folder(plugins.clone());
+        write_plugin(&plugins, "notes", NOTES);
+        let script = write_script(&dir, &format!("exec python3 '{}'", fake_server()));
+        let http = reqwest::Client::new();
+        http.post(format!("{api}/settings/mcp-servers"))
+            .json(&json!({ "name": "docs", "transport": { "type": "stdio", "command": script } }))
+            .send()
+            .await
+            .unwrap();
+        let reload = || async {
+            let response = http
+                .post(format!("{api}/settings/extensions/reload"))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), 200);
+            response.json::<Value>().await.unwrap()
+        };
+        let tools = |state: &AppState| {
+            let tools = state.agent.extensions().tools();
+            let mut names: Vec<_> = tools.specs().map(|t| t.name).collect();
+            names.sort();
+            names
+        };
+
+        // Changed on disk: the server now lists another tool, and the
+        // plugin is new to the agent.
+        write_script(
+            &dir,
+            &format!("FAKE_EXTRA_TOOL=lookup exec python3 '{}'", fake_server()),
+        );
+        let reloaded = reload().await;
+        assert_eq!(reloaded["mcp_servers"][0]["state"], "ready");
+        assert_eq!(reloaded["mcp_servers"][0]["tools"][1]["name"], "lookup");
+        assert_eq!(reloaded["plugins"]["plugins"][0]["state"], "ready");
+        assert_eq!(
+            tools(&state),
+            ["mcp__docs__echo", "mcp__docs__lookup", "plugin__notes__add"]
+        );
+
+        // Broken on disk: both are reported, and both stay in use.
+        write_script(&dir, "echo 'the server is broken' >&2; exit 1");
+        write_plugin(&plugins, "notes", "{ not json");
+        let reloaded = reload().await;
+        let server = &reloaded["mcp_servers"][0];
+        assert_eq!(server["state"], "ready");
+        assert!(
+            server["error"]
+                .as_str()
+                .unwrap()
+                .contains("the server is broken"),
+            "{server}"
+        );
+        let plugin = &reloaded["plugins"]["plugins"][0];
+        assert_eq!(plugin["state"], "ready");
+        assert!(plugin["error"]
+            .as_str()
+            .unwrap()
+            .contains("plugin.json is not valid"));
+        assert_eq!(
+            tools(&state),
+            ["mcp__docs__echo", "mcp__docs__lookup", "plugin__notes__add"]
+        );
     }
 
     #[tokio::test]

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
+import { ReloadExtensionsButton } from "./ReloadExtensionsButton";
 
 /** How an extension's state reads as a badge; `ready` names the ready
  * state, such as "Connected" for a server. */
@@ -149,9 +150,13 @@ export default function McpServersSection() {
         </ul>
       )}
       {editing === null ? (
-        <Button className="self-start" onClick={() => setEditing("new")}>
-          Add MCP server
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setEditing("new")}>Add MCP server</Button>
+          <ReloadExtensionsButton
+            onReloaded={(reloaded) => setServers(reloaded.mcp_servers)}
+            onError={setActionError}
+          />
+        </div>
       ) : (
         <McpServerForm
           key={editing === "new" ? "new" : editing.id}

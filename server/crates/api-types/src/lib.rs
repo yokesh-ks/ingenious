@@ -1443,6 +1443,15 @@ pub struct PluginList {
     pub plugins: Vec<Plugin>,
 }
 
+/// The MCP servers and plugins after a reload (PRD §6.1 MCP tools, §6.2
+/// Plugin architecture). One that failed to reload says why, and keeps its
+/// earlier version in use when it had one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReloadedExtensions {
+    pub mcp_servers: Vec<McpServer>,
+    pub plugins: PluginList,
+}
+
 /// Tokens one model request used, normalized across providers: `input`
 /// excludes tokens served from or written to the prompt cache (ADR 0012).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1693,6 +1702,7 @@ pub fn typescript_bindings() -> String {
         Plugin::decl(&cfg),
         PluginProvider::decl(&cfg),
         PluginList::decl(&cfg),
+        ReloadedExtensions::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

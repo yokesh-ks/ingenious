@@ -340,3 +340,84 @@ async fn no_plugins_folder_means_no_plugins() {
     assert!(s.agent.extensions().load_plugins().await.is_empty());
     assert!(s.agent.extensions().tools().is_empty());
 }
+
+fn offered(model: &FakeModel, request: usize) -> Vec<&'static str> {
+    let requests = model.requests.lock().unwrap();
+    requests[request]
+        .tools
+        .iter()
+        .map(|t| t.name)
+        .filter(|n| n.starts_with("plugin__"))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_reload_picks_up_a_changed_plugin_for_the_next_request() {
+    let mut s = setup(
+        Sandbox::Off,
+        vec![reply("one"), reply("two"), reply("three")],
+    );
+    write_plugin(&s.plugins, "words", WORDS, SCRIPT);
+    s.agent.load_plugins().await;
+    s.agent.send_message("s1", "hello").unwrap();
+    until_end(&mut s.rx).await;
+    assert_eq!(offered(&s.model, 0), ["plugin__words__count"]);
+
+    // Changed without a restart: a second tool, and a plugin removed.
+    write_plugin(
+        &s.plugins,
+        "words",
+        &WORDS.replace(
+            r#""tools": ["#,
+            r#""tools": [{ "name": "lines", "description": "Count lines", "command": ["./run.sh"] },"#,
+        ),
+        SCRIPT,
+    );
+    s.agent.load_plugins().await;
+    s.agent.send_message("s1", "again").unwrap();
+    until_end(&mut s.rx).await;
+    assert_eq!(
+        offered(&s.model, 1),
+        ["plugin__words__lines", "plugin__words__count"]
+    );
+
+    std::fs::remove_dir_all(s.plugins.join("words")).unwrap();
+    assert!(s.agent.load_plugins().await.is_empty());
+    s.agent.send_message("s1", "and again").unwrap();
+    until_end(&mut s.rx).await;
+    assert!(offered(&s.model, 2).is_empty());
+}
+
+#[tokio::test]
+async fn a_plugin_that_fails_on_reload_keeps_its_earlier_version_in_use() {
+    let mut s = setup(
+        Sandbox::Off,
+        vec![
+            call("t1", "plugin__words__count", json!({ "text": "a" })),
+            reply("done"),
+        ],
+    );
+    write_plugin(&s.plugins, "words", WORDS, SCRIPT);
+    s.agent.load_plugins().await;
+    write_plugin(&s.plugins, "words", "{ not json", SCRIPT);
+    let reloaded = s.agent.load_plugins().await;
+    assert_eq!(reloaded[0].status.state, ExtensionState::Ready);
+    assert!(reloaded[0]
+        .status
+        .error
+        .as_ref()
+        .unwrap()
+        .contains("plugin.json is not valid"));
+    assert_eq!(reloaded[0].name, "Words");
+    assert_eq!(
+        reloaded[0].status.tools[0].offered_as,
+        "plugin__words__count"
+    );
+
+    s.agent.set_approval_mode("s1", ApprovalMode::FullAuto);
+    s.agent.send_message("s1", "count").unwrap();
+    let events = until_end(&mut s.rx).await;
+    let (output, is_error) = result(&events);
+    assert!(!is_error, "{output}");
+    assert!(output.contains("plugin=words arg=--words"), "{output}");
+}

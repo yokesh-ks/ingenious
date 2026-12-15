@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { PluginList } from "@/api/types";
 import { StateBadge } from "./McpServersSection";
+import { ReloadExtensionsButton } from "./ReloadExtensionsButton";
 
 /** The plugins found in the plugins folder (PRD §6.2 Plugin architecture):
  * each with the tools and model providers it adds, or why it did not load. */
 export default function PluginsSection() {
   const [list, setList] = useState<PluginList | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadError, setReloadError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -29,8 +31,18 @@ export default function PluginsSection() {
         A plugin is a folder with a <code className="font-mono">plugin.json</code> in{" "}
         <code className="break-all font-mono">{list.folder}</code>. Its tools are offered to the
         agent beside the built-in ones, ask for approval like a command, and run inside the
-        session's sandbox. Its model providers' models join the model picker.
+        session's sandbox. Its model providers' models join the model picker. After changing a
+        plugin, reload to use it from the agent's next request.
       </p>
+      <ReloadExtensionsButton
+        onReloaded={(reloaded) => setList(reloaded.plugins)}
+        onError={setReloadError}
+      />
+      {reloadError && (
+        <p role="alert" className="text-sm text-destructive">
+          {reloadError}
+        </p>
+      )}
       {list.plugins.length === 0 ? (
         <p className="text-sm text-muted-foreground">No plugins yet.</p>
       ) : (

@@ -596,6 +596,8 @@ models: Array<string>, };
 
 export type PluginList = { folder: string, plugins: Array<Plugin>, };
 
+export type ReloadedExtensions = { mcp_servers: Array<McpServer>, plugins: PluginList, };
+
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.

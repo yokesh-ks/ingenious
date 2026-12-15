@@ -29,6 +29,8 @@ pub const PROTOCOL_VERSION: &str = "2025-06-18";
 const SETUP_TIMEOUT: Duration = Duration::from_secs(30);
 /// Lines of a server's error output kept to explain why it failed.
 const STDERR_LINES: usize = 20;
+/// How long to wait for a stopped server's last error output.
+const STDERR_GRACE: Duration = Duration::from_millis(500);
 /// Pages of tools read from one server, so a server that keeps paging
 /// cannot hold the connection forever.
 const MAX_TOOL_PAGES: usize = 20;
@@ -121,7 +123,7 @@ impl McpClient {
         };
         match result {
             Ok(()) => Ok(client),
-            Err(err) => Err(client.explain(err)),
+            Err(err) => Err(client.explain(err).await),
         }
     }
 
@@ -228,9 +230,12 @@ impl McpClient {
 
     /// `err` with the end of a local server's error output, which usually
     /// says why it stopped.
-    fn explain(&self, err: String) -> String {
+    async fn explain(&self, err: String) -> String {
         match &self.conn {
             Conn::Stdio(conn) => {
+                // A server that stopped may still be flushing its last words.
+                let mut closed = conn.stderr_closed.clone();
+                let _ = tokio::time::timeout(STDERR_GRACE, closed.wait_for(|c| *c)).await;
                 let tail = conn.stderr_tail();
                 if tail.is_empty() {
                     err
@@ -315,6 +320,8 @@ struct StdioConn {
     pending: Pending,
     next_id: AtomicU64,
     stderr: Arc<Mutex<VecDeque<String>>>,
+    /// Turns true once the server's error output has closed.
+    stderr_closed: tokio::sync::watch::Receiver<bool>,
 }
 
 impl StdioConn {
@@ -343,6 +350,7 @@ impl StdioConn {
             .ok_or("the server has no standard output")?;
         let pending: Pending = Arc::default();
         let stderr: Arc<Mutex<VecDeque<String>>> = Arc::default();
+        let (closed, stderr_closed) = tokio::sync::watch::channel(false);
         if let Some(err) = child.stderr.take() {
             let kept = stderr.clone();
             tokio::spawn(async move {
@@ -354,7 +362,10 @@ impl StdioConn {
                     }
                     kept.push_back(line);
                 }
+                let _ = closed.send(true);
             });
+        } else {
+            let _ = closed.send(true);
         }
         tokio::spawn(read_replies(stdout, pending.clone(), stdin.clone()));
         Ok(Self {
@@ -363,6 +374,7 @@ impl StdioConn {
             pending,
             next_id: AtomicU64::new(1),
             stderr,
+            stderr_closed,
         })
     }
 

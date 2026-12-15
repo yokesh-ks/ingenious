@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginList } from "@/api/types";
 import { fakeFetch } from "@/test/fake-fetch";
@@ -61,5 +62,55 @@ describe("PluginsSection", () => {
     fakeFetch({ "GET /api/settings/plugins": { folder: "/p", plugins: [] } });
     render(<PluginsSection />);
     expect(await screen.findByText("No plugins yet.")).toBeInTheDocument();
+  });
+});
+
+describe("PluginsSection reload", () => {
+  it("reloads the plugins and shows one that failed beside its earlier version", async () => {
+    const reloaded = {
+      mcp_servers: [],
+      plugins: {
+        ...list,
+        plugins: [
+          {
+            ...list.plugins[1],
+            error: "plugin.json is not valid: expected value at line 1",
+          },
+        ],
+      },
+    };
+    const fetch = fakeFetch({
+      "GET /api/settings/plugins": list,
+      "POST /api/settings/extensions/reload": reloaded,
+    });
+    render(<PluginsSection />);
+    await screen.findByRole("list", { name: "Plugins" });
+    await userEvent.click(screen.getByRole("button", { name: "Reload servers and plugins" }));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/The last reload failed, so the earlier version stays in use/),
+      ).toBeInTheDocument(),
+    );
+    const plugins = screen.getByRole("list", { name: "Plugins" });
+    expect(plugins.children).toHaveLength(1);
+    expect(plugins).toHaveTextContent("Loaded");
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/settings/extensions/reload",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("says why a reload could not run", async () => {
+    fakeFetch({
+      "GET /api/settings/plugins": list,
+      "POST /api/settings/extensions/reload": () => ({
+        status: 500,
+        body: { error: "the plugins folder cannot be read" },
+      }),
+    });
+    render(<PluginsSection />);
+    await screen.findByRole("list", { name: "Plugins" });
+    await userEvent.click(screen.getByRole("button", { name: "Reload servers and plugins" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("the plugins folder cannot be read");
   });
 });

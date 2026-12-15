@@ -176,9 +176,10 @@ async fn run(
         .spawn()
         .map_err(|err| ModelError::Request(format!("cannot start `{program}`: {err}")))?;
     let stderr: Arc<Mutex<VecDeque<String>>> = Arc::default();
+    let mut stderr_read = None;
     if let Some(err) = child.stderr.take() {
         let kept = stderr.clone();
-        tokio::spawn(async move {
+        stderr_read = Some(tokio::spawn(async move {
             let mut lines = BufReader::new(err).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 let mut kept = kept.lock().unwrap();
@@ -187,7 +188,7 @@ async fn run(
                 }
                 kept.push_back(line);
             }
-        });
+        }));
     }
     if let Some(mut stdin) = child.stdin.take() {
         let mut line = body.to_string();
@@ -231,6 +232,10 @@ async fn run(
         .await
         .map_err(|err| ModelError::Request(err.to_string()))?;
     if !status.success() {
+        // Its last error output may still be on its way.
+        if let Some(read) = stderr_read {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(500), read).await;
+        }
         let tail = stderr.lock().unwrap().iter().cloned().collect::<Vec<_>>();
         let mut message = format!("the program stopped ({status})");
         if !tail.is_empty() {

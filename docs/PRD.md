@@ -228,7 +228,7 @@ Named combinations of model, effort, approval mode and extra instructions, chose
 Notifications when the agent needs approval, finishes, or fails, so users can work in other tabs.
 
 #### Plugin architecture — P1
-Core capabilities — models, tools, sessions, file system, shell — are defined as interfaces with swappable implementations. New model providers, tools or sandbox backends are added as plugins without touching the core. A plugin tool appears in the agent's tool list, needs approval like a built-in tool and runs inside the same sandbox; a plugin that fails to load leaves the agent working with its built-in tools. A model provider added as a plugin has its models appear in the model catalogue, and the providers already there keep working unchanged.
+Core capabilities — models, tools, sessions, file system, shell — are defined as interfaces with swappable implementations. New model providers, tools or sandbox backends are added as plugins without touching the core. A plugin tool appears in the agent's tool list, needs approval like a built-in tool and runs inside the same sandbox; a plugin that fails to load leaves the agent working with its built-in tools. A model provider added as a plugin has its models appear in the model catalogue, and the providers already there keep working unchanged. MCP servers and plugins can be reloaded from Settings without restarting the server: a changed one is used from the agent's next request, and one that fails to reload is reported while its previous version stays in use.
 
 #### Open in editor — P1
 A button that opens the project or a file in the user's own editor, for when they want to change something by hand.
