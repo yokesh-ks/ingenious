@@ -1,15 +1,25 @@
+import { ChevronRightIcon } from "lucide-react";
 import type { ModelDetails } from "@/api/types";
-import { formatPrice, formatTokenCount, sourcesOf } from "@/lib/models";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { formatCapability, formatPrice, formatTokenCount, sourcesOf } from "@/lib/models";
 
 interface ModelDetailsPanelProps {
   details: ModelDetails;
 }
 
-/** A model's key figures under the model picker (PRD §6.1 Model details):
- * context limit and input and output prices, with where they came from. */
+/** A model's figures under the model picker (PRD §6.1 Model details): its
+ * context limit and input and output prices, with where they came from, and
+ * a collapsed Advanced section for the rest. */
 export default function ModelDetailsPanel({ details }: ModelDetailsPanelProps) {
   const key = [details.context_window, details.input_price, details.output_price];
-  const sources = sourcesOf(key);
+  const advanced = [
+    details.max_output,
+    details.cache_read_price,
+    details.cache_write_price,
+    details.tools,
+    details.images,
+    details.reasoning,
+  ];
   return (
     <section aria-label="Model details" className="flex flex-col gap-1 text-xs">
       <dl className="grid grid-cols-3 gap-2">
@@ -17,11 +27,38 @@ export default function ModelDetailsPanel({ details }: ModelDetailsPanelProps) {
         <Item label="Input" value={formatPrice(details.input_price)} />
         <Item label="Output" value={formatPrice(details.output_price)} />
       </dl>
-      <p className="text-muted-foreground">
-        Prices per million tokens.{" "}
-        {sources.length > 0 ? `Source: ${sources.join("; ")}.` : "No source has these figures."}
-      </p>
+      <Sources figures={key} />
+      <Collapsible>
+        <CollapsibleTrigger className="group flex items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <ChevronRightIcon
+            aria-hidden
+            className="size-3 transition-transform group-data-[state=open]:rotate-90"
+          />
+          Advanced
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-1 pt-1">
+          <dl className="grid grid-cols-3 gap-2">
+            <Item label="Max output" value={formatTokenCount(details.max_output)} />
+            <Item label="Cache read" value={formatPrice(details.cache_read_price)} />
+            <Item label="Cache write" value={formatPrice(details.cache_write_price)} />
+            <Item label="Tools" value={formatCapability(details.tools)} />
+            <Item label="Images" value={formatCapability(details.images)} />
+            <Item label="Reasoning effort" value={formatCapability(details.reasoning)} />
+          </dl>
+          <Sources figures={advanced} />
+        </CollapsibleContent>
+      </Collapsible>
     </section>
+  );
+}
+
+function Sources({ figures }: { figures: Parameters<typeof sourcesOf>[0] }) {
+  const sources = sourcesOf(figures);
+  return (
+    <p className="text-muted-foreground">
+      Prices per million tokens.{" "}
+      {sources.length > 0 ? `Source: ${sources.join("; ")}.` : "No source has these figures."}
+    </p>
   );
 }
 
