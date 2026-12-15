@@ -3067,6 +3067,20 @@ impl Agent {
                     )
                     .await;
             }
+            extensions::ToolSource::Plugin { dir, command, .. } => {
+                let line = extensions::plugins::command_line(dir, command, &input);
+                let shell_input = serde_json::json!({ "command": line });
+                return self
+                    .run_shell(
+                        session_id,
+                        tools,
+                        call_id,
+                        &shell_input,
+                        cancelled,
+                        started_at,
+                    )
+                    .await;
+            }
         };
         self.finish_tool(session_id, call_id, outcome, started_at)
     }
