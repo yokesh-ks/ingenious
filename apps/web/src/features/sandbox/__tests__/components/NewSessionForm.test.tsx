@@ -66,6 +66,13 @@ describe("NewSessionForm", () => {
     expect(details).toHaveTextContent("Source: Model catalog, 2026-12-15.");
   });
 
+  it("opens Advanced without starting the session", async () => {
+    const { onStart } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(screen.getByText("Max output")).toBeInTheDocument();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
   it("shows Unknown for a model missing from the catalog", async () => {
     const { model } = setup();
     await userEvent.selectOptions(model(), "claude-sonnet-5-5");
