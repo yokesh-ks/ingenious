@@ -11,6 +11,7 @@ const project: Project = {
   path: "/f",
   last_opened_at: 1,
   missing: false,
+  allow_network: false,
 };
 
 const session: Session = {
@@ -80,5 +81,34 @@ describe("SessionRowActions", () => {
 
     expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("connect a GitHub account"));
     expect(screen.getByRole("button", { name: /actions for my session/i })).toBeInTheDocument();
+  });
+
+  it("exports the session's logged events as a downloaded JSON file", async () => {
+    const events = [
+      {
+        seq: 1,
+        ts: 1,
+        event: { kind: "user_message", session_id: "s1", text: "hi", source: "human" },
+      },
+    ];
+    fakeFetch({ "GET /api/sessions/s1/events": events });
+    const createObjectURL = vi.fn().mockReturnValue("blob:fake");
+    const revokeObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+    const click = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(click);
+    const onError = renderActions();
+
+    await userEvent.click(screen.getByRole("button", { name: /actions for my session/i }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /export transcript/i }));
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0][0] as Blob;
+    expect(blob.type).toBe("application/json");
+    expect(await blob.text()).toBe(JSON.stringify(events, null, 2));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:fake");
+    expect(onError).not.toHaveBeenLastCalledWith(expect.any(String));
   });
 });

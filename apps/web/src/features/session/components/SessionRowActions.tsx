@@ -3,6 +3,7 @@ import {
   ArrowUpRightIcon,
   CodeIcon,
   CopyIcon,
+  DownloadIcon,
   FolderOpenIcon,
   GitForkIcon,
   GitPullRequestCreateIcon,
@@ -86,6 +87,22 @@ export default function SessionRowActions({
       window.open(pr.url, "_blank", "noopener,noreferrer");
     });
 
+  const exportTranscript = () =>
+    attempt(async () => {
+      const events = await api.sessionEvents(session.id);
+      const blob = new Blob([JSON.stringify(events, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `transcript-${session.id}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    });
+
   const archive = () =>
     attempt(async () => {
       await api.updateSession(session.id, { archived: true });
@@ -161,6 +178,9 @@ export default function SessionRowActions({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={openPullRequest}>
               <GitPullRequestCreateIcon /> Open pull request
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={exportTranscript}>
+              <DownloadIcon /> Export transcript
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={copyId}>
