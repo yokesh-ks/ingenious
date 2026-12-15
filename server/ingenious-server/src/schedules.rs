@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use agent::{model::ModelError, tools::ToolBox};
+use agent::model::ModelError;
 use api_types::{
     ApprovalMode, CreateScheduleRequest, PresentedFile, PresentedFiles, Schedule, ScheduleRun,
     ScheduleRunStatus, SessionEvent, SessionModel, TurnEndReason, UpdateScheduleRequest,
@@ -327,13 +327,25 @@ pub(crate) async fn start_run(
     Ok(run)
 }
 
-/// Creates the run's chat, named after the schedule, and opens it in
-/// Full-auto mode: nobody is there to approve, so the sandbox is the guard.
+/// Creates the run's chat, named after the schedule and filed in its chat
+/// folder, and opens it in Full-auto mode: nobody is there to approve, so
+/// the sandbox is the guard. A chat folder deleted since leaves the chat in
+/// no folder.
 async fn open_chat(state: &AppState, schedule: &Schedule) -> Result<String, String> {
     check_model(state, &schedule.model).map_err(|err| err.message().to_string())?;
-    let (session, folder) = services::chats::create_chat(&state.db, Some(&schedule.model))
-        .await
-        .map_err(|err| err.to_string())?;
+    let created = services::chats::create_chat_in(
+        &state.db,
+        Some(&schedule.model),
+        schedule.folder_id.as_deref(),
+    )
+    .await;
+    let created = match created {
+        Err(services::projects::ProjectError::ChatFolderNotFound) => {
+            services::chats::create_chat(&state.db, Some(&schedule.model)).await
+        }
+        other => other,
+    };
+    let (session, folder) = created.map_err(|err| err.to_string())?;
     let session = services::projects::update_session(
         &state.db,
         &session.id,
@@ -343,10 +355,11 @@ async fn open_chat(state: &AppState, schedule: &Schedule) -> Result<String, Stri
     )
     .await
     .unwrap_or(session);
+    let tools = crate::chat_folders::chat_tools(state, &session.id, &folder).await;
     let session = crate::projects::start_session(
         state,
         session,
-        ToolBox::for_chat(folder),
+        tools,
         &schedule.model,
         ApprovalMode::FullAuto,
     )
@@ -856,6 +869,94 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_run_files_its_chat_in_the_schedules_chat_folder() {
+        let state = state_with(Arc::new(WritesAndPresents(Default::default()))).await;
+        let tz = new_york();
+        let nine = june_first(&tz, 9, 0);
+        let (_, clock) = fake_clock(nine);
+        let folder = services::chat_folders::create(&state.db, "Reports", "Answer in French.")
+            .await
+            .unwrap();
+        let api = serve(state.clone()).await;
+        let url = format!("{api}/schedules");
+        let (status, created) = send(
+            reqwest::Method::POST,
+            &url,
+            json!({
+                "name": "Report",
+                "prompt": "Write the report",
+                "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+                "model": model(),
+                "folder_id": folder.id,
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{created}");
+        assert_eq!(created["folder_id"], folder.id.as_str());
+        let id = created["id"].as_str().unwrap().to_string();
+
+        // Due at nine: the chat starts in the folder, with its instruction.
+        let schedule = schedules::get_schedule(&state.db, &id).await.unwrap();
+        let run = start_run(&state, &clock, &schedule, nine, false)
+            .await
+            .unwrap();
+        let session_id = run.session_id.clone().unwrap();
+        let chat = services::projects::get_session(&state.db, &session_id)
+            .await
+            .unwrap();
+        assert_eq!(chat.chat_folder_id.as_deref(), Some(folder.id.as_str()));
+        assert_eq!(
+            services::chats::instruction_snapshot(&state.db, &session_id)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("Answer in French.")
+        );
+        finished(&state, &id, &run.id).await;
+
+        // A null folder in an edit takes the schedule out of the folder; a
+        // missing one leaves it as it is.
+        let (_, edited) = send(
+            reqwest::Method::PATCH,
+            &format!("{url}/{id}"),
+            json!({ "name": "Report 2" }),
+        )
+        .await;
+        assert_eq!(edited["folder_id"], folder.id.as_str());
+        let (_, edited) = send(
+            reqwest::Method::PATCH,
+            &format!("{url}/{id}"),
+            json!({ "folder_id": null }),
+        )
+        .await;
+        assert_eq!(edited["folder_id"], json!(null));
+
+        // A folder deleted since leaves the run's chat in no folder.
+        let (_, edited) = send(
+            reqwest::Method::PATCH,
+            &format!("{url}/{id}"),
+            json!({ "folder_id": folder.id }),
+        )
+        .await;
+        assert_eq!(edited["folder_id"], folder.id.as_str());
+        services::chat_folders::delete(&state.db, &folder.id)
+            .await
+            .unwrap();
+        let schedule = schedules::get_schedule(&state.db, &id).await.unwrap();
+        let run = start_run(&state, &clock, &schedule, nine, false)
+            .await
+            .unwrap();
+        let chat = services::projects::get_session(&state.db, run.session_id.as_deref().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(chat.chat_folder_id, None);
+        assert_eq!(
+            finished(&state, &id, &run.id).await.status,
+            ScheduleRunStatus::Completed
+        );
     }
 
     #[tokio::test]

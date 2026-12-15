@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { ChatFolder, Schedule } from "@/api/types";
 import { catalog } from "@/test/catalog";
 import ScheduleForm from "../../components/ScheduleForm";
 
@@ -22,7 +23,50 @@ describe("ScheduleForm", () => {
       prompt: "Summarise the news",
       rule: { kind: "daily", hour: 9, minute: 0 },
       model: catalog.default,
+      folder_id: null,
     });
+    expect(screen.queryByLabelText("Chat folder")).not.toBeInTheDocument();
+  });
+
+  it("files the runs' chats in a chosen chat folder, or in none", async () => {
+    const folders: ChatFolder[] = [
+      { id: "f1", name: "Reports", instruction: "", created_at: 1, files: [] },
+    ];
+    const onSubmit = vi.fn();
+    const { rerender } = render(
+      <ScheduleForm catalog={catalog} folders={folders} onSubmit={onSubmit} onCancel={vi.fn()} />,
+    );
+    await fillNameAndPrompt();
+    await userEvent.selectOptions(screen.getByLabelText("Chat folder"), "Reports");
+    await userEvent.click(screen.getByRole("button", { name: "Create schedule" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ folder_id: "f1" }));
+
+    const schedule: Schedule = {
+      id: "s1",
+      name: "Morning digest",
+      prompt: "Summarise the news",
+      rule: { kind: "daily", hour: 9, minute: 0 },
+      model: catalog.default ?? { provider: "stub", model: "echo", effort: "high" },
+      folder_id: "f1",
+      paused: false,
+      created_at: 1,
+      next_run_at: null,
+    };
+    rerender(
+      <ScheduleForm
+        key="edit"
+        catalog={catalog}
+        folders={folders}
+        initial={schedule}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+    const picker = screen.getByLabelText("Chat folder");
+    expect(picker).toHaveValue("f1");
+    await userEvent.selectOptions(picker, "No folder");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ folder_id: null }));
   });
 
   it("builds hourly, weekly and cron rules", async () => {

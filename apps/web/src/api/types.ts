@@ -229,7 +229,11 @@ next_run_at: number | null, };
 
 export type CreateScheduleRequest = { name: string, prompt: string, rule: ScheduleRule, model: SessionModel, folder_id?: string, };
 
-export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: ScheduleRule, model?: SessionModel, };
+export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: ScheduleRule, model?: SessionModel, 
+/**
+ * The chat folder to file runs' chats in, or `null` for none.
+ */
+folder_id?: string | null, };
 
 export type ScheduleRunStatus = "running" | "completed" | "failed" | "interrupted" | "skipped";
 
@@ -672,6 +676,34 @@ models: Array<string>, };
 export type PluginList = { folder: string, plugins: Array<Plugin>, };
 
 export type ReloadedExtensions = { mcp_servers: Array<McpServer>, plugins: PluginList, };
+
+export type SkillVersion = { id: string, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+saved_at: number, 
+/**
+ * The session whose agent saved it, and its title; absent for the
+ * skill as it was before its first saved change, and for a restore.
+ */
+session_id: string | null, session_title: string | null, 
+/**
+ * The version this one restored, when the user restored one.
+ */
+restored_from: string | null, };
+
+export type SkillVersionFile = { 
+/**
+ * Inside the skill's folder, e.g. `SKILL.md`.
+ */
+path: string, content: string, };
+
+export type SkillVersionDetail = { version: SkillVersion, files: Array<SkillVersionFile>, 
+/**
+ * The version the diff starts from; absent when the diff shows every
+ * file as added.
+ */
+compared_with: string | null, diff: string, };
 
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**

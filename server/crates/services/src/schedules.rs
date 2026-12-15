@@ -390,7 +390,10 @@ pub async fn update_schedule(
             prompt: &prompt,
             rule: &rule,
             model: &model,
-            folder_id: current.folder_id.as_deref(),
+            folder_id: match &request.folder_id {
+                Some(folder) => folder.as_deref(),
+                None => current.folder_id.as_deref(),
+            },
         },
         (!current.paused).then_some(next),
     )

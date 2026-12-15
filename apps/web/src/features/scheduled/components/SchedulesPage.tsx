@@ -1,6 +1,7 @@
 import { CalendarClockIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { CreateScheduleRequest, ModelCatalog, Schedule } from "@/api/types";
+import { api } from "@/api/client";
+import type { ChatFolder, ModelCatalog, Schedule } from "@/api/types";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +20,7 @@ import { describeModel } from "@/lib/models";
 import { schedulesApi } from "../api/schedules";
 import { describeRule, formatWhen } from "../model/rules";
 import RunHistory from "./RunHistory";
-import ScheduleForm from "./ScheduleForm";
+import ScheduleForm, { type ScheduleFormValues } from "./ScheduleForm";
 
 /** The rail's Scheduled section: every schedule with its repeat rule and its
  * next run time, a form to create one, and actions to run, pause, resume,
@@ -37,12 +38,18 @@ export default function SchedulesPage() {
   /** Bumped to load the open history again after Run now. */
   const [historyVersion, setHistoryVersion] = useState(0);
   const [deleting, setDeleting] = useState<Schedule | null>(null);
+  const [folders, setFolders] = useState<ChatFolder[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     schedulesApi.list().then(
       (found) => !cancelled && setSchedules(found),
       (err: Error) => !cancelled && setError(err.message),
+    );
+    // Without the folders the form only offers no folder.
+    api.chatFolders().then(
+      (found) => !cancelled && setFolders(found),
+      () => {},
     );
     return () => {
       cancelled = true;
@@ -52,10 +59,12 @@ export default function SchedulesPage() {
   const replace = (saved: Schedule) =>
     setSchedules((all) => (all ?? []).map((s) => (s.id === saved.id ? saved : s)));
 
-  const save = (body: CreateScheduleRequest) => {
+  const save = (body: ScheduleFormValues) => {
     setSaving(true);
     setSaveError(null);
-    const saved = editing ? schedulesApi.update(editing, body) : schedulesApi.create(body);
+    const saved = editing
+      ? schedulesApi.update(editing, body)
+      : schedulesApi.create({ ...body, folder_id: body.folder_id ?? undefined });
     saved
       .then(
         (schedule) => {
@@ -131,6 +140,7 @@ export default function SchedulesPage() {
       {creating && catalog && (
         <ScheduleForm
           catalog={catalog}
+          folders={folders}
           onSubmit={save}
           onCancel={closeForm}
           saving={saving}
@@ -157,6 +167,7 @@ export default function SchedulesPage() {
               <li key={schedule.id}>
                 <ScheduleForm
                   catalog={catalog}
+                  folders={folders}
                   initial={schedule}
                   onSubmit={save}
                   onCancel={closeForm}
