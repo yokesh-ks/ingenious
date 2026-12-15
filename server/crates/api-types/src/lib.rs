@@ -378,6 +378,9 @@ pub struct ChatFolder {
     pub instruction: String,
     #[ts(type = "number")]
     pub created_at: i64,
+    /// The names of its reference files, sorted; each new chat in it gets
+    /// read-only copies in its `reference/` folder.
+    pub files: Vec<String>,
 }
 
 /// Body of `POST /api/chat-folders`.

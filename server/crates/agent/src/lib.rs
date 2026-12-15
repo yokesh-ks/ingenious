@@ -396,12 +396,18 @@ impl Agent {
         true
     }
 
+    /// What an open session's commands may write and reach; the folders
+    /// its tools keep read-only, such as a chat's `reference/`, stay so.
     pub fn policy(&self, session_id: &str) -> Option<sandbox::Policy> {
         let sessions = self.sessions.lock().unwrap();
         let session = sessions.get(session_id).filter(|s| s.tools.is_some())?;
-        Some(session.policy.clone().unwrap_or_else(|| {
-            sandbox::Policy::project(session.tools.as_ref().map_or(".".as_ref(), |t| t.root()))
-        }))
+        let tools = session.tools.as_ref()?;
+        let mut policy = session
+            .policy
+            .clone()
+            .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
+        policy.read_only = tools.read_only_paths();
+        Some(policy)
     }
 
     fn describe_sandbox(&self, policy: &sandbox::Policy) -> api_types::SandboxInfo {

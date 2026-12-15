@@ -956,16 +956,10 @@ async fn create_chat(
     let (session, folder) =
         services::chats::create_chat_in(&state.db, Some(&choice), body.folder_id.as_deref())
             .await?;
-    let instructions = services::chats::instruction_snapshot(&state.db, &session.id).await?;
-    start_session(
-        &state,
-        session,
-        ToolBox::for_chat(folder).with_chat_instructions(instructions),
-        &choice,
-        approval_mode,
-    )
-    .await
-    .map(Json)
+    let tools = crate::chat_folders::chat_tools(&state, &session.id, &folder).await;
+    start_session(&state, session, tools, &choice, approval_mode)
+        .await
+        .map(Json)
 }
 
 /// Every chat, pinned ones first, with whether each is running.
@@ -1072,8 +1066,8 @@ async fn update_sandbox(
         .policy(&id)
         .unwrap_or_else(|| sandbox::Policy::project(&project_folder));
     let policy = sandbox::Policy {
-        writable: current_policy.writable,
         network: body.network,
+        ..current_policy
     };
     let success = state.agent.set_sandbox_policy(&id, policy);
     if !success {

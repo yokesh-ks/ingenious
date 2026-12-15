@@ -9,11 +9,14 @@ use std::path::{Path, PathBuf};
 pub const SANDBOX_EXEC: &str = "/usr/bin/sandbox-exec";
 
 /// What a sandboxed command may do.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Policy {
     /// Folders the command may write to, resolved through symlinks.
     pub writable: Vec<PathBuf>,
     pub network: bool,
+    /// Folders inside writable ones that the command may read but not
+    /// change, such as a chat's `reference/` (PRD §6.2 Chats).
+    pub read_only: Vec<PathBuf>,
 }
 
 impl Policy {
@@ -22,6 +25,7 @@ impl Policy {
         Self {
             writable: vec![root.canonicalize().unwrap_or_else(|_| root.to_path_buf())],
             network: false,
+            read_only: Vec::new(),
         }
     }
 }
@@ -135,6 +139,11 @@ pub fn bwrap_args(policy: &Policy) -> Vec<String> {
         let folder = folder.to_string_lossy().into_owned();
         args.extend(["--bind".to_string(), folder.clone(), folder]);
     }
+    // Bound after the writable folders, so they stay read-only inside them.
+    for folder in &policy.read_only {
+        let folder = folder.to_string_lossy().into_owned();
+        args.extend(["--ro-bind".to_string(), folder.clone(), folder]);
+    }
     if !policy.network {
         args.push("--unshare-net".into());
     }
@@ -168,10 +177,7 @@ pub fn macos_sandbox(installed: bool, probe: impl Fn() -> Result<(), String>) ->
 fn probe_sandbox_exec() -> Result<(), String> {
     let out = std::process::Command::new(SANDBOX_EXEC)
         .arg("-p")
-        .arg(sandbox_exec_profile(&Policy {
-            writable: Vec::new(),
-            network: false,
-        }))
+        .arg(sandbox_exec_profile(&Policy::default()))
         .arg("/usr/bin/true")
         .stdin(std::process::Stdio::null())
         .output()
@@ -186,10 +192,7 @@ fn probe_sandbox_exec() -> Result<(), String> {
 /// Runs `true` in a minimal bubblewrap sandbox to check it works.
 fn probe_bwrap(bwrap: &Path) -> Result<(), String> {
     let out = std::process::Command::new(bwrap)
-        .args(bwrap_args(&Policy {
-            writable: Vec::new(),
-            network: false,
-        }))
+        .args(bwrap_args(&Policy::default()))
         .arg("/bin/true")
         .stdin(std::process::Stdio::null())
         .output()
@@ -202,8 +205,8 @@ fn probe_bwrap(bwrap: &Path) -> Result<(), String> {
 }
 
 /// A `sandbox-exec` profile: everything allowed except writes outside
-/// `policy.writable` (and the device files a shell needs) and, unless
-/// allowed, the network.
+/// `policy.writable` (and the device files a shell needs) or inside
+/// `policy.read_only` and, unless allowed, the network.
 pub fn sandbox_exec_profile(policy: &Policy) -> String {
     let mut profile =
         String::from("(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write*");
@@ -217,6 +220,13 @@ pub fn sandbox_exec_profile(policy: &Policy) -> String {
         "\n  (literal \"/dev/null\") (literal \"/dev/zero\") (literal \"/dev/dtracehelper\")\
          \n  (regex #\"^/dev/tty\") (regex #\"^/dev/fd/\"))\n",
     );
+    // A later rule wins, so these stay read-only inside writable folders.
+    for folder in &policy.read_only {
+        profile.push_str(&format!(
+            "(deny file-write* (subpath {}))\n",
+            sbpl_string(&folder.to_string_lossy())
+        ));
+    }
     if !policy.network {
         profile.push_str("(deny network*)\n");
     }

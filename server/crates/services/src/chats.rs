@@ -50,21 +50,26 @@ pub async fn create_chat_in(
     )
     .await?;
     let folder = PathBuf::from(row.folder.clone().unwrap_or_default());
-    if let Err(err) = std::fs::create_dir_all(&folder) {
+    let made = std::fs::create_dir_all(&folder).and_then(|()| match chat_folder {
+        Some(id) => crate::chat_folders::copy_files_into(id, &folder),
+        None => Ok(()),
+    });
+    if let Err(err) = made {
         db::delete_session(pool, &row.id).await?;
+        let _ = remove_chat_folder(&chats_root(), &folder);
         return Err(ProjectError::ChatFolder(err));
     }
     Ok((projects::session(row), folder))
 }
 
 /// The instruction chat `id` was started with, from its chat folder;
-/// `None` for a chat started outside one, or one whose folder had none.
+/// `None` for a chat started outside any folder. A chat started in a folder
+/// also has its `reference/` copies of the folder's files.
 pub async fn instruction_snapshot(
     pool: &SqlitePool,
     id: &str,
 ) -> Result<Option<String>, ProjectError> {
-    let text = db::instruction_snapshot(pool, id).await?;
-    Ok(text.filter(|t| !t.trim().is_empty()))
+    Ok(db::instruction_snapshot(pool, id).await?)
 }
 
 /// Every chat, pinned ones first, then the most recently active.

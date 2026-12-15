@@ -187,6 +187,18 @@ export const api = {
   /** Renames a chat folder or changes its instruction, for chats started afterwards. */
   updateChatFolder: (id: string, update: UpdateChatFolderRequest) =>
     post<ChatFolder>(`/api/chat-folders/${encodeURIComponent(id)}`, update, "PATCH"),
+  /** Adds a reference file to a chat folder, replacing one of the same name. */
+  addChatFolderFile: (id: string, file: File) =>
+    request<ChatFolder>(
+      `/api/chat-folders/${encodeURIComponent(id)}/files/${encodeURIComponent(file.name)}`,
+      { method: "PUT", body: file },
+    ),
+  /** Removes a reference file from a chat folder; chats already started keep their copies. */
+  removeChatFolderFile: (id: string, name: string) =>
+    request<ChatFolder>(
+      `/api/chat-folders/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    ),
   /** Deletes a chat folder; its chats stay, outside any folder. */
   deleteChatFolder: (id: string) =>
     request<void>(`/api/chat-folders/${encodeURIComponent(id)}`, { method: "DELETE" }),

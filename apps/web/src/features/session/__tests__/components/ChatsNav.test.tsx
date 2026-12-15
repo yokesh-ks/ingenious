@@ -241,6 +241,7 @@ describe("ChatsNav", () => {
       name: "French",
       instruction: "Answer in French.",
       created_at: 1,
+      files: [],
     };
 
     it("lists each folder with its chats, and the other chats after them", async () => {
