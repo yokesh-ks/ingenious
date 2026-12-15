@@ -59,6 +59,21 @@ function openBrowser(url) {
   });
 }
 
+function runExec(bin, args) {
+  const child = spawn(bin, args, { stdio: "inherit" });
+  child.on("error", (err) => {
+    console.error(`error: failed to start ingenious exec: ${err.message}`);
+    process.exit(1);
+  });
+  child.on("close", (code, signal) => {
+    process.exit(signal ? 1 : (code ?? 0));
+  });
+  // The child stops its task on Ctrl-C and exits with its own code.
+  for (const sig of ["SIGINT", "SIGTERM"]) {
+    process.on(sig, () => child.kill(sig));
+  }
+}
+
 function main() {
   const key = platformKey();
   const bin = PLATFORM_BINARIES[key];
@@ -80,6 +95,14 @@ function main() {
   } catch {
     console.error(`error: binary at ${bin} is not executable`);
     process.exit(1);
+  }
+
+  // `ingenious exec "<task>"` runs one task without the web UI (PRD §6.1
+  // Headless mode): its arguments go to the binary as they are, and its
+  // exit code is the launcher's.
+  if (process.argv[2] === "exec") {
+    runExec(bin, process.argv.slice(2));
+    return;
   }
 
   const { noOpen, serverArgs } = parseArgs(process.argv);
