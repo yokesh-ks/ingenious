@@ -9,6 +9,7 @@ pub mod changes;
 pub mod commands;
 pub mod compaction;
 pub mod extensions;
+pub mod hooks;
 pub mod instructions;
 pub mod model;
 pub mod openai_compat;
@@ -23,6 +24,7 @@ pub mod tools;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
@@ -290,6 +292,9 @@ pub struct Agent {
     skills: skills::SkillFolders,
     /// MCP servers and plugins, whose tools every session is offered.
     extensions: extensions::Extensions,
+    /// The folder whose `hooks.json` lists the user's hooks (PRD §6.1
+    /// Hooks); `None` runs no hooks.
+    hooks: Option<PathBuf>,
 }
 
 impl Agent {
@@ -314,6 +319,7 @@ impl Agent {
             browsers: Arc::default(),
             skills: skills::SkillFolders::default(),
             extensions,
+            hooks: None,
         }
     }
 
@@ -357,6 +363,32 @@ impl Agent {
     /// The skills a session in the folder `tools` works in can load.
     pub fn skills_for(&self, tools: &ToolBox) -> Vec<skills::Skill> {
         self.skills.available(skill_project(tools))
+    }
+
+    /// Runs the hooks listed in `folder`'s `hooks.json` around tool calls
+    /// (PRD §6.1 Hooks). The file is read at every call, so a change to it
+    /// applies from the next one.
+    pub fn with_hooks(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.hooks = Some(folder.into());
+        self
+    }
+
+    /// The hooks of one call of `name`, run like the session's commands.
+    fn hook_run(
+        &self,
+        session_id: &str,
+        tools: &ToolBox,
+        name: &str,
+        input: &serde_json::Value,
+        stop: watch::Receiver<bool>,
+    ) -> hooks::HookRun {
+        let Some(folder) = &self.hooks else {
+            return hooks::HookRun::none();
+        };
+        let policy = self
+            .policy(session_id)
+            .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
+        hook_run(folder, tools, &self.sandbox, policy, name, input, stop)
     }
 
     /// Runs shell commands under `sandbox`. Without this, commands are
@@ -2013,6 +2045,17 @@ impl Agent {
                 .save_skill(session_id, tools, call_id, &input, cancelled)
                 .await;
         }
+        // The user's hooks run around every call but a helper's or a skill
+        // save, whose own calls are hooked (PRD §6.1 Hooks).
+        let mut hooks = if name == tools::SUBAGENT {
+            hooks::HookRun::none()
+        } else {
+            self.hook_run(session_id, tools, &name, &input, cancelled.clone())
+        };
+        if let Some(reason) = hooks.before().await {
+            let blocked = tools::ToolOutcome::error(reason);
+            return self.finish_tool(session_id, call_id, blocked, services::log::now_ms());
+        }
         if let Some(denied) = self
             .approve(
                 session_id,
@@ -2030,18 +2073,20 @@ impl Agent {
         if let Some(tool) = tools.extension(&name).cloned() {
             return self
                 .run_extension(
-                    session_id, tools, call_id, tool, input, cancelled, started_at,
+                    session_id, tools, call_id, tool, input, cancelled, started_at, &mut hooks,
                 )
                 .await;
         }
         if name == tools::BASH {
             return self
-                .run_shell(session_id, tools, call_id, &input, cancelled, started_at)
+                .run_shell(
+                    session_id, tools, call_id, &input, cancelled, started_at, &mut hooks,
+                )
                 .await;
         }
         if name == tools::WEB_FETCH {
             return self
-                .run_web_fetch(session_id, call_id, &input, started_at)
+                .run_web_fetch(session_id, call_id, &input, started_at, &mut hooks)
                 .await;
         }
         if matches!(
@@ -2055,16 +2100,19 @@ impl Agent {
                 | browser::BACK
         ) {
             let outcome = self.run_browser(session_id, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
         if name == tools::TODO_WRITE {
             let outcome = self.write_todos(session_id, &call_id, &input);
+            let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
         if name == tools::ASK_USER_QUESTION {
             let outcome = self
                 .ask_questions(session_id, &call_id, &input, cancelled)
                 .await;
+            let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
         if name == tools::SUBAGENT {
@@ -2075,6 +2123,7 @@ impl Agent {
                 Some(skill) => self.load_skill(session_id, tools, skill, Some(&call_id)),
                 None => tools::ToolOutcome::error("missing string argument: name"),
             };
+            let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
         // A changed file is diffed against the file as it was before the
@@ -2102,9 +2151,10 @@ impl Agent {
             None => BTreeSet::new(),
         };
 
+        let toolbox = tools.clone();
         let tools = tools.clone();
         let tracked = edited.clone();
-        let (mut outcome, baseline, current, nested, loaded) =
+        let (mut outcome, baseline, mut current, nested, loaded) =
             tokio::task::spawn_blocking(move || {
                 let baseline = tracked
                     .as_deref()
@@ -2138,6 +2188,25 @@ impl Agent {
             let session = sessions.entry(session_id.to_string()).or_default();
             session.instructions_loaded.extend(loaded);
         }
+        // A hook after an edit may change the file again, such as a
+        // formatter; the diff and the agent see the file as it left it.
+        if hooks.has_after() {
+            hooks.after(outcome.is_error).await;
+            if let (Some(path), Some(before)) = (edited.clone(), current.clone()) {
+                let reread = path.clone();
+                let now = tokio::task::spawn_blocking(move || toolbox.read_text(&reread).ok())
+                    .await
+                    .ok()
+                    .flatten();
+                if now.is_some() && now != Some(before) {
+                    hooks.note(format!(
+                        "A hook changed {path} after this call; read it again before editing it."
+                    ));
+                    current = now;
+                }
+            }
+        }
+        outcome.output.push_str(&hooks.take_notes());
         outcome
             .output
             .push_str(&instructions::render_nested(&nested));
@@ -2793,6 +2862,7 @@ impl Agent {
         call_id: String,
         input: &serde_json::Value,
         started_at: u64,
+        hooks: &mut hooks::HookRun,
     ) -> ContentBlock {
         let network = self.policy(session_id).is_some_and(|policy| policy.network);
         let (outcome, meta) = match input["url"].as_str() {
@@ -2809,6 +2879,7 @@ impl Agent {
             ),
             Some(url) => fetch_text(url).await,
         };
+        let outcome = hooks.finish(outcome).await;
         let ended_at = services::log::now_ms();
         self.events.publish(SessionEvent::ToolResult {
             session_id: session_id.to_string(),
@@ -2840,10 +2911,12 @@ impl Agent {
         input: serde_json::Value,
         cancelled: watch::Receiver<bool>,
         started_at: u64,
+        hooks: &mut hooks::HookRun,
     ) -> ContentBlock {
         let outcome = match &tool.source {
             extensions::ToolSource::Mcp { client, tool } => {
-                client.call_tool(tool, input, cancelled).await
+                let outcome = client.call_tool(tool, input, cancelled).await;
+                hooks.finish(outcome).await
             }
             extensions::ToolSource::Plugin { dir, command, .. } => {
                 let line = extensions::plugins::command_line(dir, command, &input);
@@ -2856,6 +2929,7 @@ impl Agent {
                         &shell_input,
                         cancelled,
                         started_at,
+                        hooks,
                     )
                     .await;
             }
@@ -2863,6 +2937,7 @@ impl Agent {
         self.finish_tool(session_id, call_id, outcome, started_at)
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn run_shell(
         &self,
         session_id: &str,
@@ -2871,6 +2946,7 @@ impl Agent {
         input: &serde_json::Value,
         cancelled: watch::Receiver<bool>,
         started_at: u64,
+        hooks: &mut hooks::HookRun,
     ) -> ContentBlock {
         let outcome = match input["command"].as_str().filter(|c| !c.trim().is_empty()) {
             Some(command) => {
@@ -2903,6 +2979,11 @@ impl Agent {
                 interrupted: false,
             },
         };
+        let mut outcome = outcome;
+        hooks
+            .after(outcome.is_error || outcome.exit_code != Some(0))
+            .await;
+        outcome.output.push_str(&hooks.take_notes());
         let ended_at = services::log::now_ms();
         self.events.publish(SessionEvent::ToolResult {
             session_id: session_id.to_string(),
@@ -3055,6 +3136,7 @@ impl Agent {
         let events = self.events.clone();
         let providers = self.providers.clone();
         let sandbox = self.sandbox.clone();
+        let hooks = self.hooks.clone();
         let task_clone = task.clone();
         let context_files_clone = context_files.clone();
         let context_clone = context.clone();
@@ -3069,6 +3151,7 @@ impl Agent {
             // Create a new agent for the subagent
             let mut subagent = Agent::with_providers((*providers).clone(), events);
             subagent.sandbox = sandbox;
+            subagent.hooks = hooks;
 
             // Open a session for the subagent with inherited approval mode
             subagent.open_session(&subagent_session_id_clone, tools_clone.clone());
@@ -3248,6 +3331,7 @@ async fn run_subagent_turn(
                 cancelled.clone(),
                 &sandbox,
                 &policy,
+                agent.hooks.as_deref(),
             )
             .await;
             next.push(result);
@@ -3322,6 +3406,29 @@ impl HelperScope {
     }
 }
 
+/// The user's hooks in `folder` for one call of `name` in the folder
+/// `tools` works in, run under `sandbox` and `policy` like its commands.
+fn hook_run(
+    folder: &Path,
+    tools: &ToolBox,
+    sandbox: &sandbox::Sandbox,
+    policy: sandbox::Policy,
+    name: &str,
+    input: &serde_json::Value,
+    stop: watch::Receiver<bool>,
+) -> hooks::HookRun {
+    let file = ToolBox::changed_path(name, input)
+        .and_then(|path| tools.project_path(&path).ok())
+        .map(|rel| tools.root().join(rel).to_string_lossy().into_owned());
+    let runner = hooks::Runner {
+        sandbox: sandbox.clone(),
+        policy,
+        root: tools.root().to_path_buf(),
+        stop,
+    };
+    hooks::HookRun::load(folder, runner, name, input, file)
+}
+
 /// Execute a tool for the subagent without holding MutexGuard across await points.
 /// This is a simplified version of Agent::run_tool that doesn't require the sessions mutex.
 /// Its calls and results are recorded in the parent session (`scope`).
@@ -3338,6 +3445,7 @@ async fn run_subagent_tool(
     cancelled: watch::Receiver<bool>,
     sandbox: &sandbox::Sandbox,
     policy: &sandbox::Policy,
+    hooks_folder: Option<&Path>,
 ) -> ContentBlock {
     // Check for interruption
     if *cancelled.borrow() {
@@ -3358,6 +3466,23 @@ async fn run_subagent_tool(
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);
+    }
+
+    // A helper's calls run the same hooks as the agent's own.
+    let mut hooks = match hooks_folder {
+        Some(folder) => hook_run(
+            folder,
+            tools,
+            sandbox,
+            policy.clone(),
+            &name,
+            &input,
+            cancelled.clone(),
+        ),
+        None => hooks::HookRun::none(),
+    };
+    if let Some(reason) = hooks.before().await {
+        return scope.result(events, call_id, reason, true, None, started_at);
     }
 
     // Check approval for EDIT, WRITE, BASH
@@ -3392,9 +3517,13 @@ async fn run_subagent_tool(
         if let Some(command) = input["command"].as_str() {
             // The result holds the command's output; its lines are not
             // streamed for a helper.
-            let outcome =
+            let mut outcome =
                 crate::shell::run_in(sandbox, policy, tools.root(), command, |_| {}, cancelled)
                     .await;
+            hooks
+                .after(outcome.is_error || outcome.exit_code != Some(0))
+                .await;
+            outcome.output.push_str(&hooks.take_notes());
             return scope.result(
                 events,
                 call_id,
@@ -3409,6 +3538,7 @@ async fn run_subagent_tool(
     let outcome = tokio::task::spawn_blocking(move || tools.run(&name, &input))
         .await
         .unwrap_or_else(|err| tools::ToolOutcome::error(format!("tool failed: {err}")));
+    let outcome = hooks.finish(outcome).await;
     scope.result(
         events,
         call_id,

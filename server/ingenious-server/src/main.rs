@@ -233,7 +233,9 @@ async fn build_state(
                 user: agent::skills::user_folder(),
                 builtin: builtin_skills_dir,
                 ..Default::default()
-            }),
+            })
+            // The user's hooks live in the app-data folder (PRD §6.1 Hooks).
+            .with_hooks(utils::data_dir().join("hooks")),
         terminals: services::terminal::Terminals::default(),
         settings,
         events,
