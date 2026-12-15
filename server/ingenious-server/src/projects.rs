@@ -886,17 +886,22 @@ async fn model_catalog(State(state): State<Arc<AppState>>) -> Json<ModelCatalog>
     Json(catalog(&state).await)
 }
 
+/// The catalog with the saved default model and effort. When the saved model
+/// can no longer be used, new sessions fall back to the first model offered
+/// but keep the saved effort, as far as that model offers it.
 async fn catalog(state: &AppState) -> ModelCatalog {
-    let mut catalog = state.agent.providers().catalog();
-    if let Some(model) = crate::settings::defaults(state).await.model {
-        if state
-            .agent
-            .providers()
-            .check_usable(&(&model).into())
-            .is_ok()
-        {
-            catalog.default = Some(state.agent.providers().fit_session_model(model));
-        }
+    let providers = state.agent.providers();
+    let mut catalog = providers.catalog();
+    if let Some(saved) = crate::settings::defaults(state).await.model {
+        let default = if providers.check_usable(&(&saved).into()).is_ok() {
+            Some(saved)
+        } else {
+            catalog.default.take().map(|fallback| SessionModel {
+                effort: saved.effort,
+                ..fallback
+            })
+        };
+        catalog.default = default.map(|model| providers.fit_session_model(model));
     }
     catalog
 }
@@ -1879,6 +1884,32 @@ mod tests {
         assert_eq!(catalog["default"], Value::Null);
         let (status, _) = put_json(&format!("{api}/settings/defaults"), defaults).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn the_saved_effort_outlives_a_default_model_that_can_no_longer_be_used() {
+        let anthropic = agent::anthropic::AnthropicProvider::new(Some("sk-1".into()));
+        let key = anthropic.key_handle();
+        let mut providers = agent::providers::Providers::new();
+        providers.register(Arc::new(anthropic));
+        providers.register(Arc::new(TwoModels));
+        let (api, _) = start_with_providers(providers).await;
+        let defaults = json!({
+            "model": { "provider": "anthropic", "model": "claude-sonnet-5-5", "effort": "medium" },
+            "approval_mode": "ask"
+        });
+        let (status, _) = put_json(&format!("{api}/settings/defaults"), defaults).await;
+        assert_eq!(status, StatusCode::OK);
+
+        *key.write().unwrap() = None;
+
+        // Without the saved effort, "fast" would start on its first effort, low.
+        let expected = json!({ "provider": "stub", "model": "fast", "effort": "medium" });
+        let (_, catalog) = get_json(&format!("{api}/models")).await;
+        assert_eq!(catalog["default"], expected);
+        let id = new_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        assert_eq!(session["model"], expected);
     }
 
     #[tokio::test]
