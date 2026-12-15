@@ -4,6 +4,12 @@ import type { ApprovalDecision, ClientMessage, QuestionAnswer, SessionEnvelope }
 import { initialSessionState, sessionReducer } from "../session-reducer";
 import { type EventStore, emptyEventStore, mergeEvents, startAtTurn } from "../store/event-store";
 
+/** How a message is sent. */
+export interface SendOptions {
+  /** Ask for a quick answer: the turn offers the model no tools. */
+  quickAnswer?: boolean;
+}
+
 export function sessionSocketUrl(location: Pick<Location, "protocol" | "host">): string {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   return `${scheme}://${location.host}/ws`;
@@ -181,7 +187,7 @@ export function useSession(
   }, [sessionId, pageSize, ingest, markOlder]);
 
   const send = useCallback(
-    (text: string): boolean => {
+    (text: string, options: SendOptions = {}): boolean => {
       const trimmed = text.trim();
       if (!trimmed) return false;
       const socket = socketRef.current;
@@ -189,7 +195,13 @@ export function useSession(
         dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
         return false;
       }
-      const message: ClientMessage = { type: "send_message", session_id: sessionId, text: trimmed };
+      const message: ClientMessage = {
+        type: "send_message",
+        session_id: sessionId,
+        text: trimmed,
+        // A quick answer offers the model no tools (PRD §6.2 Chats).
+        ...(options.quickAnswer ? { tools: false } : {}),
+      };
       socket.send(JSON.stringify(message));
       dispatch({ kind: "send", text: trimmed });
       return true;

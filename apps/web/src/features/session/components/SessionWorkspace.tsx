@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
 import type { ShareSource } from "@/features/chat/model/share";
+import type { SendOptions } from "@/features/session/hooks/use-session";
 import type { SessionState } from "@/features/session/session-reducer";
 import Composer from "./Composer";
 import SessionView from "./SessionView";
@@ -8,7 +9,7 @@ import SessionView from "./SessionView";
 interface SessionWorkspaceProps {
   state: SessionState;
   connected: boolean;
-  onSend: (text: string) => boolean;
+  onSend: (text: string, options?: SendOptions) => boolean;
   onStop: () => void;
   onAnswerApproval: (callId: string, decision: ApprovalDecision) => void;
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
@@ -33,6 +34,8 @@ interface SessionWorkspaceProps {
   onModelCommand?: () => boolean;
   /** False when the project is known not to be a git repository. */
   gitRepository?: boolean;
+  /** Offers the quick-answer toggle, as a chat's composer does. */
+  quickAnswer?: boolean;
   /** Exports the transcript for the composer's `/export` command. */
   onExportCommand?: () => boolean;
   /** Compacts the session for the composer's `/compact` command. */
@@ -64,6 +67,7 @@ export default function SessionWorkspace({
   endControls,
   onModelCommand,
   gitRepository,
+  quickAnswer,
   onExportCommand,
   onCompactCommand,
   footer,
@@ -106,6 +110,7 @@ export default function SessionWorkspace({
           endControls={endControls}
           onModelCommand={onModelCommand}
           gitRepository={gitRepository}
+          quickAnswer={quickAnswer}
           onExportCommand={onExportCommand}
           onCompactCommand={onCompactCommand}
         />

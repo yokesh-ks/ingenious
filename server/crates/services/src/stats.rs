@@ -165,6 +165,7 @@ mod tests {
             SessionEvent::TurnStarted {
                 session_id: "s".into(),
                 turn: 1,
+                quick_answer: false,
             },
             SessionEvent::RequestContext {
                 session_id: "s".into(),
@@ -331,6 +332,7 @@ mod tests {
             SessionEvent::TurnStarted {
                 session_id: "s".into(),
                 turn: 0,
+                quick_answer: false,
             },
             SessionEvent::Output {
                 session_id: "s".into(),

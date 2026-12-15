@@ -17,8 +17,43 @@ fn client_send_message_uses_snake_case_tag() {
         msg,
         ClientMessage::SendMessage {
             session_id: "s1".into(),
-            text: "hello".into()
+            text: "hello".into(),
+            tools: true,
         }
+    );
+}
+
+#[test]
+fn a_quick_answer_message_offers_no_tools_and_its_turn_says_so() {
+    let msg: ClientMessage = serde_json::from_value(json!({
+        "type": "send_message",
+        "session_id": "s1",
+        "text": "hello",
+        "tools": false
+    }))
+    .unwrap();
+    assert!(matches!(
+        msg,
+        ClientMessage::SendMessage { tools: false, .. }
+    ));
+    let quick = SessionEvent::TurnStarted {
+        session_id: "s1".into(),
+        turn: 2,
+        quick_answer: true,
+    };
+    assert_eq!(
+        serde_json::to_value(&quick).unwrap(),
+        json!({ "type": "turn_started", "session_id": "s1", "turn": 2, "quick_answer": true })
+    );
+    // An ordinary turn is logged as before.
+    let ordinary = SessionEvent::TurnStarted {
+        session_id: "s1".into(),
+        turn: 2,
+        quick_answer: false,
+    };
+    assert_eq!(
+        serde_json::to_value(&ordinary).unwrap(),
+        json!({ "type": "turn_started", "session_id": "s1", "turn": 2 })
     );
 }
 
@@ -59,6 +94,7 @@ fn event_session_id_accessor_covers_every_variant() {
         SessionEvent::TurnStarted {
             session_id: "a".into(),
             turn: 1,
+            quick_answer: false,
         },
         SessionEvent::StepStarted {
             session_id: "a".into(),

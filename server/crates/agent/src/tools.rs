@@ -88,6 +88,8 @@ pub struct ToolBox {
     read_only: bool,
     /// Offers [`PRESENT_FILES`], which only a chat has.
     presents_files: bool,
+    /// Offers and runs no tool at all, for a quick answer.
+    none: bool,
 }
 
 impl ToolBox {
@@ -97,6 +99,7 @@ impl ToolBox {
             instructions: true,
             read_only: false,
             presents_files: false,
+            none: false,
         }
     }
 
@@ -124,9 +127,36 @@ impl ToolBox {
         }
     }
 
+    /// The same folder with no tools, for a turn that answers from the
+    /// conversation alone (a quick answer, PRD §6.2 Chats).
+    pub fn without_tools(&self) -> Self {
+        Self {
+            none: true,
+            ..self.clone()
+        }
+    }
+
+    /// Whether these tools offer the model anything.
+    pub fn offers_tools(&self) -> bool {
+        !self.none
+    }
+
+    /// Why these tools refuse `name`.
+    pub fn refusal(&self, name: &str) -> String {
+        if self.none {
+            format!(
+                "{name} is not available: this is a quick answer, which offers no tools. \
+                 Answer from the conversation."
+            )
+        } else {
+            not_allowed(name)
+        }
+    }
+
     /// Whether the model may call `name` with these tools.
     pub fn allows(&self, name: &str) -> bool {
-        (!self.read_only || READ_ONLY.contains(&name))
+        !self.none
+            && (!self.read_only || READ_ONLY.contains(&name))
             && (name != PRESENT_FILES || self.presents_files)
     }
 
@@ -405,7 +435,7 @@ impl ToolBox {
 
     pub fn run(&self, name: &str, input: &Value) -> ToolOutcome {
         if !self.allows(name) {
-            return ToolOutcome::error(not_allowed(name));
+            return ToolOutcome::error(self.refusal(name));
         }
         let result = match name {
             READ => self.read(input),

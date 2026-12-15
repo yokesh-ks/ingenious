@@ -75,6 +75,22 @@ describe("useSession", () => {
     expect(result.current.state.messages).toEqual([{ id: "m0", role: "user", text: "hello" }]);
   });
 
+  it("asks for a quick answer by sending the message without tools", async () => {
+    const { result } = setup();
+    await openSocket(FakeSocket.latest());
+
+    act(() => {
+      result.current.send("what is 2 + 2?", { quickAnswer: true });
+    });
+
+    expect(JSON.parse(FakeSocket.latest().sent[0])).toEqual({
+      type: "send_message",
+      session_id: "s1",
+      text: "what is 2 + 2?",
+      tools: false,
+    });
+  });
+
   it("does not send blank messages", async () => {
     const { result } = setup();
     await openSocket(FakeSocket.latest());

@@ -736,13 +736,25 @@ pub struct ApiError {
     pub error: String,
 }
 
+fn offer_tools() -> bool {
+    true
+}
+
 /// Messages the browser sends to the server over the session WebSocket.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
     /// Start a turn in `session_id` with `text` as the user's message, or
     /// steer the running turn: the agent reads it at its next step.
-    SendMessage { session_id: String, text: String },
+    SendMessage {
+        session_id: String,
+        text: String,
+        /// False sends the message as a quick answer: the turn offers the
+        /// model no tools (PRD §6.2 Chats).
+        #[serde(default = "offer_tools", skip_serializing_if = "Clone::clone")]
+        #[ts(as = "Option<bool>", optional)]
+        tools: bool,
+    },
     /// Stop the running turn in `session_id` at its next step.
     Interrupt { session_id: String },
     /// Restore every file the agent changed in `session_id` to how it was
@@ -997,6 +1009,11 @@ pub enum SessionEvent {
         session_id: String,
         #[serde(default)]
         turn: u32,
+        /// The turn answers with no tools, as the user asked (PRD §6.2
+        /// Chats); absent for an ordinary turn.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(as = "Option<bool>", optional)]
+        quick_answer: bool,
     },
     /// One model request of a turn began; steps are numbered from 1.
     StepStarted {

@@ -290,6 +290,7 @@ export function SessionPane({
               }
               onModelCommand={openModelMenu}
               gitRepository={projectId !== null && !git.error}
+              quickAnswer={projectId === null}
               onExportCommand={exportSession}
               onCompactCommand={compactSession}
             />

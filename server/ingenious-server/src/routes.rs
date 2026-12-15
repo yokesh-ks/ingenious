@@ -114,7 +114,11 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
         }
     };
     match message {
-        ClientMessage::SendMessage { session_id, text } => {
+        ClientMessage::SendMessage {
+            session_id,
+            text,
+            tools,
+        } => {
             ensure_open(state, &session_id).await;
             // Record first so the title is in place when the sidebar
             // refreshes on `turn_started`.
@@ -126,7 +130,7 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
                         None
                     }
                 };
-            if let Err(err) = state.agent.send_message(&session_id, &text) {
+            if let Err(err) = state.agent.send_message_with(&session_id, &text, tools) {
                 state.events.publish(SessionEvent::Error {
                     session_id: session_id.clone(),
                     message: err.to_string(),
@@ -324,6 +328,25 @@ mod tests {
 
     fn send_message(session_id: &str, text: &str) -> Value {
         json!({ "type": "send_message", "session_id": session_id, "text": text })
+    }
+
+    #[tokio::test]
+    async fn a_quick_answer_sent_over_the_socket_starts_a_turn_marked_as_one() {
+        let (url, _) = start(vec![vec!["fast"]], Duration::ZERO).await;
+        let mut ws = connect(&url).await;
+
+        send(
+            &mut ws,
+            json!({ "type": "send_message", "session_id": "s1", "text": "hi", "tools": false }),
+        )
+        .await;
+
+        let events = until_end(&mut ws).await;
+        assert_eq!(
+            events[0],
+            json!({ "type": "turn_started", "session_id": "s1", "turn": 1, "quick_answer": true })
+        );
+        assert!(events.iter().all(|e| e["type"] != "tool_call"));
     }
 
     /// Asks to run `true`, then replies "ok".

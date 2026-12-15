@@ -788,6 +788,18 @@ impl Agent {
     /// reply arrives as session events. While a turn runs, the message
     /// steers it instead: the agent reads it at its next step.
     pub fn send_message(&self, session_id: &str, text: &str) -> Result<(), AgentError> {
+        self.send_message_with(session_id, text, true)
+    }
+
+    /// Like [`Agent::send_message`]; with `offer_tools` false a new turn is a
+    /// quick answer, offering the model no tools (PRD §6.2 Chats). A
+    /// message that steers a running turn changes nothing about its tools.
+    pub fn send_message_with(
+        &self,
+        session_id: &str,
+        text: &str,
+        offer_tools: bool,
+    ) -> Result<(), AgentError> {
         let text = text.trim();
         if text.is_empty() {
             return Err(AgentError::EmptyMessage);
@@ -839,7 +851,13 @@ impl Agent {
         let mut content = text_blocks(std::mem::take(&mut session.notes));
         content.push(ContentBlock::Text { text: prompt });
         conversation.push(ChatMessage::user(content));
-        self.start_turn(session, session_id.to_string(), conversation, read_only);
+        let turn_tools = match session.tools.as_ref() {
+            Some(all) if !offer_tools => all.without_tools(),
+            Some(all) if read_only => all.read_only(),
+            Some(all) => all.clone(),
+            None => return Ok(()),
+        };
+        self.start_turn(session, session_id.to_string(), conversation, turn_tools);
         Ok(())
     }
 
@@ -1070,14 +1088,8 @@ impl Agent {
         session: &mut SessionState,
         session_id: String,
         conversation: Vec<ChatMessage>,
-        read_only: bool,
+        tools: ToolBox,
     ) {
-        let Some(mut tools) = session.tools.clone() else {
-            return;
-        };
-        if read_only {
-            tools = tools.read_only();
-        }
         let (cancel, cancelled) = watch::channel(false);
         session.running = true;
         session.cancel = Some(cancel);
@@ -1104,6 +1116,7 @@ impl Agent {
         self.events.publish(SessionEvent::TurnStarted {
             session_id: session_id.clone(),
             turn,
+            quick_answer: !tools.offers_tools(),
         });
         let result = self
             .run_steps(&session_id, turn, &mut conversation, cancelled, &tools)
@@ -1147,7 +1160,9 @@ impl Agent {
         if !leftover.is_empty() {
             let mut next = session.history.clone();
             next.push(ChatMessage::user(text_blocks(leftover)));
-            self.start_turn(session, session_id, next, false);
+            if let Some(all) = session.tools.clone() {
+                self.start_turn(session, session_id, next, all);
+            }
         }
     }
 
@@ -1479,9 +1494,16 @@ impl Agent {
             attempt_failed(&error);
             return Err(error);
         };
+        let specs = tools.specs();
         let request = ModelRequest {
-            messages: conversation.to_vec(),
-            tools: tools.specs(),
+            // Providers refuse tool calls in a request that offers no tools,
+            // so a quick answer sees earlier calls as text.
+            messages: if specs.is_empty() {
+                without_tool_blocks(conversation)
+            } else {
+                conversation.to_vec()
+            },
+            tools: specs,
             system,
             effort,
             max_tokens: None,
@@ -1591,7 +1613,7 @@ impl Agent {
             step: at.step,
         });
         if !tools.allows(&name) {
-            let refused = tools::ToolOutcome::error(tools::not_allowed(&name));
+            let refused = tools::ToolOutcome::error(tools.refusal(&name));
             return self.finish_tool(session_id, call_id, refused, services::log::now_ms());
         }
         if let Some(denied) = self
@@ -2913,6 +2935,47 @@ fn instruction_scope(name: &str, input: &serde_json::Value) -> Option<(String, b
         }
         _ => None,
     }
+}
+
+/// Most of a tool result kept when a request shows it as text.
+const MAX_TOOL_TEXT: usize = 2_000;
+
+/// `conversation` with its tool calls and results written as text.
+fn without_tool_blocks(conversation: &[ChatMessage]) -> Vec<ChatMessage> {
+    conversation
+        .iter()
+        .map(|message| ChatMessage {
+            role: message.role,
+            content: message
+                .content
+                .iter()
+                .map(|block| match block {
+                    ContentBlock::ToolUse { name, input, .. } => ContentBlock::Text {
+                        text: format!("[Called tool {name} with {input}]"),
+                    },
+                    ContentBlock::ToolResult {
+                        content, is_error, ..
+                    } => {
+                        let shown: String = content.chars().take(MAX_TOOL_TEXT).collect();
+                        let cut = if shown.len() < content.len() {
+                            " …"
+                        } else {
+                            ""
+                        };
+                        let kind = if *is_error {
+                            "Tool error"
+                        } else {
+                            "Tool result"
+                        };
+                        ContentBlock::Text {
+                            text: format!("[{kind}: {shown}{cut}]"),
+                        }
+                    }
+                    other => other.clone(),
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 fn text_blocks(texts: Vec<String>) -> Vec<ContentBlock> {

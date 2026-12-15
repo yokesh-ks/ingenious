@@ -1139,6 +1139,7 @@ mod restart {
         log.append_event(&SessionEvent::TurnStarted {
             session_id: "s1".into(),
             turn: 0,
+            quick_answer: false,
         })
         .unwrap();
         drop(log);
@@ -1196,6 +1197,7 @@ mod restart {
             log.append_event(&SessionEvent::TurnStarted {
                 session_id: "s1".into(),
                 turn,
+                quick_answer: false,
             })
             .unwrap();
             log.append_event(&SessionEvent::TurnEnded {
@@ -1530,4 +1532,96 @@ async fn a_failed_request_is_logged_as_an_attempt_without_usage() {
         .iter()
         .any(|e| matches!(e, SessionEvent::AssistantMessage { .. })));
     assert_eq!(step_ended(&events), [(None, None, None)]);
+}
+
+#[tokio::test]
+async fn a_quick_answer_offers_no_tools_and_shows_earlier_calls_as_text() {
+    let dir = project(&[("a.txt", "alpha\n")]);
+    let (agent, model, mut rx) = setup_in(
+        FakeModel::replying(vec![
+            vec![tool_use("r1", "read", json!({ "file_path": "a.txt" }))],
+            vec![text("It says alpha.")],
+            vec![text("Quick reply.")],
+            vec![text("Back to work.")],
+        ]),
+        dir,
+    );
+    agent.send_message("s1", "read a.txt").unwrap();
+    let first = turn_events(&mut rx, "s1").await;
+    assert!(first.iter().any(|e| matches!(
+        e,
+        SessionEvent::TurnStarted {
+            quick_answer: false,
+            ..
+        }
+    )));
+
+    agent
+        .send_message_with("s1", "what did it say?", false)
+        .unwrap();
+    let quick = turn_events(&mut rx, "s1").await;
+
+    assert_eq!(describe(&quick), ["started", "out:Quick reply.", "done"]);
+    assert!(quick.iter().any(|e| matches!(
+        e,
+        SessionEvent::TurnStarted {
+            turn: 2,
+            quick_answer: true,
+            ..
+        }
+    )));
+    assert!(!quick
+        .iter()
+        .any(|e| matches!(e, SessionEvent::ToolCall { .. })));
+    {
+        let requests = model.requests.lock().unwrap();
+        assert_eq!(requests.len(), 3);
+        let request = &requests[2];
+        assert!(request.tools.is_empty());
+        assert!(request
+            .messages
+            .iter()
+            .all(|m| m.content.iter().all(|b| !matches!(
+                b,
+                ContentBlock::ToolUse { .. } | ContentBlock::ToolResult { .. }
+            ))));
+        let shown = format!("{:?}", request.messages);
+        assert!(shown.contains("[Called tool read with"), "{shown}");
+        assert!(shown.contains("alpha"), "{shown}");
+        assert_eq!(
+            request.messages.last().unwrap(),
+            &ChatMessage::user_text("what did it say?")
+        );
+    }
+
+    // The next message offers the tools again.
+    agent.send_message("s1", "carry on").unwrap();
+    turn_events(&mut rx, "s1").await;
+    let requests = model.requests.lock().unwrap();
+    assert!(!requests[3].tools.is_empty());
+    assert!(requests[3].messages.iter().any(|m| m
+        .content
+        .iter()
+        .any(|b| matches!(b, ContentBlock::ToolUse { .. }))));
+}
+
+#[tokio::test]
+async fn a_tool_call_in_a_quick_answer_is_refused() {
+    let (agent, _, mut rx) = setup(FakeModel::replying(vec![
+        vec![tool_use("b1", "bash", json!({ "command": "ls" }))],
+        vec![text("Sorry.")],
+    ]));
+
+    agent.send_message_with("s1", "list files", false).unwrap();
+    let events = turn_events(&mut rx, "s1").await;
+
+    let refused = events.iter().find_map(|e| match e {
+        SessionEvent::ToolResult {
+            is_error, output, ..
+        } => Some((*is_error, output.clone())),
+        _ => None,
+    });
+    let (is_error, output) = refused.unwrap();
+    assert!(is_error);
+    assert!(output.contains("quick answer"), "{output}");
 }
