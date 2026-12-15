@@ -846,4 +846,31 @@ describe("sessionReducer", () => {
     expect(state.error).toBe("offline");
     expect(state.running).toBe(false);
   });
+
+  it("removes the undone message, its turn and everything after it", () => {
+    const first = apply(
+      sent("hi"),
+      { type: "turn_started", session_id: S, turn: 1 },
+      { type: "output", session_id: S, chunk: "Hello" },
+      { type: "turn_ended", session_id: S, turn: 1, reason: { kind: "completed" } },
+    );
+    const second = apply(
+      sent("oops", first),
+      { type: "turn_started", session_id: S, turn: 2 },
+      { type: "output", session_id: S, chunk: "Wrong" },
+      { type: "user_message", session_id: S, text: "steer", source: "steering" },
+      {
+        type: "turn_ended",
+        session_id: S,
+        turn: 2,
+        reason: { kind: "error", code: "X", message: "boom" },
+      },
+    );
+    expect(second.error).toBe("boom");
+    const undone = apply(second, { type: "message_undone", session_id: S });
+    expect(undone.messages).toEqual(first.messages);
+    expect(undone.turns).toEqual(first.turns);
+    expect(undone.error).toBeNull();
+    expect(undone.running).toBe(false);
+  });
 });

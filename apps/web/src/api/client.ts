@@ -290,6 +290,10 @@ export const api = {
   /** Summarises a session's conversation so far; resolves once it is logged. */
   compactSession: (sessionId: string) =>
     post<void>(`/api/sessions/${encodeURIComponent(sessionId)}/compact`, {}),
+  /** Undoes the user's last message in a session; rejects with the reason
+   * when it cannot be undone. */
+  undoMessage: (sessionId: string) =>
+    post<void>(`/api/sessions/${encodeURIComponent(sessionId)}/undo`, {}),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),
 };

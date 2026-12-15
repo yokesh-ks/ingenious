@@ -151,6 +151,14 @@ export function SessionPane({
     });
     return true;
   }
+  /** `/undo` and a message's Undo action: takes back the last message,
+   * between turns. The server says why when it cannot. */
+  function undoMessage(): boolean {
+    api
+      .undoMessage(sessionId)
+      .catch((err: Error) => toast.error(`Could not undo the message: ${err.message}`));
+    return true;
+  }
   function returnFromModelMenu(event: Event) {
     if (!modelMenuReturn.current) return;
     event.preventDefault();
@@ -293,6 +301,7 @@ export function SessionPane({
               quickAnswer={projectId === null}
               onExportCommand={exportSession}
               onCompactCommand={compactSession}
+              onUndo={undoMessage}
             />
           )}
           {view === "trajectory" && (

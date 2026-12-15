@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
 import type { ShareSource } from "@/features/chat/model/share";
 import type { SendOptions } from "@/features/session/hooks/use-session";
 import type { SessionState } from "@/features/session/session-reducer";
+import { undoTarget } from "@/features/session/undo";
 import Composer from "./Composer";
 import SessionView from "./SessionView";
 
@@ -40,6 +41,9 @@ interface SessionWorkspaceProps {
   onExportCommand?: () => boolean;
   /** Compacts the session for the composer's `/compact` command. */
   onCompactCommand?: () => boolean;
+  /** Undoes the last message, for the composer's `/undo` command and the
+   * message's Undo action. Without it neither is offered. */
+  onUndo?: () => boolean;
   /** A line under the composer, such as the session's metrics. */
   footer?: ReactNode;
   /** Wraps the conversation, such as in the session's view tabs; it
@@ -70,9 +74,11 @@ export default function SessionWorkspace({
   quickAnswer,
   onExportCommand,
   onCompactCommand,
+  onUndo,
   footer,
   frame = (chat) => chat,
 }: SessionWorkspaceProps) {
+  const undo = useMemo(() => undoTarget(state), [state]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {!connected && (
@@ -95,6 +101,8 @@ export default function SessionWorkspace({
             loadingOlder={loadingOlder}
             onLoadOlder={onLoadOlder}
             shareSource={shareSource}
+            undo={onUndo ? undo : undefined}
+            onUndo={onUndo}
           />,
         )}
       </div>
@@ -113,6 +121,8 @@ export default function SessionWorkspace({
           quickAnswer={quickAnswer}
           onExportCommand={onExportCommand}
           onCompactCommand={onCompactCommand}
+          onUndoCommand={onUndo}
+          undoBlocked={undo.reason}
         />
         {footer}
       </div>

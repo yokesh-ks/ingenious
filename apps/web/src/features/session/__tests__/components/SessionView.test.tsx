@@ -303,4 +303,40 @@ describe("SessionView", () => {
     render(<SessionView messages={[]} running={false} error="offline" />);
     expect(screen.getByRole("alert")).toHaveTextContent("offline");
   });
+
+  it("offers Undo on the last typed message and runs it", async () => {
+    const onUndo = vi.fn(() => true);
+    render(
+      <SessionView
+        messages={[...conversation, { id: "m2", role: "user", text: "oops" }]}
+        running={false}
+        error={null}
+        undo={{ messageId: "m2", reason: null }}
+        onUndo={onUndo}
+      />,
+    );
+    const buttons = screen.getAllByRole("button", { name: "Undo message" });
+    expect(buttons).toHaveLength(1);
+    await userEvent.click(buttons[0]);
+    expect(onUndo).toHaveBeenCalledOnce();
+  });
+
+  it("says why the last message cannot be undone and does not undo it", async () => {
+    const onUndo = vi.fn(() => true);
+    const reason = "The agent already acted on this message: it changed files or ran commands";
+    render(
+      <SessionView
+        messages={conversation}
+        running={false}
+        error={null}
+        undo={{ messageId: "m0", reason }}
+        onUndo={onUndo}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Undo message" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAttribute("title", reason);
+    await userEvent.click(button);
+    expect(onUndo).not.toHaveBeenCalled();
+  });
 });

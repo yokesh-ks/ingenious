@@ -305,6 +305,18 @@ fn revert_all_and_changes_reverted_round_trip() {
 }
 
 #[test]
+fn message_undone_serializes() {
+    let event = SessionEvent::MessageUndone {
+        session_id: "s1".into(),
+    };
+    assert_eq!(event.session_id(), "s1");
+    assert_eq!(
+        serde_json::to_value(&event).unwrap(),
+        json!({ "type": "message_undone", "session_id": "s1" })
+    );
+}
+
+#[test]
 fn project_and_picked_folder_types_serialize_as_the_frontend_expects() {
     use api_types::{PickedFolder, Project};
     let project = Project {

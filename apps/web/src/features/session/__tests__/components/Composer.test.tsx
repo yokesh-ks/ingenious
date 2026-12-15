@@ -207,7 +207,7 @@ describe("Composer", () => {
     it("wraps around the list with the arrow keys", async () => {
       const { input } = setup({ onModelCommand: vi.fn(() => true) });
       await userEvent.type(input, "/{ArrowUp}{Tab}");
-      expect(input).toHaveValue("/compact");
+      expect(input).toHaveValue("/undo");
     });
 
     it("opens the model list on Enter and sends nothing", async () => {
@@ -307,6 +307,33 @@ describe("Composer", () => {
       );
       await userEvent.type(input, "{Enter}");
       expect(onCompactCommand).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/undo", () => {
+    it("undoes the last message and sends nothing", async () => {
+      const onUndoCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onUndoCommand });
+      await userEvent.type(input, "/undo{Enter}");
+      expect(onUndoCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("");
+    });
+
+    it("is dimmed and says why when the last message cannot be undone", async () => {
+      const onUndoCommand = vi.fn(() => true);
+      const { input } = setup({
+        onUndoCommand,
+        undoBlocked: "The agent already acted on this message: it changed files or ran commands",
+      });
+      await userEvent.type(input, "/und");
+      expect(screen.getByRole("option", { name: /\/undo/i })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await userEvent.type(input, "{Enter}");
+      expect(onUndoCommand).not.toHaveBeenCalled();
+      expect(screen.getByText(/already acted on this message/i)).toBeInTheDocument();
     });
   });
 

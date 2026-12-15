@@ -34,6 +34,24 @@ pub const PRESENT_FILES: &str = "present_files";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
+/// Tools that leave nothing behind outside the conversation: they read,
+/// plan or ask. A call to any other tool acts on the project.
+const WITHOUT_EFFECT: &[&str] = &[
+    READ,
+    GLOB,
+    GREP,
+    WEB_FETCH,
+    TODO_WRITE,
+    ASK_USER_QUESTION,
+    PRESENT_FILES,
+];
+
+/// Whether a call to tool `name` can change files or run commands, so a
+/// message whose turn made one cannot simply be taken back.
+pub fn acts(name: &str) -> bool {
+    !WITHOUT_EFFECT.contains(&name)
+}
+
 const MAX_READ_BYTES: usize = 200_000;
 const DEFAULT_READ_LINES: usize = 2_000;
 const MAX_GLOB_FILES: usize = 100;
