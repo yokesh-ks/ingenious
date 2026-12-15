@@ -265,7 +265,7 @@ export default function Composer({
       if (appCommands[command.name]?.() && text === `/${command.name}`) setValue("");
       return;
     }
-    if (onSend(text)) setValue("");
+    send(text);
   }
 
   function complete(name: string) {
