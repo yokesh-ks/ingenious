@@ -26,3 +26,4 @@ new ADR that supersedes the old one. See
 | [0016](0016-rename-the-product-to-ingenious.md) | Rename the product to Ingenious | Proposed | 2026-12-02 |
 | [0017](0017-drive-the-browser-over-cdp-with-tokio-tungstenite.md) | Drive the browser over the DevTools Protocol with tokio-tungstenite | Proposed | 2026-12-08 |
 | [0018](0018-ship-a-model-catalog-derived-from-litellm.md) | Ship a model catalog derived from LiteLLM's model list | Proposed | 2026-12-15 |
+| [0019](0019-connect-mcp-servers-with-a-hand-written-json-rpc-client.md) | Connect MCP servers with a hand-written JSON-RPC client | Proposed | 2026-12-15 |

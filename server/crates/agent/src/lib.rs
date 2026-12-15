@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod changes;
 pub mod commands;
 pub mod compaction;
+pub mod extensions;
 pub mod instructions;
 pub mod model;
 pub mod openai_compat;
@@ -282,6 +283,8 @@ pub struct Agent {
     browsers: Arc<tokio::sync::Mutex<HashMap<String, browser::Browser>>>,
     /// Where sessions find skills besides their project (PRD §6.1 Skills).
     skills: skills::SkillFolders,
+    /// MCP servers and plugins, whose tools every session is offered.
+    extensions: extensions::Extensions,
 }
 
 impl Agent {
@@ -301,7 +304,14 @@ impl Agent {
             sessions: Arc::default(),
             browsers: Arc::default(),
             skills: skills::SkillFolders::default(),
+            extensions: extensions::Extensions::default(),
         }
+    }
+
+    /// The MCP servers and plugins whose tools sessions are offered (PRD
+    /// §6.1 MCP tools).
+    pub fn extensions(&self) -> &extensions::Extensions {
+        &self.extensions
     }
 
     /// Lets sessions load the skills in `folders` as well as their
@@ -1445,7 +1455,11 @@ impl Agent {
         // first to be summarised.
         let mut turn_start = conversation.len().saturating_sub(1);
         let mut overflowed = false;
+        let base = tools;
         for step in 1..=MAX_STEPS as u32 {
+            // Each request offers the extension tools there are now, so a
+            // server connected or reloaded mid-turn counts from the next one.
+            let tools = &base.with_extensions(self.extensions.tools());
             // A lone message has nothing to summarise.
             let window = self
                 .session_window(session_id)
@@ -1922,6 +1936,11 @@ impl Agent {
             return denied;
         }
         let started_at = services::log::now_ms();
+        if let Some(tool) = tools.extension(&name).cloned() {
+            return self
+                .run_extension(session_id, call_id, tool, input, cancelled, started_at)
+                .await;
+        }
         if name == tools::BASH {
             return self
                 .run_shell(session_id, tools, call_id, &input, cancelled, started_at)
@@ -2143,6 +2162,11 @@ impl Agent {
                 input["command"].as_str()?.to_string(),
             ),
             browser::CLICK | browser::TYPE => (ApprovalKind::Command, browser_risk?),
+            // A tool an extension adds acts outside Ingenious's view, so it
+            // is asked about like a command, with the arguments it gets.
+            name if tools.extension(name).is_some() => {
+                (ApprovalKind::Command, format!("{name} {input}"))
+            }
             _ => return None,
         };
         let allowed_key = format!("{kind:?}:{key}");
@@ -2697,6 +2721,24 @@ impl Agent {
     }
 
     /// Runs a shell command, publishing each output line as it arrives.
+    /// Runs a tool an MCP server or a plugin adds.
+    async fn run_extension(
+        &self,
+        session_id: &str,
+        call_id: String,
+        tool: extensions::ExtensionTool,
+        input: serde_json::Value,
+        cancelled: watch::Receiver<bool>,
+        started_at: u64,
+    ) -> ContentBlock {
+        let outcome = match &tool.source {
+            extensions::ToolSource::Mcp { client, tool } => {
+                client.call_tool(tool, input, cancelled).await
+            }
+        };
+        self.finish_tool(session_id, call_id, outcome, started_at)
+    }
+
     async fn run_shell(
         &self,
         session_id: &str,

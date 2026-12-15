@@ -14,6 +14,7 @@ import type {
   FoundSession,
   GitHubConnection,
   GitStatus,
+  McpServer,
   ModelCatalog,
   MoveToProjectRequest,
   OpenApp,
@@ -30,6 +31,7 @@ import type {
   ReplyRating,
   SandboxInfo,
   SandboxPolicyRequest,
+  SaveMcpServerRequest,
   ServerInfo,
   Session,
   SessionDefaults,
@@ -327,4 +329,15 @@ export const api = {
     ),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),
+  /** The MCP servers configured in Settings, each with its state and tools. */
+  mcpServers: () => request<McpServer[]>("/api/settings/mcp-servers"),
+  /** Adds an MCP server and resolves once it has started or failed. */
+  addMcpServer: (server: SaveMcpServerRequest) =>
+    post<McpServer>("/api/settings/mcp-servers", server),
+  /** Changes an MCP server and restarts it. */
+  updateMcpServer: (id: string, server: SaveMcpServerRequest) =>
+    post<McpServer>(`/api/settings/mcp-servers/${encodeURIComponent(id)}`, server, "PUT"),
+  /** Removes an MCP server, stopping it and forgetting its sign-in. */
+  removeMcpServer: (id: string) =>
+    request<void>(`/api/settings/mcp-servers/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

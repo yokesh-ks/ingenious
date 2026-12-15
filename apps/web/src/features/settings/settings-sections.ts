@@ -7,6 +7,7 @@ import {
   KeyRoundIcon,
   type LucideIcon,
   PaletteIcon,
+  PlugIcon,
   ServerIcon,
   SlidersIcon,
   SparklesIcon,
@@ -21,6 +22,7 @@ export type SettingsSectionId =
   | "shortcuts"
   | "projects"
   | "skills"
+  | "mcp"
   | "github"
   | "archived"
   | "server";
@@ -42,6 +44,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "shortcuts", label: "Shortcuts", to: "/settings/shortcuts", icon: KeyboardIcon },
   { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
   { id: "skills", label: "Skills", to: "/settings/skills", icon: SparklesIcon },
+  { id: "mcp", label: "MCP servers", to: "/settings/mcp", icon: PlugIcon },
   { id: "github", label: "GitHub", to: "/settings/github", icon: GitBranchIcon },
   { id: "archived", label: "Archived Sessions", to: "/settings/archived", icon: ArchiveIcon },
   { id: "server", label: "Server", to: "/settings/server", icon: ServerIcon },

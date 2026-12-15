@@ -154,6 +154,8 @@ fn approval_needed(what: &str) -> String {
 pub async fn main(db_path: &str, builtin_skills_dir: Option<PathBuf>, args: ExecArgs) -> i32 {
     let report = match crate::build_state(db_path, builtin_skills_dir).await {
         Ok(state) => {
+            // The task's first request offers every MCP server that starts.
+            state.agent.extensions().started().await;
             let stop = async {
                 tokio::signal::ctrl_c().await.ok();
             };
