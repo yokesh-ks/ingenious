@@ -151,6 +151,23 @@ pub async fn update_schedule(
     Ok(done.rows_affected() == 1)
 }
 
+/// Pauses a schedule, or resumes it with its next run time; false when it
+/// does not exist.
+pub async fn set_schedule_paused(
+    pool: &SqlitePool,
+    id: &str,
+    paused: bool,
+    next_run_at: Option<i64>,
+) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE schedules SET paused = ?2, next_run_at = ?3 WHERE id = ?1")
+        .bind(id)
+        .bind(paused)
+        .bind(next_run_at)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() == 1)
+}
+
 /// Deletes a schedule and its run history; the chats its runs created stay.
 /// False when it does not exist.
 pub async fn delete_schedule(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {

@@ -1,6 +1,16 @@
 import { CalendarClockIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { CreateScheduleRequest, Schedule } from "@/api/types";
+import type { CreateScheduleRequest, ModelCatalog, Schedule } from "@/api/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
@@ -12,15 +22,21 @@ import RunHistory from "./RunHistory";
 import ScheduleForm from "./ScheduleForm";
 
 /** The rail's Scheduled section: every schedule with its repeat rule and its
- * next run time, and a form to create one (PRD §6.2 Scheduled chats). */
+ * next run time, a form to create one, and actions to run, pause, resume,
+ * edit or delete each (PRD §6.2 Scheduled chats). */
 export default function SchedulesPage() {
   const { catalog, error: catalogError } = useModelCatalog();
   const [schedules, setSchedules] = useState<Schedule[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [historyOf, setHistoryOf] = useState<string | null>(null);
+  /** Bumped to load the open history again after Run now. */
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [deleting, setDeleting] = useState<Schedule | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,19 +49,57 @@ export default function SchedulesPage() {
     };
   }, []);
 
-  const create = (body: CreateScheduleRequest) => {
+  const replace = (saved: Schedule) =>
+    setSchedules((all) => (all ?? []).map((s) => (s.id === saved.id ? saved : s)));
+
+  const save = (body: CreateScheduleRequest) => {
     setSaving(true);
     setSaveError(null);
-    schedulesApi
-      .create(body)
+    const saved = editing ? schedulesApi.update(editing, body) : schedulesApi.create(body);
+    saved
       .then(
-        (created) => {
-          setSchedules((all) => [...(all ?? []), created]);
+        (schedule) => {
+          if (editing) replace(schedule);
+          else setSchedules((all) => [...(all ?? []), schedule]);
           setCreating(false);
+          setEditing(null);
         },
         (err: Error) => setSaveError(err.message),
       )
       .finally(() => setSaving(false));
+  };
+
+  const act = (work: Promise<unknown>) => {
+    setActionError(null);
+    work.catch((err: Error) => setActionError(err.message));
+  };
+
+  const runNow = (schedule: Schedule) =>
+    act(
+      schedulesApi.runNow(schedule.id).then(() => {
+        setHistoryOf(schedule.id);
+        setHistoryVersion((v) => v + 1);
+      }),
+    );
+
+  const setPaused = (schedule: Schedule, paused: boolean) =>
+    act(
+      (paused ? schedulesApi.pause(schedule.id) : schedulesApi.resume(schedule.id)).then(replace),
+    );
+
+  const remove = (schedule: Schedule) => {
+    setDeleting(null);
+    act(
+      schedulesApi
+        .remove(schedule.id)
+        .then(() => setSchedules((all) => (all ?? []).filter((s) => s.id !== schedule.id))),
+    );
+  };
+
+  const closeForm = () => {
+    setCreating(false);
+    setEditing(null);
+    setSaveError(null);
   };
 
   const noProvider = catalog && (!catalog.default || catalog.providers.length === 0);
@@ -60,7 +114,13 @@ export default function SchedulesPage() {
           </p>
         </div>
         {!creating && catalog && !noProvider && (
-          <Button size="sm" onClick={() => setCreating(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditing(null);
+              setCreating(true);
+            }}
+          >
             <PlusIcon aria-hidden />
             New schedule
           </Button>
@@ -71,14 +131,16 @@ export default function SchedulesPage() {
       {creating && catalog && (
         <ScheduleForm
           catalog={catalog}
-          onSubmit={create}
-          onCancel={() => {
-            setCreating(false);
-            setSaveError(null);
-          }}
+          onSubmit={save}
+          onCancel={closeForm}
           saving={saving}
           error={saveError}
         />
+      )}
+      {actionError && (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!error && !schedules && <p className="text-sm text-muted-foreground">Loading schedules…</p>}
@@ -90,44 +152,160 @@ export default function SchedulesPage() {
       )}
       {schedules && schedules.length > 0 && (
         <ul aria-label="Schedules" className="flex flex-col gap-2">
-          {schedules.map((schedule) => (
-            <li key={schedule.id} className="flex flex-col gap-1 rounded-lg border p-3">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                <span className="truncate">{schedule.name}</span>
-                {schedule.paused && <Badge variant="secondary">Paused</Badge>}
-              </p>
-              <p className="line-clamp-2 text-xs text-muted-foreground">{schedule.prompt}</p>
-              <p className="text-xs text-muted-foreground">
-                {describeRule(schedule.rule)} · {describeModel(schedule.model, catalog).model}
-              </p>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs">
-                  {schedule.next_run_at === null ? (
-                    "No next run while paused"
-                  ) : (
-                    <>
-                      Next run{" "}
-                      <time dateTime={new Date(schedule.next_run_at).toISOString()}>
-                        {formatWhen(schedule.next_run_at)}
-                      </time>
-                    </>
-                  )}
-                </p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={historyOf === schedule.id}
-                  aria-label={`Run history of ${schedule.name}`}
-                  onClick={() => setHistoryOf(historyOf === schedule.id ? null : schedule.id)}
-                >
-                  History
-                </Button>
-              </div>
-              {historyOf === schedule.id && <RunHistory scheduleId={schedule.id} />}
-            </li>
-          ))}
+          {schedules.map((schedule) =>
+            editing === schedule.id && catalog ? (
+              <li key={schedule.id}>
+                <ScheduleForm
+                  catalog={catalog}
+                  initial={schedule}
+                  onSubmit={save}
+                  onCancel={closeForm}
+                  saving={saving}
+                  error={saveError}
+                />
+              </li>
+            ) : (
+              <ScheduleItem
+                key={schedule.id}
+                schedule={schedule}
+                catalog={catalog}
+                historyOpen={historyOf === schedule.id}
+                historyVersion={historyVersion}
+                onToggleHistory={() => setHistoryOf(historyOf === schedule.id ? null : schedule.id)}
+                onRunNow={() => runNow(schedule)}
+                onPause={(paused) => setPaused(schedule, paused)}
+                onEdit={() => {
+                  setCreating(false);
+                  setSaveError(null);
+                  setEditing(schedule.id);
+                }}
+                onDelete={() => setDeleting(schedule)}
+              />
+            ),
+          )}
         </ul>
       )}
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the "{deleting?.name}" schedule?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It stops running and its run history is removed. The chats its runs created stay in
+              your Chat list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={(event) => {
+                event.preventDefault();
+                if (deleting) remove(deleting);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
+  );
+}
+
+interface ScheduleItemProps {
+  schedule: Schedule;
+  catalog: ModelCatalog | null;
+  historyOpen: boolean;
+  historyVersion: number;
+  onToggleHistory: () => void;
+  onRunNow: () => void;
+  onPause: (paused: boolean) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+/** One schedule: what it runs, when, and its actions. */
+function ScheduleItem({
+  schedule,
+  catalog,
+  historyOpen,
+  historyVersion,
+  onToggleHistory,
+  onRunNow,
+  onPause,
+  onEdit,
+  onDelete,
+}: ScheduleItemProps) {
+  const name = schedule.name;
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <span className="truncate">{name}</span>
+            {schedule.paused && <Badge variant="secondary">Paused</Badge>}
+          </p>
+          <p className="line-clamp-2 text-xs text-muted-foreground">{schedule.prompt}</p>
+          <p className="text-xs text-muted-foreground">
+            {describeRule(schedule.rule)} · {describeModel(schedule.model, catalog).model}
+          </p>
+          <p className="text-xs">
+            {schedule.next_run_at === null ? (
+              "No next run while paused"
+            ) : (
+              <>
+                Next run{" "}
+                <time dateTime={new Date(schedule.next_run_at).toISOString()}>
+                  {formatWhen(schedule.next_run_at)}
+                </time>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <Button variant="outline" size="sm" aria-label={`Run ${name} now`} onClick={onRunNow}>
+            Run now
+          </Button>
+          {schedule.paused ? (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Resume ${name}`}
+              onClick={() => onPause(false)}
+            >
+              Resume
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Pause ${name}`}
+              onClick={() => onPause(true)}
+            >
+              Pause
+            </Button>
+          )}
+          <Button variant="outline" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
+            Edit
+          </Button>
+          <Button variant="outline" size="sm" aria-label={`Delete ${name}`} onClick={onDelete}>
+            Delete
+          </Button>
+        </div>
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="self-start"
+        aria-expanded={historyOpen}
+        aria-label={`Run history of ${name}`}
+        onClick={onToggleHistory}
+      >
+        {historyOpen ? "Hide history" : "History"}
+      </Button>
+      {historyOpen && (
+        <RunHistory key={`${schedule.id}-${historyVersion}`} scheduleId={schedule.id} />
+      )}
+    </li>
   );
 }
