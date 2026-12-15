@@ -26,7 +26,8 @@ pub fn router() -> Router<Arc<AppState>> {
                 .merge(crate::skills::router())
                 .merge(crate::extensions::router())
                 .merge(crate::schedules::router())
-                .merge(crate::chat_folders::router()),
+                .merge(crate::chat_folders::router())
+                .merge(crate::agents::router()),
         )
         .route("/ws", get(ws_handler))
 }

@@ -1,6 +1,7 @@
 //! The Ingenious Agent: runs turns against a model provider and publishes
 //! what happens as session events (PRD §6.1 Agent loop).
 
+pub mod agents;
 pub mod anthropic;
 pub mod browser;
 pub mod catalog;

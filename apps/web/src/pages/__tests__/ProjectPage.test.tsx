@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalMode, SessionModel } from "@/api/types";
 import { catalog } from "@/test/catalog";
@@ -46,6 +47,30 @@ describe("ProjectPage", () => {
     });
     render(<ProjectPage projectId="p1" sessionId={null} />);
     await waitFor(() => expect(window.location.pathname).toBe("/projects/p1/sessions/s2"));
+  });
+
+  it("reports the project's broken agent files when it opens", async () => {
+    const warning = vi.spyOn(toast, "warning");
+    fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/projects/p1/sessions": [session("s2", "Newest")],
+      "GET /api/projects/p1/agents": {
+        agents: [],
+        problems: [
+          { path: ".agents/agents/broken.md", error: "the frontmatter has no description" },
+        ],
+      },
+    });
+    render(<ProjectPage projectId="p1" sessionId={null} />);
+    await waitFor(() =>
+      expect(warning).toHaveBeenCalledWith(
+        "An agent file in this project could not be read",
+        expect.objectContaining({
+          description: ".agents/agents/broken.md: the frontmatter has no description",
+        }),
+      ),
+    );
+    warning.mockRestore();
   });
 
   it("creates a first session for a project without any", async () => {

@@ -204,7 +204,7 @@ pub fn parse(text: &str) -> Result<(String, String), String> {
 }
 
 /// The text after the frontmatter, or all of it when there is none.
-fn body(text: &str) -> &str {
+pub(crate) fn body(text: &str) -> &str {
     let Some(rest) = strip_open(text) else {
         return text;
     };
@@ -232,7 +232,7 @@ fn strip_open(text: &str) -> Option<&str> {
 
 /// The top-level `key: value` pairs of the frontmatter: plain, quoted and
 /// block (`|`, `>`) scalars. Nested values are ignored.
-fn frontmatter(text: &str) -> Option<Vec<(String, String)>> {
+pub(crate) fn frontmatter(text: &str) -> Option<Vec<(String, String)>> {
     let rest = strip_open(text)?;
     let mut lines = Vec::new();
     let mut closed = false;
