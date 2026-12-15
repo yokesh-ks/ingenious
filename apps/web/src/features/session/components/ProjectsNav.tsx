@@ -1,5 +1,5 @@
 import { ChevronDownIcon, FolderPlusIcon, PinIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { Project } from "@/api/types";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/sidebar";
 import ProjectRowActions from "@/features/session/components/ProjectRowActions";
 import SessionRowActions from "@/features/session/components/SessionRowActions";
+import { useProjectOpened } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 
@@ -151,6 +152,12 @@ export default function ProjectsNav() {
     api.recentProjects().then(setProjects, (err: Error) => setError(err.message));
   }, []);
 
+  const showFirst = useCallback((project: Project) => {
+    setProjects((prev) => [project, ...(prev ?? []).filter((p) => p.id !== project.id)]);
+  }, []);
+  // A folder opened elsewhere, such as in the first-run guide, joins the list.
+  useProjectOpened(showFirst);
+
   const sessionMatch = matchPath("/projects/:id/sessions/:sessionId", path);
   const projectMatch = matchPath("/projects/:id", path);
   const activeProjectId = sessionMatch?.id ?? projectMatch?.id ?? null;
@@ -163,7 +170,7 @@ export default function ProjectsNav() {
       const { path: folderPath } = await api.pickFolder();
       if (folderPath === null) return;
       const project = await api.openProject(folderPath);
-      setProjects((prev) => [project, ...(prev ?? []).filter((p) => p.id !== project.id)]);
+      showFirst(project);
       navigate(`/projects/${project.id}`);
     } catch (err) {
       setError((err as Error).message);

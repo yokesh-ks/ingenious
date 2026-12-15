@@ -9,6 +9,22 @@ export function notifyProjectChanged(project: Project) {
   window.dispatchEvent(new CustomEvent(PROJECT_CHANGED, { detail: project }));
 }
 
+/** Tells every list of recent projects (the sidebar's) that a folder was opened elsewhere. */
+const PROJECT_OPENED = "ingenious:project-opened";
+
+export function notifyProjectOpened(project: Project) {
+  window.dispatchEvent(new CustomEvent(PROJECT_OPENED, { detail: project }));
+}
+
+/** Calls `onOpened` with each project that `notifyProjectOpened` reports. */
+export function useProjectOpened(onOpened: (project: Project) => void) {
+  useEffect(() => {
+    const listener = (event: Event) => onOpened((event as CustomEvent<Project>).detail);
+    window.addEventListener(PROJECT_OPENED, listener);
+    return () => window.removeEventListener(PROJECT_OPENED, listener);
+  }, [onOpened]);
+}
+
 /** The project a route refers to, by id. */
 export function useProject(projectId: string | null) {
   const [project, setProject] = useState<Project | null>(null);

@@ -3,6 +3,7 @@ mod chat_folders;
 mod exec;
 mod extensions;
 mod github;
+mod onboarding;
 mod preview;
 mod projects;
 mod routes;

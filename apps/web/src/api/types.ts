@@ -112,6 +112,15 @@ version: string,
  */
 data_dir: string, };
 
+export type PrerequisiteKind = "git" | "sandbox";
+
+export type Prerequisite = { kind: PrerequisiteKind, ok: boolean, 
+/**
+ * What was found when it is met, such as git's version; otherwise
+ * what is wrong and how to fix it.
+ */
+detail: string, };
+
 export type SessionKind = "project" | "chat";
 
 export type Session = { id: string, 

@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { fakeFetch } from "@/test/fake-fetch";
 import { FakeSocket } from "@/test/fake-socket";
 import ProjectsNav from "../../components/ProjectsNav";
+import { notifyProjectOpened } from "../../hooks/use-project";
 
 beforeEach(() => {
   FakeSocket.reset();
@@ -39,6 +40,23 @@ describe("ProjectsNav", () => {
     fakeFetch({ "GET /api/projects": [] });
     renderNav();
     expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument();
+  });
+
+  it("lists a project opened elsewhere, such as in the first-run guide", async () => {
+    fakeFetch({ "GET /api/projects": [] });
+    renderNav();
+    await screen.findByText("No projects yet.");
+    act(() =>
+      notifyProjectOpened({
+        id: "p1",
+        name: "shop",
+        path: "/home/me/shop",
+        last_opened_at: 1,
+        missing: false,
+        allow_network: false,
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "shop" })).toBeInTheDocument();
   });
 
   it("has no Open folder row, only the header icon", async () => {

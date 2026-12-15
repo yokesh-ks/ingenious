@@ -24,6 +24,7 @@ import type {
   OpenProjectRequest,
   PickedFolder,
   PluginList,
+  Prerequisite,
   Project,
   ProjectAgents,
   ProviderKeyStatus,
@@ -270,6 +271,8 @@ export const api = {
       method: "POST",
     }),
   serverInfo: () => request<ServerInfo>("/api/server"),
+  /** Whether git runs and the agent's commands have a sandbox (PRD §6.2 Onboarding). */
+  prerequisites: () => request<Prerequisite[]>("/api/prerequisites"),
   sessionDefaults: () => request<SessionDefaults>("/api/settings/defaults"),
   setSessionDefaults: (defaults: SessionDefaults) =>
     post<SessionDefaults>("/api/settings/defaults", defaults, "PUT"),
