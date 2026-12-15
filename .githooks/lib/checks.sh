@@ -9,7 +9,7 @@
 
 : "${INGENIOUS_HOOKS_DIR:=$(git rev-parse --show-toplevel)/.githooks}"
 
-INGENIOUS_BRANCH_TYPES='feat fix docs chore refactor test task'
+INGENIOUS_BRANCH_TYPES='feat fix docs chore refactor test task epic'
 INGENIOUS_MAX_SUBJECT=72
 INGENIOUS_MAX_FILE_BYTES=5242880 # 5 MB
 

@@ -708,7 +708,7 @@ VII. Conventions here cover how those rules are applied:
 - Each `docs/reference/<project>/` keeps the project's `LICENSE` and is
   listed in `docs/reference/README.md`.
 - Branches are named `<type>/<issue-number>`, where `<type>`
-  is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test` or `task`,
+  is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `task` or `epic`,
   and `<issue-number>` is the GitHub issue number (for example `feat/42`,
   `task/335`). Branch from an up-to-date `origin/main`.
   Rename a harness-made branch before its first push (`workspace-setup`);
