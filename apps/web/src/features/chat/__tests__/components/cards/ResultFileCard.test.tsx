@@ -41,6 +41,8 @@ function turnWith(items: ToolItem[]): ChatTurn {
     startedAt: null,
     durationMs: null,
     collapsible: true,
+    title: "Called tools",
+    activity: "tools",
     failure: null,
     endedAt: null,
     usage: null,

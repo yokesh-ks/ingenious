@@ -196,9 +196,9 @@ const Group = memo(
 );
 
 /**
- * One turn: once finished, its control line first; then its groups
- * (unless folded), replies, steering messages and notices; while it runs,
- * its status last. Rows sit 4px apart, replies 12px from process rows and
+ * One turn: once finished, its control line first, titled with the work
+ * it did; then its process rows (unless folded), replies, steering
+ * messages and notices; while it runs, its status last. Rows sit 4px apart, replies 12px from process rows and
  * the control line 16px from its neighbours.
  */
 function Turn({
@@ -234,7 +234,9 @@ function Turn({
       {turn.nodes.map((node) => {
         switch (node.kind) {
           case "group":
-            return folded ? null : <Group key={node.id} group={node} live={live} {...handlers} />;
+            // The turn's control line carries the title, so an open turn
+            // lists its rows directly.
+            return folded ? null : <Group key={node.id} group={node} live {...handlers} />;
           case "reply":
             return node.item === lastReply ? (
               <div key={node.item.id} className="flex flex-col gap-1">

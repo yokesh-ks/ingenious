@@ -177,9 +177,8 @@ describe("ProjectPage", () => {
 
     const texts = screen.getAllByTestId("message-text").map((el) => el.textContent);
     expect(texts).toEqual(["fix the typo", "Reading it.", "Fixed."]);
-    // The finished turn is folded; unfold it, then its group and the row.
-    await userEvent.click(screen.getByRole("button", { name: "Completed" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edited files" }));
+    // The finished turn is folded under the work it did; unfold it, then the row.
+    await userEvent.click(screen.getByRole("button", { name: "Edited files · Completed" }));
     await userEvent.click(screen.getByRole("button", { name: "Edit · a.md" }));
     expect(screen.getByTestId("tool-output")).toHaveTextContent("Edited a.md");
     fireEvent.keyDown(window, { code: "KeyB", metaKey: true, shiftKey: true });

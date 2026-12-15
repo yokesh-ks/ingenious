@@ -42,6 +42,8 @@ function turn(overrides: Partial<ChatTurn>): ChatTurn {
     startedAt: 1_000,
     durationMs: 17_000,
     collapsible: true,
+    title: "Ran commands and read files",
+    activity: "commands",
     nodes: [],
     failure: null,
     endedAt: null,
@@ -53,10 +55,12 @@ function turn(overrides: Partial<ChatTurn>): ChatTurn {
 describe("TurnControl", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("folds and unfolds a completed turn", async () => {
+  it("folds and unfolds a completed turn under the title of the work it did", async () => {
     const onToggle = vi.fn();
     render(<TurnControl turn={turn({})} folded onToggle={onToggle} />);
-    const button = screen.getByRole("button", { name: "Completed in 17s" });
+    const button = screen.getByRole("button", {
+      name: "Ran commands and read files · Completed in 17s",
+    });
     expect(button).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(button);
     expect(onToggle).toHaveBeenCalled();
@@ -64,10 +68,22 @@ describe("TurnControl", () => {
 
   it("says Completed with no duration when its start is unknown", () => {
     render(<TurnControl turn={turn({ durationMs: null })} folded={false} onToggle={() => {}} />);
-    expect(screen.getByRole("button", { name: "Completed" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /· Completed$/ })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
+  });
+
+  it("shows only how a turn went when it did no work", () => {
+    render(
+      <TurnControl
+        turn={turn({ title: null, activity: null, collapsible: false })}
+        folded={false}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getByText("Completed in 17s")).toBeInTheDocument();
+    expect(screen.queryByTestId("turn-title")).not.toBeInTheDocument();
   });
 
   it("shows nothing above a running turn; its status sits below it", () => {
@@ -97,6 +113,7 @@ describe("TurnControl", () => {
       />,
     );
     expect(screen.getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByTestId("turn-title")).toHaveTextContent("Ran commands and read files");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     rerender(
       <TurnControl

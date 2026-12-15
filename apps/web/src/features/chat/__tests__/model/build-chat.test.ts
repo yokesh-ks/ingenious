@@ -109,6 +109,9 @@ describe("buildChat", () => {
     expect(second.items.map((i) => i.id)).toHaveLength(2);
     expect(second.title).toBe("Ran commands and read files");
     expect(second.activity).toBe("commands");
+    // The turn as a whole is titled with every group's calls.
+    expect(turn.title).toBe("Ran commands and read files");
+    expect(turn.activity).toBe("commands");
     expect(turn.status).toBe("completed");
     expect(turn.durationMs).toBe(17_000);
     expect(turn.collapsible).toBe(true);
@@ -127,6 +130,31 @@ describe("buildChat", () => {
     );
     expect(groups(mixed)[0].title).toBe("Read files");
     expect(groups(mixed)[0].items.map((i) => i.role)).toEqual(["context", "tool"]);
+  });
+
+  it("titles a finished turn with the work of all its groups, most frequent first", () => {
+    const turn = turnOf(
+      fold([
+        user("go"),
+        started(1),
+        call("t1", "read"),
+        result("t1"),
+        say("Reading more."),
+        call("t2", "bash"),
+        result("t2"),
+        call("t3", "bash"),
+        result("t3"),
+        say("Done."),
+        ended(1),
+      ]),
+    );
+    expect(groups(turn).map((g) => g.title)).toEqual(["Read files", "Ran commands"]);
+    expect(turn.title).toBe("Ran commands and read files");
+    expect(turn.activity).toBe("commands");
+    expect(turnOf(fold([user("hi"), started(1), say("Hello"), ended(1)])).title).toBeNull();
+    expect(turnOf(fold([user("go"), started(1), think("hmm"), say("ok"), ended(1)])).title).toBe(
+      "Analysis completed",
+    );
   });
 
   it("carries a failed turn's reason", () => {
