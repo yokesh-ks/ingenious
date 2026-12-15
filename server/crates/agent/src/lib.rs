@@ -1425,17 +1425,37 @@ impl Agent {
         }
 
         let mut next = Vec::with_capacity(calls.len());
-        for (call_id, name, input) in calls {
-            next.push(if *cancelled.borrow() {
-                ContentBlock::ToolResult {
+        let mut calls = calls.into_iter().peekable();
+        while let Some((call_id, name, input)) = calls.next() {
+            if *cancelled.borrow() {
+                next.push(ContentBlock::ToolResult {
                     tool_use_id: call_id,
                     content: INTERRUPTED_TOOL.into(),
                     is_error: true,
-                }
-            } else {
-                self.run_tool(at, tools, call_id, name, input, cancelled.clone())
-                    .await
-            });
+                });
+                continue;
+            }
+            if name != tools::SUBAGENT {
+                next.push(
+                    self.run_tool(at, tools, call_id, name, input, cancelled.clone())
+                        .await,
+                );
+                continue;
+            }
+            // Helpers asked for one after another in a reply run at the same
+            // time, and the turn waits for all of them (PRD §6.1 Subagents).
+            // Each reports on its own, so one failing loses no other's result.
+            let mut helpers = vec![(call_id, name, input)];
+            while let Some(call) = calls.next_if(|(_, name, _)| name == tools::SUBAGENT) {
+                helpers.push(call);
+            }
+            let results = futures_util::future::join_all(helpers.into_iter().map(
+                |(call_id, name, input)| {
+                    self.run_tool(at, tools, call_id, name, input, cancelled.clone())
+                },
+            ))
+            .await;
+            next.extend(results);
         }
         next.extend(text_blocks(self.take_pending(session_id)));
         if *cancelled.borrow() {
