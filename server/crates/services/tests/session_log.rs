@@ -237,3 +237,81 @@ fn published_events_share_one_timestamp_between_log_and_browser() {
     assert!(live.ts > 0);
     assert_eq!(log.events_after("a", 0).unwrap()[0].ts, live.ts);
 }
+
+#[test]
+fn a_transcript_keeps_messages_tool_calls_and_results_in_order() {
+    let log = SessionLog::open(dir()).unwrap();
+    let events = [
+        SessionEvent::UserMessage {
+            session_id: "a".into(),
+            text: "list files".into(),
+            source: api_types::MessageSource::Human,
+        },
+        output("a", "Listing"),
+        SessionEvent::ReasoningDelta {
+            session_id: "a".into(),
+            turn: 1,
+            step: 1,
+            chunk: "think".into(),
+        },
+        SessionEvent::AssistantMessage {
+            session_id: "a".into(),
+            turn: 1,
+            step: 1,
+            content: vec![json!({"type": "text", "text": "Listing"})],
+            provider: "p".into(),
+            model: "m".into(),
+            usage: None,
+        },
+        SessionEvent::ToolCall {
+            session_id: "a".into(),
+            call_id: "c1".into(),
+            name: "bash".into(),
+            args: json!({"command": "ls"}),
+            turn: 1,
+            step: 1,
+        },
+        SessionEvent::ToolOutput {
+            session_id: "a".into(),
+            call_id: "c1".into(),
+            stream: api_types::OutputStream::Stdout,
+            text: "a.txt\n".into(),
+        },
+        SessionEvent::ToolResult {
+            session_id: "a".into(),
+            call_id: "c1".into(),
+            output: "a.txt\n".into(),
+            is_error: false,
+            exit_code: Some(0),
+            meta: None,
+            started_at: 1,
+            ended_at: 2,
+        },
+    ];
+    for event in &events {
+        log.append_event(event).unwrap();
+    }
+
+    let transcript = log.transcript("a").unwrap();
+    let kinds: Vec<_> = transcript
+        .iter()
+        .map(|e| match &e.event {
+            SessionEvent::UserMessage { .. } => "user",
+            SessionEvent::AssistantMessage { .. } => "assistant",
+            SessionEvent::ToolCall { .. } => "call",
+            SessionEvent::ToolResult { .. } => "result",
+            other => panic!("unexpected {other:?}"),
+        })
+        .collect();
+    assert_eq!(kinds, ["user", "assistant", "call", "result"]);
+    let seqs: Vec<_> = transcript.iter().map(|e| e.seq).collect();
+    assert_eq!(seqs, [1, 4, 5, 7]);
+}
+
+#[test]
+fn a_transcript_of_an_old_log_keeps_its_text_chunks() {
+    let log = SessionLog::open(dir()).unwrap();
+    log.append_event(&output("a", "hello")).unwrap();
+    let transcript = log.transcript("a").unwrap();
+    assert!(matches!(&transcript[0].event, SessionEvent::Output { chunk, .. } if chunk == "hello"));
+}

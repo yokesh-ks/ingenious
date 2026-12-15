@@ -3,6 +3,7 @@ import {
   ArrowUpRightIcon,
   CodeIcon,
   CopyIcon,
+  DownloadIcon,
   FolderOpenIcon,
   GitForkIcon,
   GitPullRequestCreateIcon,
@@ -38,6 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import RenameDialog from "@/features/session/components/RenameDialog";
+import { exportTranscript } from "@/features/session/export-transcript";
 import { CHAT_LIST, notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
 import { fileManagerName, shortcutLabel } from "@/lib/platform";
 import { navigate } from "@/lib/router";
@@ -92,6 +94,7 @@ export default function SessionRowActions({
   const copyId = () => attempt(() => navigator.clipboard.writeText(session.id));
   const openIn = (app: OpenApp) =>
     attempt(() => api.openProjectIn(project ? project.id : { session: session.id }, app));
+  const exportJson = () => attempt(() => exportTranscript(session.id));
 
   // A chat has no project to fork into.
   const fork = () =>
@@ -219,6 +222,9 @@ export default function SessionRowActions({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={copyId}>
               <CopyIcon /> Copy {Noun} ID
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={exportJson}>
+              <DownloadIcon /> Export transcript as JSON
             </DropdownMenuItem>
             {project && (
               <DropdownMenuSub>

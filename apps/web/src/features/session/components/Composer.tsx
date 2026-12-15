@@ -42,6 +42,9 @@ interface ComposerProps {
   /** False when the project is known not to be a git repository, which
    * dims `/review`. */
   gitRepository?: boolean;
+  /** Exports the session's transcript for `/export`; returns false when it
+   * cannot start. Without it `/export` is dimmed. */
+  onExportCommand?: () => boolean;
 }
 
 export default function Composer({
@@ -54,6 +57,7 @@ export default function Composer({
   endControls,
   onModelCommand,
   gitRepository,
+  onExportCommand,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   /** The text the slash-command menu was dismissed for with Escape. */
@@ -76,10 +80,14 @@ export default function Composer({
     busy,
     canChooseModel: Boolean(onModelCommand),
     gitRepository,
+    canExport: Boolean(onExportCommand),
   };
   /** The web UI's own commands, by name; each returns false when it could
    * not run. */
-  const appCommands: Record<string, (() => boolean) | undefined> = { model: onModelCommand };
+  const appCommands: Record<string, (() => boolean) | undefined> = {
+    model: onModelCommand,
+    export: onExportCommand,
+  };
   const commands = dismissedFor === value ? [] : matchSlashCommands(value);
   const activeCommand = Math.min(commandIndex, commands.length - 1);
 

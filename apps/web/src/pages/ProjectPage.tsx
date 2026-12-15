@@ -15,6 +15,7 @@ import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
 import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
+import { exportTranscript } from "@/features/session/export-transcript";
 import { useApprovalNotification } from "@/features/session/hooks/use-approval-notification";
 import { useProject } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
@@ -122,6 +123,13 @@ export function SessionPane({
     }
     modelMenuReturn.current = document.activeElement as HTMLElement | null;
     setModelMenuOpen(true);
+    return true;
+  }
+  /** `/export`: downloads the transcript, even while a turn runs. */
+  function exportSession(): boolean {
+    exportTranscript(sessionId).catch((err: Error) =>
+      toast.error(`Could not export the transcript: ${err.message}`),
+    );
     return true;
   }
   function returnFromModelMenu(event: Event) {
@@ -261,6 +269,7 @@ export function SessionPane({
               }
               onModelCommand={openModelMenu}
               gitRepository={!git.error}
+              onExportCommand={exportSession}
             />
           )}
           {view === "trajectory" && (

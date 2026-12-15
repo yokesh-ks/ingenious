@@ -33,6 +33,8 @@ interface SessionWorkspaceProps {
   onModelCommand?: () => boolean;
   /** False when the project is known not to be a git repository. */
   gitRepository?: boolean;
+  /** Exports the transcript for the composer's `/export` command. */
+  onExportCommand?: () => boolean;
   /** A line under the composer, such as the session's metrics. */
   footer?: ReactNode;
   /** Wraps the conversation, such as in the session's view tabs; it
@@ -60,6 +62,7 @@ export default function SessionWorkspace({
   endControls,
   onModelCommand,
   gitRepository,
+  onExportCommand,
   footer,
   frame = (chat) => chat,
 }: SessionWorkspaceProps) {
@@ -100,6 +103,7 @@ export default function SessionWorkspace({
           endControls={endControls}
           onModelCommand={onModelCommand}
           gitRepository={gitRepository}
+          onExportCommand={onExportCommand}
         />
         {footer}
       </div>

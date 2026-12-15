@@ -231,6 +231,26 @@ impl SessionLog {
             .collect())
     }
 
+    /// A session's transcript: every logged event in order, without the
+    /// streamed pieces (text and reasoning chunks, command output lines)
+    /// that its settled messages and tool results repeat. Logs written
+    /// before settled messages were recorded keep their text chunks, as
+    /// they hold the only copy of the replies.
+    pub fn transcript(&self, session_id: &str) -> io::Result<Vec<SessionEnvelope>> {
+        let events: Vec<_> = self.envelopes(session_id)?.collect();
+        let settled = events
+            .iter()
+            .any(|e| matches!(e.event, SessionEvent::AssistantMessage { .. }));
+        Ok(events
+            .into_iter()
+            .filter(|e| match e.event {
+                SessionEvent::ToolOutput { .. } => false,
+                SessionEvent::Output { .. } | SessionEvent::ReasoningDelta { .. } => !settled,
+                _ => true,
+            })
+            .collect())
+    }
+
     /// Up to `limit` of a session's latest logged events with a sequence
     /// number below `before` (`None`: the newest), oldest first, so a long
     /// session can open at its tail and page backwards.

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Project, Session } from "@/api/types";
@@ -67,6 +67,36 @@ describe("SessionRowActions", () => {
       "noopener,noreferrer",
     );
     expect(onError).not.toHaveBeenLastCalledWith(expect.any(String));
+  });
+
+  it("exports the session's transcript as a JSON file", async () => {
+    fakeFetch({
+      "GET /api/sessions/s1/transcript": {
+        session_id: "s1",
+        project_id: "p1",
+        title: "My session",
+        exported_at: 1,
+        running: false,
+        events: [],
+      },
+    });
+    // jsdom has no object URLs.
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => "blob:transcript"),
+      revokeObjectURL: vi.fn(),
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const onError = renderActions();
+
+    await userEvent.click(screen.getByRole("button", { name: /actions for my session/i }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /export transcript as json/i }),
+    );
+
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    expect(click.mock.contexts[0]).toHaveProperty("download", "my-session-transcript.json");
+    expect(onError).not.toHaveBeenLastCalledWith(expect.any(String));
+    click.mockRestore();
   });
 
   it("reports a failure to open a pull request without losing the session", async () => {

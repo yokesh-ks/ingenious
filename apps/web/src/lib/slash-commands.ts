@@ -6,6 +6,8 @@ export interface CommandContext {
   canChooseModel: boolean;
   /** False when the project is known not to be a git repository. */
   gitRepository?: boolean;
+  /** The web UI can export the session's transcript. */
+  canExport?: boolean;
 }
 
 /** A command typed in the composer. */
@@ -41,6 +43,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
       if (context.gitRepository === false) return "Needs a git repository";
       return idleOnly(context);
     },
+  },
+  {
+    name: "export",
+    description: "Export this session's transcript as JSON",
+    runs: "app",
+    // A running session exports what it has logged so far.
+    unavailable: ({ canExport }) => (canExport ? null : "Not available here"),
   },
   {
     name: "model",

@@ -99,6 +99,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/events", get(session_events))
         .route("/sessions/{id}/changes", get(session_changes))
         .route("/sessions/{id}/stats", get(session_stats))
+        .route("/sessions/{id}/transcript", get(session_transcript))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
         .route("/sessions/{id}/model", put(set_session_model))
         .route(
@@ -1186,6 +1187,42 @@ async fn session_stats(
 ) -> ApiResult<api_types::SessionStats> {
     let events = whole_log(&state, &id).await?;
     Ok(Json(services::stats::fold(events.iter().map(|e| &e.event))))
+}
+
+/// A session's transcript to export as JSON: its messages, tool calls and
+/// their results in order. A running session exports what it has logged
+/// so far.
+async fn session_transcript(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<api_types::SessionTranscript> {
+    let Some(session) = db::get_session(&state.db, &id)
+        .await
+        .map_err(ProjectError::from)?
+    else {
+        return Err(ApiFailure(
+            StatusCode::NOT_FOUND,
+            "session not found".into(),
+        ));
+    };
+    let events = match state.events.log().cloned() {
+        Some(log) => {
+            let id = id.clone();
+            tokio::task::spawn_blocking(move || log.transcript(&id))
+                .await
+                .map_err(|e| ApiFailure::internal(e.to_string()))?
+                .map_err(|e| ApiFailure::internal(e.to_string()))?
+        }
+        None => Vec::new(),
+    };
+    Ok(Json(api_types::SessionTranscript {
+        running: state.agent.is_running(&id),
+        session_id: session.id,
+        project_id: session.project_id,
+        title: session.title,
+        exported_at: services::log::now_ms(),
+        events,
+    }))
 }
 
 /// The files the agent changed in a session, each with its latest diff,
@@ -2843,6 +2880,67 @@ mod tests {
         assert_eq!(stats["decode_tokens"], 20);
         assert_eq!(stats["last_context_tokens"], 40);
         let res = reqwest::get(format!("{api}/sessions/nope/stats"))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_running_session_exports_its_transcript_so_far() {
+        let (api, state) = start_with(Arc::new(HangModel::default())).await;
+        let (project_id, sessions) = project_with_sessions(&api, 1).await;
+        let id = sessions[0]["id"].as_str().unwrap();
+        state.agent.send_message(id, "list the files").unwrap();
+        state.events.publish(SessionEvent::ToolCall {
+            session_id: id.into(),
+            call_id: "c1".into(),
+            name: "bash".into(),
+            args: json!({ "command": "ls" }),
+            turn: 1,
+            step: 1,
+        });
+        state.events.publish(SessionEvent::ToolOutput {
+            session_id: id.into(),
+            call_id: "c1".into(),
+            stream: api_types::OutputStream::Stdout,
+            text: "a.txt\n".into(),
+        });
+        state.events.publish(SessionEvent::ToolResult {
+            session_id: id.into(),
+            call_id: "c1".into(),
+            output: "a.txt\n".into(),
+            is_error: false,
+            exit_code: Some(0),
+            meta: None,
+            started_at: 1,
+            ended_at: 2,
+        });
+
+        let (status, transcript) = get_json(&format!("{api}/sessions/{id}/transcript")).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(transcript["session_id"], id);
+        assert_eq!(transcript["project_id"], project_id.as_str());
+        assert_eq!(transcript["running"], true);
+        let kinds: Vec<_> = transcript["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["type"].as_str().unwrap())
+            .filter(|kind| {
+                ["user_message", "tool_call", "tool_output", "tool_result"].contains(kind)
+            })
+            .collect();
+        assert_eq!(kinds, ["user_message", "tool_call", "tool_result"]);
+        let events = transcript["events"].as_array().unwrap();
+        let message = events.iter().find(|e| e["type"] == "user_message").unwrap();
+        assert_eq!(message["text"], "list the files");
+        let result = events.iter().find(|e| e["type"] == "tool_result").unwrap();
+        assert_eq!(result["output"], "a.txt\n");
+        let seqs: Vec<_> = events.iter().map(|e| e["seq"].as_u64().unwrap()).collect();
+        assert!(seqs.windows(2).all(|w| w[0] < w[1]), "{seqs:?}");
+
+        let res = reqwest::get(format!("{api}/sessions/nope/transcript"))
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::NOT_FOUND);
