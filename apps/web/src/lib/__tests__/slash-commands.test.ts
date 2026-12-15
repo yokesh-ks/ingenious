@@ -54,7 +54,7 @@ describe("command availability", () => {
     if (!found) throw new Error(`no /${name}`);
     return found;
   };
-  const idle = { busy: false, canChooseModel: true };
+  const idle = { busy: false, canChooseModel: true, canExport: true };
 
   it("applies every command to an idle session that can choose its model", () => {
     for (const c of SLASH_COMMANDS) expect(c.unavailable(idle)).toBeNull();
@@ -67,6 +67,11 @@ describe("command availability", () => {
   it("holds back /review outside a git repository", () => {
     expect(command("review").unavailable({ ...idle, gitRepository: false })).toMatch(/git/i);
     expect(command("review").unavailable({ ...idle, busy: true })).toMatch(/turn is running/i);
+  });
+
+  it("lets /export run during a turn, but only where it can export", () => {
+    expect(command("export").unavailable({ ...idle, busy: true })).toBeNull();
+    expect(command("export").unavailable({ ...idle, canExport: false })).not.toBeNull();
   });
 
   it("holds back /model where the model cannot be chosen", () => {

@@ -33,6 +33,7 @@ import type {
   SessionEnvelope,
   SessionModel,
   SessionStats,
+  SessionTranscript,
   SetApprovalModeRequest,
   SetProjectNetworkRequest,
   SetProviderCustomizationRequest,
@@ -276,6 +277,10 @@ export const api = {
   /** A session's totals, folded from its whole log. */
   sessionStats: (sessionId: string) =>
     request<SessionStats>(`/api/sessions/${encodeURIComponent(sessionId)}/stats`),
+  /** A session's transcript to export: its messages, tool calls and their
+   * results, in order. */
+  sessionTranscript: (sessionId: string) =>
+    request<SessionTranscript>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript`),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),
 };

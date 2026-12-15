@@ -503,3 +503,13 @@ meta: JsonValue | null,
  * since the Unix epoch; 0 in logs written before ADR 0012.
  */
 started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, });
+
+export type SessionTranscript = { session_id: string, project_id: string, title: string, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+exported_at: number, 
+/**
+ * True when a turn was still running: the transcript ends mid-turn.
+ */
+running: boolean, events: Array<SessionEnvelope>, };

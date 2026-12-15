@@ -748,6 +748,23 @@ pub struct FileChange {
     pub deletions: u32,
 }
 
+/// A session's transcript as exported (`GET /api/sessions/{id}/transcript`,
+/// PRD §6.1 Sessions and resume): its logged events in order, holding its
+/// messages, tool calls and their results, without the streamed pieces
+/// the settled events repeat.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct SessionTranscript {
+    pub session_id: String,
+    pub project_id: String,
+    pub title: String,
+    /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub exported_at: u64,
+    /// True when a turn was still running: the transcript ends mid-turn.
+    pub running: bool,
+    pub events: Vec<SessionEnvelope>,
+}
+
 /// A session's totals for the metrics under the composer and the
 /// Statistics view (`GET /api/sessions/{id}/stats`, ADR 0012), folded from
 /// its whole log.
@@ -1343,6 +1360,7 @@ pub fn typescript_bindings() -> String {
         TodoStatus::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
+        SessionTranscript::decl(&cfg),
     ];
     let mut out = String::from(
         "// Generated from server/crates/api-types. Do not edit by hand;\n\

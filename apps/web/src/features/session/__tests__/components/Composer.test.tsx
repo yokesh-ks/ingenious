@@ -194,7 +194,7 @@ describe("Composer", () => {
     it("can be picked with the arrow keys", async () => {
       const onModelCommand = vi.fn(() => true);
       const { input, onSend } = setup({ onModelCommand });
-      await userEvent.type(input, "/{ArrowDown}{ArrowDown}");
+      await userEvent.type(input, "/{ArrowDown}{ArrowDown}{ArrowDown}");
       expect(screen.getByRole("option", { name: /\/model/i })).toHaveAttribute(
         "aria-selected",
         "true",
@@ -262,6 +262,28 @@ describe("Composer", () => {
       await userEvent.type(input, "/model{Enter}");
       expect(onSend).not.toHaveBeenCalled();
       expect(input).toHaveValue("/model");
+    });
+  });
+
+  describe("/export", () => {
+    it("runs while a turn is running and sends nothing", async () => {
+      const onExportCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onExportCommand, busy: true, onStop: vi.fn() });
+      await userEvent.type(input, "/ex{Enter}");
+      expect(onExportCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("");
+    });
+
+    it("is dimmed where the transcript cannot be exported", async () => {
+      const { input, onSend } = setup();
+      await userEvent.type(input, "/ex");
+      expect(screen.getByRole("option", { name: /\/export/i })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await userEvent.type(input, "{Enter}");
+      expect(onSend).not.toHaveBeenCalled();
     });
   });
 
