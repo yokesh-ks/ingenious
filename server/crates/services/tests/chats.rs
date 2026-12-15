@@ -109,3 +109,121 @@ fn only_a_folder_directly_inside_the_chats_folder_is_deleted() {
     chats::remove_chat_folder(&root, &chat).unwrap();
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// An empty folder to move chats into.
+fn parent_folder(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ig-move-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.canonicalize().unwrap()
+}
+
+#[tokio::test]
+async fn moving_a_chat_makes_its_folder_a_git_project_holding_the_chat() {
+    data_dir();
+    let pool = pool().await;
+    let (chat, scratch) = chats::create_chat(&pool, None).await.unwrap();
+    std::fs::create_dir_all(scratch.join("data")).unwrap();
+    std::fs::write(scratch.join("data/report.csv"), "a,b\n1,2\n").unwrap();
+    let parent = parent_folder("ok");
+
+    let (session, project) =
+        chats::move_chat_to_project(&pool, &chat.id, parent.to_str().unwrap(), " report ")
+            .await
+            .unwrap();
+
+    let target = parent.join("report");
+    assert_eq!(project.path, target.to_string_lossy());
+    assert_eq!(project.name, "report");
+    assert!(target.join(".git").is_dir());
+    assert!(git::is_repository(&target));
+    assert_eq!(
+        std::fs::read_to_string(target.join("data/report.csv")).unwrap(),
+        "a,b\n1,2\n"
+    );
+    assert!(!scratch.exists());
+    assert_eq!(session.id, chat.id);
+    assert_eq!(session.kind, SessionKind::Project);
+    assert_eq!(session.project_id.as_deref(), Some(project.id.as_str()));
+    assert_eq!(session.folder, None);
+    assert_eq!(
+        projects::session_folder(&pool, &chat.id).await.unwrap(),
+        Some(target.clone())
+    );
+    let listed: Vec<_> = projects::list_sessions(&pool, &project.id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(listed, std::slice::from_ref(&chat.id));
+    assert!(chats::list_chats(&pool)
+        .await
+        .unwrap()
+        .iter()
+        .all(|c| c.id != chat.id));
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[tokio::test]
+async fn a_chat_is_not_moved_onto_a_folder_that_exists() {
+    data_dir();
+    let pool = pool().await;
+    let (chat, scratch) = chats::create_chat(&pool, None).await.unwrap();
+    std::fs::write(scratch.join("notes.md"), "hi").unwrap();
+    let parent = parent_folder("exists");
+    std::fs::create_dir(parent.join("taken")).unwrap();
+
+    let refused =
+        chats::move_chat_to_project(&pool, &chat.id, parent.to_str().unwrap(), "taken").await;
+
+    assert!(matches!(refused, Err(ProjectError::TargetExists(_))));
+    assert!(scratch.join("notes.md").is_file());
+    let still = projects::get_session(&pool, &chat.id).await.unwrap();
+    assert_eq!(still.kind, SessionKind::Chat);
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[tokio::test]
+async fn a_chat_moves_only_to_a_plain_name_in_an_existing_folder() {
+    data_dir();
+    let pool = pool().await;
+    let (chat, _) = chats::create_chat(&pool, None).await.unwrap();
+    let parent = parent_folder("names");
+    let parent_str = parent.to_str().unwrap();
+
+    for name in ["", "  ", "..", ".", "a/b", "a\\b"] {
+        assert!(
+            matches!(
+                chats::move_chat_to_project(&pool, &chat.id, parent_str, name).await,
+                Err(ProjectError::MoveTarget(_))
+            ),
+            "{name:?} was accepted"
+        );
+    }
+    for bad_parent in ["relative/dir", "/no/such/folder/anywhere"] {
+        assert!(matches!(
+            chats::move_chat_to_project(&pool, &chat.id, bad_parent, "x").await,
+            Err(ProjectError::MoveTarget(_))
+        ));
+    }
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[tokio::test]
+async fn only_a_chat_can_be_moved_into_a_project() {
+    data_dir();
+    let pool = pool().await;
+    let (chat, _) = chats::create_chat(&pool, None).await.unwrap();
+    let parent = parent_folder("twice");
+    let parent_str = parent.to_str().unwrap();
+    chats::move_chat_to_project(&pool, &chat.id, parent_str, "first")
+        .await
+        .unwrap();
+
+    assert!(matches!(
+        chats::move_chat_to_project(&pool, &chat.id, parent_str, "second").await,
+        Err(ProjectError::NotAChat)
+    ));
+    let _ = std::fs::remove_dir_all(parent);
+}

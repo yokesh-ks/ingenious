@@ -405,6 +405,26 @@ pub async fn create_chat_session(
     Ok(session(row))
 }
 
+/// Makes chat `id` a session of project `project_id`, with no scratch
+/// folder; false when no chat has that id.
+pub async fn move_chat_to_project(
+    pool: &SqlitePool,
+    id: &str,
+    project_id: &str,
+    now: i64,
+) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE sessions SET kind = 'project', project_id = ?2, folder = NULL, updated_at = ?3
+         WHERE id = ?1 AND kind = 'chat'",
+    )
+    .bind(id)
+    .bind(project_id)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
 /// Every chat, pinned ones first, then the most recently active.
 pub async fn list_chats(pool: &SqlitePool) -> Result<Vec<SessionRow>, DbError> {
     let rows: Vec<SessionTuple> = sqlx::query_as(&format!(

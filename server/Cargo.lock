@@ -2210,6 +2210,7 @@ dependencies = [
  "aes-gcm",
  "api-types",
  "db",
+ "git",
  "portable-pty",
  "serde",
  "serde_json",
