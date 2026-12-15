@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isModelCommand, matchSlashCommands, SLASH_COMMANDS } from "../slash-commands";
+import { findSlashCommand, matchSlashCommands, SLASH_COMMANDS } from "../slash-commands";
 
 describe("matchSlashCommands", () => {
   it("lists every command for a bare slash", () => {
@@ -29,16 +29,38 @@ describe("matchSlashCommands", () => {
   });
 });
 
-describe("isModelCommand", () => {
-  it("recognises /model, with or without arguments", () => {
-    expect(isModelCommand("/model")).toBe(true);
-    expect(isModelCommand("  /model  ")).toBe(true);
-    expect(isModelCommand("/model opus")).toBe(true);
+describe("findSlashCommand", () => {
+  it("finds the command typed, with or without arguments", () => {
+    expect(findSlashCommand("/model")?.name).toBe("model");
+    expect(findSlashCommand("  /model  ")?.name).toBe("model");
+    expect(findSlashCommand("/init focus on tests")?.name).toBe("init");
   });
 
-  it("ignores other text", () => {
-    expect(isModelCommand("/models")).toBe(false);
-    expect(isModelCommand("please /model")).toBe(false);
-    expect(isModelCommand("/init")).toBe(false);
+  it("finds nothing for other text", () => {
+    expect(findSlashCommand("/models")).toBeNull();
+    expect(findSlashCommand("please /model")).toBeNull();
+    expect(findSlashCommand("/")).toBeNull();
+    expect(findSlashCommand("hello")).toBeNull();
+  });
+});
+
+describe("command availability", () => {
+  const command = (name: string) => {
+    const found = SLASH_COMMANDS.find((c) => c.name === name);
+    if (!found) throw new Error(`no /${name}`);
+    return found;
+  };
+  const idle = { busy: false, canChooseModel: true };
+
+  it("applies every command to an idle session that can choose its model", () => {
+    for (const c of SLASH_COMMANDS) expect(c.unavailable(idle)).toBeNull();
+  });
+
+  it("holds back agent commands while a turn runs, since they would only steer it", () => {
+    expect(command("init").unavailable({ ...idle, busy: true })).toMatch(/turn is running/i);
+  });
+
+  it("holds back /model where the model cannot be chosen", () => {
+    expect(command("model").unavailable({ ...idle, canChooseModel: false })).not.toBeNull();
   });
 });

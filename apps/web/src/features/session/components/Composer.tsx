@@ -14,7 +14,12 @@ import {
   matchFiles,
   splitPath,
 } from "@/lib/file-mentions";
-import { isModelCommand, matchSlashCommands } from "@/lib/slash-commands";
+import {
+  type CommandContext,
+  findSlashCommand,
+  matchSlashCommands,
+  type SlashCommand,
+} from "@/lib/slash-commands";
 
 interface ComposerProps {
   /** Sends the trimmed text; returns false when it could not be sent. */
@@ -32,7 +37,7 @@ interface ComposerProps {
   /** Controls at the right of the box's bottom row, before the send button. */
   endControls?: ReactNode;
   /** Opens the model list for `/model`; returns false when it cannot open.
-   * Without it `/model` is not offered. */
+   * Without it `/model` is dimmed. */
   onModelCommand?: () => boolean;
 }
 
@@ -54,6 +59,8 @@ export default function Composer({
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [commandIndex, setCommandIndex] = useState(0);
+  /** Why the command just tried could not run. */
+  const [notice, setNotice] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   /** Where to put the caret once the inserted mention is rendered. */
   const pendingCaret = useRef<number | null>(null);
@@ -61,10 +68,11 @@ export default function Composer({
   const mentionKey = token ? `${token.start}:${token.query}` : null;
   const mentions =
     token && files && mentionKey !== dismissedMention ? matchFiles(files, token.query) : [];
-  const commands =
-    dismissedFor === value
-      ? []
-      : matchSlashCommands(value).filter((command) => command.name !== "model" || onModelCommand);
+  const context: CommandContext = { busy, canChooseModel: Boolean(onModelCommand) };
+  /** The web UI's own commands, by name; each returns false when it could
+   * not run. */
+  const appCommands: Record<string, (() => boolean) | undefined> = { model: onModelCommand };
+  const commands = dismissedFor === value ? [] : matchSlashCommands(value);
   const activeCommand = Math.min(commandIndex, commands.length - 1);
 
   useEffect(() => {
@@ -94,14 +102,30 @@ export default function Composer({
   function handleSubmit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSend) return;
-    if (onModelCommand && isModelCommand(value)) {
-      // Never sent to the agent. Arguments stay in the box rather than be lost.
-      // The list returns focus to whatever has it now, so make that the box.
-      input.current?.focus();
-      if (onModelCommand() && value.trim() === "/model") setValue("");
+    const command = findSlashCommand(value);
+    if (command) {
+      run(command, value.trim());
       return;
     }
     if (onSend(value.trim())) setValue("");
+  }
+
+  /** Runs `command` as `text` (the command and any arguments), unless it
+   * does not apply to the session now. */
+  function run(command: SlashCommand, text: string) {
+    const reason = command.unavailable(context);
+    if (reason) {
+      setNotice(`/${command.name}: ${reason}`);
+      return;
+    }
+    if (command.runs === "app") {
+      // Never sent to the agent. Arguments stay in the box rather than be lost.
+      // A menu it opens returns focus to whatever has it now, so make that the box.
+      input.current?.focus();
+      if (appCommands[command.name]?.() && text === `/${command.name}`) setValue("");
+      return;
+    }
+    if (onSend(text)) setValue("");
   }
 
   function complete(name: string) {
@@ -119,12 +143,16 @@ export default function Composer({
     input.current?.focus();
   }
 
-  /** Fills the selected command; false when the text is already it. */
-  function completeSelected(): boolean {
+  /** Fills the selected command, so arguments can follow it. */
+  function completeSelected() {
     const selected = commands[activeCommand];
-    if (!selected || value === `/${selected.name}`) return false;
-    complete(selected.name);
-    return true;
+    if (selected) complete(selected.name);
+  }
+
+  /** Runs a command picked in the palette; a dimmed one cannot be picked. */
+  function choose(command: SlashCommand) {
+    if (command.unavailable(context)) return;
+    run(command, `/${command.name}`);
   }
 
   return (
@@ -140,24 +168,41 @@ export default function Composer({
           aria-label="Slash commands"
           className="absolute bottom-full left-0 mb-2 w-full max-w-sm overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
-          {commands.map((command, index) => (
-            <div
-              key={command.name}
-              role="option"
-              aria-selected={index === activeCommand}
-              tabIndex={-1}
-              className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => complete(command.name)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") complete(command.name);
-              }}
-            >
-              <span className="font-mono">/{command.name}</span>
-              <span className="text-muted-foreground">{command.description}</span>
-            </div>
-          ))}
+          {commands.map((command, index) => {
+            const reason = command.unavailable(context);
+            return (
+              <div
+                key={command.name}
+                role="option"
+                aria-selected={index === activeCommand}
+                aria-disabled={reason !== null}
+                tabIndex={-1}
+                className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(command)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") choose(command);
+                }}
+              >
+                <span className="font-mono">/{command.name}</span>
+                <span className="min-w-0 truncate text-muted-foreground">
+                  {command.description}
+                </span>
+                {reason && (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{reason}</span>
+                )}
+              </div>
+            );
+          })}
         </div>
+      )}
+      {notice && commands.length === 0 && mentions.length === 0 && (
+        <p
+          role="status"
+          className="absolute bottom-full left-0 mb-2 rounded-md border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-md"
+        >
+          {notice}
+        </p>
       )}
       {mentions.length > 0 && (
         <div
@@ -199,6 +244,7 @@ export default function Composer({
             setCaret(event.target.selectionStart);
             setMentionIndex(0);
             setCommandIndex(0);
+            setNotice(null);
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           aria-controls={
@@ -241,7 +287,9 @@ export default function Composer({
               completeSelected();
             } else if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              if (!completeSelected()) handleSubmit();
+              const selected = commands[activeCommand];
+              if (selected) choose(selected);
+              else handleSubmit();
             }
           }}
         />

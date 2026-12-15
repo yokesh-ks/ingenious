@@ -1,18 +1,53 @@
-/** A command typed in the composer. The server expands it into a prompt,
- * except `/model`, which the web UI handles itself. */
+/** What decides whether a command applies to the session right now. */
+export interface CommandContext {
+  /** A turn is running: a message sent now would steer it. */
+  busy: boolean;
+  /** The web UI can open the session's model list. */
+  canChooseModel: boolean;
+}
+
+/** A command typed in the composer. */
 export interface SlashCommand {
   name: string;
   description: string;
+  /** `agent`: sent to the server, which expands it into the prompt of a
+   * new turn. `app`: the web UI runs it itself and sends nothing. */
+  runs: "agent" | "app";
+  /** Why the command does not apply now, or `null` when it does. */
+  unavailable: (context: CommandContext) => string | null;
+}
+
+const BUSY = "Not while a turn is running";
+
+/** Sent during a turn, an agent command would only steer it as plain text. */
+function idleOnly({ busy }: CommandContext): string | null {
+  return busy ? BUSY : null;
 }
 
 export const SLASH_COMMANDS: SlashCommand[] = [
-  { name: "init", description: "Generate an AGENTS.md for this project" },
-  { name: "model", description: "Choose the model for this session" },
+  {
+    name: "init",
+    description: "Generate an AGENTS.md for this project",
+    runs: "agent",
+    unavailable: idleOnly,
+  },
+  {
+    name: "model",
+    description: "Choose the model for this session",
+    runs: "app",
+    unavailable: ({ busy, canChooseModel }) => {
+      if (!canChooseModel) return "Not available here";
+      return busy ? BUSY : null;
+    },
+  },
 ];
 
-/** Whether `text` runs `/model`, with or without arguments. */
-export function isModelCommand(text: string): boolean {
-  return /^\/model(\s|$)/.test(text.trim());
+/** The command `text` runs, with or without arguments, or `null` when it
+ * names no known command. */
+export function findSlashCommand(text: string): SlashCommand | null {
+  const match = /^\/(\S+)(\s|$)/.exec(text.trim());
+  if (!match) return null;
+  return SLASH_COMMANDS.find((command) => command.name === match[1]) ?? null;
 }
 
 /**

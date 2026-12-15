@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
-import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalMode, SessionModel } from "@/api/types";
 import { catalog } from "@/test/catalog";
@@ -294,8 +293,7 @@ describe("ProjectPage", () => {
     },
   );
 
-  it("/model keeps the text and says why while a turn runs", async () => {
-    const info = vi.spyOn(toast, "info");
+  it("/model is dimmed, keeps the text and says why while a turn runs", async () => {
     fakeFetch({
       "GET /api/projects/p1": project,
       "GET /api/models": catalog,
@@ -315,7 +313,9 @@ describe("ProjectPage", () => {
     const input = screen.getByPlaceholderText(/ask ingenious/i);
     await userEvent.type(input, "/model{Enter}");
 
-    expect(info).toHaveBeenCalledWith("The model can't change while a turn is running.");
+    const option = screen.getByRole("option", { name: /\/model/i });
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    expect(option).toHaveTextContent(/not while a turn is running/i);
     expect(input).toHaveValue("/model");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(sockets.flatMap((socket) => socket.sent).join("")).not.toContain("/model");
