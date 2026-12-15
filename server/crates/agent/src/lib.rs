@@ -987,7 +987,9 @@ impl Agent {
         if !leftover.is_empty() {
             let mut next = session.history.clone();
             next.push(ChatMessage::user(text_blocks(leftover)));
-            self.start_turn(session, session_id.to_string(), next, false);
+            if let Some(all) = session.tools.clone() {
+                self.start_turn(session, session_id.to_string(), next, all);
+            }
         }
         result
     }
