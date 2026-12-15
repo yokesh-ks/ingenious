@@ -60,17 +60,22 @@ fn reply(text: &str) -> Vec<ModelEvent> {
 
 /// A fixture page with a plain button and a form with a submit button.
 async fn serve() -> String {
-    let app = Router::new().route(
-        "/page",
-        get(|| async {
-            Html(
-                "<html><body>\
-                 <button type=\"button\">Plain</button>\
-                 <form><button>Send</button></form>\
-                 </body></html>",
-            )
-        }),
-    );
+    let app = Router::new()
+        .route(
+            "/page",
+            get(|| async {
+                Html(
+                    "<html><body>\
+                     <button type=\"button\">Plain</button>\
+                     <form><button>Send</button></form>\
+                     </body></html>",
+                )
+            }),
+        )
+        .route(
+            "/search",
+            get(|| async { Html("<html><body><form><input></form></body></html>") }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -225,6 +230,53 @@ async fn a_plain_click_runs_without_asking() {
     );
     let (is_error, output) = tool_result(&events).unwrap();
     assert!(!is_error, "{output}");
+}
+
+#[tokio::test]
+#[ignore]
+async fn typing_enter_into_a_form_field_waits_for_approval() {
+    let base = serve().await;
+    let (agent, mut rx) = setup(
+        "type-enter",
+        vec![
+            call(
+                "open",
+                browser::OPEN,
+                json!({ "url": format!("{base}/search") }),
+            ),
+            call(
+                "type",
+                browser::TYPE,
+                json!({ "n": 1, "text": "cats", "enter": true }),
+            ),
+            reply("done"),
+        ],
+    );
+    agent.send_message("type-enter", "search").unwrap();
+
+    let opened = until_end_or_request(&mut rx).await;
+    assert!(
+        matches!(
+            opened,
+            Event::ToolResult {
+                is_error: false,
+                ..
+            }
+        ),
+        "{opened:?}"
+    );
+
+    let request = until_request(&mut rx).await;
+    let SessionEvent::ApprovalRequested { call_id, kind, .. } = request else {
+        unreachable!()
+    };
+    assert_eq!(call_id, "type");
+    assert_eq!(kind, ApprovalKind::Command);
+
+    assert!(agent.answer_approval("type-enter", "type", ApprovalDecision::Deny));
+    let events = until_end(&mut rx).await;
+    let (is_error, _) = tool_result(&events).unwrap();
+    assert!(is_error, "a denied type should not run");
 }
 
 /// A minimal helper enum so `a_submit_click_waits_for_approval_in_ask_mode`
