@@ -153,18 +153,48 @@ fn has_head(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok()
 }
 
-/// The uncommitted changes as the model reads them to write a message:
-/// the changed files, then the diff, cut to about `limit` bytes.
-pub fn describe_changes(dir: &Path, limit: usize) -> Result<String, String> {
-    let files =
-        String::from_utf8_lossy(&git(dir, &["status", "--short", "--untracked-files=all"])?)
-            .into_owned();
-    let diff = if has_head(dir) {
-        git(dir, &["diff", "HEAD"])?
-    } else {
-        git(dir, &["diff"])?
-    };
-    let mut diff = String::from_utf8_lossy(&diff).into_owned();
+/// Whether `dir` is inside a git work tree.
+pub fn is_repository(dir: &Path) -> bool {
+    git(dir, &["rev-parse", "--is-inside-work-tree"]).is_ok()
+}
+
+/// Whether `name` is a local branch or a remote-tracking one such as
+/// `origin/main`.
+pub fn is_branch(dir: &Path, name: &str) -> bool {
+    !name.starts_with('-')
+        && ["refs/heads/", "refs/remotes/"].iter().any(|prefix| {
+            git(
+                dir,
+                &[
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    &format!("{prefix}{name}"),
+                ],
+            )
+            .is_ok()
+        })
+}
+
+/// Whether `rev` names a commit, such as a hash, a branch or `HEAD~1`.
+pub fn is_commit(dir: &Path, rev: &str) -> bool {
+    !rev.starts_with('-')
+        && git(
+            dir,
+            &[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("{rev}^{{commit}}"),
+            ],
+        )
+        .is_ok()
+}
+
+/// The changed files, then the diff cut to about `limit` bytes in all.
+fn files_and_diff(files: &[u8], diff: &[u8], limit: usize) -> String {
+    let files = String::from_utf8_lossy(files);
+    let mut diff = String::from_utf8_lossy(diff).into_owned();
     let budget = limit.saturating_sub(files.len());
     if diff.len() > budget {
         let mut end = budget;
@@ -174,7 +204,19 @@ pub fn describe_changes(dir: &Path, limit: usize) -> Result<String, String> {
         diff.truncate(end);
         diff.push_str("\n[diff cut: it is longer than shown]");
     }
-    Ok(format!("Changed files:\n{files}\nDiff:\n{diff}"))
+    format!("Changed files:\n{files}\nDiff:\n{diff}")
+}
+
+/// The uncommitted changes as the model reads them to write a message:
+/// the changed files, then the diff, cut to about `limit` bytes.
+pub fn describe_changes(dir: &Path, limit: usize) -> Result<String, String> {
+    let files = git(dir, &["status", "--short", "--untracked-files=all"])?;
+    let diff = if has_head(dir) {
+        git(dir, &["diff", "HEAD"])?
+    } else {
+        git(dir, &["diff"])?
+    };
+    Ok(files_and_diff(&files, &diff, limit))
 }
 
 /// The changes already committed on the current branch since it diverged
@@ -182,20 +224,45 @@ pub fn describe_changes(dir: &Path, limit: usize) -> Result<String, String> {
 /// [`describe_changes`]: the changed files, then the diff, cut to about
 /// `limit` bytes.
 pub fn describe_branch_changes(dir: &Path, base: &str, limit: usize) -> Result<String, String> {
-    let range = format!("{base}...HEAD");
-    let files = String::from_utf8_lossy(&git(dir, &["diff", "--stat", &range])?).into_owned();
+    describe_branch(dir, base, "HEAD", limit)
+}
+
+/// The changes committed on `branch` since it diverged from `base`, in the
+/// same shape as [`describe_changes`].
+pub fn describe_branch(
+    dir: &Path,
+    base: &str,
+    branch: &str,
+    limit: usize,
+) -> Result<String, String> {
+    let range = format!("{base}...{branch}");
+    let files = git(dir, &["diff", "--stat", &range])?;
     let diff = git(dir, &["diff", &range])?;
-    let mut diff = String::from_utf8_lossy(&diff).into_owned();
-    let budget = limit.saturating_sub(files.len());
-    if diff.len() > budget {
-        let mut end = budget;
-        while !diff.is_char_boundary(end) {
-            end -= 1;
-        }
-        diff.truncate(end);
-        diff.push_str("\n[diff cut: it is longer than shown]");
+    Ok(files_and_diff(&files, &diff, limit))
+}
+
+/// Commit `rev`: its id, author and message, then the changed files and
+/// its diff in the same shape as [`describe_changes`].
+pub fn describe_commit(dir: &Path, rev: &str, limit: usize) -> Result<String, String> {
+    if !is_commit(dir, rev) {
+        return Err(format!("{rev} is not a commit"));
     }
-    Ok(format!("Changed files:\n{files}\nDiff:\n{diff}"))
+    let header = git(
+        dir,
+        &[
+            "show",
+            "--no-patch",
+            "--format=commit %H%nAuthor: %an%n%n%B",
+            rev,
+        ],
+    )?;
+    let files = git(dir, &["show", "--format=", "--stat", rev])?;
+    let diff = git(dir, &["show", "--format=", rev])?;
+    Ok(format!(
+        "{}\n\n{}",
+        String::from_utf8_lossy(&header).trim_end(),
+        files_and_diff(&files, &diff, limit)
+    ))
 }
 
 /// The remote's default branch as `origin/<name>` (read from

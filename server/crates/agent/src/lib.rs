@@ -50,6 +50,9 @@ pub enum AgentError {
     Model(#[from] ModelError),
     #[error("the model returned an empty reply")]
     EmptyReply,
+    /// A slash command that cannot run, and why.
+    #[error("{0}")]
+    Command(String),
 }
 
 #[derive(Default)]
@@ -768,33 +771,54 @@ impl Agent {
         if text.is_empty() {
             return Err(AgentError::EmptyMessage);
         }
-        let mut sessions = self.sessions.lock().unwrap();
-        let session = sessions
-            .get_mut(session_id)
-            .filter(|s| s.tools.is_some())
-            .ok_or(AgentError::UnknownSession)?;
         let user_message = |source| SessionEvent::UserMessage {
             session_id: session_id.to_string(),
             text: text.to_string(),
             source,
         };
-        if session.running {
+        let steer = |session: &mut SessionState| {
             session.pending.push(text.to_string());
             self.events.publish(user_message(MessageSource::Steering));
+        };
+        let tools = {
+            let mut sessions = self.sessions.lock().unwrap();
+            let session = sessions
+                .get_mut(session_id)
+                .filter(|s| s.tools.is_some())
+                .ok_or(AgentError::UnknownSession)?;
+            if session.running {
+                steer(session);
+                return Ok(());
+            }
+            session.tools.clone()
+        };
+        // A slash command is shown as typed; the model gets what it stands
+        // for. Expanding one reads the project and runs git, so it happens
+        // outside the lock.
+        let expansion = tools
+            .as_ref()
+            .and_then(|tools| commands::expand(text, tools))
+            .transpose()
+            .map_err(AgentError::Command)?;
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .get_mut(session_id)
+            .filter(|s| s.tools.is_some())
+            .ok_or(AgentError::UnknownSession)?;
+        if session.running {
+            steer(session);
             return Ok(());
         }
         self.events.publish(user_message(MessageSource::Human));
-        // A slash command is shown as typed; the model gets what it stands for.
-        let prompt = session
-            .tools
-            .as_ref()
-            .and_then(|tools| commands::expand(text, tools))
-            .unwrap_or_else(|| text.to_string());
+        let (prompt, read_only) = match expansion {
+            Some(expansion) => (expansion.prompt, expansion.read_only),
+            None => (text.to_string(), false),
+        };
         let mut conversation = session.history.clone();
         let mut content = text_blocks(std::mem::take(&mut session.notes));
         content.push(ContentBlock::Text { text: prompt });
         conversation.push(ChatMessage::user(content));
-        self.start_turn(session, session_id.to_string(), conversation);
+        self.start_turn(session, session_id.to_string(), conversation, read_only);
         Ok(())
     }
 
@@ -883,15 +907,21 @@ impl Agent {
         }
     }
 
+    /// Starts a turn over `conversation`. A `read_only` turn may only call
+    /// tools that cannot change a file.
     fn start_turn(
         &self,
         session: &mut SessionState,
         session_id: String,
         conversation: Vec<ChatMessage>,
+        read_only: bool,
     ) {
-        let Some(tools) = session.tools.clone() else {
+        let Some(mut tools) = session.tools.clone() else {
             return;
         };
+        if read_only {
+            tools = tools.read_only();
+        }
         let (cancel, cancelled) = watch::channel(false);
         session.running = true;
         session.cancel = Some(cancel);
@@ -958,7 +988,7 @@ impl Agent {
         if !leftover.is_empty() {
             let mut next = session.history.clone();
             next.push(ChatMessage::user(text_blocks(leftover)));
-            self.start_turn(session, session_id, next);
+            self.start_turn(session, session_id, next, false);
         }
     }
 
@@ -1223,6 +1253,10 @@ impl Agent {
             turn: at.turn,
             step: at.step,
         });
+        if !tools.allows(&name) {
+            let refused = tools::ToolOutcome::error(tools::not_allowed(&name));
+            return self.finish_tool(session_id, call_id, refused, services::log::now_ms());
+        }
         if let Some(denied) = self
             .approve(
                 session_id,

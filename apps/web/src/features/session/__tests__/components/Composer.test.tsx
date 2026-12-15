@@ -80,6 +80,26 @@ describe("Composer", () => {
       expect(screen.getByRole("option", { name: /\/init/i })).toHaveTextContent(/agents\.md/i);
     });
 
+    it("offers /review for /re and runs it without sending other text", async () => {
+      const { input, onSend } = setup();
+      await userEvent.type(input, "/re");
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+        expect.stringMatching(/^\/review/),
+      ]);
+      await userEvent.type(input, "{Enter}");
+      expect(onSend).toHaveBeenCalledExactlyOnceWith("/review");
+    });
+
+    it("dims /review outside a git repository", async () => {
+      const { input, onSend } = setup({ gitRepository: false });
+      await userEvent.type(input, "/re");
+      const review = screen.getByRole("option", { name: /\/review/i });
+      expect(review).toHaveAttribute("aria-disabled", "true");
+      expect(review).toHaveTextContent(/needs a git repository/i);
+      await userEvent.type(input, "{Enter}");
+      expect(onSend).not.toHaveBeenCalled();
+    });
+
     it("shows no menu for ordinary text or an unknown command", async () => {
       const { input } = setup();
       await userEvent.type(input, "hello /");
@@ -174,7 +194,7 @@ describe("Composer", () => {
     it("can be picked with the arrow keys", async () => {
       const onModelCommand = vi.fn(() => true);
       const { input, onSend } = setup({ onModelCommand });
-      await userEvent.type(input, "/{ArrowDown}");
+      await userEvent.type(input, "/{ArrowDown}{ArrowDown}");
       expect(screen.getByRole("option", { name: /\/model/i })).toHaveAttribute(
         "aria-selected",
         "true",

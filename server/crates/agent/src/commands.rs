@@ -1,5 +1,8 @@
 //! Slash commands typed in the composer. A command is shown in the session
 //! as typed and reaches the model as a fuller prompt.
+//! `/init` writes a first `AGENTS.md` (PRD §6.1 Project instructions);
+//! `/review` reviews changes without changing files (PRD §6.1 Code review
+//! command).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -10,6 +13,19 @@ use std::{
 use crate::{instructions, tools::ToolBox};
 
 pub const INIT: &str = "/init";
+pub const REVIEW: &str = "/review";
+
+/// How much of a diff `/review` hands the model.
+const MAX_REVIEW_DIFF_BYTES: usize = 100_000;
+
+/// The turn a command starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expansion {
+    /// What the model is sent in place of the command.
+    pub prompt: String,
+    /// The turn may only call tools that cannot change a file.
+    pub read_only: bool,
+}
 
 /// Folders that hold dependencies, build output or tool state rather than
 /// the project's own files.
@@ -72,15 +88,100 @@ const LANGUAGES: &[(&str, &str)] = &[
     ("sh", "Shell"),
 ];
 
-/// The prompt a slash command stands for, or `None` when `text` is not a
-/// known command. Text after the command is passed on as guidance.
-pub fn expand(text: &str, tools: &ToolBox) -> Option<String> {
+/// The turn a slash command stands for, or `None` when `text` is not a
+/// known command. `Some(Err)` says why the command cannot run.
+pub fn expand(text: &str, tools: &ToolBox) -> Option<Result<Expansion, String>> {
     let text = text.trim();
-    let rest = text.strip_prefix(INIT)?;
-    if !(rest.is_empty() || rest.starts_with(char::is_whitespace)) {
-        return None;
+    if let Some(guidance) = arguments(text, INIT) {
+        return Some(Ok(Expansion {
+            prompt: init_prompt(tools, guidance),
+            read_only: false,
+        }));
     }
-    Some(init_prompt(tools, rest.trim()))
+    let args = arguments(text, REVIEW)?;
+    Some(review_prompt(tools.root(), args).map(|prompt| Expansion {
+        prompt,
+        read_only: true,
+    }))
+}
+
+/// What follows `command` in `text`, or `None` when `text` is not that
+/// command.
+fn arguments<'a>(text: &'a str, command: &str) -> Option<&'a str> {
+    let rest = text.strip_prefix(command)?;
+    (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
+}
+
+/// `/review [commit or branch] [guidance]`: the uncommitted changes when no
+/// target is named, the changes on a branch since it left the default
+/// branch, or a single commit.
+fn review_prompt(root: &Path, args: &str) -> Result<String, String> {
+    if !git::is_repository(root) {
+        return Err("/review needs a git repository, and this project is not one.".into());
+    }
+    let (target, guidance) = args
+        .split_once(char::is_whitespace)
+        .map_or((args, ""), |(target, rest)| (target, rest.trim()));
+    let (subject, changes) = if target.is_empty() {
+        if git::status(root).is_ok_and(|s| s.staged + s.changed == 0) {
+            return Err("There are no uncommitted changes to review.".into());
+        }
+        (
+            "the uncommitted changes in this repository".to_string(),
+            git::describe_changes(root, MAX_REVIEW_DIFF_BYTES)?,
+        )
+    } else if git::is_branch(root, target) {
+        let base = review_base(root, target)
+            .ok_or_else(|| format!("Found no default branch to compare {target} with."))?;
+        let changes = git::describe_branch(root, &base, target, MAX_REVIEW_DIFF_BYTES)?;
+        if changes.ends_with("Diff:\n") {
+            return Err(format!("Branch {target} has no changes since {base}."));
+        }
+        (
+            format!("the changes committed on branch {target} since it left {base}"),
+            changes,
+        )
+    } else if git::is_commit(root, target) {
+        (
+            format!("commit {target}"),
+            git::describe_commit(root, target, MAX_REVIEW_DIFF_BYTES)?,
+        )
+    } else {
+        return Err(format!(
+            "{target} is not a commit or a branch in this repository."
+        ));
+    };
+    Ok(review_text(&subject, &changes, guidance))
+}
+
+/// The branch a branch review compares with: the remote's default branch,
+/// else a local `main` or `master`, never the branch itself.
+fn review_base(root: &Path, branch: &str) -> Option<String> {
+    [git::default_base(root), "main".into(), "master".into()]
+        .into_iter()
+        .find(|base| base != branch && git::is_commit(root, base))
+}
+
+fn review_text(subject: &str, changes: &str, guidance: &str) -> String {
+    let mut prompt = format!(
+        "Review {subject}, shown below. This is a read-only review: do not change \
+         any file. Only the read, glob and grep tools are available, to look at the \
+         code around the changes and at new files the diff lists but does not show.\n\n\
+         Look for bugs, security problems, missing error handling, broken edge cases \
+         and code that does not do what it is meant to. Skip matters of style unless \
+         they hide a bug.\n\n\
+         Reply with your findings, most severe first. Give each a priority: P0 \
+         (must fix: breaks the build, loses data or opens a security hole), P1 (a \
+         bug to fix before merging), P2 (worth fixing) or P3 (minor). Write each \
+         finding as:\n\
+         - **[P1] path/to/file:line** What is wrong, and how to fix it.\n\
+         If you find nothing worth reporting, say so plainly. End with a one-line \
+         verdict on whether the changes are ready.\n\n{changes}"
+    );
+    if !guidance.is_empty() {
+        prompt.push_str(&format!("\n\nThe user added: {guidance}"));
+    }
+    prompt
 }
 
 fn init_prompt(tools: &ToolBox, guidance: &str) -> String {
