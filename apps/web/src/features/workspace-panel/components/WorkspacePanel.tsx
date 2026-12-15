@@ -54,6 +54,7 @@ import {
   raiseFloat,
   renameTab,
   resolveShells,
+  setPreviewPort,
   setRatio,
   split,
   unfloat,
@@ -66,6 +67,7 @@ import FilesPage from "./FilesPage";
 import FileTab from "./FileTab";
 import FileTypeIcon from "./FileTypeIcon";
 import { FloatHeader, FloatResizeCorner } from "./FloatFrame";
+import PreviewTab from "./PreviewTab";
 import SessionLogTab from "./SessionLogTab";
 import StartPage from "./StartPage";
 import TabStrip, { STRIP_BUTTON, StripTip, TabIcon } from "./TabStrip";
@@ -552,6 +554,14 @@ export default function WorkspacePanel({
         return tab.shell === undefined ? null : (
           <TerminalPanel folder={folder} tab={terminalTab(tab.id)} shell={tab.shell?.path} />
         );
+      case "preview":
+        return (
+          <PreviewTab
+            sessionId={sessionId}
+            port={tab.port}
+            onPort={(port) => setLayout((l) => setPreviewPort(l, tab.id, port))}
+          />
+        );
     }
   };
 
@@ -719,7 +729,7 @@ export default function WorkspacePanel({
                   data-tab-body=""
                   className={cn(
                     "flex min-h-0 min-w-0 flex-1 flex-col",
-                    tab.kind === "file" || tab.kind === "files"
+                    tab.kind === "file" || tab.kind === "files" || tab.kind === "preview"
                       ? "overflow-hidden"
                       : "overflow-y-auto",
                     tab.kind === "changes" && "p-3",

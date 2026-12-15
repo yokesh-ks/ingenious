@@ -8,6 +8,7 @@ import {
   initialTabs,
   type OpenFileOptions,
   openFile,
+  openPreview,
   openTab,
   type PanelTab,
   type PanelTabs,
@@ -161,6 +162,25 @@ const mapTab = (
   })),
   floats: layout.floats.map((f) => (f.tab.id === tabId ? { ...f, tab: change(f.tab) } : f)),
 });
+
+/** One tab per previewed port across the panel: a port shown in either pane
+ * or a floating tab is selected there. */
+export function openPreviewTab(layout: PanelLayout, port: number): PanelLayout {
+  const floating = layout.floats.find((f) => f.tab.kind === "preview" && f.tab.port === port);
+  if (floating) return raiseFloat(layout, floating.id);
+  const holder = layout.panes.find((p) =>
+    p.tabs.tabs.some((t) => t.kind === "preview" && t.port === port),
+  );
+  const paneId = holder?.id ?? activePaneOf(layout).id;
+  return focusPane(
+    inPane(layout, paneId, (tabs) => openPreview(tabs, port)),
+    paneId,
+  );
+}
+
+/** Points a preview tab at another port. */
+export const setPreviewPort = (layout: PanelLayout, tabId: string, port: number): PanelLayout =>
+  mapTab(layout, tabId, (tab) => ({ ...tab, port }));
 
 export const renameTab = (layout: PanelLayout, tabId: string, title: string): PanelLayout =>
   mapTab(layout, tabId, (tab) => ({ ...tab, title }));

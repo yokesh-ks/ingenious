@@ -3,6 +3,7 @@ import {
   CompassIcon,
   FolderIcon,
   GitCompareArrowsIcon,
+  GlobeIcon,
   type LucideIcon,
   PlusIcon,
   SquareSplitHorizontalIcon,
@@ -37,6 +38,7 @@ const ICONS: Record<Exclude<TabKind, "file">, LucideIcon> = {
   changes: GitCompareArrowsIcon,
   terminal: SquareTerminalIcon,
   log: BoxIcon,
+  preview: GlobeIcon,
 };
 
 export const STRIP_BUTTON =

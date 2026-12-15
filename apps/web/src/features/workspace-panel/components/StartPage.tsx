@@ -4,6 +4,7 @@ import {
   CompassIcon,
   FolderIcon,
   GitCompareArrowsIcon,
+  GlobeIcon,
   type LucideIcon,
   SquareTerminalIcon,
 } from "lucide-react";
@@ -198,6 +199,12 @@ export default function StartPage({
         />
       )}
       <TerminalEntry onOpen={(shell) => onOpen("terminal", shell)} />
+      <Entry
+        icon={GlobeIcon}
+        title="Preview"
+        description="Show a web app this session started, by its port"
+        onPick={() => onOpen("preview")}
+      />
       <Entry
         icon={BoxIcon}
         title="Session log"

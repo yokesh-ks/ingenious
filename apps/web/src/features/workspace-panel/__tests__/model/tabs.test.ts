@@ -7,6 +7,7 @@ import {
   closeTab,
   initialTabs,
   openFile,
+  openPreview,
   openTab,
   titleOf,
 } from "../../model/tabs";
@@ -138,5 +139,30 @@ describe("terminal titles", () => {
     expect(
       titleOf(state, { ...tab, shell: { name: "zsh", path: "/bin/zsh" }, title: "server" }),
     ).toBe("server");
+  });
+});
+
+describe("openPreview", () => {
+  it("takes Start's place, titled by its port", () => {
+    const state = openPreview(initialTabs(), 8765);
+    expect(state.tabs).toEqual([{ id: "preview-2", kind: "preview", port: 8765 }]);
+    expect(titleOf(state, state.tabs[0])).toBe("Preview 8765");
+  });
+
+  it("selects the tab a port already has, and opens a tab for another", () => {
+    let state = openPreview(initialTabs(), 8765);
+    state = openTab(state, "files");
+    state = openPreview(state, 8765);
+    expect(state.tabs.map((t) => t.kind)).toEqual(["preview", "files"]);
+    expect(state.active).toBe(state.tabs[0].id);
+    state = openPreview(state, 3000);
+    expect(state.tabs.map((t) => t.port)).toEqual([8765, undefined, 3000]);
+  });
+
+  it("opens an empty preview from Start as often as asked", () => {
+    let state = openTab(initialTabs(), "preview");
+    state = openTab(state, "preview");
+    expect(state.tabs.map((t) => t.kind)).toEqual(["preview", "preview"]);
+    expect(titleOf(state, state.tabs[0])).toBe("Preview");
   });
 });

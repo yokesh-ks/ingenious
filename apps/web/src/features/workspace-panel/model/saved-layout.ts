@@ -8,12 +8,13 @@ const WIDTH_KEY = "ingenious.workspace-panel.width";
 
 const tab = z.object({
   id: z.string().min(1),
-  kind: z.enum(["start", "files", "changes", "terminal", "file", "log"]),
+  kind: z.enum(["start", "files", "changes", "terminal", "file", "log", "preview"]),
   path: z.string().optional(),
   line: z.number().optional(),
   revision: z.number().optional(),
   shell: z.object({ name: z.string(), path: z.string() }).nullable().optional(),
   title: z.string().optional(),
+  port: z.number().int().min(1).max(65535).optional(),
 });
 
 const pane = z.object({

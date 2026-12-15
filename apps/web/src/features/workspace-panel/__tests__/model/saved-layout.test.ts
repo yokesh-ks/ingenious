@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { floatTab, initialLayout, openFileTab, split } from "../../model/panes";
+import { floatTab, initialLayout, openFileTab, openPreviewTab, split } from "../../model/panes";
 import { readPanel, readWidth, writePanel, writeWidth } from "../../model/saved-layout";
 
 const KEY = "ingenious.workspace-panel.v1.s1";
@@ -18,6 +18,18 @@ describe("the saved panel", () => {
     expect(back?.fullscreen).toBe(true);
     expect(back?.layout.floats[0].tab.path).toBe("a.ts");
     expect(back?.layout.panes).toHaveLength(2);
+  });
+
+  it("keeps a preview's port", () => {
+    writePanel("s1", {
+      open: true,
+      fullscreen: false,
+      layout: openPreviewTab(initialLayout(), 5173),
+    });
+    expect(readPanel("s1")?.layout.panes[0].tabs.tabs[0]).toMatchObject({
+      kind: "preview",
+      port: 5173,
+    });
   });
 
   it("forgets the one-time line and never reuses an id", () => {
