@@ -151,7 +151,7 @@ impl Browser {
                     "functionDeclaration": "function(){\
                         const form = this.closest && this.closest('form');\
                         const submits = (this.tagName === 'BUTTON' && this.type !== 'button' && this.type !== 'reset' && form)\
-                            || (this.tagName === 'INPUT' && this.type === 'submit');\
+                            || (this.tagName === 'INPUT' && (this.type === 'submit' || this.type === 'image'));\
                         return !!(submits || this.hasAttribute('download'));\
                     }",
                     "returnByValue": true,
@@ -162,7 +162,8 @@ impl Browser {
     }
 
     /// Whether pressing Enter after typing into control `n` would submit
-    /// a form (the browser's default behaviour for Enter in a form field).
+    /// a form (the browser's default behaviour for Enter in a form
+    /// field — except a `<textarea>`, where Enter inserts a newline).
     pub async fn submits_on_enter(&self, n: usize) -> Result<bool, String> {
         let backend = self.backend_id(n)?;
         let object_id = self.object_id(backend).await?;
@@ -172,7 +173,9 @@ impl Browser {
                 "Runtime.callFunctionOn",
                 json!({
                     "objectId": object_id,
-                    "functionDeclaration": "function(){ return !!(this.closest && this.closest('form')); }",
+                    "functionDeclaration": "function(){\
+                        return !!(this.tagName !== 'TEXTAREA' && this.closest && this.closest('form'));\
+                    }",
                     "returnByValue": true,
                 }),
             )
@@ -249,6 +252,7 @@ impl Browser {
                 json!({ "expression": format!("window.scrollBy(0, {delta})") }),
             )
             .await?;
+        self.settle().await;
         self.state().await
     }
 
@@ -277,6 +281,11 @@ impl Browser {
                     json!({ "expression": "document.readyState", "returnByValue": true }),
                 )
                 .await;
+            if ready.is_err() {
+                // The browser is gone or CDP disconnected; `state()`
+                // will fail with the same error, so stop polling now.
+                break;
+            }
             if matches!(ready, Ok(ref v) if v["result"]["value"] == "complete") {
                 break;
             }
@@ -310,7 +319,7 @@ mod tests {
         let profile =
             std::env::temp_dir().join(format!("ingenious-it-risk-{}", std::process::id()));
         let mut browser = Browser::launch(&profile).await.unwrap();
-        let url = "data:text/html,<form><input><button>Send</button></form>\
+        let url = "data:text/html,<form><input><button>Send</button><input type=image></form>\
                    <button type=button>Plain</button><a href=%22/f%22 download>Get</a>";
         browser.open(url).await.unwrap();
         assert!(
@@ -322,12 +331,36 @@ mod tests {
             "a form's submit button is risky"
         );
         assert!(
-            !browser.is_risky(3).await.unwrap(),
+            browser.is_risky(3).await.unwrap(),
+            "an image input is a submit control"
+        );
+        assert!(
+            !browser.is_risky(4).await.unwrap(),
             "a plain button is not risky"
         );
         assert!(
-            browser.is_risky(4).await.unwrap(),
+            browser.is_risky(5).await.unwrap(),
             "a download link is risky"
+        );
+        let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    /// Needs an installed Chromium: `cargo test -p agent -- --ignored browser`.
+    #[tokio::test]
+    #[ignore]
+    async fn enter_in_a_textarea_does_not_submit() {
+        let profile =
+            std::env::temp_dir().join(format!("ingenious-it-textarea-{}", std::process::id()));
+        let mut browser = Browser::launch(&profile).await.unwrap();
+        let url = "data:text/html,<form><textarea></textarea><input></form>";
+        browser.open(url).await.unwrap();
+        assert!(
+            !browser.submits_on_enter(1).await.unwrap(),
+            "Enter in a textarea inserts a newline, it does not submit"
+        );
+        assert!(
+            browser.submits_on_enter(2).await.unwrap(),
+            "Enter in a text input submits its form"
         );
         let _ = std::fs::remove_dir_all(&profile);
     }
