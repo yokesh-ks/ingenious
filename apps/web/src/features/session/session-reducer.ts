@@ -370,6 +370,8 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
       });
       draft.streamingId = null;
       return true;
+    case "message_undone":
+      return undoLastMessage(draft);
     case "approval_mode_changed":
       items.push({
         id: nextId(draft),
@@ -408,6 +410,25 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
     default:
       return false;
   }
+}
+
+/** Removes the last typed message and everything after it. When it lies
+ * before the loaded events, everything loaded came after it. */
+function undoLastMessage(draft: SessionState): boolean {
+  const items = draft.messages;
+  let start = items.length - 1;
+  while (start >= 0) {
+    const item = items[start];
+    if (item.role === "user" && !item.steering) break;
+    start--;
+  }
+  const cut = Math.max(start, 0);
+  items.length = cut;
+  draft.turns = draft.turns.filter((turn) => turn.start < cut);
+  draft.running = false;
+  draft.error = null;
+  draft.streamingId = null;
+  return true;
 }
 
 /** The time the server logged `event` at, when it is known. */

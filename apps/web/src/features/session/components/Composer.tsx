@@ -50,6 +50,11 @@ interface ComposerProps {
   /** Compacts the session for `/compact`; returns false when it cannot
    * start. Without it `/compact` is dimmed. */
   onCompactCommand?: () => boolean;
+  /** Undoes the last message for `/undo`; returns false when it cannot
+   * start. Without it `/undo` is dimmed. */
+  onUndoCommand?: () => boolean;
+  /** Why `/undo` cannot undo the last message now; `null` when it can. */
+  undoBlocked?: string | null;
   /** Offers the quick-answer toggle (a chat's composer, PRD §6.2 Chats). */
   quickAnswer?: boolean;
 }
@@ -66,6 +71,8 @@ export default function Composer({
   gitRepository,
   onExportCommand,
   onCompactCommand,
+  onUndoCommand,
+  undoBlocked = null,
   quickAnswer = false,
 }: ComposerProps) {
   const [value, setValue] = useState("");
@@ -93,6 +100,8 @@ export default function Composer({
     gitRepository,
     canExport: Boolean(onExportCommand),
     canCompact: Boolean(onCompactCommand),
+    canUndo: Boolean(onUndoCommand),
+    undoBlocked,
   };
   /** The web UI's own commands, by name; each returns false when it could
    * not run. */
@@ -100,6 +109,7 @@ export default function Composer({
     model: onModelCommand,
     export: onExportCommand,
     compact: onCompactCommand,
+    undo: onUndoCommand,
   };
   const commands = dismissedFor === value ? [] : matchSlashCommands(value);
   const activeCommand = Math.min(commandIndex, commands.length - 1);

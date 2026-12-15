@@ -10,6 +10,10 @@ export interface CommandContext {
   canExport?: boolean;
   /** The web UI can compact the session. */
   canCompact?: boolean;
+  /** The web UI can undo the last message. */
+  canUndo?: boolean;
+  /** Why the last message cannot be undone now; `null` when it can. */
+  undoBlocked?: string | null;
 }
 
 /** A command typed in the composer. */
@@ -67,6 +71,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     description: "Summarise the conversation so far to shrink its context",
     runs: "app",
     unavailable: (context) => (context.canCompact ? idleOnly(context) : "Not available here"),
+  },
+  {
+    name: "undo",
+    description: "Undo your last message, so the next one starts from before it",
+    runs: "app",
+    unavailable: ({ canUndo, undoBlocked }) =>
+      canUndo ? (undoBlocked ?? null) : "Not available here",
   },
 ];
 

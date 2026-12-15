@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, Undo2Icon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApprovalDecision, QuestionAnswer, ReplyRating } from "@/api/types";
 import { Bubble, BubbleContent } from "@/components/ai-elements/bubble";
@@ -35,6 +35,7 @@ import type {
   SessionNotice,
   TurnRecord,
 } from "@/features/session/session-reducer";
+import type { UndoTarget } from "@/features/session/undo";
 
 interface SessionViewProps {
   messages: SessionItem[];
@@ -56,6 +57,10 @@ interface SessionViewProps {
   onLoadOlder?: () => void;
   /** Project and session names a shared reply carries; without them replies have no share action. */
   shareSource?: ShareSource;
+  /** The message the Undo action would take back, and why it cannot. */
+  undo?: UndoTarget;
+  /** Undoes the last message; without it no message offers Undo. */
+  onUndo?: () => boolean;
 }
 
 /**
@@ -100,8 +105,15 @@ interface Handlers {
   onAnswerQuestion?: (callId: string, answers: QuestionAnswer[]) => void;
 }
 
-/** A user message: its bubble, then its time and Copy under it. */
-function UserMessage({ item }: { item: SessionMessage }) {
+/** A user message: its bubble, then its time and Copy under it; the last
+ * one also offers Undo, which says why when it cannot undo it. */
+function UserMessage({
+  item,
+  undo,
+}: {
+  item: SessionMessage;
+  undo?: { reason: string | null; onUndo: () => boolean };
+}) {
   const { copied, copy } = useCopy(item.text);
   return (
     <div className="flex flex-col items-end gap-1">
@@ -124,6 +136,20 @@ function UserMessage({ item }: { item: SessionMessage }) {
         >
           {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
         </button>
+        {undo && (
+          <button
+            type="button"
+            aria-label="Undo message"
+            aria-disabled={undo.reason !== null}
+            title={undo.reason ?? "Undo this message"}
+            onClick={() => {
+              if (undo.reason === null) undo.onUndo();
+            }}
+            className="inline-flex size-6 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+          >
+            <Undo2Icon className="size-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -264,6 +290,8 @@ export default function SessionView({
   shareSource,
   ratings,
   onRate,
+  undo,
+  onUndo,
 }: SessionViewProps) {
   const nodes = useMemo(() => buildChat({ messages, turns }), [messages, turns]);
   // Turns the user folded or unfolded; the rest follow their default.
@@ -338,7 +366,14 @@ export default function SessionView({
                 ) : node.kind === "notice" ? (
                   <Notice item={node.item} />
                 ) : (
-                  <UserMessage item={node.item} />
+                  <UserMessage
+                    item={node.item}
+                    undo={
+                      onUndo && undo?.messageId === node.item.id
+                        ? { reason: undo.reason, onUndo }
+                        : undefined
+                    }
+                  />
                 )}
               </MessageScrollerItem>
             ))}

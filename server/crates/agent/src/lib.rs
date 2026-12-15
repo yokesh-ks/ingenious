@@ -58,6 +58,40 @@ pub enum AgentError {
     NothingToCompact,
     #[error("could not compact the session: {0}")]
     Compaction(String),
+    /// The last message cannot be undone, and why.
+    #[error("{0}")]
+    Undo(UndoRefusal),
+}
+
+/// Why the last message cannot be undone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum UndoRefusal {
+    #[error("stop the running turn before undoing a message")]
+    Running,
+    #[error("there is no message to undo")]
+    NothingToUndo,
+    #[error("the session was compacted after this message, so it cannot be undone")]
+    Compacted,
+    #[error(
+        "the agent already acted on this message (it changed files or ran commands), so it \
+         cannot be undone"
+    )]
+    Acted,
+}
+
+/// Where the conversation stood when the user sent a message, so the
+/// message can be undone (PRD §6.1 Sessions and resume).
+#[derive(Debug, Clone, Default)]
+struct UndoPoint {
+    /// Messages of the conversation before it.
+    history_len: usize,
+    /// Notes it carried to the model, given back when it is undone.
+    notes: Vec<String>,
+    /// A turn since then called a tool that can change files or run
+    /// commands.
+    acted: bool,
+    /// A compaction summarised the conversation since then.
+    compacted: bool,
 }
 
 #[derive(Default)]
@@ -112,6 +146,20 @@ struct SessionState {
     /// reply, and how many messages of the conversation they cover; what
     /// came after is estimated, to decide when to compact.
     context_mark: Option<(usize, u64)>,
+    /// One point for each message the user sent, latest last; undoing a
+    /// message takes its point.
+    undo: Vec<UndoPoint>,
+}
+
+impl SessionState {
+    /// Records that the turns of the latest message called `tool`.
+    fn note_tool_call(&mut self, tool: &str) {
+        if tools::acts(tool) {
+            if let Some(point) = self.undo.last_mut() {
+                point.acted = true;
+            }
+        }
+    }
 }
 
 /// The `ask_user_question` result the model reads.
@@ -416,6 +464,9 @@ impl Agent {
                 }
                 LogRecord::Originals { originals } => session.originals = originals,
                 LogRecord::History { messages } => {
+                    for point in &mut session.undo {
+                        point.compacted = true;
+                    }
                     session.history = messages
                         .into_iter()
                         .filter_map(|message| match serde_json::from_value(message) {
@@ -430,7 +481,21 @@ impl Agent {
                 LogRecord::Event { event, .. } => match event {
                     // A message is logged before its turn starts, so a
                     // restart between the two still leaves a turn open.
-                    SessionEvent::UserMessage { .. } => in_turn = true,
+                    SessionEvent::UserMessage { source, .. } => {
+                        if source == MessageSource::Human {
+                            session.undo.push(UndoPoint {
+                                history_len: session.history.len(),
+                                ..UndoPoint::default()
+                            });
+                        }
+                        in_turn = true;
+                    }
+                    SessionEvent::ToolCall { name, .. } => session.note_tool_call(&name),
+                    SessionEvent::MessageUndone { .. } => {
+                        if let Some(point) = session.undo.pop() {
+                            session.history.truncate(point.history_len);
+                        }
+                    }
                     SessionEvent::TurnStarted { turn, .. } => {
                         // Logs from before turn numbers record 0.
                         session.turns = if turn == 0 {
@@ -847,8 +912,14 @@ impl Agent {
             Some(expansion) => (expansion.prompt, expansion.read_only),
             None => (text.to_string(), false),
         };
+        let notes = std::mem::take(&mut session.notes);
+        session.undo.push(UndoPoint {
+            history_len: session.history.len(),
+            notes: notes.clone(),
+            ..UndoPoint::default()
+        });
         let mut conversation = session.history.clone();
-        let mut content = text_blocks(std::mem::take(&mut session.notes));
+        let mut content = text_blocks(notes);
         content.push(ContentBlock::Text { text: prompt });
         conversation.push(ChatMessage::user(content));
         let turn_tools = match session.tools.as_ref() {
@@ -858,6 +929,45 @@ impl Agent {
             None => return Ok(()),
         };
         self.start_turn(session, session_id.to_string(), conversation, turn_tools);
+        Ok(())
+    }
+
+    /// Undoes the user's last message in `session_id`: it and the agent's
+    /// reply leave the conversation, so the next turn starts from what came
+    /// before it (PRD §6.1 Sessions and resume). Refused while a turn runs,
+    /// once a compaction summarised the message, and when its turn called a
+    /// tool that can change files or run commands, since undoing the
+    /// message would not undo that.
+    pub fn undo_last_message(&self, session_id: &str) -> Result<(), AgentError> {
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .get_mut(session_id)
+            .filter(|s| s.tools.is_some())
+            .ok_or(AgentError::UnknownSession)?;
+        if session.running {
+            return Err(AgentError::Undo(UndoRefusal::Running));
+        }
+        let point = session
+            .undo
+            .last()
+            .ok_or(AgentError::Undo(UndoRefusal::NothingToUndo))?;
+        if point.compacted {
+            return Err(AgentError::Undo(UndoRefusal::Compacted));
+        }
+        if point.acted {
+            return Err(AgentError::Undo(UndoRefusal::Acted));
+        }
+        let point = session.undo.pop().unwrap_or_default();
+        session.history.truncate(point.history_len);
+        session.context_mark = None;
+        session.todos.clear();
+        // Notes the message carried go with the next one instead.
+        let mut notes = point.notes;
+        notes.append(&mut session.notes);
+        session.notes = notes;
+        self.events.publish(SessionEvent::MessageUndone {
+            session_id: session_id.to_string(),
+        });
         Ok(())
     }
 
@@ -1009,6 +1119,9 @@ impl Agent {
         self.log(session_id, &LogRecord::History { messages });
         session.history = history;
         session.context_mark = None;
+        for point in &mut session.undo {
+            point.compacted = true;
+        }
     }
 
     /// Asks `model` for a summary of `messages`, fitted to `window` when it
@@ -1606,6 +1719,9 @@ impl Agent {
         cancelled: watch::Receiver<bool>,
     ) -> ContentBlock {
         let session_id = at.session_id;
+        if let Some(session) = self.sessions.lock().unwrap().get_mut(session_id) {
+            session.note_tool_call(&name);
+        }
         self.events.publish(SessionEvent::ToolCall {
             session_id: session_id.to_string(),
             call_id: call_id.clone(),

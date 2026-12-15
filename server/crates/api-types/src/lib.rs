@@ -1085,6 +1085,12 @@ pub enum SessionEvent {
         #[serde(default)]
         usage: Option<Usage>,
     },
+    /// The user undid their last message: it and everything after it
+    /// leave the conversation, and the next turn starts from what came
+    /// before it (PRD §6.1 Sessions and resume).
+    MessageUndone {
+        session_id: String,
+    },
     /// A turn ended, and why. Replaces `Done`, `Interrupted` and the
     /// turn-ending `Error` in logs written since ADR 0012.
     TurnEnded {
@@ -1332,6 +1338,7 @@ impl SessionEvent {
             | Self::AssistantMessage { session_id, .. }
             | Self::AssistantAttempt { session_id, .. }
             | Self::Compacted { session_id, .. }
+            | Self::MessageUndone { session_id }
             | Self::RequestHeader { session_id, .. }
             | Self::RequestContext { session_id, .. }
             | Self::SystemPrompt { session_id, .. }

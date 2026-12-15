@@ -500,7 +500,7 @@ generation_ms: number | null, } | { "type": "reasoning_delta", session_id: strin
 /**
  * Tokens the summary request used; `None` when not reported.
  */
-usage: Usage | null, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
+usage: Usage | null, } | { "type": "message_undone", session_id: string, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
 /**
  * The turn and step that made the call; 0 in logs written before
  * ADR 0012.
@@ -552,7 +552,7 @@ generation_ms: number | null, } | { "type": "reasoning_delta", session_id: strin
 /**
  * Tokens the summary request used; `None` when not reported.
  */
-usage: Usage | null, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
+usage: Usage | null, } | { "type": "message_undone", session_id: string, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
 /**
  * The turn and step that made the call; 0 in logs written before
  * ADR 0012.

@@ -101,6 +101,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/changes", get(session_changes))
         .route("/sessions/{id}/stats", get(session_stats))
         .route("/sessions/{id}/compact", post(compact_session))
+        .route("/sessions/{id}/undo", post(undo_message))
         .route("/sessions/{id}/transcript", get(session_transcript))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
         .route("/sessions/{id}/model", put(set_session_model))
@@ -1263,6 +1264,26 @@ async fn compact_session(
                 StatusCode::BAD_REQUEST
             }
             _ => StatusCode::BAD_GATEWAY,
+        };
+        ApiFailure(status, err.to_string())
+    })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Undoes the user's last message in a session, so the next turn starts
+/// from what came before it (PRD §6.1 Sessions and resume). A message the
+/// agent already acted on, or one a turn is still answering, is refused
+/// with the reason.
+async fn undo_message(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    projects::get_session(&state.db, &id).await?;
+    crate::routes::ensure_open(&state, &id).await;
+    state.agent.undo_last_message(&id).map_err(|err| {
+        let status = match err {
+            AgentError::UnknownSession => StatusCode::NOT_FOUND,
+            _ => StatusCode::CONFLICT,
         };
         ApiFailure(status, err.to_string())
     })?;
@@ -3168,6 +3189,37 @@ mod tests {
         // The summary request's tokens count toward the session's usage.
         let (_, stats) = get_json(&format!("{api}/sessions/{id}/stats")).await;
         assert_eq!(stats["usage"]["input"], 20);
+    }
+
+    #[tokio::test]
+    async fn the_last_message_is_undone_on_request_and_the_reason_given_when_not() {
+        let (api, state) = start_with(Arc::new(ReportsUsage(api_types::Usage::default()))).await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let id = sessions[0]["id"].as_str().unwrap();
+        let undo = |id: &str| format!("{api}/sessions/{id}/undo");
+
+        let (status, body) = post_json(&undo(id), json!({})).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert!(body["error"]
+            .as_str()
+            .unwrap()
+            .contains("no message to undo"));
+        let (status, _) = post_json(&undo("nope"), json!({})).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        state.agent.send_message(id, "hello").unwrap();
+        wait_until_idle(&state, id).await;
+        let res = reqwest::Client::new().post(undo(id)).send().await.unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+        let (_, events) = get_json(&format!("{api}/sessions/{id}/events")).await;
+        let types: Vec<_> = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["type"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(types.last().map(String::as_str), Some("message_undone"));
     }
 
     #[tokio::test]

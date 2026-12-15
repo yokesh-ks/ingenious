@@ -54,7 +54,14 @@ describe("command availability", () => {
     if (!found) throw new Error(`no /${name}`);
     return found;
   };
-  const idle = { busy: false, canChooseModel: true, canExport: true, canCompact: true };
+  const idle = {
+    busy: false,
+    canChooseModel: true,
+    canExport: true,
+    canCompact: true,
+    canUndo: true,
+    undoBlocked: null,
+  };
 
   it("applies every command to an idle session that can choose its model", () => {
     for (const c of SLASH_COMMANDS) expect(c.unavailable(idle)).toBeNull();
@@ -77,6 +84,12 @@ describe("command availability", () => {
   it("holds back /compact during a turn and where it cannot compact", () => {
     expect(command("compact").unavailable({ ...idle, busy: true })).toMatch(/turn is running/i);
     expect(command("compact").unavailable({ ...idle, canCompact: false })).not.toBeNull();
+  });
+
+  it("holds back /undo with the reason the last message cannot be undone", () => {
+    const reason = "The agent already acted on this message: it changed files or ran commands";
+    expect(command("undo").unavailable({ ...idle, undoBlocked: reason })).toBe(reason);
+    expect(command("undo").unavailable({ ...idle, canUndo: false })).not.toBeNull();
   });
 
   it("holds back /model where the model cannot be chosen", () => {
