@@ -172,7 +172,57 @@ impl ToolBox {
     /// The extension tool named `name`, if it is one.
     pub fn extension(&self, name: &str) -> Option<&extensions::ExtensionTool> {
         self.extensions.get(name)
+    }
 
+    /// The same tools, keeping folder `rel` inside the root read-only: the
+    /// agent's edits there are refused and its commands' writes are denied
+    /// by the sandbox.
+    pub fn with_read_only_dir(mut self, rel: &str) -> Self {
+        self.read_only_dirs.push(rel.trim_matches('/').to_string());
+        self
+    }
+
+    /// The folders kept read-only that exist, resolved through symlinks,
+    /// for the sandbox.
+    pub fn read_only_paths(&self) -> Vec<PathBuf> {
+        self.read_only_dirs
+            .iter()
+            .filter_map(|rel| self.root.join(rel).canonicalize().ok())
+            .filter(|path| path.is_dir())
+            .collect()
+    }
+
+    /// Refuses a change to `path` (resolved from `rel`) inside a folder
+    /// kept read-only.
+    fn check_writable(&self, rel: &str, path: &Path) -> Result<(), String> {
+        let Ok(root) = std::path::absolute(&self.root).map(|p| normalize(&p)) else {
+            return Ok(());
+        };
+        let real = |p: &Path| {
+            let mut existing = p;
+            while !existing.exists() {
+                match existing.parent() {
+                    Some(parent) => existing = parent,
+                    None => return None,
+                }
+            }
+            existing.canonicalize().ok()
+        };
+        let real_path = real(path);
+        for dir in &self.read_only_dirs {
+            let inside = path.starts_with(normalize(&root.join(dir)))
+                || matches!(
+                    (&real_path, self.root.join(dir).canonicalize()),
+                    (Some(p), Ok(d)) if p.starts_with(&d)
+                );
+            if inside {
+                return Err(format!(
+                    "{rel} is in {dir}/, which is read-only: its files are reference copies \
+                     that cannot be changed or deleted. Write your own files elsewhere."
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// The same tools for a chat started with `text`, its chat folder's
