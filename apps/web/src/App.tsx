@@ -128,7 +128,7 @@ export default function App() {
                       <div className="ml-auto">
                         <SessionTabsBar />
                       </div>
-                      {onProjectSession && <WorkspacePanelTrigger />}
+                      <WorkspacePanelTrigger />
                     </>
                   )}
                 </header>
