@@ -3283,6 +3283,56 @@ mod tests {
         assert_eq!(res.status(), StatusCode::NOT_FOUND);
     }
 
+    #[tokio::test]
+    async fn stats_estimate_the_cost_at_each_models_prices() {
+        let (api, state) = start().await;
+        let (_, sessions) = project_with_sessions(&api, 2).await;
+        let used = api_types::Usage {
+            input: 12_000,
+            output: 3_000,
+            cache_read: 40_000,
+            cache_write: 2_000,
+        };
+        let step = |id: &str| SessionEvent::StepEnded {
+            session_id: id.into(),
+            turn: 1,
+            step: 1,
+            usage: Some(used),
+            first_token_ms: None,
+            generation_ms: None,
+        };
+        let context = |id: &str, provider: &str, model: &str| SessionEvent::RequestContext {
+            session_id: id.into(),
+            provider: provider.into(),
+            model: model.into(),
+            context_window: None,
+        };
+
+        // A catalog model with every price known.
+        let priced = sessions[0]["id"].as_str().unwrap();
+        let model = agent::anthropic::DEFAULT_MODEL;
+        state.events.publish(context(priced, "anthropic", model));
+        state.events.publish(step(priced));
+        let details = agent::catalog::details("anthropic", model);
+        let price = |figure: &Option<api_types::Figure>| figure.as_ref().unwrap().value as u128;
+        let by_hand = (12_000 * price(&details.input_price)
+            + 3_000 * price(&details.output_price)
+            + 40_000 * price(&details.cache_read_price)
+            + 2_000 * price(&details.cache_write_price)
+            + 500_000)
+            / 1_000_000;
+        let (_, stats) = get_json(&format!("{api}/sessions/{priced}/stats")).await;
+        assert_eq!(stats["estimated_cost"], json!(by_hand as u64));
+
+        // A model Ingenious knows no prices for shows tokens only.
+        let unpriced = sessions[1]["id"].as_str().unwrap();
+        state.events.publish(context(unpriced, "stub", "mystery"));
+        state.events.publish(step(unpriced));
+        let (_, stats) = get_json(&format!("{api}/sessions/{unpriced}/stats")).await;
+        assert_eq!(stats["usage"]["input"], 12_000);
+        assert_eq!(stats["estimated_cost"], Value::Null);
+    }
+
     /// Replies "ok" and reports `.0` as the tokens it used.
     struct ReportsUsage(api_types::Usage);
 

@@ -103,6 +103,21 @@ describe("SessionMetrics", () => {
     expect(bar).not.toHaveTextContent(/\b0 tok/);
   });
 
+  it("labels the cost as an estimate", async () => {
+    fakeFetch({ "GET /api/sessions/s1/stats": stats });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    const bar = await screen.findByRole("group", { name: "Session metrics" });
+    expect(bar).toHaveTextContent("Est. cost $0.42");
+  });
+
+  it("shows tokens only when a price is unknown", async () => {
+    fakeFetch({ "GET /api/sessions/s1/stats": { ...stats, estimated_cost: null } });
+    render(<SessionMetrics sessionId="s1" refreshKey="a" />);
+    const bar = await screen.findByRole("group", { name: "Session metrics" });
+    expect(bar).toHaveTextContent("253K tok");
+    expect(bar).not.toHaveTextContent(/cost|\$/);
+  });
+
   it("shows each bucket of the usage on hover", async () => {
     fakeFetch({ "GET /api/sessions/s1/stats": stats });
     render(<SessionMetrics sessionId="s1" refreshKey="a" />);
