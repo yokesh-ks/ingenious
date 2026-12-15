@@ -30,6 +30,10 @@ pub struct Browser {
     cdp: cdp::Cdp,
     _child: Child,
     controls: Vec<i64>,
+    /// Bumped every time `controls` is replaced by a fresh page read, so
+    /// an "always allow" approval for control `[n]` cannot survive a
+    /// navigation that renumbers the page under the same `n`.
+    generation: u64,
 }
 
 impl Browser {
@@ -61,6 +65,7 @@ impl Browser {
             cdp,
             _child: child,
             controls: vec![],
+            generation: 0,
         })
     }
 
@@ -100,10 +105,18 @@ impl Browser {
         let nodes = tree["nodes"].as_array().cloned().unwrap_or_default();
         let page = page_state::render(&nodes);
         self.controls = page.controls;
+        self.generation += 1;
         Ok(format!(
             "{UNTRUSTED}\n{}\n{SANDBOX_NOTE}",
             page.text.trim_end()
         ))
+    }
+
+    /// Identifies the current set of numbered controls, so an "always
+    /// allow" approval keyed on a control number cannot outlive the page
+    /// read that numbered it.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     fn backend_id(&self, n: usize) -> Result<i64, String> {
@@ -141,6 +154,25 @@ impl Browser {
                             || (this.tagName === 'INPUT' && this.type === 'submit');\
                         return !!(submits || this.hasAttribute('download'));\
                     }",
+                    "returnByValue": true,
+                }),
+            )
+            .await?;
+        Ok(result["result"]["value"].as_bool().unwrap_or(false))
+    }
+
+    /// Whether pressing Enter after typing into control `n` would submit
+    /// a form (the browser's default behaviour for Enter in a form field).
+    pub async fn submits_on_enter(&self, n: usize) -> Result<bool, String> {
+        let backend = self.backend_id(n)?;
+        let object_id = self.object_id(backend).await?;
+        let result = self
+            .cdp
+            .call(
+                "Runtime.callFunctionOn",
+                json!({
+                    "objectId": object_id,
+                    "functionDeclaration": "function(){ return !!(this.closest && this.closest('form')); }",
                     "returnByValue": true,
                 }),
             )

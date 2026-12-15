@@ -203,7 +203,7 @@ impl ToolBox {
             },
             ToolSpec {
                 name: browser::TYPE,
-                description: "Focus a numbered control `[n]` and type text into it, then return the page once it settles.",
+                description: "Focus a numbered control `[n]` and type text into it, then return the page once it settles. Pressing Enter in a form field needs approval under the session's approval mode, like a submit click does.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {

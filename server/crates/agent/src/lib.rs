@@ -1346,21 +1346,39 @@ impl Agent {
         input: &serde_json::Value,
         mut cancelled: watch::Receiver<bool>,
     ) -> Option<ContentBlock> {
-        // A browser click only needs approval when it would submit a form
-        // or start a download; other clicks run like a page read.
-        let click_n = (name == browser::CLICK).then(|| input["n"].as_u64().unwrap_or(0) as usize);
-        if let Some(n) = click_n {
-            let risky = {
+        // A browser click needs approval only when it would submit a form
+        // or start a download; typing Enter into a form field needs it
+        // for the same reason. Other browser actions run like a page
+        // read. The key names the page read that numbered the control,
+        // so an "always allow" cannot survive a navigation that
+        // renumbers the page under the same control number. A risk
+        // check that fails (a CDP error) is treated as risky: approval
+        // gating fails closed, not open.
+        let browser_risk = match name {
+            browser::CLICK => {
+                let n = input["n"].as_u64().unwrap_or(0) as usize;
                 let mut browsers = self.browsers.lock().await;
                 match browsers.get_mut(session_id) {
-                    Some(open) => open.is_risky(n).await.unwrap_or(false),
-                    None => false,
+                    Some(open) => (open.is_risky(n).await != Ok(false))
+                        .then(|| format!("browser click [{n}] (page read #{})", open.generation())),
+                    None => None,
                 }
-            };
-            if !risky {
-                return None;
             }
-        }
+            browser::TYPE if input["enter"].as_bool().unwrap_or(false) => {
+                let n = input["n"].as_u64().unwrap_or(0) as usize;
+                let mut browsers = self.browsers.lock().await;
+                match browsers.get_mut(session_id) {
+                    Some(open) => (open.submits_on_enter(n).await != Ok(false)).then(|| {
+                        format!(
+                            "browser type [{n}] with Enter (page read #{})",
+                            open.generation()
+                        )
+                    }),
+                    None => None,
+                }
+            }
+            _ => None,
+        };
         let (kind, key) = match name {
             tools::EDIT | tools::WRITE => (
                 ApprovalKind::Edit,
@@ -1372,10 +1390,7 @@ impl Agent {
                 ApprovalKind::Command,
                 input["command"].as_str()?.to_string(),
             ),
-            browser::CLICK => (
-                ApprovalKind::Command,
-                format!("browser click [{}]", click_n?),
-            ),
+            browser::CLICK | browser::TYPE => (ApprovalKind::Command, browser_risk?),
             _ => return None,
         };
         let allowed_key = format!("{kind:?}:{key}");
