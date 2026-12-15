@@ -235,7 +235,12 @@ async fn build_state(
     };
     // Skills the user turned off stay off across restarts (PRD §6.2 Settings).
     skills::load_disabled(&state).await;
-    // Saved MCP servers start in the background (PRD §6.1 MCP tools).
+    // Plugins load from the app-data folder, and saved MCP servers start in
+    // the background (PRD §6.1 MCP tools, §6.2 Plugin architecture).
+    state
+        .agent
+        .extensions()
+        .set_plugin_folder(utils::data_dir().join("plugins"));
     extensions::load(&state).await;
     Ok(state)
 }

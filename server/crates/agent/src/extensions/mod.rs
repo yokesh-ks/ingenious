@@ -1,16 +1,20 @@
-//! Extensions (PRD §6.1 MCP tools; ADR 0019): tools that come from outside
-//! Ingenious's core. The agent offers them beside its built-in tools, in
-//! every request that may use tools, under the same approval rules.
+//! Extensions (PRD §6.1 MCP tools, §6.2 Plugin architecture; ADRs 0019 and
+//! 0020): tools that come from outside Ingenious's core. The agent offers
+//! them beside its built-in tools, in every request that may use tools,
+//! under the same approval rules.
 //!
-//! Each MCP server the user configures is connected here and keeps its
+//! Plugins are loaded from the plugins folder; one that fails to load adds
+//! nothing, and the agent keeps working with the rest. Each MCP server the user configures is connected here and keeps its
 //! connection until it is changed, removed or reloaded. A server that fails
 //! to start contributes no tools, and a session works without it; one that
 //! fails on a reload keeps its earlier connection in use.
 
 pub mod mcp;
+pub mod plugins;
 
 use std::{
     collections::{BTreeMap, HashSet},
+    path::PathBuf,
     sync::{Arc, Mutex, OnceLock},
 };
 
@@ -31,6 +35,22 @@ pub enum ToolSource {
         client: Arc<mcp::McpClient>,
         tool: String,
     },
+    /// Tool `tool` of the plugin in `dir`, run as `command` in the
+    /// session's sandbox.
+    Plugin {
+        dir: PathBuf,
+        tool: String,
+        command: Vec<String>,
+    },
+}
+
+impl ToolSource {
+    /// The extension's own name for the tool.
+    pub fn tool(&self) -> &str {
+        match self {
+            ToolSource::Mcp { tool, .. } | ToolSource::Plugin { tool, .. } => tool,
+        }
+    }
 }
 
 /// A tool an extension adds, under the name the model sees.
@@ -95,10 +115,35 @@ struct McpEntry {
     generation: u64,
 }
 
+/// A plugin as Settings shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginStatus {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub dir: PathBuf,
+    pub status: Status,
+}
+
+struct PluginEntry {
+    dir: PathBuf,
+    /// The plugin in use, if one loaded.
+    plugin: Option<plugins::Plugin>,
+    error: Option<String>,
+    tools: Vec<ExtensionTool>,
+}
+
+#[derive(Default)]
+struct PluginState {
+    folder: Option<PathBuf>,
+    entries: BTreeMap<String, PluginEntry>,
+}
+
 /// The extensions the agent has, shared by every clone.
 #[derive(Clone, Default)]
 pub struct Extensions {
     mcp: Arc<Mutex<BTreeMap<String, McpEntry>>>,
+    plugins: Arc<Mutex<PluginState>>,
 }
 
 impl Extensions {
@@ -203,18 +248,96 @@ impl Extensions {
         all.values().map(|e| e.config.clone()).collect()
     }
 
-    /// The tools every extension adds now. A name two extensions share
-    /// goes to the first.
+    /// The tools every extension adds now: MCP servers' first, then
+    /// plugins'. A name two extensions share goes to the first.
     pub fn tools(&self) -> ExtensionTools {
         let mut seen = HashSet::new();
-        let all = self.mcp.lock().unwrap();
-        let tools = all
-            .values()
-            .flat_map(|e| e.tools.iter())
-            .filter(|t| seen.insert(t.spec.name))
-            .cloned()
-            .collect();
+        let mut tools: Vec<ExtensionTool> = {
+            let all = self.mcp.lock().unwrap();
+            all.values().flat_map(|e| e.tools.clone()).collect()
+        };
+        {
+            let state = self.plugins.lock().unwrap();
+            tools.extend(state.entries.values().flat_map(|e| e.tools.clone()));
+        }
+        tools.retain(|t| seen.insert(t.spec.name));
         ExtensionTools(Arc::new(tools))
+    }
+
+    /// Loads plugins from `folder` from now on.
+    pub fn set_plugin_folder(&self, folder: PathBuf) {
+        self.plugins.lock().unwrap().folder = Some(folder);
+    }
+
+    /// The folder plugins are loaded from, once set.
+    pub fn plugin_folder(&self) -> Option<PathBuf> {
+        self.plugins.lock().unwrap().folder.clone()
+    }
+
+    /// Loads every plugin in the plugins folder, replacing those loaded
+    /// before. A plugin that fails to load adds no tools.
+    pub async fn load_plugins(&self) -> Vec<PluginStatus> {
+        let Some(folder) = self.plugin_folder() else {
+            return Vec::new();
+        };
+        let found = tokio::task::spawn_blocking(move || plugins::load_folder(&folder))
+            .await
+            .unwrap_or_default();
+        {
+            let mut state = self.plugins.lock().unwrap();
+            state.entries = found
+                .into_iter()
+                .map(|found| {
+                    let entry = match found.loaded {
+                        Ok(plugin) => PluginEntry {
+                            dir: found.dir,
+                            tools: plugin_tools(&plugin),
+                            plugin: Some(plugin),
+                            error: None,
+                        },
+                        Err(err) => PluginEntry {
+                            dir: found.dir,
+                            plugin: None,
+                            error: Some(err),
+                            tools: Vec::new(),
+                        },
+                    };
+                    (found.id, entry)
+                })
+                .collect();
+        }
+        self.plugin_statuses()
+    }
+
+    /// Every plugin found, loaded or not, by folder name.
+    pub fn plugin_statuses(&self) -> Vec<PluginStatus> {
+        let state = self.plugins.lock().unwrap();
+        state
+            .entries
+            .iter()
+            .map(|(id, entry)| PluginStatus {
+                id: id.clone(),
+                name: entry
+                    .plugin
+                    .as_ref()
+                    .map_or_else(|| id.clone(), |p| p.name.clone()),
+                description: entry
+                    .plugin
+                    .as_ref()
+                    .map(|p| p.description.clone())
+                    .unwrap_or_default(),
+                dir: entry.dir.clone(),
+                status: Status {
+                    state: if entry.plugin.is_some() {
+                        ExtensionState::Ready
+                    } else {
+                        ExtensionState::Failed
+                    },
+                    error: entry.error.clone(),
+                    tools: tool_infos(&entry.tools),
+                },
+            })
+            .collect()
     }
 }
 
@@ -222,18 +345,39 @@ fn status(entry: &McpEntry) -> Status {
     Status {
         state: entry.state,
         error: entry.error.clone(),
-        tools: entry
-            .tools
-            .iter()
-            .map(|tool| ExtensionToolInfo {
-                name: match &tool.source {
-                    ToolSource::Mcp { tool, .. } => tool.clone(),
-                },
-                offered_as: tool.spec.name.to_string(),
-                description: tool.spec.description.to_string(),
-            })
-            .collect(),
+        tools: tool_infos(&entry.tools),
     }
+}
+
+fn tool_infos(tools: &[ExtensionTool]) -> Vec<ExtensionToolInfo> {
+    tools
+        .iter()
+        .map(|tool| ExtensionToolInfo {
+            name: tool.source.tool().to_string(),
+            offered_as: tool.spec.name.to_string(),
+            description: tool.spec.description.to_string(),
+        })
+        .collect()
+}
+
+/// The tools `plugin` declares, named for the model.
+fn plugin_tools(plugin: &plugins::Plugin) -> Vec<ExtensionTool> {
+    plugin
+        .tools
+        .iter()
+        .map(|tool| ExtensionTool {
+            spec: ToolSpec {
+                name: intern(&tool_name(plugins::PREFIX, &plugin.id, &tool.name)),
+                description: intern(&tool.description),
+                input_schema: tool.input_schema.clone(),
+            },
+            source: ToolSource::Plugin {
+                dir: plugin.dir.clone(),
+                tool: tool.name.clone(),
+                command: tool.command.clone(),
+            },
+        })
+        .collect()
 }
 
 /// The tools `client`'s server lists, named for the model.

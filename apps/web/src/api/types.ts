@@ -562,6 +562,26 @@ export type McpServer = { id: string, name: string, transport: McpTransport, sec
  */
 error: string | null, tools: Array<ExtensionToolInfo>, };
 
+export type Plugin = { 
+/**
+ * Its folder's name, which names its tools (`plugin__<id>__<tool>`).
+ */
+id: string, name: string, description: string, 
+/**
+ * Its folder.
+ */
+path: string, 
+/**
+ * `ready` when it loaded, `failed` when it did not.
+ */
+state: ExtensionState, 
+/**
+ * Why it failed to load.
+ */
+error: string | null, tools: Array<ExtensionToolInfo>, };
+
+export type PluginList = { folder: string, plugins: Array<Plugin>, };
+
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.

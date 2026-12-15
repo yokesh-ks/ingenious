@@ -157,6 +157,7 @@ describe("App", () => {
       ["Projects", "/settings/projects"],
       ["Skills", "/settings/skills"],
       ["MCP servers", "/settings/mcp"],
+      ["Plugins", "/settings/plugins"],
       ["GitHub", "/settings/github"],
       ["Archived Sessions", "/settings/archived"],
       ["Server", "/settings/server"],
