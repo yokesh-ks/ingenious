@@ -1370,12 +1370,19 @@ impl Agent {
         // renumbers the page under the same control number. A risk
         // check that fails (a CDP error) is treated as risky: approval
         // gating fails closed, not open.
+        fn is_risky_or_unknown(result: Result<bool, String>) -> bool {
+            match result {
+                Ok(true) => true,
+                Ok(false) => false,
+                Err(_) => true, // fail closed: an unchecked click is treated as risky
+            }
+        }
         let browser_risk = match name {
             browser::CLICK => {
                 let n = input["n"].as_u64().unwrap_or(0) as usize;
                 let mut browsers = self.browsers.lock().await;
                 match browsers.get_mut(session_id) {
-                    Some(open) => (open.is_risky(n).await != Ok(false))
+                    Some(open) => is_risky_or_unknown(open.is_risky(n).await)
                         .then(|| format!("browser click [{n}] (page read #{})", open.generation())),
                     None => None,
                 }
@@ -1384,7 +1391,7 @@ impl Agent {
                 let n = input["n"].as_u64().unwrap_or(0) as usize;
                 let mut browsers = self.browsers.lock().await;
                 match browsers.get_mut(session_id) {
-                    Some(open) => (open.submits_on_enter(n).await != Ok(false)).then(|| {
+                    Some(open) => is_risky_or_unknown(open.submits_on_enter(n).await).then(|| {
                         format!(
                             "browser type [{n}] with Enter (page read #{})",
                             open.generation()

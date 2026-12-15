@@ -191,7 +191,7 @@ impl ToolBox {
             },
             ToolSpec {
                 name: browser::CLICK,
-                description: "Click a numbered control `[n]` from the last page read, then return the page once it settles. Clicking a submit button or a download link needs approval under the session's approval mode.",
+                description: "Click a numbered control `[n]` from the last page read, then return the page once it settles. Clicking a submit button or a download link needs approval in Ask and Auto-edit modes.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -203,7 +203,7 @@ impl ToolBox {
             },
             ToolSpec {
                 name: browser::TYPE,
-                description: "Focus a numbered control `[n]` and type text into it, then return the page once it settles. Pressing Enter in a form field needs approval under the session's approval mode, like a submit click does.",
+                description: "Focus a numbered control `[n]` and type text into it, then return the page once it settles. Pressing Enter in a form field needs approval in Ask and Auto-edit modes, like a submit click does.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
