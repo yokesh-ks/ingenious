@@ -65,5 +65,7 @@ model, not a command the model asked for, and it needs the network.
 - Each call starts a process, which is slower than an in-process call.
 - Plugins are installed by putting a folder in place; there is no
   marketplace or installer.
+- The folder is read again when the user reloads extensions in Settings;
+  a plugin that fails to reload keeps its earlier version in use.
 - A provider plugin is trusted like the server itself, since it runs
   unconfined; only its tools' calls are approved and sandboxed.

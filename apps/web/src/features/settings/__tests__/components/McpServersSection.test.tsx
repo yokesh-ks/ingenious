@@ -122,6 +122,34 @@ describe("McpServersSection", () => {
     expect(await within(form).findByRole("alert")).toHaveTextContent("give the command");
   });
 
+  it("reloads every server and shows one that failed beside its earlier connection", async () => {
+    const fetch = fakeFetch({
+      "GET /api/settings/mcp-servers": [docs, broken],
+      "POST /api/settings/extensions/reload": {
+        mcp_servers: [
+          { ...docs, error: "the server stopped" },
+          { ...broken, state: "ready", error: null },
+        ],
+        plugins: { folder: "/p", plugins: [] },
+      },
+    });
+    render(<McpServersSection />);
+    await screen.findByRole("list", { name: "MCP servers" });
+    await userEvent.click(screen.getByRole("button", { name: "Reload servers and plugins" }));
+    const list = screen.getByRole("list", { name: "MCP servers" });
+    await waitFor(() =>
+      expect(list).toHaveTextContent(
+        "The last restart failed, so the earlier connection stays in use: the server stopped",
+      ),
+    );
+    const [, second] = Array.from(list.children) as HTMLElement[];
+    expect(second).toHaveTextContent("Connected");
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/settings/extensions/reload",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
   it("asks before removing a server", async () => {
     const fetch = fakeFetch({
       "GET /api/settings/mcp-servers": [docs],

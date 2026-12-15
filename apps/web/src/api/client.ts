@@ -28,6 +28,7 @@ import type {
   ProviderModel,
   PullRequestResult,
   PushResult,
+  ReloadedExtensions,
   RenameProjectRequest,
   ReplyRating,
   SandboxInfo,
@@ -343,4 +344,7 @@ export const api = {
     request<void>(`/api/settings/mcp-servers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   /** The plugins folder and the plugins found in it, loaded or not. */
   plugins: () => request<PluginList>("/api/settings/plugins"),
+  /** Restarts every MCP server and reloads every plugin, resolving once all
+   * have started or failed. */
+  reloadExtensions: () => post<ReloadedExtensions>("/api/settings/extensions/reload", {}),
 };

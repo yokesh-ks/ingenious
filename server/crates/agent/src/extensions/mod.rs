@@ -304,8 +304,10 @@ impl Extensions {
         self.plugins.lock().unwrap().folder.clone()
     }
 
-    /// Loads every plugin in the plugins folder, replacing those loaded
-    /// before. A plugin that fails to load adds no tools.
+    /// Loads every plugin in the plugins folder again: a new or changed
+    /// plugin is used from the next request, and one whose folder is gone
+    /// is dropped. A plugin that fails to load adds no tools; one that
+    /// loaded before keeps its earlier version in use, with the reason.
     pub async fn load_plugins(&self) -> Vec<PluginStatus> {
         let Some(folder) = self.plugin_folder() else {
             return Vec::new();
@@ -315,17 +317,25 @@ impl Extensions {
             .unwrap_or_default();
         {
             let mut state = self.plugins.lock().unwrap();
+            let mut before = std::mem::take(&mut state.entries);
             state.entries = found
                 .into_iter()
                 .map(|found| {
-                    let entry = match found.loaded {
-                        Ok(plugin) => PluginEntry {
+                    let earlier = before.remove(&found.id).and_then(|e| e.plugin);
+                    let entry = match (found.loaded, earlier) {
+                        (Ok(plugin), _) => PluginEntry {
                             dir: found.dir,
                             tools: plugin_tools(&plugin),
                             plugin: Some(plugin),
                             error: None,
                         },
-                        Err(err) => PluginEntry {
+                        (Err(err), Some(earlier)) => PluginEntry {
+                            dir: found.dir,
+                            tools: plugin_tools(&earlier),
+                            plugin: Some(earlier),
+                            error: Some(err),
+                        },
+                        (Err(err), None) => PluginEntry {
                             dir: found.dir,
                             plugin: None,
                             error: Some(err),

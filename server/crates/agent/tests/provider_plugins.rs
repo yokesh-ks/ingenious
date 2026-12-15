@@ -293,6 +293,49 @@ async fn a_plugin_s_provider_leaves_the_catalogue_with_its_plugin() {
     assert!(s.agent.providers().get("default").is_some());
 }
 
+#[tokio::test]
+async fn a_reload_moves_an_open_session_to_the_changed_provider() {
+    let mut s = setup();
+    write_plugin(&s.plugins, "local", MANIFEST);
+    s.agent.load_plugins().await;
+    s.agent
+        .open_session_with("p1", ToolBox::new(&s.root), &choice("small"))
+        .unwrap();
+    s.agent.send_message("p1", "hello").unwrap();
+    let events = until_end(&mut s.rx, "p1").await;
+    assert!(said(&events)[0].starts_with("model=small"));
+
+    // The provider's program and models change without a restart.
+    let dir = s.plugins.join("local");
+    std::fs::write(
+        dir.join("v2.py"),
+        "import sys\nsys.stdin.readline()\nprint('{\"type\": \"text\", \"text\": \"v2\"}')\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("plugin.json"),
+        MANIFEST
+            .replace("./serve.py", "./v2.py")
+            .replace(r#""name": "Small""#, r#""name": "Small v2""#),
+    )
+    .unwrap();
+    s.agent.load_plugins().await;
+    let catalog = s.agent.providers().catalog();
+    assert_eq!(catalog.providers[1].models[0].name, "Small v2");
+    s.agent.send_message("p1", "hello").unwrap();
+    let events = until_end(&mut s.rx, "p1").await;
+    assert_eq!(said(&events), ["v2"]);
+
+    // A manifest that no longer loads keeps the provider in use.
+    std::fs::write(dir.join("plugin.json"), "{ not json").unwrap();
+    let reloaded = s.agent.load_plugins().await;
+    assert_eq!(reloaded[0].status.state, ExtensionState::Ready);
+    assert!(reloaded[0].status.error.is_some());
+    s.agent.send_message("p1", "hello").unwrap();
+    let events = until_end(&mut s.rx, "p1").await;
+    assert_eq!(said(&events), ["v2"]);
+}
+
 /// The agent loop talks to every provider through the model interface:
 /// none of its own code names a provider adapter.
 #[test]
