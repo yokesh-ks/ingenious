@@ -1,3 +1,4 @@
+pub mod chats;
 pub mod file_apps;
 pub mod folders;
 pub mod log;

@@ -90,7 +90,8 @@ async fn a_new_session_belongs_to_its_project_folder() {
         .await
         .unwrap();
 
-    assert_eq!(session.project_id, project.id);
+    assert_eq!(session.project_id, Some(project.id.clone()));
+    assert_eq!(session.kind, api_types::SessionKind::Project);
     assert_eq!(session.title, "New session");
     assert_eq!(folder, path);
     assert_eq!(

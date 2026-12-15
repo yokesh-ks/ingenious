@@ -29,6 +29,7 @@ agent.workspace = true
 reqwest.workspace = true
 
 [dev-dependencies]
+utils.workspace = true
 tokio-tungstenite.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true

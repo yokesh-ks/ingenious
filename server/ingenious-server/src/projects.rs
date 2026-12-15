@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use agent::{model::ModelError, sandbox, tools::ToolBox};
 use api_types::{
-    ApiError, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
+    ApiError, ApprovalMode, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
     CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
     ModelCatalog, OpenInRequest, OpenProjectRequest, PickedFolder, Project, PullRequestResult,
     PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest, Session, SessionEnvelope,
-    SessionEvent, SetApprovalModeRequest, SetProjectNetworkRequest, SetSessionModelRequest,
-    TitleSource, UpdateSessionRequest,
+    SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
+    SetSessionModelRequest, TitleSource, UpdateSessionRequest,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -69,6 +69,7 @@ pub fn router() -> Router<Arc<AppState>> {
             "/projects/{id}/sessions",
             get(list_sessions).post(create_session),
         )
+        .route("/chats", get(list_chats).post(create_chat))
         .route("/sessions/{id}/events", get(session_events))
         .route("/sessions/{id}/changes", get(session_changes))
         .route("/sessions/{id}/stats", get(session_stats))
@@ -107,10 +108,15 @@ impl IntoResponse for ApiFailure {
 impl From<ProjectError> for ApiFailure {
     fn from(err: ProjectError) -> Self {
         let status = match &err {
-            ProjectError::Folder(_) | ProjectError::BlankName | ProjectError::BlankTitle => {
-                StatusCode::BAD_REQUEST
-            }
+            ProjectError::Folder(_)
+            | ProjectError::BlankName
+            | ProjectError::BlankTitle
+            | ProjectError::NoProject => StatusCode::BAD_REQUEST,
             ProjectError::NotFound => StatusCode::NOT_FOUND,
+            ProjectError::ChatFolder(e) => {
+                tracing::error!(error = %e, "cannot create a chat's folder");
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
             ProjectError::Db(e) => {
                 tracing::error!(error = %e, "database error");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -434,7 +440,8 @@ async fn draft_commit_message(
 ) -> ApiResult<CommitMessageDraft> {
     let session = projects::get_session(&state.db, &id).await?;
     crate::routes::ensure_open(&state, &id).await;
-    let changes = in_project(&state, &session.project_id, |dir| {
+    let project_id = session.project_id.ok_or(ProjectError::NoProject)?;
+    let changes = in_project(&state, &project_id, |dir| {
         git::describe_changes(dir, MAX_DRAFT_DIFF_BYTES)
     })
     .await?;
@@ -455,8 +462,9 @@ async fn open_pull_request(
 ) -> ApiResult<PullRequestResult> {
     let session = projects::get_session(&state.db, &id).await?;
     crate::routes::ensure_open(&state, &id).await;
-    let (owner, repo) = in_project(&state, &session.project_id, git::remote_owner_repo).await?;
-    let (branch, base) = in_project(&state, &session.project_id, |dir| {
+    let project_id = session.project_id.ok_or(ProjectError::NoProject)?;
+    let (owner, repo) = in_project(&state, &project_id, git::remote_owner_repo).await?;
+    let (branch, base) = in_project(&state, &project_id, |dir| {
         let status = git::status(dir)?;
         let branch = status
             .branch
@@ -466,7 +474,7 @@ async fn open_pull_request(
     })
     .await?;
     let base_branch = base.strip_prefix("origin/").unwrap_or(&base).to_string();
-    let changes = in_project(&state, &session.project_id, move |dir| {
+    let changes = in_project(&state, &project_id, move |dir| {
         git::describe_branch_changes(dir, &base, MAX_DRAFT_DIFF_BYTES)
     })
     .await?;
@@ -789,11 +797,47 @@ async fn create_session(
     body: Option<Json<CreateSessionRequest>>,
 ) -> ApiResult<Session> {
     let body = body.map(|Json(body)| body).unwrap_or_default();
-    let defaults = crate::settings::defaults(&state).await;
+    let (choice, approval_mode) = new_session_choices(&state, &body).await?;
+    let (session, folder) = projects::create_session(&state.db, &id, Some(&choice)).await?;
+    start_session(&state, session, folder, &choice, approval_mode)
+        .await
+        .map(Json)
+}
+
+/// Starts a chat: a session with no project whose agent works in a new
+/// scratch folder (PRD §6.2 Chats).
+async fn create_chat(
+    State(state): State<Arc<AppState>>,
+    body: Option<Json<CreateSessionRequest>>,
+) -> ApiResult<Session> {
+    let body = body.map(|Json(body)| body).unwrap_or_default();
+    let (choice, approval_mode) = new_session_choices(&state, &body).await?;
+    let (session, folder) = services::chats::create_chat(&state.db, Some(&choice)).await?;
+    start_session(&state, session, folder, &choice, approval_mode)
+        .await
+        .map(Json)
+}
+
+/// Every chat, pinned ones first, with whether each is running.
+async fn list_chats(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Session>> {
+    let mut chats = services::chats::list_chats(&state.db).await?;
+    for chat in &mut chats {
+        chat.running = state.agent.is_running(&chat.id);
+    }
+    Ok(Json(chats))
+}
+
+/// The model and approval mode a new session starts with: the request's,
+/// or the saved defaults. Refused when no configured provider can serve it.
+async fn new_session_choices(
+    state: &AppState,
+    body: &CreateSessionRequest,
+) -> Result<(SessionModel, ApprovalMode), ApiFailure> {
+    let defaults = crate::settings::defaults(state).await;
     let approval_mode = body.approval_mode.unwrap_or(defaults.approval_mode);
-    let choice = match body.model {
+    let choice = match body.model.clone() {
         Some(model) => model,
-        None => catalog(&state)
+        None => catalog(state)
             .await
             .default
             .ok_or_else(|| unusable_model(ModelError::NoProvider))?,
@@ -803,16 +847,26 @@ async fn create_session(
         .providers()
         .check_usable(&(&choice).into())
         .map_err(unusable_model)?;
-    let (mut session, folder) = projects::create_session(&state.db, &id, Some(&choice)).await?;
+    Ok((choice, approval_mode))
+}
+
+/// Opens a newly stored session for the agent in `folder` and announces it.
+async fn start_session(
+    state: &AppState,
+    mut session: Session,
+    folder: std::path::PathBuf,
+    choice: &SessionModel,
+    approval_mode: ApprovalMode,
+) -> Result<Session, ApiFailure> {
     if approval_mode != session.approval_mode {
         session = projects::set_approval_mode(&state.db, &session.id, approval_mode).await?;
     }
     let cwd = folder.to_string_lossy().into_owned();
     state
         .agent
-        .open_session_with(&session.id, ToolBox::new(folder.clone()), &(&choice).into())
+        .open_session_with(&session.id, ToolBox::new(folder.clone()), &choice.into())
         .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
-    apply_project_network(&state, &session.id, &folder).await;
+    apply_project_network(state, &session.id, &folder).await;
     state
         .agent
         .set_approval_mode(&session.id, session.approval_mode);
@@ -824,7 +878,7 @@ async fn create_session(
         approval_mode: session.approval_mode,
         sandbox: state.agent.sandbox_info(&session.id),
     });
-    Ok(Json(session))
+    Ok(session)
 }
 
 /// The sandbox and writable folders of a session's commands.
@@ -2724,5 +2778,126 @@ mod tests {
         let (status, body) = get_json(&format!("{api}/sessions/nope/events")).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(body, json!({ "error": "session not found" }));
+    }
+
+    /// Every test in this binary keeps its chats in one throwaway data
+    /// folder, since the folder comes from the environment.
+    pub(crate) fn chat_data_dir() -> &'static PathBuf {
+        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        DIR.get_or_init(|| {
+            let dir = std::env::temp_dir().join(format!("ig-api-data-{}", std::process::id()));
+            std::env::set_var(utils::DATA_DIR_ENV, &dir);
+            dir
+        })
+    }
+
+    #[tokio::test]
+    async fn a_chat_works_in_a_new_scratch_folder_its_only_writable_folder() {
+        let data = chat_data_dir();
+        let (api, _) = start().await;
+
+        let (status, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(chat["kind"], "chat");
+        assert_eq!(chat["project_id"], Value::Null);
+        let id = chat["id"].as_str().unwrap();
+        let folder = data.join("chats").join(id);
+        assert!(folder.is_dir());
+        let (status, sandbox) = get_json(&format!("{api}/sessions/{id}/sandbox")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            sandbox["writable"],
+            json!([folder.canonicalize().unwrap().to_string_lossy()])
+        );
+        assert_eq!(sandbox["network"], false);
+        let (status, listed) = get_json(&format!("{api}/chats")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["id"] == id && c["running"] == false));
+        // A chat has no project to commit in.
+        let (status, _) =
+            post_json(&format!("{api}/sessions/{id}/commit-message"), json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    /// Writes `hello.txt`, then replies "done".
+    struct WritesHello(std::sync::Mutex<usize>);
+
+    impl ModelClient for WritesHello {
+        fn stream(&self, _: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+            use agent::model::ContentBlock;
+            let mut calls = self.0.lock().unwrap();
+            *calls += 1;
+            let event = if *calls == 1 {
+                ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "w1".into(),
+                    name: "write".into(),
+                    input: json!({ "file_path": "hello.txt", "content": "hi\n" }),
+                }])
+            } else {
+                ModelEvent::TextDelta("done".into())
+            };
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(event)).await;
+            });
+            rx
+        }
+    }
+
+    #[tokio::test]
+    async fn a_chats_agent_writes_its_files_in_the_scratch_folder() {
+        let data = chat_data_dir();
+        let (api, state) = start_with(Arc::new(WritesHello(Default::default()))).await;
+        let (_, chat) = post_json(
+            &format!("{api}/chats"),
+            json!({ "approval_mode": "full_auto" }),
+        )
+        .await;
+        let id = chat["id"].as_str().unwrap();
+
+        crate::routes::handle_client_message(
+            &state,
+            &json!({ "type": "send_message", "session_id": id, "text": "write hello.txt" })
+                .to_string(),
+        )
+        .await;
+
+        let file = data.join("chats").join(id).join("hello.txt");
+        for _ in 0..200 {
+            if file.is_file() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), "hi\n");
+    }
+
+    #[tokio::test]
+    async fn a_chat_reopened_after_a_restart_works_in_its_scratch_folder() {
+        let data = chat_data_dir();
+        let (api, state) = start().await;
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+
+        // A fresh agent, as after a restart, sharing the same database.
+        let restarted = AppState {
+            db: state.db.clone(),
+            events: EventService::new(),
+            agent: Agent::new(Arc::new(NoModel), EventService::new()),
+            terminals: Default::default(),
+            settings: Default::default(),
+        };
+        crate::routes::ensure_open(&restarted, id).await;
+
+        let folder = data.join("chats").join(id).canonicalize().unwrap();
+        assert_eq!(
+            restarted.agent.sandbox_info(id).unwrap().writable,
+            vec![folder.to_string_lossy().into_owned()]
+        );
     }
 }

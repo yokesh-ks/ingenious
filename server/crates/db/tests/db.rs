@@ -58,7 +58,7 @@ async fn sessions_are_created_in_a_project_and_found_by_id() {
         s,
         SessionRow {
             id: s.id.clone(),
-            project_id: p.id.clone(),
+            project_id: Some(p.id.clone()),
             title: "New session".into(),
             created_at: 5,
             updated_at: 5,
@@ -66,6 +66,8 @@ async fn sessions_are_created_in_a_project_and_found_by_id() {
             approval_mode: None,
             pinned: false,
             archived: false,
+            kind: "project".into(),
+            folder: None,
         }
     );
     assert_eq!(db::get_session(&pool, &s.id).await.unwrap(), Some(s));
@@ -199,4 +201,139 @@ async fn a_project_allows_the_network_only_once_told_to() {
     let again = db::upsert_project(&pool, "/a", "a", 3).await.unwrap();
     assert!(again.allow_network);
     assert!(!db::set_project_network(&pool, "nope", true).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_chat_has_no_project_and_its_own_folder() {
+    let pool = pool().await;
+    let root = std::path::Path::new("/data/chats");
+
+    let chat = db::create_chat_session(&pool, root, "New session", 7, None)
+        .await
+        .unwrap();
+
+    assert_eq!(chat.project_id, None);
+    assert_eq!(chat.kind, "chat");
+    assert_eq!(
+        chat.folder.as_deref().map(std::path::Path::new),
+        Some(root.join(&chat.id).as_path())
+    );
+    assert_eq!(db::get_session(&pool, &chat.id).await.unwrap(), Some(chat));
+}
+
+#[tokio::test]
+async fn chats_are_listed_apart_from_project_sessions_pinned_first() {
+    let pool = pool().await;
+    let p = db::upsert_project(&pool, "/a", "a", 1).await.unwrap();
+    db::create_session(&pool, &p.id, "project session", 1)
+        .await
+        .unwrap();
+    let root = std::path::Path::new("/chats");
+    let old = db::create_chat_session(&pool, root, "old", 2, None)
+        .await
+        .unwrap();
+    db::create_chat_session(&pool, root, "new", 3, None)
+        .await
+        .unwrap();
+    let pin = db::SessionUpdate {
+        pinned: Some(true),
+        ..Default::default()
+    };
+    db::update_session(&pool, &old.id, pin, 4).await.unwrap();
+
+    let titles: Vec<_> = db::list_chats(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| s.title)
+        .collect();
+    assert_eq!(titles, ["old", "new"]);
+    assert_eq!(db::list_sessions(&pool, &p.id).await.unwrap().len(), 1);
+}
+
+/// A database file left by the migrations before chats, holding a project
+/// session with a model, a pin and a rating.
+async fn database_before_chats(path: &std::path::Path) {
+    let all = sqlx::migrate!("./migrations");
+    let before = sqlx::migrate::Migrator {
+        migrations: all
+            .migrations
+            .iter()
+            .filter(|m| m.version < 20)
+            .cloned()
+            .collect::<Vec<_>>()
+            .into(),
+        ..sqlx::migrate::Migrator::DEFAULT
+    };
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(path)
+        .create_if_missing(true)
+        .foreign_keys(true);
+    let pool = sqlx::SqlitePool::connect_with(options).await.unwrap();
+    before.run(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO projects (id, path, name, last_opened_at) VALUES ('p1', '/code/a', 'a', 1);
+         INSERT INTO sessions (id, project_id, title, created_at, updated_at, provider, model,
+                               effort, approval_mode, pinned_at)
+         VALUES ('s1', 'p1', 'Fix the build', 1, 2, 'anthropic', 'm', 'high', 'auto_edit', 3);
+         INSERT INTO reply_ratings (session_id, turn, rating) VALUES ('s1', 1, 'up');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn the_chats_migration_keeps_existing_project_sessions() {
+    let dir = std::env::temp_dir().join(format!("ingenious-db-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("before-chats.db");
+    let _ = std::fs::remove_file(&path);
+    database_before_chats(&path).await;
+
+    let pool = db::connect(&path.to_string_lossy()).await.unwrap();
+
+    let session = db::get_session(&pool, "s1").await.unwrap().unwrap();
+    assert_eq!(
+        session,
+        SessionRow {
+            id: "s1".into(),
+            project_id: Some("p1".into()),
+            title: "Fix the build".into(),
+            created_at: 1,
+            updated_at: 2,
+            model: Some(SessionModelRow {
+                provider: "anthropic".into(),
+                model: "m".into(),
+                effort: "high".into(),
+            }),
+            approval_mode: Some("auto_edit".into()),
+            pinned: true,
+            archived: false,
+            kind: "project".into(),
+            folder: None,
+        }
+    );
+    assert_eq!(
+        db::list_ratings(&pool, "s1").await.unwrap(),
+        vec![(1, "up".to_string())]
+    );
+    assert!(db::list_chats(&pool).await.unwrap().is_empty());
+    // Ratings still go when their session does.
+    db::delete_session(&pool, "s1").await.unwrap();
+    assert!(db::list_ratings(&pool, "s1").await.unwrap().is_empty());
+    pool.close().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_project_session_still_needs_a_project() {
+    let pool = pool().await;
+    let refused = sqlx::query(
+        "INSERT INTO sessions (id, title, created_at, updated_at) VALUES ('x', 't', 1, 1)",
+    )
+    .execute(&pool)
+    .await;
+    assert!(refused.is_err());
 }

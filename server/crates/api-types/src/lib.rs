@@ -187,7 +187,7 @@ pub struct ModelCatalog {
     pub default: Option<SessionModel>,
 }
 
-/// Body of `POST /api/projects/{id}/sessions`.
+/// Body of `POST /api/projects/{id}/sessions` and of `POST /api/chats`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateSessionRequest {
     /// The model to use; the saved default when left out.
@@ -206,10 +206,24 @@ pub struct SessionDefaults {
     pub approval_mode: ApprovalMode,
 }
 
+/// Whether a session belongs to a project or is a chat (PRD §6.2 Chats).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionKind {
+    /// A session in a project, working in the project's folder.
+    #[default]
+    Project,
+    /// A session with no project, working in a scratch folder Ingenious
+    /// creates for it.
+    Chat,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Session {
     pub id: String,
-    pub project_id: String,
+    /// `None` for a chat.
+    pub project_id: Option<String>,
+    pub kind: SessionKind,
     pub title: String,
     #[ts(type = "number")]
     pub created_at: i64,
@@ -1154,6 +1168,7 @@ pub fn typescript_bindings() -> String {
         ModelCatalog::decl(&cfg),
         CreateSessionRequest::decl(&cfg),
         SessionDefaults::decl(&cfg),
+        SessionKind::decl(&cfg),
         Session::decl(&cfg),
         OpenProjectRequest::decl(&cfg),
         RenameProjectRequest::decl(&cfg),

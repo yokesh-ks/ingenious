@@ -15,6 +15,7 @@ import {
   WorkspacePanelProvider,
 } from "@/features/workspace-panel/workspace-panel-context";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
+import ChatPage from "@/pages/ChatPage";
 import ComingSoonPage from "@/pages/ComingSoonPage";
 import EmptyMainView from "@/pages/EmptyMainView";
 import ProjectPage from "@/pages/ProjectPage";
@@ -32,6 +33,8 @@ function Page({ path }: { path: string }) {
   if (session) {
     return <ProjectPage key={session.id} projectId={session.id} sessionId={session.sessionId} />;
   }
+  const chat = matchPath("/chats/:sessionId", path);
+  if (chat) return <ChatPage key={chat.sessionId} sessionId={chat.sessionId} />;
   const project = matchPath("/projects/:id", path);
   if (project) return <ProjectPage key={project.id} projectId={project.id} sessionId={null} />;
   return (
@@ -94,7 +97,8 @@ export default function App() {
   const sectionId = sectionForPath(path)?.id;
   const onWork = sectionId === "work";
   const onSettings = sectionId === "settings";
-  const onSession = !!matchPath("/projects/:id/sessions/:sessionId", path);
+  const onProjectSession = !!matchPath("/projects/:id/sessions/:sessionId", path);
+  const onSession = onProjectSession || !!matchPath("/chats/:sessionId", path);
   useTextFieldsKeepSidebarShortcut();
   useSettingsOpensItsFirstPage(path);
 
@@ -121,7 +125,7 @@ export default function App() {
                       <div className="ml-auto">
                         <SessionTabsBar />
                       </div>
-                      <WorkspacePanelTrigger />
+                      {onProjectSession && <WorkspacePanelTrigger />}
                     </>
                   )}
                 </header>

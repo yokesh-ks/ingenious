@@ -13,6 +13,7 @@ thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 db.workspace = true
+utils.workspace = true
 sqlx.workspace = true
 portable-pty.workspace = true
 aes-gcm.workspace = true
