@@ -313,6 +313,16 @@ error: string | null,
  */
 files: Array<PresentedFile>, };
 
+export type MoveToProjectRequest = { 
+/**
+ * The existing folder the project's folder is made in.
+ */
+parent: string, 
+/**
+ * The project folder's name; no folder of that name may exist yet.
+ */
+name: string, };
+
 export type OpenApp = "file_manager" | "vs_code" | "terminal" | "default_app";
 
 export type OpenInRequest = { app: OpenApp, 
