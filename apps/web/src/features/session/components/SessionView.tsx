@@ -14,6 +14,7 @@ import {
 import { useCopy } from "@/components/markdown/code-tools";
 import Markdown from "@/components/markdown/Markdown";
 import { Button } from "@/components/ui/button";
+import ResultFileCards from "@/features/chat/components/cards/ResultFileCard";
 import FailureRow from "@/features/chat/components/FailureRow";
 import ProcessGroup from "@/features/chat/components/ProcessGroup";
 import ReplyFooter from "@/features/chat/components/ReplyFooter";
@@ -26,6 +27,7 @@ import {
   type ChatTurn,
 } from "@/features/chat/model/build-chat";
 import { formatClock } from "@/features/chat/model/format";
+import { presentedFiles } from "@/features/chat/model/presented-files";
 import type { ShareSource } from "@/features/chat/model/share";
 import type {
   SessionItem,
@@ -194,6 +196,8 @@ function Turn({
   const lastReply = live
     ? undefined
     : [...turn.nodes].reverse().find((n) => n.kind === "reply")?.item;
+  // The files the agent presented show under the turn's last reply.
+  const presented = live ? [] : presentedFiles(turn);
   return (
     <div data-chat-turn={turn.turn} className="flex flex-col gap-3">
       {!live && (
@@ -209,6 +213,7 @@ function Turn({
             return node.item === lastReply ? (
               <div key={node.item.id} className="flex flex-col gap-1">
                 <Reply item={node.item} />
+                <ResultFileCards files={presented} />
                 <ReplyFooter
                   text={node.item.text}
                   usage={turn.usage}
@@ -232,6 +237,7 @@ function Turn({
             return null;
         }
       })}
+      {!lastReply && <ResultFileCards files={presented} />}
       {live && <RunningStatus startedAt={turn.startedAt} />}
       {turn.failure && <FailureRow failure={turn.failure} />}
     </div>
