@@ -50,17 +50,6 @@ pub struct Skill {
 }
 
 impl Skill {
-    /// The skill as the API shows it.
-    pub fn info(&self) -> api_types::Skill {
-        api_types::Skill {
-            name: self.name.clone(),
-            description: self.description.clone(),
-            source: self.source,
-            path: self.dir.to_string_lossy().into_owned(),
-            enabled: self.enabled,
-        }
-    }
-
     /// The skill's instructions: its `SKILL.md` without the frontmatter.
     pub fn instructions(&self) -> Result<String, String> {
         let text = fs::read_to_string(self.dir.join(FILE_NAME))
