@@ -178,3 +178,72 @@ pub struct ScheduleRun {
     /// The result files the run presented.
     pub files: Vec<crate::PresentedFile>,
 }
+
+/// How a schedule's run went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ScheduleRunStatus {
+    Running,
+    Completed,
+    /// It could not start, or its turn ended in an error.
+    Failed,
+    /// It was stopped before it finished.
+    Interrupted,
+    /// It fell due while the schedule's previous run was still going.
+    Skipped,
+}
+
+impl ScheduleRunStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Interrupted => "interrupted",
+            Self::Skipped => "skipped",
+        }
+    }
+}
+
+impl std::str::FromStr for ScheduleRunStatus {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        [
+            Self::Running,
+            Self::Completed,
+            Self::Failed,
+            Self::Interrupted,
+            Self::Skipped,
+        ]
+        .into_iter()
+        .find(|status| status.as_str() == s)
+        .ok_or_else(|| format!("unknown run status: {s}"))
+    }
+}
+
+/// One run of a schedule, in its history. Times are milliseconds since the
+/// Unix epoch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ScheduleRun {
+    pub id: String,
+    pub schedule_id: String,
+    /// The chat the run started; `None` when it could not start one.
+    pub session_id: Option<String>,
+    /// When the run was due.
+    #[ts(type = "number")]
+    pub due_at: i64,
+    #[ts(type = "number")]
+    pub started_at: i64,
+    /// `None` while it runs.
+    #[ts(type = "number | null")]
+    pub finished_at: Option<i64>,
+    pub status: ScheduleRunStatus,
+    /// True when it started late because Ingenious was not running at its
+    /// due time.
+    pub late: bool,
+    /// Why it failed or stopped.
+    pub error: Option<String>,
+    /// The result files the run presented.
+    pub files: Vec<crate::PresentedFile>,
+}

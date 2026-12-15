@@ -378,6 +378,35 @@ export type CreateScheduleRequest = { name: string, prompt: string, rule: Schedu
 
 export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: ScheduleRule, model?: SessionModel, };
 
+export type ScheduleRunStatus = "running" | "completed" | "failed" | "interrupted" | "skipped";
+
+export type ScheduleRun = { id: string, schedule_id: string, 
+/**
+ * The chat the run started; `None` when it could not start one.
+ */
+session_id: string | null, 
+/**
+ * When the run was due.
+ */
+due_at: number, started_at: number, 
+/**
+ * `None` while it runs.
+ */
+finished_at: number | null, status: ScheduleRunStatus, 
+/**
+ * True when it started late because Ingenious was not running at its
+ * due time.
+ */
+late: boolean, 
+/**
+ * Why it failed or stopped.
+ */
+error: string | null, 
+/**
+ * The result files the run presented.
+ */
+files: Array<PresentedFile>, };
+
 export type OpenApp = "file_manager" | "vs_code" | "terminal" | "default_app";
 
 export type OpenInRequest = { app: OpenApp, 
