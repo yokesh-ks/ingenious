@@ -1,10 +1,12 @@
 mod agents;
+mod onboarding;
 mod schedules;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use agents::*;
+pub use onboarding::*;
 pub use schedules::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
@@ -1814,6 +1816,8 @@ pub fn typescript_bindings() -> String {
         CreateSessionRequest::decl(&cfg),
         SessionDefaults::decl(&cfg),
         ServerInfo::decl(&cfg),
+        PrerequisiteKind::decl(&cfg),
+        Prerequisite::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
         SessionWorktree::decl(&cfg),

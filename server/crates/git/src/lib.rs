@@ -153,6 +153,13 @@ fn has_head(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok()
 }
 
+/// The installed git's version line, such as `git version 2.43.0`, or why
+/// git cannot be run (PRD §6.2 Onboarding).
+pub fn version() -> Result<String, String> {
+    let out = git(&std::env::temp_dir(), &["--version"])?;
+    Ok(String::from_utf8_lossy(&out).trim().to_string())
+}
+
 /// Makes `dir` a new git repository, as `git init` does.
 pub fn init(dir: &Path) -> Result<(), String> {
     git(dir, &["init", "--quiet"]).map(|_| ())

@@ -16,7 +16,14 @@ afterEach(() => {
 
 describe("App", () => {
   it("shows the empty placeholder at / with the sidebar's project list", async () => {
-    fakeFetch({ "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f" }] });
+    fakeFetch({
+      "GET /api/projects": [{ id: "p1", name: "ingenious", path: "/f" }],
+      // Set up already, so no first-run guide.
+      "GET /api/prerequisites": [{ kind: "git", ok: true, detail: "git version 2.43.0" }],
+      "GET /api/settings/providers": [
+        { provider: "anthropic", name: "Anthropic", source: "settings" },
+      ],
+    });
     render(<App />);
     expect(await screen.findByText(/select a project or open a folder/i)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "ingenious" })).toBeInTheDocument();
