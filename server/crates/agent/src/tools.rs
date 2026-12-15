@@ -29,6 +29,8 @@ pub const TODO_WRITE: &str = "todo_write";
 pub const ASK_USER_QUESTION: &str = "ask_user_question";
 /// Runs in the agent rather than here, since it spawns a helper agent.
 pub const SUBAGENT: &str = "subagent";
+/// The tools a read-only turn may call: none of them can change a file.
+pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
 const MAX_READ_BYTES: usize = 200_000;
 const DEFAULT_READ_LINES: usize = 2_000;
@@ -38,6 +40,15 @@ const MAX_GREP_MATCHES: usize = 250;
 const MAX_GREP_LINE: usize = 500;
 /// Files larger than this are not searched.
 const MAX_GREP_FILE_BYTES: u64 = 5_000_000;
+
+/// Why a read-only turn refuses tool `name`.
+pub fn not_allowed(name: &str) -> String {
+    format!(
+        "{name} is not available: this turn is read-only and may not change files. \
+         Use {} to look at the code.",
+        READ_ONLY.join(", ")
+    )
+}
 
 /// A tool definition as sent to the model.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -71,6 +82,8 @@ pub struct ToolBox {
     /// False for a chat, whose scratch folder holds no project instructions
     /// (PRD §6.2 Chats).
     instructions: bool,
+    /// Offers and runs only the [`READ_ONLY`] tools.
+    read_only: bool,
 }
 
 impl ToolBox {
@@ -78,6 +91,7 @@ impl ToolBox {
         Self {
             root: root.into(),
             instructions: true,
+            read_only: false,
         }
     }
 
@@ -94,12 +108,32 @@ impl ToolBox {
         self.instructions
     }
 
+    /// The same tools limited to those that cannot change a file, for a
+    /// turn that must leave the project as it is.
+    pub fn read_only(&self) -> Self {
+        Self {
+            read_only: true,
+            ..self.clone()
+        }
+    }
+
+    /// Whether the model may call `name` with these tools.
+    pub fn allows(&self, name: &str) -> bool {
+        !self.read_only || READ_ONLY.contains(&name)
+    }
+
     /// The project folder the tools work in.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
     pub fn specs(&self) -> Vec<ToolSpec> {
+        let mut specs = self.all_specs();
+        specs.retain(|spec| self.allows(spec.name));
+        specs
+    }
+
+    fn all_specs(&self) -> Vec<ToolSpec> {
         let path = json!({
             "type": "string",
             "description": "Path of the file, relative to the project root or absolute inside it"
@@ -346,6 +380,9 @@ impl ToolBox {
     }
 
     pub fn run(&self, name: &str, input: &Value) -> ToolOutcome {
+        if !self.allows(name) {
+            return ToolOutcome::error(not_allowed(name));
+        }
         let result = match name {
             READ => self.read(input),
             WRITE => self.write(input),

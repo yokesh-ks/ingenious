@@ -4,6 +4,8 @@ export interface CommandContext {
   busy: boolean;
   /** The web UI can open the session's model list. */
   canChooseModel: boolean;
+  /** False when the project is known not to be a git repository. */
+  gitRepository?: boolean;
 }
 
 /** A command typed in the composer. */
@@ -30,6 +32,15 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     description: "Generate an AGENTS.md for this project",
     runs: "agent",
     unavailable: idleOnly,
+  },
+  {
+    name: "review",
+    description: "Review uncommitted changes, or a commit or branch named after it",
+    runs: "agent",
+    unavailable: (context) => {
+      if (context.gitRepository === false) return "Needs a git repository";
+      return idleOnly(context);
+    },
   },
   {
     name: "model",

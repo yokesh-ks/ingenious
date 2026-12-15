@@ -10,6 +10,10 @@ describe("matchSlashCommands", () => {
     expect(matchSlashCommands("/IN").map((c) => c.name)).toEqual(["init"]);
   });
 
+  it("offers /review for /re", () => {
+    expect(matchSlashCommands("/re").map((c) => c.name)).toEqual(["review"]);
+  });
+
   it("still matches a command typed in full", () => {
     expect(matchSlashCommands("/init").map((c) => c.name)).toEqual(["init"]);
   });
@@ -58,6 +62,11 @@ describe("command availability", () => {
 
   it("holds back agent commands while a turn runs, since they would only steer it", () => {
     expect(command("init").unavailable({ ...idle, busy: true })).toMatch(/turn is running/i);
+  });
+
+  it("holds back /review outside a git repository", () => {
+    expect(command("review").unavailable({ ...idle, gitRepository: false })).toMatch(/git/i);
+    expect(command("review").unavailable({ ...idle, busy: true })).toMatch(/turn is running/i);
   });
 
   it("holds back /model where the model cannot be chosen", () => {

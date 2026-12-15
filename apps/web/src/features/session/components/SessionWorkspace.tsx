@@ -31,6 +31,8 @@ interface SessionWorkspaceProps {
   endControls?: ReactNode;
   /** Opens the model list for the composer's `/model` command. */
   onModelCommand?: () => boolean;
+  /** False when the project is known not to be a git repository. */
+  gitRepository?: boolean;
   /** A line under the composer, such as the session's metrics. */
   footer?: ReactNode;
   /** Wraps the conversation, such as in the session's view tabs; it
@@ -57,6 +59,7 @@ export default function SessionWorkspace({
   startControls,
   endControls,
   onModelCommand,
+  gitRepository,
   footer,
   frame = (chat) => chat,
 }: SessionWorkspaceProps) {
@@ -96,6 +99,7 @@ export default function SessionWorkspace({
           startControls={startControls}
           endControls={endControls}
           onModelCommand={onModelCommand}
+          gitRepository={gitRepository}
         />
         {footer}
       </div>

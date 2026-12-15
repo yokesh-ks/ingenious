@@ -39,6 +39,9 @@ interface ComposerProps {
   /** Opens the model list for `/model`; returns false when it cannot open.
    * Without it `/model` is dimmed. */
   onModelCommand?: () => boolean;
+  /** False when the project is known not to be a git repository, which
+   * dims `/review`. */
+  gitRepository?: boolean;
 }
 
 export default function Composer({
@@ -50,6 +53,7 @@ export default function Composer({
   startControls,
   endControls,
   onModelCommand,
+  gitRepository,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   /** The text the slash-command menu was dismissed for with Escape. */
@@ -68,7 +72,11 @@ export default function Composer({
   const mentionKey = token ? `${token.start}:${token.query}` : null;
   const mentions =
     token && files && mentionKey !== dismissedMention ? matchFiles(files, token.query) : [];
-  const context: CommandContext = { busy, canChooseModel: Boolean(onModelCommand) };
+  const context: CommandContext = {
+    busy,
+    canChooseModel: Boolean(onModelCommand),
+    gitRepository,
+  };
   /** The web UI's own commands, by name; each returns false when it could
    * not run. */
   const appCommands: Record<string, (() => boolean) | undefined> = { model: onModelCommand };

@@ -260,6 +260,7 @@ export function SessionPane({
                 />
               }
               onModelCommand={openModelMenu}
+              gitRepository={!git.error}
             />
           )}
           {view === "trajectory" && (
