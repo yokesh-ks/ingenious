@@ -223,7 +223,7 @@ pub fn owner_repo_from_url(url: &str) -> Option<(String, String)> {
         .or_else(|| url.strip_prefix("ssh://git@github.com/"))?;
     let path = path.strip_suffix(".git").unwrap_or(path);
     let (owner, repo) = path.split_once('/')?;
-    if owner.is_empty() || repo.is_empty() {
+    if owner.is_empty() || repo.is_empty() || repo.contains('/') {
         return None;
     }
     Some((owner.to_string(), repo.to_string()))

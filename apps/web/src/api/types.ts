@@ -255,7 +255,7 @@ export type PullRequestResult = {
 /**
  * Its page on GitHub.
  */
-url: string, number: bigint, };
+url: string, number: number, };
 
 export type TerminalShell = { 
 /**
