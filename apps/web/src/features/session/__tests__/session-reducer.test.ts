@@ -117,6 +117,16 @@ describe("sessionReducer", () => {
     });
   });
 
+  it("records the project agent a turn runs as", () => {
+    const state = apply(
+      sent("go"),
+      { type: "turn_started", session_id: S, turn: 1, agent: "reviewer" },
+      { type: "turn_ended", session_id: S, turn: 1, reason: { kind: "completed" } },
+      { type: "turn_started", session_id: S, turn: 2 },
+    );
+    expect(state.turns.map((t) => t.agent)).toEqual(["reviewer", null]);
+  });
+
   it("records a failed turn's code and message", () => {
     const state = apply(
       sent("go"),
@@ -158,6 +168,7 @@ describe("sessionReducer", () => {
         failure: null,
         steps: 0,
         usage: null,
+        agent: null,
       },
     ]);
   });

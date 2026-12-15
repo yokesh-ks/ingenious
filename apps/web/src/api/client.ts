@@ -48,6 +48,7 @@ import type {
   SetProjectNetworkRequest,
   SetProviderCustomizationRequest,
   SetRatingRequest,
+  SetSessionAgentRequest,
   SetSessionModelRequest,
   SetSkillEnabledRequest,
   Skill,
@@ -281,6 +282,13 @@ export const api = {
     post<Session>(
       `/api/sessions/${encodeURIComponent(sessionId)}/model`,
       { model } satisfies SetSessionModelRequest,
+      "PUT",
+    ),
+  /** Makes the session act as one of its project's agents, or the default agent for `null`. */
+  setSessionAgent: (sessionId: string, agent: string | null) =>
+    post<Session>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/agent`,
+      { agent } satisfies SetSessionAgentRequest,
       "PUT",
     ),
   setApprovalMode: (sessionId: string, mode: ApprovalMode) =>

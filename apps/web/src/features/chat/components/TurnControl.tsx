@@ -29,11 +29,22 @@ export default function TurnControl({
     </span>
   );
   const separator = turn.title && <span aria-hidden>·</span>;
+  // The project agent the turn ran as, when it was not the default one.
+  const agent = turn.agent && (
+    <>
+      <span data-testid="turn-agent" className="shrink-0">
+        {turn.agent} agent
+      </span>
+      <span aria-hidden>·</span>
+    </>
+  );
+  const agentLabel = turn.agent ? `${turn.agent} agent · ` : "";
   if (turn.status === "failed" || turn.status === "stopped") {
     return (
       <p className={cn(text, "flex items-center gap-1.5")}>
         {title}
         {separator}
+        {agent}
         <span className={cn(turn.status === "failed" && "text-destructive")}>
           {turn.status === "failed" ? "Failed" : "Stopped"}
         </span>
@@ -47,6 +58,7 @@ export default function TurnControl({
       <p className={cn(text, "flex items-center gap-1.5")}>
         {title}
         {separator}
+        {agent}
         <span>{label}</span>
       </p>
     );
@@ -56,7 +68,7 @@ export default function TurnControl({
     <button
       type="button"
       aria-expanded={!folded}
-      aria-label={turn.title ? `${turn.title} · ${label}` : label}
+      aria-label={turn.title ? `${turn.title} · ${agentLabel}${label}` : `${agentLabel}${label}`}
       onClick={onToggle}
       className={cn(
         text,
@@ -65,6 +77,7 @@ export default function TurnControl({
     >
       {title}
       {separator}
+      {agent}
       <span className="shrink-0">{label}</span>
       <Chevron aria-hidden className="size-3.5 shrink-0" />
     </button>
@@ -72,12 +85,20 @@ export default function TurnControl({
 }
 
 /** The line under a running turn's rows: how long it has been working. */
-export function RunningStatus({ startedAt }: { startedAt: number | null }) {
+export function RunningStatus({
+  startedAt,
+  agent = null,
+}: {
+  startedAt: number | null;
+  /** The project agent the turn runs as; `null` for the default agent. */
+  agent?: string | null;
+}) {
   const now = useNow();
   return (
     <p role="status" className="flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400">
       <SparklesIcon aria-hidden className="size-3.5" />
-      Deep diving
+      {agent && `The ${agent} agent is `}
+      {agent ? "deep diving" : "Deep diving"}
       {startedAt !== null && ` for ${formatDuration(Math.max(0, now - startedAt))}`}
       <span aria-hidden className="animate-pulse">
         ···

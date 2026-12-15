@@ -69,6 +69,7 @@ async fn sessions_are_created_in_a_project_and_found_by_id() {
             kind: "project".into(),
             folder: None,
             chat_folder_id: None,
+            agent: None,
         }
     );
     assert_eq!(db::get_session(&pool, &s.id).await.unwrap(), Some(s));
@@ -158,6 +159,24 @@ async fn a_session_approval_mode_is_stored_and_changed() {
     let found = db::get_session(&pool, &s.id).await.unwrap().unwrap();
     assert_eq!(found.approval_mode.as_deref(), Some("full_auto"));
     assert!(!db::set_approval_mode(&pool, "nope", "ask").await.unwrap());
+}
+
+#[tokio::test]
+async fn a_session_agent_is_stored_and_cleared() {
+    let pool = pool().await;
+    let p = db::upsert_project(&pool, "/a", "a", 1).await.unwrap();
+    let s = db::create_session(&pool, &p.id, "t", 1).await.unwrap();
+    assert_eq!(s.agent, None);
+
+    assert!(db::set_session_agent(&pool, &s.id, Some("reviewer"))
+        .await
+        .unwrap());
+    let found = db::get_session(&pool, &s.id).await.unwrap().unwrap();
+    assert_eq!(found.agent.as_deref(), Some("reviewer"));
+    assert!(db::set_session_agent(&pool, &s.id, None).await.unwrap());
+    let found = db::get_session(&pool, &s.id).await.unwrap().unwrap();
+    assert_eq!(found.agent, None);
+    assert!(!db::set_session_agent(&pool, "nope", None).await.unwrap());
 }
 
 #[tokio::test]
@@ -350,6 +369,7 @@ async fn the_chats_migration_keeps_existing_project_sessions() {
             kind: "project".into(),
             folder: None,
             chat_folder_id: None,
+            agent: None,
         }
     );
     assert_eq!(

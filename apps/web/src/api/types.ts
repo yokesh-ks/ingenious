@@ -137,7 +137,12 @@ archived: boolean,
 /**
  * The chat folder a chat is filed under; absent outside one.
  */
-chat_folder_id?: string, };
+chat_folder_id?: string, 
+/**
+ * The project agent the session acts as, by name; absent for the
+ * default agent.
+ */
+agent?: string, };
 
 export type ChatFolder = { id: string, name: string, instruction: string, created_at: number, 
 /**
@@ -179,7 +184,12 @@ archived: boolean,
 /**
  * The chat folder a chat is filed under; absent outside one.
  */
-chat_folder_id?: string, };
+chat_folder_id?: string, 
+/**
+ * The project agent the session acts as, by name; absent for the
+ * default agent.
+ */
+agent?: string, };
 
 export type OpenProjectRequest = { path: string, };
 
@@ -724,6 +734,8 @@ path: string, error: string, };
 
 export type ProjectAgents = { agents: Array<ProjectAgent>, problems: Array<AgentProblem>, };
 
+export type SetSessionAgentRequest = { agent: string | null, };
+
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
@@ -733,7 +745,12 @@ source: MessageSource, } | { "type": "request_header", session_id: string, provi
  * The turn answers with no tools, as the user asked (PRD §6.2
  * Chats); absent for an ordinary turn.
  */
-quick_answer?: boolean, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
+quick_answer?: boolean, 
+/**
+ * The project agent the turn runs as (PRD §6.2 Composer); absent
+ * for the default agent.
+ */
+agent?: string, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
 /**
  * Token usage the provider reported; `None` when it reported none.
  */
@@ -811,7 +828,12 @@ source: MessageSource, } | { "type": "request_header", session_id: string, provi
  * The turn answers with no tools, as the user asked (PRD §6.2
  * Chats); absent for an ordinary turn.
  */
-quick_answer?: boolean, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
+quick_answer?: boolean, 
+/**
+ * The project agent the turn runs as (PRD §6.2 Composer); absent
+ * for the default agent.
+ */
+agent?: string, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
 /**
  * Token usage the provider reported; `None` when it reported none.
  */

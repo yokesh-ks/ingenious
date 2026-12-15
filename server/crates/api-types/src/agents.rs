@@ -31,3 +31,10 @@ pub struct ProjectAgents {
     pub agents: Vec<ProjectAgent>,
     pub problems: Vec<AgentProblem>,
 }
+
+/// Body of `PUT /api/sessions/{id}/agent`: the project agent the session
+/// acts as from its next request, by name, or `None` for the default agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetSessionAgentRequest {
+    pub agent: Option<String>,
+}

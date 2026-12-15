@@ -183,3 +183,44 @@ fn the_agent_prompt_holds_its_instructions() {
          Report by priority.\n</agent>"
     ));
 }
+
+#[test]
+fn a_session_acting_as_an_agent_is_offered_only_its_tools() {
+    use agent::tools::ToolBox;
+
+    let dir = project(&[]);
+    let all = ToolBox::new(&dir);
+    let reviewer = all.with_agent(Some("reviewer"), Some(vec!["read".into(), "grep".into()]));
+    let names: Vec<&str> = reviewer.specs().iter().map(|s| s.name).collect();
+    assert_eq!(names, ["read", "grep"]);
+    assert_eq!(reviewer.agent(), Some("reviewer"));
+    assert!(!reviewer.allows("write"));
+    assert_eq!(
+        reviewer.refusal("write"),
+        "write is not available: the reviewer agent this session acts as may not use it. \
+         Use the tools you were given."
+    );
+    // A read-only turn keeps the agent's limits.
+    let read_only: Vec<&str> = reviewer
+        .read_only()
+        .specs()
+        .iter()
+        .map(|s| s.name)
+        .collect();
+    assert_eq!(read_only, ["read", "grep"]);
+
+    // An agent that names no tools keeps every tool; the default agent too.
+    let open = all.with_agent(Some("helper"), None);
+    assert_eq!(open.specs().len(), all.specs().len());
+    assert_eq!(
+        all.with_agent(None, Some(vec!["read".into()])).agent(),
+        None
+    );
+    assert_eq!(
+        all.with_agent(None, Some(vec!["read".into()]))
+            .specs()
+            .len(),
+        all.specs().len()
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

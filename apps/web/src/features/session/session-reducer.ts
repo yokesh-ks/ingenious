@@ -58,6 +58,8 @@ export interface TurnRecord {
   steps: number;
   /** Their summed token usage; `null` until one reports usage. */
   usage: Usage | null;
+  /** The project agent the turn ran as; absent or `null` for the default agent. */
+  agent?: string | null;
 }
 
 /** A tool call the agent made, with its result once it arrives. */
@@ -245,6 +247,7 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
         failure: null,
         steps: 0,
         usage: null,
+        agent: event.agent ?? null,
       });
       return true;
     case "step_ended": {

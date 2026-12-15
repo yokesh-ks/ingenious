@@ -358,6 +358,63 @@ describe("ProjectPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("no API key");
   });
 
+  it("picks the session's agent from the composer's list of project agents", async () => {
+    let agent: string | null = null;
+    const fetch = fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/models": catalog,
+      "GET /api/projects/p1/sessions": () => ({ body: [{ ...session("s1", "Older"), agent }] }),
+      "GET /api/projects/p1/agents": {
+        agents: [
+          {
+            name: "reviewer",
+            description: "Reviews changes",
+            tools: ["read", "grep"],
+            path: ".agents/agents/reviewer.md",
+          },
+        ],
+        problems: [],
+      },
+      "PUT /api/sessions/s1/agent": (init: RequestInit | undefined) => {
+        agent = JSON.parse(String(init?.body)).agent;
+        return { body: { ...session("s1", "Older"), agent } };
+      },
+    });
+    render(<ProjectPage projectId="p1" sessionId="s1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Agent: Default agent" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /reviewer/ }));
+
+    expect(await screen.findByRole("button", { name: "Agent: reviewer" })).toBeInTheDocument();
+    const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ agent: "reviewer" });
+  });
+
+  it("shows why an agent was refused", async () => {
+    const refusal =
+      "The dba agent cannot run in this session: it names the tool mcp__db__query, which this session does not have.";
+    fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/projects/p1/sessions": [session("s1", "Older")],
+      "GET /api/projects/p1/agents": {
+        agents: [
+          {
+            name: "dba",
+            description: "Queries the database",
+            tools: ["mcp__db__query"],
+            path: ".agents/agents/dba.md",
+          },
+        ],
+        problems: [],
+      },
+      "PUT /api/sessions/s1/agent": () => ({ status: 400, body: { error: refusal } }),
+    });
+    render(<ProjectPage projectId="p1" sessionId="s1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Agent: Default agent" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /dba/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
+    expect(screen.getByRole("button", { name: "Agent: Default agent" })).toBeInTheDocument();
+  });
+
   it("changes the approval mode from the composer", async () => {
     let mode: ApprovalMode = "ask";
     const fetch = fakeFetch({

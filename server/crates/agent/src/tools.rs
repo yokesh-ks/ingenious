@@ -118,6 +118,10 @@ pub struct ToolBox {
     /// Folders inside the root, by relative path, that the agent may read
     /// but not change, such as a chat's `reference/`.
     read_only_dirs: Vec<String>,
+    /// The project agent the session acts as, by name (PRD §6.2 Composer).
+    agent: Option<String>,
+    /// The tools that agent may use; `None` for every tool.
+    agent_tools: Option<Vec<String>>,
 }
 
 impl ToolBox {
@@ -132,7 +136,25 @@ impl ToolBox {
             extensions: extensions::ExtensionTools::default(),
             chat_instructions: None,
             read_only_dirs: Vec::new(),
+            agent: None,
+            agent_tools: None,
         }
+    }
+
+    /// The same tools for a session acting as the project agent `name`,
+    /// limited to `tools` when it names them; `None` for the default
+    /// agent, with every tool.
+    pub fn with_agent(&self, name: Option<&str>, tools: Option<Vec<String>>) -> Self {
+        Self {
+            agent: name.map(str::to_string),
+            agent_tools: name.and(tools),
+            ..self.clone()
+        }
+    }
+
+    /// The project agent the session acts as, if any.
+    pub fn agent(&self) -> Option<&str> {
+        self.agent.as_deref()
     }
 
     /// The same tools, also offering `tools` that extensions add.
@@ -263,7 +285,13 @@ impl ToolBox {
 
     /// Why these tools refuse `name`.
     pub fn refusal(&self, name: &str) -> String {
-        if self.none {
+        if !self.agent_allows(name) {
+            format!(
+                "{name} is not available: the {} agent this session acts as may not use it. \
+                 Use the tools you were given.",
+                self.agent.as_deref().unwrap_or_default()
+            )
+        } else if self.none {
             format!(
                 "{name} is not available: this is a quick answer, which offers no tools. \
                  Answer from the conversation."
@@ -280,6 +308,14 @@ impl ToolBox {
             && (!self.read_only || READ_ONLY.contains(&name) || name == skills::LOAD)
             && (name != PRESENT_FILES || self.presents_files)
             && (name != skills::LOAD || self.skills)
+            && self.agent_allows(name)
+    }
+
+    /// Whether the project agent the session acts as may use `name`.
+    fn agent_allows(&self, name: &str) -> bool {
+        self.agent_tools
+            .as_ref()
+            .is_none_or(|tools| tools.iter().any(|t| t == name))
     }
 
     /// The project folder the tools work in.

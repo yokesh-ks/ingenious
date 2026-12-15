@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type FolderSource } from "@/api/client";
-import type { ApprovalMode, GitStatus, SessionModel } from "@/api/types";
+import type { ApprovalMode, GitStatus, ProjectAgents, SessionModel } from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
 import GitBadge from "@/features/git/components/GitBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
+import AgentPicker from "@/features/sandbox/components/AgentPicker";
 import ApprovalModePicker from "@/features/sandbox/components/ApprovalModePicker";
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
@@ -78,6 +79,10 @@ export function SessionPane({
   savingModel,
   sessionTitle,
   chatFolder = null,
+  agent = null,
+  agents = null,
+  onAgentChange,
+  savingAgent = false,
 }: {
   projectId: string | null;
   sessionId: string;
@@ -91,6 +96,12 @@ export function SessionPane({
   onModelChange: (model: SessionModel) => void;
   savingModel: boolean;
   sessionTitle: string;
+  /** The project agent the session acts as; `null` for the default agent. */
+  agent?: string | null;
+  /** The project's agents, for the composer's agent menu; `null` in a chat. */
+  agents?: ProjectAgents | null;
+  onAgentChange?: (agent: string | null) => void;
+  savingAgent?: boolean;
 }) {
   const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
@@ -281,11 +292,21 @@ export function SessionPane({
                 projectId && <ProjectComposerBar projectId={projectId} status={git.status} />
               }
               startControls={
-                <ApprovalModePicker
-                  mode={approvalMode}
-                  onChange={onApprovalModeChange}
-                  saving={savingMode}
-                />
+                <>
+                  <ApprovalModePicker
+                    mode={approvalMode}
+                    onChange={onApprovalModeChange}
+                    saving={savingMode}
+                  />
+                  {onAgentChange && (
+                    <AgentPicker
+                      agent={agent}
+                      agents={agents}
+                      onChange={onAgentChange}
+                      disabled={savingAgent || state.running}
+                    />
+                  )}
+                </>
               }
               endControls={
                 <ModelPicker
@@ -346,11 +367,8 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
   const [error, setError] = useState<string | null>(null);
   const { sessions, error: sessionsError, reload } = useProjectSessions(projectId);
   const models = useModelCatalog();
-  const { savingMode, savingModel, changeApprovalMode, changeModel } = useSessionChoices(
-    sessionId,
-    reload,
-    setError,
-  );
+  const { savingMode, savingModel, savingAgent, changeApprovalMode, changeModel, changeAgent } =
+    useSessionChoices(sessionId, reload, setError);
   const active = sessions?.find((s) => s.id === sessionId) ?? null;
   const agents = useProjectAgents(projectId);
   // A broken agent file is reported once each time the project opens.
@@ -428,6 +446,10 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
             onModelChange={changeModel}
             savingModel={savingModel}
             sessionTitle={active?.title ?? ""}
+            agent={active?.agent ?? null}
+            agents={agents}
+            onAgentChange={changeAgent}
+            savingAgent={savingAgent}
           />
         )
       )}

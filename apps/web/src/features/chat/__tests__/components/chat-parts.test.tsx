@@ -104,6 +104,33 @@ describe("TurnControl", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent("for");
   });
 
+  it("names the project agent a turn ran as", () => {
+    const { rerender } = render(
+      <TurnControl turn={turn({ agent: "reviewer" })} folded onToggle={() => {}} />,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Ran commands and read files · reviewer agent · Completed in 17s",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("turn-agent")).toHaveTextContent("reviewer agent");
+    rerender(
+      <TurnControl
+        turn={turn({ agent: "reviewer", status: "failed", collapsible: false })}
+        folded={false}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("turn-agent")).toHaveTextContent("reviewer agent");
+    rerender(<TurnControl turn={turn({ agent: null })} folded onToggle={() => {}} />);
+    expect(screen.queryByTestId("turn-agent")).not.toBeInTheDocument();
+  });
+
+  it("names the agent a running turn runs as", () => {
+    render(<RunningStatus startedAt={null} agent="reviewer" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^The reviewer agent is deep diving/);
+  });
+
   it("shows failed and stopped turns without a fold button", () => {
     const { rerender } = render(
       <TurnControl

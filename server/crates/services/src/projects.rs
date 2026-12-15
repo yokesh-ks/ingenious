@@ -86,6 +86,7 @@ pub(crate) fn session(row: SessionRow) -> Session {
         pinned: row.pinned,
         archived: row.archived,
         chat_folder_id: row.chat_folder_id,
+        agent: row.agent,
     }
 }
 
@@ -231,6 +232,19 @@ pub async fn set_session_model(
         effort: model.effort.as_str().to_string(),
     };
     if !db::set_session_model(pool, session_id, &stored).await? {
+        return Err(ProjectError::NotFound);
+    }
+    get_session(pool, session_id).await
+}
+
+/// Sets the project agent a session acts as, by name; `None` for the
+/// default agent.
+pub async fn set_session_agent(
+    pool: &SqlitePool,
+    session_id: &str,
+    agent: Option<&str>,
+) -> Result<Session, ProjectError> {
+    if !db::set_session_agent(pool, session_id, agent).await? {
         return Err(ProjectError::NotFound);
     }
     get_session(pool, session_id).await
