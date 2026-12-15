@@ -5,6 +5,7 @@ import ApprovalPanel from "./cards/ApprovalPanel";
 import BashCard from "./cards/BashCard";
 import { CARD, InspectButton } from "./cards/card-shell";
 import EditCard from "./cards/EditCard";
+import HelperCalls from "./cards/HelperCalls";
 import QuestionPanel from "./cards/QuestionPanel";
 import ReadCard from "./cards/ReadCard";
 import TodoList from "./cards/TodoList";
@@ -39,6 +40,7 @@ export default function ToolBody({
               onAnswer={onAnswerApproval && ((decision) => onAnswerApproval(tool.callId, decision))}
             />
           )}
+          {tool.helper && <HelperCalls helper={tool.helper} />}
           {!waiting && <Card tool={tool} />}
         </>
       )}

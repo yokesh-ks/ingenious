@@ -5,11 +5,13 @@ import {
   branches,
   chatRows,
   filterRows,
+  isHelperRow,
   logPreview,
   logTime,
   rawRows,
   rowForChat,
   visibleRows,
+  withoutHelpers,
 } from "../../model/session-log";
 
 let seq = 0;
@@ -142,5 +144,57 @@ describe("the table's rows", () => {
     expect(rowForChat(rows, { callId: "c1", turn: 1 })?.type).toBe("tool_call");
     expect(rowForChat(rows, { callId: null, turn: 1 })?.type).toBe("turn_started");
     expect(rowForChat(rows, { callId: null, turn: 9 })).toBeUndefined();
+  });
+});
+
+describe("helper agents' records", () => {
+  const withHelper = () => {
+    seq = 0;
+    return [
+      event("turn_started", { turn: 1 }),
+      event("step_started", { turn: 1, step: 1 }),
+      event("tool_call", { turn: 1, step: 1, call_id: "h1", name: "subagent" }),
+      event("helper_tool_call", {
+        turn: 1,
+        step: 1,
+        helper_step: 1,
+        helper_call_id: "h1",
+        helper: "Helper 1",
+        call_id: "g1",
+        name: "glob",
+      }),
+      event("helper_tool_result", {
+        helper_call_id: "h1",
+        helper: "Helper 1",
+        call_id: "g1",
+        output: "a.txt",
+      }),
+      event("tool_result", { call_id: "h1", output: "done" }),
+      event("step_ended", { turn: 1, step: 1 }),
+      event("turn_ended", { turn: 1 }),
+    ];
+  };
+
+  it("sit in the raw log under the parent turn and step", () => {
+    const rows = rawRows(withHelper());
+    const call = rows.find((r) => r.type === "helper_tool_call");
+    expect(call).toMatchObject({ depth: 2, location: "1/1", parent: rows[1].key });
+    expect(call?.preview).toContain("Helper 1");
+  });
+
+  it("sit in the chat groups under the call that started the helper", () => {
+    const rows = chatRows(withHelper());
+    const parent = rows.find((r) => r.type === "tool-call");
+    const call = rows.find((r) => r.type === "helper-tool-call");
+    expect(call).toMatchObject({ parent: parent?.key, depth: 2, location: "1/1" });
+    expect(call?.value).toMatchObject({ helper: "Helper 1", result: { output: "a.txt" } });
+  });
+
+  it("can be filtered away with what sits under them", () => {
+    for (const rows of [rawRows(withHelper()), chatRows(withHelper())]) {
+      const kept = withoutHelpers(rows);
+      expect(kept.some(isHelperRow)).toBe(false);
+      expect(kept).toHaveLength(rows.filter((r) => !isHelperRow(r)).length);
+    }
   });
 });

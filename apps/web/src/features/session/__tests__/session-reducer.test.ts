@@ -874,3 +874,73 @@ describe("sessionReducer", () => {
     expect(undone.running).toBe(false);
   });
 });
+
+describe("helper agents", () => {
+  const helperTurn = (): SessionEvent[] => [
+    {
+      type: "tool_call",
+      session_id: S,
+      call_id: "h1",
+      name: "subagent",
+      args: { task: "look around" },
+      turn: 1,
+      step: 1,
+    },
+    {
+      type: "helper_tool_call",
+      session_id: S,
+      helper_call_id: "h1",
+      helper: "Helper 1",
+      call_id: "g1",
+      name: "glob",
+      args: { pattern: "*.txt" },
+      turn: 1,
+      step: 1,
+      helper_step: 1,
+    },
+    {
+      type: "helper_tool_result",
+      session_id: S,
+      helper_call_id: "h1",
+      helper: "Helper 1",
+      call_id: "g1",
+      output: "a.txt",
+      is_error: false,
+      exit_code: null,
+      started_at: 1,
+      ended_at: 2,
+    },
+  ];
+
+  it("puts a helper's calls and results on the call that started it", () => {
+    const state = apply(sent("look"), ...helperTurn());
+    expect(state.messages).toHaveLength(2);
+    expect((state.messages[1] as ToolItem).helper).toEqual({
+      name: "Helper 1",
+      calls: [
+        {
+          callId: "g1",
+          name: "glob",
+          args: { pattern: "*.txt" },
+          status: "done",
+          output: "a.txt",
+        },
+      ],
+    });
+  });
+
+  it("names the helper from the result of a call that made no calls", () => {
+    const state = apply(sent("look"), helperTurn()[0], {
+      type: "tool_result",
+      session_id: S,
+      call_id: "h1",
+      output: "Subagent completed:\nnothing",
+      is_error: false,
+      exit_code: null,
+      meta: { helper: "Helper 2", task: "look around" },
+      started_at: 1,
+      ended_at: 2,
+    });
+    expect((state.messages[1] as ToolItem).helper).toEqual({ name: "Helper 2", calls: [] });
+  });
+});

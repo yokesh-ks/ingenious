@@ -82,6 +82,24 @@ export interface ToolItem {
   question: QuestionCard | null;
   /** The plan a `todo_write` call wrote. */
   todos: TodoItem[] | null;
+  /** For a `subagent` call: the helper it started and the calls it made. */
+  helper?: HelperRun;
+}
+
+/** A helper agent a `subagent` call started (PRD §6.1 Subagents). */
+export interface HelperRun {
+  /** Its name in the session, such as "Helper 2". */
+  name: string;
+  calls: HelperCall[];
+}
+
+/** A tool call a helper made, with its result once it arrives. */
+export interface HelperCall {
+  callId: string;
+  name: string;
+  args: JsonValue;
+  status: "running" | "done" | "error";
+  output: string | null;
 }
 
 /** A question card: what the agent asked and, once answered, the answers. */
@@ -332,14 +350,50 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
     case "tool_result": {
       const i = findTool(items, event.call_id);
       if (i === -1) return false;
+      const item = items[i] as ToolItem;
+      const named = helperName(event.meta);
       items[i] = {
-        ...(items[i] as ToolItem),
+        ...item,
         status: event.is_error ? "error" : "done",
         output: event.output,
         // Results logged before exit codes existed have no field.
         exitCode: event.exit_code ?? null,
         meta: event.meta ?? null,
+        ...(named ? { helper: { name: named, calls: item.helper?.calls ?? [] } } : {}),
       };
+      return true;
+    }
+    case "helper_tool_call": {
+      const i = findTool(items, event.helper_call_id);
+      if (i === -1) return false;
+      const item = items[i] as ToolItem;
+      const call: HelperCall = {
+        callId: event.call_id,
+        name: event.name,
+        args: event.args,
+        status: "running",
+        output: null,
+      };
+      items[i] = {
+        ...item,
+        helper: { name: event.helper, calls: [...(item.helper?.calls ?? []), call] },
+      };
+      return true;
+    }
+    case "helper_tool_result": {
+      const i = findTool(items, event.helper_call_id);
+      const item = items[i] as ToolItem | undefined;
+      if (!item?.helper) return false;
+      const calls = item.helper.calls.map((call) =>
+        call.callId === event.call_id
+          ? {
+              ...call,
+              status: event.is_error ? ("error" as const) : ("done" as const),
+              output: event.output,
+            }
+          : call,
+      );
+      items[i] = { ...item, helper: { ...item.helper, calls } };
       return true;
     }
     case "changes_reverted": {
@@ -517,6 +571,13 @@ function failTurn(draft: SessionState, message: string): boolean {
 
 /** The index of the tool call `callId`; results and output follow their
  * call closely, so the search starts from the end. */
+/** The helper a `subagent` result names in its details, if any. */
+function helperName(meta: JsonValue | null | undefined): string | null {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+  const name = meta.helper;
+  return typeof name === "string" && name !== "" ? name : null;
+}
+
 function findTool(items: SessionItem[], callId: string): number {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];

@@ -159,6 +159,7 @@ export function chatRows(events: SessionEnvelope[]): LogRow[] {
   const reasoned = new Set<string>();
   const groups = new Map<string, LogRow>();
   const calls = new Map<string, LogRow>();
+  const helperCalls = new Map<string, LogRow>();
   const asJson = (event: SessionEnvelope) => event as unknown as JsonValue;
 
   events.forEach((event, position) => {
@@ -270,11 +271,51 @@ export function chatRows(events: SessionEnvelope[]): LogRow[] {
         if (call) (call.value as { result: JsonValue }).result = asJson(event);
         break;
       }
+      case "helper_tool_call": {
+        // A helper's call sits under the main agent's call that started it.
+        const parent = calls.get(field<string>(event, "helper_call_id") ?? "");
+        const callId = field<string>(event, "call_id") ?? "";
+        const key = `helper-call${field<string>(event, "helper_call_id")}:${callId}`;
+        const row = chatRow({
+          key,
+          type: "helper-tool-call",
+          event,
+          value: { helper: field<string>(event, "helper"), call: asJson(event), result: null },
+          location,
+          depth: parent ? parent.depth + 1 : 0,
+          parent: parent?.key ?? null,
+          turn,
+        });
+        helperCalls.set(key, row);
+        rows.push(row);
+        break;
+      }
+      case "helper_tool_result": {
+        const key = `helper-call${field<string>(event, "helper_call_id")}:${field<string>(event, "call_id")}`;
+        const row = helperCalls.get(key);
+        if (row) (row.value as { result: JsonValue }).result = asJson(event);
+        break;
+      }
       default:
         break;
     }
   });
   return rows;
+}
+
+/** Whether a row is a helper agent's record (PRD §6.1 Subagents). */
+export const isHelperRow = (row: LogRow) => row.type.startsWith("helper");
+
+/** The rows without helper agents' records and anything under them. */
+export function withoutHelpers(rows: LogRow[]): LogRow[] {
+  const dropped = new Set<string>();
+  return rows.filter((row) => {
+    if (isHelperRow(row) || (row.parent !== null && dropped.has(row.parent))) {
+      dropped.add(row.key);
+      return false;
+    }
+    return true;
+  });
 }
 
 export interface FilteredRows {

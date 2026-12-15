@@ -117,4 +117,37 @@ describe("the Session log", () => {
     document.elementsFromPoint = original;
     chat.remove();
   });
+
+  it("hides helper agents' records on request", async () => {
+    const helper = [
+      ...events,
+      event(6, "helper_tool_call", {
+        turn: 1,
+        step: 1,
+        helper_step: 1,
+        helper_call_id: "c1",
+        helper: "Helper 1",
+        call_id: "g1",
+        name: "glob",
+      }),
+      event(7, "helper_tool_result", { helper_call_id: "c1", helper: "Helper 1", call_id: "g1" }),
+    ];
+    setup({ events: helper });
+    expect(types()).toContain("helper_tool_call");
+    const hide = screen.getByRole("button", { name: "Hide helpers" });
+    expect(hide).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(hide);
+
+    expect(hide).toHaveAttribute("aria-pressed", "true");
+    expect(types()).not.toContain("helper_tool_call");
+    expect(types()).not.toContain("helper_tool_result");
+    expect(types()).toContain("tool_call");
+    expect(screen.getByText("· 5")).toBeInTheDocument();
+  });
+
+  it("offers no helper filter in a session without helpers", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Hide helpers" })).toBeNull();
+  });
 });

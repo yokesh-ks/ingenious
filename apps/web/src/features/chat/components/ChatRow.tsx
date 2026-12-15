@@ -61,7 +61,7 @@ export default function ChatRow({
       ? FileInputIcon
       : BrainIcon;
   const name = isTool
-    ? toolDisplayName(item.name)
+    ? (item.helper?.name ?? toolDisplayName(item.name))
     : item.role === "context"
       ? "Context injection"
       : "Think";

@@ -8,12 +8,14 @@ import {
   branches,
   chatRows,
   filterRows,
+  isHelperRow,
   type LogMode,
   type LogRow,
   logTime,
   rawRows,
   rowForChat,
   visibleRows,
+  withoutHelpers,
 } from "../model/session-log";
 import { type ChatTarget, pickInChat, revealInChat } from "./chat-locate";
 import RawDataTree from "./RawDataTree";
@@ -159,7 +161,13 @@ export default function SessionLogTab({
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
-  const all = useMemo(() => (mode === "raw" ? rawRows(events) : chatRows(events)), [events, mode]);
+  const [hideHelpers, setHideHelpers] = useState(false);
+  const every = useMemo(
+    () => (mode === "raw" ? rawRows(events) : chatRows(events)),
+    [events, mode],
+  );
+  const hasHelpers = useMemo(() => every.some(isHelperRow), [every]);
+  const all = useMemo(() => (hideHelpers ? withoutHelpers(every) : every), [every, hideHelpers]);
   const filtered = useMemo(() => filterRows(all, fragment), [all, fragment]);
   const shown = useMemo(() => visibleRows(filtered.rows, collapsed), [filtered.rows, collapsed]);
   const parents = useMemo(() => branches(filtered.rows), [filtered.rows]);
@@ -368,6 +376,20 @@ export default function SessionLogTab({
           </button>
           <span>· {count}</span>
         </span>
+        {(hasHelpers || hideHelpers) && (
+          <button
+            type="button"
+            aria-pressed={hideHelpers}
+            title="Hide the records of helper agents"
+            className={cn(CONTROL, hideHelpers && "text-primary")}
+            onClick={() => {
+              setHideHelpers((value) => !value);
+              reset();
+            }}
+          >
+            Hide helpers
+          </button>
+        )}
         {hasOlder && (
           <button type="button" disabled={loadingOlder} className={CONTROL} onClick={onLoadOlder}>
             {loadingOlder ? "Loading…" : "Load earlier"}
