@@ -7,6 +7,7 @@ import { sectionForPath } from "@/components/layout/app-sections";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import SchedulesPage from "@/features/scheduled/components/SchedulesPage";
 import { SessionTabsBar } from "@/features/session/components/SessionTabs";
 import SettingsSidebar from "@/features/settings/components/SettingsSidebar";
 import { SETTINGS_SECTIONS, settingsSectionForPath } from "@/features/settings/settings-sections";
@@ -29,6 +30,7 @@ function Page({ path }: { path: string }) {
   if (matchPath("/settings", path)) return null;
   const section = sectionForPath(path);
   if (section?.comingSoon) return <ComingSoonPage title={section.label} />;
+  if (matchPath("/scheduled", path)) return <SchedulesPage />;
   const session = matchPath("/projects/:id/sessions/:sessionId", path);
   if (session) {
     return <ProjectPage key={session.id} projectId={session.id} sessionId={session.sessionId} />;

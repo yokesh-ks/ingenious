@@ -84,7 +84,6 @@ describe("App", () => {
 
   it.each([
     ["/artifacts", "Artifacts"],
-    ["/scheduled", "Scheduled"],
     ["/plugins", "Plugins"],
     ["/sites", "Sites"],
     ["/code-review", "Code Review"],
@@ -94,6 +93,20 @@ describe("App", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     expect(screen.getByText(/coming soon/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Work" })).not.toBeInTheDocument();
+  });
+
+  it("opens the schedules page, not a placeholder, at /scheduled", async () => {
+    window.history.replaceState(null, "", "/scheduled");
+    fakeFetch({
+      "GET /api/projects": [],
+      "GET /api/schedules": [],
+      "GET /api/models": { providers: [], default: null },
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Scheduled" })).toBeInTheDocument();
+    expect(await screen.findByText(/no schedules yet/i)).toBeInTheDocument();
+    expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Work" })).not.toBeInTheDocument();
   });
 

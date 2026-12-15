@@ -1,3 +1,5 @@
+pub mod schedules;
+
 use std::str::FromStr;
 
 use sqlx::{

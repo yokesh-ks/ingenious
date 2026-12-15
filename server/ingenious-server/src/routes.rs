@@ -24,7 +24,8 @@ pub fn router() -> Router<Arc<AppState>> {
                 .merge(crate::settings::router())
                 .merge(crate::github::router())
                 .merge(crate::skills::router())
-                .merge(crate::extensions::router()),
+                .merge(crate::extensions::router())
+                .merge(crate::schedules::router()),
         )
         .route("/ws", get(ws_handler))
 }

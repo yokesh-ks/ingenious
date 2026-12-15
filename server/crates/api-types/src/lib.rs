@@ -1,5 +1,9 @@
+mod schedules;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+pub use schedules::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
@@ -1635,6 +1639,10 @@ pub fn typescript_bindings() -> String {
         MoveToProjectRequest::decl(&cfg),
         PresentedFiles::decl(&cfg),
         PresentedFile::decl(&cfg),
+        ScheduleRule::decl(&cfg),
+        Schedule::decl(&cfg),
+        CreateScheduleRequest::decl(&cfg),
+        UpdateScheduleRequest::decl(&cfg),
         OpenApp::decl(&cfg),
         OpenInRequest::decl(&cfg),
         FileApplication::decl(&cfg),

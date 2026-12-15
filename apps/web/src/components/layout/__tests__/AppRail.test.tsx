@@ -13,6 +13,7 @@ describe("AppRail", () => {
     const links = railLinks("/");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Work", "/"],
+      ["Scheduled", "/scheduled"],
       ["Settings", "/settings"],
     ]);
   });
@@ -21,7 +22,7 @@ describe("AppRail", () => {
     // Coming-soon sections never appear as rail links, whatever the active path.
     for (const path of ["/", "/scheduled", "/plugins", "/code-review"]) {
       const links = railLinks(path);
-      expect(links.map((link) => link.textContent)).toEqual(["Work", "Settings"]);
+      expect(links.map((link) => link.textContent)).toEqual(["Work", "Scheduled", "Settings"]);
     }
   });
 
@@ -30,6 +31,7 @@ describe("AppRail", () => {
     ["/projects/p1", "Work"],
     ["/projects/p1/sessions/s1", "Work"],
     ["/settings", "Settings"],
+    ["/scheduled", "Scheduled"],
   ])("marks only the active section at %s", (path, label) => {
     const current = railLinks(path).filter((link) => link.hasAttribute("aria-current"));
     expect(current.map((link) => link.textContent)).toEqual([label]);

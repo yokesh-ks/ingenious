@@ -1,0 +1,71 @@
+//! Scheduled chats (PRD §6.2 Scheduled chats).
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::SessionModel;
+
+/// When a schedule repeats, in the local time zone of the machine running
+/// Ingenious. Hours run 0–23, minutes 0–59, weekdays 0 (Sunday) to 6.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ScheduleRule {
+    /// Every hour, at `minute` past.
+    Hourly { minute: u8 },
+    /// Every day at `hour`:`minute`.
+    Daily { hour: u8, minute: u8 },
+    /// Every week on `weekday` at `hour`:`minute`.
+    Weekly { weekday: u8, hour: u8, minute: u8 },
+    /// A standard five-field cron expression: minute, hour, day of month,
+    /// month and day of week.
+    Cron { expression: String },
+}
+
+/// A prompt that runs as a new chat at each due time. Times are
+/// milliseconds since the Unix epoch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Schedule {
+    pub id: String,
+    pub name: String,
+    pub prompt: String,
+    pub rule: ScheduleRule,
+    pub model: SessionModel,
+    /// The chat folder its runs' chats are filed in; `None` for none.
+    pub folder_id: Option<String>,
+    pub paused: bool,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    /// When it next runs; `None` while paused.
+    #[ts(type = "number | null")]
+    pub next_run_at: Option<i64>,
+}
+
+/// Body of `POST /api/schedules`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateScheduleRequest {
+    pub name: String,
+    pub prompt: String,
+    pub rule: ScheduleRule,
+    pub model: SessionModel,
+    #[serde(default)]
+    #[ts(optional)]
+    pub folder_id: Option<String>,
+}
+
+/// Body of `PATCH /api/schedules/{id}`: what to change; a missing field
+/// stays as it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UpdateScheduleRequest {
+    #[serde(default)]
+    #[ts(optional)]
+    pub name: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub prompt: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub rule: Option<ScheduleRule>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub model: Option<SessionModel>,
+}

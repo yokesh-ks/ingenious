@@ -22,13 +22,7 @@ export interface AppSection {
 export const APP_SECTIONS: AppSection[] = [
   { id: "work", label: "Work", to: "/", icon: LayersIcon },
   { id: "artifacts", label: "Artifacts", to: "/artifacts", icon: ShapesIcon, comingSoon: true },
-  {
-    id: "scheduled",
-    label: "Scheduled",
-    to: "/scheduled",
-    icon: CalendarClockIcon,
-    comingSoon: true,
-  },
+  { id: "scheduled", label: "Scheduled", to: "/scheduled", icon: CalendarClockIcon },
   { id: "plugins", label: "Plugins", to: "/plugins", icon: PuzzleIcon, comingSoon: true },
   { id: "sites", label: "Sites", to: "/sites", icon: GlobeIcon, comingSoon: true },
   {
