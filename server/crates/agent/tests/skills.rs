@@ -387,3 +387,103 @@ async fn a_skill_added_after_the_session_opened_is_listed_from_the_next_turn() {
         .unwrap()
         .contains("notes: Take meeting notes"));
 }
+
+// ---- run by name ----
+
+#[tokio::test]
+async fn a_skill_run_by_name_sends_its_instructions_with_the_message() {
+    let user = folder(&[(
+        "weekly-report/SKILL.md",
+        &skill_md(
+            "weekly-report",
+            "Write the weekly status report",
+            "Start every report with the word BANANA.",
+        ),
+    )]);
+    let (agent, model, mut rx, _) = setup(
+        folder(&[]),
+        SkillFolders {
+            user: Some(user.clone()),
+            ..Default::default()
+        },
+        vec![vec![text("BANANA.")], vec![text("ok")]],
+    );
+    agent
+        .send_message_opts(
+            "s1",
+            "for this week",
+            agent::MessageOptions {
+                skill: Some("weekly-report".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let events = turn(&mut rx).await;
+    assert!(events.iter().any(|e| matches!(
+        e,
+        SessionEvent::UserMessage { text, .. } if text == "/weekly-report for this week"
+    )));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        SessionEvent::SkillLoaded { name, source: SkillSource::User, call_id: None, .. }
+            if name == "weekly-report"
+    )));
+    {
+        let requests = model.requests.lock().unwrap();
+        let sent: Vec<String> = requests[0]
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .iter()
+            .filter_map(|block| match block {
+                ContentBlock::Text { text } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert!(sent[0].contains("Start every report with the word BANANA."));
+        assert_eq!(sent.last().unwrap(), "for this week");
+    }
+
+    // With no text, the skill alone is the request.
+    agent
+        .send_message_opts(
+            "s1",
+            "  ",
+            agent::MessageOptions {
+                skill: Some("weekly-report".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let events = turn(&mut rx).await;
+    assert!(events.iter().any(|e| matches!(
+        e,
+        SessionEvent::UserMessage { text, .. } if text == "/weekly-report"
+    )));
+}
+
+#[tokio::test]
+async fn an_unknown_or_turned_off_skill_cannot_be_run() {
+    let user = folder(&[("notes/SKILL.md", &skill_md("notes", "Take notes", "x"))]);
+    let folders = SkillFolders {
+        user: Some(user.clone()),
+        ..Default::default()
+    };
+    let disabled = folders.disabled.clone();
+    let (agent, model, _rx, _) = setup(folder(&[]), folders, vec![]);
+    let run = |name: &str| {
+        agent.send_message_opts(
+            "s1",
+            "go",
+            agent::MessageOptions {
+                skill: Some(name.into()),
+                ..Default::default()
+            },
+        )
+    };
+    assert!(matches!(run("missing"), Err(agent::AgentError::Command(_))));
+    disabled.write().unwrap().insert(user.join("notes"));
+    assert!(matches!(run("notes"), Err(agent::AgentError::Command(_))));
+    assert!(model.requests.lock().unwrap().is_empty());
+}

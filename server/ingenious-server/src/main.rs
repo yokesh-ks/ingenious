@@ -4,6 +4,7 @@ mod projects;
 mod routes;
 mod server_info;
 mod settings;
+mod skills;
 mod state;
 mod terminal;
 

@@ -774,6 +774,11 @@ pub enum ClientMessage {
         #[serde(default = "offer_tools", skip_serializing_if = "Clone::clone")]
         #[ts(as = "Option<bool>", optional)]
         tools: bool,
+        /// A skill the user ran by name: its instructions go with the
+        /// message (PRD §6.1 Skills). `text` may then be empty.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        skill: Option<String>,
     },
     /// Stop the running turn in `session_id` at its next step.
     Interrupt { session_id: String },
@@ -1276,6 +1281,18 @@ pub enum SessionEvent {
     },
 }
 
+/// An installed skill (PRD §6.1 Skills), as the composer's `/` list and
+/// Settings show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Skill {
+    pub name: String,
+    pub description: String,
+    pub source: SkillSource,
+    /// The skill's folder.
+    pub path: String,
+    pub enabled: bool,
+}
+
 /// Where a skill comes from (PRD §6.1 Skills).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1526,6 +1543,7 @@ pub fn typescript_bindings() -> String {
         TodoItem::decl(&cfg),
         TodoStatus::decl(&cfg),
         SkillSource::decl(&cfg),
+        Skill::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

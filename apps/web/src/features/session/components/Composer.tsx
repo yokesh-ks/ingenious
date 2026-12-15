@@ -23,6 +23,7 @@ import {
   findSlashCommand,
   matchSlashCommands,
   type SlashCommand,
+  skillCommands,
 } from "@/lib/slash-commands";
 
 interface ComposerProps {
@@ -34,6 +35,8 @@ interface ComposerProps {
   onStop?: () => void;
   /** The project whose files `@` offers; without it `@` does nothing special. */
   projectId?: string;
+  /** The session whose skills `/` offers beside the commands. */
+  sessionId?: string;
   /** Focus the message box when the composer appears. */
   focusOnMount?: boolean;
   /** Controls at the left of the box's bottom row. */
@@ -66,6 +69,7 @@ export default function Composer({
   busy = false,
   onStop,
   projectId,
+  sessionId,
   focusOnMount = false,
   startControls,
   endControls,
@@ -84,6 +88,8 @@ export default function Composer({
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [caret, setCaret] = useState(0);
   const [files, setFiles] = useState<string[] | null>(null);
+  /** The session's skills, read each time `/` opens the list. */
+  const [skills, setSkills] = useState<SlashCommand[] | null>(null);
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [commandIndex, setCommandIndex] = useState(0);
@@ -116,7 +122,7 @@ export default function Composer({
     undo: onUndoCommand,
     search: openSearch,
   };
-  const commands = dismissedFor === value ? [] : matchSlashCommands(value);
+  const commands = dismissedFor === value ? [] : matchSlashCommands(value, skills ?? []);
   const activeCommand = Math.min(commandIndex, commands.length - 1);
 
   useEffect(() => {
@@ -141,12 +147,28 @@ export default function Composer({
     };
   }, [wantsFiles, projectId]);
 
+  const slashTyped = value.startsWith("/");
+  useEffect(() => {
+    if (!slashTyped || !sessionId) {
+      setSkills(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .sessionSkills(sessionId)
+      .then((list) => !cancelled && setSkills(skillCommands(list)))
+      .catch(() => !cancelled && setSkills([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [slashTyped, sessionId]);
+
   const canSend = value.trim() !== "";
 
   function handleSubmit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSend) return;
-    const command = findSlashCommand(value);
+    const command = findSlashCommand(value, skills ?? []);
     if (command) {
       run(command, value.trim());
       return;
@@ -175,6 +197,12 @@ export default function Composer({
       // A menu it opens returns focus to whatever has it now, so make that the box.
       input.current?.focus();
       if (appCommands[command.name]?.() && text === `/${command.name}`) setValue("");
+      return;
+    }
+    if (command.runs === "skill") {
+      // The skill goes with the words after its name, which may be none.
+      const request = text.slice(command.name.length + 1).trim();
+      if (onSend(request, { skill: command.name })) setValue("");
       return;
     }
     send(text);
@@ -222,6 +250,12 @@ export default function Composer({
   /** Runs a command picked in the palette; a dimmed one cannot be picked. */
   function choose(command: SlashCommand) {
     if (command.unavailable(context)) return;
+    if (command.runs === "skill") {
+      // A skill runs with the next message: what to do with it follows.
+      setValue(`/${command.name} `);
+      input.current?.focus();
+      return;
+    }
     run(command, `/${command.name}`);
   }
 

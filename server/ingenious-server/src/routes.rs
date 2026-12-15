@@ -22,7 +22,8 @@ pub fn router() -> Router<Arc<AppState>> {
             "/api",
             crate::projects::router()
                 .merge(crate::settings::router())
-                .merge(crate::github::router()),
+                .merge(crate::github::router())
+                .merge(crate::skills::router()),
         )
         .route("/ws", get(ws_handler))
 }
@@ -118,19 +119,29 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
             session_id,
             text,
             tools,
+            skill,
         } => {
             ensure_open(state, &session_id).await;
+            // A skill run by name is recorded as typed.
+            let recorded = match &skill {
+                Some(name) => format!("/{name} {text}").trim_end().to_string(),
+                None => text.clone(),
+            };
             // Record first so the title is in place when the sidebar
             // refreshes on `turn_started`.
             let title =
-                match services::projects::record_message(&state.db, &session_id, &text).await {
+                match services::projects::record_message(&state.db, &session_id, &recorded).await {
                     Ok(title) => title,
                     Err(err) => {
                         tracing::warn!(%err, %session_id, "cannot record session activity");
                         None
                     }
                 };
-            if let Err(err) = state.agent.send_message_with(&session_id, &text, tools) {
+            let options = agent::MessageOptions {
+                offer_tools: tools,
+                skill,
+            };
+            if let Err(err) = state.agent.send_message_opts(&session_id, &text, options) {
                 state.events.publish(SessionEvent::Error {
                     session_id: session_id.clone(),
                     message: err.to_string(),

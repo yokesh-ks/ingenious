@@ -95,6 +95,25 @@ struct UndoPoint {
     compacted: bool,
 }
 
+/// How a message is sent (see [`Agent::send_message_opts`]).
+#[derive(Debug, Clone)]
+pub struct MessageOptions {
+    /// False sends a quick answer, offering the model no tools.
+    pub offer_tools: bool,
+    /// A skill the user ran by name, whose instructions go with the
+    /// message.
+    pub skill: Option<String>,
+}
+
+impl Default for MessageOptions {
+    fn default() -> Self {
+        Self {
+            offer_tools: true,
+            skill: None,
+        }
+    }
+}
+
 #[derive(Default)]
 struct SessionState {
     /// The session's file tools, rooted at its project folder.
@@ -292,6 +311,16 @@ impl Agent {
 
     pub fn skill_folders(&self) -> &skills::SkillFolders {
         &self.skills
+    }
+
+    /// The skills an open session can load now; `None` when it is not
+    /// open.
+    pub fn session_skills(&self, session_id: &str) -> Option<Vec<skills::Skill>> {
+        let tools = {
+            let sessions = self.sessions.lock().unwrap();
+            sessions.get(session_id)?.tools.clone()?
+        };
+        Some(self.skills_for(&tools))
     }
 
     /// The skills a session in the folder `tools` works in can load.
@@ -891,13 +920,39 @@ impl Agent {
         text: &str,
         offer_tools: bool,
     ) -> Result<(), AgentError> {
+        self.send_message_opts(
+            session_id,
+            text,
+            MessageOptions {
+                offer_tools,
+                skill: None,
+            },
+        )
+    }
+
+    /// Like [`Agent::send_message`], with `options`. A message that runs a
+    /// skill starts a new turn with the skill's instructions (PRD §6.1
+    /// Skills); it may have no text, and cannot steer a running turn.
+    pub fn send_message_opts(
+        &self,
+        session_id: &str,
+        text: &str,
+        options: MessageOptions,
+    ) -> Result<(), AgentError> {
+        let MessageOptions { offer_tools, skill } = options;
         let text = text.trim();
-        if text.is_empty() {
+        if text.is_empty() && skill.is_none() {
             return Err(AgentError::EmptyMessage);
         }
+        // A skill run by name is shown as the user typed it.
+        let shown = match &skill {
+            Some(name) if text.is_empty() => format!("/{name}"),
+            Some(name) => format!("/{name} {text}"),
+            None => text.to_string(),
+        };
         let user_message = |source| SessionEvent::UserMessage {
             session_id: session_id.to_string(),
-            text: text.to_string(),
+            text: shown.clone(),
             source,
         };
         let steer = |session: &mut SessionState| {
@@ -911,6 +966,11 @@ impl Agent {
                 .filter(|s| s.tools.is_some())
                 .ok_or(AgentError::UnknownSession)?;
             if session.running {
+                if skill.is_some() {
+                    return Err(AgentError::Command(
+                        "a skill cannot run while a turn is running".into(),
+                    ));
+                }
                 steer(session);
                 return Ok(());
             }
@@ -921,9 +981,23 @@ impl Agent {
         // outside the lock.
         let expansion = tools
             .as_ref()
+            .filter(|_| skill.is_none())
             .and_then(|tools| commands::expand(text, tools))
             .transpose()
             .map_err(AgentError::Command)?;
+        let ran = match (&skill, &tools) {
+            (Some(name), Some(tools)) => {
+                let found = self
+                    .skills
+                    .find(skill_project(tools), name)
+                    .ok_or_else(|| {
+                        AgentError::Command(format!("there is no skill named {name}"))
+                    })?;
+                let text = found.render().map_err(AgentError::Command)?;
+                Some((found, text))
+            }
+            _ => None,
+        };
         // Skills added, removed or turned off since the last turn apply
         // from this one.
         let skills = tools
@@ -936,6 +1010,11 @@ impl Agent {
             .filter(|s| s.tools.is_some())
             .ok_or(AgentError::UnknownSession)?;
         if session.running {
+            if skill.is_some() {
+                return Err(AgentError::Command(
+                    "a skill cannot run while a turn is running".into(),
+                ));
+            }
             steer(session);
             return Ok(());
         }
@@ -943,6 +1022,10 @@ impl Agent {
         self.events.publish(user_message(MessageSource::Human));
         let (prompt, read_only) = match expansion {
             Some(expansion) => (expansion.prompt, expansion.read_only),
+            None if text.is_empty() => (
+                format!("Follow the {} skill.", skill.as_deref().unwrap_or_default()),
+                false,
+            ),
             None => (text.to_string(), false),
         };
         let notes = std::mem::take(&mut session.notes);
@@ -953,6 +1036,16 @@ impl Agent {
         });
         let mut conversation = session.history.clone();
         let mut content = text_blocks(notes);
+        if let Some((found, instructions)) = ran {
+            self.events.publish(SessionEvent::SkillLoaded {
+                session_id: session_id.to_string(),
+                name: found.name.clone(),
+                source: found.source,
+                path: found.dir.to_string_lossy().into_owned(),
+                call_id: None,
+            });
+            content.push(ContentBlock::Text { text: instructions });
+        }
         content.push(ContentBlock::Text { text: prompt });
         conversation.push(ChatMessage::user(content));
         let turn_tools = match session.tools.as_ref() {

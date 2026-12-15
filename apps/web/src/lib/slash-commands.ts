@@ -21,8 +21,9 @@ export interface SlashCommand {
   name: string;
   description: string;
   /** `agent`: sent to the server, which expands it into the prompt of a
-   * new turn. `app`: the web UI runs it itself and sends nothing. */
-  runs: "agent" | "app";
+   * new turn. `app`: the web UI runs it itself and sends nothing. `skill`:
+   * an installed skill, sent with the message that follows it. */
+  runs: "agent" | "app" | "skill";
   /** Why the command does not apply now, or `null` when it does. */
   unavailable: (context: CommandContext) => string | null;
 }
@@ -88,21 +89,37 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   },
 ];
 
+/**
+ * The session's skills as commands, after the built-in ones (PRD §6.1
+ * Skills). A skill named like a built-in command is left out, since the
+ * command wins.
+ */
+export function skillCommands(skills: { name: string; description: string }[]): SlashCommand[] {
+  return skills
+    .filter((skill) => !SLASH_COMMANDS.some((command) => command.name === skill.name))
+    .map((skill) => ({
+      name: skill.name,
+      description: skill.description,
+      runs: "skill",
+      unavailable: idleOnly,
+    }));
+}
+
 /** The command `text` runs, with or without arguments, or `null` when it
- * names no known command. */
-export function findSlashCommand(text: string): SlashCommand | null {
+ * names no known command. `extra` adds commands such as skills. */
+export function findSlashCommand(text: string, extra: SlashCommand[] = []): SlashCommand | null {
   const match = /^\/(\S+)(\s|$)/.exec(text.trim());
   if (!match) return null;
-  return SLASH_COMMANDS.find((command) => command.name === match[1]) ?? null;
+  return [...SLASH_COMMANDS, ...extra].find((command) => command.name === match[1]) ?? null;
 }
 
 /**
  * The commands `text` could be the start of: it must begin with `/` and
- * hold no arguments yet.
+ * hold no arguments yet. `extra` adds commands such as skills.
  */
-export function matchSlashCommands(text: string): SlashCommand[] {
+export function matchSlashCommands(text: string, extra: SlashCommand[] = []): SlashCommand[] {
   const match = /^\/(\S*)$/.exec(text);
   if (!match) return [];
   const typed = match[1].toLowerCase();
-  return SLASH_COMMANDS.filter((command) => command.name.startsWith(typed));
+  return [...SLASH_COMMANDS, ...extra].filter((command) => command.name.startsWith(typed));
 }

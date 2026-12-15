@@ -533,6 +533,7 @@ function addUsage(sum: Usage | null, add: Usage): Usage {
 /** The instruction files a system prompt holds, by their tags. */
 function instructionFiles(text: string): string {
   const files = [...text.matchAll(/<project_instructions path="([^"]+)">/g)].map((m) => m[1]);
+  if (text.includes("<available_skills>")) files.push("available skills");
   return files.length > 0 ? files.join(", ") : "system prompt";
 }
 

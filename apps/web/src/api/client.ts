@@ -42,6 +42,7 @@ import type {
   SetProviderCustomizationRequest,
   SetRatingRequest,
   SetSessionModelRequest,
+  Skill,
   TerminalShells,
   TurnRating,
   UpdateSessionRequest,
@@ -301,6 +302,9 @@ export const api = {
    * when it cannot be undone. */
   undoMessage: (sessionId: string) =>
     post<void>(`/api/sessions/${encodeURIComponent(sessionId)}/undo`, {}),
+  /** The skills a session can run by name from the composer. */
+  sessionSkills: (sessionId: string) =>
+    request<Skill[]>(`/api/sessions/${encodeURIComponent(sessionId)}/skills`),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),
 };
