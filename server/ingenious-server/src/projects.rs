@@ -37,6 +37,7 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/projects/{id}/network", put(set_project_network))
         .route("/projects/{id}/open-in", post(open_project_in))
+        .route("/sessions/search", get(search_sessions))
         .route(
             "/sessions/{id}",
             axum::routing::patch(update_session).delete(delete_session),
@@ -1133,6 +1134,30 @@ async fn list_sessions(
         session.running = state.agent.is_running(&session.id);
     }
     Ok(Json(sessions))
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    #[serde(default)]
+    q: String,
+    limit: Option<i64>,
+}
+
+/// Sessions shown by a search, unless the request asks for fewer.
+const DEFAULT_FOUND_SESSIONS: i64 = 20;
+
+/// The sessions and chats whose title contains `q`, most recently active
+/// first, for the composer's search (PRD §6.2 Projects and session list).
+async fn search_sessions(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Vec<api_types::FoundSession>> {
+    let limit = query.limit.unwrap_or(DEFAULT_FOUND_SESSIONS);
+    let mut found = projects::search_sessions(&state.db, &query.q, limit).await?;
+    for item in &mut found {
+        item.session.running = state.agent.is_running(&item.session.id);
+    }
+    Ok(Json(found))
 }
 
 #[derive(Deserialize)]
@@ -3189,6 +3214,33 @@ mod tests {
         // The summary request's tokens count toward the session's usage.
         let (_, stats) = get_json(&format!("{api}/sessions/{id}/stats")).await;
         assert_eq!(stats["usage"]["input"], 20);
+    }
+
+    #[tokio::test]
+    async fn sessions_are_searched_by_title_with_their_project_names() {
+        let (api, _state) = start_with(Arc::new(HangModel::default())).await;
+        let (project_id, sessions) = project_with_sessions(&api, 2).await;
+        let id = sessions[0]["id"].as_str().unwrap();
+        let res = reqwest::Client::new()
+            .patch(format!("{api}/sessions/{id}"))
+            .json(&json!({ "title": "Fix the login bug" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+
+        let (status, found) = get_json(&format!("{api}/sessions/search?q=LOGIN")).await;
+        assert_eq!(status, StatusCode::OK);
+        let found = found.as_array().unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["id"], id);
+        assert_eq!(found[0]["title"], "Fix the login bug");
+        assert_eq!(found[0]["project_id"], project_id.as_str());
+        assert!(found[0]["project_name"].is_string());
+        assert_eq!(found[0]["running"], false);
+
+        let (_, all) = get_json(&format!("{api}/sessions/search?limit=1")).await;
+        assert_eq!(all.as_array().unwrap().len(), 1);
     }
 
     #[tokio::test]

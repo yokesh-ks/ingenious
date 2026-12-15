@@ -73,6 +73,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     unavailable: (context) => (context.canCompact ? idleOnly(context) : "Not available here"),
   },
   {
+    name: "search",
+    description: "Search the project's files and your sessions (Ctrl+P or ⌘P)",
+    runs: "app",
+    // The composer itself opens the search, during a turn too.
+    unavailable: () => null,
+  },
+  {
     name: "undo",
     description: "Undo your last message, so the next one starts from before it",
     runs: "app",

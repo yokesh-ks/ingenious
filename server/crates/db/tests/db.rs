@@ -251,6 +251,41 @@ async fn chats_are_listed_apart_from_project_sessions_pinned_first() {
     assert_eq!(db::list_sessions(&pool, &p.id).await.unwrap().len(), 1);
 }
 
+#[tokio::test]
+async fn sessions_and_chats_are_searched_by_title_newest_first_and_limited() {
+    let pool = pool().await;
+    let p = db::upsert_project(&pool, "/a", "a", 1).await.unwrap();
+    db::create_session(&pool, &p.id, "Fix the Login bug", 1)
+        .await
+        .unwrap();
+    db::create_session(&pool, &p.id, "Write docs", 2)
+        .await
+        .unwrap();
+    db::create_chat_session(
+        &pool,
+        std::path::Path::new("/chats"),
+        "login ideas",
+        3,
+        None,
+    )
+    .await
+    .unwrap();
+
+    let titles = |rows: Vec<SessionRow>| rows.into_iter().map(|s| s.title).collect::<Vec<_>>();
+    assert_eq!(
+        titles(db::search_sessions(&pool, "LOGIN", 10).await.unwrap()),
+        ["login ideas", "Fix the Login bug"]
+    );
+    assert_eq!(
+        titles(db::search_sessions(&pool, "", 2).await.unwrap()),
+        ["login ideas", "Write docs"]
+    );
+    assert!(db::search_sessions(&pool, "%", 10)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
 /// A database file left by the migrations before chats, holding a project
 /// session with a model, a pin and a rating.
 async fn database_before_chats(path: &std::path::Path) {

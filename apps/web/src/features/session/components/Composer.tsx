@@ -8,6 +8,7 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import ComposerSearch, { sessionPath } from "@/features/session/components/ComposerSearch";
 import type { SendOptions } from "@/features/session/hooks/use-session";
 import {
   findMentionToken,
@@ -16,6 +17,7 @@ import {
   matchFiles,
   splitPath,
 } from "@/lib/file-mentions";
+import { navigate } from "@/lib/router";
 import {
   type CommandContext,
   findSlashCommand,
@@ -87,6 +89,8 @@ export default function Composer({
   const [commandIndex, setCommandIndex] = useState(0);
   /** Why the command just tried could not run. */
   const [notice, setNotice] = useState<string | null>(null);
+  /** Whether the search over files and sessions is open. */
+  const [searching, setSearching] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   /** Where to put the caret once the inserted mention is rendered. */
   const pendingCaret = useRef<number | null>(null);
@@ -110,6 +114,7 @@ export default function Composer({
     export: onExportCommand,
     compact: onCompactCommand,
     undo: onUndoCommand,
+    search: openSearch,
   };
   const commands = dismissedFor === value ? [] : matchSlashCommands(value);
   const activeCommand = Math.min(commandIndex, commands.length - 1);
@@ -123,7 +128,7 @@ export default function Composer({
     pendingCaret.current = null;
   });
 
-  const wantsFiles = token !== null && files === null;
+  const wantsFiles = (token !== null || searching) && files === null;
   useEffect(() => {
     if (!wantsFiles || !projectId) return;
     let cancelled = false;
@@ -175,6 +180,24 @@ export default function Composer({
     send(text);
   }
 
+  /** Opens the search over the project's files and the user's sessions. */
+  function openSearch(): boolean {
+    setSearching(true);
+    return true;
+  }
+
+  /** Inserts a file found by the search as a mention at the caret. */
+  function insertFound(path: string) {
+    const before = value.slice(0, caret);
+    const gap = before === "" || /\s$/.test(before) ? "" : " ";
+    const inserted = `${gap}@${path} `;
+    setValue(before + inserted + value.slice(caret));
+    const next = caret + inserted.length;
+    setCaret(next);
+    pendingCaret.current = next;
+    input.current?.focus();
+  }
+
   function complete(name: string) {
     setValue(`/${name}`);
     input.current?.focus();
@@ -203,189 +226,207 @@ export default function Composer({
   }
 
   return (
-    <form
-      className="relative mx-auto w-full max-w-3xl"
-      aria-label="Composer"
-      onSubmit={handleSubmit}
-    >
-      {commands.length > 0 && (
-        <div
-          id="slash-commands"
-          role="listbox"
-          aria-label="Slash commands"
-          className="absolute bottom-full left-0 mb-2 w-full max-w-sm overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
-        >
-          {commands.map((command, index) => {
-            const reason = command.unavailable(context);
-            return (
-              <div
-                key={command.name}
-                role="option"
-                aria-selected={index === activeCommand}
-                aria-disabled={reason !== null}
-                tabIndex={-1}
-                className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(command)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") choose(command);
-                }}
-              >
-                <span className="font-mono">/{command.name}</span>
-                <span className="min-w-0 truncate text-muted-foreground">
-                  {command.description}
-                </span>
-                {reason && (
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{reason}</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {notice && commands.length === 0 && mentions.length === 0 && (
-        <p
-          role="status"
-          className="absolute bottom-full left-0 mb-2 rounded-md border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-md"
-        >
-          {notice}
-        </p>
-      )}
-      {mentions.length > 0 && (
-        <div
-          id="file-mentions"
-          role="listbox"
-          aria-label="Project files"
-          className="absolute bottom-full left-0 mb-2 w-full max-w-md overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
-        >
-          {mentions.map((path, index) => {
-            const { name, folder } = splitPath(path);
-            return (
-              <div
-                key={path}
-                role="option"
-                aria-selected={index === Math.min(mentionIndex, mentions.length - 1)}
-                tabIndex={-1}
-                className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => mention(path)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") mention(path);
-                }}
-              >
-                <span className="font-mono">{name}</span>
-                {folder && <span className="min-w-0 truncate text-muted-foreground">{folder}</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <InputGroup>
-        <InputGroupTextarea
-          ref={input}
-          placeholder="Ask Ingenious to do something…"
-          className="p-3.5"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setCaret(event.target.selectionStart);
-            setMentionIndex(0);
-            setCommandIndex(0);
-            setNotice(null);
-          }}
-          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-          aria-controls={
-            mentions.length > 0
-              ? "file-mentions"
-              : commands.length > 0
-                ? "slash-commands"
-                : undefined
-          }
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (mentions.length > 0) {
-              const active = Math.min(mentionIndex, mentions.length - 1);
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    <>
+      <ComposerSearch
+        open={searching}
+        onOpenChange={setSearching}
+        files={projectId ? files : []}
+        onChooseFile={insertFound}
+        onChooseSession={(session) => navigate(sessionPath(session))}
+      />
+      <form
+        className="relative mx-auto w-full max-w-3xl"
+        aria-label="Composer"
+        onSubmit={handleSubmit}
+      >
+        {commands.length > 0 && (
+          <div
+            id="slash-commands"
+            role="listbox"
+            aria-label="Slash commands"
+            className="absolute bottom-full left-0 mb-2 w-full max-w-sm overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            {commands.map((command, index) => {
+              const reason = command.unavailable(context);
+              return (
+                <div
+                  key={command.name}
+                  role="option"
+                  aria-selected={index === activeCommand}
+                  aria-disabled={reason !== null}
+                  tabIndex={-1}
+                  className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(command)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") choose(command);
+                  }}
+                >
+                  <span className="font-mono">/{command.name}</span>
+                  <span className="min-w-0 truncate text-muted-foreground">
+                    {command.description}
+                  </span>
+                  {reason && (
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{reason}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {notice && commands.length === 0 && mentions.length === 0 && (
+          <p
+            role="status"
+            className="absolute bottom-full left-0 mb-2 rounded-md border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-md"
+          >
+            {notice}
+          </p>
+        )}
+        {mentions.length > 0 && (
+          <div
+            id="file-mentions"
+            role="listbox"
+            aria-label="Project files"
+            className="absolute bottom-full left-0 mb-2 w-full max-w-md overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            {mentions.map((path, index) => {
+              const { name, folder } = splitPath(path);
+              return (
+                <div
+                  key={path}
+                  role="option"
+                  aria-selected={index === Math.min(mentionIndex, mentions.length - 1)}
+                  tabIndex={-1}
+                  className="flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => mention(path)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") mention(path);
+                  }}
+                >
+                  <span className="font-mono">{name}</span>
+                  {folder && (
+                    <span className="min-w-0 truncate text-muted-foreground">{folder}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <InputGroup>
+          <InputGroupTextarea
+            ref={input}
+            placeholder="Ask Ingenious to do something…"
+            className="p-3.5"
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setCaret(event.target.selectionStart);
+              setMentionIndex(0);
+              setCommandIndex(0);
+              setNotice(null);
+            }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            aria-controls={
+              mentions.length > 0
+                ? "file-mentions"
+                : commands.length > 0
+                  ? "slash-commands"
+                  : undefined
+            }
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "p") {
+                event.preventDefault();
+                openSearch();
+                return;
+              }
+              if (mentions.length > 0) {
+                const active = Math.min(mentionIndex, mentions.length - 1);
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  const step = event.key === "ArrowDown" ? 1 : -1;
+                  setMentionIndex((active + step + mentions.length) % mentions.length);
+                  return;
+                }
+                if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
+                  event.preventDefault();
+                  mention(mentions[active]);
+                  return;
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setDismissedMention(mentionKey);
+                  return;
+                }
+              }
+              if (commands.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
                 event.preventDefault();
                 const step = event.key === "ArrowDown" ? 1 : -1;
-                setMentionIndex((active + step + mentions.length) % mentions.length);
-                return;
-              }
-              if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
+                setCommandIndex((activeCommand + step + commands.length) % commands.length);
+              } else if (event.key === "Escape" && commands.length > 0) {
                 event.preventDefault();
-                mention(mentions[active]);
-                return;
-              }
-              if (event.key === "Escape") {
+                setDismissedFor(value);
+              } else if (event.key === "Tab" && !event.shiftKey && commands.length > 0) {
                 event.preventDefault();
-                setDismissedMention(mentionKey);
-                return;
+                completeSelected();
+              } else if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                const selected = commands[activeCommand];
+                if (selected) choose(selected);
+                else handleSubmit();
               }
-            }
-            if (commands.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-              event.preventDefault();
-              const step = event.key === "ArrowDown" ? 1 : -1;
-              setCommandIndex((activeCommand + step + commands.length) % commands.length);
-            } else if (event.key === "Escape" && commands.length > 0) {
-              event.preventDefault();
-              setDismissedFor(value);
-            } else if (event.key === "Tab" && !event.shiftKey && commands.length > 0) {
-              event.preventDefault();
-              completeSelected();
-            } else if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              const selected = commands[activeCommand];
-              if (selected) choose(selected);
-              else handleSubmit();
-            }
-          }}
-        />
-        <InputGroupAddon align="block-end">
-          {startControls}
-          {quickAnswer && (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <InputGroupButton
-                    type="button"
-                    variant={quick ? "secondary" : "ghost"}
-                    aria-label="Quick answer"
-                    aria-pressed={quick}
-                    onClick={() => setQuick((on) => !on)}
-                  >
-                    <ZapIcon />
-                    <span className="hidden sm:inline">Quick answer</span>
-                  </InputGroupButton>
-                </TooltipTrigger>
-                <TooltipContent>Reply fast with no tools, for the next message only</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            {endControls}
-            {busy && onStop && (
-              <InputGroupButton
-                type="button"
-                size="icon-sm"
-                variant="outline"
-                aria-label="Stop the agent"
-                onClick={onStop}
-              >
-                <SquareIcon />
-              </InputGroupButton>
+            }}
+          />
+          <InputGroupAddon align="block-end">
+            {startControls}
+            {quickAnswer && (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <InputGroupButton
+                      type="button"
+                      variant={quick ? "secondary" : "ghost"}
+                      aria-label="Quick answer"
+                      aria-pressed={quick}
+                      onClick={() => setQuick((on) => !on)}
+                    >
+                      <ZapIcon />
+                      <span className="hidden sm:inline">Quick answer</span>
+                    </InputGroupButton>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Reply fast with no tools, for the next message only
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             )}
-            <InputGroupButton
-              type="submit"
-              size="icon-sm"
-              variant="default"
-              aria-label="Send message"
-              disabled={!canSend}
-            >
-              <ArrowUpIcon />
-            </InputGroupButton>
-          </div>
-        </InputGroupAddon>
-      </InputGroup>
-    </form>
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              {endControls}
+              {busy && onStop && (
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="outline"
+                  aria-label="Stop the agent"
+                  onClick={onStop}
+                >
+                  <SquareIcon />
+                </InputGroupButton>
+              )}
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                variant="default"
+                aria-label="Send message"
+                disabled={!canSend}
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            </div>
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
+    </>
   );
 }

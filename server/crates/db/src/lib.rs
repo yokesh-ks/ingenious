@@ -463,6 +463,26 @@ pub async fn list_sessions(
     Ok(rows.into_iter().map(session).collect())
 }
 
+/// Sessions and chats whose title contains `query`, ignoring case (every
+/// one when it is empty), most recently active first, at most `limit`.
+pub async fn search_sessions(
+    pool: &SqlitePool,
+    query: &str,
+    limit: i64,
+) -> Result<Vec<SessionRow>, DbError> {
+    let rows: Vec<SessionTuple> = sqlx::query_as(&format!(
+        "SELECT {SESSION_COLUMNS} FROM sessions
+         WHERE ?1 = '' OR instr(lower(title), lower(?1)) > 0
+         ORDER BY updated_at DESC, created_at DESC
+         LIMIT ?2"
+    ))
+    .bind(query)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(session).collect())
+}
+
 /// Records activity in a session at `now`, renaming it when `title` is
 /// given.
 pub async fn touch_session(

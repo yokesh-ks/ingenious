@@ -355,6 +355,17 @@ pub struct Session {
     pub archived: bool,
 }
 
+/// A session found by `GET /api/sessions/search`, with the name of its
+/// project (`None` for a chat), for the composer's search (PRD §6.2
+/// Projects and session list).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FoundSession {
+    #[serde(flatten)]
+    #[ts(flatten)]
+    pub session: Session,
+    pub project_name: Option<String>,
+}
+
 /// Body of `PATCH /api/sessions/{id}`: what to change about a session.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UpdateSessionRequest {
@@ -1395,6 +1406,7 @@ pub fn typescript_bindings() -> String {
         ServerInfo::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
+        FoundSession::decl(&cfg),
         OpenProjectRequest::decl(&cfg),
         RenameProjectRequest::decl(&cfg),
         UpdateSessionRequest::decl(&cfg),
