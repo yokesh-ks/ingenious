@@ -253,6 +253,24 @@ impl ModelDetails {
             reasoning: self.reasoning.or(fallback.reasoning),
         }
     }
+
+    /// The source of every known figure, to change in place.
+    pub fn sources_mut(&mut self) -> impl Iterator<Item = &mut FigureSource> {
+        let figures = [
+            &mut self.context_window,
+            &mut self.max_output,
+            &mut self.input_price,
+            &mut self.output_price,
+            &mut self.cache_read_price,
+            &mut self.cache_write_price,
+        ]
+        .into_iter()
+        .filter_map(|f| f.as_mut().map(|f| &mut f.source));
+        let flags = [&mut self.tools, &mut self.images, &mut self.reasoning]
+            .into_iter()
+            .filter_map(|f| f.as_mut().map(|f| &mut f.source));
+        figures.chain(flags)
+    }
 }
 
 /// A model provider and the models it offers, the default first.
@@ -548,10 +566,15 @@ pub struct ProviderKeyStatus {
 pub struct ProviderModel {
     pub id: String,
     pub name: String,
-    /// How many tokens the model's context holds, when its provider says.
+    /// How many tokens the model's context holds, as saved before `details`
+    /// existed; a fetched model list fills `details` instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub context_window: Option<u64>,
+    /// The figures the provider's model list reported, each with its source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub details: Option<ModelDetails>,
 }
 
 /// What the user changed about a provider, as it is saved. `None` means use
