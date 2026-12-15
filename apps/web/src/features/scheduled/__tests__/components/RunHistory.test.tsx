@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScheduleRun } from "@/api/types";
 import { fakeFetch } from "@/test/fake-fetch";
 import RunHistory from "../../components/RunHistory";
+import { formatDue } from "../../model/rules";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -78,5 +79,19 @@ describe("RunHistory", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("marks a run that started late with the time it was due", async () => {
+    const due = START - 2 * 3_600_000;
+    fakeFetch({ "GET /api/schedules/s1/runs": [run({ late: true, due_at: due })] });
+    render(<RunHistory scheduleId="s1" />);
+    expect(await screen.findByText(`late (due ${formatDue(due, START)})`)).toBeInTheDocument();
+  });
+
+  it("does not mark a run on time as late", async () => {
+    fakeFetch({ "GET /api/schedules/s1/runs": [run({})] });
+    render(<RunHistory scheduleId="s1" />);
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(screen.queryByText(/late/)).not.toBeInTheDocument();
   });
 });

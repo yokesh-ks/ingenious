@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/router";
 import { schedulesApi } from "../api/schedules";
-import { formatDuration, formatWhen } from "../model/rules";
+import { formatDue, formatDuration, formatWhen } from "../model/rules";
 
 const STATUS: Record<ScheduleRunStatus, { label: string; tone: string }> = {
   running: { label: "Running", tone: "text-foreground" },
@@ -68,6 +68,9 @@ function RunRow({ run }: { run: ScheduleRun }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className={`font-medium ${status.tone}`}>{status.label}</span>
         <time dateTime={new Date(run.started_at).toISOString()}>{formatWhen(run.started_at)}</time>
+        {run.late && (
+          <Badge variant="secondary">late (due {formatDue(run.due_at, run.started_at)})</Badge>
+        )}
         {run.finished_at !== null && run.status !== "skipped" && (
           <span className="text-muted-foreground">
             took {formatDuration(run.finished_at - run.started_at)}
