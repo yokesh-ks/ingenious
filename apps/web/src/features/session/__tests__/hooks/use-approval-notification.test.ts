@@ -44,6 +44,7 @@ function toolItem(
 afterEach(() => {
   vi.restoreAllMocks();
   mockNotification.mockReset();
+  localStorage.clear();
 });
 
 describe("useApprovalNotification", () => {
@@ -101,6 +102,18 @@ describe("useApprovalNotification", () => {
 
     it("does not notify when permission is denied", () => {
       (window.Notification as unknown as { permission: string }).permission = "denied";
+      renderHook(() => useApprovalNotification([toolItem("call1")], "My Project"));
+      expect(mockNotification).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when notifications are disabled in settings", () => {
+    beforeEach(() => {
+      setup("hidden");
+      localStorage.setItem("ingenious-notifications-enabled", "false");
+    });
+
+    it("does not fire even when tab is in the background and approval is pending", () => {
       renderHook(() => useApprovalNotification([toolItem("call1")], "My Project"));
       expect(mockNotification).not.toHaveBeenCalled();
     });

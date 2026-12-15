@@ -125,6 +125,7 @@ describe("App", () => {
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       ["Appearance", "/settings/appearance"],
+      ["Notifications", "/settings/notifications"],
       ["Providers", "/settings/providers"],
       ["Session defaults", "/settings/defaults"],
       ["Projects", "/settings/projects"],
