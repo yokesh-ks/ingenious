@@ -217,10 +217,6 @@ export function SessionPane({
     modelMenuReturn.current = null;
   }
   const panel = useRef<WorkspacePanelControl>(null);
-  const folder = useMemo<FolderSource>(
-    () => projectId ?? { session: sessionId },
-    [projectId, sessionId],
-  );
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const openPreview = useCallback(
     (port: number, page?: string) => panel.current?.openPreview(port, page),
