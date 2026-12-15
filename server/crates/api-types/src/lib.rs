@@ -1285,11 +1285,23 @@ pub enum SessionEvent {
 /// Settings show it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Skill {
+    /// Names the skill in `/api/skills/{id}`: its source, its project for
+    /// a project skill, and its name.
+    pub id: String,
     pub name: String,
     pub description: String,
     pub source: SkillSource,
     /// The skill's folder.
     pub path: String,
+    pub enabled: bool,
+    /// The project a project skill belongs to, and its name.
+    pub project_id: Option<String>,
+    pub project: Option<String>,
+}
+
+/// Body of `PATCH /api/skills/{id}`: turns a skill on or off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetSkillEnabledRequest {
     pub enabled: bool,
 }
 
@@ -1544,6 +1556,7 @@ pub fn typescript_bindings() -> String {
         TodoStatus::decl(&cfg),
         SkillSource::decl(&cfg),
         Skill::decl(&cfg),
+        SetSkillEnabledRequest::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

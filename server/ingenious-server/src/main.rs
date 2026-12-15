@@ -61,7 +61,7 @@ struct Args {
     db_path: String,
 
     /// Directory holding the skills that ship with Ingenious
-    #[arg(long)]
+    #[arg(long, global = true)]
     builtin_skills_dir: Option<PathBuf>,
 }
 
@@ -85,7 +85,7 @@ async fn main() -> anyhow::Result<()> {
                     .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
             )
             .init();
-        let code = exec::main(&args.db_path, exec_args).await;
+        let code = exec::main(&args.db_path, args.builtin_skills_dir.clone(), exec_args).await;
         std::process::exit(code);
     }
 
@@ -102,7 +102,7 @@ async fn main() -> anyhow::Result<()> {
         std::process::exit(1);
     }
 
-    let state = build_state(&args.db_path).await?;
+    let state = build_state(&args.db_path, args.builtin_skills_dir.clone()).await?;
     if let Some(dir) = &args.project_dir {
         let path = dir.canonicalize().unwrap_or_else(|_| dir.clone());
         match services::projects::open_project(&state.db, &path.to_string_lossy()).await {
@@ -146,7 +146,10 @@ async fn main() -> anyhow::Result<()> {
 
 /// Opens the database at `db_path` and sets up the agent, its providers and
 /// the saved settings, as both the server and `exec` use them.
-async fn build_state(db_path: &str) -> anyhow::Result<AppState> {
+async fn build_state(
+    db_path: &str,
+    builtin_skills_dir: Option<PathBuf>,
+) -> anyhow::Result<AppState> {
     // Migrate an existing forge.db to ingenious.db on first run after the
     // rename, so projects, sessions and saved keys survive.
     if let Err(e) = migrate_legacy_db(db_path) {
@@ -215,20 +218,23 @@ async fn build_state(db_path: &str) -> anyhow::Result<AppState> {
     settings.load_customizations(&pool, &providers).await;
     settings.load_key_results(&pool).await;
     settings.load().await;
-    Ok(AppState {
+    let state = AppState {
         db: pool,
         // Shell commands run in the OS sandbox, or not at all (ADR 0006).
         agent: Agent::with_providers(providers, events.clone())
             .with_sandbox(agent::sandbox::Sandbox::detect())
             .with_skills(agent::skills::SkillFolders {
                 user: agent::skills::user_folder(),
-                builtin: args.builtin_skills_dir.clone(),
+                builtin: builtin_skills_dir,
                 ..Default::default()
             }),
         terminals: services::terminal::Terminals::default(),
         settings,
         events,
-    })
+    };
+    // Skills the user turned off stay off across restarts (PRD §6.2 Settings).
+    skills::load_disabled(&state).await;
+    Ok(state)
 }
 
 /// Migrate an existing forge.db (and its -wal/-shm sidecars) to db_path on

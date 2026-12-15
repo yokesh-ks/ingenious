@@ -9,6 +9,7 @@ import {
   PaletteIcon,
   ServerIcon,
   SlidersIcon,
+  SparklesIcon,
 } from "lucide-react";
 import { matchPath } from "@/lib/router";
 
@@ -19,6 +20,7 @@ export type SettingsSectionId =
   | "defaults"
   | "shortcuts"
   | "projects"
+  | "skills"
   | "github"
   | "archived"
   | "server";
@@ -39,6 +41,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "defaults", label: "Session defaults", to: "/settings/defaults", icon: SlidersIcon },
   { id: "shortcuts", label: "Shortcuts", to: "/settings/shortcuts", icon: KeyboardIcon },
   { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
+  { id: "skills", label: "Skills", to: "/settings/skills", icon: SparklesIcon },
   { id: "github", label: "GitHub", to: "/settings/github", icon: GitBranchIcon },
   { id: "archived", label: "Archived Sessions", to: "/settings/archived", icon: ArchiveIcon },
   { id: "server", label: "Server", to: "/settings/server", icon: ServerIcon },

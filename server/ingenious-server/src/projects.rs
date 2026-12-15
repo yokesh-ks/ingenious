@@ -826,7 +826,7 @@ fn viewed_path(
     Ok((path, full, meta))
 }
 
-fn read_viewed_file(root: &str, requested: &str) -> Result<FileContent, ApiFailure> {
+pub(crate) fn read_viewed_file(root: &str, requested: &str) -> Result<FileContent, ApiFailure> {
     let (path, full, meta) = viewed_path(root, requested)?;
     if meta.len() > MAX_VIEWED_BYTES as u64 {
         return Err(ApiFailure(
