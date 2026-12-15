@@ -359,8 +359,8 @@ async fn update_session(
     Ok(Json(session))
 }
 
-/// Deletes a session permanently, with its event log. Returns the deleted
-/// session.
+/// Deletes a session permanently, with its event log and, for a chat, its
+/// scratch folder. Returns the deleted session.
 async fn delete_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -373,6 +373,19 @@ async fn delete_session(
         if let Err(error) = log.remove(&id) {
             tracing::warn!(%error, session = %id, "cannot delete session log");
         }
+    }
+    // A chat's scratch folder goes with it, after its record (PRD §6.2 Chats).
+    if let Some(folder) = session.folder.clone() {
+        state
+            .terminals
+            .close_project(&crate::terminal::terminal_owner::<SESSION>(&id));
+        let root = services::chats::chats_root();
+        tokio::task::spawn_blocking(move || {
+            services::chats::remove_chat_folder(&root, std::path::Path::new(&folder))
+        })
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?
+        .map_err(ApiFailure::internal)?;
     }
     Ok(Json(session))
 }
@@ -3071,5 +3084,128 @@ mod tests {
         let requests = model.0.lock().unwrap();
         let system = requests[0].system.clone().unwrap_or_default();
         assert!(!system.contains("Always respond in French."), "{system}");
+    }
+
+    #[tokio::test]
+    async fn chats_are_pinned_renamed_and_archived_and_keep_their_order_after_a_restart() {
+        crate::test_support::chat_data_dir();
+        let (api, state) = start().await;
+        let mut ids = Vec::new();
+        for _ in 0..3 {
+            let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+            ids.push(chat["id"].as_str().unwrap().to_string());
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let (status, pinned) = send(
+            reqwest::Method::PATCH,
+            &format!("{api}/sessions/{}", ids[0]),
+            json!({ "pinned": true, "title": "Trip" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(pinned["pinned"], true);
+        assert_eq!(pinned["title"], "Trip");
+        let (status, archived) = send(
+            reqwest::Method::PATCH,
+            &format!("{api}/sessions/{}", ids[1]),
+            json!({ "archived": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(archived["archived"], true);
+
+        let order = |list: &Value| -> Vec<(String, bool)> {
+            list.as_array()
+                .unwrap()
+                .iter()
+                .filter(|c| ids.iter().any(|id| c["id"] == id.as_str()))
+                .map(|c| (c["id"].as_str().unwrap().to_string(), c["archived"] == true))
+                .collect()
+        };
+        let (_, before) = get_json(&format!("{api}/chats")).await;
+        // Pinned first, then the most recently active.
+        assert_eq!(
+            order(&before),
+            vec![
+                (ids[0].clone(), false),
+                (ids[2].clone(), false),
+                (ids[1].clone(), true)
+            ]
+        );
+
+        // A new server on the same database, as after a restart.
+        let restarted = Arc::new(AppState {
+            db: state.db.clone(),
+            events: EventService::new(),
+            agent: Agent::new(Arc::new(NoModel), EventService::new()),
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new().nest("/api", router()).with_state(restarted);
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let (_, after) = get_json(&format!("http://{addr}/api/chats")).await;
+        assert_eq!(order(&after), order(&before));
+    }
+
+    #[tokio::test]
+    async fn deleting_a_chat_removes_its_scratch_folder_but_not_while_it_runs() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, state) = start_with(Arc::new(HangModel::default())).await;
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+        let folder = data.join("chats").join(id);
+        fs::write(folder.join("notes.md"), "keep me until deleted").unwrap();
+        let url = format!("{api}/sessions/{id}");
+
+        state.agent.send_message(id, "work").unwrap();
+        let (status, body) = send(reqwest::Method::DELETE, &url, json!(null)).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert!(
+            body["error"].as_str().unwrap().contains("deleting"),
+            "{body}"
+        );
+        assert!(folder.join("notes.md").is_file());
+
+        assert!(state.agent.interrupt(id));
+        for _ in 0..200 {
+            if !state.agent.is_running(id) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let (status, deleted) = send(reqwest::Method::DELETE, &url, json!(null)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(deleted["id"], id);
+        assert!(!folder.exists());
+        let (_, listed) = get_json(&format!("{api}/chats")).await;
+        assert!(!listed.as_array().unwrap().iter().any(|c| c["id"] == id));
+    }
+
+    #[tokio::test]
+    async fn deleting_a_chat_whose_folder_lies_outside_the_chats_folder_touches_nothing() {
+        crate::test_support::chat_data_dir();
+        let (api, state) = start().await;
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+        let outside = folders().join("plain");
+        fs::write(outside.join("precious.txt"), "do not delete").unwrap();
+        sqlx::query("UPDATE sessions SET folder = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(outside.to_string_lossy())
+            .execute(&state.db)
+            .await
+            .unwrap();
+
+        let (status, _) = send(
+            reqwest::Method::DELETE,
+            &format!("{api}/sessions/{id}"),
+            json!(null),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(outside.join("precious.txt").is_file());
     }
 }

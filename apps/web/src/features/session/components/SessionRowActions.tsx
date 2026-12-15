@@ -11,10 +11,21 @@ import {
   PinOffIcon,
   SquarePenIcon,
   SquareTerminalIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { OpenApp, Project, Session, UpdateSessionRequest } from "@/api/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,7 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import RenameDialog from "@/features/session/components/RenameDialog";
-import { notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
+import { CHAT_LIST, notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
 import { fileManagerName, shortcutLabel } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -37,7 +48,8 @@ const ICON_BUTTON =
 
 interface SessionRowActionsProps {
   session: Session;
-  project: Project;
+  /** The session's project; `null` for a chat, which has no folder actions. */
+  project: Project | null;
   /** The session open on the page; the keyboard shortcuts act on it. */
   active: boolean;
   /** Where to go when the open session is archived. */
@@ -46,7 +58,7 @@ interface SessionRowActionsProps {
   onError: (message: string | null) => void;
 }
 
-/** A session row's icons, shown on hover: its menu, archive and pin. */
+/** A session or chat row's icons, shown on hover: its menu, archive and pin. */
 export default function SessionRowActions({
   session,
   project,
@@ -56,6 +68,13 @@ export default function SessionRowActions({
 }: SessionRowActionsProps) {
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const listId = project ? project.id : CHAT_LIST;
+  const base = project ? `/projects/${project.id}` : "/chats";
+  const noun = project ? "session" : "chat";
+  const Noun = project ? "Session" : "Chat";
 
   async function attempt(action: () => Promise<unknown>) {
     onError(null);
@@ -67,18 +86,34 @@ export default function SessionRowActions({
   }
 
   const update = (change: UpdateSessionRequest) =>
-    api.updateSession(session.id, change).then(() => notifySessionsChanged(project.id));
+    api.updateSession(session.id, change).then(() => notifySessionsChanged(listId));
 
   const togglePin = () => attempt(() => update({ pinned: !session.pinned }));
   const copyId = () => attempt(() => navigator.clipboard.writeText(session.id));
-  const openIn = (app: OpenApp) => attempt(() => api.openProjectIn(project.id, app));
+  const openIn = (app: OpenApp) =>
+    attempt(() => api.openProjectIn(project ? project.id : { session: session.id }, app));
 
+  // A chat has no project to fork into.
   const fork = () =>
     attempt(async () => {
+      if (!project) return;
       const created = await api.forkSession(session.id);
       notifySessionsChanged(project.id);
       navigate(`/projects/${project.id}/sessions/${created.id}`);
     });
+
+  /** Where to go once the open session leaves the list. */
+  const leave = () => {
+    if (!active) return;
+    const next = nextSessionId
+      ? project
+        ? `${base}/sessions/${nextSessionId}`
+        : `/chats/${nextSessionId}`
+      : project
+        ? base
+        : "/";
+    navigate(next);
+  };
 
   const openPullRequest = () =>
     attempt(async () => {
@@ -89,19 +124,34 @@ export default function SessionRowActions({
   const archive = () =>
     attempt(async () => {
       await api.updateSession(session.id, { archived: true });
-      notifySessionsChanged(project.id, session.id);
-      if (active) {
-        navigate(
-          nextSessionId
-            ? `/projects/${project.id}/sessions/${nextSessionId}`
-            : `/projects/${project.id}`,
-        );
-      }
+      notifySessionsChanged(listId, session.id);
+      leave();
     });
 
+  async function deleteChat() {
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await api.deleteSession(session.id);
+      setDeleting(false);
+      notifySessionsChanged(listId, session.id);
+      leave();
+    } catch (err) {
+      setDeleteError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // The listener stays put while these handlers change with every render.
-  const shortcuts = useRef({ rename: () => setRenaming(true), fork, archive });
-  shortcuts.current = { rename: () => setRenaming(true), fork, archive };
+  // A chat has no fork, so its shortcut is left to the browser.
+  const handlers = {
+    rename: () => setRenaming(true),
+    fork: project ? fork : undefined,
+    archive,
+  };
+  const shortcuts = useRef(handlers);
+  shortcuts.current = handlers;
   const onKeyDown = useCallback((event: KeyboardEvent) => {
     if (!(event.metaKey || event.ctrlKey)) return;
     const run = event.altKey
@@ -133,7 +183,7 @@ export default function SessionRowActions({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              title="Session actions"
+              title={`${Noun} actions`}
               aria-label={`Actions for ${session.title}`}
               className={ICON_BUTTON}
             >
@@ -149,49 +199,66 @@ export default function SessionRowActions({
           >
             <DropdownMenuItem onSelect={togglePin}>
               {session.pinned ? <PinOffIcon /> : <PinIcon />}
-              {session.pinned ? "Unpin session" : "Pin session"}
+              {session.pinned ? `Unpin ${noun}` : `Pin ${noun}`}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setRenaming(true)}>
               <SquarePenIcon /> Rename
               <DropdownMenuShortcut>{shortcutLabel("alt", "G")}</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={fork}>
-              <GitForkIcon /> Fork session
-              <DropdownMenuShortcut>{shortcutLabel("shift", "F")}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={openPullRequest}>
-              <GitPullRequestCreateIcon /> Open pull request
-            </DropdownMenuItem>
+            {project && (
+              <>
+                <DropdownMenuItem onSelect={fork}>
+                  <GitForkIcon /> Fork session
+                  <DropdownMenuShortcut>{shortcutLabel("shift", "F")}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openPullRequest}>
+                  <GitPullRequestCreateIcon /> Open pull request
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={copyId}>
-              <CopyIcon /> Copy Session ID
+              <CopyIcon /> Copy {Noun} ID
             </DropdownMenuItem>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <ArrowUpRightIcon /> Open in
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuItem onSelect={() => openIn("file_manager")}>
-                  <FolderOpenIcon /> <span className="capitalize">{fileManagerName()}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openIn("vs_code")}>
-                  <CodeIcon /> VS Code
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openIn("terminal")}>
-                  <SquareTerminalIcon /> Terminal
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+            {project && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <ArrowUpRightIcon /> Open in
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuItem onSelect={() => openIn("file_manager")}>
+                    <FolderOpenIcon /> <span className="capitalize">{fileManagerName()}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openIn("vs_code")}>
+                    <CodeIcon /> VS Code
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openIn("terminal")}>
+                    <SquareTerminalIcon /> Terminal
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={archive}>
-              <ArchiveIcon /> Archive session
+              <ArchiveIcon /> Archive {noun}
               <DropdownMenuShortcut>{shortcutLabel("alt", "A")}</DropdownMenuShortcut>
             </DropdownMenuItem>
+            {!project && (
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => {
+                  setDeleteError(null);
+                  setDeleting(true);
+                }}
+              >
+                <Trash2Icon /> Delete chat
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         <button
           type="button"
-          title="Archive session"
+          title={`Archive ${noun}`}
           aria-label={`Archive ${session.title}`}
           className={ICON_BUTTON}
           onClick={archive}
@@ -200,7 +267,7 @@ export default function SessionRowActions({
         </button>
         <button
           type="button"
-          title={session.pinned ? "Unpin session" : "Pin session"}
+          title={session.pinned ? `Unpin ${noun}` : `Pin ${noun}`}
           aria-label={`${session.pinned ? "Unpin" : "Pin"} ${session.title}`}
           aria-pressed={session.pinned}
           className={ICON_BUTTON}
@@ -211,14 +278,46 @@ export default function SessionRowActions({
       </div>
       <RenameDialog
         open={renaming}
-        title="Rename session"
-        label="Session title"
+        title={`Rename ${noun}`}
+        label={`${Noun} title`}
         initial={session.title}
         onRename={async (title) => {
           await update({ title });
         }}
         onClose={() => setRenaming(false)}
       />
+      {!project && (
+        <AlertDialog open={deleting} onOpenChange={(open) => !open && setDeleting(false)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete chat "{session.title}"?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This removes the chat and its history from Ingenious, and deletes its scratch folder
+                with every file in it. It can't be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {deleteError && (
+              <p role="alert" className="text-sm text-destructive">
+                {deleteError}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={busy}
+                onClick={(event) => {
+                  // Stay open until the server answers, to show a refusal here.
+                  event.preventDefault();
+                  deleteChat();
+                }}
+              >
+                Delete chat
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }
