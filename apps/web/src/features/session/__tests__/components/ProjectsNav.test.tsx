@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -319,6 +319,70 @@ describe("ProjectsNav", () => {
           JSON.stringify({ app: "vs_code", path: null, application: null }),
         ]),
       );
+    });
+
+    const worktree = { path: "/data/worktrees/s1", branch: "ingenious/s1", removed: false };
+
+    it("opens a worktree session's own folder from the Open in menu", async () => {
+      const fetch = routes([session({ worktree })], {
+        "POST /api/sessions/s1/open-in": session({ worktree }),
+      });
+      renderNav();
+      await openMenu();
+      await userEvent.click(await screen.findByRole("menuitem", { name: /open in/i }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: /file manager/i }));
+      await waitFor(() =>
+        expect(fetch.mock.calls.map(([url]) => String(url))).toContain("/api/sessions/s1/open-in"),
+      );
+    });
+
+    it("removes a session's worktree after confirming", async () => {
+      const fetch = routes([session({ worktree })], {
+        "DELETE /api/sessions/s1/worktree": session({ worktree: { ...worktree, removed: true } }),
+      });
+      renderNav();
+      await openMenu();
+      await userEvent.click(await screen.findByRole("menuitem", { name: /remove worktree/i }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent("/data/worktrees/s1");
+      expect(dialog).toHaveTextContent("ingenious/s1");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Remove worktree" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(
+        fetch.mock.calls.some(
+          ([url, init]) => String(url) === "/api/sessions/s1/worktree" && init?.method === "DELETE",
+        ),
+      ).toBe(true);
+    });
+
+    it("keeps the worktree and shows why it could not be removed", async () => {
+      routes([session({ worktree })], {
+        "DELETE /api/sessions/s1/worktree": () => ({
+          status: 400,
+          body: { error: "contains modified or untracked files" },
+        }),
+      });
+      renderNav();
+      await openMenu();
+      await userEvent.click(await screen.findByRole("menuitem", { name: /remove worktree/i }));
+      await userEvent.click(await screen.findByRole("button", { name: "Remove worktree" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/untracked files/);
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    });
+
+    it("offers no worktree removal for a session without one, or once removed", async () => {
+      routes([
+        session(),
+        session({ id: "s2", title: "Gone", worktree: { ...worktree, removed: true } }),
+      ]);
+      renderNav();
+      await openMenu();
+      await screen.findByRole("menuitem", { name: /rename/i });
+      expect(screen.queryByRole("menuitem", { name: /remove worktree/i })).toBeNull();
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(await screen.findByRole("button", { name: "Actions for Gone" }));
+      await screen.findByRole("menuitem", { name: /rename/i });
+      expect(screen.queryByRole("menuitem", { name: /remove worktree/i })).toBeNull();
     });
 
     it("archiving the open session moves to the next one", async () => {

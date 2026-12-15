@@ -15,7 +15,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use serde::Deserialize;
@@ -80,6 +80,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/projects/{id}/git/branch", post(create_branch::<PROJECT>))
         .route("/projects/{id}/git/commit", post(commit::<PROJECT>))
         .route("/projects/{id}/git/push", post(push::<PROJECT>))
+        .route("/sessions/{id}/worktree", delete(remove_worktree))
         .route("/sessions/{id}/git/status", get(git_status::<SESSION>))
         .route("/sessions/{id}/git/branch", post(create_branch::<SESSION>))
         .route("/sessions/{id}/git/commit", post(commit::<SESSION>))
@@ -448,6 +449,29 @@ async fn move_to_project(
     }
     tracing::info!(session = %id, project = %project.id, "moved a chat into a project");
     session.running = state.agent.is_running(&id);
+    Ok(Json(session))
+}
+
+/// Removes a session's own git worktree once it is done (PRD §6.2 Projects
+/// and session list, §6.3 Isolated workspaces): its branch and history
+/// stay. Refused while the session runs, or while the worktree has changes
+/// that are not committed. Returns the session.
+async fn remove_worktree(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Session> {
+    if state.agent.is_running(&id) {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "this session is still running; stop it before removing its worktree",
+        ));
+    }
+    // Its terminal and agent worked in the folder that goes.
+    state
+        .terminals
+        .close_project(&crate::terminal::terminal_owner::<SESSION>(&id));
+    state.agent.close_session(&id);
+    let session = projects::remove_worktree(&state.db, &id).await?;
     Ok(Json(session))
 }
 
@@ -3550,6 +3574,96 @@ mod tests {
             .as_array()
             .unwrap()
             .contains(&json!("hello.txt")));
+    }
+
+    #[tokio::test]
+    async fn a_done_sessions_worktree_is_removed_keeping_its_branch_and_history() {
+        crate::test_support::chat_data_dir();
+        let (api, _) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        let (_, session) = post_json(
+            &format!("{api}/projects/{pid}/sessions"),
+            json!({ "worktree": true }),
+        )
+        .await;
+        let id = session["id"].as_str().unwrap().to_string();
+        let path = PathBuf::from(session["worktree"]["path"].as_str().unwrap());
+        let branch = session["worktree"]["branch"].as_str().unwrap().to_string();
+        let remove = || async {
+            let res = reqwest::Client::new()
+                .delete(format!("{api}/sessions/{id}/worktree"))
+                .send()
+                .await
+                .unwrap();
+            (res.status(), res.json::<Value>().await.unwrap())
+        };
+
+        // Uncommitted work is not thrown away.
+        fs::write(path.join("b.txt"), "b\n").unwrap();
+        let (status, body) = remove().await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert!(path.is_dir());
+        git_out(&path, &["add", "."]);
+        git_out(&path, &["commit", "-q", "-m", "work"]);
+
+        let (status, body) = remove().await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["id"], json!(id));
+        assert_eq!(body["worktree"]["removed"], true);
+        assert!(!path.exists());
+        assert_eq!(git_out(&repo, &["show", &format!("{branch}:b.txt")]), "b");
+        assert_eq!(git_out(&repo, &["worktree", "list"]).lines().count(), 1);
+        // The session stays listed, its worktree shown as removed.
+        let (_, sessions) = get_json(&format!("{api}/projects/{pid}/sessions")).await;
+        assert_eq!(sessions[0]["worktree"]["removed"], true);
+        // Its folder routes say why they cannot read it.
+        let (status, body) = get_json(&format!("{api}/sessions/{id}/files")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(
+            body["error"].as_str().unwrap().contains("removed"),
+            "{body}"
+        );
+
+        let (status, _) = remove().await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_running_sessions_worktree_is_not_removed() {
+        crate::test_support::chat_data_dir();
+        let (api, state) = start_with(Arc::new(HangModel::default())).await;
+        let (pid, _) = git_project(&api).await;
+        let (_, session) = post_json(
+            &format!("{api}/projects/{pid}/sessions"),
+            json!({ "worktree": true }),
+        )
+        .await;
+        let id = session["id"].as_str().unwrap();
+        state.agent.send_message(id, "go").unwrap();
+
+        let res = reqwest::Client::new()
+            .delete(format!("{api}/sessions/{id}/worktree"))
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert!(PathBuf::from(session["worktree"]["path"].as_str().unwrap()).is_dir());
+    }
+
+    #[tokio::test]
+    async fn a_session_without_a_worktree_has_none_to_remove() {
+        let (api, _) = start().await;
+        let (pid, _) = git_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        assert_eq!(session.get("worktree"), None);
+        let id = session["id"].as_str().unwrap();
+        let res = reqwest::Client::new()
+            .delete(format!("{api}/sessions/{id}/worktree"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

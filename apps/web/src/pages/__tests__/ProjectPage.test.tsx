@@ -488,6 +488,7 @@ describe("ProjectPage", () => {
     const badge = await screen.findByRole("group", { name: /git status/i });
     await waitFor(() => expect(badge).toHaveTextContent("ingenious/s1"));
     expect(badge).toHaveTextContent("2 changed");
+    expect(screen.getByRole("group", { name: "Worktree" })).toHaveTextContent("/data/worktrees/s1");
     const urls = fetch.mock.calls.map(([url]) => String(url));
     expect(urls).not.toContain("/api/projects/p1/git/status");
   });
