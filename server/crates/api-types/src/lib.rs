@@ -12,6 +12,9 @@ pub struct Project {
     pub last_opened_at: i64,
     /// True when the project's folder is no longer on disk.
     pub missing: bool,
+    /// True when the user allows network access in this project's sandbox
+    /// (PRD §6.1 Sandbox).
+    pub allow_network: bool,
 }
 
 /// How hard the model thinks before answering (PRD §6.1 Models and
@@ -98,6 +101,12 @@ pub struct SetApprovalModeRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SandboxPolicyRequest {
     pub network: bool,
+}
+
+/// Body of `PUT /api/projects/{id}/network`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetProjectNetworkRequest {
+    pub allow: bool,
 }
 
 /// A user's rating of an agent reply (PRD §6.2 Live session view).
@@ -1133,6 +1142,7 @@ pub fn typescript_bindings() -> String {
         ApprovalMode::decl(&cfg),
         SetApprovalModeRequest::decl(&cfg),
         SandboxPolicyRequest::decl(&cfg),
+        SetProjectNetworkRequest::decl(&cfg),
         ReplyRating::decl(&cfg),
         TurnRating::decl(&cfg),
         SetRatingRequest::decl(&cfg),

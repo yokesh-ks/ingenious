@@ -7,13 +7,20 @@ export type Project = { id: string, name: string, path: string, last_opened_at: 
 /**
  * True when the project's folder is no longer on disk.
  */
-missing: boolean, };
+missing: boolean, 
+/**
+ * True when the user allows network access in this project's sandbox
+ * (PRD §6.1 Sandbox).
+ */
+allow_network: boolean, };
 
 export type ApprovalMode = "ask" | "auto_edit" | "full_auto";
 
 export type SetApprovalModeRequest = { mode: ApprovalMode, };
 
 export type SandboxPolicyRequest = { network: boolean, };
+
+export type SetProjectNetworkRequest = { allow: boolean, };
 
 export type ReplyRating = "up" | "down";
 

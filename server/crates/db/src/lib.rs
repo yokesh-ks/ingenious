@@ -35,6 +35,8 @@ pub struct ProjectRow {
     pub name: String,
     /// Milliseconds since the Unix epoch.
     pub last_opened_at: i64,
+    /// Whether sessions in this project may use the network.
+    pub allow_network: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,15 +70,16 @@ pub struct SessionModelRow {
     pub effort: String,
 }
 
-type ProjectTuple = (String, String, String, i64);
+type ProjectTuple = (String, String, String, i64, bool);
 
 fn project(row: ProjectTuple) -> ProjectRow {
-    let (id, path, name, last_opened_at) = row;
+    let (id, path, name, last_opened_at, allow_network) = row;
     ProjectRow {
         id,
         path,
         name,
         last_opened_at,
+        allow_network,
     }
 }
 
@@ -255,7 +258,7 @@ pub async fn upsert_project(
         "INSERT INTO projects (id, path, name, last_opened_at)
          VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3)
          ON CONFLICT(path) DO UPDATE SET last_opened_at = excluded.last_opened_at
-         RETURNING id, path, name, last_opened_at",
+         RETURNING id, path, name, last_opened_at, allow_network",
     )
     .bind(path)
     .bind(name)
@@ -267,7 +270,7 @@ pub async fn upsert_project(
 
 pub async fn recent_projects(pool: &SqlitePool, limit: i64) -> Result<Vec<ProjectRow>, DbError> {
     let rows: Vec<ProjectTuple> = sqlx::query_as(
-        "SELECT id, path, name, last_opened_at FROM projects
+        "SELECT id, path, name, last_opened_at, allow_network FROM projects
          ORDER BY last_opened_at DESC LIMIT ?1",
     )
     .bind(limit)
@@ -277,11 +280,12 @@ pub async fn recent_projects(pool: &SqlitePool, limit: i64) -> Result<Vec<Projec
 }
 
 pub async fn get_project(pool: &SqlitePool, id: &str) -> Result<Option<ProjectRow>, DbError> {
-    let row: Option<ProjectTuple> =
-        sqlx::query_as("SELECT id, path, name, last_opened_at FROM projects WHERE id = ?1")
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
+    let row: Option<ProjectTuple> = sqlx::query_as(
+        "SELECT id, path, name, last_opened_at, allow_network FROM projects WHERE id = ?1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     Ok(row.map(project))
 }
 
@@ -290,6 +294,21 @@ pub async fn rename_project(pool: &SqlitePool, id: &str, name: &str) -> Result<b
     let result = sqlx::query("UPDATE projects SET name = ?2 WHERE id = ?1")
         .bind(id)
         .bind(name)
+        .execute(pool)
+        .await?;
+    Ok(result.rows_affected() > 0)
+}
+
+/// Sets whether sessions in a project may use the network; `false` when
+/// there is no such project.
+pub async fn set_project_network(
+    pool: &SqlitePool,
+    id: &str,
+    allow: bool,
+) -> Result<bool, DbError> {
+    let result = sqlx::query("UPDATE projects SET allow_network = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(allow)
         .execute(pool)
         .await?;
     Ok(result.rows_affected() > 0)

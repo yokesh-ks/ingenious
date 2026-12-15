@@ -8,8 +8,8 @@ use api_types::{
     CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
     ModelCatalog, OpenInRequest, OpenProjectRequest, PickedFolder, Project, PullRequestResult,
     PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest, Session, SessionEnvelope,
-    SessionEvent, SetApprovalModeRequest, SetSessionModelRequest, TitleSource,
-    UpdateSessionRequest,
+    SessionEvent, SetApprovalModeRequest, SetProjectNetworkRequest, SetSessionModelRequest,
+    TitleSource, UpdateSessionRequest,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -35,6 +35,7 @@ pub fn router() -> Router<Arc<AppState>> {
                 .patch(rename_project)
                 .delete(delete_project),
         )
+        .route("/projects/{id}/network", put(set_project_network))
         .route("/projects/{id}/open-in", post(open_project_in))
         .route(
             "/sessions/{id}",
@@ -161,6 +162,36 @@ async fn rename_project(
     Ok(Json(
         projects::rename_project(&state.db, &id, &body.name).await?,
     ))
+}
+
+/// Allows or refuses network access in a project's sandbox. Sessions
+/// opened afterwards use it; one already open keeps its own policy.
+async fn set_project_network(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SetProjectNetworkRequest>,
+) -> ApiResult<Project> {
+    Ok(Json(
+        projects::set_project_network(&state.db, &id, body.allow).await?,
+    ))
+}
+
+/// Gives a freshly opened session its project's network rule. A project
+/// without the rule keeps the default sandbox, which has no network.
+pub(crate) async fn apply_project_network(
+    state: &AppState,
+    session_id: &str,
+    folder: &std::path::Path,
+) {
+    match projects::session_allows_network(&state.db, session_id).await {
+        Ok(true) => {
+            let mut policy = sandbox::Policy::project(folder);
+            policy.network = true;
+            state.agent.set_sandbox_policy(session_id, policy);
+        }
+        Ok(false) => {}
+        Err(err) => tracing::warn!(%err, %session_id, "cannot look up the project's network rule"),
+    }
 }
 
 /// Removes a project from Ingenious with its sessions' records and logs and its
@@ -779,8 +810,9 @@ async fn create_session(
     let cwd = folder.to_string_lossy().into_owned();
     state
         .agent
-        .open_session_with(&session.id, ToolBox::new(folder), &(&choice).into())
+        .open_session_with(&session.id, ToolBox::new(folder.clone()), &(&choice).into())
         .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
+    apply_project_network(&state, &session.id, &folder).await;
     state
         .agent
         .set_approval_mode(&session.id, session.approval_mode);
@@ -2122,6 +2154,45 @@ mod tests {
 
         let (status, _) = get_json(&format!("{api}/sessions/nope/sandbox")).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_project_that_allows_the_network_gives_its_new_sessions_the_network() {
+        let (api, _) = start().await;
+        let id = new_project(&api).await;
+        let url = format!("{api}/projects/{id}/network");
+
+        let (_, before) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let before = before["id"].as_str().unwrap();
+        let (_, project) = get_json(&format!("{api}/projects/{id}")).await;
+        assert_eq!(project["allow_network"], false);
+
+        let (status, saved) = send(reqwest::Method::PUT, &url, json!({ "allow": true })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["allow_network"], true);
+
+        let (_, after) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let after = after["id"].as_str().unwrap();
+        let (_, sandbox) = get_json(&format!("{api}/sessions/{after}/sandbox")).await;
+        assert_eq!(sandbox["network"], true);
+        // A session started before the rule keeps the default.
+        let (_, sandbox) = get_json(&format!("{api}/sessions/{before}/sandbox")).await;
+        assert_eq!(sandbox["network"], false);
+
+        let (status, _) = send(
+            reqwest::Method::PUT,
+            &format!("{api}/projects/nope/network"),
+            json!({ "allow": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        // Turning it off again restores the default for new sessions.
+        send(reqwest::Method::PUT, &url, json!({ "allow": false })).await;
+        let (_, again) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let again = again["id"].as_str().unwrap();
+        let (_, sandbox) = get_json(&format!("{api}/sessions/{again}/sandbox")).await;
+        assert_eq!(sandbox["network"], false);
     }
 
     async fn send(method: reqwest::Method, url: &str, body: Value) -> (StatusCode, Value) {

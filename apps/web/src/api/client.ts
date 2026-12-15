@@ -34,6 +34,7 @@ import type {
   SessionModel,
   SessionStats,
   SetApprovalModeRequest,
+  SetProjectNetworkRequest,
   SetProviderCustomizationRequest,
   SetRatingRequest,
   SetSessionModelRequest,
@@ -90,6 +91,13 @@ export const api = {
       `/api/projects/${encodeURIComponent(id)}`,
       { name } satisfies RenameProjectRequest,
       "PATCH",
+    ),
+  /** Allows or refuses network access in the project's sandbox for its sessions. */
+  setProjectNetwork: (id: string, allow: boolean) =>
+    post<Project>(
+      `/api/projects/${encodeURIComponent(id)}/network`,
+      { allow } satisfies SetProjectNetworkRequest,
+      "PUT",
     ),
   /** Removes the project from Ingenious; its folder on disk stays. */
   deleteProject: (id: string) =>

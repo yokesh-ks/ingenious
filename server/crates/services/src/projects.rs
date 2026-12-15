@@ -42,6 +42,7 @@ fn project(row: ProjectRow) -> Project {
         name: row.name,
         path: row.path,
         last_opened_at: row.last_opened_at,
+        allow_network: row.allow_network,
     }
 }
 
@@ -114,6 +115,29 @@ pub async fn rename_project(
         return Err(ProjectError::NotFound);
     }
     get_project(pool, id).await
+}
+
+/// Allows or refuses network access for sessions in a project.
+pub async fn set_project_network(
+    pool: &SqlitePool,
+    id: &str,
+    allow: bool,
+) -> Result<Project, ProjectError> {
+    if !db::set_project_network(pool, id, allow).await? {
+        return Err(ProjectError::NotFound);
+    }
+    get_project(pool, id).await
+}
+
+/// Whether the project of `session_id` allows the network.
+pub async fn session_allows_network(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<bool, ProjectError> {
+    let Some(row) = db::get_session(pool, session_id).await? else {
+        return Ok(false);
+    };
+    Ok(get_project(pool, &row.project_id).await?.allow_network)
 }
 
 /// Forgets a project and its sessions. Its folder on disk is not touched.
