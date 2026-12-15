@@ -6,6 +6,7 @@ import NotificationsSection from "@/features/settings/components/NotificationsSe
 import ProjectsSection from "@/features/settings/components/ProjectsSection";
 import ProviderKeys from "@/features/settings/components/ProviderKeys";
 import SessionDefaultsForm from "@/features/settings/components/SessionDefaultsForm";
+import ShortcutsSection from "@/features/settings/components/ShortcutsSection";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/features/settings/settings-sections";
 
 const PAGES: Record<SettingsSectionId, ComponentType> = {
@@ -14,6 +15,7 @@ const PAGES: Record<SettingsSectionId, ComponentType> = {
   archived: ArchivedSessionsPage,
   providers: ProviderKeys,
   defaults: SessionDefaultsForm,
+  shortcuts: ShortcutsSection,
   projects: ProjectsSection,
   github: GitHubSection,
 };

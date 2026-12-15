@@ -3,6 +3,7 @@ import {
   BellIcon,
   FolderIcon,
   GitBranchIcon,
+  KeyboardIcon,
   KeyRoundIcon,
   type LucideIcon,
   PaletteIcon,
@@ -15,6 +16,7 @@ export type SettingsSectionId =
   | "notifications"
   | "providers"
   | "defaults"
+  | "shortcuts"
   | "projects"
   | "github"
   | "archived";
@@ -33,6 +35,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "notifications", label: "Notifications", to: "/settings/notifications", icon: BellIcon },
   { id: "providers", label: "Providers", to: "/settings/providers", icon: KeyRoundIcon },
   { id: "defaults", label: "Session defaults", to: "/settings/defaults", icon: SlidersIcon },
+  { id: "shortcuts", label: "Shortcuts", to: "/settings/shortcuts", icon: KeyboardIcon },
   { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
   { id: "github", label: "GitHub", to: "/settings/github", icon: GitBranchIcon },
   { id: "archived", label: "Archived Sessions", to: "/settings/archived", icon: ArchiveIcon },
