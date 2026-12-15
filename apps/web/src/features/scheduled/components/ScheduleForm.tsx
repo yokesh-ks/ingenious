@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useState } from "react";
 import type {
+  ChatFolder,
   CreateScheduleRequest,
   ModelCatalog,
   Schedule,
@@ -22,11 +23,19 @@ const KINDS: { kind: RuleKind; label: string }[] = [
   { kind: "cron", label: "Cron" },
 ];
 
+/** What the form saves: a new schedule's fields, with `folder_id` `null`
+ * for no chat folder, so an edit can take a schedule out of its folder. */
+export type ScheduleFormValues = Omit<CreateScheduleRequest, "folder_id"> & {
+  folder_id: string | null;
+};
+
 interface ScheduleFormProps {
   catalog: ModelCatalog;
+  /** The chat folders a schedule's runs can be filed in. */
+  folders?: ChatFolder[];
   /** The schedule being edited; a new one when left out. */
   initial?: Schedule;
-  onSubmit: (body: CreateScheduleRequest) => void;
+  onSubmit: (body: ScheduleFormValues) => void;
   onCancel: () => void;
   /** True while the schedule is being saved. */
   saving?: boolean;
@@ -63,9 +72,11 @@ function buildRule(fields: ReturnType<typeof ruleFields>): ScheduleRule {
   }
 }
 
-/** A schedule's name, prompt, repeat rule and model (PRD §6.2 Scheduled chats). */
+/** A schedule's name, prompt, repeat rule, model and chat folder (PRD §6.2
+ * Scheduled chats). */
 export default function ScheduleForm({
   catalog,
+  folders = [],
   initial,
   onSubmit,
   onCancel,
@@ -79,6 +90,7 @@ export default function ScheduleForm({
   const [model, setModel] = useState<SessionModel | null>(
     initial?.model ?? catalog.default ?? null,
   );
+  const [folder, setFolder] = useState(initial?.folder_id ?? "");
 
   const ready =
     name.trim() !== "" &&
@@ -90,7 +102,13 @@ export default function ScheduleForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!ready || !model) return;
-    onSubmit({ name: name.trim(), prompt: prompt.trim(), rule: buildRule(rule), model });
+    onSubmit({
+      name: name.trim(),
+      prompt: prompt.trim(),
+      rule: buildRule(rule),
+      model,
+      folder_id: folder === "" ? null : folder,
+    });
   }
 
   return (
@@ -193,6 +211,26 @@ export default function ScheduleForm({
         <span>Model</span>
         <ModelPicker model={model} catalog={catalog} onChange={setModel} />
       </div>
+      {(folders.length > 0 || folder !== "") && (
+        <label className="flex flex-col gap-1 text-sm">
+          Chat folder
+          <select
+            className={selectClass}
+            value={folder}
+            onChange={(e) => setFolder(e.target.value)}
+          >
+            <option value="">No folder</option>
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+            {folder !== "" && !folders.some((f) => f.id === folder) && (
+              <option value={folder}>A deleted folder</option>
+            )}
+          </select>
+        </label>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

@@ -54,20 +54,60 @@ pub struct CreateScheduleRequest {
 
 /// Body of `PATCH /api/schedules/{id}`: what to change; a missing field
 /// stays as it is.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct UpdateScheduleRequest {
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub prompt: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub rule: Option<ScheduleRule>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub model: Option<SessionModel>,
+    /// The chat folder to file runs' chats in, or `null` for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "string | null")]
+    pub folder_id: Option<Option<String>>,
+}
+
+impl<'de> Deserialize<'de> for UpdateScheduleRequest {
+    /// Reads a `null` `folder_id` as `Some(None)`, apart from an absent one.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(default)]
+            name: Option<String>,
+            #[serde(default)]
+            prompt: Option<String>,
+            #[serde(default)]
+            rule: Option<ScheduleRule>,
+            #[serde(default)]
+            model: Option<SessionModel>,
+            #[serde(default, deserialize_with = "present")]
+            folder_id: Option<Option<String>>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Self {
+            name: raw.name,
+            prompt: raw.prompt,
+            rule: raw.rule,
+            model: raw.model,
+            folder_id: raw.folder_id,
+        })
+    }
+}
+
+/// Reads a field that is present, `null` included, as `Some`.
+fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 /// How a schedule's run went.
