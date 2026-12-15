@@ -297,6 +297,10 @@ impl Agent {
 
     /// An agent whose sessions pick a model from `providers`.
     pub fn with_providers(providers: Providers, events: EventService) -> Self {
+        let extensions = extensions::Extensions::default();
+        // Plugins' model providers are registered beside the built-in ones
+        // (PRD §6.2 Plugin architecture).
+        extensions.use_providers(providers.clone());
         Self {
             providers: Arc::new(providers),
             sandbox: sandbox::Sandbox::Off,
@@ -304,7 +308,7 @@ impl Agent {
             sessions: Arc::default(),
             browsers: Arc::default(),
             skills: skills::SkillFolders::default(),
-            extensions: extensions::Extensions::default(),
+            extensions,
         }
     }
 
@@ -312,6 +316,16 @@ impl Agent {
     /// §6.1 MCP tools).
     pub fn extensions(&self) -> &extensions::Extensions {
         &self.extensions
+    }
+
+    /// Loads the plugins in the plugins folder again, and moves open
+    /// sessions on a plugin's model provider to the one now loaded.
+    pub async fn load_plugins(&self) -> Vec<extensions::PluginStatus> {
+        let statuses = self.extensions.load_plugins().await;
+        for id in self.extensions.plugin_provider_ids() {
+            self.refresh_provider(&id);
+        }
+        statuses
     }
 
     /// Lets sessions load the skills in `folders` as well as their

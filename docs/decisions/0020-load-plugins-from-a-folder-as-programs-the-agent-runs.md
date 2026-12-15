@@ -28,6 +28,18 @@ input reaches the program as JSON in `INGENIOUS_TOOL_INPUT`, and its
 output is the tool's result. A plugin whose manifest is missing or wrong
 is listed in Settings with the reason and adds nothing.
 
+A manifest can also list model providers: each has an id, a name, the
+command that answers a request and its models. A provider is registered as
+`plugin__<plugin>__<provider>`, so it never takes a built-in provider's
+place, and its models join the model catalogue. The agent loop reaches it
+through the same `ModelProvider` and `ModelClient` interfaces as a built-in
+adapter. Each request starts the program in its folder, writes the request
+(model, system prompt, messages, tools, effort, length cap) as one JSON
+object to its standard input, and reads its reply as one JSON event a line
+(text, reasoning, tool call, usage or error). The program runs outside the
+command sandbox, like a built-in provider's own network call: it is the
+model, not a command the model asked for, and it needs the network.
+
 ## Alternatives considered
 
 ### Dynamic libraries loaded into the server
@@ -53,3 +65,5 @@ is listed in Settings with the reason and adds nothing.
 - Each call starts a process, which is slower than an in-process call.
 - Plugins are installed by putting a folder in place; there is no
   marketplace or installer.
+- A provider plugin is trusted like the server itself, since it runs
+  unconfined; only its tools' calls are approved and sandboxed.

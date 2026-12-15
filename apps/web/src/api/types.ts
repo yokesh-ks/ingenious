@@ -578,7 +578,21 @@ state: ExtensionState,
 /**
  * Why it failed to load.
  */
-error: string | null, tools: Array<ExtensionToolInfo>, };
+error: string | null, tools: Array<ExtensionToolInfo>, 
+/**
+ * The model providers it adds.
+ */
+providers: Array<PluginProvider>, };
+
+export type PluginProvider = { 
+/**
+ * The id it is registered under (`plugin__<plugin>__<provider>`).
+ */
+id: string, name: string, 
+/**
+ * Its models' names.
+ */
+models: Array<string>, };
 
 export type PluginList = { folder: string, plugins: Array<Plugin>, };
 

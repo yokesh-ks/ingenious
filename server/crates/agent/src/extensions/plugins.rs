@@ -1,8 +1,10 @@
 //! Plugins (PRD §6.2 Plugin architecture; ADR 0020): folders in the
 //! plugins folder, each with a `plugin.json` manifest that declares the
-//! tools it adds. A plugin's tool is a program in its folder that the agent
-//! runs like a shell command: in the project folder, inside the session's
-//! sandbox, with the call's arguments as JSON in `INGENIOUS_TOOL_INPUT`.
+//! tools and model providers it adds. A plugin's tool is a program in its
+//! folder that the agent runs like a shell command: in the project folder,
+//! inside the session's sandbox, with the call's arguments as JSON in
+//! `INGENIOUS_TOOL_INPUT`. A plugin's model provider is a program that
+//! answers one model request at a time (see [`super::provider`]).
 //!
 //! ```json
 //! {
@@ -13,12 +15,19 @@
 //!     "description": "Count the words in a file",
 //!     "input_schema": { "type": "object", "properties": { "path": { "type": "string" } } },
 //!     "command": ["./count.sh"]
+//!   }],
+//!   "providers": [{
+//!     "id": "local",
+//!     "name": "Local models",
+//!     "command": ["python3", "./serve.py"],
+//!     "models": [{ "id": "small", "name": "Small" }]
 //!   }]
 //! }
 //! ```
 
 use std::path::{Path, PathBuf};
 
+use api_types::ReasoningEffort;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -36,6 +45,7 @@ pub struct Plugin {
     pub description: String,
     pub dir: PathBuf,
     pub tools: Vec<PluginTool>,
+    pub providers: Vec<PluginProvider>,
 }
 
 /// A tool a plugin adds.
@@ -49,6 +59,30 @@ pub struct PluginTool {
     pub command: Vec<String>,
 }
 
+/// A model provider a plugin adds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginProvider {
+    /// Its id within the plugin.
+    pub id: String,
+    pub name: String,
+    /// The program that answers a request, and its arguments.
+    pub command: Vec<String>,
+    /// The models offered, the default first.
+    pub models: Vec<PluginModel>,
+}
+
+/// A model a plugin's provider offers.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PluginModel {
+    pub id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The efforts the model accepts; none when it has no effort setting.
+    #[serde(default)]
+    pub efforts: Vec<ReasoningEffort>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
@@ -58,6 +92,18 @@ struct Manifest {
     description: String,
     #[serde(default)]
     tools: Vec<ToolManifest>,
+    #[serde(default)]
+    providers: Vec<ProviderManifest>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProviderManifest {
+    id: String,
+    #[serde(default)]
+    name: Option<String>,
+    command: Vec<String>,
+    models: Vec<PluginModel>,
 }
 
 #[derive(Deserialize)]
@@ -151,6 +197,46 @@ pub fn load(id: &str, dir: &Path) -> Result<Plugin, String> {
             command: tool.command,
         });
     }
+    let mut providers: Vec<PluginProvider> = Vec::new();
+    for provider in manifest.providers {
+        if !is_name(&provider.id) {
+            return Err(format!(
+                "the provider id {:?} must be letters, digits, - and _ only",
+                provider.id
+            ));
+        }
+        if providers.iter().any(|p| p.id == provider.id) {
+            return Err(format!("the provider {} is declared twice", provider.id));
+        }
+        if provider.command.first().is_none_or(|p| p.trim().is_empty()) {
+            return Err(format!("the provider {} has no command", provider.id));
+        }
+        if provider.models.is_empty() {
+            return Err(format!("the provider {} offers no models", provider.id));
+        }
+        let mut models: Vec<PluginModel> = Vec::new();
+        for model in provider.models {
+            if model.id.trim().is_empty() {
+                return Err(format!("a model of {} has no id", provider.id));
+            }
+            if models.iter().any(|m| m.id == model.id) {
+                return Err(format!(
+                    "the model {} of {} is declared twice",
+                    model.id, provider.id
+                ));
+            }
+            models.push(model);
+        }
+        providers.push(PluginProvider {
+            name: provider
+                .name
+                .filter(|n| !n.trim().is_empty())
+                .unwrap_or_else(|| provider.id.clone()),
+            id: provider.id,
+            command: provider.command,
+            models,
+        });
+    }
     Ok(Plugin {
         id: id.to_string(),
         name: manifest
@@ -160,6 +246,7 @@ pub fn load(id: &str, dir: &Path) -> Result<Plugin, String> {
         description: manifest.description,
         dir: dir.to_path_buf(),
         tools,
+        providers,
     })
 }
 

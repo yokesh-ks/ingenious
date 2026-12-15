@@ -9,7 +9,7 @@ use std::sync::Arc;
 use agent::extensions::{mcp::Transport, McpServerConfig, PluginStatus, Status};
 use api_types::{
     ExtensionState, McpSecret, McpSecretInput, McpServer, McpTransport, Plugin, PluginList,
-    SaveMcpServerRequest,
+    PluginProvider, SaveMcpServerRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -52,7 +52,7 @@ pub fn router() -> Router<Arc<AppState>> {
 /// Loads the plugins and starts every saved MCP server, without waiting
 /// for the servers.
 pub async fn load(state: &AppState) {
-    state.agent.extensions().load_plugins().await;
+    state.agent.load_plugins().await;
     for saved in saved_servers(&state.db).await {
         let config = config(state, &saved).await;
         state.agent.extensions().start_mcp(config);
@@ -68,6 +68,15 @@ fn describe_plugin(plugin: PluginStatus) -> Plugin {
         state: plugin.status.state,
         error: plugin.status.error,
         tools: plugin.status.tools,
+        providers: plugin
+            .providers
+            .into_iter()
+            .map(|p| PluginProvider {
+                id: p.id,
+                name: p.name,
+                models: p.models,
+            })
+            .collect(),
     }
 }
 
@@ -683,6 +692,60 @@ pub(crate) mod tests {
         "description": "Note helpers",
         "tools": [{ "name": "add", "description": "Add a note", "command": ["./add.sh"] }]
     }"#;
+
+    #[tokio::test]
+    async fn a_plugin_s_model_provider_is_listed_and_joins_the_model_catalogue() {
+        let dir = folder();
+        let plugins = dir.join("plugins");
+        write_plugin(
+            &plugins,
+            "local",
+            r#"{
+                "name": "Local",
+                "providers": [{
+                    "id": "echo",
+                    "name": "Echo models",
+                    "command": ["./serve.sh"],
+                    "models": [{ "id": "small", "name": "Small" }]
+                }]
+            }"#,
+        );
+        let (api, state) = start_in(&dir).await;
+        state.agent.extensions().set_plugin_folder(plugins);
+        state.agent.load_plugins().await;
+
+        let list: Value = reqwest::get(format!("{api}/settings/plugins"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            list["plugins"][0]["providers"],
+            json!([{ "id": "plugin__local__echo", "name": "Echo models", "models": ["Small"] }])
+        );
+        let app = Router::new()
+            .nest("/api", crate::projects::router())
+            .with_state(state.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let catalog: Value = reqwest::get(format!("http://{addr}/api/models"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let echo = catalog["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == "plugin__local__echo")
+            .expect("the plugin's provider in the catalogue");
+        assert_eq!(echo["name"], "Echo models");
+        assert_eq!(echo["models"][0]["id"], "small");
+        assert_eq!(echo["models"][0]["name"], "Small");
+    }
 
     #[tokio::test]
     async fn settings_list_the_plugins_found_and_why_one_did_not_load() {
