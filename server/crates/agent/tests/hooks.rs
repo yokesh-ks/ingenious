@@ -1,4 +1,4 @@
-//! Hooks (PRD §6.1 Hooks; ADR 0022): the user's scripts run before or after
+//! Hooks (PRD §6.1 Hooks; ADR 0021): the user's scripts run before or after
 //! a tool call. A hook after an edit can format the file, and the session
 //! shows the formatted change; a hook before a command can stop it and tell
 //! the agent why; a hook that fails leaves the turn going.

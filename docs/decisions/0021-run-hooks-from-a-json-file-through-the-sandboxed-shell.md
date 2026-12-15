@@ -1,4 +1,4 @@
-# 0022. Run hooks from a JSON file through the sandboxed shell
+# 0021. Run hooks from a JSON file through the sandboxed shell
 
 - **Status:** Proposed
 - **Date:** 2026-12-15
