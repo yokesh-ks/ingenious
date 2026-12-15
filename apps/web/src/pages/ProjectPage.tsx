@@ -33,6 +33,7 @@ import { useProjectSessions } from "@/features/session/hooks/use-project-session
 import { useReplyRatings } from "@/features/session/hooks/use-reply-ratings";
 import { useSession } from "@/features/session/hooks/use-session";
 import { useSessionChoices } from "@/features/session/hooks/use-session-choices";
+import { imagesUnsupported } from "@/features/session/images";
 import type { TurnRecord } from "@/features/session/session-reducer";
 import StatisticsView from "@/features/stats/components/StatisticsView";
 import TrajectoryView from "@/features/trajectory/components/TrajectoryView";
@@ -362,6 +363,7 @@ export function SessionPane({
               onModelCommand={openModelMenu}
               gitRepository={projectId !== null && !git.error}
               quickAnswer={projectId === null}
+              imagesUnsupported={imagesUnsupported(model, catalog)}
               onExportCommand={exportSession}
               onCompactCommand={compactSession}
               onUndo={undoMessage}

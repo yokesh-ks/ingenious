@@ -2,6 +2,7 @@ import type {
   FileChange as ApiFileChange,
   ApprovalDecision,
   ApprovalKind,
+  ImageInfo,
   JsonValue,
   OutputStream,
   Question,
@@ -19,6 +20,8 @@ export interface SessionMessage {
   text: string;
   /** Set on a user message typed while a turn ran. */
   steering?: true;
+  /** The images a user message carried, by name. */
+  images?: ImageInfo[];
   /** When a user message was logged, in ms since the epoch, if known. */
   at?: number;
 }
@@ -229,6 +232,7 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
       // During a turn this steers it; the reply continues in a new message.
       const message: SessionMessage = { id: nextId(draft), role: "user", text: event.text };
       if (event.source === "steering") message.steering = true;
+      if (event.images?.length) message.images = event.images;
       const at = loggedAt(event);
       if (at !== null) message.at = at;
       items.push(message);

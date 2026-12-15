@@ -37,6 +37,25 @@ describe("SessionView", () => {
     expect(screen.getByText("**not bold**")).toBeInTheDocument();
   });
 
+  it("names the images a user message carried", () => {
+    const image = { media_type: "image/png", bytes: 8 };
+    render(
+      <SessionView
+        messages={[
+          { id: "u0", role: "user", text: "Like this", images: [{ name: "mockup.png", ...image }] },
+          { id: "u1", role: "user", text: "", images: [{ name: "alone.png", ...image }] },
+        ]}
+        running={false}
+        error={null}
+      />,
+    );
+    const lists = screen.getAllByRole("list", { name: "Images sent" });
+    expect(lists.map((list) => list.textContent)).toEqual(["mockup.png", "alone.png"]);
+    // A message of images alone shows no empty bubble.
+    const texts = screen.getAllByTestId("message-text").map((el) => el.textContent);
+    expect(texts).toEqual(["Like this"]);
+  });
+
   it("shows a thinking indicator while waiting for the first token", () => {
     render(<SessionView messages={conversation.slice(0, 1)} running error={null} />);
     expect(screen.getByRole("status")).toHaveTextContent(/thinking/i);

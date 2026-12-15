@@ -29,6 +29,7 @@ import {
 import { formatClock } from "@/features/chat/model/format";
 import { presentedFiles } from "@/features/chat/model/presented-files";
 import type { ShareSource } from "@/features/chat/model/share";
+import { SentImageChips } from "@/features/session/components/ImageChips";
 import type {
   SessionItem,
   SessionMessage,
@@ -117,15 +118,18 @@ function UserMessage({
   const { copied, copy } = useCopy(item.text);
   return (
     <div className="flex flex-col items-end gap-1">
-      <Message align="end">
-        <MessageContent>
-          <Bubble align="end" variant="muted">
-            <BubbleContent className="whitespace-pre-wrap" data-testid="message-text">
-              {item.text}
-            </BubbleContent>
-          </Bubble>
-        </MessageContent>
-      </Message>
+      {item.images && <SentImageChips images={item.images} />}
+      {(item.text || !item.images) && (
+        <Message align="end">
+          <MessageContent>
+            <Bubble align="end" variant="muted">
+              <BubbleContent className="whitespace-pre-wrap" data-testid="message-text">
+                {item.text}
+              </BubbleContent>
+            </Bubble>
+          </MessageContent>
+        </Message>
+      )}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {item.at !== undefined && <span className="tabular-nums">{formatClock(item.at)}</span>}
         <button

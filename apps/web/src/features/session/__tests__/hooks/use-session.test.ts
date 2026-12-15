@@ -107,6 +107,40 @@ describe("useSession", () => {
     });
   });
 
+  it("sends attached images, with or without words, and shows their names", async () => {
+    const { result } = setup();
+    await openSocket(FakeSocket.latest());
+    const image = { name: "mockup.png", media_type: "image/png", data: "iVBORw0KGgo=" };
+
+    act(() => {
+      expect(result.current.send("  ", { images: [image] })).toBe(true);
+    });
+
+    expect(JSON.parse(FakeSocket.latest().sent[0])).toEqual({
+      type: "send_message",
+      session_id: "s1",
+      text: "",
+      images: [image],
+    });
+    act(() =>
+      FakeSocket.latest().emit({
+        type: "user_message",
+        session_id: "s1",
+        text: "",
+        source: "human",
+        images: [{ name: "mockup.png", media_type: "image/png", bytes: 8 }],
+      }),
+    );
+    expect(result.current.state.messages).toEqual([
+      {
+        id: "m0",
+        role: "user",
+        text: "",
+        images: [{ name: "mockup.png", media_type: "image/png", bytes: 8 }],
+      },
+    ]);
+  });
+
   it("does not send blank messages", async () => {
     const { result } = setup();
     await openSocket(FakeSocket.latest());
