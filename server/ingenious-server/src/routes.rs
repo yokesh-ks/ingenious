@@ -73,7 +73,7 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
     };
     match services::projects::session_settings(&state.db, session_id).await {
         Ok(Some((folder, Some(model)))) => {
-            let tools = ToolBox::new(folder);
+            let tools = ToolBox::new(folder.clone());
             if let Err(err) =
                 state
                     .agent
@@ -83,8 +83,14 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
                 tracing::warn!(%err, %session_id, "cannot open session with its model");
                 state.agent.open_session(session_id, tools);
             }
+            crate::projects::apply_project_network(state, session_id, &folder).await;
         }
-        Ok(Some((folder, None))) => state.agent.open_session(session_id, ToolBox::new(folder)),
+        Ok(Some((folder, None))) => {
+            state
+                .agent
+                .open_session(session_id, ToolBox::new(folder.clone()));
+            crate::projects::apply_project_network(state, session_id, &folder).await;
+        }
         Ok(None) => {}
         Err(err) => tracing::warn!(%err, %session_id, "cannot look up session"),
     }

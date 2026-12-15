@@ -57,4 +57,22 @@ describe("ProjectsSection", () => {
     render(<ProjectsSection />);
     expect(await screen.findByText(/boom|500|failed/i)).toBeInTheDocument();
   });
+
+  it("turns network access on for one project", async () => {
+    const fetch = fakeFetch({
+      "GET /api/projects": [{ ...kept, missing: false, allow_network: false }],
+      "PUT /api/projects/p1/network": { ...kept, missing: false, allow_network: true },
+    });
+    render(<ProjectsSection />);
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Allow network access in ingenious",
+    });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+
+    expect(await screen.findByRole("switch", { checked: true })).toBeInTheDocument();
+    const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ allow: true });
+  });
 });

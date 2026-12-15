@@ -277,10 +277,11 @@ fn project_and_picked_folder_types_serialize_as_the_frontend_expects() {
         path: "/code/myapp".into(),
         last_opened_at: 1_700_000_000_000,
         missing: false,
+        allow_network: false,
     };
     assert_eq!(
         serde_json::to_value(&project).unwrap(),
-        json!({ "id": "p1", "name": "myapp", "path": "/code/myapp", "last_opened_at": 1_700_000_000_000_i64, "missing": false })
+        json!({ "id": "p1", "name": "myapp", "path": "/code/myapp", "last_opened_at": 1_700_000_000_000_i64, "missing": false, "allow_network": false })
     );
     assert_eq!(
         serde_json::to_value(PickedFolder { path: None }).unwrap(),

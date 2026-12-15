@@ -172,3 +172,31 @@ async fn settings_are_stored_by_name() {
         Some("{\"a\":2}")
     );
 }
+
+#[tokio::test]
+async fn a_project_allows_the_network_only_once_told_to() {
+    let pool = pool().await;
+    let a = db::upsert_project(&pool, "/a", "a", 1).await.unwrap();
+    let b = db::upsert_project(&pool, "/b", "b", 2).await.unwrap();
+    assert!(!a.allow_network);
+
+    assert!(db::set_project_network(&pool, &a.id, true).await.unwrap());
+    assert!(
+        db::get_project(&pool, &a.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .allow_network
+    );
+    assert!(
+        !db::get_project(&pool, &b.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .allow_network
+    );
+    // Reopening the folder keeps the rule.
+    let again = db::upsert_project(&pool, "/a", "a", 3).await.unwrap();
+    assert!(again.allow_network);
+    assert!(!db::set_project_network(&pool, "nope", true).await.unwrap());
+}
