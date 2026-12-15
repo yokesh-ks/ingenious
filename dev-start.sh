@@ -67,7 +67,7 @@ if [[ ! -f "$ROOT_DIR/apps/web/dist/index.html" ]]; then
 fi
 
 info "Starting backend server (cargo run)..."
-(cd "$ROOT_DIR/server" && cargo run -- --static-dir "$ROOT_DIR/apps/web/dist") >"$BACKEND_LOG" 2>&1 &
+(cd "$ROOT_DIR/server" && cargo run -- --static-dir "$ROOT_DIR/apps/web/dist" --builtin-skills-dir "$ROOT_DIR/packages/launcher/skills/builtin") >"$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
 
 if wait_for_url "$BACKEND_URL" "$BACKEND_PID" "backend"; then
