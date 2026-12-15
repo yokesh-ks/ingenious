@@ -69,6 +69,47 @@ pub fn files(skill_dir: &Path, id: &str) -> Result<Vec<(String, String)>, String
     Ok(out)
 }
 
+/// The skill's files as they are now, in the order `files` gives.
+fn current_files(skill_dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    collect(skill_dir, skill_dir, &mut out)
+        .map_err(|e| format!("cannot read {}: {e}", skill_dir.display()))?;
+    out.sort_by(|a, b| (a.0 != FILE_NAME, &a.0).cmp(&(b.0 != FILE_NAME, &b.0)));
+    Ok(out)
+}
+
+/// The unified diff from version `from` to version `to`, file by file,
+/// each path led by the skill's name; with no `from`, every file of `to`
+/// shows as added.
+pub fn diff(skill_dir: &Path, from: Option<&str>, to: &str) -> Result<String, String> {
+    let name = skill_dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let old = match from {
+        Some(from) => files(skill_dir, from)?,
+        None => Vec::new(),
+    };
+    let new = files(skill_dir, to)?;
+    let mut paths: Vec<&String> = old.iter().chain(&new).map(|(p, _)| p).collect();
+    paths.sort_by(|a, b| (*a != FILE_NAME, a).cmp(&(*b != FILE_NAME, b)));
+    paths.dedup();
+    let find = |side: &[(String, String)], path: &str| {
+        side.iter().find(|(p, _)| p == path).map(|(_, c)| c.clone())
+    };
+    Ok(paths
+        .into_iter()
+        .map(|path| {
+            crate::changes::unified_diff(
+                &format!("{name}/{path}"),
+                find(&old, path).as_deref(),
+                find(&new, path).as_deref(),
+            )
+            .diff
+        })
+        .collect())
+}
+
 /// The folder of version `id`, refusing an id that is not one of its
 /// versions.
 fn version_dir(skill_dir: &Path, id: &str) -> Result<PathBuf, String> {
@@ -168,6 +209,13 @@ pub fn record(
 pub fn restore(skill_dir: &Path, id: &str, now: i64) -> Result<Version, String> {
     let source = version_dir(skill_dir, id)?;
     record_original(skill_dir, now)?;
+    // Edits made to the skill's files by hand since its last version are
+    // kept as a version too, so restoring loses nothing.
+    if let Some(latest) = list(skill_dir).last() {
+        if current_files(skill_dir)? != files(skill_dir, &latest.id)? {
+            record(skill_dir, skill_dir, &[], now, None, None)?;
+        }
+    }
     let version = record(skill_dir, &source, &[], now, None, Some(id))?;
     let saved = versions_dir(skill_dir)
         .map(|d| d.join(&version.id))

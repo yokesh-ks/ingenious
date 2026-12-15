@@ -50,6 +50,8 @@ import type {
   SetSessionModelRequest,
   SetSkillEnabledRequest,
   Skill,
+  SkillVersion,
+  SkillVersionDetail,
   TerminalShells,
   TurnRating,
   UpdateChatFolderRequest,
@@ -357,6 +359,23 @@ export const api = {
   skillFile: (id: string, path: string) =>
     request<FileContent>(
       `/api/skills/${encodeURIComponent(id)}/file?path=${encodeURIComponent(path)}`,
+    ),
+  /** A skill's saved versions, oldest first; the last is current. */
+  skillVersions: (id: string) =>
+    request<SkillVersion[]>(`/api/skills/${encodeURIComponent(id)}/versions`),
+  /** A skill version's files and its diff from `against`, by default the
+   * version before it. */
+  skillVersion: (id: string, version: string, against?: string) =>
+    request<SkillVersionDetail>(
+      `/api/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}${
+        against ? `?against=${encodeURIComponent(against)}` : ""
+      }`,
+    ),
+  /** Makes a version the skill's current content, saved as a new version. */
+  restoreSkillVersion: (id: string, version: string) =>
+    post<SkillVersion>(
+      `/api/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/restore`,
+      {},
     ),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),

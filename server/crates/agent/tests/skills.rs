@@ -912,3 +912,64 @@ async fn updating_a_hand_written_project_skill_keeps_its_original_as_a_version()
         .collect();
     assert_eq!(names, vec!["notes"]);
 }
+
+#[test]
+fn restoring_a_version_saves_it_as_a_new_one_and_keeps_the_history() {
+    use agent::skill_versions;
+    let root = folder(&[(
+        "notes/SKILL.md",
+        &skill_md("notes", "Notes", "Use bullets."),
+    )]);
+    let dir = root.join("notes");
+    let save = |body: &str, now: i64| {
+        skill_versions::record_original(&dir, now).unwrap();
+        let files = vec![("SKILL.md".to_string(), skill_md("notes", "Notes", body))];
+        let version = skill_versions::record(&dir, &dir, &files, now, Some("s1"), None).unwrap();
+        std::fs::write(dir.join("SKILL.md"), &files[0].1).unwrap();
+        version
+    };
+    save("Use a table.", 1_000);
+    save("Use a list.", 2_000);
+    let before = skill_versions::list(&dir);
+    assert_eq!(before.len(), 3);
+    assert_eq!(before[1].session_id.as_deref(), Some("s1"));
+
+    let diff = skill_versions::diff(&dir, Some(&before[1].id), &before[2].id).unwrap();
+    assert!(diff.contains("a/notes/SKILL.md"), "{diff}");
+    assert!(diff.contains("-Use a table.") && diff.contains("+Use a list."));
+
+    let restored = skill_versions::restore(&dir, &before[0].id, 3_000).unwrap();
+    assert_eq!(
+        restored.restored_from.as_deref(),
+        Some(before[0].id.as_str())
+    );
+    let after = skill_versions::list(&dir);
+    assert_eq!(after.len(), 4);
+    assert_eq!(&after[..3], &before[..]);
+    assert_eq!(after[3], restored);
+    let current = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    assert!(current.contains("Use bullets."));
+    assert_eq!(
+        skill_versions::diff(&dir, Some(&before[0].id), &restored.id).unwrap(),
+        ""
+    );
+}
+
+#[test]
+fn restoring_keeps_hand_edits_made_since_the_last_version() {
+    use agent::skill_versions;
+    let root = folder(&[(
+        "notes/SKILL.md",
+        &skill_md("notes", "Notes", "Use bullets."),
+    )]);
+    let dir = root.join("notes");
+    skill_versions::record_original(&dir, 1_000).unwrap();
+    std::fs::write(dir.join("SKILL.md"), skill_md("notes", "Notes", "By hand.")).unwrap();
+    let first = skill_versions::list(&dir)[0].id.clone();
+    skill_versions::restore(&dir, &first, 2_000).unwrap();
+    let versions = skill_versions::list(&dir);
+    assert_eq!(versions.len(), 3);
+    let kept = skill_versions::files(&dir, &versions[1].id).unwrap();
+    assert!(kept[0].1.contains("By hand."));
+    assert!(skill_versions::restore(&dir, "../escape", 3_000).is_err());
+}

@@ -1412,6 +1412,43 @@ pub struct SetSkillEnabledRequest {
     pub enabled: bool,
 }
 
+/// A saved version of a skill (PRD §6.1 Skills), as
+/// `GET /api/skills/{id}/versions` lists it, oldest first; the last is the
+/// skill as it is now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SkillVersion {
+    pub id: String,
+    /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub saved_at: i64,
+    /// The session whose agent saved it, and its title; absent for the
+    /// skill as it was before its first saved change, and for a restore.
+    pub session_id: Option<String>,
+    pub session_title: Option<String>,
+    /// The version this one restored, when the user restored one.
+    pub restored_from: Option<String>,
+}
+
+/// One file of a skill version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SkillVersionFile {
+    /// Inside the skill's folder, e.g. `SKILL.md`.
+    pub path: String,
+    pub content: String,
+}
+
+/// `GET /api/skills/{id}/versions/{v}`: a version's files and the unified
+/// diff to it from another version, by default the one before it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SkillVersionDetail {
+    pub version: SkillVersion,
+    pub files: Vec<SkillVersionFile>,
+    /// The version the diff starts from; absent when the diff shows every
+    /// file as added.
+    pub compared_with: Option<String>,
+    pub diff: String,
+}
+
 /// Where a skill comes from (PRD §6.1 Skills).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1805,6 +1842,9 @@ pub fn typescript_bindings() -> String {
         PluginProvider::decl(&cfg),
         PluginList::decl(&cfg),
         ReloadedExtensions::decl(&cfg),
+        SkillVersion::decl(&cfg),
+        SkillVersionFile::decl(&cfg),
+        SkillVersionDetail::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

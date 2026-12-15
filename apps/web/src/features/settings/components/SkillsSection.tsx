@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CodeViewer, MarkdownViewer } from "@/features/workspace-panel/components/file-viewers";
+import SkillVersions from "./SkillVersions";
 
 const SOURCES: Record<SkillSource, string> = {
   user: "User",
@@ -30,13 +31,14 @@ export function sourceLabel(skill: Skill): string {
 }
 
 /** The installed skills (PRD §6.1 Skills, §6.2 Settings): each with its
- * source, a switch that turns it on or off, its files, and a delete that
- * asks first. A built-in skill cannot be deleted. */
+ * source, a switch that turns it on or off, its files, its saved versions,
+ * and a delete that asks first. A built-in skill cannot be deleted. */
 export default function SkillsSection() {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [opened, setOpened] = useState<Skill | null>(null);
+  const [versionsOf, setVersionsOf] = useState<Skill | null>(null);
   const [deleting, setDeleting] = useState<Skill | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -68,6 +70,7 @@ export default function SkillsSection() {
         () => {
           setSkills((all) => (all ?? []).filter((s) => s.id !== skill.id));
           if (opened?.id === skill.id) setOpened(null);
+          if (versionsOf?.id === skill.id) setVersionsOf(null);
         },
         (err: Error) => setActionError(err.message),
       )
@@ -118,6 +121,16 @@ export default function SkillsSection() {
               <Button
                 variant="outline"
                 size="sm"
+                aria-label={`Versions of the ${skill.name} skill`}
+                onClick={() => setVersionsOf(skill)}
+              >
+                Versions
+              </Button>
+            )}
+            {skill.source !== "built_in" && (
+              <Button
+                variant="outline"
+                size="sm"
                 aria-label={`Delete the ${skill.name} skill`}
                 onClick={() => setDeleting(skill)}
               >
@@ -128,6 +141,9 @@ export default function SkillsSection() {
         ))}
       </ul>
       {opened && <SkillFiles key={opened.id} skill={opened} onClose={() => setOpened(null)} />}
+      {versionsOf && (
+        <SkillVersions key={versionsOf.id} skill={versionsOf} onClose={() => setVersionsOf(null)} />
+      )}
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
