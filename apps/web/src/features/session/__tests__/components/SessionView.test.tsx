@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { SessionItem } from "@/features/session/session-reducer";
+import type { SessionItem, ToolItem, TurnRecord } from "@/features/session/session-reducer";
 import SessionView from "../../components/SessionView";
 
 const conversation: SessionItem[] = [
@@ -222,6 +222,82 @@ describe("SessionView", () => {
     // One status line: the turn's, not the generic one.
     expect(screen.getByRole("status")).toHaveTextContent(/^Deep diving/);
     expect(screen.queryByText(/thinking/i)).not.toBeInTheDocument();
+  });
+
+  describe("a finished turn", () => {
+    function toolItem(id: string, name: string, args: ToolItem["args"]): ToolItem {
+      return {
+        id,
+        role: "tool",
+        callId: id,
+        name,
+        args,
+        status: "done",
+        output: "",
+        lines: [],
+        hiddenLines: 0,
+        exitCode: 0,
+        approval: null,
+        meta: null,
+        question: null,
+        todos: null,
+      };
+    }
+    const work: SessionItem[] = [
+      { id: "m0", role: "user", text: "look around" },
+      toolItem("m1", "bash", { command: "ls", description: "List files" }),
+      toolItem("m2", "read", { file_path: "/p/README.md" }),
+      { id: "m3", role: "assistant", text: "Found the README." },
+      toolItem("m4", "bash", { command: "git log", description: "Show history" }),
+      { id: "m5", role: "assistant", text: "All done." },
+    ];
+    const record = (status: TurnRecord["status"]): TurnRecord => ({
+      turn: 1,
+      start: 1,
+      startedAt: 1_000,
+      endedAt: 18_000,
+      status,
+      failure: status === "failed" ? { code: "PROVIDER_ERROR", message: "rate limited" } : null,
+      steps: 2,
+      usage: null,
+    });
+
+    it("folds under one title naming its work and opens to one row per call", async () => {
+      render(
+        <SessionView messages={work} turns={[record("completed")]} running={false} error={null} />,
+      );
+      const control = screen.getByRole("button", {
+        name: "Ran commands and read files · Completed in 17s",
+      });
+      expect(control).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("button", { name: "Bash · List files" })).not.toBeInTheDocument();
+      // The replies stay visible while the work is folded.
+      expect(screen.getByText("Found the README.")).toBeInTheDocument();
+      expect(screen.getByText("All done.")).toBeInTheDocument();
+
+      await userEvent.click(control);
+      expect(control).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("button", { name: "Bash · List files" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Read · README.md" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Bash · Show history" })).toBeInTheDocument();
+      // No second title per group.
+      expect(screen.queryByRole("button", { name: "Ran commands" })).not.toBeInTheDocument();
+    });
+
+    it("stays open with its error when it failed", () => {
+      render(
+        <SessionView
+          messages={work.slice(0, 3)}
+          turns={[record("failed")]}
+          running={false}
+          error="rate limited"
+        />,
+      );
+      expect(screen.getByTestId("turn-title")).toHaveTextContent("Ran commands and read files");
+      expect(screen.getByText("Failed")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Bash · List files" })).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("rate limited");
+    });
   });
 
   it("ends a failed turn with its reason once, not again as an alert", () => {

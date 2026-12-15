@@ -92,6 +92,11 @@ export interface ChatTurn {
   durationMs: number | null;
   /** Whether the turn can fold its process groups away. */
   collapsible: boolean;
+  /** The kinds of work all its groups did, most frequent first, such as
+   * "Ran commands and read files"; `null` when it has no process items. */
+  title: string | null;
+  /** Its top-ranked category, for the title's icon; `null` with no calls. */
+  activity: Category | null;
   /** Why it failed, when it did. */
   failure: TurnRecord["failure"];
   /** When it ended, if known. */
@@ -151,6 +156,10 @@ function buildTurn(record: TurnRecord, items: SessionItem[]): ChatTurn {
   const nodes = walk(items, running);
   const firstGroup = nodes.findIndex((n) => n.kind === "group");
   const steeredAfter = firstGroup !== -1 && nodes.slice(firstGroup).some((n) => n.kind === "steer");
+  const processItems = nodes.flatMap((n) => (n.kind === "group" ? n.items : []));
+  const categories = processItems
+    .filter((i): i is ToolItem => i.role === "tool")
+    .map((t) => category(t.name));
   return {
     kind: "turn",
     turn: record.turn,
@@ -161,6 +170,8 @@ function buildTurn(record: TurnRecord, items: SessionItem[]): ChatTurn {
         ? Math.max(0, record.endedAt - record.startedAt)
         : null,
     collapsible: record.status === "completed" && firstGroup !== -1 && !steeredAfter,
+    title: processItems.length === 0 ? null : finishedTitle(processItems, categories),
+    activity: rank(categories)[0] ?? null,
     failure: record.failure,
     endedAt: record.endedAt,
     usage: record.usage,
@@ -213,14 +224,20 @@ function makeGroup(items: ProcessItem[], last: boolean): ChatGroup {
       ? runningTool
         ? LABELS[category(runningTool.name)].running
         : "Analyzing the request"
-      : items.every((i) => i.role === "context")
-        ? "Injected context"
-        : groupTitle(categories),
+      : finishedTitle(items, categories),
     running,
     waiting: tools.some(
       (t) => t.approval?.status === "pending" || t.question?.status === "pending",
     ),
   };
+}
+
+/** The title of finished process items: what their calls did, or what
+ * they hold when they made none. */
+function finishedTitle(items: ProcessItem[], categories: Category[]): string {
+  return categories.length === 0 && items.every((i) => i.role === "context")
+    ? "Injected context"
+    : groupTitle(categories);
 }
 
 /** Categories by call count, ties in first-seen order. */

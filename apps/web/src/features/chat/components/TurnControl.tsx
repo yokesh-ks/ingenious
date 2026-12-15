@@ -1,10 +1,14 @@
-import { ChevronDownIcon, ChevronUpIcon, SparklesIcon } from "lucide-react";
+import { BrainIcon, ChevronDownIcon, ChevronUpIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { type ChatTurn, formatDuration } from "../model/build-chat";
+import { CATEGORY_ICONS } from "./category-icons";
 
-/** The line under a user message that says how a finished turn went, and
- * folds its process groups away once it completed. */
+/**
+ * The line above a finished turn: the kinds of work it did, most frequent
+ * first, and how it went. A completed turn folds its work under it; a
+ * failed or stopped one stays open.
+ */
 export default function TurnControl({
   turn,
   folded,
@@ -17,26 +21,52 @@ export default function TurnControl({
   const text = "font-mono text-xs tabular-nums text-muted-foreground";
   // A running turn shows its status below its rows instead.
   if (turn.status === "running") return null;
+  const Icon = turn.activity ? CATEGORY_ICONS[turn.activity] : BrainIcon;
+  const title = turn.title && (
+    <span data-testid="turn-title" className="flex min-w-0 items-center gap-1.5 text-sm">
+      <Icon aria-hidden className="size-3.5 shrink-0" />
+      <span className="truncate">{turn.title}</span>
+    </span>
+  );
+  const separator = turn.title && <span aria-hidden>·</span>;
   if (turn.status === "failed" || turn.status === "stopped") {
     return (
-      <p className={cn(text, turn.status === "failed" && "text-destructive")}>
-        {turn.status === "failed" ? "Failed" : "Stopped"}
+      <p className={cn(text, "flex items-center gap-1.5")}>
+        {title}
+        {separator}
+        <span className={cn(turn.status === "failed" && "text-destructive")}>
+          {turn.status === "failed" ? "Failed" : "Stopped"}
+        </span>
       </p>
     );
   }
   const label =
     turn.durationMs !== null ? `Completed in ${formatDuration(turn.durationMs)}` : "Completed";
-  if (!turn.collapsible) return <p className={text}>{label}</p>;
+  if (!turn.collapsible) {
+    return (
+      <p className={cn(text, "flex items-center gap-1.5")}>
+        {title}
+        {separator}
+        <span>{label}</span>
+      </p>
+    );
+  }
   const Chevron = folded ? ChevronDownIcon : ChevronUpIcon;
   return (
     <button
       type="button"
       aria-expanded={!folded}
+      aria-label={turn.title ? `${turn.title} · ${label}` : label}
       onClick={onToggle}
-      className={cn(text, "flex w-fit items-center gap-1 rounded hover:text-foreground")}
+      className={cn(
+        text,
+        "flex w-fit max-w-full items-center gap-1.5 rounded hover:text-foreground",
+      )}
     >
-      {label}
-      <Chevron aria-hidden className="size-3.5" />
+      {title}
+      {separator}
+      <span className="shrink-0">{label}</span>
+      <Chevron aria-hidden className="size-3.5 shrink-0" />
     </button>
   );
 }

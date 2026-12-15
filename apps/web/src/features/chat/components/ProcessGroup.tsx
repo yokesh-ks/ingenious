@@ -6,10 +6,11 @@ import ChatRow, { type RowHandlers } from "./ChatRow";
 import { CATEGORY_ICONS } from "./category-icons";
 
 /**
- * A run of reasoning and tool calls under one title. In a running turn
- * (`live`) the rows show directly, with no header or height cap. Once the
- * turn is history, finished groups start closed; one still waiting for
- * the user is open.
+ * A run of reasoning and tool calls under one title. Inside a turn
+ * (`live`) the rows show directly, with no header or height cap: a running
+ * turn streams them, and a finished one carries the title on its control
+ * line. A group outside any turn, in sessions logged before turns, starts
+ * closed under its own header; one still waiting for the user is open.
  */
 export default function ProcessGroup({
   group,
