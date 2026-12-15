@@ -353,6 +353,19 @@ impl CustomizableProvider for OpenAiCompatProvider {
         Arc::new(provider)
     }
 
+    fn probe(
+        &self,
+        base_url: &str,
+        models: Option<&[ProviderModel]>,
+        key: &str,
+    ) -> Arc<dyn ModelProvider> {
+        let mut provider = self.clone();
+        provider.key = Arc::new(std::sync::RwLock::new(Some(key.to_string())));
+        // What a candidate refuses must not change how the saved URL is asked.
+        provider.no_stream_options = Arc::default();
+        provider.customized(Some(base_url), models)
+    }
+
     fn models_request(&self, base_url: &str, key: &str) -> ModelListRequest {
         ModelListRequest {
             url: format!("{base_url}/models"),
@@ -719,12 +732,14 @@ impl OpenAiCompatClient {
         let mut parser = SseParser::default();
         let mut chat = StreamAssembler::default();
         let mut other = responses::ResponsesAssembler::default();
+        let mut streamed = false;
         while let Some(chunk) = response
             .chunk()
             .await
             .map_err(|e| ModelError::Stream(e.to_string()))?
         {
             for event in parser.push(&chunk) {
+                streamed = true;
                 let handled = if self.responses {
                     other.handle(&event.data)?
                 } else {
@@ -737,6 +752,10 @@ impl OpenAiCompatClient {
                     }
                 }
             }
+        }
+        // A web page answering 200 is not a reply.
+        if !streamed {
+            return Err(ModelError::Stream("no event stream in the reply".into()));
         }
         if self.responses {
             for event in other.finish() {

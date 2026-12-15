@@ -440,8 +440,28 @@ describe("SettingsPage — customized settings", () => {
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
     const [first, second] = calls(fetch, "PUT");
     expect(String(first[0])).toContain("/customization");
-    expect(JSON.parse(String(first[1]?.body))).toEqual({ base_url: "https://x", models: null });
+    // The typed key goes along so a new URL is checked with it.
+    expect(JSON.parse(String(first[1]?.body))).toEqual({
+      base_url: "https://x",
+      models: null,
+      key: "sk-1",
+    });
     expect(String(second[0])).toContain("/key");
+  });
+
+  it("says why a base URL was rejected, and saves neither it nor the key", async () => {
+    const { fetch, panel } = await openPanel({
+      "PUT /api/settings/providers/anthropic/customization": () => ({
+        status: 502,
+        body: { error: "Anthropic did not accept https://x, so nothing was saved" },
+      }),
+    });
+    await typeBaseUrl(panel, "https://x");
+    await userEvent.type(within(panel).getByLabelText(/api key/i), "sk-1");
+    await userEvent.click(within(panel).getByRole("button", { name: "Connect" }));
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("nothing was saved");
+    expect(calls(fetch, "PUT")).toHaveLength(1);
   });
 
   it("shows a saved base URL with its checkbox ticked", async () => {

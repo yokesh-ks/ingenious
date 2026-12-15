@@ -187,6 +187,17 @@ impl CustomizableProvider for AnthropicProvider {
         Arc::new(provider)
     }
 
+    fn probe(
+        &self,
+        base_url: &str,
+        models: Option<&[ProviderModel]>,
+        key: &str,
+    ) -> Arc<dyn ModelProvider> {
+        let mut provider = self.clone();
+        provider.key = Arc::new(std::sync::RwLock::new(Some(key.to_string())));
+        provider.customized(Some(base_url), models)
+    }
+
     fn models_request(&self, base_url: &str, key: &str) -> ModelListRequest {
         ModelListRequest {
             url: format!("{}/v1/models?limit=1000", without_version(base_url)),
@@ -439,12 +450,14 @@ impl AnthropicClient {
 
         let mut parser = SseParser::default();
         let mut assembler = StreamAssembler::default();
+        let mut streamed = false;
         while let Some(chunk) = response
             .chunk()
             .await
             .map_err(|e| ModelError::Stream(e.to_string()))?
         {
             for event in parser.push(&chunk) {
+                streamed = true;
                 for model_event in assembler.handle(&event)? {
                     if tx.send(Ok(model_event)).await.is_err() {
                         // The turn was dropped; stop reading the stream.
@@ -452,6 +465,10 @@ impl AnthropicClient {
                     }
                 }
             }
+        }
+        // A web page answering 200 is not a reply.
+        if !streamed {
+            return Err(ModelError::Stream("no event stream in the reply".into()));
         }
         Ok(())
     }

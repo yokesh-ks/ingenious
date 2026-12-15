@@ -327,6 +327,22 @@ impl Agent {
         Ok(())
     }
 
+    /// Rebuilds the clients of open sessions on `provider`, so that their next
+    /// request follows its new settings.
+    pub fn refresh_provider(&self, provider: &str) {
+        let Some(registered) = self.providers.get(provider) else {
+            return;
+        };
+        for session in self.sessions.lock().unwrap().values_mut() {
+            match &session.model_ref {
+                Some((id, model)) if id == provider => {
+                    session.model = Some(registered.client(model));
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn open(
         &self,
         session_id: &str,

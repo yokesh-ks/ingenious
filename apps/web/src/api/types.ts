@@ -200,7 +200,7 @@ export type ProviderModel = { id: string, name: string,
  */
 context_window?: number, };
 
-export type ProviderCustomization = { base_url: string | null, models: Array<ProviderModel> | null, };
+export type SetProviderCustomizationRequest = { base_url: string | null, models: Array<ProviderModel> | null, key?: string, };
 
 export type FetchModelsRequest = { base_url: string | null, key: string | null, };
 

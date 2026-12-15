@@ -19,7 +19,6 @@ import type {
   OpenProjectRequest,
   PickedFolder,
   Project,
-  ProviderCustomization,
   ProviderKeyStatus,
   ProviderKeyTest,
   ProviderModel,
@@ -34,6 +33,7 @@ import type {
   SessionModel,
   SessionStats,
   SetApprovalModeRequest,
+  SetProviderCustomizationRequest,
   SetRatingRequest,
   SetSessionModelRequest,
   TerminalShells,
@@ -167,7 +167,7 @@ export const api = {
     request<ProviderKeyStatus>(`/api/settings/providers/${encodeURIComponent(provider)}/key`, {
       method: "DELETE",
     }),
-  setProviderCustomization: (provider: string, customization: ProviderCustomization) =>
+  setProviderCustomization: (provider: string, customization: SetProviderCustomizationRequest) =>
     post<ProviderKeyStatus>(
       `/api/settings/providers/${encodeURIComponent(provider)}/customization`,
       customization,
