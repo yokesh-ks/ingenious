@@ -287,6 +287,14 @@ Stop and check if you notice any of these:
 - A GitHub release at `v${VERSION}` with the release notes.
 - npm dist-tags: `next` (after step 4 stage 1), `latest` (after stage 3).
 
+## Gotchas
+
+- **Do not invoke before the npm launcher exists.** The skill requires cross-platform binaries and the `npx ingenious` entry point (PRD Phase 0). Invoking it before that point will fail the pre-launch checklist.
+- **Every publish step needs explicit approval.** `npm publish`, `npm dist-tag`, `git tag` and `gh release create` are gated — this skill presents a confirmation prompt before each one. Never run them on behalf of the maintainer without that prompt being answered (Principle IV).
+- **`npm dist-tag` changes are live immediately.** Moving `latest` to a bad version affects every user running `npx ingenious` without a pinned version. If the smoke test fails after promoting to `latest`, the rollback plan (demoting `latest` back to the previous version) must be executed within minutes.
+- **Do not squash the rollback.** The staged `next` → `latest` rollout exists so a bad release reaches fewer users. Skipping stage 1 (`next`) removes the safety buffer.
+- **Version must derive from commits.** The version is derived from conventional commits since the last tag, not chosen manually, to stay consistent with the changelog.
+
 ## Provenance
 
 Adapted from the `shipping-and-launch` skill in

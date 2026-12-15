@@ -172,6 +172,17 @@ working.
   [`docs/process/agent-hooks.md`](docs/process/agent-hooks.md) for the
   hook specification and porting guide. Personal overrides go in the
   Git-ignored `.claude/settings.local.json`.
+- `.claude/rules/`: scoped rules files that Claude Code loads only when
+  working in a matching path (`paths:` frontmatter). `frontend.md` for
+  `apps/web/`, `server.md` for `server/`, `skills.md` for `.agents/skills/`
+  and `.claude/`.
+- `.claude/commands/`: project slash commands, one markdown file per command,
+  invoked as `/<name>`. Currently: `/check`, `/build-web`, `/build-server`,
+  `/fmt`.
+- `.claude/agents/`: pre-defined subagent profiles, one markdown file per
+  role. Currently: `reviewer` (independent code review with CRITICAL/WARNING/NOTE
+  format) and `researcher` (evidence gathering with verified/plausible/unverified
+  labelling).
 - `docs/decisions/`: architecture decision records (`NNNN-kebab-title.md`)
   and their index in `README.md`. Managed with `decision-records`.
 - `docs/ROADMAP.md`: milestone and epic breakdown kept in sync by
@@ -697,6 +708,7 @@ The full document is
 - **Human gates stay human:** spec approval, ADR acceptance, PR merge,
   release and retro action items need the maintainer.
 - **Ambiguous acceptance criteria:** stop, ask, label `needs-decision`.
+- **Context hygiene:** context quality degrades around 40% and noticeably at 60%. Use subagents for tool-heavy work (search, build, test) to keep the main context clean. When context is high, prefer `/compact` with a focus hint over continuing in the same window. Prefer `/rewind` over trying to correct a failed attempt in-place. Heavy orchestration skills (`auto-ship`, `deep-research`, `change-review`, `code-graph`, `webapp-testing`) carry metadata `context: fork` — invoke them via the Agent tool with `subagent_type: "fork"` so their tool output stays out of the main context.
 
 ## Conventions
 
