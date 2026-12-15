@@ -39,6 +39,28 @@ pub enum ContentBlock {
         content: String,
         is_error: bool,
     },
+    /// An image the user attached (PRD §6.1 Image input). Its shape is the
+    /// one the Anthropic API reads, so it is sent unchanged there.
+    Image {
+        source: ImageSource,
+    },
+}
+
+/// Where an image block's bytes are.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ImageSource {
+    /// Inline, base64-encoded.
+    Base64 { media_type: String, data: String },
+}
+
+impl ImageSource {
+    /// The image as a `data:` URL, as OpenAI-style APIs take it.
+    pub fn data_url(&self) -> String {
+        match self {
+            Self::Base64 { media_type, data } => format!("data:{media_type};base64,{data}"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

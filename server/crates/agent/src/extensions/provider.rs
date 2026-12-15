@@ -13,8 +13,10 @@
 //! ```
 //!
 //! `messages` are `{ "role": "user" | "assistant", "content": [ … ] }`, each
-//! block `text`, `thinking`, `redacted_thinking`, `tool_use` or
-//! `tool_result`; `tools` are `{ "name", "description", "input_schema" }`.
+//! block `text`, `thinking`, `redacted_thinking`, `tool_use`, `tool_result`
+//! or `image`, an image the user attached, as `{ "type": "image", "source":
+//! { "type": "base64", "media_type": "image/png", "data": "…" } }`; `tools`
+//! are `{ "name", "description", "input_schema" }`.
 //! It answers with one JSON object a line on its standard output, then
 //! exits:
 //!

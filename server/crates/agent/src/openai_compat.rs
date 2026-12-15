@@ -402,10 +402,21 @@ fn to_chat_messages(message: &ChatMessage, extras: &HashMap<String, Value>) -> V
     let mut text = String::new();
     let mut reasoning = String::new();
     let mut calls = Vec::new();
+    // A message with images is sent as parts, in order: text, then image.
+    let mut parts: Vec<Value> = Vec::new();
     let mut out = Vec::new();
     for block in &message.content {
         match block {
             ContentBlock::Text { text: piece } => text.push_str(piece),
+            ContentBlock::Image { source } => {
+                if !text.is_empty() {
+                    parts.push(json!({ "type": "text", "text": std::mem::take(&mut text) }));
+                }
+                parts.push(json!({
+                    "type": "image_url",
+                    "image_url": { "url": source.data_url() },
+                }));
+            }
             ContentBlock::ToolUse { id, name, input } => {
                 let mut call = json!({
                     "id": id,
@@ -445,7 +456,12 @@ fn to_chat_messages(message: &ChatMessage, extras: &HashMap<String, Value>) -> V
         Role::User => "user",
         Role::Assistant => "assistant",
     };
-    if !calls.is_empty() {
+    if !parts.is_empty() {
+        if !text.is_empty() {
+            parts.push(json!({ "type": "text", "text": text }));
+        }
+        out.push(json!({ "role": role, "content": parts }));
+    } else if !calls.is_empty() {
         out.push(json!({ "role": role, "content": text, "tool_calls": calls }));
     } else if !text.is_empty() {
         out.push(json!({ "role": role, "content": text }));
@@ -1075,6 +1091,38 @@ mod tests {
                 { "role": "tool", "tool_call_id": "a", "content": "Error: no such file" },
                 { "role": "user", "content": "Try again" },
             ])
+        );
+    }
+
+    #[test]
+    fn an_image_goes_as_a_data_url_part_between_its_text_parts() {
+        let req = ModelRequest {
+            messages: vec![ChatMessage::user(vec![
+                ContentBlock::Text {
+                    text: "[Attached image: shot.png]".into(),
+                },
+                ContentBlock::Image {
+                    source: crate::model::ImageSource::Base64 {
+                        media_type: "image/png".into(),
+                        data: "iVBORw0KGgo=".into(),
+                    },
+                },
+                ContentBlock::Text {
+                    text: "What is on it?".into(),
+                },
+            ])],
+            tools: vec![],
+            system: None,
+            effort: None,
+            max_tokens: None,
+        };
+        assert_eq!(
+            body(None, &req)["messages"],
+            json!([{ "role": "user", "content": [
+                { "type": "text", "text": "[Attached image: shot.png]" },
+                { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" } },
+                { "type": "text", "text": "What is on it?" },
+            ] }])
         );
     }
 

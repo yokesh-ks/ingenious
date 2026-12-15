@@ -246,6 +246,7 @@ fn a_transcript_keeps_messages_tool_calls_and_results_in_order() {
             session_id: "a".into(),
             text: "list files".into(),
             source: api_types::MessageSource::Human,
+            images: vec![],
         },
         output("a", "Listing"),
         SessionEvent::ReasoningDelta {

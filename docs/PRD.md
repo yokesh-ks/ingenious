@@ -133,7 +133,7 @@ Every session is recorded as an append-only log of messages, tool calls and resu
 When a long session approaches the model's context limit, older parts are summarized automatically so the agent can keep working without losing the thread. The user can also compact a session on demand with `/compact` in the composer. The summary is recorded in the session log, so it survives a server restart, and the session carries on from it. A session whose model has no known context limit is never compacted automatically, and the session says so.
 
 #### Image input — P1
-Screenshots, mockups and diagrams can be attached to a prompt; the agent uses them as context (for example, "make the page look like this").
+Screenshots, mockups and diagrams can be attached to a prompt; the agent uses them as context (for example, "make the page look like this"). An image is attached with the composer's attach button, by dragging it onto the composer or by pasting it, and shows as a removable thumbnail until the message is sent. PNG, JPEG, GIF and WebP images of up to 5 MB each, at most ten a message, are sent; an image that is too large, in another format, or sent to a model known not to read images is refused with a message saying why before anything is sent. The session log names every attached image.
 
 #### Headless mode (`ingenious exec`) — P1
 Runs a task without the UI, for scripts and CI pipelines only — it is an automation entry point, not an alternative interface for people. It prints progress, exits with a meaningful code, and can emit a JSON result describing what was changed.

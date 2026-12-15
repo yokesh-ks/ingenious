@@ -34,6 +34,10 @@ fn input_items(message: &ChatMessage) -> Vec<Value> {
                 // The format has no error flag, so the text has to say it.
                 "output": if *is_error { format!("Error: {content}") } else { content.clone() },
             })),
+            ContentBlock::Image { source } => Some(json!({
+                "role": role,
+                "content": [{ "type": "input_image", "image_url": source.data_url() }],
+            })),
             ContentBlock::Thinking { .. } | ContentBlock::RedactedThinking { .. } => None,
         })
         .collect()
@@ -276,6 +280,36 @@ mod tests {
                     "arguments": "{\"path\":\"a.rs\"}",
                 },
                 { "type": "function_call_output", "call_id": "a", "output": "Error: no such file" },
+            ])
+        );
+    }
+
+    #[test]
+    fn an_image_is_an_input_image_item_with_a_data_url() {
+        let request = ModelRequest {
+            messages: vec![ChatMessage::user(vec![
+                ContentBlock::Image {
+                    source: crate::model::ImageSource::Base64 {
+                        media_type: "image/jpeg".into(),
+                        data: "/9j/4A==".into(),
+                    },
+                },
+                ContentBlock::Text {
+                    text: "Describe it".into(),
+                },
+            ])],
+            tools: vec![],
+            system: None,
+            effort: None,
+            max_tokens: None,
+        };
+        assert_eq!(
+            request_body("m1", None, &request)["input"],
+            json!([
+                { "role": "user", "content": [
+                    { "type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4A==" },
+                ] },
+                { "role": "user", "content": "Describe it" },
             ])
         );
     }

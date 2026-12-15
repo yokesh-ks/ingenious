@@ -21,7 +21,45 @@ fn client_send_message_uses_snake_case_tag() {
             text: "hello".into(),
             tools: true,
             skill: None,
+            images: vec![],
         }
+    );
+}
+
+#[test]
+fn a_message_can_carry_images_and_its_event_names_them() {
+    use api_types::{ImageAttachment, ImageInfo};
+    let msg: ClientMessage = serde_json::from_value(json!({
+        "type": "send_message",
+        "session_id": "s1",
+        "text": "make it look like this",
+        "images": [{ "name": "mockup.png", "media_type": "image/png", "data": "iVBORw0KGgo=" }]
+    }))
+    .unwrap();
+    let ClientMessage::SendMessage { images, .. } = msg else {
+        panic!("not a send_message");
+    };
+    assert_eq!(
+        images,
+        vec![ImageAttachment {
+            name: "mockup.png".into(),
+            media_type: "image/png".into(),
+            data: "iVBORw0KGgo=".into(),
+        }]
+    );
+    let event = SessionEvent::UserMessage {
+        session_id: "s1".into(),
+        text: "make it look like this".into(),
+        source: MessageSource::Human,
+        images: vec![ImageInfo {
+            name: "mockup.png".into(),
+            media_type: "image/png".into(),
+            bytes: 8,
+        }],
+    };
+    assert_eq!(
+        serde_json::to_value(&event).unwrap()["images"],
+        json!([{ "name": "mockup.png", "media_type": "image/png", "bytes": 8 }])
     );
 }
 
@@ -458,6 +496,7 @@ fn user_message_event_serializes() {
         session_id: "s1".into(),
         text: "hi".into(),
         source: MessageSource::Steering,
+        images: vec![],
     };
     assert_eq!(event.session_id(), "s1");
     assert_eq!(

@@ -518,6 +518,26 @@ export type ApprovalKind = "edit" | "command" | "skill";
 
 export type ApprovalDecision = "approve" | "deny" | "always_allow";
 
+export type ImageAttachment = { 
+/**
+ * The file's name, such as `mockup.png`.
+ */
+name: string, 
+/**
+ * `image/png`, `image/jpeg`, `image/gif` or `image/webp`.
+ */
+media_type: string, 
+/**
+ * The image's bytes, base64-encoded.
+ */
+data: string, };
+
+export type ImageInfo = { name: string, media_type: string, 
+/**
+ * The image's size in bytes.
+ */
+bytes: number, };
+
 export type ClientMessage = { "type": "send_message", session_id: string, text: string, 
 /**
  * False sends the message as a quick answer: the turn offers the
@@ -528,7 +548,12 @@ tools?: boolean,
  * A skill the user ran by name: its instructions go with the
  * message (PRD §6.1 Skills). `text` may then be empty.
  */
-skill?: string, } | { "type": "interrupt", session_id: string, } | { "type": "revert_all", session_id: string, } | { "type": "answer_approval", session_id: string, call_id: string, decision: ApprovalDecision, 
+skill?: string, 
+/**
+ * Images attached to the message; they reach the model as image
+ * parts (PRD §6.1 Image input). `text` may then be empty.
+ */
+images?: Array<ImageAttachment>, } | { "type": "interrupt", session_id: string, } | { "type": "revert_all", session_id: string, } | { "type": "answer_approval", session_id: string, call_id: string, decision: ApprovalDecision, 
 /**
  * For a drafted skill, the folder to save it to: `user` or
  * `project`; the card's default when absent.
@@ -787,7 +812,11 @@ export type SessionEvent = { "type": "session_started", session_id: string, cwd:
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
  */
-source: MessageSource, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, 
+source: MessageSource, 
+/**
+ * The images attached to it, by name (PRD §6.1 Image input).
+ */
+images?: Array<ImageInfo>, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, 
 /**
  * The turn answers with no tools, as the user asked (PRD §6.2
  * Chats); absent for an ordinary turn.
@@ -870,7 +899,11 @@ ts: number, } & ({ "type": "session_started", session_id: string, cwd: string, p
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.
  */
-source: MessageSource, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, 
+source: MessageSource, 
+/**
+ * The images attached to it, by name (PRD §6.1 Image input).
+ */
+images?: Array<ImageInfo>, } | { "type": "request_header", session_id: string, provider: string, model: string, max_tokens: number | null, tools: Array<ToolSchema>, reason: HeaderReason, } | { "type": "request_context", session_id: string, provider: string, model: string, context_window: number | null, } | { "type": "system_prompt", session_id: string, text: string, } | { "type": "model_changed", session_id: string, from: ModelRef | null, to: ModelRef, } | { "type": "session_title", session_id: string, title: string, source: TitleSource, } | { "type": "turn_started", session_id: string, turn: number, 
 /**
  * The turn answers with no tools, as the user asked (PRD §6.2
  * Chats); absent for an ordinary turn.

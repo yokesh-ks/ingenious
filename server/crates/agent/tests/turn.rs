@@ -1179,6 +1179,7 @@ mod restart {
             session_id: "s1".into(),
             text: "hi".into(),
             source: MessageSource::Human,
+            images: vec![],
         })
         .unwrap();
         drop(log);
