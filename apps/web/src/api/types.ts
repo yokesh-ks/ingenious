@@ -91,6 +91,16 @@ export type SessionDefaults = {
  */
 model: SessionModel | null, approval_mode: ApprovalMode, };
 
+export type ServerInfo = { 
+/**
+ * The server's version.
+ */
+version: string, 
+/**
+ * The folder holding its database, keys and session logs.
+ */
+data_dir: string, };
+
 export type SessionKind = "project" | "chat";
 
 export type Session = { id: string, 

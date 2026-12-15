@@ -5,6 +5,7 @@ import GitHubSection from "@/features/settings/components/GitHubSection";
 import NotificationsSection from "@/features/settings/components/NotificationsSection";
 import ProjectsSection from "@/features/settings/components/ProjectsSection";
 import ProviderKeys from "@/features/settings/components/ProviderKeys";
+import ServerSection from "@/features/settings/components/ServerSection";
 import SessionDefaultsForm from "@/features/settings/components/SessionDefaultsForm";
 import ShortcutsSection from "@/features/settings/components/ShortcutsSection";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/features/settings/settings-sections";
@@ -18,6 +19,7 @@ const PAGES: Record<SettingsSectionId, ComponentType> = {
   shortcuts: ShortcutsSection,
   projects: ProjectsSection,
   github: GitHubSection,
+  server: ServerSection,
 };
 
 /** One page of Settings (PRD §6.2 Settings). */
