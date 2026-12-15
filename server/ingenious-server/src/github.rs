@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use api_types::{ConnectGitHubRequest, GitHubConnection, PullRequestResult};
+use api_types::{
+    ConnectGitHubRequest, GitHubConnection, PullRequestResult, PullRequestState, SessionPullRequest,
+};
 use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
 use serde::Deserialize;
 use serde_json::json;
@@ -143,6 +145,75 @@ pub async fn open_pull_request(
         StatusCode::BAD_GATEWAY,
         format!("GitHub would not open the pull request: {message}"),
     ))
+}
+
+#[derive(Deserialize)]
+struct PullRequestDetails {
+    number: i64,
+    html_url: String,
+    title: String,
+    /// `open` or `closed`.
+    state: String,
+    #[serde(default)]
+    merged: bool,
+    #[serde(default)]
+    merged_at: Option<String>,
+    #[serde(default)]
+    draft: bool,
+}
+
+/// Where pull request `number` on `owner/repo` stands now, read with the
+/// stored token when there is one (a public repository needs none).
+pub async fn pull_request_status(
+    state: &AppState,
+    owner: &str,
+    repo: &str,
+    number: i64,
+) -> Result<SessionPullRequest, ApiFailure> {
+    let api = state.settings.github_api.as_deref().unwrap_or(DEFAULT_API);
+    let mut req = reqwest::Client::new()
+        .get(format!("{api}/repos/{owner}/{repo}/pulls/{number}"))
+        .header("user-agent", "ingenious")
+        .header("accept", "application/vnd.github+json");
+    if let Some(token) = token(state).await {
+        req = req.bearer_auth(token);
+    }
+    let res = req.send().await.map_err(|e| {
+        ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+    })?;
+    let status = res.status();
+    if !status.is_success() {
+        let message = res
+            .json::<GitHubError>()
+            .await
+            .map(|e| e.message)
+            .unwrap_or_else(|_| status.to_string());
+        return Err(ApiFailure::new(
+            StatusCode::BAD_GATEWAY,
+            format!("GitHub would not show the pull request: {message}"),
+        ));
+    }
+    let pr = res.json::<PullRequestDetails>().await.map_err(|e| {
+        ApiFailure::new(
+            StatusCode::BAD_GATEWAY,
+            format!("unexpected GitHub reply: {e}"),
+        )
+    })?;
+    let state = if pr.merged || pr.merged_at.is_some() {
+        PullRequestState::Merged
+    } else if pr.state == "closed" {
+        PullRequestState::Closed
+    } else if pr.draft {
+        PullRequestState::Draft
+    } else {
+        PullRequestState::Open
+    };
+    Ok(SessionPullRequest {
+        number: pr.number,
+        url: pr.html_url,
+        title: pr.title,
+        state,
+    })
 }
 
 /// Checks a personal access token with GitHub and stores it.
