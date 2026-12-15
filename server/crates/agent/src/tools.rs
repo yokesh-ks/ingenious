@@ -29,6 +29,8 @@ pub const TODO_WRITE: &str = "todo_write";
 pub const ASK_USER_QUESTION: &str = "ask_user_question";
 /// Runs in the agent rather than here, since it spawns a helper agent.
 pub const SUBAGENT: &str = "subagent";
+/// Shows the user a chat's result files as cards (PRD §6.2 Chats).
+pub const PRESENT_FILES: &str = "present_files";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -84,6 +86,8 @@ pub struct ToolBox {
     instructions: bool,
     /// Offers and runs only the [`READ_ONLY`] tools.
     read_only: bool,
+    /// Offers [`PRESENT_FILES`], which only a chat has.
+    presents_files: bool,
 }
 
 impl ToolBox {
@@ -92,13 +96,16 @@ impl ToolBox {
             root: root.into(),
             instructions: true,
             read_only: false,
+            presents_files: false,
         }
     }
 
-    /// Tools for a chat's scratch folder: no `AGENTS.md` is loaded from it.
+    /// Tools for a chat's scratch folder: no `AGENTS.md` is loaded from it,
+    /// and the agent can present its result files.
     pub fn for_chat(root: impl Into<PathBuf>) -> Self {
         Self {
             instructions: false,
+            presents_files: true,
             ..Self::new(root)
         }
     }
@@ -119,7 +126,8 @@ impl ToolBox {
 
     /// Whether the model may call `name` with these tools.
     pub fn allows(&self, name: &str) -> bool {
-        !self.read_only || READ_ONLY.contains(&name)
+        (!self.read_only || READ_ONLY.contains(&name))
+            && (name != PRESENT_FILES || self.presents_files)
     }
 
     /// The project folder the tools work in.
@@ -376,6 +384,22 @@ impl ToolBox {
                     "additionalProperties": false
                 }),
             },
+            ToolSpec {
+                name: PRESENT_FILES,
+                description: "Show the user the result files of your work as cards they can open, such as a report, a spreadsheet or a script you wrote for them. Call it once the files are written, with the files the user should look at. Each path must be an existing file inside the working folder.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "paths": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "The files to present, relative to the working folder or absolute inside it."
+                        }
+                    },
+                    "required": ["paths"],
+                    "additionalProperties": false
+                }),
+            },
         ]
     }
 
@@ -389,6 +413,7 @@ impl ToolBox {
             EDIT => self.edit(input),
             GLOB => self.glob(input),
             GREP => self.grep(input),
+            PRESENT_FILES => self.present_files(input),
             other => Err(format!("unknown tool: {other}")),
         };
         match result {
@@ -506,6 +531,41 @@ impl ToolBox {
                 _ => Ok(()),
             },
         }
+    }
+
+    /// Checks that every path names a file inside the folder; the result
+    /// lists them for the UI's cards.
+    fn present_files(&self, input: &Value) -> Result<(String, Value), String> {
+        let raw = input["paths"]
+            .as_array()
+            .ok_or("missing array argument: paths")?;
+        if raw.is_empty() {
+            return Err("give at least one file to present".into());
+        }
+        let mut files: Vec<api_types::PresentedFile> = Vec::with_capacity(raw.len());
+        for value in raw {
+            let rel = value.as_str().ok_or("each path must be a string")?;
+            let path = self.project_path(rel)?;
+            let full = self.root.join(&path);
+            if !full.is_file() {
+                return Err(format!("{rel} is not a file in the working folder"));
+            }
+            if files.iter().any(|f| f.path == path) {
+                continue;
+            }
+            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+            files.push(api_types::PresentedFile { path, name });
+        }
+        let listed: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        let output = format!(
+            "Presented {} file{} to the user: {}",
+            files.len(),
+            if files.len() == 1 { "" } else { "s" },
+            listed.join(", ")
+        );
+        let meta =
+            serde_json::to_value(api_types::PresentedFiles { files }).map_err(|e| e.to_string())?;
+        Ok((output, meta))
     }
 
     fn read(&self, input: &Value) -> Result<(String, Value), String> {

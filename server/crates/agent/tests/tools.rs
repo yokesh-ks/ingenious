@@ -5,8 +5,8 @@ use std::{
 };
 
 use agent::tools::{
-    html_to_text, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP, READ, SUBAGENT,
-    TODO_WRITE, WEB_FETCH, WRITE,
+    html_to_text, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP, PRESENT_FILES,
+    READ, SUBAGENT, TODO_WRITE, WEB_FETCH, WRITE,
 };
 use serde_json::json;
 
@@ -608,4 +608,75 @@ fn restore_writes_or_removes_a_file() {
     assert_eq!(project.read("a.txt"), "original");
     assert!(!project.path().join("new/b.txt").exists());
     assert!(tools.restore("../x", None).is_err());
+}
+
+#[test]
+fn only_a_chat_presents_files() {
+    let project = Project::new();
+    let offered = |tools: ToolBox| tools.specs().iter().any(|s| s.name == PRESENT_FILES);
+    assert!(!offered(project.tools()));
+    assert!(offered(ToolBox::for_chat(project.path())));
+    assert!(!offered(ToolBox::for_chat(project.path()).read_only()));
+    let refused = project
+        .tools()
+        .run(PRESENT_FILES, &json!({ "paths": ["a.csv"] }));
+    assert!(refused.is_error);
+}
+
+#[test]
+fn presenting_files_lists_them_for_the_cards() {
+    let project = Project::new();
+    project
+        .write("out/report.csv", "a,b\n")
+        .write("notes.md", "# hi\n");
+    let tools = ToolBox::for_chat(project.path());
+
+    let out = tools.run(
+        PRESENT_FILES,
+        &json!({ "paths": ["./out/report.csv", "notes.md", "out/report.csv"] }),
+    );
+
+    assert!(!out.is_error, "{}", out.output);
+    assert_eq!(
+        out.output,
+        "Presented 2 files to the user: out/report.csv, notes.md"
+    );
+    assert_eq!(
+        out.meta,
+        Some(json!({ "files": [
+            { "path": "out/report.csv", "name": "report.csv" },
+            { "path": "notes.md", "name": "notes.md" },
+        ] }))
+    );
+    let absolute = project.path().join("notes.md");
+    let inside = tools.run(
+        PRESENT_FILES,
+        &json!({ "paths": [absolute.to_string_lossy()] }),
+    );
+    assert!(!inside.is_error, "{}", inside.output);
+}
+
+#[test]
+fn presenting_files_refuses_paths_outside_the_folder_and_missing_files() {
+    let project = Project::new();
+    project.write("inside/a.txt", "a");
+    let outside = Project::new();
+    outside.write("secret.txt", "s");
+    let tools = ToolBox::for_chat(project.path().join("inside"));
+
+    for paths in [
+        json!(["../x"]),
+        json!(["../../etc/passwd"]),
+        json!([outside.path().join("secret.txt").to_string_lossy()]),
+        json!(["/etc/hosts"]),
+        json!(["missing.txt"]),
+        json!(["."]),
+        json!([]),
+        json!("a.txt"),
+        json!([1]),
+    ] {
+        let out = tools.run(PRESENT_FILES, &json!({ "paths": paths }));
+        assert!(out.is_error, "{paths} was presented");
+        assert_eq!(out.meta, None);
+    }
 }
