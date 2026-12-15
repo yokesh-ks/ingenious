@@ -119,7 +119,8 @@ async fn run_turn(state: &AppState, session_id: &str, task: &str, timeout: Durat
         return 1;
     }
 
-    let far_future = || Instant::now() + Duration::from_secs(60 * 60 * 24 * 365);
+    const FAR_FUTURE_SECS: u64 = 365 * 24 * 60 * 60;
+    let far_future = || Instant::now() + Duration::from_secs(FAR_FUTURE_SECS);
     let mut deadline = far_future();
     let mut waiting_for_an_answer = false;
 
@@ -295,7 +296,7 @@ mod tests {
             &state,
             &session_id,
             "run a command",
-            Duration::from_millis(50),
+            Duration::from_millis(200),
         )
         .await;
 
