@@ -1157,6 +1157,7 @@ mod tests {
                 id: "a".into(),
                 name: "a".into(),
                 context_window: None,
+                details: None,
             }],
         );
         assert_eq!(provider.id(), "custom-gw");

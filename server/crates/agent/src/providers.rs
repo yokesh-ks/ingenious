@@ -6,8 +6,8 @@
 use std::sync::{Arc, RwLock};
 
 use api_types::{
-    Figure, FigureSource, FigureSourceKind, ModelCatalog, ModelDetails, ModelOption, ProviderModel,
-    ProviderOption, ReasoningEffort, SessionModel,
+    Capability, Figure, FigureSource, FigureSourceKind, ModelCatalog, ModelDetails, ModelOption,
+    ProviderModel, ProviderOption, ReasoningEffort, SessionModel,
 };
 use serde::{Deserialize, Serialize};
 
@@ -139,9 +139,10 @@ pub async fn try_request(provider: &dyn ModelProvider) -> Result<(), ModelError>
     Ok(())
 }
 
-/// The figures `pick` carries from `provider`'s model list.
+/// The figures `pick` carries from `provider`'s model list: those the list
+/// reported, then a context window saved before figures had sources.
 pub fn reported_details(provider: &str, pick: &ProviderModel) -> ModelDetails {
-    ModelDetails {
+    let legacy = ModelDetails {
         context_window: pick.context_window.map(|value| Figure {
             value,
             source: FigureSource {
@@ -151,7 +152,31 @@ pub fn reported_details(provider: &str, pick: &ProviderModel) -> ModelDetails {
             },
         }),
         ..ModelDetails::default()
-    }
+    };
+    pick.details.clone().unwrap_or_default().or(legacy)
+}
+
+/// Today's date in UTC as `YYYY-MM-DD`, to date a figure.
+pub fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    civil_date(secs / 86_400)
+}
+
+/// The `YYYY-MM-DD` date `days` days after 1970-01-01 (Howard Hinnant's
+/// days-to-civil algorithm).
+fn civil_date(days: u64) -> String {
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
 }
 
 /// `picks` as the models of the provider named `provider`: one it already
@@ -173,8 +198,12 @@ pub fn fit_models(provider: &str, known: &[ModelInfo], picks: &[ProviderModel]) 
         .collect()
 }
 
-/// Asks a provider which models it serves.
-pub async fn fetch_models(request: ModelListRequest) -> Result<Vec<ProviderModel>, ModelError> {
+/// Asks the provider named `provider` which models it serves, with the
+/// figures its list reports, dated today.
+pub async fn fetch_models(
+    request: ModelListRequest,
+    provider: &str,
+) -> Result<Vec<ProviderModel>, ModelError> {
     let mut call = reqwest::Client::new().get(&request.url);
     for (name, value) in &request.headers {
         call = call.header(*name, value);
@@ -202,6 +231,11 @@ pub async fn fetch_models(request: ModelListRequest) -> Result<Vec<ProviderModel
     let listed = parsed["data"]
         .as_array()
         .ok_or_else(|| ModelError::Request("not a model list".to_string()))?;
+    let source = FigureSource {
+        kind: FigureSourceKind::Provider,
+        name: provider.to_string(),
+        date: Some(today()),
+    };
     Ok(listed
         .iter()
         .filter_map(|model| {
@@ -212,17 +246,96 @@ pub async fn fetch_models(request: ModelListRequest) -> Result<Vec<ProviderModel
                 .as_str()
                 .or(model["name"].as_str())
                 .unwrap_or(id);
-            // Lists name the context length differently.
-            let context_window = ["context_length", "context_window", "inputTokenLimit"]
-                .iter()
-                .find_map(|key| model[*key].as_u64());
+            let details = listed_details(model, &source);
             Some(ProviderModel {
                 id: id.to_string(),
                 name: name.to_string(),
-                context_window,
+                context_window: None,
+                details: (details != ModelDetails::default()).then_some(details),
             })
         })
         .collect())
+}
+
+/// The figures one entry of a model list reports. Lists name them
+/// differently: OpenRouter's, Vercel AI Gateway's and Google's are read here.
+fn listed_details(model: &serde_json::Value, source: &FigureSource) -> ModelDetails {
+    let first_count = |paths: &[&[&str]]| {
+        paths
+            .iter()
+            .find_map(|path| at(model, path).as_u64().filter(|n| *n > 0))
+    };
+    // Prices are US dollars per token, as a string or a number; a negative
+    // one means the price varies.
+    let first_price = |paths: &[&[&str]]| {
+        paths.iter().find_map(|path| {
+            let value = at(model, path);
+            let dollars = value
+                .as_f64()
+                .or_else(|| value.as_str()?.trim().parse::<f64>().ok())?;
+            (dollars.is_finite() && dollars >= 0.0).then(|| (dollars * 1e12).round() as u64)
+        })
+    };
+    let strings = |key: &str| {
+        model[key]
+            .as_array()
+            .map(|list| list.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>())
+    };
+    let parameters = strings("supported_parameters");
+    let tags = strings("tags");
+    let inputs = model["architecture"]["input_modalities"]
+        .as_array()
+        .map(|list| list.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>());
+    // OpenRouter's parameter and modality lists are complete, so a missing
+    // entry means no; a tag that is absent says nothing.
+    let capability = |parameter: Option<&str>, tag: &str, modality: Option<&str>| {
+        parameter
+            .and_then(|p| parameters.as_ref().map(|list| list.contains(&p)))
+            .or_else(|| modality.and_then(|m| inputs.as_ref().map(|list| list.contains(&m))))
+            .or_else(|| tags.as_ref().filter(|t| t.contains(&tag)).map(|_| true))
+    };
+    let figure = |value: Option<u64>| {
+        value.map(|value| Figure {
+            value,
+            source: source.clone(),
+        })
+    };
+    let flag = |value: Option<bool>| {
+        value.map(|value| Capability {
+            value,
+            source: source.clone(),
+        })
+    };
+    ModelDetails {
+        context_window: figure(first_count(&[
+            &["context_length"],
+            &["context_window"],
+            &["inputTokenLimit"],
+        ])),
+        max_output: figure(first_count(&[
+            &["top_provider", "max_completion_tokens"],
+            &["max_tokens"],
+            &["outputTokenLimit"],
+        ])),
+        input_price: figure(first_price(&[
+            &["pricing", "prompt"],
+            &["pricing", "input"],
+        ])),
+        output_price: figure(first_price(&[
+            &["pricing", "completion"],
+            &["pricing", "output"],
+        ])),
+        cache_read_price: figure(first_price(&[&["pricing", "input_cache_read"]])),
+        cache_write_price: figure(first_price(&[&["pricing", "input_cache_write"]])),
+        tools: flag(capability(Some("tools"), "tool-use", None)),
+        images: flag(capability(None, "vision", Some("image"))),
+        reasoning: flag(capability(Some("reasoning"), "reasoning", None)),
+    }
+}
+
+/// The value at `path` in `value`, or null.
+fn at<'a>(value: &'a serde_json::Value, path: &[&str]) -> &'a serde_json::Value {
+    path.iter().fold(value, |v, key| &v[*key])
 }
 
 /// The registered providers, in the order they were registered; the first
@@ -403,5 +516,17 @@ impl ModelProvider for FixedProvider {
     }
     fn client(&self, _: &str) -> Arc<dyn ModelClient> {
         self.0.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::civil_date;
+
+    #[test]
+    fn days_since_1970_become_a_calendar_date() {
+        assert_eq!(civil_date(0), "1970-01-01");
+        assert_eq!(civil_date(11_016), "2000-02-29");
+        assert_eq!(civil_date(20_802), "2026-12-15");
     }
 }

@@ -63,6 +63,7 @@ impl ModelProvider for EchoProvider {
                         id: m.to_string(),
                         name: m.to_string(),
                         context_window: (*m == "x").then_some(128_000),
+                        details: None,
                     },
                 ),
             })
@@ -251,6 +252,7 @@ fn a_figure_the_provider_reports_comes_before_the_catalogs() {
             id: DEFAULT_MODEL.into(),
             name: "Opus".into(),
             context_window: Some(42),
+            details: None,
         }]),
     );
     let mut providers = Providers::new();
@@ -264,6 +266,55 @@ fn a_figure_the_provider_reports_comes_before_the_catalogs() {
         details.input_price.unwrap().source,
         agent::catalog::source()
     );
+}
+
+#[test]
+fn a_gateway_figure_comes_first_then_the_catalogs_then_none() {
+    use api_types::{Figure, FigureSource, FigureSourceKind, ModelDetails, ProviderModel};
+    let spec = agent::openai_compat::PROVIDERS
+        .iter()
+        .find(|p| p.id == "openrouter")
+        .unwrap();
+    let gateway = FigureSource {
+        kind: FigureSourceKind::Provider,
+        name: "OpenRouter".into(),
+        date: Some("2026-12-15".into()),
+    };
+    let reported = ModelDetails {
+        input_price: Some(Figure {
+            value: 1,
+            source: gateway.clone(),
+        }),
+        ..ModelDetails::default()
+    };
+    let pick = |id: &str| ProviderModel {
+        id: id.into(),
+        name: id.into(),
+        context_window: None,
+        details: Some(reported.clone()),
+    };
+    let provider = agent::openai_compat::OpenAiCompatProvider::new(spec, Some("sk".into()))
+        .customized(
+            None,
+            Some(&[pick("deepseek/deepseek-v4-pro"), pick("vendor/unlisted")]),
+        );
+    let mut providers = Providers::new();
+    providers.register(provider);
+    let models = &providers.catalog().providers[0].models;
+
+    let listed = &models[0].details;
+    let shipped = agent::catalog::details("openrouter", "deepseek/deepseek-v4-pro");
+    assert!(shipped.input_price.is_some() && shipped.output_price.is_some());
+    // The gateway's figure wins over the catalog's.
+    assert_eq!(listed.input_price, reported.input_price);
+    // A figure the gateway omits falls back to the catalog...
+    assert_eq!(listed.output_price, shipped.output_price);
+    assert_eq!(listed.context_window, shipped.context_window);
+    // ...and to unknown when neither has it.
+    let unlisted = &models[1].details;
+    assert_eq!(unlisted.input_price, reported.input_price);
+    assert_eq!(unlisted.output_price, None);
+    assert_eq!(unlisted.context_window, None);
 }
 
 #[test]

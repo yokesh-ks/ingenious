@@ -15,9 +15,10 @@ use agent::{
     },
 };
 use api_types::{
-    AddCustomProviderRequest, ApiProtocol, FetchCustomModelsRequest, FetchModelsRequest, KeySource,
-    ProviderCustomization, ProviderKeyStatus, ProviderKeyTest, ProviderModel, SessionDefaults,
-    SetProviderCustomizationRequest, SetProviderKeyRequest,
+    AddCustomProviderRequest, ApiProtocol, FetchCustomModelsRequest, FetchModelsRequest,
+    FigureSourceKind, KeySource, ModelDetails, ProviderCustomization, ProviderKeyStatus,
+    ProviderKeyTest, ProviderModel, SessionDefaults, SetProviderCustomizationRequest,
+    SetProviderKeyRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -217,7 +218,8 @@ impl Settings {
                 .map(|m| ProviderModel {
                     id: m.id,
                     name: m.name,
-                    context_window: m.details.context_window.map(|f| f.value),
+                    context_window: None,
+                    details: (m.details != ModelDetails::default()).then_some(m.details),
                 })
                 .collect(),
         }
@@ -479,6 +481,7 @@ fn clean_models(models: Option<Vec<ProviderModel>>) -> Option<Vec<ProviderModel>
                 id,
                 name,
                 context_window: model.context_window,
+                details: model.details,
             })
         })
         .collect();
@@ -599,7 +602,7 @@ async fn list_models(
     key: &str,
     name: &str,
 ) -> Result<Json<Vec<ProviderModel>>, ApiFailure> {
-    let request = fetch_models(adapter.models_request(base_url, key));
+    let request = fetch_models(adapter.models_request(base_url, key), name);
     match tokio::time::timeout(KEY_TEST_TIMEOUT, request).await {
         Ok(Ok(models)) => Ok(Json(models)),
         Ok(Err(err)) => Err(ApiFailure::new(
@@ -715,8 +718,16 @@ async fn add_custom_provider(
     if key.is_empty() {
         return Err(bad("enter an API key".to_string()));
     }
-    let models = clean_models(Some(body.models))
+    let mut models = clean_models(Some(body.models))
         .ok_or_else(|| bad("enter at least one model id".to_string()))?;
+    // Its model list was fetched before it had a name.
+    for details in models.iter_mut().filter_map(|m| m.details.as_mut()) {
+        for source in details.sources_mut() {
+            if source.kind == FigureSourceKind::Provider {
+                source.name = name.to_string();
+            }
+        }
+    }
     if state.settings.providers.read().unwrap().contains_key(&id) {
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
@@ -1635,6 +1646,75 @@ mod tests {
             .await;
             assert_eq!(status, 400);
         }
+    }
+
+    const PRICED_LIST: &str = r#"{"data":[{"id":"gw-1","name":"GW One",
+        "context_length":64000,"pricing":{"prompt":"0.000001","completion":"0"}}]}"#;
+
+    #[tokio::test]
+    async fn fetched_figures_are_saved_with_the_models_and_survive_a_restart() {
+        let (url, _) = fake_models(200, PRICED_LIST).await;
+        let dir = temp();
+        let (api, _) = start_custom(&dir).await;
+        let provider = with_custom(&api).await;
+        let (_, fetched) = call(
+            reqwest::Method::POST,
+            &format!("{provider}/models/fetch"),
+            Some(json!({ "base_url": url, "key": "draft-key" })),
+        )
+        .await;
+        let fetched: Value = serde_json::from_str(&fetched).unwrap();
+        let input = &fetched[0]["details"]["input_price"];
+        assert_eq!(input["value"], 1_000_000);
+        assert_eq!(input["source"]["kind"], "provider");
+        assert_eq!(input["source"]["name"], "My Gateway");
+
+        let (status, body) = call(
+            reqwest::Method::PUT,
+            &format!("{provider}/customization"),
+            Some(json!({ "models": fetched })),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+
+        let (_, restarted) = start_custom(&dir).await;
+        let model = &restarted.agent.providers().catalog().providers[0].models[0];
+        assert_eq!(model.id, "gw-1");
+        let details = &model.details;
+        assert_eq!(details.context_window.as_ref().unwrap().value, 64_000);
+        assert_eq!(details.input_price.as_ref().unwrap().value, 1_000_000);
+        // A real zero is kept, so it shows as free rather than unknown.
+        assert_eq!(details.output_price.as_ref().unwrap().value, 0);
+        assert_eq!(
+            details.input_price.as_ref().unwrap().source.name,
+            "My Gateway"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_new_custom_provider_names_itself_as_the_source_of_fetched_figures() {
+        let (url, _) = fake_models(200, PRICED_LIST).await;
+        let dir = temp();
+        let (api, state) = start_custom(&dir).await;
+        let (_, fetched) = call(
+            reqwest::Method::POST,
+            &format!("{api}/custom-providers/models"),
+            Some(json!({ "base_url": url, "protocol": "openai_chat", "key": "k" })),
+        )
+        .await;
+        let fetched: Value = serde_json::from_str(&fetched).unwrap();
+        let mut body = custom_body();
+        body["models"] = fetched;
+        let (status, text) = call(
+            reqwest::Method::POST,
+            &format!("{api}/custom-providers"),
+            Some(body),
+        )
+        .await;
+        assert_eq!(status, 200, "{text}");
+        let model = &state.agent.providers().catalog().providers[0].models[0];
+        let source = &model.details.input_price.as_ref().unwrap().source;
+        assert_eq!(source.name, "My Gateway");
     }
 
     #[tokio::test]

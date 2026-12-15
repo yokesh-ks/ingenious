@@ -330,6 +330,7 @@ fn picks() -> Vec<api_types::ProviderModel> {
         id: "gw-1".into(),
         name: "Gateway 1".into(),
         context_window: None,
+        details: None,
     }]
 }
 
@@ -459,10 +460,13 @@ async fn a_fetched_model_id_drops_the_models_prefix() {
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 
-    let models = agent::providers::fetch_models(agent::providers::ModelListRequest {
-        url: format!("http://{addr}/v1/models"),
-        headers: vec![],
-    })
+    let models = agent::providers::fetch_models(
+        agent::providers::ModelListRequest {
+            url: format!("http://{addr}/v1/models"),
+            headers: vec![],
+        },
+        "Google",
+    )
     .await
     .unwrap();
 
@@ -479,6 +483,116 @@ async fn a_fetched_model_id_drops_the_models_prefix() {
         ]
     );
     // The context window, when the list says it.
-    let windows: Vec<_> = models.iter().map(|m| m.context_window).collect();
+    let windows: Vec<_> = models
+        .iter()
+        .map(|m| m.details.as_ref().and_then(|d| d.context_window.as_ref()))
+        .map(|f| f.map(|f| f.value))
+        .collect();
     assert_eq!(windows, [Some(1_048_576), Some(131_072), None]);
+}
+
+/// The figures a model list served at `body` reports, from the provider `name`.
+async fn listed_details(body: &'static str, name: &str) -> Vec<api_types::ProviderModel> {
+    let app = Router::new().route(
+        "/v1/models",
+        axum::routing::get(move || async move { body }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    agent::providers::fetch_models(
+        agent::providers::ModelListRequest {
+            url: format!("http://{addr}/v1/models"),
+            headers: vec![],
+        },
+        name,
+    )
+    .await
+    .unwrap()
+}
+
+/// Trimmed from OpenRouter's `GET /api/v1/models`.
+const OPENROUTER_MODELS: &str = r#"{"data":[
+  {"id":"anthropic/claude-sonnet-5.5","name":"Anthropic: Claude Sonnet 5.5",
+   "context_length":1000000,
+   "architecture":{"modality":"text+image->text","input_modalities":["text","image","file"],
+                   "output_modalities":["text"]},
+   "pricing":{"prompt":"0.000002","completion":"0.00001","request":"0",
+              "input_cache_read":"0.0000002","input_cache_write":"0.0000025"},
+   "top_provider":{"context_length":1000000,"max_completion_tokens":128000},
+   "supported_parameters":["max_tokens","reasoning","tools","tool_choice"]},
+  {"id":"openrouter/auto","name":"Auto Router","context_length":2000000,
+   "architecture":{"input_modalities":["text"]},
+   "pricing":{"prompt":"-1","completion":"-1"},
+   "supported_parameters":["max_tokens"]},
+  {"id":"vendor/free-model:free","name":"Free model",
+   "pricing":{"prompt":"0","completion":"0"}}
+]}"#;
+
+/// Trimmed from Vercel AI Gateway's `GET /v1/models`.
+const VERCEL_MODELS: &str = r#"{"object":"list","data":[
+  {"id":"openai/gpt-6.1-terra","object":"model","owned_by":"openai","name":"GPT-6.1 Terra",
+   "type":"language","context_window":400000,"max_tokens":128000,
+   "tags":["reasoning","tool-use","vision","file-input"],
+   "pricing":{"input":"0.00000125","output":"0.00001","input_cache_read":"0.000000125"}},
+  {"id":"zai/glm-5.3-flash","object":"model","name":"GLM 5.3 Flash","type":"language",
+   "context_window":200000,"tags":["tool-use"],
+   "pricing":{"input":"0.0000003","output":"0.0000012"}}
+]}"#;
+
+#[tokio::test]
+async fn openrouter_figures_come_from_its_model_list_with_openrouter_as_source() {
+    let models = listed_details(OPENROUTER_MODELS, "OpenRouter").await;
+    let sonnet = models[0].details.clone().unwrap();
+    let value = |f: &Option<api_types::Figure>| f.as_ref().map(|f| f.value);
+    let flag = |f: &Option<api_types::Capability>| f.as_ref().map(|f| f.value);
+    assert_eq!(value(&sonnet.context_window), Some(1_000_000));
+    assert_eq!(value(&sonnet.max_output), Some(128_000));
+    assert_eq!(value(&sonnet.input_price), Some(2_000_000));
+    assert_eq!(value(&sonnet.output_price), Some(10_000_000));
+    assert_eq!(value(&sonnet.cache_read_price), Some(200_000));
+    assert_eq!(value(&sonnet.cache_write_price), Some(2_500_000));
+    assert_eq!(flag(&sonnet.tools), Some(true));
+    assert_eq!(flag(&sonnet.images), Some(true));
+    assert_eq!(flag(&sonnet.reasoning), Some(true));
+    let source = &sonnet.input_price.unwrap().source;
+    assert_eq!(source.kind, api_types::FigureSourceKind::Provider);
+    assert_eq!(source.name, "OpenRouter");
+    assert_eq!(
+        source.date.as_deref(),
+        Some(agent::providers::today().as_str())
+    );
+
+    // A price that varies is unknown, and complete lists say what is missing.
+    let auto = models[1].details.clone().unwrap();
+    assert_eq!(value(&auto.input_price), None);
+    assert_eq!(flag(&auto.tools), Some(false));
+    assert_eq!(flag(&auto.images), Some(false));
+    // A real zero price is kept, so it shows as free.
+    let free = models[2].details.clone().unwrap();
+    assert_eq!(value(&free.input_price), Some(0));
+    assert_eq!(value(&free.context_window), None);
+}
+
+#[tokio::test]
+async fn vercel_figures_come_from_its_model_list_and_a_missing_tag_says_nothing() {
+    let models = listed_details(VERCEL_MODELS, "Vercel AI Gateway").await;
+    let terra = models[0].details.clone().unwrap();
+    let value = |f: &Option<api_types::Figure>| f.as_ref().map(|f| f.value);
+    let flag = |f: &Option<api_types::Capability>| f.as_ref().map(|f| f.value);
+    assert_eq!(value(&terra.context_window), Some(400_000));
+    assert_eq!(value(&terra.max_output), Some(128_000));
+    assert_eq!(value(&terra.input_price), Some(1_250_000));
+    assert_eq!(value(&terra.output_price), Some(10_000_000));
+    assert_eq!(value(&terra.cache_read_price), Some(125_000));
+    assert_eq!(value(&terra.cache_write_price), None);
+    assert_eq!(flag(&terra.tools), Some(true));
+    assert_eq!(flag(&terra.images), Some(true));
+    assert_eq!(flag(&terra.reasoning), Some(true));
+    assert_eq!(terra.tools.unwrap().source.name, "Vercel AI Gateway");
+
+    let glm = models[1].details.clone().unwrap();
+    assert_eq!(flag(&glm.tools), Some(true));
+    assert_eq!(flag(&glm.images), None);
+    assert_eq!(flag(&glm.reasoning), None);
 }

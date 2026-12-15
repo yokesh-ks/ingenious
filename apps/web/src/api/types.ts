@@ -239,9 +239,14 @@ message: string | null, };
 
 export type ProviderModel = { id: string, name: string, 
 /**
- * How many tokens the model's context holds, when its provider says.
+ * How many tokens the model's context holds, as saved before `details`
+ * existed; a fetched model list fills `details` instead.
  */
-context_window?: number, };
+context_window?: number, 
+/**
+ * The figures the provider's model list reported, each with its source.
+ */
+details?: ModelDetails, };
 
 export type SetProviderCustomizationRequest = { base_url: string | null, models: Array<ProviderModel> | null, key?: string, };
 
