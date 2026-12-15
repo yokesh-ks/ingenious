@@ -168,6 +168,12 @@ export const api = {
   /** Turns a chat into a project; returns the session, now in that project. */
   moveToProject: (id: string, target: MoveToProjectRequest) =>
     post<Session>(`/api/sessions/${encodeURIComponent(id)}/move-to-project`, target),
+  /**
+   * Removes a session's own git worktree once it is done; its branch and
+   * history stay. Returns the session.
+   */
+  removeWorktree: (id: string) =>
+    request<Session>(`/api/sessions/${encodeURIComponent(id)}/worktree`, { method: "DELETE" }),
   /** Starts a new session from a copy of this one. */
   forkSession: (id: string) =>
     request<Session>(`/api/sessions/${encodeURIComponent(id)}/fork`, { method: "POST" }),

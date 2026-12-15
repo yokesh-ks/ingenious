@@ -251,6 +251,32 @@ pub async fn create_worktree_session(
     Ok((get_session(pool, &session.id).await?, path))
 }
 
+/// Removes the git worktree session `session_id` works in, keeping its
+/// branch and the session's history. Refused, as by git, while the
+/// worktree has changes that are not committed. Returns the session, whose
+/// worktree now reads as removed.
+pub async fn remove_worktree(pool: &SqlitePool, session_id: &str) -> Result<Session, ProjectError> {
+    let row = db::get_session(pool, session_id)
+        .await?
+        .ok_or(ProjectError::NotFound)?;
+    let worktree = row
+        .worktree
+        .ok_or_else(|| ProjectError::Worktree("this session has no worktree of its own".into()))?;
+    let path = PathBuf::from(&worktree.path);
+    if !path.is_dir() {
+        return Err(ProjectError::Worktree(
+            "this session's worktree was already removed".into(),
+        ));
+    }
+    let project_id = row.project_id.ok_or(ProjectError::NoProject)?;
+    let repo = PathBuf::from(get_project(pool, &project_id).await?.path);
+    tokio::task::spawn_blocking(move || git::remove_worktree(&repo, &path))
+        .await
+        .map_err(|e| ProjectError::Worktree(e.to_string()))?
+        .map_err(ProjectError::Worktree)?;
+    get_session(pool, session_id).await
+}
+
 /// A session by id.
 pub async fn get_session(pool: &SqlitePool, session_id: &str) -> Result<Session, ProjectError> {
     db::get_session(pool, session_id)
@@ -318,7 +344,14 @@ pub async fn session_settings(
 /// or a chat's scratch folder.
 async fn folder_of(pool: &SqlitePool, row: &SessionRow) -> Result<PathBuf, ProjectError> {
     if let Some(worktree) = &row.worktree {
-        return Ok(PathBuf::from(&worktree.path));
+        let path = PathBuf::from(&worktree.path);
+        if !path.is_dir() {
+            return Err(ProjectError::Worktree(format!(
+                "this session's worktree was removed; branch {} keeps its commits",
+                worktree.branch
+            )));
+        }
+        return Ok(path);
     }
     match (&row.project_id, &row.folder) {
         (Some(project_id), _) => Ok(PathBuf::from(get_project(pool, project_id).await?.path)),

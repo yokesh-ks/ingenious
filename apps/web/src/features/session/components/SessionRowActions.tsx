@@ -9,6 +9,7 @@ import {
   FolderInputIcon,
   FolderMinusIcon,
   FolderOpenIcon,
+  FolderXIcon,
   GitForkIcon,
   GitPullRequestCreateIcon,
   MoreHorizontalIcon,
@@ -82,6 +83,9 @@ export default function SessionRowActions({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [removingWorktree, setRemovingWorktree] = useState(false);
+  /** The session's own worktree, while it is still on disk. */
+  const worktree = session.worktree && !session.worktree.removed ? session.worktree : null;
   const listId = project ? project.id : CHAT_LIST;
   const base = project ? `/projects/${project.id}` : "/chats";
   const noun = project ? "session" : "chat";
@@ -104,8 +108,11 @@ export default function SessionRowActions({
   const moveToFolder = (folderId: string | null) =>
     attempt(() => update({ chat_folder_id: folderId }));
   const copyId = () => attempt(() => navigator.clipboard.writeText(session.id));
+  // A chat, or a session in its own worktree, opens its own folder.
   const openIn = (app: OpenApp) =>
-    attempt(() => api.openProjectIn(project ? project.id : { session: session.id }, app));
+    attempt(() =>
+      api.openProjectIn(project && !session.worktree ? project.id : { session: session.id }, app),
+    );
   const exportJson = () => attempt(() => exportTranscript(session.id));
 
   // A chat has no project to fork into.
@@ -142,6 +149,20 @@ export default function SessionRowActions({
       notifySessionsChanged(listId, session.id);
       leave();
     });
+
+  async function removeWorktree() {
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await api.removeWorktree(session.id);
+      setRemovingWorktree(false);
+      notifySessionsChanged(listId);
+    } catch (err) {
+      setDeleteError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function deleteChat() {
     setBusy(true);
@@ -288,6 +309,17 @@ export default function SessionRowActions({
               </DropdownMenuSub>
             )}
             <DropdownMenuSeparator />
+            {worktree && (
+              <DropdownMenuItem
+                disabled={session.running}
+                onSelect={() => {
+                  setDeleteError(null);
+                  setRemovingWorktree(true);
+                }}
+              >
+                <FolderXIcon /> Remove worktree
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={archive}>
               <ArchiveIcon /> Archive {noun}
               <DropdownMenuShortcut>{shortcutLabel("alt", "A")}</DropdownMenuShortcut>
@@ -349,6 +381,42 @@ export default function SessionRowActions({
           }}
           onClose={() => setMoving(false)}
         />
+      )}
+      {worktree && (
+        <AlertDialog
+          open={removingWorktree}
+          onOpenChange={(open) => !open && setRemovingWorktree(false)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove this session's worktree?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This deletes the folder {worktree.path}. Branch {worktree.branch} keeps its commits,
+                and the session keeps its history. A worktree with changes that are not committed is
+                not removed.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {deleteError && (
+              <p role="alert" className="text-sm text-destructive">
+                {deleteError}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={busy}
+                onClick={(event) => {
+                  // Stay open until the server answers, to show a refusal here.
+                  event.preventDefault();
+                  removeWorktree();
+                }}
+              >
+                Remove worktree
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
       {!project && (
         <AlertDialog open={deleting} onOpenChange={(open) => !open && setDeleting(false)}>

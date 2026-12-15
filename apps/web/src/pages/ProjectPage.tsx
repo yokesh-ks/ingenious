@@ -10,6 +10,7 @@ import type {
 } from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
 import GitBadge from "@/features/git/components/GitBadge";
+import WorktreeBadge from "@/features/git/components/WorktreeBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
 import AgentPicker from "@/features/sandbox/components/AgentPicker";
 import ApprovalModePicker from "@/features/sandbox/components/ApprovalModePicker";
@@ -52,18 +53,28 @@ interface ProjectPageProps {
   sessionId: string | null;
 }
 
-/** The git branch and status above the composer of a project's session. */
+/**
+ * The git branch and status above the composer of a project's session, and
+ * the worktree it works in when it has its own.
+ */
 function ProjectComposerBar({
   projectId,
   status,
+  sessionId,
+  worktree,
 }: {
   projectId: string;
   status: GitStatus | null;
+  sessionId: string;
+  worktree: SessionWorktree | null;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <ProjectPicker projectId={projectId} />
-      <GitBadge status={status} />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <ProjectPicker projectId={projectId} />
+        <GitBadge status={status} />
+      </div>
+      {worktree && <WorktreeBadge sessionId={sessionId} worktree={worktree} />}
     </div>
   );
 }
@@ -300,7 +311,14 @@ export function SessionPane({
               }
               footer={<SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />}
               composerBar={
-                projectId && <ProjectComposerBar projectId={projectId} status={git.status} />
+                projectId && (
+                  <ProjectComposerBar
+                    projectId={projectId}
+                    status={git.status}
+                    sessionId={sessionId}
+                    worktree={worktree}
+                  />
+                )
               }
               startControls={
                 <>
