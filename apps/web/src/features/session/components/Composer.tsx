@@ -1,4 +1,4 @@
-import { ArrowUpIcon, SquareIcon, ZapIcon } from "lucide-react";
+import { ArrowUpIcon, ImagePlusIcon, SquareIcon, ZapIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import {
@@ -9,7 +9,10 @@ import {
 } from "@/components/ui/input-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import ComposerSearch, { sessionPath } from "@/features/session/components/ComposerSearch";
+import { PendingImageChips } from "@/features/session/components/ImageChips";
+import { useImageAttachments } from "@/features/session/hooks/use-image-attachments";
 import type { SendOptions } from "@/features/session/hooks/use-session";
+import { IMAGE_MEDIA_TYPES } from "@/features/session/images";
 import {
   findMentionToken,
   insertMention,
@@ -62,6 +65,9 @@ interface ComposerProps {
   undoBlocked?: string | null;
   /** Offers the quick-answer toggle (a chat's composer, PRD §6.2 Chats). */
   quickAnswer?: boolean;
+  /** Why the session's model cannot be sent images; `null` when it can or
+   * its support is unknown (PRD §6.1 Image input). */
+  imagesUnsupported?: string | null;
 }
 
 export default function Composer({
@@ -80,6 +86,7 @@ export default function Composer({
   onUndoCommand,
   undoBlocked = null,
   quickAnswer = false,
+  imagesUnsupported = null,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   /** Whether the next message asks for a quick answer; off after each send. */
@@ -98,6 +105,10 @@ export default function Composer({
   /** Whether the search over files and sessions is open. */
   const [searching, setSearching] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  /** Whether files are being dragged over the composer. */
+  const [dragging, setDragging] = useState(false);
+  const attached = useImageAttachments(imagesUnsupported, setNotice);
   /** Where to put the caret once the inserted mention is rendered. */
   const pendingCaret = useRef<number | null>(null);
   const token: MentionToken | null = projectId ? findMentionToken(value, caret) : null;
@@ -163,11 +174,16 @@ export default function Composer({
     };
   }, [slashTyped, sessionId]);
 
-  const canSend = value.trim() !== "";
+  const canSend = value.trim() !== "" || attached.images.length > 0;
+  const images = () => attached.images.map((image) => image.attachment);
 
   function handleSubmit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSend) return;
+    if (attached.images.length > 0 && imagesUnsupported) {
+      setNotice(imagesUnsupported);
+      return;
+    }
     const command = findSlashCommand(value, skills ?? []);
     if (command) {
       run(command, value.trim());
@@ -179,8 +195,11 @@ export default function Composer({
   /** Sends `text` to the agent, as a quick answer when the toggle is on. */
   function send(text: string) {
     const asQuick = quickAnswer && quick;
-    if (!(asQuick ? onSend(text, { quickAnswer: true }) : onSend(text))) return;
+    const options: SendOptions = asQuick ? { quickAnswer: true } : {};
+    if (attached.images.length > 0) options.images = images();
+    if (!(Object.keys(options).length > 0 ? onSend(text, options) : onSend(text))) return;
     setValue("");
+    attached.clear();
     if (asQuick) setQuick(false);
   }
 
@@ -202,7 +221,12 @@ export default function Composer({
     if (command.runs === "skill") {
       // The skill goes with the words after its name, which may be none.
       const request = text.slice(command.name.length + 1).trim();
-      if (onSend(request, { skill: command.name })) setValue("");
+      const options: SendOptions = { skill: command.name };
+      if (attached.images.length > 0) options.images = images();
+      if (onSend(request, options)) {
+        setValue("");
+        attached.clear();
+      }
       return;
     }
     send(text);
@@ -272,7 +296,33 @@ export default function Composer({
         className="relative mx-auto w-full max-w-3xl"
         aria-label="Composer"
         onSubmit={handleSubmit}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(event) => {
+          if (event.dataTransfer.files.length === 0) return;
+          event.preventDefault();
+          setDragging(false);
+          attached.add([...event.dataTransfer.files]);
+        }}
       >
+        <input
+          ref={fileInput}
+          type="file"
+          accept={IMAGE_MEDIA_TYPES.join(",")}
+          multiple
+          hidden
+          aria-label="Image files"
+          onChange={(event) => {
+            attached.add([...(event.target.files ?? [])]);
+            event.target.value = "";
+          }}
+        />
         {commands.length > 0 && (
           <div
             id="slash-commands"
@@ -347,7 +397,12 @@ export default function Composer({
             })}
           </div>
         )}
-        <InputGroup>
+        <InputGroup className={dragging ? "border-ring ring-3 ring-ring/50" : undefined}>
+          {attached.images.length > 0 && (
+            <InputGroupAddon align="block-start">
+              <PendingImageChips images={attached.images} onRemove={attached.remove} />
+            </InputGroupAddon>
+          )}
           <InputGroupTextarea
             ref={input}
             placeholder="Ask Ingenious to do something…"
@@ -361,6 +416,12 @@ export default function Composer({
               setNotice(null);
             }}
             onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onPaste={(event) => {
+              const pasted = [...event.clipboardData.files];
+              if (pasted.length === 0) return;
+              event.preventDefault();
+              attached.add(pasted);
+            }}
             aria-controls={
               mentions.length > 0
                 ? "file-mentions"
@@ -413,6 +474,16 @@ export default function Composer({
             }}
           />
           <InputGroupAddon align="block-end">
+            <InputGroupButton
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Attach images"
+              title="Attach images"
+              onClick={() => fileInput.current?.click()}
+            >
+              <ImagePlusIcon />
+            </InputGroupButton>
             {startControls}
             {quickAnswer && (
               <TooltipProvider>

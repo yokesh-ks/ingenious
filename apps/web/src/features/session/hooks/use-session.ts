@@ -3,6 +3,7 @@ import { ApiRequestError, api } from "@/api/client";
 import type {
   ApprovalDecision,
   ClientMessage,
+  ImageAttachment,
   QuestionAnswer,
   SessionEnvelope,
   SkillSource,
@@ -17,6 +18,9 @@ export interface SendOptions {
   /** Run this skill: its instructions go with the message, which may then
    * be empty (PRD §6.1 Skills). */
   skill?: string;
+  /** Images attached to the message, sent as image parts; the message may
+   * then have no text (PRD §6.1 Image input). */
+  images?: ImageAttachment[];
 }
 
 export function sessionSocketUrl(location: Pick<Location, "protocol" | "host">): string {
@@ -198,7 +202,8 @@ export function useSession(
   const send = useCallback(
     (text: string, options: SendOptions = {}): boolean => {
       const trimmed = text.trim();
-      if (!trimmed && !options.skill) return false;
+      const images = options.images ?? [];
+      if (!trimmed && !options.skill && images.length === 0) return false;
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
@@ -211,6 +216,7 @@ export function useSession(
         // A quick answer offers the model no tools (PRD §6.2 Chats).
         ...(options.quickAnswer ? { tools: false } : {}),
         ...(options.skill ? { skill: options.skill } : {}),
+        ...(images.length > 0 ? { images } : {}),
       };
       socket.send(JSON.stringify(message));
       dispatch({ kind: "send", text: trimmed });

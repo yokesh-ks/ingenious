@@ -39,6 +39,8 @@ interface SessionWorkspaceProps {
   gitRepository?: boolean;
   /** Offers the quick-answer toggle, as a chat's composer does. */
   quickAnswer?: boolean;
+  /** Why the session's model cannot be sent images, if it cannot. */
+  imagesUnsupported?: string | null;
   /** Exports the transcript for the composer's `/export` command. */
   onExportCommand?: () => boolean;
   /** Compacts the session for the composer's `/compact` command. */
@@ -75,6 +77,7 @@ export default function SessionWorkspace({
   onModelCommand,
   gitRepository,
   quickAnswer,
+  imagesUnsupported,
   onExportCommand,
   onCompactCommand,
   onUndo,
@@ -123,6 +126,7 @@ export default function SessionWorkspace({
           onModelCommand={onModelCommand}
           gitRepository={gitRepository}
           quickAnswer={quickAnswer}
+          imagesUnsupported={imagesUnsupported}
           onExportCommand={onExportCommand}
           onCompactCommand={onCompactCommand}
           onUndoCommand={onUndo}
