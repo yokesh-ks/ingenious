@@ -3078,6 +3078,7 @@ impl Agent {
                         &shell_input,
                         cancelled,
                         started_at,
+                        hooks,
                     )
                     .await;
             }
