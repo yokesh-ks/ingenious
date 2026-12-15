@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { SessionItem, ToolItem } from "@/features/session/session-reducer";
+import { useNotificationsEnabled } from "@/lib/notifications";
 
 /**
  * Sends a browser notification when a pending approval exists while the
@@ -9,12 +10,16 @@ import type { SessionItem, ToolItem } from "@/features/session/session-reducer";
  *
  * Uses a fixed tag "approval" so repeated notifications replace each other
  * rather than stacking — one persistent banner signals "approval waiting".
+ *
+ * Respects the user's notifications preference from Settings; does nothing
+ * when notifications are disabled.
  */
 export function useApprovalNotification(messages: SessionItem[], projectName: string | undefined) {
   const notifiedRef = useRef<Set<string>>(new Set());
+  const [notificationsEnabled] = useNotificationsEnabled();
 
   useEffect(() => {
-    if (!projectName || !("Notification" in window)) return;
+    if (!notificationsEnabled || !projectName || !("Notification" in window)) return;
     const name = projectName;
 
     function checkAndNotify() {
@@ -49,5 +54,5 @@ export function useApprovalNotification(messages: SessionItem[], projectName: st
     checkAndNotify();
     document.addEventListener("visibilitychange", checkAndNotify);
     return () => document.removeEventListener("visibilitychange", checkAndNotify);
-  }, [messages, projectName]);
+  }, [messages, projectName, notificationsEnabled]);
 }
