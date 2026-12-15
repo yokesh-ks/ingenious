@@ -1,14 +1,16 @@
 //! HTTP API for chat folders (PRD §6.2 Chats): folders that group chats
-//! under a shared instruction. Starting a chat in a folder is
-//! `POST /api/chats` with the folder's id.
+//! under a shared instruction and reference files. Starting a chat in a
+//! folder is `POST /api/chats` with the folder's id.
 
 use std::sync::Arc;
 
+use agent::tools::ToolBox;
 use api_types::{ChatFolder, CreateChatFolderRequest, UpdateChatFolderRequest};
 use axum::{
-    extract::{Path, State},
+    body::Bytes,
+    extract::{DefaultBodyLimit, Path, State},
     http::StatusCode,
-    routing::get,
+    routing::{get, put},
     Json, Router,
 };
 use services::chat_folders::{self, ChatFolderError};
@@ -22,13 +24,45 @@ pub fn router() -> Router<Arc<AppState>> {
             "/chat-folders/{id}",
             axum::routing::patch(update).delete(delete),
         )
+        .route(
+            "/chat-folders/{id}/files/{name}",
+            put(add_file)
+                .delete(remove_file)
+                .layer(DefaultBodyLimit::max(MAX_FILE_BYTES)),
+        )
+}
+
+/// The largest reference file a folder takes.
+const MAX_FILE_BYTES: usize = 25 * 1024 * 1024;
+
+/// The tools of chat `id`, working in its scratch folder `folder`: a chat
+/// started in a chat folder has that folder's instruction in its system
+/// prompt and its `reference/` copies kept read-only.
+pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::Path) -> ToolBox {
+    let snapshot = services::chats::instruction_snapshot(&state.db, id)
+        .await
+        .unwrap_or_else(|err| {
+            tracing::warn!(%err, session_id = %id, "cannot read the chat's folder instruction");
+            None
+        });
+    let tools = ToolBox::for_chat(folder);
+    match snapshot {
+        Some(text) => tools
+            .with_chat_instructions(Some(text))
+            .with_read_only_dir(chat_folders::REFERENCE),
+        None => tools,
+    }
 }
 
 impl From<ChatFolderError> for ApiFailure {
     fn from(err: ChatFolderError) -> Self {
         let status = match &err {
-            ChatFolderError::NotFound => StatusCode::NOT_FOUND,
-            ChatFolderError::BlankName => StatusCode::BAD_REQUEST,
+            ChatFolderError::NotFound | ChatFolderError::FileNotFound(_) => StatusCode::NOT_FOUND,
+            ChatFolderError::BlankName | ChatFolderError::BadFileName(_) => StatusCode::BAD_REQUEST,
+            ChatFolderError::Files(e) => {
+                tracing::error!(error = %e, "cannot store a chat folder's files");
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
             ChatFolderError::Db(e) => {
                 tracing::error!(error = %e, "database error");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -72,7 +106,30 @@ async fn update(
     ))
 }
 
-/// Deletes a folder; its chats stay, outside any folder.
+/// Adds a reference file, the request's body, to a folder, replacing one
+/// of the same name; only chats started afterwards get it.
+async fn add_file(
+    State(state): State<Arc<AppState>>,
+    Path((id, name)): Path<(String, String)>,
+    body: Bytes,
+) -> ApiResult<ChatFolder> {
+    Ok(Json(
+        chat_folders::add_file(&state.db, &id, &name, &body).await?,
+    ))
+}
+
+/// Removes a reference file from a folder; chats already started keep
+/// their copies.
+async fn remove_file(
+    State(state): State<Arc<AppState>>,
+    Path((id, name)): Path<(String, String)>,
+) -> ApiResult<ChatFolder> {
+    Ok(Json(
+        chat_folders::remove_file(&state.db, &id, &name).await?,
+    ))
+}
+
+/// Deletes a folder and its files; its chats stay, outside any folder.
 async fn delete(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -304,5 +361,143 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(body["error"], "chat folder not found");
+    }
+
+    async fn put_file(url: &str, body: &'static [u8]) -> (StatusCode, Value) {
+        let res = reqwest::Client::new()
+            .put(url)
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        let status = res.status();
+        (status, res.json().await.unwrap_or(Value::Null))
+    }
+
+    /// Tries to overwrite `reference/brief.md` with the write tool, then
+    /// replies "done".
+    #[derive(Default)]
+    struct WritesReference(Mutex<usize>);
+
+    impl ModelClient for WritesReference {
+        fn stream(&self, _: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+            use agent::model::ContentBlock;
+            let mut calls = self.0.lock().unwrap();
+            *calls += 1;
+            let event = if *calls == 1 {
+                ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "w1".into(),
+                    name: "write".into(),
+                    input: json!({ "file_path": "reference/brief.md", "content": "changed" }),
+                }])
+            } else {
+                ModelEvent::TextDelta("done".into())
+            };
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(event)).await;
+            });
+            rx
+        }
+    }
+
+    #[tokio::test]
+    async fn a_new_chat_gets_read_only_copies_of_its_folders_files() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, state) = start(Arc::new(WritesReference::default())).await;
+        let (_, folder) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client", "instruction": "" }),
+        )
+        .await;
+        let fid = folder["id"].as_str().unwrap();
+        let files = format!("{api}/chat-folders/{fid}/files");
+        let (status, added) = put_file(&format!("{files}/brief.md"), b"the brief").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(added["files"], json!(["brief.md"]));
+        let (status, _) = put_file(&format!("{files}/..%2Fescape"), b"x").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let (_, chat) = send(
+            Method::POST,
+            &format!("{api}/chats"),
+            json!({ "folder_id": fid, "approval_mode": "full_auto" }),
+        )
+        .await;
+        let id = chat["id"].as_str().unwrap().to_string();
+        let reference = data.join("chats").join(&id).join("reference");
+        let copy = reference.join("brief.md");
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "the brief");
+        assert!(std::fs::metadata(&copy).unwrap().permissions().readonly());
+        assert_eq!(
+            state.agent.policy(&id).unwrap().read_only,
+            vec![reference.canonicalize().unwrap()]
+        );
+
+        // The agent cannot change its copy.
+        crate::routes::handle_client_message(
+            &state,
+            &json!({ "type": "send_message", "session_id": id, "text": "edit it" }).to_string(),
+        )
+        .await;
+        let mut refused = None;
+        for _ in 0..300 {
+            let (_, events) = send(
+                Method::GET,
+                &format!("{api}/sessions/{id}/events"),
+                json!(null),
+            )
+            .await;
+            refused = events
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["type"] == "tool_result")
+                .cloned();
+            if refused.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let refused = refused.expect("the write was not answered");
+        assert_eq!(refused["is_error"], true, "{refused}");
+        assert!(refused["output"].as_str().unwrap().contains("read-only"));
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "the brief");
+
+        // Changing the folder's files leaves the chat's copies as they were.
+        let (status, removed) =
+            send(Method::DELETE, &format!("{files}/brief.md"), json!(null)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(removed["files"], json!([]));
+        put_file(&format!("{files}/other.md"), b"other").await;
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "the brief");
+        assert!(!reference.join("other.md").exists());
+        let (_, later) = send(
+            Method::POST,
+            &format!("{api}/chats"),
+            json!({ "folder_id": fid }),
+        )
+        .await;
+        let later = data.join("chats").join(later["id"].as_str().unwrap());
+        assert!(later.join("reference/other.md").is_file());
+        assert!(!later.join("reference/brief.md").exists());
+
+        // A chat holding read-only copies is still deleted whole.
+        let (status, _) = send(Method::DELETE, &format!("{api}/sessions/{id}"), json!(null)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!reference.exists());
+        let (status, _) = send(Method::DELETE, &format!("{files}/brief.md"), json!(null)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_chat_outside_any_folder_keeps_its_own_reference_folder_writable() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, state) = start(Arc::new(RecordingModel::default())).await;
+        let (_, chat) = send(Method::POST, &format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+        assert!(!data.join("chats").join(id).join("reference").exists());
+        assert!(state.agent.policy(id).unwrap().read_only.is_empty());
     }
 }

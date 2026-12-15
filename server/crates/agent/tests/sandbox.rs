@@ -62,6 +62,7 @@ fn the_macos_profile_allows_writes_only_to_the_writable_folders() {
     let policy = Policy {
         writable: vec![PathBuf::from("/work/my \"app\"")],
         network: false,
+        ..Default::default()
     };
     let profile = agent::sandbox::sandbox_exec_profile(&policy);
     assert!(profile.contains("(deny file-write*)"), "{profile}");
@@ -290,6 +291,7 @@ fn bubblewrap_mounts_everything_read_only_except_the_writable_folders() {
     let policy = Policy {
         writable: vec![PathBuf::from("/work/app"), PathBuf::from("/work/cache")],
         network: false,
+        ..Default::default()
     };
     let sandbox = Sandbox::Bubblewrap(PathBuf::from("/usr/bin/bwrap"));
     let (program, args) = sandbox.command(&policy, "make test").unwrap();
@@ -324,10 +326,66 @@ fn bubblewrap_mounts_everything_read_only_except_the_writable_folders() {
 }
 
 #[test]
+fn bubblewrap_binds_read_only_folders_after_the_writable_ones() {
+    let policy = Policy {
+        writable: vec![PathBuf::from("/chat")],
+        read_only: vec![PathBuf::from("/chat/reference")],
+        ..Default::default()
+    };
+    let (_, args) = Sandbox::Bubblewrap("bwrap".into())
+        .command(&policy, "true")
+        .unwrap();
+    let at = |flag: &str, path: &str| {
+        args.windows(3)
+            .position(|w| w[0] == flag && w[1] == path && w[2] == path)
+            .unwrap_or_else(|| panic!("no {flag} {path} in {args:?}"))
+    };
+    assert!(at("--bind", "/chat") < at("--ro-bind", "/chat/reference"));
+}
+
+#[test]
+fn the_macos_profile_denies_writes_to_read_only_folders_last() {
+    let profile = agent::sandbox::sandbox_exec_profile(&Policy {
+        writable: vec![PathBuf::from("/chat")],
+        read_only: vec![PathBuf::from("/chat/reference")],
+        ..Default::default()
+    });
+    let allow = profile.find("(subpath \"/chat\")").unwrap();
+    let deny = profile
+        .find("(deny file-write* (subpath \"/chat/reference\"))")
+        .unwrap();
+    assert!(allow < deny, "{profile}");
+}
+
+#[test]
+fn a_session_keeps_its_read_only_folders_in_every_policy() {
+    let root = folder("ro");
+    std::fs::create_dir_all(root.join("reference")).unwrap();
+    let agent = Agent::new(Arc::new(FakeModel::default()), EventService::new());
+    agent.open_session(
+        "s1",
+        ToolBox::for_chat(&root).with_read_only_dir("reference"),
+    );
+    let reference = vec![root.join("reference")];
+    assert_eq!(agent.policy("s1").unwrap().read_only, reference);
+
+    agent.set_sandbox_policy(
+        "s1",
+        Policy {
+            writable: vec![root.clone()],
+            network: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(agent.policy("s1").unwrap().read_only, reference);
+}
+
+#[test]
 fn bubblewrap_keeps_the_network_when_allowed() {
     let policy = Policy {
         writable: vec![PathBuf::from("/w")],
         network: true,
+        ..Default::default()
     };
     let (_, args) = Sandbox::Bubblewrap("bwrap".into())
         .command(&policy, "x")
@@ -436,6 +494,32 @@ mod linux {
     }
 
     #[tokio::test]
+    async fn a_read_only_folder_cannot_be_changed_inside_a_writable_one() {
+        let Some(sandbox) = bwrap() else { return };
+        let root = folder("lin-ro");
+        std::fs::create_dir_all(root.join("reference")).unwrap();
+        std::fs::write(root.join("reference/a.txt"), "a").unwrap();
+        let policy = Policy {
+            read_only: vec![root.join("reference")],
+            ..Policy::project(&root)
+        };
+        let (_stop, stopped) = watch::channel(false);
+        let outcome = shell::run_in(
+            &sandbox,
+            &policy,
+            &root,
+            "cat reference/a.txt && echo ok > mine.txt; rm -f reference/a.txt; echo b > reference/b.txt",
+            |_| {},
+            stopped,
+        )
+        .await;
+        assert!(outcome.output.contains('a'), "{}", outcome.output);
+        assert!(root.join("mine.txt").exists());
+        assert!(root.join("reference/a.txt").exists());
+        assert!(!root.join("reference/b.txt").exists());
+    }
+
+    #[tokio::test]
     async fn outbound_network_is_blocked() {
         let Some(sandbox) = bwrap() else { return };
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -501,7 +585,8 @@ async fn changing_the_writable_folders_is_announced() {
         "s1",
         Policy {
             writable: vec![root.clone(), extra.clone()],
-            network: false
+            network: false,
+            ..Default::default()
         }
     ));
 
@@ -546,6 +631,7 @@ async fn commands_follow_the_session_policy() {
         Policy {
             writable: vec![root.clone(), extra.clone()],
             network: false,
+            ..Default::default()
         },
     );
     agent.send_message("s1", "go").unwrap();

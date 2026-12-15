@@ -681,3 +681,43 @@ fn presenting_files_refuses_paths_outside_the_folder_and_missing_files() {
         assert_eq!(out.meta, None);
     }
 }
+
+#[test]
+fn a_read_only_folder_is_read_but_never_written_or_edited() {
+    let p = Project::new();
+    p.write("reference/brief.md", "the brief\n");
+    let tools = ToolBox::for_chat(p.path()).with_read_only_dir("reference");
+
+    let read = tools.run(READ, &json!({ "file_path": "reference/brief.md" }));
+    assert!(!read.is_error, "{}", read.output);
+    assert!(read.output.contains("the brief"));
+    for (name, input) in [
+        (
+            WRITE,
+            json!({ "file_path": "reference/brief.md", "content": "changed" }),
+        ),
+        (
+            WRITE,
+            json!({ "file_path": "reference/new.md", "content": "new" }),
+        ),
+        (
+            WRITE,
+            json!({ "file_path": "./notes/../reference/brief.md", "content": "x" }),
+        ),
+        (
+            EDIT,
+            json!({ "file_path": "reference/brief.md", "old_string": "brief", "new_string": "x" }),
+        ),
+    ] {
+        let outcome = tools.run(name, &input);
+        assert!(outcome.is_error, "{name} {input}");
+        assert!(outcome.output.contains("read-only"), "{}", outcome.output);
+    }
+    assert_eq!(p.read("reference/brief.md"), "the brief\n");
+    assert!(!p.path().join("reference/new.md").exists());
+    let mine = tools.run(
+        WRITE,
+        &json!({ "file_path": "summary.md", "content": "ok" }),
+    );
+    assert!(!mine.is_error, "{}", mine.output);
+}

@@ -115,6 +115,9 @@ pub struct ToolBox {
     /// For a chat started in a chat folder, the folder's instruction as it
     /// was then (PRD §6.2 Chats).
     chat_instructions: Option<String>,
+    /// Folders inside the root, by relative path, that the agent may read
+    /// but not change, such as a chat's `reference/`.
+    read_only_dirs: Vec<String>,
 }
 
 impl ToolBox {
@@ -128,6 +131,7 @@ impl ToolBox {
             skills: false,
             extensions: extensions::ExtensionTools::default(),
             chat_instructions: None,
+            read_only_dirs: Vec::new(),
         }
     }
 
@@ -142,7 +146,57 @@ impl ToolBox {
     /// The extension tool named `name`, if it is one.
     pub fn extension(&self, name: &str) -> Option<&extensions::ExtensionTool> {
         self.extensions.get(name)
+    }
 
+    /// The same tools, keeping folder `rel` inside the root read-only: the
+    /// agent's edits there are refused and its commands' writes are denied
+    /// by the sandbox.
+    pub fn with_read_only_dir(mut self, rel: &str) -> Self {
+        self.read_only_dirs.push(rel.trim_matches('/').to_string());
+        self
+    }
+
+    /// The folders kept read-only that exist, resolved through symlinks,
+    /// for the sandbox.
+    pub fn read_only_paths(&self) -> Vec<PathBuf> {
+        self.read_only_dirs
+            .iter()
+            .filter_map(|rel| self.root.join(rel).canonicalize().ok())
+            .filter(|path| path.is_dir())
+            .collect()
+    }
+
+    /// Refuses a change to `path` (resolved from `rel`) inside a folder
+    /// kept read-only.
+    fn check_writable(&self, rel: &str, path: &Path) -> Result<(), String> {
+        let Ok(root) = std::path::absolute(&self.root).map(|p| normalize(&p)) else {
+            return Ok(());
+        };
+        let real = |p: &Path| {
+            let mut existing = p;
+            while !existing.exists() {
+                match existing.parent() {
+                    Some(parent) => existing = parent,
+                    None => return None,
+                }
+            }
+            existing.canonicalize().ok()
+        };
+        let real_path = real(path);
+        for dir in &self.read_only_dirs {
+            let inside = path.starts_with(normalize(&root.join(dir)))
+                || matches!(
+                    (&real_path, self.root.join(dir).canonicalize()),
+                    (Some(p), Ok(d)) if p.starts_with(&d)
+                );
+            if inside {
+                return Err(format!(
+                    "{rel} is in {dir}/, which is read-only: its files are reference copies \
+                     that cannot be changed or deleted. Write your own files elsewhere."
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// The same tools for a chat started with `text`, its chat folder's
@@ -740,6 +794,7 @@ impl ToolBox {
         let rel = str_arg(input, "file_path")?;
         let content = str_arg(input, "content")?;
         let path = self.resolve(rel)?;
+        self.check_writable(rel, &path)?;
         let original = match fs::read(&path) {
             Ok(bytes) => Some(
                 String::from_utf8(bytes).map_err(|_| format!("{rel} is not a UTF-8 text file"))?,
@@ -769,6 +824,7 @@ impl ToolBox {
             return Err("old_string is empty; use write to create or replace a whole file".into());
         }
         let path = self.resolve(rel)?;
+        self.check_writable(rel, &path)?;
         let text = fs::read_to_string(&path).map_err(|e| format!("cannot read {rel}: {e}"))?;
         let count = text.matches(old).count();
         if count == 0 {

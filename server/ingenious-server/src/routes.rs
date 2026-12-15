@@ -78,26 +78,19 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         ),
         Err(_) => return,
     };
-    let instructions = if chat {
-        services::chats::instruction_snapshot(&state.db, session_id)
-            .await
-            .unwrap_or_else(|err| {
-                tracing::warn!(%err, %session_id, "cannot read the chat's folder instruction");
-                None
-            })
-    } else {
-        None
-    };
     let tools_in = |folder: &std::path::Path| {
-        if chat {
-            ToolBox::for_chat(folder).with_chat_instructions(instructions.clone())
-        } else {
-            ToolBox::new(folder)
+        let folder = folder.to_path_buf();
+        async move {
+            if chat {
+                crate::chat_folders::chat_tools(state, session_id, &folder).await
+            } else {
+                ToolBox::new(folder)
+            }
         }
     };
     match services::projects::session_settings(&state.db, session_id).await {
         Ok(Some((folder, Some(model)))) => {
-            let tools = tools_in(&folder);
+            let tools = tools_in(&folder).await;
             if let Err(err) =
                 state
                     .agent
@@ -110,7 +103,9 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
             crate::projects::apply_project_network(state, session_id, &folder).await;
         }
         Ok(Some((folder, None))) => {
-            state.agent.open_session(session_id, tools_in(&folder));
+            state
+                .agent
+                .open_session(session_id, tools_in(&folder).await);
             crate::projects::apply_project_network(state, session_id, &folder).await;
         }
         Ok(None) => {}

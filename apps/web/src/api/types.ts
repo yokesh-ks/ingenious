@@ -139,7 +139,12 @@ archived: boolean,
  */
 chat_folder_id?: string, };
 
-export type ChatFolder = { id: string, name: string, instruction: string, created_at: number, };
+export type ChatFolder = { id: string, name: string, instruction: string, created_at: number, 
+/**
+ * The names of its reference files, sorted; each new chat in it gets
+ * read-only copies in its `reference/` folder.
+ */
+files: Array<string>, };
 
 export type CreateChatFolderRequest = { name: string, instruction: string, };
 
