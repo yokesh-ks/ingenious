@@ -333,4 +333,5 @@ const DISPLAY_NAMES: Record<string, string> = {
   todo_write: "Todo",
   ask_user_question: "Question",
   present_files: "Present files",
+  subagent: "Helper",
 };

@@ -149,6 +149,8 @@ struct SessionState {
     /// One point for each message the user sent, latest last; undoing a
     /// message takes its point.
     undo: Vec<UndoPoint>,
+    /// How many helper agents the session has started; names them.
+    helpers: u32,
 }
 
 impl SessionState {
@@ -1802,9 +1804,7 @@ impl Agent {
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
         if name == tools::SUBAGENT {
-            return self
-                .run_subagent(session_id, call_id, &input, started_at)
-                .await;
+            return self.run_subagent(at, call_id, &input, started_at).await;
         }
         // A changed file is diffed against the file as it was before the
         // agent's first change to it in this session.
@@ -2427,11 +2427,12 @@ impl Agent {
     /// steps to the main thread.
     async fn run_subagent(
         &self,
-        session_id: &str,
+        at: &StepAt<'_>,
         call_id: String,
         input: &serde_json::Value,
         started_at: u64,
     ) -> ContentBlock {
+        let session_id = at.session_id;
         let task = match input["task"].as_str() {
             Some(t) if !t.trim().is_empty() => t.to_string(),
             _ => {
@@ -2525,13 +2526,26 @@ impl Agent {
         // Create a subagent session ID
         let subagent_session_id = format!("{}-subagent-{}", session_id, call_id);
 
-        // Get the parent session's approval mode for the subagent
-        let approval_mode = {
-            let sessions = self.sessions.lock().unwrap();
-            sessions
-                .get(session_id)
-                .and_then(|s| s.approval_mode)
-                .unwrap_or(api_types::ApprovalMode::FullAuto)
+        // Get the parent session's approval mode for the subagent, and
+        // name the helper in this session.
+        let (approval_mode, helper) = {
+            let mut sessions = self.sessions.lock().unwrap();
+            let session = sessions.entry(session_id.to_string()).or_default();
+            session.helpers += 1;
+            (
+                session
+                    .approval_mode
+                    .unwrap_or(api_types::ApprovalMode::FullAuto),
+                format!("Helper {}", session.helpers),
+            )
+        };
+        // The helper's calls are recorded in this session, under this call.
+        let scope = HelperScope {
+            session_id: session_id.to_string(),
+            helper_call_id: call_id.clone(),
+            helper: helper.clone(),
+            turn: at.turn,
+            step: at.step,
         };
 
         // Run the subagent in a separate task
@@ -2570,8 +2584,14 @@ impl Agent {
 
             // Run the subagent turn and wait for completion
             // We need to run the turn and capture the final assistant message
-            let result =
-                run_subagent_turn(&subagent, &subagent_session_id_clone, prompt, tools_clone).await;
+            let result = run_subagent_turn(
+                &subagent,
+                &subagent_session_id_clone,
+                prompt,
+                tools_clone,
+                &scope,
+            )
+            .await;
             let _ = tx.send(result);
         });
 
@@ -2606,6 +2626,7 @@ impl Agent {
         };
 
         let meta = serde_json::json!({
+            "helper": helper,
             "task": task,
             "context_files": context_files,
             "subagent_session_id": subagent_session_id,
@@ -2636,6 +2657,7 @@ async fn run_subagent_turn(
     session_id: &str,
     prompt: String,
     tools: ToolBox,
+    scope: &HelperScope,
 ) -> Result<String, String> {
     // We need to run the turn and capture the final assistant message
     // This is a simplified version that runs one turn and extracts the text
@@ -2714,9 +2736,8 @@ async fn run_subagent_turn(
             let result = run_subagent_tool(
                 &tools,
                 &events,
-                session_id,
+                scope,
                 approval_mode,
-                turn,
                 step,
                 call_id,
                 name,
@@ -2736,15 +2757,77 @@ async fn run_subagent_turn(
     Ok(final_text.trim().to_string())
 }
 
+/// Where a helper agent's calls are recorded: the session that asked for
+/// the helper, under the turn and step of its `subagent` call.
+struct HelperScope {
+    session_id: String,
+    helper_call_id: String,
+    helper: String,
+    turn: u32,
+    step: u32,
+}
+
+impl HelperScope {
+    fn call(
+        &self,
+        events: &EventService,
+        helper_step: u32,
+        call_id: &str,
+        name: &str,
+        args: &serde_json::Value,
+    ) {
+        events.publish(SessionEvent::HelperToolCall {
+            session_id: self.session_id.clone(),
+            helper_call_id: self.helper_call_id.clone(),
+            helper: self.helper.clone(),
+            call_id: call_id.to_string(),
+            name: name.to_string(),
+            args: args.clone(),
+            turn: self.turn,
+            step: self.step,
+            helper_step,
+        });
+    }
+
+    /// Records the result of the helper's call `call_id` and returns it for
+    /// the helper's model.
+    fn result(
+        &self,
+        events: &EventService,
+        call_id: String,
+        output: String,
+        is_error: bool,
+        exit_code: Option<i32>,
+        started_at: u64,
+    ) -> ContentBlock {
+        events.publish(SessionEvent::HelperToolResult {
+            session_id: self.session_id.clone(),
+            helper_call_id: self.helper_call_id.clone(),
+            helper: self.helper.clone(),
+            call_id: call_id.clone(),
+            output: output.clone(),
+            is_error,
+            exit_code,
+            started_at,
+            ended_at: services::log::now_ms(),
+        });
+        ContentBlock::ToolResult {
+            tool_use_id: call_id,
+            content: output,
+            is_error,
+        }
+    }
+}
+
 /// Execute a tool for the subagent without holding MutexGuard across await points.
 /// This is a simplified version of Agent::run_tool that doesn't require the sessions mutex.
+/// Its calls and results are recorded in the parent session (`scope`).
 #[allow(clippy::too_many_arguments)]
 async fn run_subagent_tool(
     tools: &ToolBox,
     events: &EventService,
-    session_id: &str,
+    scope: &HelperScope,
     approval_mode: api_types::ApprovalMode,
-    turn: u32,
     step: u32,
     call_id: String,
     name: String,
@@ -2763,75 +2846,16 @@ async fn run_subagent_tool(
     }
 
     let started_at = services::log::now_ms();
+    scope.call(events, step, &call_id, &name, &input);
 
-    // Handle special tools that the main agent handles specially
-    if name == tools::ASK_USER_QUESTION {
-        // Subagents cannot ask user questions - return an error
-        let ended_at = services::log::now_ms();
-        events.publish(SessionEvent::ToolResult {
-            session_id: session_id.to_string(),
-            call_id: call_id.clone(),
-            output: "Subagents cannot use ask_user_question".to_string(),
-            is_error: true,
-            exit_code: None,
-            meta: None,
-            started_at,
-            ended_at,
-        });
-        return ContentBlock::ToolResult {
-            tool_use_id: call_id,
-            content: "Subagents cannot use ask_user_question".to_string(),
-            is_error: true,
-        };
+    // Tools the main agent handles itself are not for helpers.
+    if matches!(
+        name.as_str(),
+        tools::ASK_USER_QUESTION | tools::TODO_WRITE | tools::WEB_FETCH | tools::SUBAGENT
+    ) {
+        let output = format!("Subagents cannot use {name}");
+        return scope.result(events, call_id, output, true, None, started_at);
     }
-    if name == tools::TODO_WRITE {
-        // Subagents cannot write todos - return an error
-        let ended_at = services::log::now_ms();
-        events.publish(SessionEvent::ToolResult {
-            session_id: session_id.to_string(),
-            call_id: call_id.clone(),
-            output: "Subagents cannot use todo_write".to_string(),
-            is_error: true,
-            exit_code: None,
-            meta: None,
-            started_at,
-            ended_at,
-        });
-        return ContentBlock::ToolResult {
-            tool_use_id: call_id,
-            content: "Subagents cannot use todo_write".to_string(),
-            is_error: true,
-        };
-    }
-    if name == tools::WEB_FETCH {
-        // Subagents cannot fetch web content - return an error
-        let ended_at = services::log::now_ms();
-        events.publish(SessionEvent::ToolResult {
-            session_id: session_id.to_string(),
-            call_id: call_id.clone(),
-            output: "Subagents cannot use web_fetch".to_string(),
-            is_error: true,
-            exit_code: None,
-            meta: None,
-            started_at,
-            ended_at,
-        });
-        return ContentBlock::ToolResult {
-            tool_use_id: call_id,
-            content: "Subagents cannot use web_fetch".to_string(),
-            is_error: true,
-        };
-    }
-
-    // Publish ToolCall event for observability
-    events.publish(SessionEvent::ToolCall {
-        session_id: session_id.to_string(),
-        call_id: call_id.clone(),
-        name: name.clone(),
-        args: input.clone(),
-        turn,
-        step,
-    });
 
     // Check approval for EDIT, WRITE, BASH
     let (kind, key): (Option<api_types::ApprovalKind>, Option<String>) = match name.as_str() {
@@ -2853,108 +2877,42 @@ async fn run_subagent_tool(
         };
         if needed {
             // For subagents, we don't have an approval mechanism, so deny
-            let ended_at = services::log::now_ms();
             let output = format!("Subagent requires approval for {name} but cannot prompt user");
-            events.publish(SessionEvent::ToolResult {
-                session_id: session_id.to_string(),
-                call_id: call_id.clone(),
-                output: output.clone(),
-                is_error: true,
-                exit_code: None,
-                meta: None,
-                started_at,
-                ended_at,
-            });
-            return ContentBlock::ToolResult {
-                tool_use_id: call_id,
-                content: output,
-                is_error: true,
-            };
+            return scope.result(events, call_id, output, true, None, started_at);
         }
     }
 
     let tools = tools.clone();
 
-    // For BASH, we need to stream output
     if name == tools::BASH {
         if let Some(command) = input["command"].as_str() {
-            use crate::shell::{run_in, Line};
-            let call_id_for_shell = call_id.clone();
-            let shell_outcome = run_in(
-                sandbox,
-                policy,
-                tools.root(),
-                command,
-                move |line: Line| {
-                    events.publish(SessionEvent::ToolOutput {
-                        session_id: session_id.to_string(),
-                        call_id: call_id_for_shell.clone(),
-                        stream: line.stream,
-                        text: line.text,
-                    });
-                },
-                cancelled,
-            )
-            .await;
-
-            let ended_at = services::log::now_ms();
-            let output = shell_outcome.output;
-            let is_error = shell_outcome.is_error;
-            let exit_code = shell_outcome.exit_code;
-            events.publish(SessionEvent::ToolResult {
-                session_id: session_id.to_string(),
-                call_id: call_id.clone(),
-                output: output.clone(),
-                is_error,
-                exit_code,
-                meta: Some(serde_json::json!({
-                    "cwd": tools.root().display().to_string(),
-                    "exit_code": exit_code,
-                    "duration_ms": ended_at.saturating_sub(started_at),
-                })),
+            // The result holds the command's output; its lines are not
+            // streamed for a helper.
+            let outcome =
+                crate::shell::run_in(sandbox, policy, tools.root(), command, |_| {}, cancelled)
+                    .await;
+            return scope.result(
+                events,
+                call_id,
+                outcome.output,
+                outcome.is_error,
+                outcome.exit_code,
                 started_at,
-                ended_at,
-            });
-            return ContentBlock::ToolResult {
-                tool_use_id: call_id,
-                content: output,
-                is_error,
-            };
+            );
         }
     }
 
-    let (mut outcome, nested) = tokio::task::spawn_blocking(move || {
-        let outcome = tools.run(&name, &input);
-        let nested: Vec<(String, String)> = Vec::new(); // Subagents don't load nested instructions
-        (outcome, nested)
-    })
-    .await
-    .unwrap_or_else(|err| {
-        let outcome = tools::ToolOutcome::error(format!("tool failed: {err}"));
-        (outcome, Vec::new())
-    });
-
-    outcome
-        .output
-        .push_str(&instructions::render_nested(&nested));
-
-    let ended_at = services::log::now_ms();
-    events.publish(SessionEvent::ToolResult {
-        session_id: session_id.to_string(),
-        call_id: call_id.clone(),
-        output: outcome.output.clone(),
-        is_error: outcome.is_error,
-        exit_code: None,
-        meta: None,
+    let outcome = tokio::task::spawn_blocking(move || tools.run(&name, &input))
+        .await
+        .unwrap_or_else(|err| tools::ToolOutcome::error(format!("tool failed: {err}")));
+    scope.result(
+        events,
+        call_id,
+        outcome.output,
+        outcome.is_error,
+        None,
         started_at,
-        ended_at,
-    });
-
-    ContentBlock::ToolResult {
-        tool_use_id: call_id,
-        content: outcome.output,
-        is_error: outcome.is_error,
-    }
+    )
 }
 
 /// The most a fetched page may weigh, and the most text kept from it.

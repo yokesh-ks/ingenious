@@ -149,6 +149,10 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             SessionEvent::TodosUpdated { todos, .. } => format!("todos:{}", todos.len()),
             SessionEvent::QuestionAsked { call_id, .. } => format!("question:{call_id}"),
             SessionEvent::QuestionAnswered { call_id, .. } => format!("answer:{call_id}"),
+            SessionEvent::HelperToolCall { helper, name, .. } => format!("helper:{helper}:{name}"),
+            SessionEvent::HelperToolResult {
+                helper, call_id, ..
+            } => format!("helper-result:{helper}:{call_id}"),
             SessionEvent::Compacted { trigger, .. } => format!("compacted:{trigger:?}"),
             SessionEvent::MessageUndone { .. } => "undone".to_string(),
         })

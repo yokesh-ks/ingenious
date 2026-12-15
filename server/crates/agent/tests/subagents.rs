@@ -216,3 +216,153 @@ async fn one_helper_failing_keeps_the_other_helpers_result() {
     assert!(shown.contains(&("h0", true)));
     assert!(shown.contains(&("h1", false)));
 }
+
+/// The main agent asks one helper to look around; the helper lists the
+/// project's files, then replies.
+#[derive(Default)]
+struct LookingModel {
+    main_calls: AtomicUsize,
+    helper_calls: AtomicUsize,
+}
+
+impl ModelClient for LookingModel {
+    fn stream(&self, request: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+        let (tx, rx) = mpsc::channel(4);
+        let event = if first_text(&request).contains("Task: look around") {
+            if self.helper_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "g1".into(),
+                    name: "glob".into(),
+                    input: json!({ "pattern": "*.txt" }),
+                }])
+            } else {
+                ModelEvent::TextDelta("saw a.txt".into())
+            }
+        } else if self.main_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            ModelEvent::Message(vec![ContentBlock::ToolUse {
+                id: "h0".into(),
+                name: "subagent".into(),
+                input: json!({ "task": "look around" }),
+            }])
+        } else {
+            ModelEvent::TextDelta("ok".into())
+        };
+        tokio::spawn(async move {
+            let _ = tx.send(Ok(event)).await;
+        });
+        rx
+    }
+}
+
+#[tokio::test]
+async fn a_helpers_calls_are_recorded_under_the_parent_turn_with_its_name() {
+    let events = EventService::new();
+    let mut rx = events.subscribe();
+    let agent = Agent::new(Arc::new(LookingModel::default()), events);
+    let root = project();
+    std::fs::write(root.join("a.txt"), "a").unwrap();
+    agent.open_session("s1", ToolBox::new(root.clone()));
+    agent.send_message("s1", "look").unwrap();
+
+    let mut seen = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let event = rx.recv().await.unwrap().event;
+            if event.session_id() != "s1" {
+                continue;
+            }
+            let end = matches!(event, SessionEvent::TurnEnded { .. });
+            seen.push(event);
+            if end {
+                return;
+            }
+        }
+    })
+    .await
+    .unwrap();
+
+    let (parent_turn, parent_step) = seen
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::ToolCall {
+                call_id,
+                turn,
+                step,
+                ..
+            } if call_id == "h0" => Some((*turn, *step)),
+            _ => None,
+        })
+        .expect("the subagent call is recorded");
+    let call = seen
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::HelperToolCall {
+                helper_call_id,
+                helper,
+                call_id,
+                name,
+                turn,
+                step,
+                helper_step,
+                ..
+            } => Some((
+                helper_call_id.clone(),
+                helper.clone(),
+                call_id.clone(),
+                name.clone(),
+                *turn,
+                *step,
+                *helper_step,
+            )),
+            _ => None,
+        })
+        .expect("the helper's call is in the parent session");
+    assert_eq!(
+        call,
+        (
+            "h0".into(),
+            "Helper 1".into(),
+            "g1".into(),
+            "glob".into(),
+            parent_turn,
+            parent_step,
+            1
+        )
+    );
+    let result = seen
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::HelperToolResult {
+                helper_call_id,
+                helper,
+                call_id,
+                output,
+                is_error,
+                ..
+            } => Some((
+                helper_call_id.as_str(),
+                helper.as_str(),
+                call_id.as_str(),
+                output.as_str(),
+                *is_error,
+            )),
+            _ => None,
+        })
+        .expect("the helper's result is in the parent session");
+    assert_eq!(result, ("h0", "Helper 1", "g1", "a.txt", false));
+    // The helper's own calls do not pass for the main agent's.
+    assert!(!seen
+        .iter()
+        .any(|e| matches!(e, SessionEvent::ToolCall { call_id, .. } if call_id == "g1")));
+    // The subagent's result names the helper that produced it.
+    let meta = seen
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::ToolResult { call_id, meta, .. } if call_id == "h0" => meta.clone(),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(meta["helper"], "Helper 1");
+    assert_eq!(meta["task"], "look around");
+    std::fs::remove_dir_all(root).unwrap();
+}

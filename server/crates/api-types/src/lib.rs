@@ -1155,6 +1155,36 @@ pub enum SessionEvent {
         #[ts(type = "number")]
         ended_at: u64,
     },
+    /// A tool call a helper agent made (PRD §6.1 Subagents), recorded in
+    /// the session that asked for the helper, under the turn and step of
+    /// its `subagent` call `helper_call_id`.
+    HelperToolCall {
+        session_id: String,
+        helper_call_id: String,
+        /// The helper's name in this session, such as "Helper 2".
+        helper: String,
+        call_id: String,
+        name: String,
+        args: serde_json::Value,
+        turn: u32,
+        step: u32,
+        /// The helper's own step that made the call.
+        helper_step: u32,
+    },
+    /// The result of a helper's tool call `call_id`.
+    HelperToolResult {
+        session_id: String,
+        helper_call_id: String,
+        helper: String,
+        call_id: String,
+        output: String,
+        is_error: bool,
+        exit_code: Option<i32>,
+        #[ts(type = "number")]
+        started_at: u64,
+        #[ts(type = "number")]
+        ended_at: u64,
+    },
     /// A file the agent changed this session, as a unified diff from its
     /// content before the agent's first edit.
     FileChanged {
@@ -1360,6 +1390,8 @@ impl SessionEvent {
             | Self::ToolCall { session_id, .. }
             | Self::ToolOutput { session_id, .. }
             | Self::ToolResult { session_id, .. }
+            | Self::HelperToolCall { session_id, .. }
+            | Self::HelperToolResult { session_id, .. }
             | Self::FileChanged { session_id, .. }
             | Self::ChangesReverted { session_id, .. }
             | Self::Error { session_id, .. }
