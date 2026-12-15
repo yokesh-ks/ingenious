@@ -12,7 +12,7 @@ use std::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::{browser, changes, skills};
+use crate::{browser, changes, extensions, skills};
 
 pub const READ: &str = "read";
 pub const WRITE: &str = "write";
@@ -110,6 +110,8 @@ pub struct ToolBox {
     none: bool,
     /// Offers [`skills::LOAD`], when the session has skills to load.
     skills: bool,
+    /// The tools MCP servers and plugins add (PRD §6.1 MCP tools).
+    extensions: extensions::ExtensionTools,
 }
 
 impl ToolBox {
@@ -121,7 +123,21 @@ impl ToolBox {
             presents_files: false,
             none: false,
             skills: false,
+            extensions: extensions::ExtensionTools::default(),
         }
+    }
+
+    /// The same tools, also offering `tools` that extensions add.
+    pub fn with_extensions(&self, tools: extensions::ExtensionTools) -> Self {
+        Self {
+            extensions: tools,
+            ..self.clone()
+        }
+    }
+
+    /// The extension tool named `name`, if it is one.
+    pub fn extension(&self, name: &str) -> Option<&extensions::ExtensionTool> {
+        self.extensions.get(name)
     }
 
     /// The same tools, offering `skill_load` when `skills` is true (PRD
@@ -201,6 +217,7 @@ impl ToolBox {
         let mut specs = self.all_specs();
         specs.push(skills::spec());
         specs.push(skills::save_spec());
+        specs.extend(self.extensions.specs());
         specs.retain(|spec| self.allows(spec.name));
         specs
     }

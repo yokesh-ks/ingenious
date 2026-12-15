@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import AppearanceSection from "@/features/settings/components/AppearanceSection";
 import ArchivedSessionsPage from "@/features/settings/components/ArchivedSessionsPage";
 import GitHubSection from "@/features/settings/components/GitHubSection";
+import McpServersSection from "@/features/settings/components/McpServersSection";
 import NotificationsSection from "@/features/settings/components/NotificationsSection";
 import ProjectsSection from "@/features/settings/components/ProjectsSection";
 import ProviderKeys from "@/features/settings/components/ProviderKeys";
@@ -20,6 +21,7 @@ const PAGES: Record<SettingsSectionId, ComponentType> = {
   shortcuts: ShortcutsSection,
   projects: ProjectsSection,
   skills: SkillsSection,
+  mcp: McpServersSection,
   github: GitHubSection,
   server: ServerSection,
 };

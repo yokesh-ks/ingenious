@@ -1,4 +1,5 @@
 mod exec;
+mod extensions;
 mod github;
 mod projects;
 mod routes;
@@ -234,6 +235,8 @@ async fn build_state(
     };
     // Skills the user turned off stay off across restarts (PRD §6.2 Settings).
     skills::load_disabled(&state).await;
+    // Saved MCP servers start in the background (PRD §6.1 MCP tools).
+    extensions::load(&state).await;
     Ok(state)
 }
 

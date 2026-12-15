@@ -1331,6 +1331,83 @@ pub enum SkillSource {
     BuiltIn,
 }
 
+/// Whether an extension (an MCP server or a plugin) is usable (PRD §6.1
+/// MCP tools).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionState {
+    /// Being started; its tools are not offered yet.
+    Starting,
+    /// Its tools are offered to the agent.
+    Ready,
+    /// It could not be started, and adds no tools.
+    Failed,
+}
+
+/// A tool an extension adds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ExtensionToolInfo {
+    /// The extension's own name for it.
+    pub name: String,
+    /// The name the agent sees, such as `mcp__docs__search`.
+    pub offered_as: String,
+    pub description: String,
+}
+
+/// How Ingenious reaches an MCP server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum McpTransport {
+    /// A program Ingenious starts, talking over its standard input and output.
+    Stdio {
+        command: String,
+        #[serde(default)]
+        args: Vec<String>,
+    },
+    /// A remote server's Streamable HTTP endpoint.
+    Http { url: String },
+}
+
+/// One sign-in value of an MCP server: an environment variable for a
+/// program, a request header for a remote server. Stored encrypted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct McpSecretInput {
+    pub name: String,
+    /// The value; `None` keeps the one saved under this name.
+    pub value: Option<String>,
+}
+
+/// Body of `POST /api/settings/mcp-servers` and `PUT .../{id}`. On a
+/// change, a saved sign-in value not listed is removed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveMcpServerRequest {
+    pub name: String,
+    pub transport: McpTransport,
+    #[serde(default)]
+    pub secrets: Vec<McpSecretInput>,
+}
+
+/// A saved sign-in value, shown only by a hint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct McpSecret {
+    pub name: String,
+    pub hint: String,
+}
+
+/// An MCP server configured in Settings, and how it is doing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct McpServer {
+    pub id: String,
+    pub name: String,
+    pub transport: McpTransport,
+    pub secrets: Vec<McpSecret>,
+    pub state: ExtensionState,
+    /// Why it failed. Beside `ready`, why the last start failed while the
+    /// earlier connection stays in use.
+    pub error: Option<String>,
+    pub tools: Vec<ExtensionToolInfo>,
+}
+
 /// Tokens one model request used, normalized across providers: `input`
 /// excludes tokens served from or written to the prompt cache (ADR 0012).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1571,6 +1648,13 @@ pub fn typescript_bindings() -> String {
         SkillSource::decl(&cfg),
         Skill::decl(&cfg),
         SetSkillEnabledRequest::decl(&cfg),
+        ExtensionState::decl(&cfg),
+        ExtensionToolInfo::decl(&cfg),
+        McpTransport::decl(&cfg),
+        McpSecretInput::decl(&cfg),
+        SaveMcpServerRequest::decl(&cfg),
+        McpSecret::decl(&cfg),
+        McpServer::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

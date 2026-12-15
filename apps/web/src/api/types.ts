@@ -531,6 +531,37 @@ project_id: string | null, project: string | null, };
 
 export type SetSkillEnabledRequest = { enabled: boolean, };
 
+export type ExtensionState = "starting" | "ready" | "failed";
+
+export type ExtensionToolInfo = { 
+/**
+ * The extension's own name for it.
+ */
+name: string, 
+/**
+ * The name the agent sees, such as `mcp__docs__search`.
+ */
+offered_as: string, description: string, };
+
+export type McpTransport = { "type": "stdio", command: string, args: Array<string>, } | { "type": "http", url: string, };
+
+export type McpSecretInput = { name: string, 
+/**
+ * The value; `None` keeps the one saved under this name.
+ */
+value: string | null, };
+
+export type SaveMcpServerRequest = { name: string, transport: McpTransport, secrets: Array<McpSecretInput>, };
+
+export type McpSecret = { name: string, hint: string, };
+
+export type McpServer = { id: string, name: string, transport: McpTransport, secrets: Array<McpSecret>, state: ExtensionState, 
+/**
+ * Why it failed. Beside `ready`, why the last start failed while the
+ * earlier connection stays in use.
+ */
+error: string | null, tools: Array<ExtensionToolInfo>, };
+
 export type SessionEvent = { "type": "session_started", session_id: string, cwd: string, provider: string, model: string, approval_mode: ApprovalMode, sandbox: SandboxInfo | null, } | { "type": "user_message", session_id: string, text: string, 
 /**
  * How it reached the agent; `human` in logs written before ADR 0012.

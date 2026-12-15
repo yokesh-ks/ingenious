@@ -1,0 +1,392 @@
+import { type FormEvent, useEffect, useId, useState } from "react";
+import { api } from "@/api/client";
+import type { ExtensionState, McpServer, McpTransport, SaveMcpServerRequest } from "@/api/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { selectClass } from "@/features/sandbox/components/ModelFields";
+
+const STATES: Record<ExtensionState, string> = {
+  starting: "Starting",
+  ready: "Connected",
+  failed: "Failed",
+};
+
+/** How an extension's state reads as a badge. */
+export function StateBadge({ state }: { state: ExtensionState }) {
+  return (
+    <Badge
+      variant={state === "failed" ? "destructive" : state === "ready" ? "secondary" : "outline"}
+    >
+      {STATES[state]}
+    </Badge>
+  );
+}
+
+/** Where a server runs, in one line. */
+export function describeTransport(transport: McpTransport): string {
+  return transport.type === "stdio"
+    ? [transport.command, ...transport.args].join(" ")
+    : transport.url;
+}
+
+/** The MCP servers the agent can use (PRD §6.1 MCP tools): each with its
+ * state, why it failed if it did, and the tools it lists; a form adds one
+ * by its command or URL with the sign-in values it needs. */
+export default function McpServersSection() {
+  const [servers, setServers] = useState<McpServer[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<McpServer | "new" | null>(null);
+  const [removing, setRemoving] = useState<McpServer | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.mcpServers().then(
+      (found) => !cancelled && setServers(found),
+      (err: Error) => !cancelled && setError(err.message),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const saved = (server: McpServer) => {
+    setServers((all) => {
+      const list = all ?? [];
+      return list.some((s) => s.id === server.id)
+        ? list.map((s) => (s.id === server.id ? server : s))
+        : [...list, server];
+    });
+    setEditing(null);
+  };
+
+  const remove = (server: McpServer) => {
+    setActionError(null);
+    api
+      .removeMcpServer(server.id)
+      .then(
+        () => setServers((all) => (all ?? []).filter((s) => s.id !== server.id)),
+        (err: Error) => setActionError(err.message),
+      )
+      .finally(() => setRemoving(null));
+  };
+
+  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (!servers) return <p className="text-sm text-muted-foreground">Loading MCP servers…</p>;
+
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        An MCP server gives the agent extra tools, such as a database, an issue tracker or
+        documentation. Its tools are offered from the agent's next request, and each call asks for
+        approval like a command unless the session runs in Full auto.
+      </p>
+      {actionError && (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
+      )}
+      {servers.length === 0 && editing === null && (
+        <p className="text-sm text-muted-foreground">No MCP servers yet.</p>
+      )}
+      {servers.length > 0 && (
+        <ul aria-label="MCP servers" className="flex flex-col gap-2">
+          {servers.map((server) => (
+            <li key={server.id} className="flex flex-col gap-2 rounded-lg border p-3">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{server.name}</span>
+                    <StateBadge state={server.state} />
+                  </p>
+                  <p className="truncate font-mono text-xs text-muted-foreground">
+                    {describeTransport(server.transport)}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setEditing(server)}>
+                  Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Remove the ${server.name} server`}
+                  onClick={() => setRemoving(server)}
+                >
+                  Remove
+                </Button>
+              </div>
+              {server.error && (
+                <p
+                  className={`whitespace-pre-wrap text-xs ${
+                    server.state === "failed" ? "text-destructive" : "text-muted-foreground"
+                  }`}
+                >
+                  {server.state === "ready"
+                    ? `The last restart failed, so the earlier connection stays in use: ${server.error}`
+                    : server.error}
+                </p>
+              )}
+              {server.tools.length > 0 && (
+                <ul aria-label={`Tools of ${server.name}`} className="flex flex-col gap-1">
+                  {server.tools.map((tool) => (
+                    <li key={tool.offered_as} className="text-xs">
+                      <span className="font-mono">{tool.name}</span>
+                      <span className="text-muted-foreground"> — {tool.description}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing === null ? (
+        <Button className="self-start" onClick={() => setEditing("new")}>
+          Add MCP server
+        </Button>
+      ) : (
+        <McpServerForm
+          key={editing === "new" ? "new" : editing.id}
+          server={editing === "new" ? null : editing}
+          onCancel={() => setEditing(null)}
+          onSaved={saved}
+        />
+      )}
+      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove the "{removing?.name}" server?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its tools stop being offered to the agent, and its saved sign-in is deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={(event) => {
+                event.preventDefault();
+                if (removing) remove(removing);
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+interface SecretRow {
+  name: string;
+  /** Empty for a saved value that is kept. */
+  value: string;
+  /** The saved value's hint, for a row that has one. */
+  hint: string | null;
+}
+
+/** Adds a server, or changes `server`. */
+function McpServerForm({
+  server,
+  onCancel,
+  onSaved,
+}: {
+  server: McpServer | null;
+  onCancel: () => void;
+  onSaved: (server: McpServer) => void;
+}) {
+  const [name, setName] = useState(server?.name ?? "");
+  const [type, setType] = useState<McpTransport["type"]>(server?.transport.type ?? "stdio");
+  const [command, setCommand] = useState(
+    server?.transport.type === "stdio" ? server.transport.command : "",
+  );
+  const [args, setArgs] = useState(
+    server?.transport.type === "stdio" ? server.transport.args.join("\n") : "",
+  );
+  const [url, setUrl] = useState(server?.transport.type === "http" ? server.transport.url : "");
+  const [secrets, setSecrets] = useState<SecretRow[]>(
+    server?.secrets.map((s) => ({ name: s.name, value: "", hint: s.hint })) ?? [],
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+
+  const setSecret = (index: number, change: Partial<SecretRow>) =>
+    setSecrets((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const request: SaveMcpServerRequest = {
+      name,
+      transport:
+        type === "stdio"
+          ? {
+              type,
+              command,
+              args: args
+                .split("\n")
+                .map((a) => a.trim())
+                .filter(Boolean),
+            }
+          : { type, url },
+      secrets: secrets
+        .filter((s) => s.name.trim())
+        .map((s) => ({
+          name: s.name,
+          value: s.value === "" && s.hint !== null ? null : s.value,
+        })),
+    };
+    try {
+      onSaved(
+        server ? await api.updateMcpServer(server.id, request) : await api.addMcpServer(request),
+      );
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const local = type === "stdio";
+  return (
+    <form
+      aria-label={server ? `Change ${server.name}` : "Add an MCP server"}
+      onSubmit={save}
+      className="flex flex-col gap-3 rounded-lg border p-3"
+    >
+      <label htmlFor={`${id}-name`} className="flex flex-col gap-1 text-sm">
+        Name
+        <Input
+          id={`${id}-name`}
+          value={name}
+          placeholder="Docs"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label htmlFor={`${id}-type`} className="flex flex-col gap-1 text-sm">
+        Runs as
+        <select
+          id={`${id}-type`}
+          className={`${selectClass} sm:max-w-xs`}
+          value={type}
+          onChange={(e) => setType(e.target.value as McpTransport["type"])}
+        >
+          <option value="stdio">A command on this computer</option>
+          <option value="http">A remote server at a URL</option>
+        </select>
+      </label>
+      {local ? (
+        <>
+          <label htmlFor={`${id}-command`} className="flex flex-col gap-1 text-sm">
+            Command
+            <Input
+              id={`${id}-command`}
+              value={command}
+              placeholder="npx"
+              className="font-mono"
+              onChange={(e) => setCommand(e.target.value)}
+            />
+          </label>
+          <label htmlFor={`${id}-args`} className="flex flex-col gap-1 text-sm">
+            Arguments, one a line
+            <Textarea
+              id={`${id}-args`}
+              value={args}
+              rows={3}
+              className="font-mono"
+              onChange={(e) => setArgs(e.target.value)}
+            />
+          </label>
+        </>
+      ) : (
+        <label htmlFor={`${id}-url`} className="flex flex-col gap-1 text-sm">
+          URL
+          <Input
+            id={`${id}-url`}
+            type="url"
+            value={url}
+            placeholder="https://mcp.example.com/mcp"
+            className="font-mono"
+            onChange={(e) => setUrl(e.target.value)}
+          />
+        </label>
+      )}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm">
+          Sign-in {local ? "(environment variables)" : "(request headers)"}
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          Stored encrypted and never shown again.{" "}
+          {local
+            ? "For example API_TOKEN, if the server reads its token from the environment."
+            : "For example Authorization with the value Bearer and a token."}
+        </p>
+        {secrets.map((secret, index) => (
+          // Rows have no id of their own; their order is stable while editing.
+          // biome-ignore lint/suspicious/noArrayIndexKey: see above
+          <div key={index} className="flex gap-2">
+            <Input
+              aria-label="Sign-in name"
+              value={secret.name}
+              placeholder={local ? "API_TOKEN" : "Authorization"}
+              className="font-mono"
+              onChange={(e) => setSecret(index, { name: e.target.value })}
+            />
+            <Input
+              aria-label={`Value of ${secret.name || "the sign-in"}`}
+              type="password"
+              autoComplete="off"
+              value={secret.value}
+              placeholder={secret.hint ? `Saved: ${secret.hint}` : "Value"}
+              onChange={(e) => setSecret(index, { value: e.target.value })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSecrets((rows) => rows.filter((_, i) => i !== index))}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => setSecrets((rows) => [...rows, { name: "", value: "", hint: null }])}
+        >
+          Add sign-in value
+        </Button>
+      </fieldset>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={busy}>
+          {busy ? "Starting…" : server ? "Save and restart" : "Add server"}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -139,7 +139,7 @@ Screenshots, mockups and diagrams can be attached to a prompt; the agent uses th
 Runs a task without the UI, for scripts and CI pipelines only — it is an automation entry point, not an alternative interface for people. It prints progress, exits with a meaningful code, and can emit a JSON result describing what was changed.
 
 #### MCP tools — P1
-Users connect Model Context Protocol servers (local or remote) to give the agent extra tools — databases, issue trackers, documentation. An MCP page in settings adds servers, handles sign-in, and lists available tools.
+Users connect Model Context Protocol servers (local or remote) to give the agent extra tools — databases, issue trackers, documentation. An MCP page in settings adds servers, handles sign-in, and lists available tools. A server's tools are offered from the agent's next request; a server that fails to start is reported on that page, and sessions keep working without it.
 
 #### Subagents — P1
 The agent can hand focused jobs (research a module, write tests, investigate a failure) to helper agents that run in parallel and report back, keeping the main session focused. Each helper's tool calls and results are recorded in the session log under the turn that asked for it, the session view names which helper produced each result, and the log can hide helpers' records.
