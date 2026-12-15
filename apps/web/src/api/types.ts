@@ -185,7 +185,13 @@ export type OpenProjectRequest = { path: string, };
 
 export type RenameProjectRequest = { name: string, };
 
-export type UpdateSessionRequest = { title?: string, pinned?: boolean, archived?: boolean, };
+export type UpdateSessionRequest = { title?: string, pinned?: boolean, archived?: boolean, 
+/**
+ * For a chat, the chat folder to file it under, or `null` for none
+ * (PRD §6.2 Chats). Moving keeps the instruction and reference files
+ * the chat started with.
+ */
+chat_folder_id?: string | null, };
 
 export type MoveToProjectRequest = { 
 /**

@@ -500,4 +500,102 @@ mod tests {
         assert!(!data.join("chats").join(id).join("reference").exists());
         assert!(state.agent.policy(id).unwrap().read_only.is_empty());
     }
+
+    #[tokio::test]
+    async fn moving_a_chat_between_folders_keeps_its_started_context() {
+        let data = crate::test_support::chat_data_dir();
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start(model.clone()).await;
+        let folder = |name: &'static str, instruction: &'static str| {
+            let api = api.clone();
+            async move {
+                let (_, f) = send(
+                    Method::POST,
+                    &format!("{api}/chat-folders"),
+                    json!({ "name": name, "instruction": instruction }),
+                )
+                .await;
+                f["id"].as_str().unwrap().to_string()
+            }
+        };
+        let french = folder("French", "Answer in French.").await;
+        let german = folder("German", "Answer in German.").await;
+        put_file(
+            &format!("{api}/chat-folders/{french}/files/brief.md"),
+            b"brief",
+        )
+        .await;
+        let (_, chat) = send(
+            Method::POST,
+            &format!("{api}/chats"),
+            json!({ "folder_id": french }),
+        )
+        .await;
+        let id = chat["id"].as_str().unwrap().to_string();
+        let session = format!("{api}/sessions/{id}");
+
+        let mut sent = 0;
+        for target in [json!(german), Value::Null] {
+            let (status, moved) =
+                send(Method::PATCH, &session, json!({ "chat_folder_id": target })).await;
+            assert_eq!(status, StatusCode::OK, "{moved}");
+            assert_eq!(
+                moved.get("chat_folder_id"),
+                target.as_str().map(|_| &target)
+            );
+            let (_, chats) = send(Method::GET, &format!("{api}/chats"), json!(null)).await;
+            let listed = chats.as_array().unwrap().iter().find(|c| c["id"] == id);
+            assert_eq!(
+                listed.unwrap().get("chat_folder_id"),
+                moved.get("chat_folder_id")
+            );
+
+            // Reopened, as after a restart, it keeps what it started with.
+            state.agent.close_session(&id);
+            sent += 1;
+            say(&state, &model, &id, sent).await;
+            let system = model.0.lock().unwrap()[sent - 1].clone();
+            assert!(system.contains("Answer in French."), "{system}");
+            assert!(!system.contains("German"), "{system}");
+            let copy = data.join("chats").join(&id).join("reference/brief.md");
+            assert_eq!(std::fs::read_to_string(copy).unwrap(), "brief");
+        }
+        let (status, _) = send(Method::PATCH, &session, json!({ "chat_folder_id": "nope" })).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn only_a_chat_moves_into_a_chat_folder() {
+        let (api, _) = start(Arc::new(RecordingModel::default())).await;
+        let repo = std::env::temp_dir().join(format!("ig-chat-folders-repo-{}", next_id()));
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        let (_, project) = send(
+            Method::POST,
+            &format!("{api}/projects"),
+            json!({ "path": repo }),
+        )
+        .await;
+        let pid = project["id"].as_str().unwrap();
+        let (_, session) = send(
+            Method::POST,
+            &format!("{api}/projects/{pid}/sessions"),
+            json!({}),
+        )
+        .await;
+        let (_, folder) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "F" }),
+        )
+        .await;
+        let (status, body) = send(
+            Method::PATCH,
+            &format!("{api}/sessions/{}", session["id"].as_str().unwrap()),
+            json!({ "chat_folder_id": folder["id"] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "only a chat can be moved into a chat folder");
+        std::fs::remove_dir_all(repo).unwrap();
+    }
 }

@@ -1,5 +1,6 @@
 use api_types::{
-    typescript_bindings, ClientMessage, MessageSource, SessionEvent, TurnEndReason, Usage,
+    typescript_bindings, ClientMessage, MessageSource, SessionEvent, TurnEndReason,
+    UpdateSessionRequest, Usage,
 };
 use serde_json::json;
 
@@ -732,4 +733,18 @@ fn sandbox_info_serializes() {
         "sandbox_changed"
     );
     assert_eq!(changed.session_id(), "s");
+}
+
+#[test]
+fn a_session_update_tells_a_missing_chat_folder_from_none() {
+    let read = |json: &str| serde_json::from_str::<UpdateSessionRequest>(json).unwrap();
+    assert_eq!(read(r#"{"pinned":true}"#).chat_folder_id, None);
+    assert_eq!(
+        read(r#"{"chat_folder_id":null}"#).chat_folder_id,
+        Some(None)
+    );
+    assert_eq!(
+        read(r#"{"chat_folder_id":"f1"}"#).chat_folder_id,
+        Some(Some("f1".to_string()))
+    );
 }

@@ -9,7 +9,7 @@ import {
   RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type DragEvent, type ReactNode, useState } from "react";
 import { api } from "@/api/client";
 import type { ChatFolder, Session } from "@/api/types";
 import {
@@ -108,9 +108,22 @@ export default function ChatsNav() {
       chat={chat}
       activeId={activeId}
       nextId={chats?.find((c) => c.id !== chat.id)?.id ?? null}
+      folders={folders ?? []}
       onError={setError}
     />
   );
+
+  /** Files a dragged chat under `folderId`. */
+  async function dropInto(folderId: string, chatId: string) {
+    if (chats?.find((c) => c.id === chatId)?.chat_folder_id === folderId) return;
+    setError(null);
+    try {
+      await api.updateSession(chatId, { chat_folder_id: folderId });
+      notifySessionsChanged(CHAT_LIST);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   return (
     <SidebarGroup>
@@ -152,6 +165,7 @@ export default function ChatsNav() {
               onNewChat={() => newChat(folder.id)}
               onEdit={() => setEditing(folder)}
               onDelete={() => setDeleting(folder)}
+              onDropChat={(chatId) => dropInto(folder.id, chatId)}
             >
               {(chats ?? []).filter((c) => c.chat_folder_id === folder.id).map(row)}
             </FolderGroup>
@@ -200,17 +214,22 @@ export default function ChatsNav() {
   );
 }
 
-/** One chat's row: its link and its actions. */
+/** What a dragged chat row carries: the chat's id. */
+const CHAT_DRAG_TYPE = "application/x-ingenious-chat";
+
+/** One chat's row: its link and its actions. It can be dragged onto a folder. */
 function ChatRow({
   chat,
   activeId,
   nextId,
+  folders,
   onError,
 }: {
   chat: Session;
   activeId: string | null;
   /** Where to go when this chat, being open, leaves the list. */
   nextId: string | null;
+  folders: ChatFolder[];
   onError: (message: string | null) => void;
 }) {
   return (
@@ -220,7 +239,15 @@ function ChatRow({
         isActive={chat.id === activeId}
         className="translate-x-0 pl-2 group-focus-within/menu-sub-item:pr-18 group-hover/menu-sub-item:pr-18"
       >
-        <Link to={`/chats/${chat.id}`} aria-current={chat.id === activeId ? "page" : undefined}>
+        <Link
+          to={`/chats/${chat.id}`}
+          aria-current={chat.id === activeId ? "page" : undefined}
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.setData(CHAT_DRAG_TYPE, chat.id);
+            event.dataTransfer.effectAllowed = "move";
+          }}
+        >
           {chat.running && (
             <span
               role="status"
@@ -238,6 +265,7 @@ function ChatRow({
         active={chat.id === activeId}
         nextSessionId={nextId}
         onError={onError}
+        chatFolders={folders}
       />
     </SidebarMenuSubItem>
   );
@@ -250,6 +278,7 @@ function FolderGroup({
   onNewChat,
   onEdit,
   onDelete,
+  onDropChat,
   children,
 }: {
   folder: ChatFolder;
@@ -257,12 +286,33 @@ function FolderGroup({
   onNewChat: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** Files the chat dropped on the folder under it. */
+  onDropChat: (chatId: string) => void;
   children: ReactNode[];
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [over, setOver] = useState(false);
+  const carriesChat = (event: DragEvent) => event.dataTransfer.types.includes(CHAT_DRAG_TYPE);
   return (
     <Collapsible defaultOpen>
-      <SidebarMenuItem>
+      <SidebarMenuItem
+        data-drop-target={over || undefined}
+        className="rounded-md data-[drop-target]:bg-sidebar-accent/60"
+        onDragOver={(event) => {
+          if (!carriesChat(event)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          setOver(false);
+          const chatId = event.dataTransfer.getData(CHAT_DRAG_TYPE);
+          if (!chatId) return;
+          event.preventDefault();
+          onDropChat(chatId);
+        }}
+      >
         <CollapsibleTrigger asChild>
           <SidebarMenuButton className="pr-14 data-[state=closed]:[&>svg:last-child]:-rotate-90">
             <FolderIcon />
