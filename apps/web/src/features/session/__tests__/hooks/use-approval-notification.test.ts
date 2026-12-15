@@ -113,5 +113,25 @@ describe("useApprovalNotification", () => {
       renderHook(() => useApprovalNotification([toolItem("call1")], "My Project"));
       expect(mockNotification).not.toHaveBeenCalled();
     });
+
+    it("fires when the tab hides after an approval arrived while visible", () => {
+      const { unmount } = renderHook(() =>
+        useApprovalNotification([toolItem("call1")], "My Project"),
+      );
+      expect(mockNotification).not.toHaveBeenCalled();
+
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+
+      expect(mockNotification).toHaveBeenCalledOnce();
+      expect(mockNotification).toHaveBeenCalledWith("My Project", {
+        body: "Approval needed",
+        tag: "approval",
+      });
+      unmount();
+    });
   });
 });
