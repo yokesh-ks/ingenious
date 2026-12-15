@@ -15,4 +15,7 @@ export const schedulesApi = {
   update: (id: string, body: UpdateScheduleRequest) => post<Schedule>(route(id), body, "PATCH"),
   remove: (id: string) => request<void>(route(id), { method: "DELETE" }),
   runs: (id: string) => request<ScheduleRun[]>(`${route(id)}/runs`),
+  pause: (id: string) => post<Schedule>(`${route(id)}/pause`, {}),
+  resume: (id: string) => post<Schedule>(`${route(id)}/resume`, {}),
+  runNow: (id: string) => post<ScheduleRun>(`${route(id)}/run`, {}),
 };

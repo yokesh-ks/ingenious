@@ -401,6 +401,30 @@ pub async fn update_schedule(
     get_schedule(pool, id).await
 }
 
+/// Pauses a schedule: it has no next run until it is resumed.
+pub async fn pause_schedule(pool: &SqlitePool, id: &str) -> Result<Schedule, ScheduleError> {
+    if !db::schedules::set_schedule_paused(pool, id, true, None).await? {
+        return Err(ScheduleError::NotFound);
+    }
+    get_schedule(pool, id).await
+}
+
+/// Resumes a schedule. Its next run is worked out from `now`, so the runs
+/// it missed while paused do not catch up.
+pub async fn resume_schedule(
+    pool: &SqlitePool,
+    id: &str,
+    now: i64,
+    tz: &TimeZone,
+) -> Result<Schedule, ScheduleError> {
+    let current = get_schedule(pool, id).await?;
+    let next = next_run(&current.rule, now, tz)?;
+    if !db::schedules::set_schedule_paused(pool, id, false, Some(next)).await? {
+        return Err(ScheduleError::NotFound);
+    }
+    get_schedule(pool, id).await
+}
+
 /// Deletes a schedule and its run history; the chats its runs created stay.
 pub async fn delete_schedule(pool: &SqlitePool, id: &str) -> Result<(), ScheduleError> {
     if db::schedules::delete_schedule(pool, id).await? {

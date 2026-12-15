@@ -11,7 +11,7 @@ use api_types::{
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use db::schedules::NewRun;
@@ -31,6 +31,9 @@ pub fn router() -> Router<Arc<AppState>> {
             axum::routing::patch(update_schedule).delete(delete_schedule),
         )
         .route("/schedules/{id}/runs", get(list_runs))
+        .route("/schedules/{id}/pause", post(pause_schedule))
+        .route("/schedules/{id}/resume", post(resume_schedule))
+        .route("/schedules/{id}/run", post(run_now))
 }
 
 impl From<ScheduleError> for ApiFailure {
@@ -105,6 +108,47 @@ async fn delete_schedule(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Pauses a schedule: no run starts until it is resumed.
+async fn pause_schedule(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Schedule> {
+    Ok(Json(schedules::pause_schedule(&state.db, &id).await?))
+}
+
+/// Resumes a schedule; its next run is worked out from now, so what it
+/// missed while paused does not catch up.
+async fn resume_schedule(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Schedule> {
+    let schedule =
+        schedules::resume_schedule(&state.db, &id, now_ms(), &schedules::local_zone()).await?;
+    wake_scheduler();
+    Ok(Json(schedule))
+}
+
+/// Starts a run straight away, outside the schedule's times; refused while
+/// one of its runs is going. The next scheduled run stays as it was.
+async fn run_now(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<ScheduleRun> {
+    let schedule = schedules::get_schedule(&state.db, &id).await?;
+    let _starting = STARTING.lock().await;
+    if schedules::running_run(&state.db, &id).await?.is_some() {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "a run of this schedule is still going; try again once it has finished",
+        ));
+    }
+    let clock: Clock = Arc::new(now_ms);
+    let now = clock();
+    Ok(Json(
+        start_run(&state, &clock, &schedule, now, false).await?,
+    ))
+}
+
 /// A schedule's run history, newest first.
 async fn list_runs(
     State(state): State<Arc<AppState>>,
@@ -123,6 +167,10 @@ const MAX_SLEEP: Duration = Duration::from_secs(60);
 
 /// Wakes the scheduler to look again, after a schedule's times changed.
 static WAKE: Notify = Notify::const_new();
+
+/// Held while a run is checked and started, so the scheduler and Run now
+/// cannot both start one of the same schedule.
+static STARTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn wake_scheduler() {
     WAKE.notify_one();
@@ -189,6 +237,7 @@ pub(crate) async fn tick(
             tracing::error!(%err, id = %schedule.id, "cannot move a schedule's next run");
             continue;
         }
+        let _starting = STARTING.lock().await;
         let run = match schedules::running_run(&state.db, &schedule.id).await {
             Ok(Some(_)) => {
                 schedules::record_run(
@@ -991,5 +1040,147 @@ mod tests {
         assert_eq!(runs.len(), 1, "{runs:?}");
         assert!(runs[0].late);
         assert_eq!(Some(runs[0].due_at), schedule.next_run_at);
+    }
+
+    #[tokio::test]
+    async fn a_paused_schedule_does_not_run_and_resumes_from_now() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let schedule = daily_at_nine(&state, june_first(&tz, 8, 0), &tz).await;
+        let paused = schedules::pause_schedule(&state.db, &schedule.id)
+            .await
+            .unwrap();
+        assert!(paused.paused);
+        assert_eq!(paused.next_run_at, None);
+
+        // Its time passes, three days over, and nothing runs.
+        let day = 24 * 3_600_000;
+        let later = june_first(&tz, 10, 0) + 3 * day;
+        let (_, clock) = fake_clock(later);
+        assert!(tick(&state, &clock, &tz, false).await.is_empty());
+        assert!(tick(&state, &clock, &tz, true).await.is_empty());
+
+        // Resumed, it next runs at its first time after now; nothing it
+        // missed catches up.
+        let resumed = schedules::resume_schedule(&state.db, &schedule.id, later, &tz)
+            .await
+            .unwrap();
+        assert!(!resumed.paused);
+        assert_eq!(resumed.next_run_at, Some(june_first(&tz, 9, 0) + 4 * day));
+        assert!(tick(&state, &clock, &tz, true).await.is_empty());
+        assert!(schedules::list_runs(&state.db, &schedule.id)
+            .await
+            .unwrap()
+            .is_empty());
+    }
+
+    #[tokio::test]
+    async fn pause_resume_and_run_now_over_http() {
+        let release = Arc::new(tokio::sync::Notify::new());
+        let state = state_with(Arc::new(Waits(release.clone()))).await;
+        let api = serve(state.clone()).await;
+        let (_, schedule) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules"),
+            json!({
+                "name": "Digest",
+                "prompt": "Summarise",
+                "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+                "model": model(),
+            }),
+        )
+        .await;
+        let id = schedule["id"].as_str().unwrap();
+        let next = schedule["next_run_at"].as_i64().unwrap();
+
+        let (status, paused) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/pause"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            (paused["paused"].clone(), paused["next_run_at"].clone()),
+            (json!(true), Value::Null)
+        );
+        let (status, resumed) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/resume"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(resumed["paused"], false);
+        assert_eq!(resumed["next_run_at"], next);
+
+        let before = now_ms();
+        let (status, run) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/run"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{run}");
+        assert_eq!(run["status"], "running");
+        assert!(run["due_at"].as_i64().unwrap() >= before);
+        assert_eq!(run["late"], false);
+        let (status, refused) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/run"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert!(refused["error"].as_str().unwrap().contains("still going"));
+        // Running now leaves the scheduled time as it was.
+        let (_, listed) = send(
+            reqwest::Method::GET,
+            &format!("{api}/schedules"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(listed[0]["next_run_at"], next);
+
+        release.notify_one();
+        let run_id = run["id"].as_str().unwrap();
+        let done = finished(&state, id, run_id).await;
+        assert_eq!(done.status, ScheduleRunStatus::Completed);
+        let (_, history) = send(
+            reqwest::Method::GET,
+            &format!("{api}/schedules/{id}/runs"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(history.as_array().unwrap().len(), 1);
+
+        // Deleting the schedule keeps the chat its run created.
+        let chat = done.session_id.unwrap();
+        let (status, _) = send(
+            reqwest::Method::DELETE,
+            &format!("{api}/schedules/{id}"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(services::projects::get_session(&state.db, &chat)
+            .await
+            .is_ok());
+        let (status, _) = send(
+            reqwest::Method::GET,
+            &format!("{api}/schedules/{id}/runs"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        for action in ["pause", "resume", "run"] {
+            let (status, _) = send(
+                reqwest::Method::POST,
+                &format!("{api}/schedules/{id}/{action}"),
+                json!(null),
+            )
+            .await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{action}");
+        }
     }
 }

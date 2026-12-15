@@ -85,4 +85,105 @@ describe("SchedulesPage", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
   });
+
+  it("pauses a schedule and resumes it with a new next run", async () => {
+    const later = NEXT + 86_400_000;
+    fakeFetch({
+      "GET /api/schedules": [digest],
+      "GET /api/models": catalog,
+      "POST /api/schedules/s1/pause": { ...digest, paused: true, next_run_at: null },
+      "POST /api/schedules/s1/resume": { ...digest, next_run_at: later },
+    });
+    render(<SchedulesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pause Morning digest" }));
+    const item = await screen.findByRole("listitem");
+    expect(await within(item).findByText("Paused")).toBeInTheDocument();
+    expect(item).toHaveTextContent("No next run while paused");
+    await userEvent.click(screen.getByRole("button", { name: "Resume Morning digest" }));
+    expect(await within(item).findByText(formatWhen(later))).toBeInTheDocument();
+    expect(within(item).queryByText("Paused")).not.toBeInTheDocument();
+  });
+
+  it("runs a schedule now and shows the run in its history", async () => {
+    const run = {
+      id: "r1",
+      schedule_id: "s1",
+      session_id: "chat-1",
+      due_at: NEXT,
+      started_at: NEXT,
+      finished_at: null,
+      status: "running",
+      late: false,
+      error: null,
+      files: [],
+    };
+    const fetch = fakeFetch({
+      "GET /api/schedules": [digest],
+      "GET /api/models": catalog,
+      "POST /api/schedules/s1/run": run,
+      "GET /api/schedules/s1/runs": [run],
+    });
+    render(<SchedulesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Run Morning digest now" }));
+    expect(await screen.findByRole("list", { name: "Run history" })).toHaveTextContent("Running");
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
+  });
+
+  it("says why Run now was refused", async () => {
+    fakeFetch({
+      "GET /api/schedules": [digest],
+      "GET /api/models": catalog,
+      "POST /api/schedules/s1/run": () => ({
+        status: 409,
+        body: { error: "a run of this schedule is still going" },
+      }),
+    });
+    render(<SchedulesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Run Morning digest now" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("still going");
+  });
+
+  it("edits a schedule in place", async () => {
+    const fetch = fakeFetch({
+      "GET /api/schedules": [digest],
+      "GET /api/models": catalog,
+      "PATCH /api/schedules/s1": { ...digest, name: "Evening digest" },
+    });
+    render(<SchedulesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Morning digest" }));
+    const form = screen.getByRole("form", { name: "Edit Morning digest" });
+    const name = within(form).getByLabelText("Name");
+    expect(name).toHaveValue("Morning digest");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Evening digest");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Evening digest")).toBeInTheDocument();
+    const patch = fetch.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({
+      name: "Evening digest",
+      rule: digest.rule,
+      model: digest.model,
+    });
+  });
+
+  it("asks before deleting a schedule, and says its chats stay", async () => {
+    const fetch = fakeFetch({
+      "GET /api/schedules": [digest],
+      "GET /api/models": catalog,
+      "DELETE /api/schedules/s1": null,
+    });
+    render(<SchedulesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Morning digest" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("chats its runs created stay");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete Morning digest" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(await screen.findByText(/no schedules yet/i)).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true);
+  });
 });
