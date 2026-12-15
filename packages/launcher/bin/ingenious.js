@@ -59,6 +59,36 @@ function openBrowser(url) {
   });
 }
 
+// `ingenious exec "<task>"` runs headlessly (PRD §6.1 Headless mode): no
+// HTTP server, no browser, so none of the serve-only plumbing below
+// (--static-dir, opening a browser once it is ready) applies.
+function runExec(bin, args) {
+  const server = spawn(bin, args, {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      INGENIOUS_OFFICE_HELPER: path.join(__dirname, "office-to-pdf.mjs"),
+      INGENIOUS_NODE: process.execPath,
+    },
+  });
+
+  server.on("error", (err) => {
+    console.error(`error: failed to start server: ${err.message}`);
+    process.exit(1);
+  });
+
+  server.on("close", (code, signal) => {
+    if (signal) {
+      process.exit(1);
+    }
+    process.exit(code ?? 0);
+  });
+
+  for (const sig of ["SIGINT", "SIGTERM"]) {
+    process.on(sig, () => server.kill(sig));
+  }
+}
+
 function main() {
   const key = platformKey();
   const bin = PLATFORM_BINARIES[key];
@@ -80,6 +110,11 @@ function main() {
   } catch {
     console.error(`error: binary at ${bin} is not executable`);
     process.exit(1);
+  }
+
+  if (process.argv[2] === "exec") {
+    runExec(bin, process.argv.slice(2));
+    return;
   }
 
   const { noOpen, serverArgs } = parseArgs(process.argv);
