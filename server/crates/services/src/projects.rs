@@ -59,6 +59,7 @@ pub(crate) fn session(row: SessionRow) -> Session {
         },
         id: row.id,
         project_id: row.project_id,
+        folder: row.folder,
         title: row.title,
         created_at: row.created_at,
         updated_at: row.updated_at,

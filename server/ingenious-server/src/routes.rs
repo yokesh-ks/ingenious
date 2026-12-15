@@ -67,13 +67,23 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
     if state.agent.is_open(session_id) {
         return;
     }
-    let mode = match services::projects::get_session(&state.db, session_id).await {
-        Ok(session) => session.approval_mode,
+    let (mode, chat) = match services::projects::get_session(&state.db, session_id).await {
+        Ok(session) => (
+            session.approval_mode,
+            session.kind == api_types::SessionKind::Chat,
+        ),
         Err(_) => return,
+    };
+    let tools_in = |folder: &std::path::Path| {
+        if chat {
+            ToolBox::for_chat(folder)
+        } else {
+            ToolBox::new(folder)
+        }
     };
     match services::projects::session_settings(&state.db, session_id).await {
         Ok(Some((folder, Some(model)))) => {
-            let tools = ToolBox::new(folder.clone());
+            let tools = tools_in(&folder);
             if let Err(err) =
                 state
                     .agent
@@ -86,9 +96,7 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
             crate::projects::apply_project_network(state, session_id, &folder).await;
         }
         Ok(Some((folder, None))) => {
-            state
-                .agent
-                .open_session(session_id, ToolBox::new(folder.clone()));
+            state.agent.open_session(session_id, tools_in(&folder));
             crate::projects::apply_project_network(state, session_id, &folder).await;
         }
         Ok(None) => {}

@@ -18,6 +18,7 @@ const session: Session = {
   id: "s1",
   project_id: "p1",
   kind: "project",
+  folder: null,
   title: "My session",
   created_at: 1,
   updated_at: 1,

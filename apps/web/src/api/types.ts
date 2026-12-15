@@ -71,7 +71,11 @@ export type Session = { id: string,
 /**
  * `None` for a chat.
  */
-project_id: string | null, kind: SessionKind, title: string, created_at: number, updated_at: number, 
+project_id: string | null, kind: SessionKind, 
+/**
+ * A chat's scratch folder; `None` for a project's session.
+ */
+folder: string | null, title: string, created_at: number, updated_at: number, 
 /**
  * True while the agent is working in this session.
  */

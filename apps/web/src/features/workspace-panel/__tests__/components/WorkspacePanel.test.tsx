@@ -33,7 +33,7 @@ function setup(files: FileChange[] = []) {
   const onRevertAll = vi.fn();
   render(
     <WorkspacePanel
-      projectId="p1"
+      folder="p1"
       sessionId="s1"
       log={NO_LOG}
       changedFiles={files}
@@ -171,5 +171,37 @@ describe("WorkspacePanel", () => {
     expect(panel().style.width).not.toBe(initial);
     await userEvent.dblClick(handle);
     expect(panel().style.width).toBe(initial);
+  });
+});
+
+describe("WorkspacePanel in a chat", () => {
+  it("browses the scratch folder by its session and offers no changes", async () => {
+    const fetch = fakeFetch({
+      "GET /api/sessions/c1/directory": {
+        entries: [{ name: "notes.md", kind: "file" }],
+        truncated: false,
+      },
+    });
+    render(
+      <WorkspacePanel
+        folder={{ session: "c1" }}
+        folderPath="/data/ingenious/chats/c1"
+        sessionId="c1"
+        log={NO_LOG}
+        changedFiles={[]}
+        onRevertAll={() => {}}
+        busy={false}
+      />,
+    );
+    await expand();
+    expect(within(panel()).queryByRole("button", { name: /^Code review and changes/ })).toBeNull();
+
+    await userEvent.click(card(/^Workspace files/));
+
+    expect(await within(panel()).findByText("notes.md")).toBeInTheDocument();
+    expect(within(panel()).getByTitle("/data/ingenious/chats/c1")).toBeInTheDocument();
+    const urls = fetch.mock.calls.map(([url]) => String(url));
+    expect(urls.some((url) => url.startsWith("/api/sessions/c1/directory"))).toBe(true);
+    expect(urls.some((url) => url.includes("/api/projects"))).toBe(false);
   });
 });

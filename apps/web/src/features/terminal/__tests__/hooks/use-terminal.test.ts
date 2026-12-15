@@ -23,6 +23,12 @@ describe("terminalSocketUrl", () => {
     );
   });
 
+  it("opens a chat's terminal by its session, in its scratch folder", () => {
+    expect(terminalSocketUrl({ protocol: "http:", host: "h" }, { session: "c 1" }, "t-1")).toBe(
+      "ws://h/api/sessions/c%201/terminal?tab=t-1",
+    );
+  });
+
   it("uses ws for http and wss for https", () => {
     expect(terminalSocketUrl({ protocol: "http:", host: "localhost:3000" }, "p1")).toBe(
       "ws://localhost:3000/api/projects/p1/terminal",

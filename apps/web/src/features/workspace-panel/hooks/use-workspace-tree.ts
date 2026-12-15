@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiRequestError, api } from "@/api/client";
+import { ApiRequestError, api, type FolderSource } from "@/api/client";
 import type { DirectoryEntry, DirectoryListing } from "@/api/types";
 
 /** One folder's entries. Reloading keeps the old ones on screen. */
@@ -29,7 +29,7 @@ export interface WorkspaceTree {
 
 /** The panel's one file tree: its files page and every file tab show it, so
  * folders stay open as tabs change. Folders are listed as they are opened. */
-export function useWorkspaceTree(projectId: string): WorkspaceTree {
+export function useWorkspaceTree(folder: FolderSource): WorkspaceTree {
   const [levels, setLevels] = useState<Record<string, TreeLevel>>({});
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [shown, setShown] = useState(false);
@@ -51,7 +51,7 @@ export function useWorkspaceTree(projectId: string): WorkspaceTree {
         },
       }));
       const request = api
-        .projectDirectory(projectId, dir)
+        .projectDirectory(folder, dir)
         .then(
           (listing) => {
             known.current[dir] = listing;
@@ -77,7 +77,7 @@ export function useWorkspaceTree(projectId: string): WorkspaceTree {
       pending.current.set(dir, request);
       return request;
     },
-    [projectId],
+    [folder],
   );
 
   const ensure = useCallback(

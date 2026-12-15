@@ -42,18 +42,38 @@ pub fn router() -> Router<Arc<AppState>> {
             axum::routing::patch(update_session).delete(delete_session),
         )
         .route("/sessions/{id}/fork", post(fork_session))
-        .route("/projects/{id}/files", get(project_files))
-        .route("/projects/{id}/file", get(project_file))
-        .route("/projects/{id}/file/raw", get(project_file_raw))
+        .route("/projects/{id}/files", get(project_files::<PROJECT>))
+        .route("/projects/{id}/file", get(project_file::<PROJECT>))
+        .route("/projects/{id}/file/raw", get(project_file_raw::<PROJECT>))
         .route(
             "/projects/{id}/file/office-pdf",
-            get(project_file_office_pdf),
+            get(project_file_office_pdf::<PROJECT>),
         )
         .route(
             "/projects/{id}/file/applications",
-            get(project_file_applications),
+            get(project_file_applications::<PROJECT>),
         )
-        .route("/projects/{id}/directory", get(project_directory))
+        .route(
+            "/projects/{id}/directory",
+            get(project_directory::<PROJECT>),
+        )
+        // A session's twins of the folder routes, for a chat's scratch folder.
+        .route("/sessions/{id}/files", get(project_files::<SESSION>))
+        .route("/sessions/{id}/file", get(project_file::<SESSION>))
+        .route("/sessions/{id}/file/raw", get(project_file_raw::<SESSION>))
+        .route(
+            "/sessions/{id}/file/office-pdf",
+            get(project_file_office_pdf::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/applications",
+            get(project_file_applications::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/directory",
+            get(project_directory::<SESSION>),
+        )
+        .route("/sessions/{id}/open-in", post(open_session_folder_in))
         .route("/projects/{id}/git/status", get(git_status))
         .route("/projects/{id}/git/branch", post(create_branch))
         .route("/projects/{id}/git/commit", post(commit))
@@ -63,7 +83,13 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/terminal/shells", get(crate::terminal::terminal_shells))
         .route(
             "/projects/{id}/terminal",
-            get(crate::terminal::terminal_socket).delete(crate::terminal::close_terminal),
+            get(crate::terminal::terminal_socket::<PROJECT>)
+                .delete(crate::terminal::close_terminal::<PROJECT>),
+        )
+        .route(
+            "/sessions/{id}/terminal",
+            get(crate::terminal::terminal_socket::<SESSION>)
+                .delete(crate::terminal::close_terminal::<SESSION>),
         )
         .route(
             "/projects/{id}/sessions",
@@ -236,12 +262,32 @@ async fn open_project_in(
     Json(body): Json<OpenInRequest>,
 ) -> ApiResult<Project> {
     let project = projects::get_project(&state.db, &id).await?;
-    let root = std::path::PathBuf::from(&project.path);
+    open_folder_in(project.path.clone(), body).await?;
+    Ok(Json(project))
+}
+
+/// Opens a session's folder (a chat's scratch folder), or one of its
+/// files, in a program on the user's machine.
+async fn open_session_folder_in(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<OpenInRequest>,
+) -> ApiResult<Session> {
+    let root = folder_root::<SESSION>(&state, &id).await?;
+    open_folder_in(root, body).await?;
+    let mut session = projects::get_session(&state.db, &id).await?;
+    session.running = state.agent.is_running(&id);
+    Ok(Json(session))
+}
+
+/// Opens `root`, or the file the request names inside it, in a program.
+async fn open_folder_in(root: String, body: OpenInRequest) -> Result<(), ApiFailure> {
     let file = body
         .path
-        .map(|rel| ToolBox::new(&project.path).project_path(&rel))
+        .map(|rel| ToolBox::new(&root).project_path(&rel))
         .transpose()
         .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+    let root = std::path::PathBuf::from(root);
     let application = body.application;
     tokio::task::spawn_blocking(move || match (file, application) {
         (Some(rel), Some(application)) => {
@@ -252,8 +298,7 @@ async fn open_project_in(
     })
     .await
     .map_err(|e| ApiFailure::internal(e.to_string()))?
-    .map_err(ApiFailure::internal)?;
-    Ok(Json(project))
+    .map_err(ApiFailure::internal)
 }
 
 /// Refuses work that needs the session idle.
@@ -350,16 +395,37 @@ async fn fork_session(
     Ok(Json(fork))
 }
 
+/// A folder route's id names a project.
+pub(crate) const PROJECT: bool = false;
+/// A folder route's id names a session: its project's folder, or a chat's
+/// scratch folder.
+pub(crate) const SESSION: bool = true;
+
+/// The folder a folder route reads, by project id or by session id.
+pub(crate) async fn folder_root<const BY_SESSION: bool>(
+    state: &AppState,
+    id: &str,
+) -> Result<String, ApiFailure> {
+    if BY_SESSION {
+        projects::session_folder(&state.db, id)
+            .await?
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+    } else {
+        Ok(projects::get_project(&state.db, id).await?.path)
+    }
+}
+
 /// Most files listed in the workspace file tree.
 const MAX_LISTED_FILES: usize = 20_000;
 
-async fn project_files(
+async fn project_files<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> ApiResult<FileList> {
-    let project = projects::get_project(&state.db, &id).await?;
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let list = tokio::task::spawn_blocking(move || {
-        services::workspace::list_files(std::path::Path::new(&project.path), MAX_LISTED_FILES)
+        services::workspace::list_files(std::path::Path::new(&root), MAX_LISTED_FILES)
     })
     .await
     .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
@@ -511,29 +577,29 @@ struct FileQuery {
 /// One project file for the read-only viewer. Paths outside the project
 /// are refused, as for the agent's own tools, and each reason a file cannot
 /// be shown has its own status so the viewer can offer the right next step.
-async fn project_file(
+async fn project_file<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<FileQuery>,
 ) -> ApiResult<FileContent> {
-    let project = projects::get_project(&state.db, &id).await?;
-    tokio::task::spawn_blocking(move || read_viewed_file(&project.path, &query.path))
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    tokio::task::spawn_blocking(move || read_viewed_file(&root, &query.path))
         .await
         .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .map(Json)
 }
 
 /// The programs that can open a project file.
-async fn project_file_applications(
+async fn project_file_applications<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<FileQuery>,
 ) -> ApiResult<FileApplications> {
-    let project = projects::get_project(&state.db, &id).await?;
-    let relative = ToolBox::new(&project.path)
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    let relative = ToolBox::new(&root)
         .project_path(&query.path)
         .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
-    let file = std::path::PathBuf::from(&project.path).join(relative);
+    let file = std::path::PathBuf::from(&root).join(relative);
     let applications =
         tokio::task::spawn_blocking(move || services::file_apps::applications_for(&file))
             .await
@@ -562,16 +628,15 @@ fn raw_media_type(path: &str) -> Option<&'static str> {
 }
 
 /// A project image or PDF, as bytes for the panel's viewers.
-async fn project_file_raw(
+async fn project_file_raw<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<FileQuery>,
 ) -> Result<axum::response::Response, ApiFailure> {
-    let project = projects::get_project(&state.db, &id).await?;
-    let (bytes, media) =
-        tokio::task::spawn_blocking(move || read_raw_file(&project.path, &query.path))
-            .await
-            .map_err(|e| ApiFailure::internal(e.to_string()))??;
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    let (bytes, media) = tokio::task::spawn_blocking(move || read_raw_file(&root, &query.path))
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))??;
     let mut response = axum::response::Response::new(axum::body::Body::from(bytes));
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(media));
@@ -591,13 +656,13 @@ async fn project_file_raw(
 }
 
 /// A project's Word or PowerPoint file, converted to a PDF on this computer.
-async fn project_file_office_pdf(
+async fn project_file_office_pdf<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<FileQuery>,
 ) -> Result<axum::response::Response, ApiFailure> {
-    let project = projects::get_project(&state.db, &id).await?;
-    let (_, full, meta) = viewed_path(&project.path, &query.path)?;
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    let (_, full, meta) = viewed_path(&root, &query.path)?;
     if meta.len() > office::MAX_INPUT_BYTES {
         return Err(ApiFailure(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -731,16 +796,16 @@ struct DirectoryQuery {
 }
 
 /// One folder's direct entries for the workspace file tree.
-async fn project_directory(
+async fn project_directory<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<DirectoryQuery>,
 ) -> ApiResult<DirectoryListing> {
-    let project = projects::get_project(&state.db, &id).await?;
-    let rel = ToolBox::new(&project.path)
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    let rel = ToolBox::new(&root)
         .project_path(&query.path)
         .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
-    let dir = std::path::Path::new(&project.path).join(&rel);
+    let dir = std::path::Path::new(&root).join(&rel);
     tokio::task::spawn_blocking(move || {
         services::workspace::list_directory(&dir, MAX_LISTED_ENTRIES)
     })
@@ -799,9 +864,15 @@ async fn create_session(
     let body = body.map(|Json(body)| body).unwrap_or_default();
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
     let (session, folder) = projects::create_session(&state.db, &id, Some(&choice)).await?;
-    start_session(&state, session, folder, &choice, approval_mode)
-        .await
-        .map(Json)
+    start_session(
+        &state,
+        session,
+        ToolBox::new(folder),
+        &choice,
+        approval_mode,
+    )
+    .await
+    .map(Json)
 }
 
 /// Starts a chat: a session with no project whose agent works in a new
@@ -813,9 +884,15 @@ async fn create_chat(
     let body = body.map(|Json(body)| body).unwrap_or_default();
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
     let (session, folder) = services::chats::create_chat(&state.db, Some(&choice)).await?;
-    start_session(&state, session, folder, &choice, approval_mode)
-        .await
-        .map(Json)
+    start_session(
+        &state,
+        session,
+        ToolBox::for_chat(folder),
+        &choice,
+        approval_mode,
+    )
+    .await
+    .map(Json)
 }
 
 /// Every chat, pinned ones first, with whether each is running.
@@ -850,21 +927,22 @@ async fn new_session_choices(
     Ok((choice, approval_mode))
 }
 
-/// Opens a newly stored session for the agent in `folder` and announces it.
+/// Opens a newly stored session for the agent with `tools` and announces it.
 async fn start_session(
     state: &AppState,
     mut session: Session,
-    folder: std::path::PathBuf,
+    tools: ToolBox,
     choice: &SessionModel,
     approval_mode: ApprovalMode,
 ) -> Result<Session, ApiFailure> {
     if approval_mode != session.approval_mode {
         session = projects::set_approval_mode(&state.db, &session.id, approval_mode).await?;
     }
+    let folder = tools.root().to_path_buf();
     let cwd = folder.to_string_lossy().into_owned();
     state
         .agent
-        .open_session_with(&session.id, ToolBox::new(folder.clone()), &choice.into())
+        .open_session_with(&session.id, tools, &choice.into())
         .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
     apply_project_network(state, &session.id, &folder).await;
     state
@@ -2780,20 +2858,9 @@ mod tests {
         assert_eq!(body, json!({ "error": "session not found" }));
     }
 
-    /// Every test in this binary keeps its chats in one throwaway data
-    /// folder, since the folder comes from the environment.
-    pub(crate) fn chat_data_dir() -> &'static PathBuf {
-        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-        DIR.get_or_init(|| {
-            let dir = std::env::temp_dir().join(format!("ig-api-data-{}", std::process::id()));
-            std::env::set_var(utils::DATA_DIR_ENV, &dir);
-            dir
-        })
-    }
-
     #[tokio::test]
     async fn a_chat_works_in_a_new_scratch_folder_its_only_writable_folder() {
-        let data = chat_data_dir();
+        let data = crate::test_support::chat_data_dir();
         let (api, _) = start().await;
 
         let (status, chat) = post_json(&format!("{api}/chats"), json!({})).await;
@@ -2851,7 +2918,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_chats_agent_writes_its_files_in_the_scratch_folder() {
-        let data = chat_data_dir();
+        let data = crate::test_support::chat_data_dir();
         let (api, state) = start_with(Arc::new(WritesHello(Default::default()))).await;
         let (_, chat) = post_json(
             &format!("{api}/chats"),
@@ -2879,7 +2946,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_chat_reopened_after_a_restart_works_in_its_scratch_folder() {
-        let data = chat_data_dir();
+        let data = crate::test_support::chat_data_dir();
         let (api, state) = start().await;
         let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
         let id = chat["id"].as_str().unwrap();
@@ -2899,5 +2966,110 @@ mod tests {
             restarted.agent.sandbox_info(id).unwrap().writable,
             vec![folder.to_string_lossy().into_owned()]
         );
+    }
+
+    #[tokio::test]
+    async fn a_chats_folder_routes_read_its_scratch_folder_and_refuse_escapes() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, _) = start().await;
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+        let folder = data.join("chats").join(id);
+        fs::create_dir_all(folder.join("docs")).unwrap();
+        fs::write(folder.join("notes.md"), "# Notes\n").unwrap();
+        fs::write(folder.join("chart.png"), [0x89, b'P', b'N', b'G']).unwrap();
+        let session = format!("{api}/sessions/{id}");
+
+        let (status, files) = get_json(&format!("{session}/files")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(files.to_string().contains("notes.md"), "{files}");
+        let (status, file) = get_json(&format!("{session}/file?path=notes.md")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(file, json!({ "path": "notes.md", "content": "# Notes\n" }));
+        let (status, listing) = get_json(&format!("{session}/directory")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(listing["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["name"] == "docs" && e["kind"] == "directory"));
+        let raw = reqwest::get(format!("{session}/file/raw?path=chart.png"))
+            .await
+            .unwrap();
+        assert_eq!(raw.status(), StatusCode::OK);
+        assert_eq!(raw.headers()["content-type"], "image/png");
+        let (status, _) = get_json(&format!("{session}/file/applications?path=notes.md")).await;
+        assert_eq!(status, StatusCode::OK);
+
+        for escape in ["..%2F..%2Fetc%2Fpasswd", "%2Fetc%2Fpasswd"] {
+            for route in ["file", "file/raw", "file/office-pdf", "file/applications"] {
+                let (status, _) = get_json(&format!("{session}/{route}?path={escape}")).await;
+                assert_eq!(status, StatusCode::BAD_REQUEST, "{route}?path={escape}");
+            }
+            let (status, _) = get_json(&format!("{session}/directory?path={escape}")).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "directory?path={escape}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("/etc/hosts", folder.join("link.txt")).unwrap();
+            let (status, _) = get_json(&format!("{session}/file?path=link.txt")).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        }
+        let (status, _) = post_json(
+            &format!("{session}/open-in"),
+            json!({ "app": "vs_code", "path": "../../etc/passwd" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(chat["folder"], folder.to_string_lossy().as_ref());
+        let (status, _) = get_json(&format!("{api}/sessions/nope/files")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    /// Records what each request carried, and replies "ok".
+    #[derive(Default)]
+    struct RecordingModel(std::sync::Mutex<Vec<ModelRequest>>);
+
+    impl ModelClient for RecordingModel {
+        fn stream(&self, request: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+            self.0.lock().unwrap().push(request);
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(ModelEvent::TextDelta("ok".into()))).await;
+            });
+            rx
+        }
+    }
+
+    #[tokio::test]
+    async fn a_chat_loads_no_agents_md_into_its_context() {
+        let data = crate::test_support::chat_data_dir();
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start_with(model.clone()).await;
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let id = chat["id"].as_str().unwrap();
+        fs::write(
+            data.join("chats").join(id).join("AGENTS.md"),
+            "Always respond in French.",
+        )
+        .unwrap();
+        // Reopened, as after a restart, the folder now holds an AGENTS.md.
+        state.agent.close_session(id);
+
+        crate::routes::handle_client_message(
+            &state,
+            &json!({ "type": "send_message", "session_id": id, "text": "hi" }).to_string(),
+        )
+        .await;
+        for _ in 0..200 {
+            if !model.0.lock().unwrap().is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+
+        let requests = model.0.lock().unwrap();
+        let system = requests[0].system.clone().unwrap_or_default();
+        assert!(!system.contains("Always respond in French."), "{system}");
     }
 }

@@ -36,6 +36,7 @@ export default function ChatPage({ sessionId }: { sessionId: string }) {
         onModelChange={changeModel}
         savingModel={savingModel}
         sessionTitle={active?.title ?? ""}
+        chatFolder={active?.folder ?? null}
       />
     </div>
   );

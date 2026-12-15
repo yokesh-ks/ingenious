@@ -1,7 +1,7 @@
 import { ArrowUpRightIcon, ChevronDownIcon, FolderOpenIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, type FolderSource } from "@/api/client";
 import type { FileApplication, OpenApp } from "@/api/types";
 import {
   DropdownMenu,
@@ -19,11 +19,11 @@ import { cn } from "@/lib/utils";
  * file shows in its place.
  */
 export default function OpenTarget({
-  projectId,
+  folder,
   path = null,
   prominent = false,
 }: {
-  projectId: string;
+  folder: FolderSource;
   path?: string | null;
   prominent?: boolean;
 }) {
@@ -37,11 +37,11 @@ export default function OpenTarget({
 
   const loadApplications = useCallback(() => {
     if (path === null) return;
-    api.fileApplications(projectId, path).then(
+    api.fileApplications(folder, path).then(
       (found) => setApplications(found?.applications ?? []),
       () => setApplications([]),
     );
-  }, [projectId, path]);
+  }, [folder, path]);
   useEffect(loadApplications, [loadApplications]);
 
   const preferred = applications.find((a) => a.default) ?? applications[0];
@@ -51,7 +51,7 @@ export default function OpenTarget({
     inFlight.current = true;
     setBusy(true);
     api
-      .openProjectIn(projectId, app, path, application)
+      .openProjectIn(folder, app, path, application)
       .catch((err: Error) => {
         const reveal = isFile && app === "file_manager";
         toast.error(

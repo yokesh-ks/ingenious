@@ -22,7 +22,7 @@ function setup() {
   const control: { current: WorkspacePanelControl | null } = { current: null };
   render(
     <WorkspacePanel
-      projectId="p1"
+      folder="p1"
       sessionId="s1"
       log={NO_LOG}
       changedFiles={[]}
@@ -386,7 +386,7 @@ describe("remembering the panel", () => {
 
     render(
       <WorkspacePanel
-        projectId="p1"
+        folder="p1"
         sessionId="s2"
         log={NO_LOG}
         changedFiles={[]}

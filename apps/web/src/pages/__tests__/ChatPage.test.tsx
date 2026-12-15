@@ -21,6 +21,7 @@ const chat: Session = {
   id: "c1",
   project_id: null,
   kind: "chat",
+  folder: null,
   title: "Plan the trip",
   created_at: 1,
   updated_at: 1,

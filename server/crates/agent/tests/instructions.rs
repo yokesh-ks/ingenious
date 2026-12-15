@@ -126,6 +126,18 @@ fn the_root_agents_md_is_part_of_the_system_prompt() {
 }
 
 #[test]
+fn a_chat_loads_no_agents_md_from_its_folder() {
+    let root = project(&[
+        ("AGENTS.md", "Always respond in French."),
+        ("notes/AGENTS.md", "Nested rules."),
+    ]);
+    let tools = ToolBox::for_chat(root);
+    assert_eq!(instructions::system_prompt(&tools), None);
+    let mut loaded = BTreeSet::new();
+    assert!(instructions::nested(&tools, "notes/a.md", false, &mut loaded).is_empty());
+}
+
+#[test]
 fn a_blank_agents_md_adds_nothing() {
     let root = project(&[("AGENTS.md", "  \n\n")]);
     assert_eq!(instructions::system_prompt(&ToolBox::new(root)), None);

@@ -14,13 +14,13 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-use services::{
-    projects,
-    terminal::{TermEvent, Terminals},
-};
+use services::terminal::{TermEvent, Terminals};
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::{projects::ApiFailure, state::AppState};
+use crate::{
+    projects::{folder_root, ApiFailure},
+    state::AppState,
+};
 
 /// Which terminal of a project a request means: a workspace panel tab's
 /// own, or the project's single one when it names no tab.
@@ -71,19 +71,30 @@ fn terminal_key(project: &str, tab: Option<&str>) -> Result<String, ApiFailure> 
     Ok(format!("{project}:{tab}"))
 }
 
-/// Opens (or rejoins) a terminal of project `id`.
-pub async fn terminal_socket(
+/// The registry name of the terminals of project or session `id`; a
+/// session's never collides with a project's.
+pub(crate) fn terminal_owner<const BY_SESSION: bool>(id: &str) -> String {
+    if BY_SESSION {
+        format!("session-{id}")
+    } else {
+        id.to_string()
+    }
+}
+
+/// Opens (or rejoins) a terminal of project `id`, or of session `id` in its
+/// folder (a chat's scratch folder).
+pub async fn terminal_socket<const BY_SESSION: bool>(
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<TerminalTab>,
 ) -> Result<Response, ApiFailure> {
-    let project = projects::get_project(&state.db, &id).await?;
-    let key = terminal_key(&project.id, query.tab.as_deref())?;
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    let key = terminal_key(&terminal_owner::<BY_SESSION>(&id), query.tab.as_deref())?;
     let terminals = state.terminals.clone();
     let shell = query.shell;
     let attached = tokio::task::spawn_blocking(move || {
-        let cwd = std::path::Path::new(&project.path);
+        let cwd = std::path::Path::new(&root);
         match shell {
             Some(shell) => {
                 listed_shell(&terminals, &shell)?;
@@ -101,15 +112,16 @@ pub async fn terminal_socket(
 
 /// Forgets a terminal when its tab closes; its shell ends once no browser
 /// is attached.
-pub async fn close_terminal(
+pub async fn close_terminal<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<TerminalTab>,
 ) -> Result<StatusCode, ApiFailure> {
-    let project = projects::get_project(&state.db, &id).await?;
-    state
-        .terminals
-        .close(&terminal_key(&project.id, query.tab.as_deref())?);
+    folder_root::<BY_SESSION>(&state, &id).await?;
+    state.terminals.close(&terminal_key(
+        &terminal_owner::<BY_SESSION>(&id),
+        query.tab.as_deref(),
+    )?);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -170,7 +182,7 @@ mod tests {
     use axum::Router;
     use futures_util::{SinkExt, StreamExt};
     use serde_json::json;
-    use services::{terminal::Terminals, EventService};
+    use services::{projects, terminal::Terminals, EventService};
     use tokio_tungstenite::{connect_async, tungstenite::Message as WsMessage};
 
     use super::*;
@@ -296,6 +308,36 @@ mod tests {
 
         let refused = format!("{base}/{id}/terminal?tab=t2&shell=%2Ftmp%2Fevil");
         assert!(tokio_tungstenite::connect_async(&refused).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_chats_terminal_opens_in_its_scratch_folder() {
+        crate::test_support::chat_data_dir();
+        let (base, _) = start().await;
+        let http = base
+            .replace("ws://", "http://")
+            .replace("/projects", "/chats");
+        let chat: serde_json::Value = reqwest::Client::new()
+            .post(&http)
+            .json(&json!({}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let id = chat["id"].as_str().unwrap().to_string();
+        let sessions = base.replace("/projects", "/sessions");
+
+        let (mut ws, _) = connect_async(format!("{sessions}/{id}/terminal"))
+            .await
+            .unwrap();
+        input(&mut ws, "pwd\n").await;
+        read_until(&mut ws, &format!("chats/{id}")).await;
+
+        assert!(connect_async(format!("{sessions}/nope/terminal"))
+            .await
+            .is_err());
     }
 
     #[tokio::test]

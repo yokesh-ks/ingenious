@@ -97,8 +97,9 @@ export default function App() {
   const sectionId = sectionForPath(path)?.id;
   const onWork = sectionId === "work";
   const onSettings = sectionId === "settings";
-  const onProjectSession = !!matchPath("/projects/:id/sessions/:sessionId", path);
-  const onSession = onProjectSession || !!matchPath("/chats/:sessionId", path);
+  const onSession =
+    !!matchPath("/projects/:id/sessions/:sessionId", path) ||
+    !!matchPath("/chats/:sessionId", path);
   useTextFieldsKeepSidebarShortcut();
   useSettingsOpensItsFirstPage(path);
 
@@ -125,7 +126,7 @@ export default function App() {
                       <div className="ml-auto">
                         <SessionTabsBar />
                       </div>
-                      {onProjectSession && <WorkspacePanelTrigger />}
+                      <WorkspacePanelTrigger />
                     </>
                   )}
                 </header>

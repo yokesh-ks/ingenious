@@ -224,6 +224,8 @@ pub struct Session {
     /// `None` for a chat.
     pub project_id: Option<String>,
     pub kind: SessionKind,
+    /// A chat's scratch folder; `None` for a project's session.
+    pub folder: Option<String>,
     pub title: String,
     #[ts(type = "number")]
     pub created_at: i64,

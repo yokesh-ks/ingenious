@@ -32,6 +32,20 @@ describe("api client", () => {
     expect(String(fetch.mock.calls[0][0])).toBe("/api/projects/p1/sessions");
   });
 
+  it("reads a chat's folder through its session's routes", async () => {
+    const fetch = fakeFetch({
+      "GET /api/sessions/c1/file": { path: "a.md", content: "" },
+      "GET /api/sessions/c1/files": { files: [], truncated: false },
+    });
+    await api.projectFile({ session: "c1" }, "a.md");
+    await api.projectFiles({ session: "c1" });
+    expect(String(fetch.mock.calls[0][0])).toBe("/api/sessions/c1/file?path=a.md");
+    expect(String(fetch.mock.calls[1][0])).toBe("/api/sessions/c1/files");
+    expect(api.rawFileUrl({ session: "c 1" }, "x.png")).toBe(
+      "/api/sessions/c%201/file/raw?path=x.png",
+    );
+  });
+
   it("loads the model catalog", async () => {
     const fetch = fakeFetch({ "GET /api/models": { providers: [], efforts: [], default: null } });
     await api.modelCatalog();
