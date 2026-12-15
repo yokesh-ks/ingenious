@@ -1,5 +1,6 @@
 import {
   ArchiveIcon,
+  BellIcon,
   FolderIcon,
   GitBranchIcon,
   KeyRoundIcon,
@@ -11,6 +12,7 @@ import { matchPath } from "@/lib/router";
 
 export type SettingsSectionId =
   | "appearance"
+  | "notifications"
   | "providers"
   | "defaults"
   | "projects"
@@ -28,6 +30,7 @@ export interface SettingsSection {
  * where Settings opens. */
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "appearance", label: "Appearance", to: "/settings/appearance", icon: PaletteIcon },
+  { id: "notifications", label: "Notifications", to: "/settings/notifications", icon: BellIcon },
   { id: "providers", label: "Providers", to: "/settings/providers", icon: KeyRoundIcon },
   { id: "defaults", label: "Session defaults", to: "/settings/defaults", icon: SlidersIcon },
   { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
