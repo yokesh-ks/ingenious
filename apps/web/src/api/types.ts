@@ -88,7 +88,13 @@ approval_mode: ApprovalMode | null,
  * For a chat, the chat folder to start it in, whose instruction it
  * keeps from now on (PRD §6.2 Chats).
  */
-folder_id?: string, };
+folder_id?: string, 
+/**
+ * For a project's session, true starts it in a new git worktree on a
+ * branch of its own, so its edits never touch the project's working
+ * copy (PRD §6.3 Isolated workspaces).
+ */
+worktree?: boolean, };
 
 export type SessionDefaults = { 
 /**
@@ -142,7 +148,26 @@ chat_folder_id?: string,
  * The project agent the session acts as, by name; absent for the
  * default agent.
  */
-agent?: string, };
+agent?: string, 
+/**
+ * The git worktree the session works in instead of its project's
+ * folder; absent for every other session.
+ */
+worktree?: SessionWorktree, };
+
+export type SessionWorktree = { 
+/**
+ * The worktree's folder.
+ */
+path: string, 
+/**
+ * The branch made for it when the session started.
+ */
+branch: string, 
+/**
+ * True once the worktree's folder is gone, as after it was removed.
+ */
+removed: boolean, };
 
 export type ChatFolder = { id: string, name: string, instruction: string, created_at: number, 
 /**
@@ -189,7 +214,12 @@ chat_folder_id?: string,
  * The project agent the session acts as, by name; absent for the
  * default agent.
  */
-agent?: string, };
+agent?: string, 
+/**
+ * The git worktree the session works in instead of its project's
+ * folder; absent for every other session.
+ */
+worktree?: SessionWorktree, };
 
 export type OpenProjectRequest = { path: string, };
 
