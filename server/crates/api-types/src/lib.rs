@@ -1408,6 +1408,29 @@ pub struct McpServer {
     pub tools: Vec<ExtensionToolInfo>,
 }
 
+/// A plugin found in the plugins folder (PRD §6.2 Plugin architecture).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Plugin {
+    /// Its folder's name, which names its tools (`plugin__<id>__<tool>`).
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// Its folder.
+    pub path: String,
+    /// `ready` when it loaded, `failed` when it did not.
+    pub state: ExtensionState,
+    /// Why it failed to load.
+    pub error: Option<String>,
+    pub tools: Vec<ExtensionToolInfo>,
+}
+
+/// The plugins folder and the plugins found in it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PluginList {
+    pub folder: String,
+    pub plugins: Vec<Plugin>,
+}
+
 /// Tokens one model request used, normalized across providers: `input`
 /// excludes tokens served from or written to the prompt cache (ADR 0012).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1655,6 +1678,8 @@ pub fn typescript_bindings() -> String {
         SaveMcpServerRequest::decl(&cfg),
         McpSecret::decl(&cfg),
         McpServer::decl(&cfg),
+        Plugin::decl(&cfg),
+        PluginList::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),

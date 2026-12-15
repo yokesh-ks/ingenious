@@ -4,6 +4,7 @@ import ArchivedSessionsPage from "@/features/settings/components/ArchivedSession
 import GitHubSection from "@/features/settings/components/GitHubSection";
 import McpServersSection from "@/features/settings/components/McpServersSection";
 import NotificationsSection from "@/features/settings/components/NotificationsSection";
+import PluginsSection from "@/features/settings/components/PluginsSection";
 import ProjectsSection from "@/features/settings/components/ProjectsSection";
 import ProviderKeys from "@/features/settings/components/ProviderKeys";
 import ServerSection from "@/features/settings/components/ServerSection";
@@ -22,6 +23,7 @@ const PAGES: Record<SettingsSectionId, ComponentType> = {
   projects: ProjectsSection,
   skills: SkillsSection,
   mcp: McpServersSection,
+  plugins: PluginsSection,
   github: GitHubSection,
   server: ServerSection,
 };

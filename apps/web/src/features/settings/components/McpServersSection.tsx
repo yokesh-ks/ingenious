@@ -17,19 +17,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
 
-const STATES: Record<ExtensionState, string> = {
-  starting: "Starting",
-  ready: "Connected",
-  failed: "Failed",
-};
-
-/** How an extension's state reads as a badge. */
-export function StateBadge({ state }: { state: ExtensionState }) {
+/** How an extension's state reads as a badge; `ready` names the ready
+ * state, such as "Connected" for a server. */
+export function StateBadge({ state, ready }: { state: ExtensionState; ready: string }) {
+  const label = state === "ready" ? ready : state === "failed" ? "Failed" : "Starting";
   return (
     <Badge
       variant={state === "failed" ? "destructive" : state === "ready" ? "secondary" : "outline"}
     >
-      {STATES[state]}
+      {label}
     </Badge>
   );
 }
@@ -109,7 +105,7 @@ export default function McpServersSection() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium">
                     <span className="truncate">{server.name}</span>
-                    <StateBadge state={server.state} />
+                    <StateBadge state={server.state} ready="Connected" />
                   </p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
                     {describeTransport(server.transport)}

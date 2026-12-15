@@ -1,13 +1,15 @@
-//! Extensions in Settings (PRD §6.1 MCP tools; ADR 0019): the MCP servers
-//! the user adds, with the sign-in each needs, and the tools each lists.
-//! A server's settings are saved as JSON; its sign-in values are stored
-//! encrypted like provider keys (ADR 0008) and never sent back.
+//! Extensions in Settings (PRD §6.1 MCP tools, §6.2 Plugin architecture;
+//! ADRs 0019 and 0020): the MCP servers the user adds, with the sign-in each
+//! needs, and the plugins found in the plugins folder, each with the tools
+//! it adds. A server's settings are saved as JSON; its sign-in values are
+//! stored encrypted like provider keys (ADR 0008) and never sent back.
 
 use std::sync::Arc;
 
-use agent::extensions::{mcp::Transport, McpServerConfig, Status};
+use agent::extensions::{mcp::Transport, McpServerConfig, PluginStatus, Status};
 use api_types::{
-    ExtensionState, McpSecret, McpSecretInput, McpServer, McpTransport, SaveMcpServerRequest,
+    ExtensionState, McpSecret, McpSecretInput, McpServer, McpTransport, Plugin, PluginList,
+    SaveMcpServerRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -44,14 +46,47 @@ pub fn router() -> Router<Arc<AppState>> {
             "/settings/mcp-servers/{id}",
             put(update_mcp).delete(remove_mcp),
         )
+        .route("/settings/plugins", get(list_plugins))
 }
 
-/// Starts every saved MCP server without waiting for them.
+/// Loads the plugins and starts every saved MCP server, without waiting
+/// for the servers.
 pub async fn load(state: &AppState) {
+    state.agent.extensions().load_plugins().await;
     for saved in saved_servers(&state.db).await {
         let config = config(state, &saved).await;
         state.agent.extensions().start_mcp(config);
     }
+}
+
+fn describe_plugin(plugin: PluginStatus) -> Plugin {
+    Plugin {
+        id: plugin.id,
+        name: plugin.name,
+        description: plugin.description,
+        path: plugin.dir.to_string_lossy().into_owned(),
+        state: plugin.status.state,
+        error: plugin.status.error,
+        tools: plugin.status.tools,
+    }
+}
+
+fn plugin_list(state: &AppState, plugins: Vec<PluginStatus>) -> PluginList {
+    PluginList {
+        folder: state
+            .agent
+            .extensions()
+            .plugin_folder()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        plugins: plugins.into_iter().map(describe_plugin).collect(),
+    }
+}
+
+/// The plugins found in the plugins folder, loaded or not.
+async fn list_plugins(State(state): State<Arc<AppState>>) -> Json<PluginList> {
+    let plugins = state.agent.extensions().plugin_statuses();
+    Json(plugin_list(&state, plugins))
 }
 
 fn secret_name(server: &str, name: &str) -> String {
@@ -477,7 +512,9 @@ pub(crate) mod tests {
         // The agent's tools include the server's, and the token reached it.
         let tools = state.agent.extensions().tools();
         let tool = tools.get("mcp__fake-docs__echo").unwrap();
-        let agent::extensions::ToolSource::Mcp { client, .. } = &tool.source;
+        let agent::extensions::ToolSource::Mcp { client, .. } = &tool.source else {
+            panic!("an MCP tool");
+        };
         let (_stop, stopped) = tokio::sync::watch::channel(false);
         let outcome = client
             .call_tool("echo", json!({ "text": "x" }), stopped)
@@ -633,6 +670,48 @@ pub(crate) mod tests {
             let error: Value = response.json().await.unwrap();
             assert!(error["error"].as_str().unwrap().contains(says), "{error}");
         }
+    }
+
+    pub(crate) fn write_plugin(plugins: &std::path::Path, id: &str, manifest: &str) {
+        let dir = plugins.join(id);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("plugin.json"), manifest).unwrap();
+    }
+
+    pub(crate) const NOTES: &str = r#"{
+        "name": "Notes",
+        "description": "Note helpers",
+        "tools": [{ "name": "add", "description": "Add a note", "command": ["./add.sh"] }]
+    }"#;
+
+    #[tokio::test]
+    async fn settings_list_the_plugins_found_and_why_one_did_not_load() {
+        let dir = folder();
+        let (api, state) = start_in(&dir).await;
+        let plugins = dir.join("plugins");
+        write_plugin(&plugins, "notes", NOTES);
+        write_plugin(&plugins, "broken", "{ not json");
+        state.agent.extensions().set_plugin_folder(plugins.clone());
+        state.agent.extensions().load_plugins().await;
+
+        let list: Value = reqwest::get(format!("{api}/settings/plugins"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(list["folder"], plugins.to_string_lossy().as_ref());
+        let found = list["plugins"].as_array().unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0]["id"], "broken");
+        assert_eq!(found[0]["state"], "failed");
+        assert!(found[0]["error"]
+            .as_str()
+            .unwrap()
+            .contains("plugin.json is not valid"));
+        assert_eq!(found[1]["name"], "Notes");
+        assert_eq!(found[1]["state"], "ready");
+        assert_eq!(found[1]["tools"][0]["offered_as"], "plugin__notes__add");
     }
 
     #[test]

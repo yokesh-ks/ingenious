@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   PaletteIcon,
   PlugIcon,
+  PuzzleIcon,
   ServerIcon,
   SlidersIcon,
   SparklesIcon,
@@ -23,6 +24,7 @@ export type SettingsSectionId =
   | "projects"
   | "skills"
   | "mcp"
+  | "plugins"
   | "github"
   | "archived"
   | "server";
@@ -45,6 +47,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "projects", label: "Projects", to: "/settings/projects", icon: FolderIcon },
   { id: "skills", label: "Skills", to: "/settings/skills", icon: SparklesIcon },
   { id: "mcp", label: "MCP servers", to: "/settings/mcp", icon: PlugIcon },
+  { id: "plugins", label: "Plugins", to: "/settings/plugins", icon: PuzzleIcon },
   { id: "github", label: "GitHub", to: "/settings/github", icon: GitBranchIcon },
   { id: "archived", label: "Archived Sessions", to: "/settings/archived", icon: ArchiveIcon },
   { id: "server", label: "Server", to: "/settings/server", icon: ServerIcon },

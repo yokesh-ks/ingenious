@@ -1938,7 +1938,9 @@ impl Agent {
         let started_at = services::log::now_ms();
         if let Some(tool) = tools.extension(&name).cloned() {
             return self
-                .run_extension(session_id, call_id, tool, input, cancelled, started_at)
+                .run_extension(
+                    session_id, tools, call_id, tool, input, cancelled, started_at,
+                )
                 .await;
         }
         if name == tools::BASH {
@@ -2721,10 +2723,13 @@ impl Agent {
     }
 
     /// Runs a shell command, publishing each output line as it arrives.
-    /// Runs a tool an MCP server or a plugin adds.
+    /// Runs a tool an MCP server or a plugin adds. A plugin's tool runs
+    /// like a shell command: in the project folder, inside the sandbox.
+    #[allow(clippy::too_many_arguments)]
     async fn run_extension(
         &self,
         session_id: &str,
+        tools: &ToolBox,
         call_id: String,
         tool: extensions::ExtensionTool,
         input: serde_json::Value,
@@ -2734,6 +2739,20 @@ impl Agent {
         let outcome = match &tool.source {
             extensions::ToolSource::Mcp { client, tool } => {
                 client.call_tool(tool, input, cancelled).await
+            }
+            extensions::ToolSource::Plugin { dir, command, .. } => {
+                let line = extensions::plugins::command_line(dir, command, &input);
+                let shell_input = serde_json::json!({ "command": line });
+                return self
+                    .run_shell(
+                        session_id,
+                        tools,
+                        call_id,
+                        &shell_input,
+                        cancelled,
+                        started_at,
+                    )
+                    .await;
             }
         };
         self.finish_tool(session_id, call_id, outcome, started_at)

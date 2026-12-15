@@ -21,6 +21,7 @@ import type {
   OpenInRequest,
   OpenProjectRequest,
   PickedFolder,
+  PluginList,
   Project,
   ProviderKeyStatus,
   ProviderKeyTest,
@@ -340,4 +341,6 @@ export const api = {
   /** Removes an MCP server, stopping it and forgetting its sign-in. */
   removeMcpServer: (id: string) =>
     request<void>(`/api/settings/mcp-servers/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** The plugins folder and the plugins found in it, loaded or not. */
+  plugins: () => request<PluginList>("/api/settings/plugins"),
 };
