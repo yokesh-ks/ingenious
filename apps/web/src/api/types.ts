@@ -363,6 +363,8 @@ export type ModelRef = { provider: string, model: string, };
 
 export type TitleSource = "first_message" | "user";
 
+export type CompactionTrigger = "manual" | "auto";
+
 export type FileChange = { path: string, diff: string, additions: number, deletions: number, };
 
 export type SessionStats = { turns: number, 
@@ -376,7 +378,8 @@ steps: number,
  */
 usage_steps: number, 
 /**
- * Summed token usage over every step that reported it.
+ * Summed token usage over every step and summary request that
+ * reported it.
  */
 usage: Usage, 
 /**
@@ -398,7 +401,8 @@ ttft_ms: number, ttft_steps: number,
 decode_ms: number, decode_tokens: number, 
 /**
  * The prompt size of the latest request: its input, cache reads and
- * cache writes.
+ * cache writes; after a compaction, the summary's size until the next
+ * request.
  */
 last_context_tokens: number, 
 /**
@@ -450,7 +454,11 @@ first_token_ms: number | null,
 /**
  * First streamed delta to the settled reply.
  */
-generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
+generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "compacted", session_id: string, trigger: CompactionTrigger, summary: string, 
+/**
+ * Tokens the summary request used; `None` when not reported.
+ */
+usage: Usage | null, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
 /**
  * The turn and step that made the call; 0 in logs written before
  * ADR 0012.
@@ -493,7 +501,11 @@ first_token_ms: number | null,
 /**
  * First streamed delta to the settled reply.
  */
-generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
+generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "compacted", session_id: string, trigger: CompactionTrigger, summary: string, 
+/**
+ * Tokens the summary request used; `None` when not reported.
+ */
+usage: Usage | null, } | { "type": "turn_ended", session_id: string, turn: number, reason: TurnEndReason, } | { "type": "output", session_id: string, chunk: string, } | { "type": "tool_call", session_id: string, call_id: string, name: string, args: JsonValue, 
 /**
  * The turn and step that made the call; 0 in logs written before
  * ADR 0012.

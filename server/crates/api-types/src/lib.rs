@@ -777,7 +777,8 @@ pub struct SessionStats {
     /// Steps whose provider reported the tokens they used; with steps but
     /// none of these, the provider reports no usage.
     pub usage_steps: u32,
-    /// Summed token usage over every step that reported it.
+    /// Summed token usage over every step and summary request that
+    /// reported it.
     pub usage: Usage,
     /// Summed time from each step's start to its settled reply.
     #[ts(type = "number")]
@@ -796,7 +797,8 @@ pub struct SessionStats {
     #[ts(type = "number")]
     pub decode_tokens: u64,
     /// The prompt size of the latest request: its input, cache reads and
-    /// cache writes.
+    /// cache writes; after a compaction, the summary's size until the next
+    /// request.
     #[ts(type = "number")]
     pub last_context_tokens: u64,
     /// The latest request's model context window, when known.
@@ -1021,6 +1023,16 @@ pub enum SessionEvent {
         step: u32,
         error: String,
     },
+    /// The session's conversation so far was summarised, and later requests
+    /// send the summary in its place (PRD §6.1 Context management).
+    Compacted {
+        session_id: String,
+        trigger: CompactionTrigger,
+        summary: String,
+        /// Tokens the summary request used; `None` when not reported.
+        #[serde(default)]
+        usage: Option<Usage>,
+    },
     /// A turn ended, and why. Replaces `Done`, `Interrupted` and the
     /// turn-ending `Error` in logs written since ADR 0012.
     TurnEnded {
@@ -1205,6 +1217,16 @@ pub struct ModelRef {
     pub model: String,
 }
 
+/// What started a compaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CompactionTrigger {
+    /// The user asked for it.
+    Manual,
+    /// The session neared its model's context window.
+    Auto,
+}
+
 /// Who set a session's title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1257,6 +1279,7 @@ impl SessionEvent {
             | Self::ReasoningDelta { session_id, .. }
             | Self::AssistantMessage { session_id, .. }
             | Self::AssistantAttempt { session_id, .. }
+            | Self::Compacted { session_id, .. }
             | Self::RequestHeader { session_id, .. }
             | Self::RequestContext { session_id, .. }
             | Self::SystemPrompt { session_id, .. }
@@ -1361,6 +1384,7 @@ pub fn typescript_bindings() -> String {
         HeaderReason::decl(&cfg),
         ModelRef::decl(&cfg),
         TitleSource::decl(&cfg),
+        CompactionTrigger::decl(&cfg),
         FileChange::decl(&cfg),
         SessionStats::decl(&cfg),
         Question::decl(&cfg),

@@ -49,6 +49,14 @@ pub fn fold<'a>(events: impl IntoIterator<Item = &'a SessionEvent>) -> SessionSt
             SessionEvent::RequestContext { context_window, .. } => {
                 stats.context_window = *context_window;
             }
+            // A summary request is not a step, but its tokens are spent,
+            // and the summary is what the context holds from then on.
+            SessionEvent::Compacted {
+                usage: Some(usage), ..
+            } => {
+                add(&mut stats.usage, usage);
+                stats.last_context_tokens = usage.output;
+            }
             _ => {}
         }
     }
@@ -75,6 +83,9 @@ pub fn usage_by_model<'a>(
                 current = (to.provider.clone(), to.model.clone())
             }
             SessionEvent::StepEnded {
+                usage: Some(usage), ..
+            }
+            | SessionEvent::Compacted {
                 usage: Some(usage), ..
             } => add(totals.entry(current.clone()).or_default(), usage),
             _ => {}
@@ -290,6 +301,27 @@ mod tests {
                 (("p".into(), "a".into()), usage(2, 4, 6, 8)),
                 (("p".into(), "b".into()), usage(10, 20, 0, 0)),
             ]
+        );
+    }
+
+    #[test]
+    fn a_summary_request_adds_its_tokens_and_shrinks_the_context() {
+        let events = [
+            step(Some(usage(100, 50, 9_000, 0)), None, None),
+            SessionEvent::Compacted {
+                session_id: "s".into(),
+                trigger: api_types::CompactionTrigger::Manual,
+                summary: "notes".into(),
+                usage: Some(usage(9_000, 400, 0, 0)),
+            },
+        ];
+        let stats = fold(&events);
+        assert_eq!(stats.steps, 1);
+        assert_eq!(stats.usage, usage(9_100, 450, 9_000, 0));
+        assert_eq!(stats.last_context_tokens, 400);
+        assert_eq!(
+            usage_by_model(&events),
+            vec![((String::new(), String::new()), usage(9_100, 450, 9_000, 0))]
         );
     }
 

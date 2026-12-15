@@ -207,7 +207,7 @@ describe("Composer", () => {
     it("wraps around the list with the arrow keys", async () => {
       const { input } = setup({ onModelCommand: vi.fn(() => true) });
       await userEvent.type(input, "/{ArrowUp}{Tab}");
-      expect(input).toHaveValue("/model");
+      expect(input).toHaveValue("/compact");
     });
 
     it("opens the model list on Enter and sends nothing", async () => {
@@ -284,6 +284,29 @@ describe("Composer", () => {
       );
       await userEvent.type(input, "{Enter}");
       expect(onSend).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/compact", () => {
+    it("compacts the session and sends nothing", async () => {
+      const onCompactCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onCompactCommand });
+      await userEvent.type(input, "/compact{Enter}");
+      expect(onCompactCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("");
+    });
+
+    it("is dimmed while a turn runs", async () => {
+      const onCompactCommand = vi.fn(() => true);
+      const { input } = setup({ onCompactCommand, busy: true, onStop: vi.fn() });
+      await userEvent.type(input, "/comp");
+      expect(screen.getByRole("option", { name: /\/compact/i })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await userEvent.type(input, "{Enter}");
+      expect(onCompactCommand).not.toHaveBeenCalled();
     });
   });
 

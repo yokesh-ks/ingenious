@@ -36,6 +36,9 @@ pub enum LogRecord {
     Originals {
         originals: BTreeMap<String, Option<String>>,
     },
+    /// The model conversation a compaction left, replacing every message
+    /// before it.
+    History { messages: Vec<Value> },
 }
 
 pub struct SessionLog {

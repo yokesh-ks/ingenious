@@ -352,6 +352,24 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
       });
       return true;
     }
+    case "compacted":
+      items.push({
+        id: nextId(draft),
+        role: "notice",
+        text:
+          event.trigger === "auto"
+            ? "Session compacted near the context limit"
+            : "Session compacted",
+      });
+      items.push({
+        id: nextId(draft),
+        role: "context",
+        kind: "compaction",
+        summary: "Summary of the earlier conversation",
+        text: event.summary,
+      });
+      draft.streamingId = null;
+      return true;
     case "approval_mode_changed":
       items.push({
         id: nextId(draft),

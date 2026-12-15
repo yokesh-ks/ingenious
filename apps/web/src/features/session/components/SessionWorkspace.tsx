@@ -35,6 +35,8 @@ interface SessionWorkspaceProps {
   gitRepository?: boolean;
   /** Exports the transcript for the composer's `/export` command. */
   onExportCommand?: () => boolean;
+  /** Compacts the session for the composer's `/compact` command. */
+  onCompactCommand?: () => boolean;
   /** A line under the composer, such as the session's metrics. */
   footer?: ReactNode;
   /** Wraps the conversation, such as in the session's view tabs; it
@@ -63,6 +65,7 @@ export default function SessionWorkspace({
   onModelCommand,
   gitRepository,
   onExportCommand,
+  onCompactCommand,
   footer,
   frame = (chat) => chat,
 }: SessionWorkspaceProps) {
@@ -104,6 +107,7 @@ export default function SessionWorkspace({
           onModelCommand={onModelCommand}
           gitRepository={gitRepository}
           onExportCommand={onExportCommand}
+          onCompactCommand={onCompactCommand}
         />
         {footer}
       </div>
