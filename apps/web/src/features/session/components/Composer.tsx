@@ -268,6 +268,24 @@ export default function Composer({
     send(text);
   }
 
+  /** Opens the search over the project's files and the user's sessions. */
+  function openSearch(): boolean {
+    setSearching(true);
+    return true;
+  }
+
+  /** Inserts a file found by the search as a mention at the caret. */
+  function insertFound(path: string) {
+    const before = value.slice(0, caret);
+    const gap = before === "" || /\s$/.test(before) ? "" : " ";
+    const inserted = `${gap}@${path} `;
+    setValue(before + inserted + value.slice(caret));
+    const next = caret + inserted.length;
+    setCaret(next);
+    pendingCaret.current = next;
+    input.current?.focus();
+  }
+
   function complete(name: string) {
     setValue(`/${name}`);
     input.current?.focus();

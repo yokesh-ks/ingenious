@@ -444,6 +444,17 @@ pub struct FoundSession {
     pub project_name: Option<String>,
 }
 
+/// A session found by `GET /api/sessions/search`, with the name of its
+/// project (`None` for a chat), for the composer's search (PRD §6.2
+/// Projects and session list).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FoundSession {
+    #[serde(flatten)]
+    #[ts(flatten)]
+    pub session: Session,
+    pub project_name: Option<String>,
+}
+
 /// Body of `PATCH /api/sessions/{id}`: what to change about a session.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct UpdateSessionRequest {

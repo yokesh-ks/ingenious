@@ -230,6 +230,33 @@ agent?: string,
  */
 worktree?: SessionWorktree, };
 
+export type FoundSession = { project_name: string | null, id: string, 
+/**
+ * `None` for a chat.
+ */
+project_id: string | null, kind: SessionKind, 
+/**
+ * A chat's scratch folder; `None` for a project's session.
+ */
+folder: string | null, title: string, created_at: number, updated_at: number, 
+/**
+ * True while the agent is working in this session.
+ */
+running: boolean, 
+/**
+ * The model the session was started with; `None` for sessions created
+ * before models could be picked.
+ */
+model: SessionModel | null, approval_mode: ApprovalMode, 
+/**
+ * Pinned sessions stay at the top of the project's list.
+ */
+pinned: boolean, 
+/**
+ * Archived sessions are hidden from the list until restored.
+ */
+archived: boolean, };
+
 export type OpenProjectRequest = { path: string, };
 
 export type RenameProjectRequest = { name: string, };
