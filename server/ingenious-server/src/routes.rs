@@ -30,6 +30,7 @@ pub fn router() -> Router<Arc<AppState>> {
                 .merge(crate::agents::router()),
         )
         .route("/ws", get(ws_handler))
+        .merge(crate::preview::router())
 }
 
 pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {

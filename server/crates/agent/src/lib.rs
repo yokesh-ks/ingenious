@@ -14,6 +14,7 @@ pub mod instructions;
 pub mod model;
 pub mod openai_compat;
 mod openai_responses;
+pub mod preview;
 pub mod providers;
 pub mod sandbox;
 pub mod shell;
@@ -371,6 +372,13 @@ impl Agent {
     pub fn with_hooks(mut self, folder: impl Into<PathBuf>) -> Self {
         self.hooks = Some(folder.into());
         self
+    }
+
+    /// True when the preview proxy may show `port` for `session_id`: a
+    /// program one of the session's commands started listens on it (PRD
+    /// §6.2 Workspace panel).
+    pub fn preview_allowed(&self, session_id: &str, port: u16) -> bool {
+        preview::opened_by(session_id, port)
     }
 
     /// The hooks of one call of `name`, run like the session's commands.
@@ -2955,11 +2963,14 @@ impl Agent {
                 let policy = self
                     .policy(session_id)
                     .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
+                // Programs it leaves running are known to be this
+                // session's, for its previews (PRD §6.2 Workspace panel).
+                let command = preview::in_session(session_id, command);
                 shell::run_in(
                     &self.sandbox,
                     &policy,
                     tools.root(),
-                    command,
+                    &command,
                     move |line| {
                         events.publish(SessionEvent::ToolOutput {
                             session_id: sid.clone(),
@@ -3517,8 +3528,9 @@ async fn run_subagent_tool(
         if let Some(command) = input["command"].as_str() {
             // The result holds the command's output; its lines are not
             // streamed for a helper.
+            let command = preview::in_session(&scope.session_id, command);
             let mut outcome =
-                crate::shell::run_in(sandbox, policy, tools.root(), command, |_| {}, cancelled)
+                crate::shell::run_in(sandbox, policy, tools.root(), &command, |_| {}, cancelled)
                     .await;
             hooks
                 .after(outcome.is_error || outcome.exit_code != Some(0))

@@ -1,0 +1,112 @@
+import { ExternalLinkIcon, GlobeIcon, RefreshCwIcon } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
+import { PaneHeader, ToolButton } from "./pane-parts";
+
+/** Where the server shows `port` for `sessionId`: its preview proxy, on
+ * `localhost` only. */
+export const previewUrl = (sessionId: string, port: number) =>
+  `/preview/${encodeURIComponent(sessionId)}/${port}/`;
+
+/** A port number from what the user typed, or `null`. */
+export function parsePort(text: string): number | null {
+  const trimmed = text.trim().replace(/^:/, "");
+  if (!/^\d+$/.test(trimmed)) return null;
+  const port = Number(trimmed);
+  return port >= 1 && port <= 65535 ? port : null;
+}
+
+/**
+ * The Preview tab: a web app one of the session's commands started, shown
+ * from its port through the Ingenious server. The address bar takes the
+ * port; reload and open-in-new-tab act on the page shown.
+ */
+export default function PreviewTab({
+  sessionId,
+  port,
+  onPort,
+}: {
+  sessionId: string;
+  port?: number;
+  onPort: (port: number) => void;
+}) {
+  const [text, setText] = useState(port ? String(port) : "");
+  const [invalid, setInvalid] = useState(false);
+  // Reloading remounts the frame: the page's origin is not the panel's.
+  const [loads, setLoads] = useState(0);
+
+  useEffect(() => {
+    setText(port ? String(port) : "");
+    setInvalid(false);
+  }, [port]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const next = parsePort(text);
+    setInvalid(next === null);
+    if (next === null) return;
+    if (next === port) setLoads((n) => n + 1);
+    else onPort(next);
+  };
+
+  const url = port ? previewUrl(sessionId, port) : null;
+
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-[1_1_auto] flex-col">
+      <PaneHeader>
+        <form onSubmit={submit} className="mr-2 flex min-w-0 flex-1 items-center gap-1.5">
+          <GlobeIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />
+          <span className="flex-none text-xs text-muted-foreground">localhost:</span>
+          <input
+            aria-label="Port"
+            aria-invalid={invalid}
+            inputMode="numeric"
+            placeholder="port"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            className="h-7 w-24 min-w-0 rounded border-[0.5px] border-border bg-background px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-destructive"
+          />
+          {invalid && (
+            <span className="truncate text-xs text-destructive">Enter a port from 1 to 65535</span>
+          )}
+        </form>
+        <ToolButton
+          aria-label="Reload"
+          title="Reload"
+          disabled={!url}
+          onClick={() => setLoads((n) => n + 1)}
+        >
+          <RefreshCwIcon aria-hidden />
+        </ToolButton>
+        {url ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open in new tab"
+            title="Open in new tab"
+            className="inline-flex size-7 flex-none items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground [&_svg]:size-[15px]"
+          >
+            <ExternalLinkIcon aria-hidden />
+          </a>
+        ) : (
+          <ToolButton aria-label="Open in new tab" title="Open in new tab" disabled>
+            <ExternalLinkIcon aria-hidden />
+          </ToolButton>
+        )}
+      </PaneHeader>
+      {url ? (
+        <iframe
+          key={`${url}#${loads}`}
+          title={`Preview of port ${port}`}
+          src={url}
+          className="min-h-0 w-full flex-1 border-0 bg-white"
+        />
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-[13px] text-muted-foreground">
+          <GlobeIcon aria-hidden className="size-8 text-muted-foreground/40" strokeWidth={1.25} />
+          <p className="m-0">Enter the port of a web app this session's commands started.</p>
+        </div>
+      )}
+    </div>
+  );
+}

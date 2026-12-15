@@ -102,6 +102,19 @@ describe("WorkspacePanel", () => {
     expect(tabs()).toEqual(["Start"]);
   });
 
+  it("opens a Preview tab from Start, which shows the port it is given", async () => {
+    setup();
+    await expand();
+    await userEvent.click(card(/^Preview/));
+    expect(tabs()).toEqual(["Preview"]);
+    await userEvent.type(within(panel()).getByRole("textbox", { name: "Port" }), "8765{Enter}");
+    expect(tabs()).toEqual(["Preview 8765"]);
+    expect(within(panel()).getByTitle("Preview of port 8765")).toHaveAttribute(
+      "src",
+      expect.stringMatching(/^\/preview\/.+\/8765\/$/),
+    );
+  });
+
   it("reverts all changes from the Changes tab", async () => {
     const { onRevertAll } = setup([file]);
     await expand();

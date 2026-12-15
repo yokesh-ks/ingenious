@@ -26,6 +26,11 @@ export default defineConfig({
         target: "ws://127.0.0.1:3000",
         ws: true,
       },
+      // The preview proxy, with its apps' WebSockets for hot reload.
+      "/preview": {
+        target: "http://127.0.0.1:3000",
+        ws: true,
+      },
     },
   },
   build: {

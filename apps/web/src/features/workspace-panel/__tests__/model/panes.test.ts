@@ -15,11 +15,13 @@ import {
   moveTab,
   openFileTab,
   openPage,
+  openPreviewTab,
   type PanelLayout,
   placeFloat,
   raiseFloat,
   renameTab,
   resolveShells,
+  setPreviewPort,
   setRatio,
   split,
   unfloat,
@@ -103,6 +105,29 @@ describe("files across panes", () => {
 
   it("opens a new file in the active pane", () => {
     expect(shape(openFileTab(twoPanes(), "c.ts"))).toEqual([["a.ts", "b.ts"], ["c.ts"]]);
+  });
+});
+
+describe("previews", () => {
+  const ports = (layout: PanelLayout) =>
+    layout.panes.map((pane) => pane.tabs.tabs.map((t) => t.port ?? t.kind));
+
+  it("selects a port already shown in the other pane, or a floating one", () => {
+    let layout = openPreviewTab(initialLayout(), 8765);
+    layout = split(layout, layout.panes[0].id);
+    const opened = openPreviewTab(layout, 8765);
+    expect(ports(opened)).toEqual([[8765], ["start"]]);
+    expect(opened.activePane).toBe(opened.panes[0].id);
+    const floated = floatTab(opened, opened.panes[0].tabs.active, floatRectAt(10, 10));
+    expect(openPreviewTab(floated, 8765)).toEqual(raiseFloat(floated, floated.floats[0].id));
+  });
+
+  it("opens a new port in the active pane, and a tab can change its port", () => {
+    let layout = openPage(initialLayout(), "preview");
+    const id = layout.panes[0].tabs.active;
+    layout = setPreviewPort(layout, id, 3000);
+    expect(ports(layout)).toEqual([[3000]]);
+    expect(ports(openPreviewTab(layout, 4000))).toEqual([[3000, 4000]]);
   });
 });
 

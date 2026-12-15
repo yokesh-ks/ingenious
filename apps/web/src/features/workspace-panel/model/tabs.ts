@@ -1,7 +1,7 @@
 /** The panel's tabs. Start is a doorway: a page opened from it takes its
  * place, and New tab brings it back. */
 
-export type TabKind = "start" | "files" | "changes" | "terminal" | "file" | "log";
+export type TabKind = "start" | "files" | "changes" | "terminal" | "file" | "log" | "preview";
 
 export interface PanelTab {
   id: string;
@@ -16,6 +16,8 @@ export interface PanelTab {
   shell?: TabShell | null;
   /** A name the user gave the tab. */
   title?: string;
+  /** A preview tab's port; `undefined` until the user enters one. */
+  port?: number;
 }
 
 export interface TabShell {
@@ -43,10 +45,11 @@ export function initialTabs(next = 1): PanelTabs {
 const isStart = (tab: PanelTab | undefined) => tab?.kind === "start";
 const activeTab = (state: PanelTabs) => state.tabs.find((t) => t.id === state.active);
 
-/** Files and Changes open once; a terminal opens as often as asked. */
+/** Files and Changes open once; a terminal or a preview opens as often as asked. */
 export function openTab(state: PanelTabs, kind: Exclude<TabKind, "start" | "file">): PanelTabs {
   const current = activeTab(state);
-  const existing = kind === "terminal" ? undefined : state.tabs.find((t) => t.kind === kind);
+  const existing =
+    kind === "terminal" || kind === "preview" ? undefined : state.tabs.find((t) => t.kind === kind);
   if (existing) {
     return {
       ...state,
@@ -109,6 +112,31 @@ export function openFile(state: PanelTabs, path: string, options: OpenFileOption
   return { tabs: [...state.tabs, tab], active: tab.id, next };
 }
 
+/** One tab per previewed port: a port already shown is selected. Otherwise
+ * its preview takes the place of Start, and is added at the end if Start
+ * is not showing. */
+export function openPreview(state: PanelTabs, port: number): PanelTabs {
+  const current = activeTab(state);
+  const existing = state.tabs.find((t) => t.kind === "preview" && t.port === port);
+  if (existing) {
+    return {
+      ...state,
+      tabs: state.tabs.filter((t) => !(isStart(current) && t.id === current?.id)),
+      active: existing.id,
+    };
+  }
+  const [made, next] = make(state, "preview");
+  const tab = { ...made, port };
+  if (isStart(current) && current) {
+    return {
+      tabs: state.tabs.map((t) => (t.id === current.id ? tab : t)),
+      active: tab.id,
+      next,
+    };
+  }
+  return { tabs: [...state.tabs, tab], active: tab.id, next };
+}
+
 export const activate = (state: PanelTabs, id: string): PanelTabs => ({ ...state, active: id });
 
 /** New tab appears only while no Start tab is open. */
@@ -137,6 +165,7 @@ const TITLES: Record<TabKind, string> = {
   terminal: "Terminal",
   file: "File",
   log: "Session log",
+  preview: "Preview",
 };
 
 /** A tab's title: the name the user gave it, its file or its shell. Terminals
@@ -145,6 +174,7 @@ export function titleOf(state: PanelTabs, tab: PanelTab): string {
   if (tab.title) return tab.title;
   if (tab.kind === "terminal" && tab.shell) return tab.shell.name;
   if (tab.kind === "file" && tab.path) return tab.path.split("/").pop() ?? tab.path;
+  if (tab.kind === "preview" && tab.port) return `Preview ${tab.port}`;
   if (tab.kind !== "terminal") return TITLES[tab.kind];
   const position = state.tabs.filter((t) => t.kind === "terminal").indexOf(tab);
   return position === 0 ? "Terminal" : `Terminal ${position + 1}`;
