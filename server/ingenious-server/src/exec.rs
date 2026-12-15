@@ -2,6 +2,11 @@
 //! pipelines (PRD §6.1 Headless mode). The run is an ordinary session of
 //! the folder's project, started with the web UI's defaults, so it uses the
 //! same model, approval mode and sandbox and stays in the project's history.
+//!
+//! With `--json`, progress goes to stderr and stdout holds one JSON object,
+//! [`ExecReport`], whatever happened. Its shape is a contract for
+//! pipelines: fields are only ever added, and `version` changes if one is
+//! renamed or removed.
 
 use std::{collections::BTreeMap, future::Future, io::Write, path::PathBuf, time::Duration};
 
@@ -33,6 +38,11 @@ pub struct ExecArgs {
     /// left out. An approval nobody answers ends the run.
     #[arg(long, value_enum)]
     pub approval_mode: Option<ExecApprovalMode>,
+
+    /// Print one JSON object describing the result and the changed files
+    /// on stdout; progress goes to stderr
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,8 +65,12 @@ impl From<ExecApprovalMode> for ApprovalMode {
     }
 }
 
+/// The version of the JSON report's shape.
+pub const REPORT_VERSION: u32 = 1;
+
 /// How a run ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ExecStatus {
     Completed,
     Failed,
@@ -77,7 +91,7 @@ impl ExecStatus {
 
 /// A file the agent changed, with the lines added and removed since
 /// before its first change.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ChangedFile {
     pub path: String,
     pub additions: u32,
@@ -85,27 +99,36 @@ pub struct ChangedFile {
 }
 
 /// Why a run did not complete.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ExecError {
     pub code: String,
     pub message: String,
 }
 
-/// What a run did.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What a run did, as `--json` prints it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ExecReport {
+    /// [`REPORT_VERSION`].
+    pub version: u32,
     pub status: ExecStatus,
+    /// The process's exit code, the same for every `status`.
+    pub exit_code: i32,
+    /// The run's session; `None` when it could not start.
     pub session_id: Option<String>,
     /// The agent's final reply.
     pub result: String,
+    /// The files the agent changed, by path within the project, sorted.
     pub changed_files: Vec<ChangedFile>,
+    /// Why the run did not complete; `None` when it did.
     pub error: Option<ExecError>,
 }
 
 impl ExecReport {
     fn failed(session_id: Option<String>, code: &str, message: impl Into<String>) -> Self {
         Self {
+            version: REPORT_VERSION,
             status: ExecStatus::Failed,
+            exit_code: ExecStatus::Failed.exit_code(),
             session_id,
             result: String::new(),
             changed_files: Vec::new(),
@@ -120,21 +143,33 @@ impl ExecReport {
 /// Runs `ingenious exec` with the database at `db_path` and returns the
 /// process's exit code. Ctrl-C stops the task.
 pub async fn main(db_path: &str, args: ExecArgs) -> i32 {
-    let state = match crate::build_state(db_path).await {
-        Ok(state) => state,
-        Err(err) => {
-            eprintln!("error: {err}");
-            return EXIT_FAILED;
+    let report = match crate::build_state(db_path).await {
+        Ok(state) => {
+            let stop = async {
+                tokio::signal::ctrl_c().await.ok();
+            };
+            // With --json, stdout holds the report alone.
+            let mut progress: Box<dyn Write> = if args.json {
+                Box::new(std::io::stderr())
+            } else {
+                Box::new(std::io::stdout())
+            };
+            run(&state, &args, &mut progress, stop).await
         }
+        Err(err) => ExecReport::failed(None, "START_FAILED", err.to_string()),
     };
-    let stop = async {
-        tokio::signal::ctrl_c().await.ok();
-    };
-    let report = run(&state, &args, &mut std::io::stdout(), stop).await;
     if let Some(error) = &report.error {
         eprintln!("error: {}", error.message);
     }
-    report.status.exit_code()
+    if args.json {
+        println!("{}", report_json(&report));
+    }
+    report.exit_code
+}
+
+/// The report as the single line `--json` prints.
+pub fn report_json(report: &ExecReport) -> String {
+    serde_json::to_string(report).expect("the report holds only strings and numbers")
 }
 
 /// Starts a session for `args.task` in its project, writes its progress to
@@ -256,14 +291,17 @@ pub async fn run(
     progress.finish();
 
     let mut report = ExecReport {
+        version: REPORT_VERSION,
         status: ExecStatus::Completed,
+        exit_code: EXIT_COMPLETED,
         session_id: Some(session_id),
         result,
         changed_files: changed.into_values().collect(),
         error: None,
     };
-    let fail = |report: &mut ExecReport, status, code: &str, message: String| {
+    let fail = |report: &mut ExecReport, status: ExecStatus, code: &str, message: String| {
         report.status = status;
+        report.exit_code = status.exit_code();
         report.error = Some(ExecError {
             code: code.to_string(),
             message,
@@ -545,6 +583,7 @@ mod tests {
             task: task.into(),
             folder: Some(folder.to_path_buf()),
             approval_mode: mode,
+            json: false,
         }
     }
 
@@ -738,6 +777,84 @@ mod tests {
         std::fs::remove_dir_all(folder).unwrap();
     }
 
+    #[tokio::test]
+    async fn the_json_report_names_the_result_and_the_changed_files() {
+        let folder = repo();
+        let model = Script::new([
+            call(
+                "w1",
+                "write",
+                json!({ "file_path": "src/a.txt", "content": "one\ntwo\n" }),
+            ),
+            call(
+                "w2",
+                "write",
+                json!({ "file_path": "b.txt", "content": "b\n" }),
+            ),
+            ModelEvent::TextDelta("Wrote both.".into()),
+        ]);
+        let state = state(model).await;
+        let args = args("write two files", &folder, Some(ExecApprovalMode::FullAuto));
+
+        let (report, _) = run_to_end(&state, &args, never()).await;
+        let parsed: serde_json::Value = serde_json::from_str(&report_json(&report)).unwrap();
+
+        assert_eq!(
+            parsed,
+            json!({
+                "version": 1,
+                "status": "completed",
+                "exit_code": 0,
+                "session_id": report.session_id,
+                "result": "Wrote both.",
+                "changed_files": [
+                    { "path": "b.txt", "additions": 1, "deletions": 0 },
+                    { "path": "src/a.txt", "additions": 2, "deletions": 0 },
+                ],
+                "error": null,
+            })
+        );
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_json_report_carries_a_failure_and_its_exit_code() {
+        let folder = repo();
+        let model = Script::new([call("b1", "bash", json!({ "command": "ls" }))]);
+        let state = state(model).await;
+        let args = args("list the files", &folder, Some(ExecApprovalMode::Ask));
+
+        let (report, _) = run_to_end(&state, &args, never()).await;
+        let line = report_json(&report);
+        let parsed: serde_json::Value = serde_json::from_str(&line).unwrap();
+
+        // One object on one line, so a pipeline can read it whole.
+        assert!(!line.contains('\n'));
+        assert_eq!(parsed["status"], "needs_input");
+        assert_eq!(parsed["exit_code"], EXIT_NEEDS_INPUT);
+        assert_eq!(parsed["error"]["code"], "NEEDS_INPUT");
+        assert!(parsed["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("approval to run `ls`"));
+        assert_eq!(parsed["changed_files"], json!([]));
+
+        let failed = ExecReport::failed(None, "START_FAILED", "no such folder");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&report_json(&failed)).unwrap(),
+            json!({
+                "version": 1,
+                "status": "failed",
+                "exit_code": 1,
+                "session_id": null,
+                "result": "",
+                "changed_files": [],
+                "error": { "code": "START_FAILED", "message": "no such folder" },
+            })
+        );
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
     #[test]
     fn exec_takes_the_task_the_folder_and_the_approval_mode() {
         let parsed = crate::Args::try_parse_from([
@@ -750,6 +867,7 @@ mod tests {
             "full-auto",
             "--db-path",
             "/tmp/ig.db",
+            "--json",
         ])
         .unwrap();
         assert_eq!(parsed.db_path, "/tmp/ig.db");
@@ -759,6 +877,7 @@ mod tests {
         assert_eq!(exec.task, "list the files");
         assert_eq!(exec.folder, Some(PathBuf::from("/tmp/project")));
         assert_eq!(exec.approval_mode, Some(ExecApprovalMode::FullAuto));
+        assert!(exec.json);
         // Without a subcommand it is the server, as before.
         assert!(
             crate::Args::try_parse_from(["ingenious-server", "--port", "4000"])
