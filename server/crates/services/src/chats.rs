@@ -20,17 +20,33 @@ pub async fn create_chat(
     pool: &SqlitePool,
     model: Option<&SessionModel>,
 ) -> Result<(Session, PathBuf), ProjectError> {
+    create_chat_in(pool, model, None).await
+}
+
+/// Like [`create_chat`], in chat folder `chat_folder` when given: the chat
+/// keeps a copy of the folder's instruction as it is now (PRD §6.2 Chats).
+pub async fn create_chat_in(
+    pool: &SqlitePool,
+    model: Option<&SessionModel>,
+    chat_folder: Option<&str>,
+) -> Result<(Session, PathBuf), ProjectError> {
+    if let Some(id) = chat_folder {
+        if db::get_chat_folder(pool, id).await?.is_none() {
+            return Err(ProjectError::ChatFolderNotFound);
+        }
+    }
     let stored = model.map(|m| SessionModelRow {
         provider: m.provider.clone(),
         model: m.model.clone(),
         effort: m.effort.as_str().to_string(),
     });
-    let row = db::create_chat_session(
+    let row = db::create_chat_session_in(
         pool,
         &chats_root(),
         NEW_SESSION_TITLE,
         now_ms(),
         stored.as_ref(),
+        chat_folder,
     )
     .await?;
     let folder = PathBuf::from(row.folder.clone().unwrap_or_default());
@@ -39,6 +55,16 @@ pub async fn create_chat(
         return Err(ProjectError::ChatFolder(err));
     }
     Ok((projects::session(row), folder))
+}
+
+/// The instruction chat `id` was started with, from its chat folder;
+/// `None` for a chat started outside one, or one whose folder had none.
+pub async fn instruction_snapshot(
+    pool: &SqlitePool,
+    id: &str,
+) -> Result<Option<String>, ProjectError> {
+    let text = db::instruction_snapshot(pool, id).await?;
+    Ok(text.filter(|t| !t.trim().is_empty()))
 }
 
 /// Every chat, pinned ones first, then the most recently active.

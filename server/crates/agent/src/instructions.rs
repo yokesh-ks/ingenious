@@ -10,8 +10,17 @@ use crate::tools::ToolBox;
 pub const FILE_NAME: &str = "AGENTS.md";
 
 /// The system prompt for a session in `tools`' project, or `None` when the
-/// project has no usable root `AGENTS.md`.
+/// project has no usable root `AGENTS.md`. A chat started in a chat folder
+/// gets the folder's instruction instead (PRD §6.2 Chats).
 pub fn system_prompt(tools: &ToolBox) -> Option<String> {
+    if let Some(text) = tools.chat_instructions() {
+        return Some(format!(
+            "This chat is in a folder whose instruction holds the user's directions for \
+             every chat in it. Follow them.\n\n<chat_folder_instructions>\n{}\n\
+             </chat_folder_instructions>",
+            text.trim_end()
+        ));
+    }
     let text = read(tools, FILE_NAME)?;
     Some(format!(
         "The project's {FILE_NAME} holds the user's instructions for working in this \

@@ -303,6 +303,11 @@ pub struct CreateSessionRequest {
     /// The approval mode; the saved default when left out.
     #[serde(default)]
     pub approval_mode: Option<ApprovalMode>,
+    /// For a chat, the chat folder to start it in, whose instruction it
+    /// keeps from now on (PRD §6.2 Chats).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub folder_id: Option<String>,
 }
 
 /// What new sessions start with (`GET`/`PUT /api/settings/defaults`).
@@ -357,6 +362,41 @@ pub struct Session {
     pub pinned: bool,
     /// Archived sessions are hidden from the list until restored.
     pub archived: bool,
+    /// The chat folder a chat is filed under; absent outside one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chat_folder_id: Option<String>,
+}
+
+/// A folder grouping chats under a shared instruction (PRD §6.2 Chats).
+/// Every chat started in it begins with its instruction in the system
+/// prompt; changing the instruction affects only chats started afterwards.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ChatFolder {
+    pub id: String,
+    pub name: String,
+    pub instruction: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/chat-folders`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateChatFolderRequest {
+    pub name: String,
+    #[serde(default)]
+    pub instruction: String,
+}
+
+/// Body of `PATCH /api/chat-folders/{id}`: what to change.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UpdateChatFolderRequest {
+    #[serde(default)]
+    #[ts(optional)]
+    pub name: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub instruction: Option<String>,
 }
 
 /// A session found by `GET /api/sessions/search`, with the name of its
@@ -1632,6 +1672,9 @@ pub fn typescript_bindings() -> String {
         ServerInfo::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
+        ChatFolder::decl(&cfg),
+        CreateChatFolderRequest::decl(&cfg),
+        UpdateChatFolderRequest::decl(&cfg),
         FoundSession::decl(&cfg),
         OpenProjectRequest::decl(&cfg),
         RenameProjectRequest::decl(&cfg),

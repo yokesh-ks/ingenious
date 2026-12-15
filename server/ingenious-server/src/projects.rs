@@ -151,7 +151,7 @@ impl From<ProjectError> for ApiFailure {
             | ProjectError::NotAChat
             | ProjectError::MoveTarget(_) => StatusCode::BAD_REQUEST,
             ProjectError::TargetExists(_) => StatusCode::CONFLICT,
-            ProjectError::NotFound => StatusCode::NOT_FOUND,
+            ProjectError::NotFound | ProjectError::ChatFolderNotFound => StatusCode::NOT_FOUND,
             ProjectError::MoveFailed(e) => {
                 tracing::error!(error = %e, "cannot move a chat into a project");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -945,18 +945,22 @@ async fn create_session(
 }
 
 /// Starts a chat: a session with no project whose agent works in a new
-/// scratch folder (PRD §6.2 Chats).
+/// scratch folder (PRD §6.2 Chats), in a chat folder when the body names
+/// one, starting with that folder's instruction.
 async fn create_chat(
     State(state): State<Arc<AppState>>,
     body: Option<Json<CreateSessionRequest>>,
 ) -> ApiResult<Session> {
     let body = body.map(|Json(body)| body).unwrap_or_default();
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
-    let (session, folder) = services::chats::create_chat(&state.db, Some(&choice)).await?;
+    let (session, folder) =
+        services::chats::create_chat_in(&state.db, Some(&choice), body.folder_id.as_deref())
+            .await?;
+    let instructions = services::chats::instruction_snapshot(&state.db, &session.id).await?;
     start_session(
         &state,
         session,
-        ToolBox::for_chat(folder),
+        ToolBox::for_chat(folder).with_chat_instructions(instructions),
         &choice,
         approval_mode,
     )
