@@ -88,16 +88,6 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         ),
         Err(_) => return,
     };
-    let instructions = if chat {
-        services::chats::instruction_snapshot(&state.db, session_id)
-            .await
-            .unwrap_or_else(|err| {
-                tracing::warn!(%err, %session_id, "cannot read the chat's folder instruction");
-                None
-            })
-    } else {
-        None
-    };
     let tools_in = |folder: &std::path::Path| {
         let folder = folder.to_path_buf();
         async move {
