@@ -2184,6 +2184,11 @@ impl Agent {
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
+        if name == tools::PREVIEW_OPEN {
+            let outcome = self.open_preview(session_id, &call_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if name == tools::ASK_USER_QUESTION {
             let outcome = self
                 .ask_questions(session_id, &call_id, &input, cancelled)
@@ -2760,6 +2765,59 @@ impl Agent {
                     "completed": completed,
                 },
             })),
+        }
+    }
+
+    /// Opens the session's Preview tab on a port its commands opened
+    /// (`preview_open`, PRD §6.2 Workspace panel). The port must be
+    /// listening and held by one of the session's programs, as the preview
+    /// proxy requires, so the tab never opens on a refusal.
+    async fn open_preview(
+        &self,
+        session_id: &str,
+        call_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let (port, path) = match preview::parse_open(input) {
+            Ok(open) => open,
+            Err(err) => return tools::ToolOutcome::error(err),
+        };
+        let session = session_id.to_string();
+        let checked = tokio::task::spawn_blocking(move || {
+            if !preview::wait_listening(port, preview::OPEN_WAIT) {
+                return Err(format!(
+                    "Nothing is listening on port {port}. Start the server first, in a \
+                     session of its own so it outlives the command (e.g. `setsid npm run dev \
+                     > dev.log 2>&1 &`), check its output for the port it chose, then call \
+                     preview_open again."
+                ));
+            }
+            if !preview::opened_by(&session, port) {
+                return Err(format!(
+                    "Port {port} is listening, but no program this session's commands started \
+                     holds it, so the Preview tab would refuse it. Start the server with the \
+                     bash tool, then call preview_open with its port."
+                ));
+            }
+            Ok(())
+        })
+        .await
+        .unwrap_or_else(|err| Err(format!("cannot check port {port}: {err}")));
+        if let Err(err) = checked {
+            return tools::ToolOutcome::error(err);
+        }
+        self.events.publish(SessionEvent::PreviewOpened {
+            session_id: session_id.to_string(),
+            call_id: call_id.to_string(),
+            port,
+            path: path.clone(),
+        });
+        tools::ToolOutcome {
+            output: format!(
+                "Opened the Preview tab on port {port} at {path}. The user sees the app there."
+            ),
+            is_error: false,
+            meta: Some(serde_json::json!({ "port": port, "path": path })),
         }
     }
 
@@ -3541,7 +3599,11 @@ async fn run_subagent_tool(
     // Tools the main agent handles itself are not for helpers.
     if matches!(
         name.as_str(),
-        tools::ASK_USER_QUESTION | tools::TODO_WRITE | tools::WEB_FETCH | tools::SUBAGENT
+        tools::ASK_USER_QUESTION
+            | tools::TODO_WRITE
+            | tools::WEB_FETCH
+            | tools::SUBAGENT
+            | tools::PREVIEW_OPEN
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);

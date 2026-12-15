@@ -827,6 +827,7 @@ mod tests {
                 "todo_write",
                 "ask_user_question",
                 "subagent",
+                "preview_open",
                 "skill_save"
             ]
         );

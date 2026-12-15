@@ -40,7 +40,9 @@ import TrajectoryView from "@/features/trajectory/components/TrajectoryView";
 import WorkspacePanel, {
   type WorkspacePanelControl,
 } from "@/features/workspace-panel/components/WorkspacePanel";
+import { useOpenedPreviews } from "@/features/workspace-panel/hooks/use-opened-previews";
 import { type FileTarget, OpenFileContext } from "@/lib/open-file";
+import { OpenPreviewContext } from "@/lib/open-preview";
 import { navigate } from "@/lib/router";
 
 /** Changes whenever a step settles or a turn starts or ends, so the
@@ -216,6 +218,12 @@ export function SessionPane({
   }
   const panel = useRef<WorkspacePanelControl>(null);
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
+  const openPreview = useCallback(
+    (port: number, page?: string) => panel.current?.openPreview(port, page),
+    [],
+  );
+  // The agent's preview_open opens the Preview tab (PRD §6.2 Workspace panel).
+  useOpenedPreviews(sessionId, events, loaded, openPreview);
   const [view] = useSessionView();
   // The list lives in the chat view; don't let it reopen on coming back.
   useEffect(() => {
@@ -294,114 +302,118 @@ export function SessionPane({
 
   return (
     <OpenFileContext.Provider value={openFile}>
-      <div className="flex min-h-0 flex-1 gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <SandboxBadge sandbox={sandbox} />
-            {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}
-          </div>
-          {view === "chat" && (
-            <SessionWorkspace
-              state={state}
-              connected={connected}
-              projectId={projectId ?? undefined}
-              sessionId={sessionId}
-              onSend={send}
-              onStop={stop}
-              onAnswerApproval={answerApproval}
-              onAnswerQuestion={answerQuestion}
-              ratings={ratings}
-              onRate={rate}
-              hasOlder={hasOlder}
-              loadingOlder={loadingOlder}
-              onLoadOlder={loadOlder}
-              shareSource={
-                project
-                  ? { project: project.name, session: sessionTitle || "Untitled session" }
-                  : undefined
-              }
-              footer={<SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />}
-              composerBar={
-                projectId && (
-                  <ProjectComposerBar
-                    projectId={projectId}
-                    status={git.status}
-                    sessionId={sessionId}
-                    worktree={worktree}
-                    pullRequest={pullRequest}
-                  />
-                )
-              }
-              startControls={
-                <>
-                  <ApprovalModePicker
-                    mode={approvalMode}
-                    onChange={onApprovalModeChange}
-                    saving={savingMode}
-                  />
-                  {onAgentChange && (
-                    <AgentPicker
-                      agent={agent}
-                      agents={agents}
-                      onChange={onAgentChange}
-                      disabled={savingAgent || state.running}
+      <OpenPreviewContext.Provider value={openPreview}>
+        <div className="flex min-h-0 flex-1 gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <SandboxBadge sandbox={sandbox} />
+              {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}
+            </div>
+            {view === "chat" && (
+              <SessionWorkspace
+                state={state}
+                connected={connected}
+                projectId={projectId ?? undefined}
+                sessionId={sessionId}
+                onSend={send}
+                onStop={stop}
+                onAnswerApproval={answerApproval}
+                onAnswerQuestion={answerQuestion}
+                ratings={ratings}
+                onRate={rate}
+                hasOlder={hasOlder}
+                loadingOlder={loadingOlder}
+                onLoadOlder={loadOlder}
+                shareSource={
+                  project
+                    ? { project: project.name, session: sessionTitle || "Untitled session" }
+                    : undefined
+                }
+                footer={
+                  <SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />
+                }
+                composerBar={
+                  projectId && (
+                    <ProjectComposerBar
+                      projectId={projectId}
+                      status={git.status}
+                      sessionId={sessionId}
+                      worktree={worktree}
+                      pullRequest={pullRequest}
                     />
-                  )}
-                </>
-              }
-              endControls={
-                <ModelPicker
-                  model={model}
-                  catalog={catalog}
-                  onChange={onModelChange}
-                  disabled={savingModel || state.running}
-                  open={modelMenuOpen}
-                  onOpenChange={setModelMenuOpen}
-                  onCloseAutoFocus={returnFromModelMenu}
-                />
-              }
-              onModelCommand={openModelMenu}
-              gitRepository={projectId !== null && !git.error}
-              quickAnswer={projectId === null}
-              imagesUnsupported={imagesUnsupported(model, catalog)}
-              onExportCommand={exportSession}
-              onCompactCommand={compactSession}
-              onUndo={undoMessage}
-            />
-          )}
-          {view === "trajectory" && (
-            <TrajectoryView
-              events={events}
-              loaded={loaded}
-              hasOlder={hasOlder}
-              loadingOlder={loadingOlder}
-              onLoadOlder={loadOlder}
-            />
-          )}
-          {view === "statistics" && (
-            <StatisticsView
-              sessionId={sessionId}
-              refreshKey={metricsKey(state.turns)}
-              events={events}
-              hasOlder={hasOlder}
-              loadingOlder={loadingOlder}
-              onLoadOlder={loadOlder}
-            />
-          )}
+                  )
+                }
+                startControls={
+                  <>
+                    <ApprovalModePicker
+                      mode={approvalMode}
+                      onChange={onApprovalModeChange}
+                      saving={savingMode}
+                    />
+                    {onAgentChange && (
+                      <AgentPicker
+                        agent={agent}
+                        agents={agents}
+                        onChange={onAgentChange}
+                        disabled={savingAgent || state.running}
+                      />
+                    )}
+                  </>
+                }
+                endControls={
+                  <ModelPicker
+                    model={model}
+                    catalog={catalog}
+                    onChange={onModelChange}
+                    disabled={savingModel || state.running}
+                    open={modelMenuOpen}
+                    onOpenChange={setModelMenuOpen}
+                    onCloseAutoFocus={returnFromModelMenu}
+                  />
+                }
+                onModelCommand={openModelMenu}
+                gitRepository={projectId !== null && !git.error}
+                quickAnswer={projectId === null}
+                imagesUnsupported={imagesUnsupported(model, catalog)}
+                onExportCommand={exportSession}
+                onCompactCommand={compactSession}
+                onUndo={undoMessage}
+              />
+            )}
+            {view === "trajectory" && (
+              <TrajectoryView
+                events={events}
+                loaded={loaded}
+                hasOlder={hasOlder}
+                loadingOlder={loadingOlder}
+                onLoadOlder={loadOlder}
+              />
+            )}
+            {view === "statistics" && (
+              <StatisticsView
+                sessionId={sessionId}
+                refreshKey={metricsKey(state.turns)}
+                events={events}
+                hasOlder={hasOlder}
+                loadingOlder={loadingOlder}
+                onLoadOlder={loadOlder}
+              />
+            )}
+          </div>
+          <WorkspacePanel
+            key={worktree ? `${sessionId}:worktree` : sessionId}
+            folder={folder}
+            folderPath={worktree?.path ?? chatFolder ?? ""}
+            changes={projectId !== null}
+            sessionId={sessionId}
+            changedFiles={state.changedFiles}
+            onRevertAll={revertAll}
+            busy={state.running}
+            control={panel}
+            log={{ events, hasOlder, loadingOlder, onLoadOlder: loadOlder }}
+          />
         </div>
-        <WorkspacePanel
-          key={worktree ? `${sessionId}:worktree` : sessionId}
-          folder={folder}
-          folderPath={worktree?.path ?? chatFolder ?? ""}
-          changes={projectId !== null}
-          sessionId={sessionId}
-          changedFiles={state.changedFiles}
-          onRevertAll={revertAll}
-          busy={state.running}
-          control={panel}
-          log={{ events, hasOlder, loadingOlder, onLoadOlder: loadOlder }}
-        />
-      </div>
+      </OpenPreviewContext.Provider>
     </OpenFileContext.Provider>
   );
 }

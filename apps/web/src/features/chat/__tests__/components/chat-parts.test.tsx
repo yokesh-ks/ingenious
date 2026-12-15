@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReasoningItem, ToolItem } from "@/features/session/session-reducer";
+import { OpenPreviewContext } from "@/lib/open-preview";
 import ChatRow from "../../components/ChatRow";
 import FailureRow from "../../components/FailureRow";
 import ProcessGroup from "../../components/ProcessGroup";
@@ -270,6 +271,48 @@ describe("ChatRow", () => {
       "true",
     );
     expect(screen.getByRole("region", { name: /approval needed/i })).toBeInTheDocument();
+  });
+});
+
+describe("preview_open rows", () => {
+  const opened = (overrides: Partial<ToolItem> = {}) =>
+    tool({
+      name: "preview_open",
+      args: { port: 5173, path: "about" },
+      output: "Opened the Preview tab on port 5173 at /about.",
+      meta: { port: 5173, path: "/about" },
+      ...overrides,
+    });
+
+  it("links to the Preview tab without toggling the row", async () => {
+    const openPreview = vi.fn();
+    render(
+      <OpenPreviewContext.Provider value={openPreview}>
+        <ChatRow item={opened()} />
+      </OpenPreviewContext.Provider>,
+    );
+    const row = screen.getByRole("button", { name: "Open preview · localhost:5173/about" });
+    await userEvent.click(screen.getByRole("button", { name: "Open preview" }));
+    expect(openPreview).toHaveBeenCalledWith(5173, "/about");
+    expect(row).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("offers no link when the call failed or there is no panel", () => {
+    const { unmount } = render(
+      <OpenPreviewContext.Provider value={vi.fn()}>
+        <ChatRow
+          item={opened({
+            status: "error",
+            output: "Nothing is listening on port 5173.",
+            meta: null,
+          })}
+        />
+      </OpenPreviewContext.Provider>,
+    );
+    expect(screen.queryByRole("button", { name: "Open preview" })).not.toBeInTheDocument();
+    unmount();
+    render(<ChatRow item={opened()} />);
+    expect(screen.queryByRole("button", { name: "Open preview" })).not.toBeInTheDocument();
   });
 });
 

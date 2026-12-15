@@ -37,11 +37,25 @@ describe("PreviewTab", () => {
     expect(screen.getByTitle("Preview of port 8765")).not.toBe(frame);
   });
 
+  it("shows the page the agent opened inside the app", () => {
+    render(<PreviewTab sessionId="s1" port={5173} page="/about?x=1" onPort={() => {}} />);
+    expect(screen.getByTitle("Preview of port 5173")).toHaveAttribute(
+      "src",
+      "/preview/s1/5173/about?x=1",
+    );
+    expect(screen.getByRole("link", { name: "Open in new tab" })).toHaveAttribute(
+      "href",
+      "/preview/s1/5173/about?x=1",
+    );
+  });
+
   it("reads ports the way people type them", () => {
     expect(parsePort("3000")).toBe(3000);
     expect(parsePort(" :8080 ")).toBe(8080);
     expect(parsePort("0")).toBeNull();
     expect(parsePort("80a")).toBeNull();
     expect(previewUrl("s1", 5173)).toBe("/preview/s1/5173/");
+    expect(previewUrl("s1", 5173, "/")).toBe("/preview/s1/5173/");
+    expect(previewUrl("s1", 5173, "/a/b")).toBe("/preview/s1/5173/a/b");
   });
 });

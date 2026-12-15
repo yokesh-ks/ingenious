@@ -49,6 +49,7 @@ import {
   moveTab,
   openFileTab,
   openPage,
+  openPreviewTab,
   type Pane,
   placeFloat,
   raiseFloat,
@@ -95,9 +96,11 @@ export interface SessionLogSource {
   onLoadOlder: () => void;
 }
 
-/** Lets the page beside the panel open files in it. */
+/** Lets the page beside the panel open files and previews in it. */
 export interface WorkspacePanelControl {
   openFile: (target: FileTarget) => void;
+  /** Opens or selects the Preview tab of `port`, at `page` when given. */
+  openPreview: (port: number, page?: string) => void;
 }
 
 /** The hairline between two panes, with a wider place to grab it. */
@@ -411,7 +414,15 @@ export default function WorkspacePanel({
     setLayout((l) => openFileTab(l, path, { line: target.line, replace }));
   }, []);
 
-  useImperativeHandle(control, () => ({ openFile: (target) => openFile(target) }), [openFile]);
+  const openPreview = useCallback((port: number, page?: string) => {
+    setOpen(true);
+    setLayout((l) => openPreviewTab(l, port, page));
+  }, []);
+
+  useImperativeHandle(control, () => ({ openFile: (target) => openFile(target), openPreview }), [
+    openFile,
+    openPreview,
+  ]);
 
   // Terminals opened without a choice run the remembered shell.
   const waiting = layout.panes.some((pane) =>
@@ -559,6 +570,7 @@ export default function WorkspacePanel({
           <PreviewTab
             sessionId={sessionId}
             port={tab.port}
+            page={tab.page}
             onPort={(port) => setLayout((l) => setPreviewPort(l, tab.id, port))}
           />
         );
