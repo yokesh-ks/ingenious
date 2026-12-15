@@ -96,11 +96,11 @@ describe("Composer", () => {
       expect(onSend).not.toHaveBeenCalled();
     });
 
-    it("completes a partial command on Enter instead of sending it", async () => {
+    it("runs the chosen command on Enter, sending only the command", async () => {
       const { input, onSend } = setup();
       await userEvent.type(input, "/i{Enter}");
-      expect(input).toHaveValue("/init");
-      expect(onSend).not.toHaveBeenCalled();
+      expect(onSend).toHaveBeenCalledExactlyOnceWith("/init");
+      expect(input).toHaveValue("");
     });
 
     it("sends a complete command on Enter", async () => {
@@ -110,12 +110,33 @@ describe("Composer", () => {
       expect(input).toHaveValue("");
     });
 
-    it("fills the command when its option is clicked", async () => {
-      const { input } = setup();
+    it("runs the command when its option is clicked", async () => {
+      const { input, onSend } = setup();
       await userEvent.type(input, "/");
       await userEvent.click(screen.getByRole("option", { name: /\/init/i }));
-      expect(input).toHaveValue("/init");
-      expect(input).toHaveFocus();
+      expect(onSend).toHaveBeenCalledExactlyOnceWith("/init");
+      expect(input).toHaveValue("");
+    });
+
+    it("dims a command that does not apply while a turn runs", async () => {
+      const { input, onSend } = setup({ busy: true, onStop: vi.fn() });
+      await userEvent.type(input, "/");
+      const init = screen.getByRole("option", { name: /\/init/i });
+      expect(init).toHaveAttribute("aria-disabled", "true");
+      expect(init).toHaveTextContent(/turn is running/i);
+      await userEvent.click(init);
+      await userEvent.type(input, "{Enter}");
+      expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("/");
+    });
+
+    it("does not send a command that does not apply, even typed in full", async () => {
+      const { input, button, onSend } = setup({ busy: true, onStop: vi.fn() });
+      await userEvent.type(input, "/init focus on tests");
+      await userEvent.click(button);
+      expect(onSend).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toHaveTextContent(/\/init: not while a turn is running/i);
+      expect(input).toHaveValue("/init focus on tests");
     });
 
     it("hides the menu on Escape and keeps the text", async () => {
@@ -135,10 +156,13 @@ describe("Composer", () => {
   });
 
   describe("/model", () => {
-    it("is offered only when the model can be chosen from here", async () => {
-      const { input } = setup();
+    it("is dimmed when the model cannot be chosen from here", async () => {
+      const { input, onSend } = setup();
       await userEvent.type(input, "/");
-      expect(screen.queryByRole("option", { name: /\/model/i })).not.toBeInTheDocument();
+      const model = screen.getByRole("option", { name: /\/model/i });
+      expect(model).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(model);
+      expect(onSend).not.toHaveBeenCalled();
     });
 
     it("is listed with the other commands", async () => {
@@ -148,14 +172,16 @@ describe("Composer", () => {
     });
 
     it("can be picked with the arrow keys", async () => {
-      const { input } = setup({ onModelCommand: vi.fn(() => true) });
+      const onModelCommand = vi.fn(() => true);
+      const { input, onSend } = setup({ onModelCommand });
       await userEvent.type(input, "/{ArrowDown}");
       expect(screen.getByRole("option", { name: /\/model/i })).toHaveAttribute(
         "aria-selected",
         "true",
       );
       await userEvent.type(input, "{Enter}");
-      expect(input).toHaveValue("/model");
+      expect(onModelCommand).toHaveBeenCalledOnce();
+      expect(onSend).not.toHaveBeenCalled();
     });
 
     it("wraps around the list with the arrow keys", async () => {
@@ -173,13 +199,24 @@ describe("Composer", () => {
       expect(input).toHaveValue("");
     });
 
-    it("completes a partial command before running it", async () => {
+    it("runs from a partial command chosen in the palette", async () => {
       const onModelCommand = vi.fn(() => true);
       const { input, onSend } = setup({ onModelCommand });
       await userEvent.type(input, "/mo{Enter}");
-      expect(input).toHaveValue("/model");
-      expect(onModelCommand).not.toHaveBeenCalled();
+      expect(onModelCommand).toHaveBeenCalledOnce();
       expect(onSend).not.toHaveBeenCalled();
+      expect(input).toHaveValue("");
+    });
+
+    it("is dimmed while a turn is running", async () => {
+      const onModelCommand = vi.fn(() => true);
+      const { input } = setup({ onModelCommand, busy: true, onStop: vi.fn() });
+      await userEvent.type(input, "/mo{Enter}");
+      expect(screen.getByRole("option", { name: /\/model/i })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      expect(onModelCommand).not.toHaveBeenCalled();
     });
 
     it("runs from the send button too", async () => {
