@@ -64,6 +64,16 @@ pub struct SessionRow {
     /// The project agent the session acts as, by name; `None` for the
     /// default agent.
     pub agent: Option<String>,
+    /// The git worktree a session works in instead of its project's
+    /// folder, with the branch made for it; `None` for other sessions.
+    pub worktree: Option<WorktreeRow>,
+}
+
+/// A session's own git worktree and its branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorktreeRow {
+    pub path: String,
+    pub branch: String,
 }
 
 /// What to change about a session; `None` leaves that part as it is.
@@ -95,68 +105,55 @@ fn project(row: ProjectTuple) -> ProjectRow {
     }
 }
 
-type SessionTuple = (
-    String,
-    Option<String>,
-    String,
-    i64,
-    i64,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<i64>,
-    Option<i64>,
-    String,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-);
+/// A session's row as [`SESSION_COLUMNS`] selects it. Read by position,
+/// since it has more columns than sqlx reads into a tuple.
+struct SessionTuple(SessionRow);
+
+impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for SessionTuple {
+    fn from_row(row: &'r sqlx::sqlite::SqliteRow) -> Result<Self, sqlx::Error> {
+        use sqlx::Row;
+        let provider: Option<String> = row.try_get(5)?;
+        let model: Option<String> = row.try_get(6)?;
+        let effort: Option<String> = row.try_get(7)?;
+        let model = match (provider, model, effort) {
+            (Some(provider), Some(model), Some(effort)) => Some(SessionModelRow {
+                provider,
+                model,
+                effort,
+            }),
+            _ => None,
+        };
+        let pinned_at: Option<i64> = row.try_get(9)?;
+        let archived_at: Option<i64> = row.try_get(10)?;
+        let worktree: Option<String> = row.try_get(15)?;
+        let worktree_branch: Option<String> = row.try_get(16)?;
+        Ok(Self(SessionRow {
+            id: row.try_get(0)?,
+            project_id: row.try_get(1)?,
+            title: row.try_get(2)?,
+            created_at: row.try_get(3)?,
+            updated_at: row.try_get(4)?,
+            model,
+            approval_mode: row.try_get(8)?,
+            pinned: pinned_at.is_some(),
+            archived: archived_at.is_some(),
+            kind: row.try_get(11)?,
+            folder: row.try_get(12)?,
+            chat_folder_id: row.try_get(13)?,
+            agent: row.try_get(14)?,
+            worktree: worktree
+                .zip(worktree_branch)
+                .map(|(path, branch)| WorktreeRow { path, branch }),
+        }))
+    }
+}
 
 const SESSION_COLUMNS: &str = "id, project_id, title, created_at, updated_at, provider, model, \
-     effort, approval_mode, pinned_at, archived_at, kind, folder, chat_folder_id, agent";
+     effort, approval_mode, pinned_at, archived_at, kind, folder, chat_folder_id, agent, \
+     worktree, worktree_branch";
 
 fn session(row: SessionTuple) -> SessionRow {
-    let (
-        id,
-        project_id,
-        title,
-        created_at,
-        updated_at,
-        provider,
-        model,
-        effort,
-        approval_mode,
-        pinned_at,
-        archived_at,
-        kind,
-        folder,
-        chat_folder_id,
-        agent,
-    ) = row;
-    let model = match (provider, model, effort) {
-        (Some(provider), Some(model), Some(effort)) => Some(SessionModelRow {
-            provider,
-            model,
-            effort,
-        }),
-        _ => None,
-    };
-    SessionRow {
-        id,
-        project_id,
-        title,
-        created_at,
-        updated_at,
-        model,
-        approval_mode,
-        pinned: pinned_at.is_some(),
-        archived: archived_at.is_some(),
-        kind,
-        folder,
-        chat_folder_id,
-        agent,
-    }
+    row.0
 }
 
 /// Applies `update` to a session without counting as activity; false when
@@ -237,6 +234,22 @@ pub async fn set_rating(
 pub async fn delete_session(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
     let done = sqlx::query("DELETE FROM sessions WHERE id = ?1")
         .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// Records the git worktree session `id` works in; false when the session
+/// does not exist.
+pub async fn set_session_worktree(
+    pool: &SqlitePool,
+    id: &str,
+    worktree: &WorktreeRow,
+) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE sessions SET worktree = ?2, worktree_branch = ?3 WHERE id = ?1")
+        .bind(id)
+        .bind(&worktree.path)
+        .bind(&worktree.branch)
         .execute(pool)
         .await?;
     Ok(done.rows_affected() == 1)

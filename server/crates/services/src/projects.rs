@@ -40,6 +40,9 @@ pub enum ProjectError {
     TargetExists(String),
     #[error("cannot move the chat's folder: {0}")]
     MoveFailed(String),
+    /// Why a session's worktree cannot be made or removed.
+    #[error("{0}")]
+    Worktree(String),
     #[error(transparent)]
     Db(#[from] DbError),
 }
@@ -87,6 +90,11 @@ pub(crate) fn session(row: SessionRow) -> Session {
         archived: row.archived,
         chat_folder_id: row.chat_folder_id,
         agent: row.agent,
+        worktree: row.worktree.map(|w| api_types::SessionWorktree {
+            removed: !std::path::Path::new(&w.path).is_dir(),
+            path: w.path,
+            branch: w.branch,
+        }),
     }
 }
 
@@ -200,6 +208,49 @@ pub async fn create_session(
     Ok((session(row), PathBuf::from(project.path)))
 }
 
+/// Where sessions' own worktrees are made: one folder per session, in the
+/// app's data folder, so none lies inside a project's working copy.
+pub fn worktrees_root() -> PathBuf {
+    utils::data_dir().join("worktrees")
+}
+
+/// Creates a session in a project that works in a new git worktree of it,
+/// at `<worktrees_root>/<session id>` on a new branch
+/// `ingenious/<start of the session id>` (PRD §6.3 Isolated workspaces).
+/// Returns it with the worktree's folder. Nothing is stored when the
+/// worktree cannot be made.
+pub async fn create_worktree_session(
+    pool: &SqlitePool,
+    project_id: &str,
+    model: Option<&SessionModel>,
+    worktrees_root: &std::path::Path,
+) -> Result<(Session, PathBuf), ProjectError> {
+    let (session, repo) = create_session(pool, project_id, model).await?;
+    let path = worktrees_root.join(&session.id);
+    let branch = format!("ingenious/{}", &session.id[..session.id.len().min(8)]);
+    let made = {
+        let (repo, path, branch) = (repo.clone(), path.clone(), branch.clone());
+        tokio::task::spawn_blocking(move || {
+            std::fs::create_dir_all(path.parent().unwrap_or(&path))
+                .map_err(|e| format!("cannot create the worktrees folder: {e}"))?;
+            git::add_worktree(&repo, &path, &branch)
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|made| made)
+    };
+    if let Err(reason) = made {
+        db::delete_session(pool, &session.id).await?;
+        return Err(ProjectError::Worktree(reason));
+    }
+    let row = db::WorktreeRow {
+        path: path.to_string_lossy().into_owned(),
+        branch,
+    };
+    db::set_session_worktree(pool, &session.id, &row).await?;
+    Ok((get_session(pool, &session.id).await?, path))
+}
+
 /// A session by id.
 pub async fn get_session(pool: &SqlitePool, session_id: &str) -> Result<Session, ProjectError> {
     db::get_session(pool, session_id)
@@ -263,9 +314,12 @@ pub async fn session_settings(
     Ok(Some((folder, row.model.and_then(session_model))))
 }
 
-/// The folder a session's agent works in: its project's, or a chat's
-/// scratch folder.
+/// The folder a session's agent works in: its own worktree, its project's,
+/// or a chat's scratch folder.
 async fn folder_of(pool: &SqlitePool, row: &SessionRow) -> Result<PathBuf, ProjectError> {
+    if let Some(worktree) = &row.worktree {
+        return Ok(PathBuf::from(&worktree.path));
+    }
     match (&row.project_id, &row.folder) {
         (Some(project_id), _) => Ok(PathBuf::from(get_project(pool, project_id).await?.path)),
         (None, Some(folder)) => Ok(PathBuf::from(folder)),

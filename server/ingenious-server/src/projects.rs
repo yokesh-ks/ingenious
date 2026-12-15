@@ -76,10 +76,14 @@ pub fn router() -> Router<Arc<AppState>> {
             get(project_directory::<SESSION>),
         )
         .route("/sessions/{id}/open-in", post(open_session_folder_in))
-        .route("/projects/{id}/git/status", get(git_status))
-        .route("/projects/{id}/git/branch", post(create_branch))
-        .route("/projects/{id}/git/commit", post(commit))
-        .route("/projects/{id}/git/push", post(push))
+        .route("/projects/{id}/git/status", get(git_status::<PROJECT>))
+        .route("/projects/{id}/git/branch", post(create_branch::<PROJECT>))
+        .route("/projects/{id}/git/commit", post(commit::<PROJECT>))
+        .route("/projects/{id}/git/push", post(push::<PROJECT>))
+        .route("/sessions/{id}/git/status", get(git_status::<SESSION>))
+        .route("/sessions/{id}/git/branch", post(create_branch::<SESSION>))
+        .route("/sessions/{id}/git/commit", post(commit::<SESSION>))
+        .route("/sessions/{id}/git/push", post(push::<SESSION>))
         .route("/sessions/{id}/commit-message", post(draft_commit_message))
         .route("/sessions/{id}/pull-request", post(open_pull_request))
         .route("/terminal/shells", get(crate::terminal::terminal_shells))
@@ -150,7 +154,8 @@ impl From<ProjectError> for ApiFailure {
             | ProjectError::NoProject
             | ProjectError::NotAChat
             | ProjectError::NotAChatForFolder
-            | ProjectError::MoveTarget(_) => StatusCode::BAD_REQUEST,
+            | ProjectError::MoveTarget(_)
+            | ProjectError::Worktree(_) => StatusCode::BAD_REQUEST,
             ProjectError::TargetExists(_) => StatusCode::CONFLICT,
             ProjectError::NotFound | ProjectError::ChatFolderNotFound => StatusCode::NOT_FOUND,
             ProjectError::MoveFailed(e) => {
@@ -501,40 +506,39 @@ async fn project_files<const BY_SESSION: bool>(
     Ok(Json(list))
 }
 
-/// The project's branch and how many files have changes.
-async fn git_status(
+/// The branch and how many files have changes, of a project's folder or of
+/// a session's (its own worktree, when it has one).
+async fn git_status<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> ApiResult<GitStatus> {
-    let project = projects::get_project(&state.db, &id).await?;
-    tokio::task::spawn_blocking(move || git::status(std::path::Path::new(&project.path)))
+    in_folder::<BY_SESSION, _>(&state, &id, git::status)
         .await
-        .map_err(|e| ApiFailure::internal(e.to_string()))?
         .map(Json)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))
 }
 
-/// Runs a git operation on project `id` off the async runtime; a git
-/// failure is the user's to fix, so it is a bad request.
-async fn in_project<T: Send + 'static>(
+/// Runs a git operation off the async runtime in the folder a folder
+/// route's id names: a project's, or a session's own (its worktree, when it
+/// has one). A git failure is the user's to fix, so it is a bad request.
+async fn in_folder<const BY_SESSION: bool, T: Send + 'static>(
     state: &AppState,
     id: &str,
     op: impl FnOnce(&std::path::Path) -> Result<T, String> + Send + 'static,
 ) -> Result<T, ApiFailure> {
-    let project = projects::get_project(&state.db, id).await?;
-    tokio::task::spawn_blocking(move || op(std::path::Path::new(&project.path)))
+    let root = folder_root::<BY_SESSION>(state, id).await?;
+    tokio::task::spawn_blocking(move || op(std::path::Path::new(&root)))
         .await
         .map_err(|e| ApiFailure::internal(e.to_string()))?
         .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))
 }
 
 /// Creates and checks out a branch; returns the new status.
-async fn create_branch(
+async fn create_branch<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Json(body): Json<CreateBranchRequest>,
 ) -> ApiResult<GitStatus> {
-    in_project(&state, &id, move |dir| {
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| {
         git::create_branch(dir, &body.name)?;
         git::status(dir)
     })
@@ -543,21 +547,24 @@ async fn create_branch(
 }
 
 /// Commits every change with the user's message.
-async fn commit(
+async fn commit<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Json(body): Json<CommitRequest>,
 ) -> ApiResult<CommitResult> {
-    in_project(&state, &id, move |dir| git::commit(dir, &body.message))
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| git::commit(dir, &body.message))
         .await
         .map(Json)
 }
 
 /// Pushes the current branch to its remote with the user's git
 /// credentials.
-async fn push(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> ApiResult<PushResult> {
+async fn push<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<PushResult> {
     let token = crate::github::token(&state).await;
-    in_project(&state, &id, move |dir| {
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| {
         git::push_with(dir, token.as_deref())
     })
     .await
@@ -575,8 +582,8 @@ async fn draft_commit_message(
 ) -> ApiResult<CommitMessageDraft> {
     let session = projects::get_session(&state.db, &id).await?;
     crate::routes::ensure_open(&state, &id).await;
-    let project_id = session.project_id.ok_or(ProjectError::NoProject)?;
-    let changes = in_project(&state, &project_id, |dir| {
+    session.project_id.ok_or(ProjectError::NoProject)?;
+    let changes = in_folder::<SESSION, _>(&state, &id, |dir| {
         git::describe_changes(dir, MAX_DRAFT_DIFF_BYTES)
     })
     .await?;
@@ -597,9 +604,9 @@ async fn open_pull_request(
 ) -> ApiResult<PullRequestResult> {
     let session = projects::get_session(&state.db, &id).await?;
     crate::routes::ensure_open(&state, &id).await;
-    let project_id = session.project_id.ok_or(ProjectError::NoProject)?;
-    let (owner, repo) = in_project(&state, &project_id, git::remote_owner_repo).await?;
-    let (branch, base) = in_project(&state, &project_id, |dir| {
+    session.project_id.ok_or(ProjectError::NoProject)?;
+    let (owner, repo) = in_folder::<SESSION, _>(&state, &id, git::remote_owner_repo).await?;
+    let (branch, base) = in_folder::<SESSION, _>(&state, &id, |dir| {
         let status = git::status(dir)?;
         let branch = status
             .branch
@@ -609,7 +616,7 @@ async fn open_pull_request(
     })
     .await?;
     let base_branch = base.strip_prefix("origin/").unwrap_or(&base).to_string();
-    let changes = in_project(&state, &project_id, move |dir| {
+    let changes = in_folder::<SESSION, _>(&state, &id, move |dir| {
         git::describe_branch_changes(dir, &base, MAX_DRAFT_DIFF_BYTES)
     })
     .await?;
@@ -928,8 +935,10 @@ fn unusable_model(err: ModelError) -> ApiFailure {
     ApiFailure(status, err.to_string())
 }
 
-/// Creates a session with the chosen model, or the catalog default. Refused
-/// before anything is stored when no configured provider can serve it.
+/// Creates a session with the chosen model, or the catalog default, in its
+/// own new git worktree when the body asks for one. Refused before anything
+/// is stored when no configured provider can serve it or the worktree
+/// cannot be made.
 async fn create_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -937,7 +946,17 @@ async fn create_session(
 ) -> ApiResult<Session> {
     let body = body.map(|Json(body)| body).unwrap_or_default();
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
-    let (session, folder) = projects::create_session(&state.db, &id, Some(&choice)).await?;
+    let (session, folder) = if body.worktree == Some(true) {
+        projects::create_worktree_session(
+            &state.db,
+            &id,
+            Some(&choice),
+            &projects::worktrees_root(),
+        )
+        .await?
+    } else {
+        projects::create_session(&state.db, &id, Some(&choice)).await?
+    };
     start_session(
         &state,
         session,
@@ -3456,6 +3475,102 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         assert_eq!(fs::read_to_string(&file).unwrap(), "hi\n");
+    }
+
+    fn git_out(dir: &std::path::Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    #[tokio::test]
+    async fn a_worktree_sessions_agent_edits_only_its_worktree_on_a_new_branch() {
+        let data = crate::test_support::chat_data_dir();
+        let (api, state) = start_with(Arc::new(WritesHello(Default::default()))).await;
+        let (pid, repo) = git_project(&api).await;
+
+        let (status, session) = post_json(
+            &format!("{api}/projects/{pid}/sessions"),
+            json!({ "approval_mode": "full_auto", "worktree": true }),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK, "{session}");
+        let id = session["id"].as_str().unwrap();
+        let worktree = data.join("worktrees").join(id);
+        assert_eq!(
+            session["worktree"]["path"],
+            json!(worktree.to_string_lossy())
+        );
+        let branch = session["worktree"]["branch"].as_str().unwrap().to_string();
+        assert!(branch.starts_with("ingenious/"), "{branch}");
+        assert_eq!(session["worktree"]["removed"], false);
+        assert!(!worktree.starts_with(&repo));
+        let (_, sandbox) = get_json(&format!("{api}/sessions/{id}/sandbox")).await;
+        assert_eq!(
+            sandbox["writable"],
+            json!([worktree.canonicalize().unwrap().to_string_lossy()])
+        );
+
+        crate::routes::handle_client_message(
+            &state,
+            &json!({ "type": "send_message", "session_id": id, "text": "write hello.txt" })
+                .to_string(),
+        )
+        .await;
+        let file = worktree.join("hello.txt");
+        for _ in 0..200 {
+            if file.is_file() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), "hi\n");
+
+        // The working copy and its branch are untouched.
+        assert!(!repo.join("hello.txt").exists());
+        assert_eq!(git_out(&repo, &["status", "--porcelain"]), "");
+        assert_eq!(git_out(&repo, &["branch", "--show-current"]), "main");
+        // The session's git status is its worktree's.
+        let (_, git) = get_json(&format!("{api}/sessions/{id}/git/status")).await;
+        assert_eq!(
+            git,
+            json!({ "branch": branch, "detached": false, "staged": 0, "changed": 1 })
+        );
+        let (_, git) = get_json(&format!("{api}/projects/{pid}/git/status")).await;
+        assert_eq!(git["branch"], "main");
+        assert_eq!(git["changed"], 0);
+        // The session's file routes read the worktree.
+        let (_, files) = get_json(&format!("{api}/sessions/{id}/files")).await;
+        assert!(files["files"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("hello.txt")));
+    }
+
+    #[tokio::test]
+    async fn a_worktree_session_is_refused_where_no_worktree_can_be_made() {
+        crate::test_support::chat_data_dir();
+        let (api, _) = start().await;
+        // `folders()` repos have an empty .git folder: not a usable repo.
+        let repo = folders().join("repo");
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+
+        let (status, body) = post_json(
+            &format!("{api}/projects/{pid}/sessions"),
+            json!({ "worktree": true }),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert!(body["error"].as_str().unwrap().contains("commit"), "{body}");
+        let (_, sessions) = get_json(&format!("{api}/projects/{pid}/sessions")).await;
+        assert_eq!(sessions, json!([]));
     }
 
     #[tokio::test]

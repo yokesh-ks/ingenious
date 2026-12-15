@@ -173,12 +173,15 @@ export const api = {
     request<Session>(`/api/sessions/${encodeURIComponent(id)}/fork`, { method: "POST" }),
   listSessions: (projectId: string) =>
     request<Session[]>(`/api/projects/${encodeURIComponent(projectId)}/sessions`),
-  /** Creates a session with `model`, or the server's default without one. */
-  createSession: (projectId: string, model?: SessionModel) =>
-    post<Session>(
-      `/api/projects/${encodeURIComponent(projectId)}/sessions`,
-      model ? { model } : {},
-    ),
+  /**
+   * Creates a session with `model`, or the server's default without one; in
+   * its own new git worktree when `worktree` is true.
+   */
+  createSession: (projectId: string, model?: SessionModel, { worktree = false } = {}) =>
+    post<Session>(`/api/projects/${encodeURIComponent(projectId)}/sessions`, {
+      ...(model ? { model } : {}),
+      ...(worktree ? { worktree } : {}),
+    }),
   /** Every chat, pinned ones first (PRD §6.2 Chats). */
   listChats: () => request<Session[]>("/api/chats"),
   /**
@@ -275,8 +278,8 @@ export const api = {
     post<CommitMessageDraft>(`/api/sessions/${encodeURIComponent(sessionId)}/commit-message`, {}),
   openPullRequest: (sessionId: string) =>
     post<PullRequestResult>(`/api/sessions/${encodeURIComponent(sessionId)}/pull-request`, {}),
-  gitStatus: (projectId: string) =>
-    request<GitStatus>(`/api/projects/${encodeURIComponent(projectId)}/git/status`),
+  /** The git status of a project's folder, or of a session's own folder. */
+  gitStatus: (folder: FolderSource) => request<GitStatus>(`${folderRoute(folder)}/git/status`),
   modelCatalog: () => request<ModelCatalog>("/api/models"),
   setSessionModel: (sessionId: string, model: SessionModel) =>
     post<Session>(

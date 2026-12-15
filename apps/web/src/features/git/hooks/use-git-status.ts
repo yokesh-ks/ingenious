@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/api/client";
+import { api, type FolderSource } from "@/api/client";
 import type { GitStatus } from "@/api/types";
 import { sessionSocketUrl } from "@/features/session/hooks/use-session";
 
@@ -21,19 +21,24 @@ const REFRESH_ON = new Set([
 ]);
 
 /**
- * The project's branch and change counts, kept current as the agent works.
- * A chat (`null`) has no project, so no status is read.
+ * The branch and change counts of a project's folder, or of a session's own
+ * folder (`{ session }`, as for a session in its own worktree), kept current
+ * as the agent works. A chat (`null`) has no project, so no status is read.
  */
 export function useGitStatus(
-  projectId: string | null,
+  folder: FolderSource | null,
   { createSocket = defaultCreateSocket }: Options = {},
 ) {
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A stable key, so a new `{ session }` object for the same session does
+  // not reload.
+  const key = folder === null ? null : typeof folder === "string" ? folder : `s:${folder.session}`;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names the folder
   const reload = useCallback(() => {
-    if (projectId === null) return;
-    api.gitStatus(projectId).then(
+    if (folder === null) return;
+    api.gitStatus(folder).then(
       (found) => {
         setStatus(found);
         setError(null);
@@ -43,10 +48,10 @@ export function useGitStatus(
         setError(err.message);
       },
     );
-  }, [projectId]);
+  }, [key]);
 
   useEffect(() => {
-    if (projectId === null) return;
+    if (key === null) return;
     reload();
     const socket = createSocket(sessionSocketUrl(window.location));
     socket.onmessage = (message: MessageEvent<string>) => {
@@ -58,7 +63,7 @@ export function useGitStatus(
       }
     };
     return () => socket.close();
-  }, [projectId, reload, createSocket]);
+  }, [key, reload, createSocket]);
 
   return { status, error, reload };
 }

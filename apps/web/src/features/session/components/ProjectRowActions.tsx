@@ -1,5 +1,6 @@
 import {
   FolderOpenIcon,
+  GitBranchPlusIcon,
   MoreHorizontalIcon,
   PlusIcon,
   SquarePenIcon,
@@ -58,11 +59,12 @@ export default function ProjectRowActions({
     setDialog(next);
   }
 
-  async function newSession() {
+  /** Starts a session, in its own new git worktree when `worktree` is true. */
+  async function newSession(worktree = false) {
     onError(null);
     setBusy(true);
     try {
-      const created = await api.createSession(project.id);
+      const created = await api.createSession(project.id, undefined, { worktree });
       notifySessionsChanged(project.id);
       onSessionCreated();
       navigate(`/projects/${project.id}/sessions/${created.id}`);
@@ -122,6 +124,10 @@ export default function ProjectRowActions({
           // Focus belongs in the dialog an item opens, not back on the trigger.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
+          <DropdownMenuItem disabled={busy} onSelect={() => newSession(true)}>
+            <GitBranchPlusIcon /> New session in a worktree
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => openDialog("rename")}>
             <SquarePenIcon /> Rename
           </DropdownMenuItem>
@@ -141,7 +147,7 @@ export default function ProjectRowActions({
         aria-label={`New session in ${project.name}`}
         disabled={busy}
         className="disabled:opacity-50"
-        onClick={newSession}
+        onClick={() => newSession()}
       >
         <PlusIcon />
       </SidebarMenuAction>

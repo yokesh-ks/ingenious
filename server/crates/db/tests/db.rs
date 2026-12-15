@@ -70,6 +70,7 @@ async fn sessions_are_created_in_a_project_and_found_by_id() {
             folder: None,
             chat_folder_id: None,
             agent: None,
+            worktree: None,
         }
     );
     assert_eq!(db::get_session(&pool, &s.id).await.unwrap(), Some(s));
@@ -370,6 +371,7 @@ async fn the_chats_migration_keeps_existing_project_sessions() {
             folder: None,
             chat_folder_id: None,
             agent: None,
+            worktree: None,
         }
     );
     assert_eq!(
@@ -448,4 +450,28 @@ async fn a_chat_started_in_a_folder_keeps_the_instruction_it_started_with() {
         Some("Answer in French.")
     );
     assert!(db::list_chat_folders(&pool).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_session_records_the_worktree_it_works_in() {
+    let pool = pool().await;
+    let p = db::upsert_project(&pool, "/a", "a", 1).await.unwrap();
+    let s = db::create_session(&pool, &p.id, "New session", 5)
+        .await
+        .unwrap();
+    let worktree = db::WorktreeRow {
+        path: "/data/worktrees/x".into(),
+        branch: "ingenious/x".into(),
+    };
+
+    assert!(db::set_session_worktree(&pool, &s.id, &worktree)
+        .await
+        .unwrap());
+    assert!(!db::set_session_worktree(&pool, "nope", &worktree)
+        .await
+        .unwrap());
+
+    let found = db::get_session(&pool, &s.id).await.unwrap().unwrap();
+    assert_eq!(found.worktree, Some(worktree));
+    assert_eq!(db::list_sessions(&pool, &p.id).await.unwrap()[0], found);
 }

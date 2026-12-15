@@ -59,6 +59,16 @@ describe("api client", () => {
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ model });
     await api.createSession("p1");
     expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({});
+    await api.createSession("p1", undefined, { worktree: true });
+    expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toEqual({ worktree: true });
+  });
+
+  it("reads a session's own git status through its session's route", async () => {
+    const fetch = fakeFetch({
+      "GET /api/sessions/s1/git/status": { branch: "x", detached: false, staged: 0, changed: 0 },
+    });
+    await api.gitStatus({ session: "s1" });
+    expect(String(fetch.mock.calls[0][0])).toBe("/api/sessions/s1/git/status");
   });
 
   it("sets a session's approval mode", async () => {
