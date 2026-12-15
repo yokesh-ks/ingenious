@@ -42,6 +42,7 @@ import type {
   SetProviderCustomizationRequest,
   SetRatingRequest,
   SetSessionModelRequest,
+  SetSkillEnabledRequest,
   Skill,
   TerminalShells,
   TurnRating,
@@ -305,6 +306,25 @@ export const api = {
   /** The skills a session can run by name from the composer. */
   sessionSkills: (sessionId: string) =>
     request<Skill[]>(`/api/sessions/${encodeURIComponent(sessionId)}/skills`),
+  /** Every installed skill, on or off, for Settings. */
+  skills: () => request<Skill[]>("/api/skills"),
+  /** Turns a skill on or off. */
+  setSkillEnabled: (id: string, enabled: boolean) =>
+    post<Skill>(
+      `/api/skills/${encodeURIComponent(id)}`,
+      { enabled } satisfies SetSkillEnabledRequest,
+      "PATCH",
+    ),
+  /** Deletes a skill's folder; a built-in skill cannot be deleted. */
+  deleteSkill: (id: string) =>
+    request<void>(`/api/skills/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** The files in a skill's folder, `SKILL.md` first. */
+  skillFiles: (id: string) => request<FileList>(`/api/skills/${encodeURIComponent(id)}/files`),
+  /** One text file of a skill. */
+  skillFile: (id: string, path: string) =>
+    request<FileContent>(
+      `/api/skills/${encodeURIComponent(id)}/file?path=${encodeURIComponent(path)}`,
+    ),
   /** Shows the OS folder dialog and resolves when the user has answered it. */
   pickFolder: () => post<PickedFolder>("/api/fs/pick-folder", {}),
 };

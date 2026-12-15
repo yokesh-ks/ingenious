@@ -155,6 +155,7 @@ describe("App", () => {
       ["Session defaults", "/settings/defaults"],
       ["Shortcuts", "/settings/shortcuts"],
       ["Projects", "/settings/projects"],
+      ["Skills", "/settings/skills"],
       ["GitHub", "/settings/github"],
       ["Archived Sessions", "/settings/archived"],
       ["Server", "/settings/server"],

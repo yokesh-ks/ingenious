@@ -402,11 +402,14 @@ describe("Composer", () => {
     beforeEach(() => {
       vi.spyOn(api, "sessionSkills").mockResolvedValue([
         {
+          id: "user:weekly-report",
           name: "weekly-report",
           description: "Write the weekly report",
           source: "user",
           path: "/home/a/.agents/skills/weekly-report",
           enabled: true,
+          project_id: null,
+          project: null,
         },
       ]);
     });

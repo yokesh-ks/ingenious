@@ -140,10 +140,11 @@ impl ExecReport {
     }
 }
 
-/// Runs `ingenious exec` with the database at `db_path` and returns the
-/// process's exit code. Ctrl-C stops the task.
-pub async fn main(db_path: &str, args: ExecArgs) -> i32 {
-    let report = match crate::build_state(db_path).await {
+/// Runs `ingenious exec` with the database at `db_path` and the built-in
+/// skills in `builtin_skills_dir`, and returns the process's exit code.
+/// Ctrl-C stops the task.
+pub async fn main(db_path: &str, builtin_skills_dir: Option<PathBuf>, args: ExecArgs) -> i32 {
+    let report = match crate::build_state(db_path, builtin_skills_dir).await {
         Ok(state) => {
             let stop = async {
                 tokio::signal::ctrl_c().await.ok();

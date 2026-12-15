@@ -8,6 +8,7 @@ import ProviderKeys from "@/features/settings/components/ProviderKeys";
 import ServerSection from "@/features/settings/components/ServerSection";
 import SessionDefaultsForm from "@/features/settings/components/SessionDefaultsForm";
 import ShortcutsSection from "@/features/settings/components/ShortcutsSection";
+import SkillsSection from "@/features/settings/components/SkillsSection";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/features/settings/settings-sections";
 
 const PAGES: Record<SettingsSectionId, ComponentType> = {
@@ -18,6 +19,7 @@ const PAGES: Record<SettingsSectionId, ComponentType> = {
   defaults: SessionDefaultsForm,
   shortcuts: ShortcutsSection,
   projects: ProjectsSection,
+  skills: SkillsSection,
   github: GitHubSection,
   server: ServerSection,
 };
