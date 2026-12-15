@@ -116,6 +116,8 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     let state = Arc::new(state);
+    // Runs scheduled chats while the server is up (PRD §6.2 Scheduled chats).
+    schedules::spawn(state.clone(), Arc::new(services::projects::now_ms));
 
     let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
     let app = routes::router()

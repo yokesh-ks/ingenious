@@ -1643,6 +1643,8 @@ pub fn typescript_bindings() -> String {
         Schedule::decl(&cfg),
         CreateScheduleRequest::decl(&cfg),
         UpdateScheduleRequest::decl(&cfg),
+        ScheduleRunStatus::decl(&cfg),
+        ScheduleRun::decl(&cfg),
         OpenApp::decl(&cfg),
         OpenInRequest::decl(&cfg),
         FileApplication::decl(&cfg),
