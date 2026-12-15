@@ -1,4 +1,4 @@
-# 0023. Write slide decks with a dependency-free Node script
+# 0022. Write slide decks with a dependency-free Node script
 
 - **Status:** Proposed
 - **Date:** 2026-12-15

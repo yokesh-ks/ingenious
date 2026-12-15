@@ -28,5 +28,5 @@ new ADR that supersedes the old one. See
 | [0018](0018-ship-a-model-catalog-derived-from-litellm.md) | Ship a model catalog derived from LiteLLM's model list | Proposed | 2026-12-15 |
 | [0019](0019-connect-mcp-servers-with-a-hand-written-json-rpc-client.md) | Connect MCP servers with a hand-written JSON-RPC client | Proposed | 2026-12-15 |
 | [0020](0020-load-plugins-from-a-folder-as-programs-the-agent-runs.md) | Load plugins from a folder as programs the agent runs | Proposed | 2026-12-15 |
-| [0022](0022-run-hooks-from-a-json-file-through-the-sandboxed-shell.md) | Run hooks from a JSON file through the sandboxed shell | Proposed | 2026-12-15 |
-| [0023](0023-write-slide-decks-with-a-dependency-free-node-script.md) | Write slide decks with a dependency-free Node script | Proposed | 2026-12-15 |
+| [0021](0021-run-hooks-from-a-json-file-through-the-sandboxed-shell.md) | Run hooks from a JSON file through the sandboxed shell | Proposed | 2026-12-15 |
+| [0022](0022-write-slide-decks-with-a-dependency-free-node-script.md) | Write slide decks with a dependency-free Node script | Proposed | 2026-12-15 |

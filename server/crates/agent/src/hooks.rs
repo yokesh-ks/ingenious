@@ -1,4 +1,4 @@
-//! Hooks (PRD §6.1 Hooks; ADR 0022): the user's own scripts, run before or
+//! Hooks (PRD §6.1 Hooks; ADR 0021): the user's own scripts, run before or
 //! after a tool call. They are listed in `hooks.json` in the hooks folder:
 //!
 //! ```json
