@@ -20,6 +20,7 @@ import { useProject } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
 import { useReplyRatings } from "@/features/session/hooks/use-reply-ratings";
 import { useSession } from "@/features/session/hooks/use-session";
+import { useSessionChoices } from "@/features/session/hooks/use-session-choices";
 import type { TurnRecord } from "@/features/session/session-reducer";
 import StatisticsView from "@/features/stats/components/StatisticsView";
 import TrajectoryView from "@/features/trajectory/components/TrajectoryView";
@@ -42,8 +43,22 @@ interface ProjectPageProps {
   sessionId: string | null;
 }
 
-/** The project's open session: header, chat and the workspace panel. */
-function SessionPane({
+/** The git branch and status above the composer of a project's session. */
+function ProjectComposerBar({ projectId }: { projectId: string }) {
+  const git = useGitStatus(projectId);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <ProjectPicker projectId={projectId} />
+      <GitBadge status={git.status} />
+    </div>
+  );
+}
+
+/**
+ * An open session: header, chat and the workspace panel. A chat (`projectId`
+ * `null`) has no project, so no branch, project picker or workspace panel.
+ */
+export function SessionPane({
   projectId,
   sessionId,
   model,
@@ -55,7 +70,7 @@ function SessionPane({
   savingModel,
   sessionTitle,
 }: {
-  projectId: string;
+  projectId: string | null;
   sessionId: string;
   model: SessionModel | null;
   catalog: ReturnType<typeof useModelCatalog>["catalog"];
@@ -66,7 +81,6 @@ function SessionPane({
   savingModel: boolean;
   sessionTitle: string;
 }) {
-  const git = useGitStatus(projectId);
   const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
   const {
@@ -202,7 +216,7 @@ function SessionPane({
             <SessionWorkspace
               state={state}
               connected={connected}
-              projectId={projectId}
+              projectId={projectId ?? undefined}
               onSend={send}
               onStop={stop}
               onAnswerApproval={answerApproval}
@@ -218,12 +232,7 @@ function SessionPane({
                   : undefined
               }
               footer={<SessionMetrics sessionId={sessionId} refreshKey={metricsKey(state.turns)} />}
-              composerBar={
-                <div className="flex items-center justify-between gap-2">
-                  <ProjectPicker projectId={projectId} />
-                  <GitBadge status={git.status} />
-                </div>
-              }
+              composerBar={projectId && <ProjectComposerBar projectId={projectId} />}
               startControls={
                 <ApprovalModePicker
                   mode={approvalMode}
@@ -265,16 +274,18 @@ function SessionPane({
             />
           )}
         </div>
-        <WorkspacePanel
-          key={sessionId}
-          projectId={projectId}
-          sessionId={sessionId}
-          changedFiles={state.changedFiles}
-          onRevertAll={revertAll}
-          busy={state.running}
-          control={panel}
-          log={{ events, hasOlder, loadingOlder, onLoadOlder: loadOlder }}
-        />
+        {projectId && (
+          <WorkspacePanel
+            key={sessionId}
+            projectId={projectId}
+            sessionId={sessionId}
+            changedFiles={state.changedFiles}
+            onRevertAll={revertAll}
+            busy={state.running}
+            control={panel}
+            log={{ events, hasOlder, loadingOlder, onLoadOlder: loadOlder }}
+          />
+        )}
       </div>
     </OpenFileContext.Provider>
   );
@@ -284,8 +295,11 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
   const [error, setError] = useState<string | null>(null);
   const { sessions, error: sessionsError, reload } = useProjectSessions(projectId);
   const models = useModelCatalog();
-  const [savingMode, setSavingMode] = useState(false);
-  const [savingModel, setSavingModel] = useState(false);
+  const { savingMode, savingModel, changeApprovalMode, changeModel } = useSessionChoices(
+    sessionId,
+    reload,
+    setError,
+  );
   const active = sessions?.find((s) => s.id === sessionId) ?? null;
   // Guards against creating a second first session when the effect below
   // runs again before the first request returns.
@@ -319,34 +333,6 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
       },
     );
   }, [projectId, sessionId, sessions, reload, catalogKnown, noProvider]);
-
-  async function changeApprovalMode(mode: ApprovalMode) {
-    if (!sessionId) return;
-    setSavingMode(true);
-    setError(null);
-    try {
-      await api.setApprovalMode(sessionId, mode);
-      reload();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setSavingMode(false);
-    }
-  }
-
-  async function changeModel(model: SessionModel) {
-    if (!sessionId) return;
-    setSavingModel(true);
-    setError(null);
-    try {
-      await api.setSessionModel(sessionId, model);
-      reload();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setSavingModel(false);
-    }
-  }
 
   const shownError = error ?? sessionsError;
 

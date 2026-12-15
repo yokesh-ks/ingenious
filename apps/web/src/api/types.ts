@@ -65,7 +65,13 @@ export type SessionDefaults = {
  */
 model: SessionModel | null, approval_mode: ApprovalMode, };
 
-export type Session = { id: string, project_id: string, title: string, created_at: number, updated_at: number, 
+export type SessionKind = "project" | "chat";
+
+export type Session = { id: string, 
+/**
+ * `None` for a chat.
+ */
+project_id: string | null, kind: SessionKind, title: string, created_at: number, updated_at: number, 
 /**
  * True while the agent is working in this session.
  */

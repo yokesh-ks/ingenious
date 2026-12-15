@@ -50,6 +50,31 @@ describe("App", () => {
     expect(within(breadcrumb).queryByText("ingenious")).not.toBeInTheDocument();
   });
 
+  it("shows a chat with its title at /chats/:sid, in the Work section", async () => {
+    window.history.replaceState(null, "", "/chats/c1");
+    fakeFetch({
+      "GET /api/projects": [],
+      "GET /api/chats": [
+        {
+          id: "c1",
+          project_id: null,
+          kind: "chat",
+          title: "Plan the trip",
+          created_at: 1,
+          updated_at: 1,
+          running: false,
+          pinned: false,
+          archived: false,
+        },
+      ],
+    });
+    render(<App />);
+    const breadcrumb = await screen.findByRole("navigation", { name: /breadcrumb/i });
+    expect(await within(breadcrumb).findByText("Plan the trip")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Work" })).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText(/ask ingenious/i)).toBeInTheDocument();
+  });
+
   it("shows not found for other paths", async () => {
     window.history.replaceState(null, "", "/nowhere");
     fakeFetch({ "GET /api/projects": [] });

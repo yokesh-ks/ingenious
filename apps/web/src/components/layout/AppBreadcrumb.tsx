@@ -8,6 +8,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { useProject } from "@/features/session/hooks/use-project";
+import { useChats } from "@/features/session/hooks/use-project-sessions";
 import { useSessionTitle } from "@/features/session/hooks/use-session-title";
 import { settingsSectionForPath } from "@/features/settings/settings-sections";
 import { Link, matchPath } from "@/lib/router";
@@ -19,9 +20,24 @@ export default function AppBreadcrumb({ path }: { path: string }) {
   const projectId = sessionMatch?.id ?? projectMatch?.id ?? null;
   const { project } = useProject(projectId);
   const sessionTitle = useSessionTitle(projectId, sessionMatch?.sessionId ?? null);
+  const chatMatch = matchPath("/chats/:sessionId", path);
+  const { sessions: chats, archived: archivedChats } = useChats(chatMatch !== null);
   const section = sectionForPath(path);
   const root = section && section.id !== "work" ? section.label : "Projects";
   const settingsPage = settingsSectionForPath(path);
+
+  if (chatMatch) {
+    const chat = [...(chats ?? []), ...archivedChats].find((c) => c.id === chatMatch.sessionId);
+    return (
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbPage>{chat?.title ?? chatMatch.sessionId}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+    );
+  }
 
   if (sessionMatch) {
     return (

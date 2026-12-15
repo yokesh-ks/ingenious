@@ -143,6 +143,10 @@ export const api = {
       `/api/projects/${encodeURIComponent(projectId)}/sessions`,
       model ? { model } : {},
     ),
+  /** Every chat, pinned ones first (PRD §6.2 Chats). */
+  listChats: () => request<Session[]>("/api/chats"),
+  /** Starts a chat in a new scratch folder, with the server's default model. */
+  createChat: () => post<Session>("/api/chats", {}),
   closeTerminal: (projectId: string, tab: string) =>
     request<void>(
       `/api/projects/${encodeURIComponent(projectId)}/terminal?${new URLSearchParams({ tab })}`,

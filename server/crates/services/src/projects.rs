@@ -3,14 +3,14 @@
 
 use std::path::PathBuf;
 
-use api_types::{ApprovalMode, Project, Session, SessionModel};
+use api_types::{ApprovalMode, Project, Session, SessionKind, SessionModel};
 use db::{DbError, ProjectRow, SessionModelRow, SessionRow};
 use sqlx::SqlitePool;
 
 use crate::folders::{inspect_folder, FolderError};
 
 const RECENT_LIMIT: i64 = 20;
-const NEW_SESSION_TITLE: &str = "New session";
+pub(crate) const NEW_SESSION_TITLE: &str = "New session";
 const MAX_TITLE_CHARS: usize = 60;
 
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +23,10 @@ pub enum ProjectError {
     BlankName,
     #[error("the session title cannot be empty")]
     BlankTitle,
+    #[error("a chat has no project")]
+    NoProject,
+    #[error("cannot create the chat's folder: {0}")]
+    ChatFolder(std::io::Error),
     #[error(transparent)]
     Db(#[from] DbError),
 }
@@ -46,8 +50,13 @@ fn project(row: ProjectRow) -> Project {
     }
 }
 
-fn session(row: SessionRow) -> Session {
+pub(crate) fn session(row: SessionRow) -> Session {
     Session {
+        kind: if row.kind == "chat" {
+            SessionKind::Chat
+        } else {
+            SessionKind::Project
+        },
         id: row.id,
         project_id: row.project_id,
         title: row.title,
@@ -134,10 +143,13 @@ pub async fn session_allows_network(
     pool: &SqlitePool,
     session_id: &str,
 ) -> Result<bool, ProjectError> {
-    let Some(row) = db::get_session(pool, session_id).await? else {
+    let Some(project_id) = db::get_session(pool, session_id)
+        .await?
+        .and_then(|row| row.project_id)
+    else {
         return Ok(false);
     };
-    Ok(get_project(pool, &row.project_id).await?.allow_network)
+    Ok(get_project(pool, &project_id).await?.allow_network)
 }
 
 /// Forgets a project and its sessions. Its folder on disk is not touched.
@@ -209,7 +221,7 @@ pub async fn set_session_model(
     get_session(pool, session_id).await
 }
 
-/// The project folder and model choice of `session_id`, or `None` for an
+/// The folder and model choice of `session_id`, or `None` for an
 /// unknown session.
 pub async fn session_settings(
     pool: &SqlitePool,
@@ -218,23 +230,30 @@ pub async fn session_settings(
     let Some(row) = db::get_session(pool, session_id).await? else {
         return Ok(None);
     };
-    let project = get_project(pool, &row.project_id).await?;
-    Ok(Some((
-        PathBuf::from(project.path),
-        row.model.and_then(session_model),
-    )))
+    let folder = folder_of(pool, &row).await?;
+    Ok(Some((folder, row.model.and_then(session_model))))
 }
 
-/// The project folder of `session_id`, or `None` for an unknown session.
+/// The folder a session's agent works in: its project's, or a chat's
+/// scratch folder.
+async fn folder_of(pool: &SqlitePool, row: &SessionRow) -> Result<PathBuf, ProjectError> {
+    match (&row.project_id, &row.folder) {
+        (Some(project_id), _) => Ok(PathBuf::from(get_project(pool, project_id).await?.path)),
+        (None, Some(folder)) => Ok(PathBuf::from(folder)),
+        (None, None) => Err(ProjectError::NotFound),
+    }
+}
+
+/// The folder `session_id` works in — its project's, or a chat's scratch
+/// folder — or `None` for an unknown session.
 pub async fn session_folder(
     pool: &SqlitePool,
     session_id: &str,
 ) -> Result<Option<PathBuf>, ProjectError> {
-    let Some(session) = db::get_session(pool, session_id).await? else {
+    let Some(row) = db::get_session(pool, session_id).await? else {
         return Ok(None);
     };
-    let project = get_project(pool, &session.project_id).await?;
-    Ok(Some(PathBuf::from(project.path)))
+    Ok(Some(folder_of(pool, &row).await?))
 }
 
 /// The sessions of a project, most recently active first.
@@ -315,15 +334,10 @@ pub async fn create_fork(pool: &SqlitePool, session_id: &str) -> Result<Session,
     let source = db::get_session(pool, session_id)
         .await?
         .ok_or(ProjectError::NotFound)?;
+    let project_id = source.project_id.ok_or(ProjectError::NoProject)?;
     let title = format!("{} (fork)", source.title);
-    let row = db::create_session_with(
-        pool,
-        &source.project_id,
-        &title,
-        now_ms(),
-        source.model.as_ref(),
-    )
-    .await?;
+    let row =
+        db::create_session_with(pool, &project_id, &title, now_ms(), source.model.as_ref()).await?;
     if let Some(mode) = &source.approval_mode {
         db::set_approval_mode(pool, &row.id, mode).await?;
     }

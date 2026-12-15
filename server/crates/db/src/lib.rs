@@ -42,7 +42,8 @@ pub struct ProjectRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionRow {
     pub id: String,
-    pub project_id: String,
+    /// `None` for a chat, which has no project.
+    pub project_id: Option<String>,
     pub title: String,
     /// Milliseconds since the Unix epoch.
     pub created_at: i64,
@@ -52,6 +53,10 @@ pub struct SessionRow {
     pub approval_mode: Option<String>,
     pub pinned: bool,
     pub archived: bool,
+    /// `project` or `chat`.
+    pub kind: String,
+    /// A chat's scratch folder; `None` for a project session.
+    pub folder: Option<String>,
 }
 
 /// What to change about a session; `None` leaves that part as it is.
@@ -85,7 +90,7 @@ fn project(row: ProjectTuple) -> ProjectRow {
 
 type SessionTuple = (
     String,
-    String,
+    Option<String>,
     String,
     i64,
     i64,
@@ -95,10 +100,12 @@ type SessionTuple = (
     Option<String>,
     Option<i64>,
     Option<i64>,
+    String,
+    Option<String>,
 );
 
 const SESSION_COLUMNS: &str = "id, project_id, title, created_at, updated_at, provider, model, \
-     effort, approval_mode, pinned_at, archived_at";
+     effort, approval_mode, pinned_at, archived_at, kind, folder";
 
 fn session(row: SessionTuple) -> SessionRow {
     let (
@@ -113,6 +120,8 @@ fn session(row: SessionTuple) -> SessionRow {
         approval_mode,
         pinned_at,
         archived_at,
+        kind,
+        folder,
     ) = row;
     let model = match (provider, model, effort) {
         (Some(provider), Some(model), Some(effort)) => Some(SessionModelRow {
@@ -132,6 +141,8 @@ fn session(row: SessionTuple) -> SessionRow {
         approval_mode,
         pinned: pinned_at.is_some(),
         archived: archived_at.is_some(),
+        kind,
+        folder,
     }
 }
 
@@ -361,6 +372,49 @@ pub async fn create_session_with(
     .fetch_one(pool)
     .await?;
     Ok(session(row))
+}
+
+/// Creates a chat: a session with no project whose scratch folder is
+/// `<chats_root>/<id>`. The caller creates the folder.
+pub async fn create_chat_session(
+    pool: &SqlitePool,
+    chats_root: &std::path::Path,
+    title: &str,
+    now: i64,
+    model: Option<&SessionModelRow>,
+) -> Result<SessionRow, DbError> {
+    let (id,): (String,) = sqlx::query_as("SELECT lower(hex(randomblob(16)))")
+        .fetch_one(pool)
+        .await?;
+    let folder = chats_root.join(&id);
+    let row: SessionTuple = sqlx::query_as(&format!(
+        "INSERT INTO sessions (id, project_id, kind, folder, title, created_at, updated_at,
+                               provider, model, effort)
+         VALUES (?1, NULL, 'chat', ?2, ?3, ?4, ?4, ?5, ?6, ?7)
+         RETURNING {SESSION_COLUMNS}"
+    ))
+    .bind(&id)
+    .bind(folder.to_string_lossy())
+    .bind(title)
+    .bind(now)
+    .bind(model.map(|m| m.provider.as_str()))
+    .bind(model.map(|m| m.model.as_str()))
+    .bind(model.map(|m| m.effort.as_str()))
+    .fetch_one(pool)
+    .await?;
+    Ok(session(row))
+}
+
+/// Every chat, pinned ones first, then the most recently active.
+pub async fn list_chats(pool: &SqlitePool) -> Result<Vec<SessionRow>, DbError> {
+    let rows: Vec<SessionTuple> = sqlx::query_as(&format!(
+        "SELECT {SESSION_COLUMNS} FROM sessions
+         WHERE kind = 'chat'
+         ORDER BY pinned_at IS NULL, pinned_at DESC, updated_at DESC, created_at DESC"
+    ))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(session).collect())
 }
 
 pub async fn get_session(pool: &SqlitePool, id: &str) -> Result<Option<SessionRow>, DbError> {
