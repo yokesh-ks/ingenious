@@ -1422,6 +1422,18 @@ pub struct Plugin {
     /// Why it failed to load.
     pub error: Option<String>,
     pub tools: Vec<ExtensionToolInfo>,
+    /// The model providers it adds.
+    pub providers: Vec<PluginProvider>,
+}
+
+/// A model provider a plugin adds; its models join the model catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PluginProvider {
+    /// The id it is registered under (`plugin__<plugin>__<provider>`).
+    pub id: String,
+    pub name: String,
+    /// Its models' names.
+    pub models: Vec<String>,
 }
 
 /// The plugins folder and the plugins found in it.
@@ -1679,6 +1691,7 @@ pub fn typescript_bindings() -> String {
         McpSecret::decl(&cfg),
         McpServer::decl(&cfg),
         Plugin::decl(&cfg),
+        PluginProvider::decl(&cfg),
         PluginList::decl(&cfg),
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),

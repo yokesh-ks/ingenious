@@ -1,25 +1,29 @@
 //! Extensions (PRD §6.1 MCP tools, §6.2 Plugin architecture; ADRs 0019 and
 //! 0020): tools that come from outside Ingenious's core. The agent offers
 //! them beside its built-in tools, in every request that may use tools,
-//! under the same approval rules.
+//! under the same approval rules. Plugins can also add model providers,
+//! registered beside the built-in ones.
 //!
 //! Plugins are loaded from the plugins folder; one that fails to load adds
-//! nothing, and the agent keeps working with the rest. Each MCP server the user configures is connected here and keeps its
-//! connection until it is changed, removed or reloaded. A server that fails
+//! nothing, and the agent keeps working with the rest. Each MCP server the
+//! user configures is connected here and keeps its connection until it is
+//! changed, removed or reloaded. A server that fails
 //! to start contributes no tools, and a session works without it; one that
 //! fails on a reload keeps its earlier connection in use.
 
 pub mod mcp;
 pub mod plugins;
+pub mod provider;
 
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     path::PathBuf,
     sync::{Arc, Mutex, OnceLock},
 };
 
 use api_types::{ExtensionState, ExtensionToolInfo};
 
+use crate::providers::Providers;
 use crate::tools::ToolSpec;
 
 /// The prefix of every tool an MCP server adds.
@@ -123,6 +127,17 @@ pub struct PluginStatus {
     pub description: String,
     pub dir: PathBuf,
     pub status: Status,
+    pub providers: Vec<PluginProviderInfo>,
+}
+
+/// A model provider a plugin adds, as Settings shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginProviderInfo {
+    /// The id it is registered under.
+    pub id: String,
+    pub name: String,
+    /// Its models' names.
+    pub models: Vec<String>,
 }
 
 struct PluginEntry {
@@ -137,6 +152,10 @@ struct PluginEntry {
 struct PluginState {
     folder: Option<PathBuf>,
     entries: BTreeMap<String, PluginEntry>,
+    /// Where plugins' model providers are registered, once set.
+    registry: Option<Providers>,
+    /// The ids of the providers plugins registered there.
+    registered: BTreeSet<String>,
 }
 
 /// The extensions the agent has, shared by every clone.
@@ -269,6 +288,17 @@ impl Extensions {
         self.plugins.lock().unwrap().folder = Some(folder);
     }
 
+    /// Registers plugins' model providers in `providers` from now on.
+    pub fn use_providers(&self, providers: Providers) {
+        self.plugins.lock().unwrap().registry = Some(providers);
+    }
+
+    /// The ids of the model providers plugins registered.
+    pub fn plugin_provider_ids(&self) -> Vec<String> {
+        let state = self.plugins.lock().unwrap();
+        state.registered.iter().cloned().collect()
+    }
+
     /// The folder plugins are loaded from, once set.
     pub fn plugin_folder(&self) -> Option<PathBuf> {
         self.plugins.lock().unwrap().folder.clone()
@@ -305,6 +335,7 @@ impl Extensions {
                     (found.id, entry)
                 })
                 .collect();
+            state.sync_providers();
         }
         self.plugin_statuses()
     }
@@ -336,8 +367,50 @@ impl Extensions {
                     error: entry.error.clone(),
                     tools: tool_infos(&entry.tools),
                 },
+                providers: entry
+                    .plugin
+                    .as_ref()
+                    .map(|plugin| {
+                        plugin
+                            .providers
+                            .iter()
+                            .map(|p| PluginProviderInfo {
+                                id: provider::provider_id(&plugin.id, &p.id),
+                                name: p.name.clone(),
+                                models: p
+                                    .models
+                                    .iter()
+                                    .map(|m| m.name.clone().unwrap_or_else(|| m.id.clone()))
+                                    .collect(),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
             })
             .collect()
+    }
+}
+
+impl PluginState {
+    /// Registers the model providers of the plugins in use, and forgets
+    /// those of plugins no longer in use. Sessions already open keep their
+    /// client until [`crate::Agent::refresh_provider`].
+    fn sync_providers(&mut self) {
+        let Some(registry) = &self.registry else {
+            return;
+        };
+        let mut now = BTreeSet::new();
+        for plugin in self.entries.values().filter_map(|e| e.plugin.as_ref()) {
+            for spec in &plugin.providers {
+                let adapter = provider::PluginModelProvider::new(plugin, spec);
+                now.insert(crate::providers::ModelProvider::id(&adapter).to_string());
+                registry.add(Arc::new(adapter));
+            }
+        }
+        for gone in self.registered.difference(&now) {
+            registry.remove(gone);
+        }
+        self.registered = now;
     }
 }
 

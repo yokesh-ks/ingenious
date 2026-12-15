@@ -17,6 +17,7 @@ const list: PluginList = {
       state: "failed",
       error: "plugin.json is not valid: expected value at line 1",
       tools: [],
+      providers: [],
     },
     {
       id: "words",
@@ -32,6 +33,7 @@ const list: PluginList = {
           description: "Count the words in a file",
         },
       ],
+      providers: [{ id: "plugin__words__local", name: "Local models", models: ["Small", "Large"] }],
     },
   ],
 };
@@ -49,6 +51,9 @@ describe("PluginsSection", () => {
     expect(words).toHaveTextContent("Loaded");
     expect(within(words).getByRole("list", { name: "Tools of Words" })).toHaveTextContent(
       "count — Count the words in a file",
+    );
+    expect(within(words).getByRole("list", { name: "Model providers of Words" })).toHaveTextContent(
+      "Local models — Small, Large",
     );
   });
 

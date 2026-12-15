@@ -4,7 +4,7 @@ import type { PluginList } from "@/api/types";
 import { StateBadge } from "./McpServersSection";
 
 /** The plugins found in the plugins folder (PRD §6.2 Plugin architecture):
- * each with the tools it adds, or why it did not load. */
+ * each with the tools and model providers it adds, or why it did not load. */
 export default function PluginsSection() {
   const [list, setList] = useState<PluginList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export default function PluginsSection() {
         A plugin is a folder with a <code className="font-mono">plugin.json</code> in{" "}
         <code className="break-all font-mono">{list.folder}</code>. Its tools are offered to the
         agent beside the built-in ones, ask for approval like a command, and run inside the
-        session's sandbox.
+        session's sandbox. Its model providers' models join the model picker.
       </p>
       {list.plugins.length === 0 ? (
         <p className="text-sm text-muted-foreground">No plugins yet.</p>
@@ -64,6 +64,19 @@ export default function PluginsSection() {
                     <li key={tool.offered_as} className="text-xs">
                       <span className="font-mono">{tool.name}</span>
                       <span className="text-muted-foreground"> — {tool.description}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {plugin.providers.length > 0 && (
+                <ul
+                  aria-label={`Model providers of ${plugin.name}`}
+                  className="flex flex-col gap-1"
+                >
+                  {plugin.providers.map((provider) => (
+                    <li key={provider.id} className="text-xs">
+                      <span className="font-medium">{provider.name}</span>
+                      <span className="text-muted-foreground"> — {provider.models.join(", ")}</span>
                     </li>
                   ))}
                 </ul>
