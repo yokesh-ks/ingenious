@@ -235,6 +235,7 @@ function DropOverlay({ target }: { target: DropTarget }) {
 export default function WorkspacePanel({
   folder,
   folderPath = "",
+  changes = typeof folder === "string",
   sessionId,
   changedFiles,
   onRevertAll,
@@ -246,6 +247,8 @@ export default function WorkspacePanel({
   folder: FolderSource;
   /** The full path of a session's folder; a project's comes from the project. */
   folderPath?: string;
+  /** Whether the folder has changes to review: a project's or a session's own worktree, not a chat's. */
+  changes?: boolean;
   /** Whose panel this is; each session keeps its own. */
   sessionId: string;
   changedFiles: FileChange[];
@@ -514,7 +517,7 @@ export default function WorkspacePanel({
       case "start":
         return (
           <StartPage
-            changes={isProject}
+            changes={changes}
             onOpen={(kind, shell) => openPageIn(kind, pane?.id, shell)}
           />
         );

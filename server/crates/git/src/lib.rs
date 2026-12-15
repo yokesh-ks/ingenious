@@ -392,3 +392,37 @@ pub fn token_env(token: &str) -> Vec<(String, String)> {
         ),
     ]
 }
+
+/// Adds a git worktree of the repository at `repo` in the new folder
+/// `path`, on a new branch `branch` started from the repository's current
+/// commit (PRD §6.3 Isolated workspaces). The repository's own working copy
+/// and branch are left as they are.
+pub fn add_worktree(repo: &Path, path: &Path, branch: &str) -> Result<(), String> {
+    if !has_head(repo) {
+        return Err("the project has no commit yet: commit once before starting a worktree".into());
+    }
+    if git(repo, &["check-ref-format", "--branch", branch]).is_err() {
+        return Err(format!("{branch:?} is not a valid branch name"));
+    }
+    if is_branch(repo, branch) {
+        return Err(format!("a branch named {branch} already exists"));
+    }
+    let path = path
+        .to_str()
+        .ok_or_else(|| format!("{} is not a usable folder name", path.display()))?;
+    git(
+        repo,
+        &["worktree", "add", "--quiet", "-b", branch, path, "HEAD"],
+    )
+    .map(|_| ())
+}
+
+/// Removes the git worktree at `path` from the repository at `repo`. Its
+/// branch, and the commits on it, stay. Refused, as by git, when the
+/// worktree has changes that are not committed.
+pub fn remove_worktree(repo: &Path, path: &Path) -> Result<(), String> {
+    let path = path
+        .to_str()
+        .ok_or_else(|| format!("{} is not a usable folder name", path.display()))?;
+    git(repo, &["worktree", "remove", path]).map(|_| ())
+}

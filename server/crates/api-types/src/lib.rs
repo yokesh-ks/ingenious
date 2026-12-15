@@ -310,6 +310,12 @@ pub struct CreateSessionRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub folder_id: Option<String>,
+    /// For a project's session, true starts it in a new git worktree on a
+    /// branch of its own, so its edits never touch the project's working
+    /// copy (PRD §6.3 Isolated workspaces).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub worktree: Option<bool>,
 }
 
 /// What new sessions start with (`GET`/`PUT /api/settings/defaults`).
@@ -373,6 +379,22 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub agent: Option<String>,
+    /// The git worktree the session works in instead of its project's
+    /// folder; absent for every other session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub worktree: Option<SessionWorktree>,
+}
+
+/// A session's own git worktree (PRD §6.3 Isolated workspaces).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SessionWorktree {
+    /// The worktree's folder.
+    pub path: String,
+    /// The branch made for it when the session started.
+    pub branch: String,
+    /// True once the worktree's folder is gone, as after it was removed.
+    pub removed: bool,
 }
 
 /// A folder grouping chats under a shared instruction (PRD §6.2 Chats).
@@ -1770,6 +1792,7 @@ pub fn typescript_bindings() -> String {
         ServerInfo::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
+        SessionWorktree::decl(&cfg),
         ChatFolder::decl(&cfg),
         CreateChatFolderRequest::decl(&cfg),
         UpdateChatFolderRequest::decl(&cfg),

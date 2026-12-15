@@ -197,6 +197,8 @@ describe("ProjectPage", () => {
       ],
     });
     render(<ProjectPage projectId="p1" sessionId="s1" />);
+    // The session shows once the list says where it works.
+    await screen.findByPlaceholderText(/ask ingenious/i);
     // The page opens one socket for the session list and one for the session.
     for (const socket of [...FakeSocket.instances]) await openSocket(socket);
 
@@ -463,6 +465,31 @@ describe("ProjectPage", () => {
     expect(bar.lastElementChild).toBe(badge);
     expect(badge).toHaveTextContent("main");
     expect(badge).toHaveTextContent("1 staged");
+  });
+
+  it("a session in its own worktree shows the worktree's branch and files", async () => {
+    const fetch = fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/projects/p1/sessions": [
+        {
+          ...session("s1", "Isolated"),
+          worktree: { path: "/data/worktrees/s1", branch: "ingenious/s1", removed: false },
+        },
+      ],
+      "GET /api/sessions/s1/git/status": {
+        branch: "ingenious/s1",
+        detached: false,
+        staged: 0,
+        changed: 2,
+      },
+      "GET /api/projects/p1/git/status": { branch: "main", detached: false, staged: 0, changed: 0 },
+    });
+    render(<ProjectPage projectId="p1" sessionId="s1" />);
+    const badge = await screen.findByRole("group", { name: /git status/i });
+    await waitFor(() => expect(badge).toHaveTextContent("ingenious/s1"));
+    expect(badge).toHaveTextContent("2 changed");
+    const urls = fetch.mock.calls.map(([url]) => String(url));
+    expect(urls).not.toContain("/api/projects/p1/git/status");
   });
 
   it("warns above the chat when the sandbox is unavailable", async () => {

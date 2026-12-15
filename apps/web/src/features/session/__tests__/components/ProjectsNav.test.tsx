@@ -123,6 +123,22 @@ describe("ProjectsNav", () => {
       await waitFor(() => expect(window.location.pathname).toBe("/projects/p1/sessions/s9"));
     });
 
+    it("starts a session in its own worktree from the project menu", async () => {
+      const fetch = fakeFetch({
+        "GET /api/projects": [ingenious],
+        "GET /api/projects/p1/sessions": [],
+        "POST /api/projects/p1/sessions": { id: "s8", project_id: "p1", title: "New session" },
+      });
+      renderNav();
+      await openMenu();
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: /new session in a worktree/i }),
+      );
+      await waitFor(() => expect(window.location.pathname).toBe("/projects/p1/sessions/s8"));
+      const post = fetch.mock.calls.find(([, init]) => init?.method === "POST");
+      expect(JSON.parse(String(post?.[1]?.body))).toEqual({ worktree: true });
+    });
+
     it("shows why a new session could not start", async () => {
       fakeFetch({
         "GET /api/projects": [ingenious],

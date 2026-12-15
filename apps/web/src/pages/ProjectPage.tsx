@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type FolderSource } from "@/api/client";
-import type { ApprovalMode, GitStatus, ProjectAgents, SessionModel } from "@/api/types";
+import type {
+  ApprovalMode,
+  GitStatus,
+  ProjectAgents,
+  SessionModel,
+  SessionWorktree,
+} from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
 import GitBadge from "@/features/git/components/GitBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
@@ -65,7 +71,8 @@ function ProjectComposerBar({
 /**
  * An open session: header, chat and the workspace panel. A chat (`projectId`
  * `null`) has no project, so no branch or project picker, and its panel
- * browses its scratch folder.
+ * browses its scratch folder. A session in its own worktree shows that
+ * worktree's branch and files, not the project's working copy.
  */
 export function SessionPane({
   projectId,
@@ -83,11 +90,14 @@ export function SessionPane({
   agents = null,
   onAgentChange,
   savingAgent = false,
+  worktree = null,
 }: {
   projectId: string | null;
   sessionId: string;
   /** A chat's scratch folder, shown in its workspace panel. */
   chatFolder?: string | null;
+  /** The session's own git worktree, when it works in one. */
+  worktree?: SessionWorktree | null;
   model: SessionModel | null;
   catalog: ReturnType<typeof useModelCatalog>["catalog"];
   approvalMode: ApprovalMode;
@@ -105,7 +115,12 @@ export function SessionPane({
 }) {
   const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
-  const git = useGitStatus(projectId);
+  // A chat, or a session in its own worktree, works in a folder of its own.
+  const folder = useMemo<FolderSource>(
+    () => (projectId !== null && worktree === null ? projectId : { session: sessionId }),
+    [projectId, sessionId, worktree],
+  );
+  const git = useGitStatus(projectId === null ? null : folder);
   const {
     state,
     events,
@@ -178,10 +193,6 @@ export function SessionPane({
     modelMenuReturn.current = null;
   }
   const panel = useRef<WorkspacePanelControl>(null);
-  const folder = useMemo<FolderSource>(
-    () => projectId ?? { session: sessionId },
-    [projectId, sessionId],
-  );
   const openFile = useCallback((target: FileTarget) => panel.current?.openFile(target), []);
   const [view] = useSessionView();
   // The list lives in the chat view; don't let it reopen on coming back.
@@ -348,9 +359,10 @@ export function SessionPane({
           )}
         </div>
         <WorkspacePanel
-          key={sessionId}
+          key={worktree ? `${sessionId}:worktree` : sessionId}
           folder={folder}
-          folderPath={chatFolder ?? ""}
+          folderPath={worktree?.path ?? chatFolder ?? ""}
+          changes={projectId !== null}
           sessionId={sessionId}
           changedFiles={state.changedFiles}
           onRevertAll={revertAll}
@@ -433,7 +445,9 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
           <NoProviderPrompt />
         </div>
       ) : (
-        sessionId && (
+        // Wait for the list, which says whether the session has its own worktree.
+        sessionId &&
+        (sessions !== null || sessionsError !== null) && (
           <SessionPane
             key={sessionId}
             projectId={projectId}
@@ -450,6 +464,7 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
             agents={agents}
             onAgentChange={changeAgent}
             savingAgent={savingAgent}
+            worktree={active?.worktree ?? null}
           />
         )
       )}
