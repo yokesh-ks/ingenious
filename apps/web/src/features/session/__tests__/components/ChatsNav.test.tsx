@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatFolder, Session } from "@/api/types";
@@ -323,6 +323,39 @@ describe("ChatsNav", () => {
           method: "PATCH",
           body: JSON.stringify({ name: "French", instruction: "Answer in German." }),
         }),
+      );
+    });
+    it("files a chat dragged onto a folder under it", async () => {
+      const fetch = fakeFetch({
+        "GET /api/chat-folders": [french],
+        "GET /api/chats": [chat("c2", "Notes")],
+        "PATCH /api/sessions/c2": chat("c2", "Notes", { chat_folder_id: "f1" }),
+      });
+      renderNav();
+      const link = await screen.findByRole("link", { name: "Notes" });
+      const folder = screen.getByRole("button", { name: "French" }).closest("li") as HTMLElement;
+      const data = new Map<string, string>();
+      const dataTransfer = {
+        setData: (type: string, value: string) => data.set(type, value),
+        getData: (type: string) => data.get(type) ?? "",
+        get types() {
+          return [...data.keys()];
+        },
+        effectAllowed: "",
+        dropEffect: "",
+      };
+      fireEvent.dragStart(link, { dataTransfer });
+      fireEvent.dragOver(folder, { dataTransfer });
+      fireEvent.drop(folder, { dataTransfer });
+
+      await waitFor(() =>
+        expect(fetch).toHaveBeenCalledWith(
+          "/api/sessions/c2",
+          expect.objectContaining({
+            method: "PATCH",
+            body: JSON.stringify({ chat_folder_id: "f1" }),
+          }),
+        ),
       );
     });
   });

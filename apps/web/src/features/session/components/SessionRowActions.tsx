@@ -1,10 +1,13 @@
 import {
   ArchiveIcon,
   ArrowUpRightIcon,
+  CheckIcon,
   CodeIcon,
   CopyIcon,
   DownloadIcon,
+  FolderIcon,
   FolderInputIcon,
+  FolderMinusIcon,
   FolderOpenIcon,
   GitForkIcon,
   GitPullRequestCreateIcon,
@@ -17,7 +20,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
-import type { OpenApp, Project, Session, UpdateSessionRequest } from "@/api/types";
+import type { ChatFolder, OpenApp, Project, Session, UpdateSessionRequest } from "@/api/types";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -60,6 +63,8 @@ interface SessionRowActionsProps {
   nextSessionId: string | null;
   /** A failure to show; `null` clears the last one. */
   onError: (message: string | null) => void;
+  /** For a chat, the chat folders it can move into (PRD §6.2 Chats). */
+  chatFolders?: ChatFolder[];
 }
 
 /** A session or chat row's icons, shown on hover: its menu, archive and pin. */
@@ -69,6 +74,7 @@ export default function SessionRowActions({
   active,
   nextSessionId,
   onError,
+  chatFolders,
 }: SessionRowActionsProps) {
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -94,6 +100,9 @@ export default function SessionRowActions({
     api.updateSession(session.id, change).then(() => notifySessionsChanged(listId));
 
   const togglePin = () => attempt(() => update({ pinned: !session.pinned }));
+  /** Files a chat under a folder, or under none; it keeps what it started with. */
+  const moveToFolder = (folderId: string | null) =>
+    attempt(() => update({ chat_folder_id: folderId }));
   const copyId = () => attempt(() => navigator.clipboard.writeText(session.id));
   const openIn = (app: OpenApp) =>
     attempt(() => api.openProjectIn(project ? project.id : { session: session.id }, app));
@@ -221,6 +230,32 @@ export default function SessionRowActions({
                   <GitPullRequestCreateIcon /> Open pull request
                 </DropdownMenuItem>
               </>
+            )}
+            {!project && chatFolders && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <FolderIcon /> Move to folder
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {chatFolders.map((folder) => (
+                    <DropdownMenuItem
+                      key={folder.id}
+                      disabled={session.chat_folder_id === folder.id}
+                      onSelect={() => moveToFolder(folder.id)}
+                    >
+                      {session.chat_folder_id === folder.id ? <CheckIcon /> : <FolderIcon />}
+                      <span className="truncate">{folder.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                  {chatFolders.length > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuItem
+                    disabled={!session.chat_folder_id}
+                    onSelect={() => moveToFolder(null)}
+                  >
+                    <FolderMinusIcon /> No folder
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             )}
             {!project && (
               <DropdownMenuItem onSelect={() => setMoving(true)}>

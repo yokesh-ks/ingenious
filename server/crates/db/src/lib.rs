@@ -438,6 +438,23 @@ pub async fn instruction_snapshot(pool: &SqlitePool, id: &str) -> Result<Option<
     Ok(row.and_then(|(text,)| text))
 }
 
+/// Files chat `id` under chat folder `chat_folder` (`None`: no folder),
+/// leaving the instruction it started with as it is; false when no chat
+/// has that id.
+pub async fn set_chat_folder(
+    pool: &SqlitePool,
+    id: &str,
+    chat_folder: Option<&str>,
+) -> Result<bool, DbError> {
+    let done =
+        sqlx::query("UPDATE sessions SET chat_folder_id = ?2 WHERE id = ?1 AND kind = 'chat'")
+            .bind(id)
+            .bind(chat_folder)
+            .execute(pool)
+            .await?;
+    Ok(done.rows_affected() == 1)
+}
+
 /// A folder that groups chats under a shared instruction (PRD §6.2 Chats).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatFolderRow {

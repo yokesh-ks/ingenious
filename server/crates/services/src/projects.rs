@@ -31,6 +31,8 @@ pub enum ProjectError {
     NotAChat,
     #[error("chat folder not found")]
     ChatFolderNotFound,
+    #[error("only a chat can be moved into a chat folder")]
+    NotAChatForFolder,
     /// The parent folder or name a chat cannot move to, and why.
     #[error("{0}")]
     MoveTarget(String),

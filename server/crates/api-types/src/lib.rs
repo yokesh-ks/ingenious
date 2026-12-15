@@ -414,17 +414,58 @@ pub struct FoundSession {
 }
 
 /// Body of `PATCH /api/sessions/{id}`: what to change about a session.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct UpdateSessionRequest {
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub title: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub pinned: Option<bool>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub archived: Option<bool>,
+    /// For a chat, the chat folder to file it under, or `null` for none
+    /// (PRD §6.2 Chats). Moving keeps the instruction and reference files
+    /// the chat started with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "string | null")]
+    pub chat_folder_id: Option<Option<String>>,
+}
+
+impl<'de> Deserialize<'de> for UpdateSessionRequest {
+    /// Reads a `null` `chat_folder_id` as `Some(None)`, apart from an
+    /// absent one.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(default)]
+            title: Option<String>,
+            #[serde(default)]
+            pinned: Option<bool>,
+            #[serde(default)]
+            archived: Option<bool>,
+            #[serde(default, deserialize_with = "present")]
+            chat_folder_id: Option<Option<String>>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Self {
+            title: raw.title,
+            pinned: raw.pinned,
+            archived: raw.archived,
+            chat_folder_id: raw.chat_folder_id,
+        })
+    }
+}
+
+/// Reads a field that is present, `null` included, as `Some`, so that an
+/// absent field (`None`, by `default`) differs from a `null` one.
+fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 /// Body of `POST /api/sessions/{id}/move-to-project`: where a chat's folder

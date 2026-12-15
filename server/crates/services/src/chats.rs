@@ -72,6 +72,29 @@ pub async fn instruction_snapshot(
     Ok(db::instruction_snapshot(pool, id).await?)
 }
 
+/// Files chat `id` under chat folder `chat_folder`, or under none (PRD
+/// §6.2 Chats). Moving only groups the chat: it keeps the instruction and
+/// `reference/` copies it started with.
+pub async fn move_to_folder(
+    pool: &SqlitePool,
+    id: &str,
+    chat_folder: Option<&str>,
+) -> Result<(), ProjectError> {
+    let chat = projects::get_session(pool, id).await?;
+    if chat.kind != SessionKind::Chat {
+        return Err(ProjectError::NotAChatForFolder);
+    }
+    if let Some(folder) = chat_folder {
+        if db::get_chat_folder(pool, folder).await?.is_none() {
+            return Err(ProjectError::ChatFolderNotFound);
+        }
+    }
+    if !db::set_chat_folder(pool, id, chat_folder).await? {
+        return Err(ProjectError::NotAChatForFolder);
+    }
+    Ok(())
+}
+
 /// Every chat, pinned ones first, then the most recently active.
 pub async fn list_chats(pool: &SqlitePool) -> Result<Vec<Session>, ProjectError> {
     let rows = db::list_chats(pool).await?;

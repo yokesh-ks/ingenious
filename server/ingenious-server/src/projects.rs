@@ -149,6 +149,7 @@ impl From<ProjectError> for ApiFailure {
             | ProjectError::BlankTitle
             | ProjectError::NoProject
             | ProjectError::NotAChat
+            | ProjectError::NotAChatForFolder
             | ProjectError::MoveTarget(_) => StatusCode::BAD_REQUEST,
             ProjectError::TargetExists(_) => StatusCode::CONFLICT,
             ProjectError::NotFound | ProjectError::ChatFolderNotFound => StatusCode::NOT_FOUND,
@@ -348,7 +349,8 @@ async fn set_rating(
     ))
 }
 
-/// Renames, pins or archives a session.
+/// Renames, pins or archives a session, or moves a chat into or out of a
+/// chat folder.
 async fn update_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -356,6 +358,9 @@ async fn update_session(
 ) -> ApiResult<Session> {
     if body.archived == Some(true) {
         ensure_idle(&state, &id, "archiving")?;
+    }
+    if let Some(folder) = &body.chat_folder_id {
+        services::chats::move_to_folder(&state.db, &id, folder.as_deref()).await?;
     }
     let mut session = projects::update_session(
         &state.db,
