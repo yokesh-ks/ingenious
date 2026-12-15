@@ -15,6 +15,7 @@ import WorktreeBadge from "@/features/git/components/WorktreeBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
 import { usePullRequest } from "@/features/git/hooks/use-pull-request";
 import AgentPicker from "@/features/sandbox/components/AgentPicker";
+import { usePullRequest } from "@/features/git/hooks/use-pull-request";
 import ApprovalModePicker from "@/features/sandbox/components/ApprovalModePicker";
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
