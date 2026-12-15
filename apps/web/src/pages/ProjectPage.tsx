@@ -10,9 +10,11 @@ import type {
 } from "@/api/types";
 import SessionMetrics from "@/features/chat/components/SessionMetrics";
 import GitBadge from "@/features/git/components/GitBadge";
+import PullRequestBadge from "@/features/git/components/PullRequestBadge";
 import WorktreeBadge from "@/features/git/components/WorktreeBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
 import AgentPicker from "@/features/sandbox/components/AgentPicker";
+import { usePullRequest } from "@/features/git/hooks/use-pull-request";
 import ApprovalModePicker from "@/features/sandbox/components/ApprovalModePicker";
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
@@ -54,25 +56,32 @@ interface ProjectPageProps {
 }
 
 /**
- * The git branch and status above the composer of a project's session, and
- * the worktree it works in when it has its own.
+ * The git branch and status above the composer of a project's session, the
+ * pull request opened from it, and the worktree it works in when it has its
+ * own.
  */
 function ProjectComposerBar({
   projectId,
   status,
   sessionId,
   worktree,
+  pullRequest,
 }: {
   projectId: string;
   status: GitStatus | null;
   sessionId: string;
   worktree: SessionWorktree | null;
+  /** The pull request opened from the session, and why it could not be refreshed. */
+  pullRequest: ReturnType<typeof usePullRequest>;
 }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <ProjectPicker projectId={projectId} />
-        <GitBadge status={status} />
+        <div className="flex min-w-0 items-center gap-2">
+          <PullRequestBadge pullRequest={pullRequest.pullRequest} error={pullRequest.error} />
+          <GitBadge status={status} />
+        </div>
       </div>
       {worktree && <WorktreeBadge sessionId={sessionId} worktree={worktree} />}
     </div>
@@ -132,6 +141,7 @@ export function SessionPane({
     [projectId, sessionId, worktree],
   );
   const git = useGitStatus(projectId === null ? null : folder);
+  const pullRequest = usePullRequest(projectId === null ? null : sessionId);
   const {
     state,
     events,
@@ -317,6 +327,7 @@ export function SessionPane({
                     status={git.status}
                     sessionId={sessionId}
                     worktree={worktree}
+                    pullRequest={pullRequest}
                   />
                 )
               }

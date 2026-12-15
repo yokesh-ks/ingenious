@@ -43,6 +43,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { notifyPullRequestChanged } from "@/features/git/hooks/use-pull-request";
 import MoveToProjectDialog from "@/features/session/components/MoveToProjectDialog";
 import RenameDialog from "@/features/session/components/RenameDialog";
 import { exportTranscript } from "@/features/session/export-transcript";
@@ -140,6 +141,7 @@ export default function SessionRowActions({
   const openPullRequest = () =>
     attempt(async () => {
       const pr = await api.openPullRequest(session.id);
+      notifyPullRequestChanged(session.id);
       window.open(pr.url, "_blank", "noopener,noreferrer");
     });
 

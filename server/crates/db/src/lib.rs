@@ -255,6 +255,65 @@ pub async fn set_session_worktree(
     Ok(done.rows_affected() == 1)
 }
 
+/// The pull request opened from a session, on GitHub repository
+/// `owner/repo`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRequestRow {
+    pub owner: String,
+    pub repo: String,
+    pub number: i64,
+    pub url: String,
+    /// Milliseconds since the Unix epoch.
+    pub opened_at: i64,
+}
+
+/// Records the pull request opened from session `session_id`, replacing
+/// any earlier one.
+pub async fn set_session_pull_request(
+    pool: &SqlitePool,
+    session_id: &str,
+    pr: &PullRequestRow,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO session_pull_requests (session_id, owner, repo, number, url, opened_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (session_id) DO UPDATE SET owner = ?2, repo = ?3, number = ?4, url = ?5,
+                                                opened_at = ?6",
+    )
+    .bind(session_id)
+    .bind(&pr.owner)
+    .bind(&pr.repo)
+    .bind(pr.number)
+    .bind(&pr.url)
+    .bind(pr.opened_at)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The pull request opened from session `session_id`, if any.
+pub async fn session_pull_request(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<Option<PullRequestRow>, DbError> {
+    let row: Option<(String, String, i64, String, i64)> = sqlx::query_as(
+        "SELECT owner, repo, number, url, opened_at FROM session_pull_requests
+         WHERE session_id = ?1",
+    )
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(
+        row.map(|(owner, repo, number, url, opened_at)| PullRequestRow {
+            owner,
+            repo,
+            number,
+            url,
+            opened_at,
+        }),
+    )
+}
+
 /// Sets a session's approval mode; false when the session does not exist.
 pub async fn set_approval_mode(pool: &SqlitePool, id: &str, mode: &str) -> Result<bool, DbError> {
     let done = sqlx::query("UPDATE sessions SET approval_mode = ?2 WHERE id = ?1")

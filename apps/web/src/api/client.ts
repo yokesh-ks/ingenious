@@ -42,6 +42,7 @@ import type {
   SessionDefaults,
   SessionEnvelope,
   SessionModel,
+  SessionPullRequest,
   SessionStats,
   SessionTranscript,
   SetApprovalModeRequest,
@@ -284,6 +285,11 @@ export const api = {
     post<CommitMessageDraft>(`/api/sessions/${encodeURIComponent(sessionId)}/commit-message`, {}),
   openPullRequest: (sessionId: string) =>
     post<PullRequestResult>(`/api/sessions/${encodeURIComponent(sessionId)}/pull-request`, {}),
+  /** Where the pull request opened from a session stands; `null` when none was. */
+  sessionPullRequest: (sessionId: string) =>
+    request<SessionPullRequest | null>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/pull-request`,
+    ),
   /** The git status of a project's folder, or of a session's own folder. */
   gitStatus: (folder: FolderSource) => request<GitStatus>(`${folderRoute(folder)}/git/status`),
   modelCatalog: () => request<ModelCatalog>("/api/models"),

@@ -453,6 +453,14 @@ export type PullRequestResult = {
  */
 url: string, number: number, };
 
+export type PullRequestState = "open" | "draft" | "merged" | "closed";
+
+export type SessionPullRequest = { number: number, 
+/**
+ * Its page on GitHub.
+ */
+url: string, title: string, state: PullRequestState, };
+
 export type TerminalShell = { 
 /**
  * The executable's name, as a tab shows it.

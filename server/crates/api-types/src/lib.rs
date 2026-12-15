@@ -686,6 +686,30 @@ pub struct PullRequestResult {
     pub number: i64,
 }
 
+/// Where a session's pull request stands on GitHub.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PullRequestState {
+    Open,
+    /// Open, but marked as a draft.
+    Draft,
+    Merged,
+    /// Closed without being merged.
+    Closed,
+}
+
+/// Body of `GET /api/sessions/{id}/pull-request`: the pull request opened
+/// from the session, as GitHub reports it now (PRD §6.2 Pull requests).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SessionPullRequest {
+    #[ts(type = "number")]
+    pub number: i64,
+    /// Its page on GitHub.
+    pub url: String,
+    pub title: String,
+    pub state: PullRequestState,
+}
+
 /// Where a provider's API key comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1838,6 +1862,8 @@ pub fn typescript_bindings() -> String {
         PushResult::decl(&cfg),
         CommitMessageDraft::decl(&cfg),
         PullRequestResult::decl(&cfg),
+        PullRequestState::decl(&cfg),
+        SessionPullRequest::decl(&cfg),
         TerminalShell::decl(&cfg),
         TerminalShells::decl(&cfg),
         TerminalInput::decl(&cfg),

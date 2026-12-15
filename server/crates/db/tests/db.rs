@@ -475,3 +475,36 @@ async fn a_session_records_the_worktree_it_works_in() {
     assert_eq!(found.worktree, Some(worktree));
     assert_eq!(db::list_sessions(&pool, &p.id).await.unwrap()[0], found);
 }
+
+#[tokio::test]
+async fn a_sessions_pull_request_is_recorded_replaced_and_deleted_with_it() {
+    let pool = pool().await;
+    let p = db::upsert_project(&pool, "/a", "a", 1).await.unwrap();
+    let s = db::create_session(&pool, &p.id, "t", 1).await.unwrap();
+    assert_eq!(db::session_pull_request(&pool, &s.id).await.unwrap(), None);
+    let pr = |number| db::PullRequestRow {
+        owner: "acme".into(),
+        repo: "widgets".into(),
+        number,
+        url: format!("https://github.com/acme/widgets/pull/{number}"),
+        opened_at: 7,
+    };
+
+    db::set_session_pull_request(&pool, &s.id, &pr(9))
+        .await
+        .unwrap();
+    assert_eq!(
+        db::session_pull_request(&pool, &s.id).await.unwrap(),
+        Some(pr(9))
+    );
+    db::set_session_pull_request(&pool, &s.id, &pr(10))
+        .await
+        .unwrap();
+    assert_eq!(
+        db::session_pull_request(&pool, &s.id).await.unwrap(),
+        Some(pr(10))
+    );
+
+    db::delete_session(&pool, &s.id).await.unwrap();
+    assert_eq!(db::session_pull_request(&pool, &s.id).await.unwrap(), None);
+}

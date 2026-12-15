@@ -460,11 +460,37 @@ describe("ProjectPage", () => {
     });
     render(<ProjectPage projectId="p1" sessionId="s1" />);
     const badge = await screen.findByRole("group", { name: /git status/i });
-    const bar = badge.parentElement as HTMLElement;
+    // The right-hand group ends with the branch, after any pull request.
+    const right = badge.parentElement as HTMLElement;
+    const bar = right.parentElement as HTMLElement;
     expect(bar.firstElementChild).toHaveAccessibleName("Project: ingenious");
-    expect(bar.lastElementChild).toBe(badge);
+    expect(bar.lastElementChild).toBe(right);
+    expect(right.lastElementChild).toBe(badge);
     expect(badge).toHaveTextContent("main");
     expect(badge).toHaveTextContent("1 staged");
+  });
+
+  it("above the composer, shows the session's pull request and where it stands", async () => {
+    fakeFetch({
+      "GET /api/projects/p1": project,
+      "GET /api/projects/p1/sessions": [session("s1", "Older")],
+      "GET /api/projects/p1/git/status": {
+        branch: "feat/x",
+        detached: false,
+        staged: 0,
+        changed: 0,
+      },
+      "GET /api/sessions/s1/pull-request": {
+        number: 9,
+        url: "https://github.com/acme/widgets/pull/9",
+        title: "Add widgets",
+        state: "merged",
+      },
+    });
+    render(<ProjectPage projectId="p1" sessionId="s1" />);
+    expect(await screen.findByRole("link", { name: "Pull request #9: Merged" })).toHaveTextContent(
+      "#9 Merged",
+    );
   });
 
   it("a session in its own worktree shows the worktree's branch and files", async () => {
