@@ -15,6 +15,7 @@ import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
 import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
+import { useApprovalNotification } from "@/features/session/hooks/use-approval-notification";
 import { useProject } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
 import { useReplyRatings } from "@/features/session/hooks/use-reply-ratings";
@@ -186,6 +187,8 @@ function SessionPane({
       notifiedTurnRef.current = lastTurn.turn;
     }
   }, [project?.name, state.turns]);
+
+  useApprovalNotification(state.messages, project?.name);
 
   return (
     <OpenFileContext.Provider value={openFile}>
