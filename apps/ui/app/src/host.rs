@@ -63,6 +63,7 @@ pub fn use_host_provider() -> Host {
     let mut link = use_context_provider(|| Signal::new(Link::Connecting));
     let feed = use_context_provider(crate::session::feed::SessionFeed::default);
     let lists = crate::session::lists::use_lists_provider();
+    let inbox = crate::inbox::use_inbox_provider();
     use_context_provider(move || {
         let (host, mut events, driver) =
             Host::connect(DefaultConnector::default(), host_base(), Backoff::default());
@@ -78,6 +79,7 @@ pub fn use_host_provider() -> Host {
                         HostEvent::Connected { .. } => {
                             feed.connected();
                             lists.bump();
+                            inbox.refresh();
                         }
                         HostEvent::Message(message) => {
                             if let SocketMessage::Session(envelope) = message.as_ref() {
@@ -85,6 +87,14 @@ pub fn use_host_provider() -> Host {
                                 if crate::session::lists::touches_lists(&envelope.event) {
                                     lists.bump();
                                 }
+                                if crate::inbox::answers_a_card(&envelope.event) {
+                                    inbox.refresh();
+                                }
+                            }
+                            if let SocketMessage::Server(ServerMessage::InboxEvent { event }) =
+                                message.as_ref()
+                            {
+                                inbox.arrived(event.clone());
                             }
                         }
                         _ => {}

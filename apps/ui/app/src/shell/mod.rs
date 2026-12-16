@@ -281,6 +281,7 @@ fn Header(route: Route, section: Option<Section>) -> Element {
                     }
                 }
             }
+            crate::inbox::bell::InboxBell {}
             button {
                 r#type: "button",
                 title: switch.clone(),

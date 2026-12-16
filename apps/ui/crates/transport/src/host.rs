@@ -199,6 +199,22 @@ impl Host {
     }
 
     /// `DELETE` the resource at `path`, ignoring any answer body.
+    /// POSTs with no body to an action that answers with none, such as
+    /// marking an inbox event read.
+    pub async fn post_empty(&self, path: &str) -> Result<(), HostError> {
+        let response = self
+            .http
+            .post(format!("{}{path}", self.base))
+            .send()
+            .await?;
+        let status = response.status();
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            return Err(HostError::Status(status.as_u16(), body));
+        }
+        Ok(())
+    }
+
     pub async fn delete(&self, path: &str) -> Result<(), HostError> {
         let response = self
             .http
