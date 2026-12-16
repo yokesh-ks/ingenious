@@ -177,6 +177,16 @@ own license:
 
 - apps/ui/app/public/fonts/ holds the same font files as apps/web/public/fonts/,
   under the SIL Open Font License 1.1. See apps/ui/app/public/fonts/OFL.txt.
+  It also holds faces for Indic scripts, from the Fontsource packages, each
+  folder with its own LICENSE (SIL Open Font License 1.1):
+  - ibm-plex-sans-devanagari/{400,500,600}.woff2 — IBM Plex Sans Devanagari,
+    Copyright 2019 IBM Corp.
+  - noto-sans-tamil/variable.woff2 — Noto Sans Tamil, Copyright 2022 The
+    Noto Project Authors (https://github.com/notofonts/tamil)
+  - noto-sans-telugu/variable.woff2 — Noto Sans Telugu, Copyright 2022 The
+    Noto Project Authors (https://github.com/notofonts/telugu)
+  - noto-sans-kannada/variable.woff2 — Noto Sans Kannada, Copyright 2022 The
+    Noto Project Authors (https://github.com/notofonts/kannada)
 
 - apps/web/public/fonts/ holds WOFF2 font files from Google Fonts, under the
   SIL Open Font License (OFL) 1.1. See apps/web/public/fonts/OFL.txt.

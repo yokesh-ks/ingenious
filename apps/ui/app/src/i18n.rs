@@ -77,6 +77,13 @@ pub fn use_language_provider() -> Signal<&'static str> {
             qa_mode(&platform),
         ))
     });
+    // `lang` on the page picks each script's fonts and line breaking.
+    use_effect(move || {
+        let script = format!("document.documentElement.lang = {:?};", language());
+        if !cfg!(feature = "server") {
+            let _ = document::eval(&script);
+        }
+    });
     use_hook(|| {
         if cfg!(feature = "server") {
             return;

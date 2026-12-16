@@ -29,6 +29,11 @@ come back with the Arabic work (M2).
 - The design tokens come from `apps/ui/app/tailwind.css` (the project's
   Clan tokens), with Rust/UI's success, warning and info colours mapped to
   proof, gate and up.
+- Buttons, the dropdown menu trigger and command items grow to fit their
+  text (`min-h-*`, no `whitespace-nowrap`), so a long translation wraps
+  instead of being clipped (Multi-Language addendum FR9).
+- Icons come from `src/icon.rs`, which hides them from screen readers and
+  drops the icons crate's English `<title>`.
 
 ## Known gaps
 
