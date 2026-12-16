@@ -18,5 +18,6 @@ pub mod pages;
 pub mod session;
 pub mod shell;
 pub mod terminal;
+pub mod trajectory;
 pub mod views;
 pub mod workspace;

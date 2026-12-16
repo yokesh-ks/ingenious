@@ -8,6 +8,7 @@ use super::live::use_live_session;
 use super::view::Transcript;
 use crate::host::use_host;
 use crate::i18n::t;
+use crate::trajectory::view::TrajectoryView;
 use crate::workspace::WorkspacePanel;
 use components::icon::{Icon, IconType};
 
@@ -20,6 +21,8 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let busy = live.state.read().running;
     let send_host = host.clone();
     let mut panel = use_signal(|| false);
+    let browser = use_memo(move || live.state.read().browser.clone());
+    let mut trajectory = use_signal(|| false);
     rsx! {
         div { class: "flex h-full min-h-0 flex-1",
             div { class: "relative flex h-full min-h-0 min-w-0 flex-1 flex-col",
@@ -32,14 +35,30 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                         Icon { icon: IconType::PanelRight, class: "size-4" }
                     }
                 }
-                Transcript { key: "{session_id}", live }
-                div { class: "mx-auto w-full max-w-3xl px-4 pb-4",
-                    Composer {
-                        key: "{session_id}",
-                        busy,
-                        quick_answer: chat,
-                        onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
-                        onstop: move |_| live.stop(&host),
+                div { class: "flex flex-none items-center gap-1 px-3 pt-2", role: "tablist",
+                    for (on , key) in [(false, "session.sessionTabs.chat"), (true, "session.sessionTabs.trajectory")] {
+                        button {
+                            key: "{key}",
+                            role: "tab",
+                            "aria-selected": trajectory() == on,
+                            class: if trajectory() == on { "inline-flex h-7 items-center rounded-md bg-accent px-2.5 text-xs font-medium" } else { "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent/60" },
+                            onclick: move |_| trajectory.set(on),
+                            {t(key)}
+                        }
+                    }
+                }
+                if trajectory() {
+                    TrajectoryView { key: "{session_id}", session_id }
+                } else {
+                    Transcript { key: "{session_id}", live }
+                    div { class: "mx-auto w-full max-w-3xl px-4 pb-4",
+                        Composer {
+                            key: "{session_id}",
+                            busy,
+                            quick_answer: chat,
+                            onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
+                            onstop: move |_| live.stop(&host),
+                        }
                     }
                 }
             }
@@ -48,6 +67,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                     WorkspacePanel {
                         key: "{session_id}",
                         session_id,
+                        browser,
                         onclose: move |_| panel.set(false),
                     }
                 }

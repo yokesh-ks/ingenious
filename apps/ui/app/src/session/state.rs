@@ -192,6 +192,8 @@ pub struct SessionState {
     /// Files the agent changed, in the order it first edited them.
     pub changed_files: Vec<FileChange>,
     pub turns: Vec<Turn>,
+    /// What the agent's browser is doing.
+    pub browser: crate::workspace::browser::BrowserActivity,
 }
 
 impl SessionState {
@@ -251,6 +253,7 @@ impl SessionState {
     /// Applies one event; returns whether it changed the state.
     pub fn apply(&mut self, envelope: &SessionEnvelope) -> bool {
         let at = (envelope.ts > 0).then_some(envelope.ts);
+        self.browser.apply(&envelope.event);
         match &envelope.event {
             SessionEvent::UserMessage {
                 text,

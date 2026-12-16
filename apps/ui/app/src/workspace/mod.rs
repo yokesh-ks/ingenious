@@ -3,8 +3,10 @@
 //! runs in a resource or a spawned task, so rendering never waits on the
 //! host.
 
+pub mod browser;
 pub mod changes;
 pub mod editor;
+pub mod git;
 pub mod search;
 pub mod tree;
 
@@ -21,10 +23,17 @@ pub enum Tab {
     Search,
     Changes,
     Terminal,
+    Browser,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::Files, Tab::Search, Tab::Changes, Tab::Terminal];
+    pub const ALL: [Tab; 5] = [
+        Tab::Files,
+        Tab::Search,
+        Tab::Changes,
+        Tab::Terminal,
+        Tab::Browser,
+    ];
 
     pub fn label(self) -> String {
         t(match self {
@@ -32,6 +41,7 @@ impl Tab {
             Tab::Search => "workspace.tab.search",
             Tab::Changes => "workspace.tab.changes",
             Tab::Terminal => "workspacePanel.tab.terminal",
+            Tab::Browser => "workspacePanel.tab.browser",
         })
     }
 }
@@ -60,7 +70,11 @@ const TAB: &str = "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-m
 
 /// The panel. `onclose` hides it.
 #[component]
-pub fn WorkspacePanel(session_id: ReadSignal<String>, onclose: EventHandler<()>) -> Element {
+pub fn WorkspacePanel(
+    session_id: ReadSignal<String>,
+    browser: ReadSignal<browser::BrowserActivity>,
+    onclose: EventHandler<()>,
+) -> Element {
     let mut tab = use_signal(|| Tab::Files);
     let mut open_file = use_signal(|| None::<String>);
     // Bumped after a save or a discard so the other lists read again.
@@ -101,10 +115,14 @@ pub fn WorkspacePanel(session_id: ReadSignal<String>, onclose: EventHandler<()>)
             }
         },
         Tab::Changes => rsx! {
+            git::GitBar { base: base.clone(), version }
             changes::ChangesList { base: base.clone(), version }
         },
         // Drawn below and kept mounted, so its shells stay attached.
         Tab::Terminal => rsx! {},
+        Tab::Browser => rsx! {
+            browser::BrowserTab { session_id: session_id(), activity: browser }
+        },
     };
 
     rsx! {
