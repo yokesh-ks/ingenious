@@ -1,5 +1,6 @@
 mod agents;
 mod onboarding;
+mod remote;
 mod schedules;
 
 use serde::{Deserialize, Serialize};
@@ -7,6 +8,7 @@ use ts_rs::TS;
 
 pub use agents::*;
 pub use onboarding::*;
+pub use remote::*;
 pub use schedules::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
@@ -2015,6 +2017,9 @@ pub fn typescript_bindings() -> String {
         SetApprovalModeRequest::decl(&cfg),
         SandboxPolicyRequest::decl(&cfg),
         SetProjectNetworkRequest::decl(&cfg),
+        ProjectRemote::decl(&cfg),
+        RemoteCheck::decl(&cfg),
+        RemoteSession::decl(&cfg),
         ReplyRating::decl(&cfg),
         TurnRating::decl(&cfg),
         SetRatingRequest::decl(&cfg),

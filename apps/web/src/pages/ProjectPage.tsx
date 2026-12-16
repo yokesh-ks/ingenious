@@ -14,6 +14,8 @@ import PullRequestBadge from "@/features/git/components/PullRequestBadge";
 import WorktreeBadge from "@/features/git/components/WorktreeBadge";
 import { useGitStatus } from "@/features/git/hooks/use-git-status";
 import { usePullRequest } from "@/features/git/hooks/use-pull-request";
+import RemoteSessionBadge from "@/features/remote/components/RemoteSessionBadge";
+import { useSessionRemote } from "@/features/remote/hooks/use-session-remote";
 import AgentPicker from "@/features/sandbox/components/AgentPicker";
 import { usePullRequest } from "@/features/git/hooks/use-pull-request";
 import AgentPicker from "@/features/sandbox/components/AgentPicker";
@@ -141,6 +143,8 @@ export function SessionPane({
 }) {
   const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
+  // A session that runs on another machine (PRD §6.2 Remote execution).
+  const { remote } = useSessionRemote(sessionId);
   // A chat, or a session in its own worktree, works in a folder of its own.
   const folder = useMemo<FolderSource>(
     () => (projectId !== null && worktree === null ? projectId : { session: sessionId }),
@@ -311,8 +315,11 @@ export function SessionPane({
       <OpenPreviewContext.Provider value={openPreview}>
         <div className="flex min-h-0 flex-1 gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <SandboxBadge sandbox={sandbox} />
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <RemoteSessionBadge remote={remote} />
+                <SandboxBadge sandbox={sandbox} />
+              </div>
               {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}
             </div>
             {view === "chat" && (

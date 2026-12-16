@@ -27,6 +27,38 @@ use_my_browser?: boolean, };
 
 export type SetProjectNetworkRequest = { allow: boolean, };
 
+export type ProjectRemote = { 
+/**
+ * `user@host` or `user@host:port` to reach the machine over SSH, or
+ * the `http://` or `https://` address of an Ingenious server.
+ */
+target: string, 
+/**
+ * The port the Ingenious server listens on, on that machine; used
+ * over SSH only.
+ */
+server_port: number, 
+/**
+ * The project's folder on that machine.
+ */
+path: string, };
+
+export type RemoteCheck = { reachable: boolean, 
+/**
+ * Why it cannot be reached; `None` when it can.
+ */
+error: string | null, };
+
+export type RemoteSession = { 
+/**
+ * The machine, as the project's remote names it.
+ */
+target: string, 
+/**
+ * The session's id on that machine's server.
+ */
+remote_session_id: string, };
+
 export type ReplyRating = "up" | "down";
 
 export type TurnRating = { turn: number, rating: ReplyRating, };

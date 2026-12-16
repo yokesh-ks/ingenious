@@ -1,3 +1,4 @@
+pub mod remote;
 pub mod schedules;
 
 use std::str::FromStr;
