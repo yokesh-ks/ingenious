@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { notifyChatFoldersChanged } from "@/features/session/hooks/use-chat-folders";
+import { t } from "@/i18n";
 
 interface ChatFolderDialogProps {
   open: boolean;
@@ -121,14 +122,17 @@ export default function ChatFolderDialog({
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{folder ? "Edit folder" : "New folder"}</DialogTitle>
+            <DialogTitle>
+              {folder
+                ? t("session.chatFolderDialog.editFolder")
+                : t("session.chatFolderDialog.newFolder")}
+            </DialogTitle>
             <DialogDescription>
-              Every chat started in this folder begins with its instruction. Changing the
-              instruction affects only chats started afterwards.
+              {t("session.chatFolderDialog.everyChatStartedInThis")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="chat-folder-name">Name</Label>
+            <Label htmlFor="chat-folder-name">{t("common.name")}</Label>
             <Input
               id="chat-folder-name"
               value={name}
@@ -137,41 +141,48 @@ export default function ChatFolderDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="chat-folder-instruction">Instruction</Label>
+            <Label htmlFor="chat-folder-instruction">
+              {t("session.chatFolderDialog.instruction")}
+            </Label>
             <Textarea
               id="chat-folder-instruction"
               value={instruction}
               rows={6}
               className="max-h-64"
-              placeholder="For example: answer in French, and cite every source."
+              placeholder={t("session.chatFolderDialog.forExampleAnswerInFrench")}
               onChange={(event) => setInstruction(event.target.value)}
             />
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Reference files</span>
+              <span className="text-sm font-medium">
+                {t("session.chatFolderDialog.referenceFiles")}
+              </span>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 onClick={() => picker.current?.click()}
               >
-                <PaperclipIcon /> Add files
+                <PaperclipIcon /> {t("session.chatFolderDialog.addFiles")}
               </Button>
               <input
                 ref={picker}
                 type="file"
                 multiple
                 hidden
-                aria-label="Reference files to add"
+                aria-label={t("session.chatFolderDialog.referenceFilesToAdd")}
                 onChange={addFiles}
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Each new chat in the folder gets read-only copies in its reference folder.
+              {t("session.chatFolderDialog.eachNewChatInThe")}
             </p>
             {shownFiles.length > 0 && (
-              <ul aria-label="Reference files" className="flex flex-col gap-1">
+              <ul
+                aria-label={t("session.chatFolderDialog.referenceFiles")}
+                className="flex flex-col gap-1"
+              >
                 {shownFiles.map((fileName) => (
                   <li
                     key={fileName}
@@ -181,8 +192,8 @@ export default function ChatFolderDialog({
                     <span className="min-w-0 flex-1 truncate">{fileName}</span>
                     <button
                       type="button"
-                      aria-label={`Remove ${fileName}`}
-                      title="Remove"
+                      aria-label={t("session.chatFolderDialog.remove", { fileName })}
+                      title={t("common.remove")}
                       className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                       onClick={() => removeFile(fileName)}
                     >
@@ -200,10 +211,10 @@ export default function ChatFolderDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={saving || name.trim() === ""}>
-              {folder ? "Save" : "Create folder"}
+              {folder ? t("common.save") : t("session.chatFolderDialog.createFolder")}
             </Button>
           </DialogFooter>
         </form>

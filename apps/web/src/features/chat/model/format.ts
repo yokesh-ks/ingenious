@@ -1,4 +1,5 @@
 import type { Usage } from "@/api/types";
+import { type MessageKey, t } from "@/i18n";
 
 /** A token count as people read it: 517, 12.2K, 253K, 1.2M. */
 export function formatTokens(value: number): string {
@@ -61,7 +62,20 @@ export function contextPercent(contextTokens: number, contextWindow: number | nu
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: MessageKey[] = [
+  "common.month.jan",
+  "common.month.feb",
+  "common.month.mar",
+  "common.month.apr",
+  "common.month.may",
+  "common.month.jun",
+  "common.month.jul",
+  "common.month.aug",
+  "common.month.sep",
+  "common.month.oct",
+  "common.month.nov",
+  "common.month.dec",
+];
 
 /** A message's time: HH:MM today, with the date on earlier days and the
  * year in earlier years. */
@@ -70,7 +84,7 @@ export function formatClock(time: number, now: number = Date.now()): string {
   const today = new Date(now);
   const clock = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   if (at.toDateString() === today.toDateString()) return clock;
-  const date = `${MONTHS[at.getMonth()]} ${at.getDate()}`;
-  if (at.getFullYear() === today.getFullYear()) return `${date}, ${clock}`;
-  return `${date}, ${at.getFullYear()}, ${clock}`;
+  const date = t("common.monthDay", { month: t(MONTHS[at.getMonth()]), day: at.getDate() });
+  if (at.getFullYear() === today.getFullYear()) return t("common.dateClock", { date, clock });
+  return t("common.dateYearClock", { date, year: at.getFullYear(), clock });
 }

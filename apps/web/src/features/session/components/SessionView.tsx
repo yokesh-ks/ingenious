@@ -37,6 +37,7 @@ import type {
   TurnRecord,
 } from "@/features/session/session-reducer";
 import type { UndoTarget } from "@/features/session/undo";
+import { t } from "@/i18n";
 
 interface SessionViewProps {
   messages: SessionItem[];
@@ -82,7 +83,9 @@ function OlderRow({ loading, onLoad }: { loading: boolean; onLoad: () => void })
   return (
     <div ref={ref} className="flex justify-center">
       <Button variant="ghost" size="sm" disabled={loading} onClick={onLoad}>
-        {loading ? "Loading earlier messages…" : "Load earlier messages"}
+        {loading
+          ? t("session.sessionView.loadingEarlierMessages")
+          : t("session.sessionView.loadEarlierMessages")}
       </Button>
     </div>
   );
@@ -134,7 +137,7 @@ function UserMessage({
         {item.at !== undefined && <span className="tabular-nums">{formatClock(item.at)}</span>}
         <button
           type="button"
-          aria-label={copied ? "Copied" : "Copy message"}
+          aria-label={copied ? t("common.copied") : t("session.sessionView.copyMessage")}
           onClick={copy}
           className="inline-flex size-6 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground"
         >
@@ -143,9 +146,9 @@ function UserMessage({
         {undo && (
           <button
             type="button"
-            aria-label="Undo message"
+            aria-label={t("session.sessionView.undoMessage")}
             aria-disabled={undo.reason !== null}
-            title={undo.reason ?? "Undo this message"}
+            title={undo.reason ?? t("session.sessionView.undoThisMessage")}
             onClick={() => {
               if (undo.reason === null) undo.onUndo();
             }}
@@ -316,10 +319,10 @@ export default function SessionView({
     return (
       <section
         className="flex flex-1 flex-col items-center justify-center gap-4"
-        aria-label="Session"
+        aria-label={t("session.sessionView.session")}
       >
         <p className="text-sm text-muted-foreground">
-          No messages yet. Send a task to get started.
+          {t("session.sessionView.noMessagesYetSendA")}
         </p>
         {error && <ErrorAlert message={error} />}
       </section>
@@ -337,7 +340,7 @@ export default function SessionView({
 
   return (
     <MessageScrollerProvider autoScroll>
-      <MessageScroller className="flex-1" aria-label="Session">
+      <MessageScroller className="flex-1" aria-label={t("session.sessionView.session")}>
         <MessageScrollerViewport>
           <MessageScrollerContent className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-6">
             {hasOlder && onLoadOlder && <OlderRow loading={loadingOlder} onLoad={onLoadOlder} />}
@@ -385,7 +388,7 @@ export default function SessionView({
             ))}
             {waitingForReply && (
               <p role="status" className="text-sm text-muted-foreground">
-                Ingenious is thinking…
+                {t("session.sessionView.ingeniousIsThinking")}
               </p>
             )}
             {/* A failed turn already says why in its own last row. */}

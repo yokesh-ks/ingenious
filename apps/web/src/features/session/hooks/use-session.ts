@@ -9,6 +9,7 @@ import type {
   SessionEnvelope,
   SkillSource,
 } from "@/api/types";
+import { t } from "@/i18n";
 import { initialSessionState, sessionReducer } from "../session-reducer";
 import { type EventStore, emptyEventStore, mergeEvents, startAtTurn } from "../store/event-store";
 
@@ -244,7 +245,7 @@ export function useSession(
       if (!trimmed && !options.skill && images.length === 0) return false;
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
-        dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
+        dispatch({ kind: "local_error", message: t("session.useSession.notConnected") });
         return false;
       }
       const message: ClientMessage = {
@@ -277,7 +278,7 @@ export function useSession(
 
   const revertAll = useCallback(() => {
     if (!post({ type: "revert_all", session_id: sessionId })) {
-      dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
+      dispatch({ kind: "local_error", message: t("session.useSession.notConnected") });
     }
   }, [post, sessionId]);
 
@@ -291,7 +292,7 @@ export function useSession(
         ...(folder && { skill_folder: folder }),
       };
       if (!post(message)) {
-        dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
+        dispatch({ kind: "local_error", message: t("session.useSession.notConnected") });
       }
     },
     [post, sessionId],
@@ -300,7 +301,7 @@ export function useSession(
   const answerQuestion = useCallback(
     (callId: string, answers: QuestionAnswer[]) => {
       if (!post({ type: "answer_question", session_id: sessionId, call_id: callId, answers })) {
-        dispatch({ kind: "local_error", message: "Not connected to the Ingenious server." });
+        dispatch({ kind: "local_error", message: t("session.useSession.notConnected") });
       }
     },
     [post, sessionId],

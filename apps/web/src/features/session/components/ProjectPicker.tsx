@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useProject } from "@/features/session/hooks/use-project";
+import { t } from "@/i18n";
 import { navigate } from "@/lib/router";
 
 /** The open project's name, with a menu of recent projects to move to. */
@@ -36,7 +37,7 @@ export default function ProjectPicker({ projectId }: { projectId: string }) {
           size="sm"
           variant="ghost"
           className="min-w-0"
-          aria-label={`Project: ${project?.name ?? "loading"}`}
+          aria-label={t("session.projectPicker.project", { value: project?.name ?? "loading" })}
           title={project?.path}
           disabled={!project}
         >
@@ -46,7 +47,7 @@ export default function ProjectPicker({ projectId }: { projectId: string }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="max-h-96 w-64 overflow-y-auto">
-        <DropdownMenuLabel>Recent projects</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("session.projectPicker.recentProjects")}</DropdownMenuLabel>
         {error && <DropdownMenuItem disabled>{error}</DropdownMenuItem>}
         <DropdownMenuRadioGroup value={projectId}>
           {projects?.map((option) => (

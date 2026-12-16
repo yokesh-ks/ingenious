@@ -12,6 +12,7 @@ import type {
   TodoItem,
   Usage,
 } from "@/api/types";
+import { t } from "@/i18n";
 import { approvalModeLabel } from "@/lib/approval-modes";
 
 export interface SessionMessage {
@@ -416,7 +417,9 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
       items.push({
         id: nextId(draft),
         role: "notice",
-        text: `Reverted ${count} ${count === 1 ? "file" : "files"}`,
+        text: t(count === 1 ? "session.reducer.revertedOneFile" : "session.reducer.revertedFiles", {
+          count,
+        }),
       });
       return true;
     }
@@ -426,14 +429,14 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
         role: "notice",
         text:
           event.trigger === "auto"
-            ? "Session compacted near the context limit"
-            : "Session compacted",
+            ? t("session.reducer.compactedNearLimit")
+            : t("session.reducer.compacted"),
       });
       items.push({
         id: nextId(draft),
         role: "context",
         kind: "compaction",
-        summary: "Summary of the earlier conversation",
+        summary: t("session.reducer.compactionSummary"),
         text: event.summary,
       });
       draft.streamingId = null;
@@ -444,7 +447,7 @@ function applyEvent(draft: SessionState, event: SessionEvent): boolean {
       items.push({
         id: nextId(draft),
         role: "notice",
-        text: `Approval mode: ${approvalModeLabel(event.mode)}`,
+        text: t("session.reducer.approvalMode", { mode: approvalModeLabel(event.mode) }),
       });
       return true;
     case "file_changed":
@@ -547,8 +550,8 @@ function addUsage(sum: Usage | null, add: Usage): Usage {
 /** The instruction files a system prompt holds, by their tags. */
 function instructionFiles(text: string): string {
   const files = [...text.matchAll(/<project_instructions path="([^"]+)">/g)].map((m) => m[1]);
-  if (text.includes("<available_skills>")) files.push("available skills");
-  return files.length > 0 ? files.join(", ") : "system prompt";
+  if (text.includes("<available_skills>")) files.push(t("session.reducer.availableSkills"));
+  return files.length > 0 ? files.join(", ") : t("session.reducer.systemPrompt");
 }
 
 function endTurn(draft: SessionState): boolean {
@@ -572,10 +575,10 @@ function interruptTurn(draft: SessionState): boolean {
   const items = draft.messages;
   for (const [i, item] of items.entries()) {
     if (item.role === "tool" && item.status === "running") {
-      items[i] = { ...item, status: "error", output: "Interrupted" };
+      items[i] = { ...item, status: "error", output: t("session.reducer.interrupted") };
     }
   }
-  items.push({ id: nextId(draft), role: "notice", text: "Turn interrupted" });
+  items.push({ id: nextId(draft), role: "notice", text: t("session.reducer.turnInterrupted") });
   return endTurn(draft);
 }
 

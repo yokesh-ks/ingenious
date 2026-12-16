@@ -2,6 +2,7 @@ import { CheckIcon, CopyIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 import type { ReplyRating, Usage } from "@/api/types";
 import { useCopy } from "@/components/markdown/code-tools";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { t } from "@/i18n";
 import { formatClock, formatTokens, totalTokens } from "../model/format";
 import type { ShareSource } from "../model/share";
 import ShareReply from "./ShareReply";
@@ -34,7 +35,7 @@ export default function ReplyFooter({
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <button
           type="button"
-          aria-label={copied ? "Copied" : "Copy reply"}
+          aria-label={copied ? t("common.copied") : t("chat.replyFooter.copyReply")}
           onClick={copy}
           className="inline-flex size-6 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground"
         >
@@ -51,7 +52,7 @@ export default function ReplyFooter({
           <Tooltip>
             <TooltipTrigger asChild>
               <button type="button" className="tabular-nums hover:text-foreground">
-                Usage {formatTokens(totalTokens(usage))} tok
+                {t("chat.replyFooter.usageTok", { value: formatTokens(totalTokens(usage)) })}
               </button>
             </TooltipTrigger>
             <TooltipContent>
@@ -80,7 +81,7 @@ function RateButton({
   return (
     <button
       type="button"
-      aria-label={kind === "up" ? "Good reply" : "Bad reply"}
+      aria-label={kind === "up" ? t("chat.replyFooter.goodReply") : t("chat.replyFooter.badReply")}
       aria-pressed={pressed}
       onClick={() => onRate(pressed ? null : kind)}
       className={`inline-flex size-6 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground ${

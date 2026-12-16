@@ -58,6 +58,7 @@ import MoveToProjectDialog from "@/features/session/components/MoveToProjectDial
 import RenameDialog from "@/features/session/components/RenameDialog";
 import { exportTranscript } from "@/features/session/export-transcript";
 import { CHAT_LIST, notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
+import { type MessageKey, t } from "@/i18n";
 import { fileManagerName, shortcutLabel } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,28 @@ interface SessionRowActionsProps {
   chatFolders?: ChatFolder[];
 }
 
+/** The row's labels, worded for a project session or for a chat. */
+const WORDS = {
+  session: {
+    actions: "session.sessionRowActions.sessionActions",
+    pin: "session.sessionRowActions.pinSession",
+    unpin: "session.sessionRowActions.unpinSession",
+    copyId: "session.sessionRowActions.copySessionId",
+    archive: "session.sessionRowActions.archiveSession",
+    rename: "session.sessionRowActions.renameSession",
+    title: "session.sessionRowActions.sessionTitle",
+  },
+  chat: {
+    actions: "session.sessionRowActions.chatActions",
+    pin: "session.sessionRowActions.pinChat",
+    unpin: "session.sessionRowActions.unpinChat",
+    copyId: "session.sessionRowActions.copyChatId",
+    archive: "session.sessionRowActions.archiveChat",
+    rename: "session.sessionRowActions.renameChat",
+    title: "session.sessionRowActions.chatTitle",
+  },
+} satisfies Record<string, Record<string, MessageKey>>;
+
 /** A session or chat row's icons, shown on hover: its menu, archive and pin. */
 export default function SessionRowActions({
   session,
@@ -99,8 +122,7 @@ export default function SessionRowActions({
   const worktree = session.worktree && !session.worktree.removed ? session.worktree : null;
   const listId = project ? project.id : CHAT_LIST;
   const base = project ? `/projects/${project.id}` : "/chats";
-  const noun = project ? "session" : "chat";
-  const Noun = project ? "Session" : "Chat";
+  const words = project ? WORDS.session : WORDS.chat;
 
   async function attempt(action: () => Promise<unknown>) {
     onError(null);
@@ -231,8 +253,8 @@ export default function SessionRowActions({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              title={`${Noun} actions`}
-              aria-label={`Actions for ${session.title}`}
+              title={t(words.actions)}
+              aria-label={t("session.sessionRowActions.actionsFor", { title: session.title })}
               className={ICON_BUTTON}
             >
               <MoreHorizontalIcon />
@@ -247,27 +269,27 @@ export default function SessionRowActions({
           >
             <DropdownMenuItem onSelect={togglePin}>
               {session.pinned ? <PinOffIcon /> : <PinIcon />}
-              {session.pinned ? `Unpin ${noun}` : `Pin ${noun}`}
+              {t(session.pinned ? words.unpin : words.pin)}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setRenaming(true)}>
-              <SquarePenIcon /> Rename
+              <SquarePenIcon /> {t("common.rename")}
               <DropdownMenuShortcut>{shortcutLabel("alt", "G")}</DropdownMenuShortcut>
             </DropdownMenuItem>
             {project && (
               <>
                 <DropdownMenuItem onSelect={fork}>
-                  <GitForkIcon /> Fork session
+                  <GitForkIcon /> {t("session.sessionRowActions.forkSession")}
                   <DropdownMenuShortcut>{shortcutLabel("shift", "F")}</DropdownMenuShortcut>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={openPullRequest}>
-                  <GitPullRequestCreateIcon /> Open pull request
+                  <GitPullRequestCreateIcon /> {t("session.sessionRowActions.openPullRequest")}
                 </DropdownMenuItem>
               </>
             )}
             {!project && chatFolders && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <FolderIcon /> Move to folder
+                  <FolderIcon /> {t("session.sessionRowActions.moveToFolder")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   {chatFolders.map((folder) => (
@@ -285,37 +307,37 @@ export default function SessionRowActions({
                     disabled={!session.chat_folder_id}
                     onSelect={() => moveToFolder(null)}
                   >
-                    <FolderMinusIcon /> No folder
+                    <FolderMinusIcon /> {t("session.sessionRowActions.noFolder")}
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             )}
             {!project && (
               <DropdownMenuItem onSelect={() => setMoving(true)}>
-                <FolderInputIcon /> Move to project
+                <FolderInputIcon /> {t("session.sessionRowActions.moveToProject")}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={copyId}>
-              <CopyIcon /> Copy {Noun} ID
+              <CopyIcon /> {t(words.copyId)}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={exportJson}>
-              <DownloadIcon /> Export transcript as JSON
+              <DownloadIcon /> {t("session.sessionRowActions.exportTranscriptAsJson")}
             </DropdownMenuItem>
             {project && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <ArrowUpRightIcon /> Open in
+                  <ArrowUpRightIcon /> {t("session.sessionRowActions.openIn")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <DropdownMenuItem onSelect={() => openIn("file_manager")}>
                     <FolderOpenIcon /> <span className="capitalize">{fileManagerName()}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => openIn("vs_code")}>
-                    <CodeIcon /> VS Code
+                    <CodeIcon /> {t("session.sessionRowActions.vsCode")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => openIn("terminal")}>
-                    <SquareTerminalIcon /> Terminal
+                    <SquareTerminalIcon /> {t("session.sessionRowActions.terminal")}
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
@@ -329,11 +351,11 @@ export default function SessionRowActions({
                   setRemovingWorktree(true);
                 }}
               >
-                <FolderXIcon /> Remove worktree
+                <FolderXIcon /> {t("session.sessionRowActions.removeWorktree")}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={archive}>
-              <ArchiveIcon /> Archive {noun}
+              <ArchiveIcon /> {t(words.archive)}
               <DropdownMenuShortcut>{shortcutLabel("alt", "A")}</DropdownMenuShortcut>
             </DropdownMenuItem>
             {!project && (
@@ -344,15 +366,15 @@ export default function SessionRowActions({
                   setDeleting(true);
                 }}
               >
-                <Trash2Icon /> Delete chat
+                <Trash2Icon /> {t("session.sessionRowActions.deleteChat")}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
         <button
           type="button"
-          title={`Archive ${noun}`}
-          aria-label={`Archive ${session.title}`}
+          title={t(words.archive)}
+          aria-label={t("session.sessionRowActions.archive2", { title: session.title })}
           className={ICON_BUTTON}
           onClick={archive}
         >
@@ -360,8 +382,13 @@ export default function SessionRowActions({
         </button>
         <button
           type="button"
-          title={session.pinned ? `Unpin ${noun}` : `Pin ${noun}`}
-          aria-label={`${session.pinned ? "Unpin" : "Pin"} ${session.title}`}
+          title={t(session.pinned ? words.unpin : words.pin)}
+          aria-label={t(
+            session.pinned
+              ? "session.sessionRowActions.unpinTitle"
+              : "session.sessionRowActions.pinTitle",
+            { title: session.title },
+          )}
           aria-pressed={session.pinned}
           className={ICON_BUTTON}
           onClick={togglePin}
@@ -371,8 +398,8 @@ export default function SessionRowActions({
       </div>
       <RenameDialog
         open={renaming}
-        title={`Rename ${noun}`}
-        label={`${Noun} title`}
+        title={t(words.rename)}
+        label={t(words.title)}
         initial={session.title}
         onRename={async (title) => {
           await update({ title });
@@ -401,11 +428,14 @@ export default function SessionRowActions({
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Remove this session's worktree?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {t("session.sessionRowActions.removeThisSessionSWorktree")}
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                This deletes the folder {worktree.path}. Branch {worktree.branch} keeps its commits,
-                and the session keeps its history. A worktree with changes that are not committed is
-                not removed.
+                {t("session.sessionRowActions.thisDeletesTheFolderBranch", {
+                  path: worktree.path,
+                  branch: worktree.branch,
+                })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             {deleteError && (
@@ -414,7 +444,7 @@ export default function SessionRowActions({
               </p>
             )}
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 disabled={busy}
@@ -424,7 +454,7 @@ export default function SessionRowActions({
                   removeWorktree();
                 }}
               >
-                Remove worktree
+                {t("session.sessionRowActions.removeWorktree")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -434,10 +464,11 @@ export default function SessionRowActions({
         <AlertDialog open={deleting} onOpenChange={(open) => !open && setDeleting(false)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete chat "{session.title}"?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {t("session.sessionRowActions.deleteChat2", { title: session.title })}
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                This removes the chat and its history from Ingenious, and deletes its scratch folder
-                with every file in it. It can't be undone.
+                {t("session.sessionRowActions.thisRemovesTheChatAnd")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             {deleteError && (
@@ -446,7 +477,7 @@ export default function SessionRowActions({
               </p>
             )}
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 disabled={busy}
@@ -456,7 +487,7 @@ export default function SessionRowActions({
                   deleteChat();
                 }}
               >
-                Delete chat
+                {t("session.sessionRowActions.deleteChat")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

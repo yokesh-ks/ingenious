@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 
 interface MoveToProjectDialogProps {
   open: boolean;
@@ -86,28 +87,27 @@ export default function MoveToProjectDialog({
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Move chat to a project</DialogTitle>
+            <DialogTitle>{t("session.moveToProjectDialog.moveChatToAProject")}</DialogTitle>
             <DialogDescription>
-              The chat's folder moves into a new folder, which becomes a git repository and opens as
-              a project. The chat and its history become the project's session.
+              {t("session.moveToProjectDialog.theChatSFolderMoves")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="move-parent">Parent folder</Label>
+            <Label htmlFor="move-parent">{t("session.moveToProjectDialog.parentFolder")}</Label>
             <div className="flex gap-2">
               <Input
                 id="move-parent"
                 value={parent}
-                placeholder="/path/to/folder"
+                placeholder={t("session.moveToProjectDialog.pathToFolder")}
                 onChange={(event) => setParent(event.target.value)}
               />
               <Button type="button" variant="outline" disabled={picking} onClick={browse}>
-                Choose…
+                {t("session.moveToProjectDialog.choose")}
               </Button>
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="move-name">Project name</Label>
+            <Label htmlFor="move-name">{t("session.moveToProjectDialog.projectName")}</Label>
             <Input id="move-name" value={name} onChange={(event) => setName(event.target.value)} />
           </div>
           {error && (
@@ -117,10 +117,10 @@ export default function MoveToProjectDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={moving} onClick={onClose}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={moving || parent.trim() === "" || name.trim() === ""}>
-              Move to project
+              {t("session.moveToProjectDialog.moveToProject")}
             </Button>
           </DialogFooter>
         </form>

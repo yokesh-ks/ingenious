@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { type MessageKey, t } from "@/i18n";
 import { useQueryParam } from "@/lib/router";
 
 const VIEWS = ["chat", "trajectory", "statistics"] as const;
 type View = (typeof VIEWS)[number];
 
-const LABELS: Record<View, string> = {
-  chat: "Chat",
-  trajectory: "Trajectory",
-  statistics: "Statistics",
+const LABELS: Record<View, MessageKey> = {
+  chat: "session.sessionTabs.chat",
+  trajectory: "session.sessionTabs.trajectory",
+  statistics: "session.sessionTabs.statistics",
 };
 
 /** Returns the current view and a setter (URL-persisted). */
@@ -26,7 +27,7 @@ export function SessionTabsBar() {
       <TabsList variant="line">
         {VIEWS.map((v) => (
           <TabsTrigger key={v} value={v}>
-            {LABELS[v]}
+            {t(LABELS[v])}
           </TabsTrigger>
         ))}
       </TabsList>
@@ -50,7 +51,7 @@ export default function SessionTabs(views: Record<View, ReactNode>) {
       <TabsList variant="line">
         {VIEWS.map((v) => (
           <TabsTrigger key={v} value={v}>
-            {LABELS[v]}
+            {t(LABELS[v])}
           </TabsTrigger>
         ))}
       </TabsList>

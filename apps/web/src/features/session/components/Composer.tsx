@@ -13,6 +13,7 @@ import { PendingImageChips } from "@/features/session/components/ImageChips";
 import { useImageAttachments } from "@/features/session/hooks/use-image-attachments";
 import type { SendOptions } from "@/features/session/hooks/use-session";
 import { IMAGE_MEDIA_TYPES } from "@/features/session/images";
+import { t } from "@/i18n";
 import {
   findMentionToken,
   insertMention,
@@ -330,7 +331,7 @@ export default function Composer({
       />
       <form
         className="relative mx-auto w-full max-w-3xl"
-        aria-label="Composer"
+        aria-label={t("session.composer.composer")}
         onSubmit={handleSubmit}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes("Files")) return;
@@ -353,7 +354,7 @@ export default function Composer({
           accept={IMAGE_MEDIA_TYPES.join(",")}
           multiple
           hidden
-          aria-label="Image files"
+          aria-label={t("session.composer.imageFiles")}
           onChange={(event) => {
             attached.add([...(event.target.files ?? [])]);
             event.target.value = "";
@@ -363,7 +364,7 @@ export default function Composer({
           <div
             id="slash-commands"
             role="listbox"
-            aria-label="Slash commands"
+            aria-label={t("session.composer.slashCommands")}
             className="absolute bottom-full left-0 mb-2 w-full max-w-sm overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
           >
             {commands.map((command, index) => {
@@ -406,7 +407,7 @@ export default function Composer({
           <div
             id="file-mentions"
             role="listbox"
-            aria-label="Project files"
+            aria-label={t("session.composer.projectFiles")}
             className="absolute bottom-full left-0 mb-2 w-full max-w-md overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
           >
             {mentions.map((path, index) => {
@@ -441,7 +442,7 @@ export default function Composer({
           )}
           <InputGroupTextarea
             ref={input}
-            placeholder="Ask Ingenious to do something…"
+            placeholder={t("session.composer.askIngeniousToDoSomething")}
             className="p-3.5"
             value={value}
             onChange={(event) => {
@@ -514,8 +515,8 @@ export default function Composer({
               type="button"
               size="icon-sm"
               variant="ghost"
-              aria-label="Attach images"
-              title="Attach images"
+              aria-label={t("session.composer.attachImages")}
+              title={t("session.composer.attachImages")}
               onClick={() => fileInput.current?.click()}
             >
               <ImagePlusIcon />
@@ -528,17 +529,15 @@ export default function Composer({
                     <InputGroupButton
                       type="button"
                       variant={quick ? "secondary" : "ghost"}
-                      aria-label="Quick answer"
+                      aria-label={t("session.composer.quickAnswer")}
                       aria-pressed={quick}
                       onClick={() => setQuick((on) => !on)}
                     >
                       <ZapIcon />
-                      <span className="hidden sm:inline">Quick answer</span>
+                      <span className="hidden sm:inline">{t("session.composer.quickAnswer")}</span>
                     </InputGroupButton>
                   </TooltipTrigger>
-                  <TooltipContent>
-                    Reply fast with no tools, for the next message only
-                  </TooltipContent>
+                  <TooltipContent>{t("session.composer.replyFastWithNoTools")}</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             )}
@@ -549,7 +548,7 @@ export default function Composer({
                   type="button"
                   size="icon-sm"
                   variant="outline"
-                  aria-label="Stop the agent"
+                  aria-label={t("session.composer.stopTheAgent")}
                   onClick={onStop}
                 >
                   <SquareIcon />
@@ -559,7 +558,7 @@ export default function Composer({
                 type="submit"
                 size="icon-sm"
                 variant="default"
-                aria-label="Send message"
+                aria-label={t("session.composer.sendMessage")}
                 disabled={!canSend}
               >
                 <ArrowUpIcon />

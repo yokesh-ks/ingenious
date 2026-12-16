@@ -8,6 +8,7 @@ import {
 import { type KeyboardEvent, useState } from "react";
 import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/api/types";
 import Markdown from "@/components/markdown/Markdown";
+import { t } from "@/i18n";
 import { useOpenFile } from "@/lib/open-file";
 import { useOpenPreview } from "@/lib/open-preview";
 import { cn } from "@/lib/utils";
@@ -72,8 +73,8 @@ export default function ChatRow({
   const name = isTool
     ? (item.helper?.name ?? toolDisplayName(item.name))
     : item.role === "context"
-      ? "Context injection"
-      : "Think";
+      ? t("chat.chatRow.contextInjection")
+      : t("chat.chatRow.think");
   const isPreview = isTool && item.name === PREVIEW_OPEN;
   const detail = isPreview
     ? { text: previewDetail(item.args), path: null }
@@ -150,7 +151,7 @@ export default function ChatRow({
             }}
           >
             <AppWindowIcon aria-hidden className="size-3.5" />
-            Open preview
+            {t("chat.chatRow.openPreview")}
           </button>
         )}
       </div>

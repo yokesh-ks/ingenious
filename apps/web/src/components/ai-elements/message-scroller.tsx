@@ -7,6 +7,7 @@ import {
 import { ArrowDownIcon } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 function MessageScrollerProvider(
@@ -106,7 +107,9 @@ function MessageScrollerButton({
         <>
           <ArrowDownIcon />
           <span className="sr-only">
-            {direction === "end" ? "Scroll to end" : "Scroll to start"}
+            {direction === "end"
+              ? t("aiElements.messageScroller.scrollToEnd")
+              : t("aiElements.messageScroller.scrollToStart")}
           </span>
         </>
       )}
