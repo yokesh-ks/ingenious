@@ -8,6 +8,8 @@ use super::live::use_live_session;
 use super::view::Transcript;
 use crate::host::use_host;
 use crate::i18n::t;
+use crate::workspace::WorkspacePanel;
+use components::icon::{Icon, IconType};
 
 /// One session, live: the transcript follows it and the composer sends to
 /// it. A chat offers the quick-answer toggle; a project session doesn't.
@@ -17,16 +19,37 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let live = use_live_session(session_id);
     let busy = live.state.read().running;
     let send_host = host.clone();
+    let mut panel = use_signal(|| false);
     rsx! {
-        div { class: "flex h-full min-h-0 flex-1 flex-col",
-            Transcript { key: "{session_id}", live }
-            div { class: "mx-auto w-full max-w-3xl px-4 pb-4",
-                Composer {
-                    key: "{session_id}",
-                    busy,
-                    quick_answer: chat,
-                    onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
-                    onstop: move |_| live.stop(&host),
+        div { class: "flex h-full min-h-0 flex-1",
+            div { class: "relative flex h-full min-h-0 min-w-0 flex-1 flex-col",
+                if !panel() {
+                    button {
+                        class: "absolute right-3 top-2 z-10 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent",
+                        "aria-label": t("workspace.panel.open"),
+                        title: t("workspace.panel.open"),
+                        onclick: move |_| panel.set(true),
+                        Icon { icon: IconType::PanelRight, class: "size-4" }
+                    }
+                }
+                Transcript { key: "{session_id}", live }
+                div { class: "mx-auto w-full max-w-3xl px-4 pb-4",
+                    Composer {
+                        key: "{session_id}",
+                        busy,
+                        quick_answer: chat,
+                        onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
+                        onstop: move |_| live.stop(&host),
+                    }
+                }
+            }
+            if panel() {
+                div { class: "fixed inset-0 z-30 flex md:static md:inset-auto md:z-auto",
+                    WorkspacePanel {
+                        key: "{session_id}",
+                        session_id,
+                        onclose: move |_| panel.set(false),
+                    }
                 }
             }
         }

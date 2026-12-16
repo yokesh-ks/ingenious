@@ -301,7 +301,8 @@ fn every_key_the_app_looks_up_is_in_the_catalogue() {
                 .filter(|key| namespaces.contains(key.split('.').next().unwrap())),
         );
         for key in keys {
-            if !english.contains(&key) {
+            // A counted key's base names its `.one`/`.other` forms.
+            if !english.contains(&key) && !english.contains(&format!("{key}.other")) {
                 missing.push(format!("{}: {key}", path.display()));
             }
         }

@@ -5,11 +5,12 @@ use std::sync::Arc;
 use agent::{model::ModelError, sandbox, tools::ToolBox, AgentError};
 use api_types::{
     ApiError, ApprovalMode, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
-    CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
-    ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
-    PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest,
-    Session, SessionEnvelope, SessionEvent, SessionModel, SetApprovalModeRequest,
-    SetProjectNetworkRequest, SetSessionModelRequest, TitleSource, UpdateSessionRequest,
+    CreateSessionRequest, DirectoryListing, DiscardRequest, FileApplications, FileContent,
+    FileList, GitStatus, ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest,
+    PickedFolder, Project, PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo,
+    SandboxPolicyRequest, SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope,
+    SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
+    SetSessionModelRequest, StageRequest, TitleSource, UpdateSessionRequest, WorkingChange,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -45,7 +46,11 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/fork", post(fork_session))
         .route("/sessions/{id}/move-to-project", post(move_to_project))
         .route("/projects/{id}/files", get(project_files::<PROJECT>))
-        .route("/projects/{id}/file", get(project_file::<PROJECT>))
+        .route(
+            "/projects/{id}/file",
+            get(project_file::<PROJECT>).put(save_file::<PROJECT>),
+        )
+        .route("/projects/{id}/search", get(search_files::<PROJECT>))
         .route("/projects/{id}/file/raw", get(project_file_raw::<PROJECT>))
         .route(
             "/projects/{id}/file/office-pdf",
@@ -61,7 +66,11 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         // A session's twins of the folder routes, for a chat's scratch folder.
         .route("/sessions/{id}/files", get(project_files::<SESSION>))
-        .route("/sessions/{id}/file", get(project_file::<SESSION>))
+        .route(
+            "/sessions/{id}/file",
+            get(project_file::<SESSION>).put(save_file::<SESSION>),
+        )
+        .route("/sessions/{id}/search", get(search_files::<SESSION>))
         .route("/sessions/{id}/file/raw", get(project_file_raw::<SESSION>))
         .route(
             "/sessions/{id}/file/office-pdf",
@@ -77,11 +86,17 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/sessions/{id}/open-in", post(open_session_folder_in))
         .route("/projects/{id}/git/status", get(git_status::<PROJECT>))
+        .route("/projects/{id}/git/changes", get(git_changes::<PROJECT>))
+        .route("/projects/{id}/git/stage", post(git_stage::<PROJECT>))
+        .route("/projects/{id}/git/discard", post(git_discard::<PROJECT>))
         .route("/projects/{id}/git/branch", post(create_branch::<PROJECT>))
         .route("/projects/{id}/git/commit", post(commit::<PROJECT>))
         .route("/projects/{id}/git/push", post(push::<PROJECT>))
         .route("/sessions/{id}/worktree", delete(remove_worktree))
         .route("/sessions/{id}/git/status", get(git_status::<SESSION>))
+        .route("/sessions/{id}/git/changes", get(git_changes::<SESSION>))
+        .route("/sessions/{id}/git/stage", post(git_stage::<SESSION>))
+        .route("/sessions/{id}/git/discard", post(git_discard::<SESSION>))
         .route("/sessions/{id}/git/branch", post(create_branch::<SESSION>))
         .route("/sessions/{id}/git/commit", post(commit::<SESSION>))
         .route("/sessions/{id}/git/push", post(push::<SESSION>))
@@ -596,6 +611,53 @@ async fn in_folder<const BY_SESSION: bool, T: Send + 'static>(
         .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))
 }
 
+/// Every file with uncommitted changes and its diff (Issue #627).
+async fn git_changes<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<WorkingChange>> {
+    in_folder::<BY_SESSION, _>(&state, &id, git::changes)
+        .await
+        .map(Json)
+}
+
+/// A path inside the folder, refused when it leads outside.
+fn inside(root: &std::path::Path, requested: &str) -> Result<String, String> {
+    let path = ToolBox::new(root).project_path(requested)?;
+    if path.is_empty() {
+        return Err("name a file".into());
+    }
+    Ok(path)
+}
+
+/// Stages one file's changes, or unstages them; returns the new list.
+async fn git_stage<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<StageRequest>,
+) -> ApiResult<Vec<WorkingChange>> {
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| {
+        git::stage(dir, &inside(dir, &body.path)?, body.staged)?;
+        git::changes(dir)
+    })
+    .await
+    .map(Json)
+}
+
+/// Throws away one file's uncommitted changes; returns the new list.
+async fn git_discard<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<DiscardRequest>,
+) -> ApiResult<Vec<WorkingChange>> {
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| {
+        git::discard(dir, &inside(dir, &body.path)?)?;
+        git::changes(dir)
+    })
+    .await
+    .map(Json)
+}
+
 /// Creates and checks out a branch; returns the new status.
 async fn create_branch<const BY_SESSION: bool>(
     State(state): State<Arc<AppState>>,
@@ -754,6 +816,112 @@ async fn project_file<const BY_SESSION: bool>(
         .await
         .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .map(Json)
+}
+
+/// Saves an existing text file from the workspace panel's editor (Issue
+/// #627). Only a regular file inside the folder can be saved, with the
+/// same limits the viewer has, so the editor never creates or follows links.
+async fn save_file<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SaveFileRequest>,
+) -> ApiResult<FileContent> {
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    tokio::task::spawn_blocking(move || {
+        if body.content.len() > MAX_VIEWED_BYTES || body.content.contains('\0') {
+            return Err(ApiFailure::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!("{} is too large to save", body.path),
+            ));
+        }
+        let (path, full, _) = viewed_path(&root, &body.path)?;
+        std::fs::write(&full, &body.content).map_err(|err| {
+            ApiFailure::new(
+                StatusCode::BAD_REQUEST,
+                format!("cannot save {path}: {err}"),
+            )
+        })?;
+        Ok(FileContent {
+            path,
+            content: body.content,
+        })
+    })
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))?
+    .map(Json)
+}
+
+#[derive(Deserialize)]
+struct FileSearchQuery {
+    q: String,
+}
+
+/// Most lines a search lists.
+const MAX_SEARCH_MATCHES: usize = 500;
+
+/// Longest line text a search match carries.
+const MAX_MATCH_CHARS: usize = 240;
+
+/// The lines of the folder's text files that hold the query, ignoring case
+/// (Issue #627). It reads the files the file tree lists, skipping ones
+/// too large to view or not text.
+async fn search_files<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Query(query): Query<FileSearchQuery>,
+) -> ApiResult<SearchResults> {
+    let needle = query.q.trim().to_lowercase();
+    if needle.is_empty() {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "type something to search for",
+        ));
+    }
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    tokio::task::spawn_blocking(move || search_folder(std::path::Path::new(&root), &needle))
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))
+        .map(Json)
+}
+
+fn search_folder(root: &std::path::Path, needle: &str) -> SearchResults {
+    let list = services::workspace::list_files(root, MAX_LISTED_FILES);
+    let mut matches = Vec::new();
+    for path in list.files {
+        let full = root.join(&path);
+        let Ok(meta) = std::fs::symlink_metadata(&full) else {
+            continue;
+        };
+        if !meta.is_file() || meta.len() > MAX_VIEWED_BYTES as u64 {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&full) else {
+            continue;
+        };
+        if text.contains('\0') {
+            continue;
+        }
+        for (index, line) in text.lines().enumerate() {
+            if !line.to_lowercase().contains(needle) {
+                continue;
+            }
+            if matches.len() == MAX_SEARCH_MATCHES {
+                return SearchResults {
+                    matches,
+                    truncated: true,
+                };
+            }
+            matches.push(SearchMatch {
+                path: path.clone(),
+                line: u32::try_from(index + 1).unwrap_or(u32::MAX),
+                text: line.trim().chars().take(MAX_MATCH_CHARS).collect(),
+            });
+        }
+    }
+    SearchResults {
+        matches,
+        truncated: list.truncated,
+    }
 }
 
 /// The programs that can open a project file.
@@ -2667,6 +2835,104 @@ mod tests {
         }
         let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
         (project["id"].as_str().unwrap().to_string(), repo)
+    }
+
+    #[tokio::test]
+    async fn changed_files_are_listed_staged_and_discarded() {
+        let (api, _) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        fs::write(repo.join("a.txt"), "b\n").unwrap();
+        fs::write(repo.join("new.txt"), "n\n").unwrap();
+
+        let (status, list) = get_json(&format!("{api}/projects/{pid}/git/changes")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().unwrap().len(), 2, "{list}");
+        assert_eq!(list[0]["path"], "a.txt");
+        assert!(list[0]["diff"].as_str().unwrap().contains("+b"));
+
+        let (status, list) = post_json(
+            &format!("{api}/projects/{pid}/git/stage"),
+            json!({ "path": "a.txt", "staged": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list[0]["staged"], true, "{list}");
+
+        let (status, list) = post_json(
+            &format!("{api}/projects/{pid}/git/discard"),
+            json!({ "path": "new.txt" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+        assert!(!repo.join("new.txt").exists());
+
+        let (status, body) = post_json(
+            &format!("{api}/projects/{pid}/git/discard"),
+            json!({ "path": "../outside.txt" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(
+            body["error"].as_str().unwrap().contains("outside"),
+            "{body}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_editor_saves_only_existing_files_inside_the_project() {
+        let (api, _) = start().await;
+        let repo = folders().join("repo");
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+        fs::write(repo.join("a.txt"), "old\n").unwrap();
+
+        let (status, body) = put_json(
+            &format!("{api}/projects/{pid}/file"),
+            json!({ "path": "a.txt", "content": "new\n" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "new\n");
+
+        let (status, _) = put_json(
+            &format!("{api}/projects/{pid}/file"),
+            json!({ "path": "missing.txt", "content": "x" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(!repo.join("missing.txt").exists());
+
+        let (status, _) = put_json(
+            &format!("{api}/projects/{pid}/file"),
+            json!({ "path": "../../escape.txt", "content": "x" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_search_lists_matching_lines_ignoring_case() {
+        let (api, _) = start().await;
+        let repo = folders().join("repo");
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+        fs::create_dir_all(repo.join("src")).unwrap();
+        fs::write(repo.join("src/main.rs"), "fn main() {\n    Hello();\n}\n").unwrap();
+        fs::write(repo.join("bin.dat"), [b'h', 0, b'e']).unwrap();
+
+        let (status, body) = get_json(&format!("{api}/projects/{pid}/search?q=hello")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body,
+            json!({
+                "matches": [{ "path": "src/main.rs", "line": 2, "text": "Hello();" }],
+                "truncated": false
+            })
+        );
+
+        let (status, _) = get_json(&format!("{api}/projects/{pid}/search?q=%20")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

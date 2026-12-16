@@ -4,7 +4,7 @@
 
 use std::{path::Path, process::Command};
 
-pub use api_types::{CommitResult, GitStatus, PushResult};
+pub use api_types::{CommitResult, GitStatus, PushResult, WorkingChange};
 
 /// Runs `git args…` in `dir` and returns its stdout, or its stderr as the
 /// error.
@@ -80,6 +80,157 @@ pub fn status(dir: &Path) -> Result<GitStatus, String> {
 }
 
 /// Creates branch `name` from the current commit and checks it out.
+/// Most files listed by [`changes`].
+const MAX_CHANGES: usize = 500;
+
+/// Longest diff [`changes`] returns for one file; a longer one is left out.
+const MAX_DIFF_BYTES: usize = 256 * 1024;
+
+/// Every file with uncommitted changes and its diff against the last commit
+/// (Issue #627). New files are listed one by one, not by folder.
+pub fn changes(dir: &Path) -> Result<Vec<WorkingChange>, String> {
+    let out = git(
+        dir,
+        &["status", "--porcelain=v2", "--untracked-files=all", "-z"],
+    )?;
+    let head = has_head(dir);
+    let mut files = Vec::new();
+    let mut records = out.split(|b| *b == 0).filter(|r| !r.is_empty());
+    while let Some(record) = records.next() {
+        let line = String::from_utf8_lossy(record);
+        let (path, staged, unstaged, untracked) = if let Some(path) = line.strip_prefix("? ") {
+            (path.to_string(), false, true, true)
+        } else if line.starts_with("1 ") || line.starts_with("2 ") || line.starts_with("u ") {
+            // The path follows a fixed number of space-separated fields.
+            let fields = match &line[..1] {
+                "1" => 8,
+                "2" => 9,
+                _ => 10,
+            };
+            let Some(path) = line.splitn(fields + 1, ' ').nth(fields) else {
+                continue;
+            };
+            if line.starts_with("2 ") {
+                records.next();
+            }
+            let xy = line.get(2..4).unwrap_or("..");
+            let conflicted = line.starts_with("u ");
+            (
+                path.to_string(),
+                !conflicted && &xy[..1] != ".",
+                conflicted || &xy[1..] != ".",
+                false,
+            )
+        } else {
+            continue;
+        };
+        if files.len() == MAX_CHANGES {
+            break;
+        }
+        let diff = file_diff(dir, &path, head, untracked);
+        let (additions, deletions) = count_lines(&diff);
+        files.push(WorkingChange {
+            path,
+            staged,
+            unstaged,
+            untracked,
+            diff,
+            additions,
+            deletions,
+        });
+    }
+    Ok(files)
+}
+
+/// One file's diff against the last commit, or against nothing when it is
+/// new; empty when git shows it as binary or it is too long.
+fn file_diff(dir: &Path, path: &str, head: bool, untracked: bool) -> String {
+    let null = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    let args: Vec<&str> = if untracked {
+        vec!["diff", "--no-color", "--no-index", "--", null, path]
+    } else if head {
+        vec!["diff", "--no-color", "HEAD", "--", path]
+    } else {
+        vec!["diff", "--no-color", "--cached", "--", path]
+    };
+    // `--no-index` exits 1 when the files differ, which is the usual case.
+    let Ok(out) = Command::new("git")
+        .args(&args)
+        .current_dir(dir)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(std::process::Stdio::null())
+        .output()
+    else {
+        return String::new();
+    };
+    if out.stdout.len() > MAX_DIFF_BYTES {
+        return String::new();
+    }
+    match String::from_utf8(out.stdout) {
+        Ok(diff) if !diff.contains("\nBinary files ") && !diff.starts_with("Binary files ") => diff,
+        _ => String::new(),
+    }
+}
+
+/// Lines a unified diff adds and removes.
+fn count_lines(diff: &str) -> (u32, u32) {
+    let (mut added, mut removed) = (0, 0);
+    for line in diff.lines() {
+        if line.starts_with("+++") || line.starts_with("---") {
+            continue;
+        }
+        if line.starts_with('+') {
+            added += 1;
+        } else if line.starts_with('-') {
+            removed += 1;
+        }
+    }
+    (added, removed)
+}
+
+/// Stages one file's changes, or takes them back out of the index.
+pub fn stage(dir: &Path, path: &str, staged: bool) -> Result<(), String> {
+    if staged {
+        git(dir, &["add", "--", path])?;
+    } else if has_head(dir) {
+        git(dir, &["restore", "--staged", "--", path])?;
+    } else {
+        git(dir, &["rm", "--cached", "--quiet", "--", path])?;
+    }
+    Ok(())
+}
+
+/// Throws away one file's uncommitted changes, staged and not: a tracked
+/// file goes back to the last commit, a file git does not track is
+/// deleted.
+pub fn discard(dir: &Path, path: &str) -> Result<(), String> {
+    let tracked = has_head(dir) && git(dir, &["cat-file", "-e", &format!("HEAD:{path}")]).is_ok();
+    if tracked {
+        git(
+            dir,
+            &[
+                "restore",
+                "--source=HEAD",
+                "--staged",
+                "--worktree",
+                "--",
+                path,
+            ],
+        )?;
+        return Ok(());
+    }
+    // Not in the last commit: unstage it if staged, then remove the file.
+    let _ = git(
+        dir,
+        &["rm", "--cached", "--quiet", "--ignore-unmatch", "--", path],
+    );
+    match std::fs::remove_file(dir.join(path)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("cannot delete {path}: {e}")),
+    }
+}
+
 pub fn create_branch(dir: &Path, name: &str) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() || git(dir, &["check-ref-format", "--branch", name]).is_err() {

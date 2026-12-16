@@ -571,6 +571,51 @@ export type PushResult = { remote: string,
  */
 url: string, branch: string, };
 
+export type WorkingChange = { 
+/**
+ * `/`-separated, relative to the folder.
+ */
+path: string, 
+/**
+ * Some of its changes are staged.
+ */
+staged: boolean, 
+/**
+ * Some of its changes are not staged, or it is a new file.
+ */
+unstaged: boolean, 
+/**
+ * Git does not track it yet.
+ */
+untracked: boolean, 
+/**
+ * Unified diff of the file against the last commit; empty for a file
+ * git cannot show as text.
+ */
+diff: string, additions: number, deletions: number, };
+
+export type StageRequest = { path: string, staged: boolean, };
+
+export type DiscardRequest = { path: string, };
+
+export type SaveFileRequest = { path: string, content: string, };
+
+export type SearchMatch = { path: string, 
+/**
+ * 1-based.
+ */
+line: number, 
+/**
+ * The line, cut to a readable length.
+ */
+text: string, };
+
+export type SearchResults = { matches: Array<SearchMatch>, 
+/**
+ * True when more lines matched than were listed.
+ */
+truncated: boolean, };
+
 export type CommitMessageDraft = { message: string, };
 
 export type PullRequestResult = { 

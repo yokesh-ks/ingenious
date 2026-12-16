@@ -688,6 +688,65 @@ pub struct PushResult {
     pub branch: String,
 }
 
+/// A file with changes not yet committed, as git sees it (`GET
+/// /api/projects/{id}/git/changes`, Issue #627).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkingChange {
+    /// `/`-separated, relative to the folder.
+    pub path: String,
+    /// Some of its changes are staged.
+    pub staged: bool,
+    /// Some of its changes are not staged, or it is a new file.
+    pub unstaged: bool,
+    /// Git does not track it yet.
+    pub untracked: bool,
+    /// Unified diff of the file against the last commit; empty for a file
+    /// git cannot show as text.
+    pub diff: String,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+/// Body of `POST /api/projects/{id}/git/stage`: stage one file's changes,
+/// or with `staged` false take them back out of the index.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct StageRequest {
+    pub path: String,
+    pub staged: bool,
+}
+
+/// Body of `POST /api/projects/{id}/git/discard`: throw away one file's
+/// uncommitted changes, deleting it when git does not track it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DiscardRequest {
+    pub path: String,
+}
+
+/// Body of `PUT /api/projects/{id}/file`: save an existing text file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveFileRequest {
+    pub path: String,
+    pub content: String,
+}
+
+/// One line that matched a search of the folder's files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SearchMatch {
+    pub path: String,
+    /// 1-based.
+    pub line: u32,
+    /// The line, cut to a readable length.
+    pub text: String,
+}
+
+/// Body of `GET /api/projects/{id}/search?q=`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SearchResults {
+    pub matches: Vec<SearchMatch>,
+    /// True when more lines matched than were listed.
+    pub truncated: bool,
+}
+
 /// Body of `POST /api/sessions/{id}/commit-message`: the agent's draft.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CommitMessageDraft {
@@ -2089,6 +2148,12 @@ pub fn typescript_bindings() -> String {
         CommitRequest::decl(&cfg),
         CommitResult::decl(&cfg),
         PushResult::decl(&cfg),
+        WorkingChange::decl(&cfg),
+        StageRequest::decl(&cfg),
+        DiscardRequest::decl(&cfg),
+        SaveFileRequest::decl(&cfg),
+        SearchMatch::decl(&cfg),
+        SearchResults::decl(&cfg),
         CommitMessageDraft::decl(&cfg),
         PullRequestResult::decl(&cfg),
         PullRequestState::decl(&cfg),
