@@ -190,6 +190,11 @@ folder: string | null, title: string, created_at: number, updated_at: number,
  */
 running: boolean, 
 /**
+ * True while an approval card or a question waits for the user's
+ * answer (PRD 2.0 §19.2); absent otherwise.
+ */
+awaiting_approval?: boolean, 
+/**
  * The model the session was started with; `None` for sessions created
  * before models could be picked.
  */
@@ -255,6 +260,11 @@ folder: string | null, title: string, created_at: number, updated_at: number,
  * True while the agent is working in this session.
  */
 running: boolean, 
+/**
+ * True while an approval card or a question waits for the user's
+ * answer (PRD 2.0 §19.2); absent otherwise.
+ */
+awaiting_approval?: boolean, 
 /**
  * The model the session was started with; `None` for sessions created
  * before models could be picked.

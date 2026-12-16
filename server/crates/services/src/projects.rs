@@ -81,6 +81,7 @@ pub(crate) fn session(row: SessionRow) -> Session {
         updated_at: row.updated_at,
         // Only the agent knows; the API layer fills it in.
         running: false,
+        awaiting_approval: false,
         model: row.model.and_then(session_model),
         approval_mode: row
             .approval_mode

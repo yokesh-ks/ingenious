@@ -30,14 +30,14 @@ describe("DotMatrix", () => {
   it("announces its label in a status region and hides the dots", () => {
     const { container } = render(<DotMatrix state="thinking" label="Agent is thinking" />);
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("Agent is thinking");
+    expect(status).toHaveAccessibleName("Agent is thinking");
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(container.querySelectorAll("circle")).toHaveLength(25);
   });
 
   it("falls back to the state name as its label", () => {
     render(<DotMatrix state="offline" />);
-    expect(screen.getByRole("status")).toHaveTextContent("offline");
+    expect(screen.getByRole("status")).toHaveAccessibleName("offline");
   });
 
   it("steps through its frames over time", () => {

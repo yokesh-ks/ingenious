@@ -373,6 +373,11 @@ pub struct Session {
     pub updated_at: i64,
     /// True while the agent is working in this session.
     pub running: bool,
+    /// True while an approval card or a question waits for the user's
+    /// answer (PRD 2.0 §19.2); absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub awaiting_approval: bool,
     /// The model the session was started with; `None` for sessions created
     /// before models could be picked.
     pub model: Option<SessionModel>,

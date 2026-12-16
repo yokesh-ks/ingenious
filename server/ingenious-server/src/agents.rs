@@ -73,6 +73,7 @@ async fn set_session_agent(
         .map_err(|err| ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string()))?;
     let mut session = projects::set_session_agent(&state.db, &id, body.agent.as_deref()).await?;
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 

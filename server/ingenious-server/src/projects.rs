@@ -304,6 +304,7 @@ async fn open_session_folder_in(
     open_folder_in(root, body).await?;
     let mut session = projects::get_session(&state.db, &id).await?;
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -387,6 +388,7 @@ async fn update_session(
         });
     }
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -453,6 +455,7 @@ async fn move_to_project(
     }
     tracing::info!(session = %id, project = %project.id, "moved a chat into a project");
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -1070,6 +1073,7 @@ async fn list_chats(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Session
     let mut chats = services::chats::list_chats(&state.db).await?;
     for chat in &mut chats {
         chat.running = state.agent.is_running(&chat.id);
+        chat.awaiting_approval = state.agent.is_awaiting_approval(&chat.id);
     }
     Ok(Json(chats))
 }
@@ -1210,6 +1214,7 @@ async fn set_approval_mode(
         mode: body.mode,
     });
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -1255,6 +1260,7 @@ async fn list_sessions(
     for session in &mut sessions {
         session.running =
             state.agent.is_running(&session.id) || crate::remote::is_running(&session.id);
+        session.awaiting_approval = state.agent.is_awaiting_approval(&session.id);
     }
     Ok(Json(sessions))
 }
@@ -1279,6 +1285,7 @@ async fn search_sessions(
     let mut found = projects::search_sessions(&state.db, &query.q, limit).await?;
     for item in &mut found {
         item.session.running = state.agent.is_running(&item.session.id);
+        item.session.awaiting_approval = state.agent.is_awaiting_approval(&item.session.id);
     }
     Ok(Json(found))
 }

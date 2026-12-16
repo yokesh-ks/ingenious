@@ -455,8 +455,32 @@ describe("ProjectsNav", () => {
     await userEvent.click(await screen.findByRole("button", { name: "ingenious" }));
     expect(window.location.pathname).toBe("/projects/p1");
     expect(await screen.findByRole("link", { name: /fix it/i })).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: /running/i })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Working" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /fix it/i })).toHaveTextContent(/^Fix it$/);
+  });
+
+  it("shows a session that waits for an approval as waiting", async () => {
+    fakeFetch({
+      "GET /api/projects": [
+        { id: "p1", name: "ingenious", path: "/f", last_opened_at: 1, missing: false },
+      ],
+      "GET /api/projects/p1/sessions": [
+        {
+          id: "s1",
+          project_id: "p1",
+          title: "Fix it",
+          created_at: 1,
+          updated_at: 1,
+          running: true,
+          awaiting_approval: true,
+        },
+      ],
+    });
+    renderNav();
+    await userEvent.click(await screen.findByRole("button", { name: "ingenious" }));
+    expect(
+      await screen.findByRole("status", { name: "Waiting for your answer" }),
+    ).toBeInTheDocument();
   });
 
   it("highlights the active session and auto-expands its project", async () => {

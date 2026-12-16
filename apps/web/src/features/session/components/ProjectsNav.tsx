@@ -21,6 +21,7 @@ import { useProjectOpened } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
 import { t } from "@/i18n";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
+import { SessionIndicator } from "./SessionIndicator";
 
 type OnError = (message: string | null) => void;
 
@@ -57,13 +58,10 @@ function ProjectSessions({
                   to={`/projects/${project.id}/sessions/${session.id}`}
                   aria-current={session.id === activeSessionId ? "page" : undefined}
                 >
-                  {session.running && (
-                    <span
-                      role="status"
-                      aria-label={t("session.projectsNav.running")}
-                      className="size-2 shrink-0 animate-pulse rounded-full bg-primary"
-                    />
-                  )}
+                  <SessionIndicator
+                    running={session.running}
+                    awaitingApproval={session.awaiting_approval}
+                  />
                   {session.pinned && (
                     <PinIcon aria-label={t("session.projectsNav.pinned")} className="shrink-0" />
                   )}

@@ -1296,6 +1296,15 @@ impl Agent {
         sessions.get(session_id).is_some_and(|s| s.running)
     }
 
+    /// True while an approval card or a question in `session_id` waits for
+    /// the user's answer.
+    pub fn is_awaiting_approval(&self, session_id: &str) -> bool {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .is_some_and(|s| s.running && !s.approvals.is_empty())
+    }
+
     /// Starts a turn for `text` in `session_id` and returns at once; the
     /// reply arrives as session events. While a turn runs, the message
     /// steers it instead: the agent reads it at its next step.

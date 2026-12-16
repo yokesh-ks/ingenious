@@ -415,3 +415,26 @@ fn answering_an_unknown_approval_does_nothing() {
     assert!(!agent.answer_approval("s1", "nope", ApprovalDecision::Approve));
     assert!(!agent.answer_approval("zz", "nope", ApprovalDecision::Approve));
 }
+
+#[tokio::test]
+async fn a_waiting_card_marks_the_session_as_awaiting_approval() {
+    let mut s = setup(
+        ApprovalMode::Ask,
+        &[],
+        vec![
+            call("t1", BASH, json!({"command": "touch ran"})),
+            reply("done"),
+        ],
+    );
+    assert!(!s.agent.is_awaiting_approval("s1"));
+    s.agent.send_message("s1", "run").unwrap();
+
+    until_request(&mut s.rx).await;
+    assert!(s.agent.is_awaiting_approval("s1"));
+    assert!(s
+        .agent
+        .answer_approval("s1", "t1", ApprovalDecision::Approve));
+    until_end(&mut s.rx).await;
+    assert!(!s.agent.is_awaiting_approval("s1"));
+    assert!(!s.agent.is_awaiting_approval("unknown"));
+}

@@ -257,7 +257,7 @@ export function DotMatrix({ state, label, className }: DotMatrixProps) {
   return (
     <span
       role="status"
-      aria-live="polite"
+      aria-label={label ?? state}
       data-state={state}
       className={cn("inline-flex size-4 shrink-0", className)}
       style={style}
@@ -279,7 +279,6 @@ export function DotMatrix({ state, label, className }: DotMatrixProps) {
           )),
         )}
       </svg>
-      <span className="sr-only">{label ?? state}</span>
     </span>
   );
 }

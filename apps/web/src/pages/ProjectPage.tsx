@@ -26,6 +26,7 @@ import { useModelCatalog } from "@/features/sandbox/hooks/use-model-catalog";
 import { useProjectAgents } from "@/features/sandbox/hooks/use-project-agents";
 import { useSandbox } from "@/features/sandbox/hooks/use-sandbox";
 import ProjectPicker from "@/features/session/components/ProjectPicker";
+import { SessionIndicator } from "@/features/session/components/SessionIndicator";
 import { useSessionView } from "@/features/session/components/SessionTabs";
 import SessionWorkspace from "@/features/session/components/SessionWorkspace";
 import { exportTranscript } from "@/features/session/export-transcript";
@@ -36,6 +37,7 @@ import { useReplyRatings } from "@/features/session/hooks/use-reply-ratings";
 import { useSession } from "@/features/session/hooks/use-session";
 import { useSessionChoices } from "@/features/session/hooks/use-session-choices";
 import { imagesUnsupported } from "@/features/session/images";
+import { hasPendingCard } from "@/features/session/session-indicator";
 import type { TurnRecord } from "@/features/session/session-reducer";
 import ShareSessionButton from "@/features/share/components/ShareSessionButton";
 import StatisticsView from "@/features/stats/components/StatisticsView";
@@ -308,6 +310,7 @@ export function SessionPane({
   }, [project?.name, state.turns]);
 
   useApprovalNotification(state.messages, project?.name);
+  const awaitingApproval = useMemo(() => hasPendingCard(state.messages), [state.messages]);
 
   return (
     <OpenFileContext.Provider value={openFile}>
@@ -316,6 +319,12 @@ export function SessionPane({
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
+                <SessionIndicator
+                  running={state.running}
+                  awaitingApproval={awaitingApproval}
+                  connected={connected}
+                  className="size-4"
+                />
                 <RemoteSessionBadge
                   sessionId={sessionId}
                   remote={remote}

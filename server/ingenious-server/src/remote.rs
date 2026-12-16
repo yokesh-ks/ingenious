@@ -611,6 +611,7 @@ async fn resume_here(
     crate::routes::ensure_open(&state, &id).await;
     let mut session = services::projects::get_session(&state.db, &id).await?;
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
