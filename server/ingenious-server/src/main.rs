@@ -6,6 +6,7 @@ mod github;
 mod onboarding;
 mod preview;
 mod projects;
+mod remote;
 mod routes;
 mod schedules;
 mod server_info;
@@ -151,7 +152,10 @@ async fn main() -> anyhow::Result<()> {
         tokio::signal::ctrl_c().await.ok();
     });
 
-    if let Err(e) = serve.await {
+    let served = serve.await;
+    // SSH tunnels to other machines close with the server.
+    remote::close_tunnels().await;
+    if let Err(e) = served {
         eprintln!("error: server error: {e}");
         std::process::exit(1);
     }

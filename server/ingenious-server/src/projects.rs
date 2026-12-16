@@ -400,6 +400,7 @@ async fn delete_session(
     let session = projects::get_session(&state.db, &id).await?;
     projects::delete_session(&state.db, &id).await?;
     state.agent.close_session(&id);
+    crate::remote::forget(&id);
     if let Some(log) = state.events.log() {
         if let Err(error) = log.remove(&id) {
             tracing::warn!(%error, session = %id, "cannot delete session log");
@@ -999,6 +1000,24 @@ async fn create_session(
     body: Option<Json<CreateSessionRequest>>,
 ) -> ApiResult<Session> {
     let body = body.map(|Json(body)| body).unwrap_or_default();
+    // A project pointed at another machine starts its sessions there; one
+    // that cannot be reached is reported in a session that runs here
+    // (PRD §6.2 Remote execution).
+    let mut unreachable = None;
+    if let Some(remote) = db::remote::project_remote(&state.db, &id)
+        .await
+        .map_err(ProjectError::from)?
+    {
+        match crate::remote::create_remote_session(&state, &id, &remote, &body).await {
+            Ok(session) => return Ok(Json(session)),
+            Err(err) => {
+                unreachable = Some(format!(
+                    "Could not reach {}: {err}. This session runs on this machine instead.",
+                    remote.target
+                ))
+            }
+        }
+    }
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
     let (session, folder) = if body.worktree == Some(true) {
         projects::create_worktree_session(
@@ -1011,15 +1030,21 @@ async fn create_session(
     } else {
         projects::create_session(&state.db, &id, Some(&choice)).await?
     };
-    start_session(
+    let session = start_session(
         &state,
         session,
         ToolBox::new(folder),
         &choice,
         approval_mode,
     )
-    .await
-    .map(Json)
+    .await?;
+    if let Some(message) = unreachable {
+        state.events.publish(SessionEvent::Error {
+            session_id: session.id.clone(),
+            message,
+        });
+    }
+    Ok(Json(session))
 }
 
 /// Starts a chat: a session with no project whose agent works in a new
@@ -1172,6 +1197,12 @@ async fn set_approval_mode(
     Json(body): Json<SetApprovalModeRequest>,
 ) -> ApiResult<Session> {
     let mut session = projects::set_approval_mode(&state.db, &id, body.mode).await?;
+    // The remote server applies it and announces the change.
+    if let Some(row) = crate::remote::remote_row(&state, &id).await {
+        crate::remote::forward_setting(&row, "approval-mode", &body).await?;
+        session.running = crate::remote::is_running(&id);
+        return Ok(Json(session));
+    }
     crate::routes::ensure_open(&state, &id).await;
     state.agent.set_approval_mode(&id, body.mode);
     state.events.publish(SessionEvent::ApprovalModeChanged {
@@ -1188,6 +1219,13 @@ async fn set_session_model(
     Path(id): Path<String>,
     Json(body): Json<SetSessionModelRequest>,
 ) -> ApiResult<Session> {
+    // The remote server's providers serve a session that runs there.
+    if let Some(row) = crate::remote::remote_row(&state, &id).await {
+        crate::remote::forward_setting(&row, "model", &body).await?;
+        let mut session = projects::set_session_model(&state.db, &id, &body.model).await?;
+        session.running = crate::remote::is_running(&id);
+        return Ok(Json(session));
+    }
     let choice = (&body.model).into();
     state
         .agent
@@ -1215,7 +1253,8 @@ async fn list_sessions(
 ) -> ApiResult<Vec<Session>> {
     let mut sessions = projects::list_sessions(&state.db, &id).await?;
     for session in &mut sessions {
-        session.running = state.agent.is_running(&session.id);
+        session.running =
+            state.agent.is_running(&session.id) || crate::remote::is_running(&session.id);
     }
     Ok(Json(sessions))
 }

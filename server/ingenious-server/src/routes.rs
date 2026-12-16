@@ -28,7 +28,8 @@ pub fn router() -> Router<Arc<AppState>> {
                 .merge(crate::schedules::router())
                 .merge(crate::chat_folders::router())
                 .merge(crate::agents::router())
-                .merge(crate::onboarding::router()),
+                .merge(crate::onboarding::router())
+                .merge(crate::remote::router()),
         )
         .route("/ws", get(ws_handler))
         .merge(crate::preview::router())
@@ -134,6 +135,12 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
     if state.agent.is_open(session_id) {
         return;
     }
+    // A session that runs on another machine is never opened here; its
+    // events come from that machine's server (PRD §6.2 Remote execution).
+    if let Some(row) = crate::remote::remote_row(state, session_id).await {
+        crate::remote::reconnect_in_background(state, row);
+        return;
+    }
     let (mode, chat, agent) = match services::projects::get_session(&state.db, session_id).await {
         Ok(session) => (
             session.approval_mode,
@@ -203,6 +210,9 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
 }
 
 async fn handle_message(state: &AppState, message: ClientMessage) {
+    if crate::remote::forward(state, &message).await {
+        return;
+    }
     match message {
         ClientMessage::SendMessage {
             session_id,
