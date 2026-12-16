@@ -131,6 +131,19 @@ pub fn posix_to_bcp47(locale: &str) -> Option<String> {
     Some(tag)
 }
 
+/// Whether this machine writes shortcuts with Apple's keys (⌘, ⌥, ⇧),
+/// so the Shortcuts page shows them the way the keyboard reads.
+pub fn apple_keyboard() -> bool {
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    {
+        web::apple_keyboard()
+    }
+    #[cfg(not(all(feature = "web", target_arch = "wasm32")))]
+    {
+        cfg!(any(target_os = "macos", target_os = "ios"))
+    }
+}
+
 /// Every capability, as the views see them. Cheap to clone.
 #[derive(Clone)]
 pub struct Platform {

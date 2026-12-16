@@ -179,3 +179,12 @@ impl Preferences for LocalStorage {
 }
 
 const NO_STORAGE: &str = "This browser does not keep settings between visits";
+
+/// Whether the browser runs on an Apple machine, from its user agent.
+pub fn apple_keyboard() -> bool {
+    web_sys::window()
+        .and_then(|w| w.navigator().user_agent().ok())
+        .is_some_and(|agent| {
+            agent.contains("Mac") || agent.contains("iPhone") || agent.contains("iPad")
+        })
+}

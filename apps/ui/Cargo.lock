@@ -3332,6 +3332,7 @@ dependencies = [
  "platform",
  "protocol",
  "pulldown-cmark",
+ "serde",
  "serde_json",
  "transport",
  "tw_merge",

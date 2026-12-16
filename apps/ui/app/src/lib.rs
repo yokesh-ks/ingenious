@@ -16,6 +16,7 @@ pub mod markdown;
 pub mod messages;
 pub mod pages;
 pub mod session;
+pub mod settings;
 pub mod shell;
 pub mod terminal;
 pub mod trajectory;

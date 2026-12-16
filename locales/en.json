@@ -294,6 +294,7 @@
   "lib.approvalMode.editsApplyFreelyCommandsNeedDescription": "Edits apply freely; commands need approval.",
   "lib.approvalMode.everythingRunsInsideTheSandboxDescription": "Everything runs inside the sandbox without prompts.",
   "lib.approvalMode.fullAuto": "Full-auto",
+  "lib.models.dollars": "${amount}",
   "lib.models.effortExtraHigh": "Extra high",
   "lib.models.effortHigh": "High",
   "lib.models.effortLow": "Low",

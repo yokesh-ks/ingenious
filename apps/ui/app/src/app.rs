@@ -157,8 +157,7 @@ fn SettingsIndex() -> Element {
 
 #[component]
 fn Settings(section: String) -> Element {
-    let _ = section;
-    rsx! { ComingSoon {} }
+    rsx! { crate::settings::SettingsView { section } }
 }
 
 #[component]
