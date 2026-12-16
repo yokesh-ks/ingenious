@@ -286,6 +286,11 @@ pub async fn run(
                     ApprovalKind::Skill => "the agent asked to save a skill, which always needs \
                                             an answer, and nobody can answer it in exec"
                         .to_string(),
+                    // Each tab in the user's own browser always asks.
+                    ApprovalKind::BrowserTab => "the agent asked to open a tab in your browser, \
+                                                 which always needs an answer, and nobody can \
+                                                 answer it in exec"
+                        .to_string(),
                 });
                 state.agent.interrupt(&session_id);
             }

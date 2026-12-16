@@ -1,6 +1,8 @@
 //! A minimal Chrome DevTools Protocol client over `tokio-tungstenite`:
 //! numbered requests, matched responses, and events for whoever listens,
-//! such as the live view's screencast (ADR 0017).
+//! such as the live view's screencast (ADR 0017). A connection to a whole
+//! browser can be bound to one tab's session, with a gate every request
+//! passes first (Use my browser, ADR 0025).
 
 use std::{
     collections::HashMap,
@@ -25,11 +27,17 @@ pub struct CdpEvent {
     pub params: Value,
 }
 
+/// Checked with a request's method before it is sent; an error refuses it.
+pub type Gate = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
 pub struct Cdp {
-    next_id: AtomicU64,
+    next_id: Arc<AtomicU64>,
     out: mpsc::UnboundedSender<Message>,
     pending: Pending,
     events: broadcast::Sender<CdpEvent>,
+    /// The tab session every request goes to (`sessionId`), when bound.
+    session: Option<String>,
+    gate: Option<Gate>,
 }
 
 impl Cdp {
@@ -84,11 +92,44 @@ impl Cdp {
             }
         });
         Ok(Self {
-            next_id: AtomicU64::new(1),
+            next_id: Arc::new(AtomicU64::new(1)),
             out,
             pending,
             events,
+            session: None,
+            gate: None,
         })
+    }
+
+    /// The same connection, sending every request to the tab session
+    /// `session_id` after `gate` allows its method.
+    pub fn bind(&self, session_id: &str, gate: Gate) -> Self {
+        Self {
+            next_id: self.next_id.clone(),
+            out: self.out.clone(),
+            pending: self.pending.clone(),
+            events: self.events.clone(),
+            session: Some(session_id.to_string()),
+            gate: Some(gate),
+        }
+    }
+
+    fn body(&self, id: u64, method: &str, params: Value) -> String {
+        let mut body = json!({ "id": id, "method": method, "params": params });
+        if let Some(session) = &self.session {
+            body["sessionId"] = json!(session);
+        }
+        body.to_string()
+    }
+
+    /// Sends a request without waiting for its answer, for cleanup where
+    /// nothing can wait (a `Drop`). The gate still applies.
+    pub fn notify(&self, method: &str, params: Value) {
+        if self.gate.as_ref().is_some_and(|gate| gate(method).is_err()) {
+            return;
+        }
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let _ = self.out.send(Message::text(self.body(id, method, params)));
     }
 
     /// The events the browser sends from now on.
@@ -97,10 +138,13 @@ impl Cdp {
     }
 
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, String> {
+        if let Some(gate) = &self.gate {
+            gate(method)?;
+        }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().unwrap().insert(id, tx);
-        let body = json!({ "id": id, "method": method, "params": params }).to_string();
+        let body = self.body(id, method, params);
         if self.out.send(Message::text(body)).is_err() {
             self.pending.lock().unwrap().remove(&id);
             return Err("the browser closed the connection".into());

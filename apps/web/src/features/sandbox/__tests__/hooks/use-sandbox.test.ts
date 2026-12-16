@@ -12,6 +12,7 @@ const info = (writable: string[]): SandboxInfo => ({
   writable,
   network: false,
   problem: null,
+  use_my_browser: false,
 });
 
 describe("useSandbox", () => {

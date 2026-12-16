@@ -1,7 +1,7 @@
 import { ShieldAlertIcon, ShieldCheckIcon, ShieldOffIcon } from "lucide-react";
 import type { SandboxInfo } from "@/api/types";
 
-/** Warns when the session's commands are not sandboxed; a working sandbox shows its name, network state and writable folders. */
+/** Warns when the session's commands are not sandboxed; a working sandbox shows its name, network state, Use my browser and writable folders. */
 export default function SandboxBadge({ sandbox }: { sandbox: SandboxInfo | null }) {
   if (!sandbox) return null;
   if (sandbox.problem) {
@@ -41,6 +41,7 @@ export default function SandboxBadge({ sandbox }: { sandbox: SandboxInfo | null 
       <ShieldCheckIcon aria-hidden className="size-3.5 shrink-0" />
       <span className="shrink-0">
         {sandbox.name} · network {sandbox.network ? "on" : "off"}
+        {sandbox.use_my_browser ? " · your browser" : ""}
       </span>
       {folders ? (
         <span className="truncate" title={folders}>

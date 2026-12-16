@@ -42,6 +42,7 @@ describe("ChatPage", () => {
         writable: ["/data/ingenious/chats/c1"],
         network: false,
         problem: null,
+        use_my_browser: false,
       },
     });
     render(<ChatPage sessionId="c1" />);

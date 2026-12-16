@@ -109,6 +109,11 @@ pub struct SetApprovalModeRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SandboxPolicyRequest {
     pub network: bool,
+    /// Turns Use my browser on or off (PRD §6.1 Browser); left out, it
+    /// stays as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub use_my_browser: Option<bool>,
 }
 
 /// Body of `PUT /api/projects/{id}/network`.
@@ -1260,6 +1265,10 @@ pub enum ApprovalKind {
     /// A skill the agent drafted, to save (PRD §6.1 Skills). Asked in
     /// every approval mode.
     Skill,
+    /// A new tab the agent wants to open in the user's own browser (PRD
+    /// §6.1 Browser, Use my browser). Asked in every approval mode, for
+    /// every tab; it cannot be always allowed.
+    BrowserTab,
 }
 
 /// The user's answer to an approval card.
@@ -1286,6 +1295,10 @@ pub struct SandboxInfo {
     pub network: bool,
     /// Why commands cannot run, when the sandbox is unavailable.
     pub problem: Option<String>,
+    /// True when the agent's browser tools work in tabs of the user's own
+    /// browser (PRD §6.1 Browser); off by default.
+    #[serde(default)]
+    pub use_my_browser: bool,
 }
 
 /// Which output stream of a command a line came from.

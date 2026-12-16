@@ -1154,6 +1154,9 @@ async fn update_sandbox(
             "session not found".into(),
         ));
     }
+    if let Some(on) = body.use_my_browser {
+        state.agent.set_use_my_browser(&id, on);
+    }
     state
         .agent
         .sandbox_info(&id)
@@ -2737,6 +2740,37 @@ mod tests {
 
         let (status, _) = get_json(&format!("{api}/sessions/nope/sandbox")).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn use_my_browser_is_off_by_default_and_turned_on_per_session() {
+        let (api, _) = start().await;
+        let id = new_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+        let (_, other) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let other = other["id"].as_str().unwrap();
+        let url = format!("{api}/sessions/{sid}/sandbox");
+
+        let (_, before) = get_json(&url).await;
+        assert_eq!(before["use_my_browser"], false);
+
+        let body = json!({ "network": false, "use_my_browser": true });
+        let (status, on) = send(reqwest::Method::PATCH, &url, body).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(on["use_my_browser"], true);
+
+        // A change that leaves it out keeps it as it is.
+        let (_, kept) = send(reqwest::Method::PATCH, &url, json!({ "network": true })).await;
+        assert_eq!(kept["network"], true);
+        assert_eq!(kept["use_my_browser"], true);
+
+        let (_, untouched) = get_json(&format!("{api}/sessions/{other}/sandbox")).await;
+        assert_eq!(untouched["use_my_browser"], false);
+
+        let body = json!({ "network": true, "use_my_browser": false });
+        let (_, off) = send(reqwest::Method::PATCH, &url, body).await;
+        assert_eq!(off["use_my_browser"], false);
     }
 
     #[tokio::test]

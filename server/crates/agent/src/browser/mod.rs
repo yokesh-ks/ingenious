@@ -1,12 +1,15 @@
 //! The agent's headless browser (PRD §6.1 Browser, ADR 0017): drives an
 //! installed Chrome, Edge or Chromium over the DevTools Protocol and reads
-//! a page as headings, text and numbered controls.
+//! a page as headings, text and numbered controls. With Use my browser
+//! on, the same page driver works in an approved tab of the user's own
+//! browser instead (`user_tab`, ADR 0025).
 
 pub mod cdp;
 pub mod detect;
 pub mod launch;
 pub mod live;
 pub mod page_state;
+pub mod user_tab;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -32,11 +35,21 @@ const UNTRUSTED: &str =
 /// The browser runs outside the sandbox, but only touches its profile.
 const SANDBOX_NOTE: &str = "[Sandbox: the browser runs outside the command sandbox and only reads and writes its own profile folder.]";
 
+/// What a [`Browser`]'s page belongs to. The tools are the same for both.
+pub enum BrowserBackend {
+    /// The agent's own headless browser; dropping it kills the process.
+    Headless(Child),
+    /// A tab the agent opened in the user's browser, with the user's
+    /// approval; dropping it hands the tab back (ADR 0025).
+    UserTab(user_tab::Lease),
+    /// A page in a browser started elsewhere, such as a stand-in in tests;
+    /// nothing to clean up.
+    Elsewhere,
+}
+
 pub struct Browser {
     cdp: Arc<cdp::Cdp>,
-    /// The browser process, killed with this; `None` for one started
-    /// elsewhere.
-    _child: Option<Child>,
+    backend: BrowserBackend,
     controls: Vec<i64>,
     /// Bumped every time `controls` is replaced by a fresh page read, so
     /// an "always allow" approval for control `[n]` cannot survive a
@@ -67,7 +80,7 @@ impl Browser {
             .and_then(|t| t["webSocketDebuggerUrl"].as_str())
             .ok_or("the browser has no page to drive")?;
         let mut browser = Self::attach(ws).await?;
-        browser._child = Some(child);
+        browser.backend = BrowserBackend::Headless(child);
         Ok(browser)
     }
 
@@ -80,10 +93,15 @@ impl Browser {
         cdp.call("Accessibility.enable", json!({})).await?;
         Ok(Self {
             cdp,
-            _child: None,
+            backend: BrowserBackend::Elsewhere,
             controls: vec![],
             generation: 0,
         })
+    }
+
+    /// True when the page is a tab of the user's own browser.
+    pub fn is_user_tab(&self) -> bool {
+        matches!(self.backend, BrowserBackend::UserTab(_))
     }
 
     /// Navigates to `url`, waits for the page to load, and reads it.

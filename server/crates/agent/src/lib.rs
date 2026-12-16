@@ -168,6 +168,9 @@ struct SessionState {
     /// What the session's commands may write and reach; the project
     /// folder only, without network, until changed.
     policy: Option<sandbox::Policy>,
+    /// True when the browser tools work in tabs of the user's own browser
+    /// (PRD §6.1 Browser, Use my browser); off until the user turns it on.
+    use_my_browser: bool,
     /// The number of the session's latest turn; turns count from 1.
     turns: u32,
     /// The provider and model ids the session talks to, for the log.
@@ -326,6 +329,8 @@ pub struct Agent {
     /// The folder whose `hooks.json` lists the user's hooks (PRD §6.1
     /// Hooks); `None` runs no hooks.
     hooks: Option<PathBuf>,
+    /// Where to find the user's own browser for Use my browser.
+    user_browser: browser::user_tab::Locator,
 }
 
 impl Agent {
@@ -356,7 +361,15 @@ impl Agent {
             skills: skills::SkillFolders::default(),
             extensions,
             hooks: None,
+            user_browser: browser::user_tab::Locator::default(),
         }
+    }
+
+    /// Finds the user's own browser through `locator` instead of the
+    /// browsers' usual profile folders.
+    pub fn with_user_browser(mut self, locator: browser::user_tab::Locator) -> Self {
+        self.user_browser = locator;
+        self
     }
 
     /// The MCP servers and plugins whose tools sessions are offered (PRD
@@ -603,7 +616,50 @@ impl Agent {
     /// The sandbox and writable folders of an open session.
     pub fn sandbox_info(&self, session_id: &str) -> Option<api_types::SandboxInfo> {
         let policy = self.policy(session_id)?;
-        Some(self.describe_sandbox(&policy))
+        Some(self.describe_sandbox(session_id, &policy))
+    }
+
+    /// True when an open session's browser tools work in tabs of the
+    /// user's own browser.
+    pub fn uses_my_browser(&self, session_id: &str) -> bool {
+        let sessions = self.sessions.lock().unwrap();
+        sessions.get(session_id).is_some_and(|s| s.use_my_browser)
+    }
+
+    /// Turns Use my browser on or off for a session, from its next browser
+    /// call, and tells every tab. Any page the session has open closes, so
+    /// the next one opens where the setting says; a tab of the user's
+    /// browser is handed back to them. False when it is not open.
+    pub fn set_use_my_browser(&self, session_id: &str, on: bool) -> bool {
+        let changed = {
+            let mut sessions = self.sessions.lock().unwrap();
+            match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+                Some(session) => std::mem::replace(&mut session.use_my_browser, on) != on,
+                None => return false,
+            }
+        };
+        if changed {
+            let removed = match self.browsers.try_lock() {
+                Ok(mut open) => {
+                    open.remove(session_id);
+                    true
+                }
+                Err(_) => false,
+            };
+            if !removed {
+                if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+                    let (browsers, id) = (self.browsers.clone(), session_id.to_string());
+                    runtime.spawn(async move { browsers.lock().await.remove(&id) });
+                }
+            }
+        }
+        if let Some(policy) = self.policy(session_id) {
+            self.events.publish(SessionEvent::SandboxChanged {
+                session_id: session_id.to_string(),
+                sandbox: self.describe_sandbox(session_id, &policy),
+            });
+        }
+        true
     }
 
     /// Changes what a session's commands may write and reach, from its
@@ -618,7 +674,7 @@ impl Agent {
         }
         self.events.publish(SessionEvent::SandboxChanged {
             session_id: session_id.to_string(),
-            sandbox: self.describe_sandbox(&policy),
+            sandbox: self.describe_sandbox(session_id, &policy),
         });
         true
     }
@@ -637,7 +693,11 @@ impl Agent {
         Some(policy)
     }
 
-    fn describe_sandbox(&self, policy: &sandbox::Policy) -> api_types::SandboxInfo {
+    fn describe_sandbox(
+        &self,
+        session_id: &str,
+        policy: &sandbox::Policy,
+    ) -> api_types::SandboxInfo {
         let (active, problem) = match &self.sandbox {
             sandbox::Sandbox::Off => (false, None),
             sandbox::Sandbox::Unavailable(reason) => (false, Some(reason.clone())),
@@ -653,6 +713,7 @@ impl Agent {
                 .collect(),
             network: policy.network,
             problem,
+            use_my_browser: self.uses_my_browser(session_id),
         }
     }
 
@@ -2378,7 +2439,7 @@ impl Agent {
                 | browser::SCREENSHOT
         ) {
             let outcome = self
-                .run_browser(session_id, &name, &input, cancelled.clone())
+                .run_browser(session_id, &call_id, &name, &input, cancelled.clone())
                 .await;
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
@@ -2625,7 +2686,7 @@ impl Agent {
             let needed = match kind {
                 ApprovalKind::Edit => mode == ApprovalMode::Ask,
                 ApprovalKind::Command => mode != ApprovalMode::FullAuto,
-                ApprovalKind::Skill => true,
+                ApprovalKind::Skill | ApprovalKind::BrowserTab => true,
             };
             if !needed || session.allowed.contains(&allowed_key) {
                 return None;
@@ -2634,7 +2695,9 @@ impl Agent {
         }
 
         let (command, path, diff) = match kind {
-            ApprovalKind::Command | ApprovalKind::Skill => (Some(key.clone()), None, None),
+            ApprovalKind::Command | ApprovalKind::Skill | ApprovalKind::BrowserTab => {
+                (Some(key.clone()), None, None)
+            }
             ApprovalKind::Edit => {
                 let preview = {
                     let (tools, input, name) = (tools.clone(), input.clone(), name.to_string());
@@ -3095,6 +3158,7 @@ impl Agent {
     async fn run_browser(
         &self,
         session_id: &str,
+        call_id: &str,
         name: &str,
         input: &serde_json::Value,
         mut cancelled: watch::Receiver<bool>,
@@ -3110,6 +3174,14 @@ impl Agent {
                         "The turn was stopped while the user had control of the browser.",
                     );
                 }
+            }
+        }
+        if name == browser::OPEN && self.uses_my_browser(session_id) {
+            if let Some(refused) = self
+                .open_user_tab(session_id, call_id, input, cancelled)
+                .await
+            {
+                return refused;
             }
         }
         let mut browsers = self.browsers.lock().await;
@@ -3162,7 +3234,11 @@ impl Agent {
             if !url.starts_with("http://") && !url.starts_with("https://") {
                 return tools::ToolOutcome::error("only http and https URLs can be opened");
             }
-            if !network {
+            // A tab of the user's browser reaches the web as the user's
+            // browser does; the session's network rule is for commands
+            // and the agent's own browser.
+            let user_tab = browsers.get(session_id).is_some_and(|b| b.is_user_tab());
+            if !network && !user_tab {
                 return tools::ToolOutcome::error(
                     "Network access is off for this session, so the page was not opened. \
                      The user can allow network access in the session's sandbox settings.",
@@ -3284,6 +3360,104 @@ impl Agent {
                 "screenshot": { "media_type": MEDIA_TYPE, "data": data }
             })),
         }
+    }
+
+    /// With Use my browser on, opens a tab in the user's browser for the
+    /// session's first `browser_open`, once the user approves it, in every
+    /// approval mode. `None` when the session has its tab (or the call is
+    /// malformed, which `run_browser` reports); otherwise the tool result.
+    async fn open_user_tab(
+        &self,
+        session_id: &str,
+        call_id: &str,
+        input: &serde_json::Value,
+        cancelled: watch::Receiver<bool>,
+    ) -> Option<tools::ToolOutcome> {
+        if (self.browsers.lock().await)
+            .get(session_id)
+            .is_some_and(|open| open.is_user_tab())
+        {
+            return None;
+        }
+        let url = input["url"]
+            .as_str()
+            .filter(|url| url.starts_with("http://") || url.starts_with("https://"))?;
+        let addresses = self.user_browser.addresses();
+        if addresses.is_empty() {
+            return Some(tools::ToolOutcome::error(browser::user_tab::NOT_REACHABLE));
+        }
+        if !self
+            .ask_to_open_tab(session_id, call_id, url, cancelled.clone())
+            .await
+        {
+            return Some(tools::ToolOutcome::error(if *cancelled.borrow() {
+                INTERRUPTED_TOOL
+            } else {
+                "The user did not approve opening a tab in their browser, so it was not opened."
+            }));
+        }
+        let mut last = String::new();
+        for address in addresses {
+            match browser::Browser::open_user_tab(&address).await {
+                Ok(tab) => {
+                    self.browsers
+                        .lock()
+                        .await
+                        .insert(session_id.to_string(), tab);
+                    return None;
+                }
+                Err(err) => last = err,
+            }
+        }
+        Some(tools::ToolOutcome::error(format!(
+            "{} ({last})",
+            browser::user_tab::NOT_REACHABLE
+        )))
+    }
+
+    /// Asks the user to approve a new tab at `url` in their browser and
+    /// waits. Asked in every approval mode and never remembered: "Always
+    /// allow" approves this tab only.
+    async fn ask_to_open_tab(
+        &self,
+        session_id: &str,
+        call_id: &str,
+        url: &str,
+        mut cancelled: watch::Receiver<bool>,
+    ) -> bool {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        {
+            let mut sessions = self.sessions.lock().unwrap();
+            let Some(session) = sessions.get_mut(session_id) else {
+                return false;
+            };
+            session.approvals.insert(call_id.to_string(), tx);
+        }
+        self.events.publish(SessionEvent::ApprovalRequested {
+            session_id: session_id.to_string(),
+            call_id: call_id.to_string(),
+            kind: ApprovalKind::BrowserTab,
+            command: Some(format!(
+                "Agent wants to open a tab at {url} in your browser"
+            )),
+            path: None,
+            diff: None,
+            skill_folders: Vec::new(),
+            skill_update: false,
+        });
+        let decision = tokio::select! {
+            answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
+            _ = cancelled.wait_for(|stop| *stop) => ApprovalDecision::Deny,
+        };
+        if let Some(session) = self.sessions.lock().unwrap().get_mut(session_id) {
+            session.approvals.remove(call_id);
+        }
+        self.events.publish(SessionEvent::ApprovalResolved {
+            session_id: session_id.to_string(),
+            call_id: call_id.to_string(),
+            decision,
+        });
+        decision != ApprovalDecision::Deny
     }
 
     async fn run_web_fetch(
@@ -3954,7 +4128,7 @@ async fn run_subagent_tool(
         let needed = match kind {
             api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
             api_types::ApprovalKind::Command => approval_mode != api_types::ApprovalMode::FullAuto,
-            api_types::ApprovalKind::Skill => true,
+            api_types::ApprovalKind::Skill | api_types::ApprovalKind::BrowserTab => true,
         };
         if needed {
             // For subagents, we don't have an approval mechanism, so deny

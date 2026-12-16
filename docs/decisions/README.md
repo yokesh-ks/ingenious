@@ -30,3 +30,4 @@ new ADR that supersedes the old one. See
 | [0020](0020-load-plugins-from-a-folder-as-programs-the-agent-runs.md) | Load plugins from a folder as programs the agent runs | Proposed | 2026-12-15 |
 | [0021](0021-run-hooks-from-a-json-file-through-the-sandboxed-shell.md) | Run hooks from a JSON file through the sandboxed shell | Proposed | 2026-12-15 |
 | [0022](0022-write-slide-decks-with-a-dependency-free-node-script.md) | Write slide decks with a dependency-free Node script | Proposed | 2026-12-15 |
+| [0025](0025-reach-the-users-browser-over-cdp-with-a-tab-allow-list.md) | Reach the user's browser over the DevTools Protocol with a tab allow-list | Proposed | 2026-12-16 |
