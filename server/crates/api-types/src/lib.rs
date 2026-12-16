@@ -2,6 +2,7 @@ mod agents;
 mod onboarding;
 mod remote;
 mod schedules;
+mod sharing;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -10,6 +11,7 @@ pub use agents::*;
 pub use onboarding::*;
 pub use remote::*;
 pub use schedules::*;
+pub use sharing::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
@@ -2020,6 +2022,8 @@ pub fn typescript_bindings() -> String {
         ProjectRemote::decl(&cfg),
         RemoteCheck::decl(&cfg),
         RemoteSession::decl(&cfg),
+        SessionShare::decl(&cfg),
+        SharedSession::decl(&cfg),
         ReplyRating::decl(&cfg),
         TurnRating::decl(&cfg),
         SetRatingRequest::decl(&cfg),

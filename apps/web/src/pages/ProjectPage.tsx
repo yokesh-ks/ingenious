@@ -39,6 +39,7 @@ import { useSession } from "@/features/session/hooks/use-session";
 import { useSessionChoices } from "@/features/session/hooks/use-session-choices";
 import { imagesUnsupported } from "@/features/session/images";
 import type { TurnRecord } from "@/features/session/session-reducer";
+import ShareSessionButton from "@/features/share/components/ShareSessionButton";
 import StatisticsView from "@/features/stats/components/StatisticsView";
 import TrajectoryView from "@/features/trajectory/components/TrajectoryView";
 import WorkspacePanel, {
@@ -325,7 +326,10 @@ export function SessionPane({
                 />
                 <SandboxBadge sandbox={sandbox} />
               </div>
-              {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}
+              <div className="flex items-center gap-1">
+                {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}
+                <ShareSessionButton sessionId={sessionId} />
+              </div>
             </div>
             {view === "chat" && (
               <SessionWorkspace

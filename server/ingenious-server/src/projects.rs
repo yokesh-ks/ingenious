@@ -1284,7 +1284,7 @@ async fn search_sessions(
 }
 
 #[derive(Deserialize)]
-struct EventsQuery {
+pub(crate) struct EventsQuery {
     after: Option<u64>,
     before: Option<u64>,
     limit: Option<usize>,
@@ -1294,13 +1294,13 @@ struct EventsQuery {
 const MAX_EVENTS_PAGE: usize = 500;
 
 /// Which events a request asks for.
-enum EventsPage {
+pub(crate) enum EventsPage {
     After(u64),
     Before { before: Option<u64>, limit: usize },
 }
 
 impl EventsQuery {
-    fn page(&self) -> Result<EventsPage, String> {
+    pub(crate) fn page(&self) -> Result<EventsPage, String> {
         match (self.after, self.before, self.limit) {
             (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
                 Err("use either after or before/limit, not both".into())

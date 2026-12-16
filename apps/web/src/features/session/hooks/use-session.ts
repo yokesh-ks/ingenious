@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiRequestError, api } from "@/api/client";
 import type {
   ApprovalDecision,
   ClientMessage,
+  FileChange,
   ImageAttachment,
   QuestionAnswer,
   SessionEnvelope,
@@ -28,7 +29,37 @@ export function sessionSocketUrl(location: Pick<Location, "protocol" | "host">):
   return `${scheme}://${location.host}/ws`;
 }
 
+/**
+ * Where a session's events come from: its socket and logged backlog. The
+ * default is the session itself; a shared link reads the same events
+ * through its own read-only routes (PRD §6.2 Session sharing).
+ */
+export interface SessionSource {
+  /** The socket that carries the session's live events. */
+  socketUrl: (location: Pick<Location, "protocol" | "host">) => string;
+  /** Logged events with a sequence number above `after`. */
+  events: (after: number) => Promise<SessionEnvelope[]>;
+  /** A page of the latest logged events, all before `before` when given. */
+  eventsPage: (page: { before?: number; limit: number }) => Promise<SessionEnvelope[]>;
+  /** Every file the session changed; without it a long session lists
+   * only the changes its loaded pages show. */
+  changes?: () => Promise<FileChange[]>;
+}
+
+/** The session's own socket and routes. */
+export function ownSessionSource(sessionId: string): SessionSource {
+  return {
+    socketUrl: sessionSocketUrl,
+    events: (after) => api.sessionEvents(sessionId, after),
+    eventsPage: (page) => api.sessionEventsPage(sessionId, page),
+    changes: () => api.sessionChanges(sessionId),
+  };
+}
+
 interface Options {
+  /** Where the events come from; the session's own routes by default.
+   * Keep it stable across renders, as a new one reconnects. */
+  source?: SessionSource;
   createSocket?: (url: string) => WebSocket;
   /** First wait before reconnecting, in ms; it doubles up to 5 s. */
   reconnectDelay?: number;
@@ -60,8 +91,15 @@ function isEnvelope(value: unknown): value is SessionEnvelope {
  */
 export function useSession(
   sessionId: string,
-  { createSocket = defaultCreateSocket, reconnectDelay = 500, pageSize = PAGE_SIZE }: Options = {},
+  {
+    source: givenSource,
+    createSocket = defaultCreateSocket,
+    reconnectDelay = 500,
+    pageSize = PAGE_SIZE,
+  }: Options = {},
 ) {
+  const ownSource = useMemo(() => ownSessionSource(sessionId), [sessionId]);
+  const source = givenSource ?? ownSource;
   const [state, dispatch] = useReducer(sessionReducer, initialSessionState);
   const [connected, setConnected] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
@@ -109,14 +147,14 @@ export function useSession(
     /** The latest page, starting at a turn, and the full list of changed
      * files when the session is longer than the page. */
     async function loadTail() {
-      const page = await api.sessionEventsPage(sessionId, { limit: pageSize });
+      const page = await source.eventsPage({ limit: pageSize });
       if (closed) return;
       const full = page.length >= pageSize;
       ingest(full ? startAtTurn(page) : page);
       markOlder(full);
       setLoaded(true);
-      if (full) {
-        const files = await api.sessionChanges(sessionId);
+      if (full && source.changes) {
+        const files = await source.changes();
         if (!closed) dispatch({ kind: "changes", files });
       }
     }
@@ -125,7 +163,7 @@ export function useSession(
       held = [];
       try {
         if (storeRef.current.events.length === 0) await loadTail();
-        else ingest(await api.sessionEvents(sessionId, storeRef.current.lastSeq));
+        else ingest(await source.events(storeRef.current.lastSeq));
       } catch (err) {
         // Live frames still apply, and the next reconnect retries. An
         // unknown session simply has no backlog.
@@ -140,7 +178,7 @@ export function useSession(
     }
 
     function connect() {
-      const socket = createSocket(sessionSocketUrl(window.location));
+      const socket = createSocket(source.socketUrl(window.location));
       socketRef.current = socket;
       socket.onopen = () => {
         delay = reconnectDelay;
@@ -177,7 +215,7 @@ export function useSession(
       }
       socketRef.current = null;
     };
-  }, [sessionId, createSocket, reconnectDelay, pageSize, ingest, markOlder]);
+  }, [sessionId, source, createSocket, reconnectDelay, pageSize, ingest, markOlder]);
 
   /** Loads the page of events before the oldest one held. */
   const loadOlder = useCallback(async () => {
@@ -186,7 +224,7 @@ export function useSession(
     loadingRef.current = true;
     setLoadingOlder(true);
     try {
-      const page = await api.sessionEventsPage(sessionId, { before, limit: pageSize });
+      const page = await source.eventsPage({ before, limit: pageSize });
       if (sessionRef.current !== sessionId) return;
       const full = page.length >= pageSize;
       ingest(full ? startAtTurn(page) : page);
@@ -197,7 +235,7 @@ export function useSession(
       loadingRef.current = false;
       setLoadingOlder(false);
     }
-  }, [sessionId, pageSize, ingest, markOlder]);
+  }, [sessionId, source, pageSize, ingest, markOlder]);
 
   const send = useCallback(
     (text: string, options: SendOptions = {}): boolean => {

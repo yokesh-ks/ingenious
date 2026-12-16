@@ -252,7 +252,7 @@ Core capabilities — models, tools, sessions, file system, shell — are define
 A button that opens the project or a file in the user's own editor, for when they want to change something by hand.
 
 #### Session sharing — P2
-Share a read-only live link to a session so a teammate can watch an agent work.
+Share a read-only live link to a session so a teammate can watch an agent work. The link shows the session's history and live events without the controls that would change it, cannot send a message or answer an approval, and can be revoked, which closes it for anyone watching.
 
 #### Remote execution — P2
 Run a project on another machine (over SSH) or in a container instead of locally, with the same UI. A session that ran on another machine keeps a copy of its log here and can be resumed on this machine with the same history.

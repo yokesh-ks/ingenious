@@ -1,5 +1,6 @@
 pub mod remote;
 pub mod schedules;
+pub mod shares;
 
 use std::str::FromStr;
 

@@ -59,6 +59,22 @@ target: string,
  */
 remote_session_id: string, };
 
+export type SessionShare = { token: string, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+created_at: number, };
+
+export type SharedSession = { title: string, 
+/**
+ * The project's name; `None` for a chat.
+ */
+project_name: string | null, 
+/**
+ * True while the agent is working in the session.
+ */
+running: boolean, };
+
 export type ReplyRating = "up" | "down";
 
 export type TurnRating = { turn: number, rating: ReplyRating, };

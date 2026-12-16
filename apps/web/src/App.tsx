@@ -11,6 +11,7 @@ import SchedulesPage from "@/features/scheduled/components/SchedulesPage";
 import { SessionTabsBar } from "@/features/session/components/SessionTabs";
 import SettingsSidebar from "@/features/settings/components/SettingsSidebar";
 import { SETTINGS_SECTIONS, settingsSectionForPath } from "@/features/settings/settings-sections";
+import SharedSessionPage from "@/features/share/components/SharedSessionPage";
 import {
   useWorkspacePanelContext,
   WorkspacePanelProvider,
@@ -104,6 +105,10 @@ export default function App() {
     !!matchPath("/chats/:sessionId", path);
   useTextFieldsKeepSidebarShortcut();
   useSettingsOpensItsFirstPage(path);
+
+  // A shared link shows only its session, without the app around it.
+  const shared = matchPath("/shared/:token", path);
+  if (shared) return <SharedSessionPage key={shared.token} token={shared.token} />;
 
   return (
     <div className="flex h-svh flex-col bg-sidebar">
