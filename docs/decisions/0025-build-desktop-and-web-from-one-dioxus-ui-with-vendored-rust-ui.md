@@ -93,5 +93,10 @@ deliberately.
   the MIT License, and adds `strum`, which the copied components use to
   name their variants. It is the version already in the lock file.
 - CI gains the Rust UI checks, including WebAssembly and desktop builds.
+- Both Rust workspaces run `cargo deny`, `cargo audit`, `cargo nextest`
+  and `typos` (#637). These are tools on the build machine, not
+  dependencies of the shipped apps. Server crates are marked
+  `publish = false` so cargo deny treats their path dependencies as
+  private.
 - Optional JS/TS SDKs for external developers stay outside the shipped
   apps (PRD §20).

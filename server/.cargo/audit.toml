@@ -1,0 +1,11 @@
+# cargo-audit settings for the server workspace (Issue #637).
+[advisories]
+ignore = [
+  # Same as deny.toml, where the reason is recorded: sqlx 0.8 pins
+  # libsqlite3-sys 0.30, and the host opens only its own database.
+  "RUSTSEC-2026-0459",
+  # rsa reaches the lock file only through sqlx's MySQL driver, which is
+  # never built (`cargo tree -i rsa` prints nothing). cargo deny, which
+  # checks what is built, does not report it.
+  "RUSTSEC-2023-0071",
+]

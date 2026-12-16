@@ -31,7 +31,15 @@ if [ -n "$named" ]; then
 fi
 cargo clippy --workspace --all-targets --features ingenious-ui/desktop -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features ingenious-ui/web -- -D warnings
-cargo test --workspace --features ingenious-ui/desktop,transport/contract
+# Tests run under cargo nextest where it is installed (CI installs it);
+# nextest skips doc tests, so those run on their own.
+features=ingenious-ui/desktop,transport/contract
+if command -v cargo-nextest > /dev/null 2>&1; then
+	cargo nextest run --workspace --features "$features" --no-tests=pass
+	cargo test --workspace --features "$features" --doc
+else
+	cargo test --workspace --features "$features"
+fi
 for arg in "$@"; do
 	case "$arg" in
 	--build) (cd app && dx build --platform web && dx build --platform desktop) ;;

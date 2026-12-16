@@ -1,0 +1,30 @@
+# typos-cli settings (Issue #637). Checked by scripts/check-rust.sh.
+[files]
+extend-exclude = [
+  # Third-party snapshots kept for reference, and built output.
+  "docs/reference/",
+  "packages/launcher/bin/",
+  "**/vendor/",
+  "apps/ui/crates/components/src/",
+  # Translations are not English.
+  "apps/web/src/i18n/locales/",
+  "**/*.lock",
+  "**/package-lock.json",
+  "**/*.svg",
+]
+
+[default]
+# Short commit hashes such as afe8ad8.
+extend-ignore-re = ["\\b[0-9a-f]{7,40}\\b"]
+
+[default.extend-words]
+# Streaming tests split "Hello" into "Hel" and "lo".
+Hel = "Hel"
+hel = "hel"
+# The InGeniousClan name.
+Genious = "Genious"
+# Deliberate misspellings that tests type or diff.
+teh = "teh"
+gam = "gam"
+# "mis-typing".
+mis = "mis"

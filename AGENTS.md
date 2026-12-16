@@ -620,6 +620,10 @@ code. Change checks and patterns there only.
   locally (`scripts/check-ui.sh --build` also runs `dx build` for web and
   desktop; install the CLI with `cargo install dioxus-cli --version 0.7.9 --locked`;
   `--wasm` runs the transport contract against the browser socket).
+- `scripts/check-rust.sh` — `cargo deny`, `cargo audit` and `typos`
+  (install with `cargo install --locked cargo-deny cargo-audit typos-cli`;
+  `cargo install --locked cargo-nextest` makes the other checks run tests
+  under nextest).
 - `cd server && cargo build --workspace` — build the Rust backend
   workspace.
 - `cd server && cargo clippy --workspace --all-targets` — lint the Rust
@@ -681,10 +685,17 @@ Rust types), `scripts/check-web.sh` (job `web`: biome, Vitest, type
 check and build) and `scripts/check-ui.sh` (job `ui`: fmt, clippy for the
 desktop and WebAssembly builds, tests for `apps/ui`, the transport
 contract on both sockets, and a check that no view names a transport or
-a target's capabilities) on
-every pull request
-and push to `main`. `scripts/check-all.sh` also runs `scripts/check-ui.sh`
-when `cargo` is installed.
+a target's capabilities), plus `scripts/check-rust.sh` (job
+`rust-quality`, on every change: `cargo deny` with `deny.toml` and
+`cargo audit` for both Rust workspaces, and `typos` with `_typos.toml`)
+on every pull request and push to `main`. Tests run under `cargo
+nextest` where it is installed, with doc tests run separately.
+`scripts/check-all.sh` also runs `scripts/check-ui.sh` and
+`scripts/check-rust.sh` when `cargo` is installed; `check-rust.sh` skips
+a tool that is not installed, and CI sets `INGENIOUS_REQUIRE_TOOLS=1` so
+a missing tool fails there. An advisory is ignored only in both
+`deny.toml` and the workspace's `.cargo/audit.toml`, with the reason in
+a comment.
 
 `validate_sop.py` rejects any file not named `*.sop.md`, but the agent-sop
 references follow the same structure, so `check-sop.sh` validates each

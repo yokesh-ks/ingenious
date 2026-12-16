@@ -3,6 +3,7 @@ name = "agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Ingenious Agent loop, model providers and tools"
 
 [dependencies]

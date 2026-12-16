@@ -3,6 +3,7 @@ name = "packages"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Ingenious package manifests, dependency resolution and lockfiles (PRD 2.0 §4)"
 
 [dependencies]
