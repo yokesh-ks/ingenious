@@ -588,7 +588,12 @@ async fn request_headers_are_logged_first_and_after_a_model_change_only() {
     let mut rx = events.subscribe();
     let agent = Agent::with_providers(providers, events);
     let tools = ToolBox::new(std::env::temp_dir());
-    let offered = tools.specs().len();
+    // The echo model is not known to read images, so it is not offered screenshots.
+    let offered = tools
+        .specs()
+        .iter()
+        .filter(|s| s.name != "browser_screenshot")
+        .count();
     agent
         .open_session_with("s", tools, &choice("a", "x"))
         .unwrap();

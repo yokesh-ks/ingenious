@@ -1095,6 +1095,44 @@ mod tests {
     }
 
     #[test]
+    fn an_image_a_tool_returned_follows_the_tool_messages() {
+        let req = ModelRequest {
+            messages: vec![ChatMessage::user(vec![
+                ContentBlock::ToolResult {
+                    tool_use_id: "shot".into(),
+                    content: "Screenshot attached.".into(),
+                    is_error: false,
+                },
+                ContentBlock::Image {
+                    source: crate::model::ImageSource::Base64 {
+                        media_type: "image/png".into(),
+                        data: "iVBORw0KGgo=".into(),
+                    },
+                },
+                ContentBlock::ToolResult {
+                    tool_use_id: "read".into(),
+                    content: "body".into(),
+                    is_error: false,
+                },
+            ])],
+            tools: vec![],
+            system: None,
+            effort: None,
+            max_tokens: None,
+        };
+        assert_eq!(
+            body(None, &req)["messages"],
+            json!([
+                { "role": "tool", "tool_call_id": "shot", "content": "Screenshot attached." },
+                { "role": "tool", "tool_call_id": "read", "content": "body" },
+                { "role": "user", "content": [
+                    { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" } },
+                ] },
+            ])
+        );
+    }
+
+    #[test]
     fn an_image_goes_as_a_data_url_part_between_its_text_parts() {
         let req = ModelRequest {
             messages: vec![ChatMessage::user(vec![

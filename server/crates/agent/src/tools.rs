@@ -555,6 +555,17 @@ impl ToolBox {
                 input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
             },
             ToolSpec {
+                name: browser::SCREENSHOT,
+                description: "Take a PNG screenshot of the page the headless browser has open and see it, for pages text does not capture, such as charts, canvas apps or layout. Shows the visible part of the page unless full_page is set.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "full_page": { "type": "boolean", "description": "Capture the whole page, not only its visible part." }
+                    },
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
                 name: BASH,
                 description: "Execute a bash command (`bash -c`) in the project root and return its stdout and stderr (the end, for long output) and exit code. Give a short description of what it does.",
                 input_schema: json!({

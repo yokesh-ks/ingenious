@@ -221,13 +221,49 @@ fn without_unsigned_thinking(messages: &[ChatMessage]) -> Vec<ChatMessage> {
     messages
 }
 
+/// `messages` as the API reads them. An image a tool returned follows its
+/// result in our messages; here it goes inside that result, as one of its
+/// content parts, so results stay first in their message.
+fn api_messages(messages: &[ChatMessage]) -> Value {
+    let messages: Vec<Value> = without_unsigned_thinking(messages)
+        .iter()
+        .map(|message| {
+            let mut value = json!(message);
+            let Some(blocks) = value["content"].as_array_mut() else {
+                return value;
+            };
+            let mut folded: Vec<Value> = Vec::with_capacity(blocks.len());
+            for block in blocks.drain(..) {
+                let into_result = block["type"] == "image"
+                    && folded
+                        .last()
+                        .is_some_and(|last| last["type"] == "tool_result");
+                if !into_result {
+                    folded.push(block);
+                    continue;
+                }
+                let result = folded.last_mut().unwrap();
+                if let Some(text) = result["content"].as_str() {
+                    result["content"] = json!([{ "type": "text", "text": text }]);
+                }
+                if let Some(parts) = result["content"].as_array_mut() {
+                    parts.push(block);
+                }
+            }
+            value["content"] = json!(folded);
+            value
+        })
+        .collect();
+    json!(messages)
+}
+
 pub(crate) fn request_body(model: &str, request: &ModelRequest) -> Value {
     let mut body = json!({
         "model": model,
         "max_tokens": request.max_tokens.unwrap_or(MAX_TOKENS),
         "stream": true,
         "fallbacks": "default",
-        "messages": without_unsigned_thinking(&request.messages),
+        "messages": api_messages(&request.messages),
     });
     if !request.tools.is_empty() {
         body["tools"] = json!(request.tools);
@@ -823,6 +859,7 @@ mod tests {
                 "browser_type",
                 "browser_scroll",
                 "browser_back",
+                "browser_screenshot",
                 "bash",
                 "todo_write",
                 "ask_user_question",
@@ -847,6 +884,47 @@ mod tests {
         assert!(body.get("tools").is_none());
         assert!(body.get("system").is_none());
         assert!(body.get("output_config").is_none());
+    }
+
+    #[test]
+    fn an_image_a_tool_returned_goes_inside_its_result() {
+        let image = || ContentBlock::Image {
+            source: crate::model::ImageSource::Base64 {
+                media_type: "image/png".into(),
+                data: "iVBORw0KGgo=".into(),
+            },
+        };
+        let req = ModelRequest {
+            messages: vec![ChatMessage::user(vec![
+                ContentBlock::ToolResult {
+                    tool_use_id: "shot".into(),
+                    content: "Screenshot attached.".into(),
+                    is_error: false,
+                },
+                image(),
+                ContentBlock::ToolResult {
+                    tool_use_id: "read".into(),
+                    content: "body".into(),
+                    is_error: false,
+                },
+            ])],
+            tools: vec![],
+            system: None,
+            effort: None,
+            max_tokens: None,
+        };
+        assert_eq!(
+            request_body("m", &req)["messages"],
+            json!([{ "role": "user", "content": [
+                { "type": "tool_result", "tool_use_id": "shot", "is_error": false, "content": [
+                    { "type": "text", "text": "Screenshot attached." },
+                    { "type": "image", "source": {
+                        "type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo=",
+                    } },
+                ] },
+                { "type": "tool_result", "tool_use_id": "read", "content": "body", "is_error": false },
+            ] }])
+        );
     }
 
     #[test]

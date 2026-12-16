@@ -429,3 +429,133 @@ async fn images_sent_earlier_go_as_a_note_to_a_model_that_cannot_read_them() {
         text: agent::images::IMAGE_NOTE.into()
     }));
 }
+
+/// The tools a request offered, by name.
+fn offered(request: &ModelRequest) -> Vec<&'static str> {
+    request.tools.iter().map(|t| t.name).collect()
+}
+
+#[tokio::test]
+async fn browser_screenshot_is_offered_only_to_a_model_known_to_read_images() {
+    for (images, expected) in [(Some(true), true), (Some(false), false), (None, false)] {
+        let (logs, root) = (temp_dir("logs"), temp_dir("project"));
+        let model = FakeModel::replying(vec![reply("ok")]);
+        let (agent, mut rx) = start(model.clone(), images, &logs, &root);
+        agent.send_message("s1", "Look at the chart").unwrap();
+        turn_events(&mut rx).await;
+        let tools = offered(&model.requests()[0]);
+        assert!(tools.contains(&"browser_state"), "{tools:?}");
+        assert_eq!(
+            tools.contains(&agent::browser::SCREENSHOT),
+            expected,
+            "images {images:?}: {tools:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_model_that_cannot_read_images_is_refused_a_screenshot() {
+    let (logs, root) = (temp_dir("logs"), temp_dir("project"));
+    let model = FakeModel::replying(vec![
+        vec![Ok(ModelEvent::Message(vec![ContentBlock::ToolUse {
+            id: "shot".into(),
+            name: agent::browser::SCREENSHOT.into(),
+            input: serde_json::json!({}),
+        }]))],
+        reply("ok"),
+    ]);
+    let (agent, mut rx) = start(model.clone(), Some(false), &logs, &root);
+    agent.send_message("s1", "Look").unwrap();
+    let events = turn_events(&mut rx).await;
+    let output = events
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::ToolResult {
+                is_error: true,
+                output,
+                ..
+            } => Some(output.clone()),
+            _ => None,
+        })
+        .expect("the screenshot call fails");
+    assert!(output.contains("cannot read images"), "{output}");
+    // No image went to the model after the refusal.
+    let second = model.requests()[1].messages.last().cloned().unwrap();
+    assert!(image_blocks(&second).is_empty());
+}
+
+/// A stand-in browser whose screenshots are [`PNG`]; every other call gets
+/// an empty result.
+async fn screenshot_browser() -> String {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+        let (mut sink, mut source) = socket.split();
+        while let Some(Ok(Message::Text(text))) = source.next().await {
+            let request: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
+            let result = if request["method"] == "Page.captureScreenshot" {
+                serde_json::json!({ "data": PNG })
+            } else {
+                serde_json::json!({})
+            };
+            let reply = serde_json::json!({ "id": request["id"], "result": result });
+            if sink.send(Message::text(reply.to_string())).await.is_err() {
+                break;
+            }
+        }
+    });
+    url
+}
+
+#[tokio::test]
+async fn a_screenshot_reaches_the_model_right_after_its_result_and_the_row_shows_it() {
+    let (logs, root) = (temp_dir("logs"), temp_dir("project"));
+    let model = FakeModel::replying(vec![
+        vec![Ok(ModelEvent::Message(vec![ContentBlock::ToolUse {
+            id: "shot".into(),
+            name: agent::browser::SCREENSHOT.into(),
+            input: serde_json::json!({}),
+        }]))],
+        reply("A bar chart"),
+    ]);
+    let (agent, mut rx) = start(model.clone(), Some(true), &logs, &root);
+    let browser = agent::browser::Browser::attach(&screenshot_browser().await)
+        .await
+        .unwrap();
+    agent.adopt_browser("s1", browser).await;
+    agent.send_message("s1", "Describe the chart").unwrap();
+    let events = turn_events(&mut rx).await;
+
+    let meta = events
+        .iter()
+        .find_map(|e| match e {
+            SessionEvent::ToolResult {
+                is_error: false,
+                meta,
+                ..
+            } => meta.clone(),
+            _ => None,
+        })
+        .expect("the screenshot's result carries details");
+    assert_eq!(meta["screenshot"]["media_type"], "image/png");
+    assert_eq!(meta["screenshot"]["data"], PNG);
+
+    let results = model.requests()[1].messages.last().cloned().unwrap();
+    assert!(matches!(
+        &results.content[0],
+        ContentBlock::ToolResult { tool_use_id, is_error: false, .. } if tool_use_id == "shot"
+    ));
+    assert_eq!(
+        results.content[1],
+        ContentBlock::Image {
+            source: ImageSource::Base64 {
+                media_type: "image/png".into(),
+                data: PNG.into(),
+            }
+        }
+    );
+}

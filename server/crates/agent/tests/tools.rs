@@ -80,6 +80,7 @@ fn specs_describe_the_file_tools_and_the_shell() {
             "browser_type",
             "browser_scroll",
             "browser_back",
+            "browser_screenshot",
             BASH,
             TODO_WRITE,
             ASK_USER_QUESTION,

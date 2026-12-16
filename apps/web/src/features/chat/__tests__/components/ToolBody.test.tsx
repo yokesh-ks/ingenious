@@ -213,6 +213,35 @@ describe("ToolBody", () => {
     expect(screen.getByTestId("tool-output")).toHaveTextContent("a.ts 1: x");
   });
 
+  describe("screenshots", () => {
+    const shot = () =>
+      tool({
+        name: "browser_screenshot",
+        args: {},
+        output: "Screenshot of the visible page (PNG), attached after this result.",
+        meta: { screenshot: { media_type: "image/png", data: "iVBORw0KGgo=" } },
+      });
+
+    it("shows the screenshot in the row and opens it full size when clicked", async () => {
+      render(<ToolBody tool={shot()} />);
+      const preview = screen.getByRole("img", { name: "Screenshot of the agent's browser page" });
+      expect(preview).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+      expect(screen.queryByTestId("tool-output")).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Open the screenshot full size" }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(
+        screen.getByRole("img", { name: "Screenshot of the agent's browser page, full size" }),
+      ).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+    });
+
+    it("falls back to the text when the result carries no image", () => {
+      render(<ToolBody tool={tool({ ...shot(), meta: { screenshot: { data: 1 } } })} />);
+      expect(screen.getByTestId("tool-output")).toHaveTextContent("Screenshot of the visible page");
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    });
+  });
+
   it("shows a running state before the result arrives", () => {
     render(<ToolBody tool={tool({ name: "grep", status: "running", output: null })} />);
     expect(screen.getByRole("status")).toHaveTextContent(/running/i);

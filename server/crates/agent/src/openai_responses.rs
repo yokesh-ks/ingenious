@@ -7,15 +7,25 @@ use crate::model::{ChatMessage, ContentBlock, ModelError, ModelEvent, ModelReque
 use crate::openai_compat::error_message;
 
 /// One of our messages as input items. Each tool call and result is an item of
-/// its own, in order. Thinking blocks are another format and are left out.
+/// its own, in order; an image a tool returned goes after the message's tool
+/// results, so they stay together. Thinking blocks are another format and
+/// are left out.
 fn input_items(message: &ChatMessage) -> Vec<Value> {
     let role = match message.role {
         Role::User => "user",
         Role::Assistant => "assistant",
     };
-    message
+    let has_results = message
         .content
         .iter()
+        .any(|block| matches!(block, ContentBlock::ToolResult { .. }));
+    let (images, others): (Vec<&ContentBlock>, Vec<&ContentBlock>) = message
+        .content
+        .iter()
+        .partition(|block| has_results && matches!(block, ContentBlock::Image { .. }));
+    others
+        .into_iter()
+        .chain(images)
         .filter_map(|block| match block {
             ContentBlock::Text { text } => Some(json!({ "role": role, "content": text })),
             ContentBlock::ToolUse { id, name, input } => Some(json!({
@@ -280,6 +290,44 @@ mod tests {
                     "arguments": "{\"path\":\"a.rs\"}",
                 },
                 { "type": "function_call_output", "call_id": "a", "output": "Error: no such file" },
+            ])
+        );
+    }
+
+    #[test]
+    fn an_image_a_tool_returned_follows_the_tool_results() {
+        let request = ModelRequest {
+            messages: vec![ChatMessage::user(vec![
+                ContentBlock::ToolResult {
+                    tool_use_id: "shot".into(),
+                    content: "Screenshot attached.".into(),
+                    is_error: false,
+                },
+                ContentBlock::Image {
+                    source: crate::model::ImageSource::Base64 {
+                        media_type: "image/png".into(),
+                        data: "iVBORw0KGgo=".into(),
+                    },
+                },
+                ContentBlock::ToolResult {
+                    tool_use_id: "read".into(),
+                    content: "body".into(),
+                    is_error: false,
+                },
+            ])],
+            tools: vec![],
+            system: None,
+            effort: None,
+            max_tokens: None,
+        };
+        assert_eq!(
+            request_body("m1", None, &request)["input"],
+            json!([
+                { "type": "function_call_output", "call_id": "shot", "output": "Screenshot attached." },
+                { "type": "function_call_output", "call_id": "read", "output": "body" },
+                { "role": "user", "content": [
+                    { "type": "input_image", "image_url": "data:image/png;base64,iVBORw0KGgo=" },
+                ] },
             ])
         );
     }

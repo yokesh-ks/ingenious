@@ -8,6 +8,7 @@ import EditCard from "./cards/EditCard";
 import HelperCalls from "./cards/HelperCalls";
 import QuestionPanel from "./cards/QuestionPanel";
 import ReadCard from "./cards/ReadCard";
+import ScreenshotCard, { screenshotSrc } from "./cards/ScreenshotCard";
 import TodoList from "./cards/TodoList";
 
 /**
@@ -71,6 +72,8 @@ function Card({ tool }: { tool: ToolItem }) {
   if (kind === "read") return <ReadCard tool={tool} />;
   if (kind === "edit" || kind === "write") return <EditCard tool={tool} />;
   if (kind === "plan" && tool.todos) return <TodoList todos={tool.todos} />;
+  const screenshot = screenshotSrc(tool.meta);
+  if (screenshot) return <ScreenshotCard src={screenshot} />;
   return (
     <pre
       data-testid="tool-output"
