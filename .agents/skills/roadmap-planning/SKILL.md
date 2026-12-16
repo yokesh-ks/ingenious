@@ -63,7 +63,8 @@ run Mode D first and show what exists; do not create a second set.
    to write, print the planned issues as markdown in the template format
    and list the commands you would run.
 5. **Issue Types and labels.** `epic` and `story` are GitHub Issue Types,
-   not labels — set via `issue-create` (which passes `--type`). Area labels
+   not labels — set via `issue-create` (which passes `--type`). Valid issue
+   types are defined in `.github/issue-types.json`. Area labels
    (`area:*`) and `stale` are ordinary labels from `.github/labels.json`.
    Do not apply `P0`/`P1`/`P2` or `size:*` as labels. Do not invent other labels.
 6. **Board.** Every epic and story is added to project 34 and gets the
@@ -265,3 +266,11 @@ sizing with its split rules, the external-tracker and never-overwrite
 rules, and the capability map; it replaced the `tasks/` files with GitHub
 issues plus `docs/ROADMAP.md`. Thin-then-refined epics and the replan flow
 follow general planning practice; no text was copied for them.
+
+## References
+
+- Issue type definitions: `.github/issue-types.json`
+- Label definitions: `.github/labels.json`
+- Project board fields and ids: `docs/process/project-board.md`
+- Issue templates: `.github/ISSUE_TEMPLATE/`
+- Issue creation: `issue-create` skill

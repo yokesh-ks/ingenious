@@ -50,8 +50,13 @@ class TestValidateType:
     """Tests for validate_type function."""
     
     def test_valid_types(self):
-        """Test all valid types."""
-        for t in ["Epic", "Story", "Bug", "Chore"]:
+        """Test all valid types from .github/issue-types.json."""
+        # Load expected types from JSON to keep test in sync
+        import json
+        with open(".github/issue-types.json") as f:
+            data = json.load(f)
+        expected_types = [item["name"] for item in data]
+        for t in expected_types:
             assert validate_type(t) is True
     
     def test_invalid_type(self):

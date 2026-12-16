@@ -15,13 +15,38 @@ from pathlib import Path
 from typing import List, Optional
 
 
-# Valid types
-VALID_TYPES = ["Epic", "Story", "Bug", "Chore"]
-# Valid area labels
-VALID_AREAS = [
-    "area:agent", "area:web-ui", "area:board", "area:server",
-    "area:launcher", "area:skills", "area:process", "area:docs"
-]
+def load_issue_types() -> List[str]:
+    """Load valid issue types from .github/issue-types.json"""
+    try:
+        with open(".github/issue-types.json") as f:
+            data = json.load(f)
+        return [item["name"] for item in data]
+    except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+        print(f"Warning: Could not load issue types from .github/issue-types.json: {e}", file=sys.stderr)
+        # Fallback to hardcoded defaults
+        return ["Epic", "Story", "Bug", "Task"]
+
+
+def load_area_labels() -> List[str]:
+    """Load valid area labels from .github/labels.json"""
+    try:
+        with open(".github/labels.json") as f:
+            data = json.load(f)
+        # Filter for area:* labels only
+        return [item["name"] for item in data if item["name"].startswith("area:")]
+    except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+        print(f"Warning: Could not load area labels from .github/labels.json: {e}", file=sys.stderr)
+        # Fallback to hardcoded defaults
+        return [
+            "area:agent", "area:web-ui", "area:board", "area:server",
+            "area:launcher", "area:skills", "area:process", "area:docs"
+        ]
+
+
+# Valid types (loaded from .github/issue-types.json)
+VALID_TYPES = load_issue_types()
+# Valid area labels (loaded from .github/labels.json)
+VALID_AREAS = load_area_labels()
 
 
 

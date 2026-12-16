@@ -184,16 +184,18 @@ Status moves **forward only** through these states:
 Labels in `.github/labels.json` are the **source of truth** for label definitions.
 Use only these labels; add new ones to the file first, then sync with `node scripts/sync-labels.mjs --apply`.
 
+Issue types are defined in `.github/issue-types.json`. Valid types: `Epic`, `Story`, `Bug`, `Task`.
+
 ### Label categories
 
 | Category | Labels | Status |
 |----------|--------|--------|
-| **Type** | `epic`, `story`, `bug`, `chore` | **Active** — applied by issue template; retained alongside GitHub Issue Types for filtering. |
-| **Area** | `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | **Active** — applied by triage, used for filtering and ownership. |
+| **Type** | `epic`, `story`, `bug`, `task` | **Active** — applied by issue template as GitHub Issue Types (not labels); retained for filtering. |
+| **Area** | `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | **Active** — applied by triage, used for filtering and ownership (from `.github/labels.json`). |
 | **Flag** | `blocked`, `stale`, `needs-decision`, `good first issue`, `help wanted` | **Active** — signal state or invitation. |
 ### Label application rules
 
-1. **Exactly one Type label** is applied by the issue template (`epic`, `story`, `bug`, or `chore`).
+1. **Exactly one GitHub Issue Type** is set by the issue template (`Epic`, `Story`, `Bug`, or `Task`).
 2. **One or more Area labels** are applied by triage based on the "Suggested area" field.
 3. **Flag labels** are applied by anyone at any time to signal state.
 5. **No other labels** should be used.
