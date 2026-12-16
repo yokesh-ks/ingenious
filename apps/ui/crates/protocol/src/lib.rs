@@ -88,7 +88,8 @@ impl From<Capability> for String {
 #[serde(untagged)]
 pub enum SocketMessage {
     Server(types::ServerMessage),
-    Session(types::SessionEvent),
+    /// A session event with its sequence number and time.
+    Session(types::SessionEnvelope),
 }
 
 /// Every capability this build knows how to use.
@@ -283,10 +284,10 @@ mod tests {
 
     #[test]
     fn socket_messages_decode_as_server_or_session_messages() {
-        let session = r#"{"type":"output","session_id":"s1","chunk":"hi"}"#;
+        let session = r#"{"seq":7,"ts":1,"type":"output","session_id":"s1","chunk":"hi"}"#;
         assert!(matches!(
             serde_json::from_str::<SocketMessage>(session),
-            Ok(SocketMessage::Session(_))
+            Ok(SocketMessage::Session(envelope)) if envelope.seq == 7
         ));
         let language = r#"{"type":"interface_changed","preferences":{"language":"ta"}}"#;
         match serde_json::from_str::<SocketMessage>(language) {

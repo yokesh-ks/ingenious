@@ -61,6 +61,7 @@ pub fn interface_change(event: &HostEvent) -> Option<&InterfacePreferences> {
 /// Connect to the host once, at the root, and share it with every view.
 pub fn use_host_provider() -> Host {
     let mut link = use_context_provider(|| Signal::new(Link::Connecting));
+    let feed = use_context_provider(crate::session::feed::SessionFeed::default);
     use_context_provider(move || {
         let (host, mut events, driver) =
             Host::connect(DefaultConnector::default(), host_base(), Backoff::default());
@@ -71,6 +72,15 @@ pub fn use_host_provider() -> Host {
                 while let Some(event) = events.next().await {
                     if let Some(state) = next_link(&event) {
                         link.set(state);
+                    }
+                    match &event {
+                        HostEvent::Connected { .. } => feed.connected(),
+                        HostEvent::Message(message) => {
+                            if let SocketMessage::Session(envelope) = message.as_ref() {
+                                feed.publish(envelope);
+                            }
+                        }
+                        _ => {}
                     }
                     if let Some(shared) = interface_change(&event)
                         && let Some(language) = try_consume_context::<Signal<&'static str>>()
