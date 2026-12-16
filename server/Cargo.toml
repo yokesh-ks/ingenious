@@ -30,6 +30,7 @@ regex = "1"
 portable-pty = "0.9"
 aes-gcm = "0.10"
 jiff = "1"
+semver = { version = "1", features = ["serde"] }
 
 api-types = { path = "crates/api-types" }
 db = { path = "crates/db" }
@@ -37,3 +38,4 @@ services = { path = "crates/services" }
 agent = { path = "crates/agent" }
 git = { path = "crates/git" }
 utils = { path = "crates/utils" }
+packages = { path = "crates/packages" }

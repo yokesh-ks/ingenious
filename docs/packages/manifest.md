@@ -1,0 +1,68 @@
+# Package manifest
+
+Every Ingenious package ships an `ingenious.package.json` at its root
+([PRD](../PRD.md) §4.1). The host reads it with the `packages` crate
+(`server/crates/packages`) and refuses a package whose manifest is invalid.
+It lists every problem at once, each with the field it is about.
+
+## Example
+
+```json
+{
+  "name": "@ingenious/agent-ui-core",
+  "id": "dev.ingenious.agent-ui-core",
+  "version": "1.2.3",
+  "description": "Headless agent UI state",
+  "author": "Ingenious",
+  "license": "Apache-2.0",
+  "capabilities": ["agent-ui", "ui"],
+  "permissions": ["network"],
+  "dependencies": { "dev.ingenious.dot-matrix": "^1.0" },
+  "entrypoints": { "main": "dist/index.js" },
+  "compatibility": { "ingenious": ">=2.0.0, <3.0.0" },
+  "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+}
+```
+
+## Fields
+
+Every field is required.
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `name` | string | A lowercase package name, optionally scoped: `name` or `@scope/name`. |
+| `id` | string | A stable reverse-domain id of two or more lowercase parts: `dev.example.tool`. |
+| `version` | string | A SemVer version, `MAJOR.MINOR.PATCH`. Published versions never change. |
+| `description` | string | Not empty. |
+| `author` | string | Not empty. |
+| `license` | string | An SPDX licence expression, such as `Apache-2.0`. |
+| `capabilities` | string[] | Each from the list below, at most once. |
+| `permissions` | string[] | Each from the list below, at most once. May be empty. |
+| `dependencies` | object | Package id to a SemVer range, such as `"^1.0"`. May be empty. |
+| `entrypoints` | object | At least one name to a path inside the package; no absolute paths and no `..`. |
+| `compatibility` | object | `ingenious`: the SemVer range of host versions it runs on. |
+| `integrity` | string | The archive's digest: `sha256-<base64>` or `sha512-<base64>`. |
+
+## Capabilities
+
+What a package provides, one per package type in PRD §4.2: `ui`,
+`agent-ui`, `tool`, `connector`, `provider`, `skill`, `scanner`,
+`bot-engine`, `backend`, `template`, `playbook`, `remote-control`,
+`harness`.
+
+## Permissions
+
+What a package may ask to do. The user grants them when installing:
+`fs.read`, `fs.write`, `network`, `shell`, `git`, `browser`, `secrets`,
+`notifications`, `remote-control`.
+
+## Errors
+
+A refused manifest gives one line per problem, by field path:
+
+```text
+ingenious.package.json is invalid:
+- version: `1.2` is not a SemVer version (unexpected end of input while parsing minor version number)
+- capabilities[1]: unknown capability `teleport`
+- license: is required
+```

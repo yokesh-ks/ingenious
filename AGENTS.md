@@ -158,10 +158,12 @@ working.
   packages listed in `packages/README.md`. Each JavaScript folder is its
   own npm project with its own lockfile; there is no root workspace.
 - `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the
-  binary, wiring only) and `crates/{api-types,db,services,agent,git,utils}`
-  mapping to the PRD §8 module list. `agent` holds the model providers, tools,
-  shell and sandbox; `git` holds the git integration; `services` holds
-  projects, workspace, terminal and stats (see ADR
+  binary, wiring only) and
+  `crates/{api-types,db,services,agent,git,utils,packages}` mapping to the
+  PRD §8 module list. `agent` holds the model providers, tools, shell and
+  sandbox; `git` holds the git integration; `services` holds projects,
+  workspace, terminal and stats; `packages` reads and checks package
+  manifests (PRD Part I §4; see ADR
   [0003](docs/decisions/0003-server-cargo-workspace.md)).
 - `docs/PRD.md`: product requirements document — the source of truth for
   scope and features.

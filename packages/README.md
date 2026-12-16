@@ -15,4 +15,5 @@ own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
 - `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
 
 Rust packages that the host loads (manifests, registry, lockfile) live in
-`server/crates/packages/` (Epic #401).
+`server/crates/packages/` (Epic #401); the manifest format is in
+[docs/packages/manifest.md](../docs/packages/manifest.md).
