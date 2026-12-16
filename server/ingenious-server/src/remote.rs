@@ -891,6 +891,13 @@ pub(crate) async fn forward(state: &AppState, message: &ClientMessage) -> bool {
         | ClientMessage::AnswerApproval { session_id, .. }
         | ClientMessage::AnswerQuestion { session_id, .. }
         | ClientMessage::Interrupt { session_id } => session_id.clone(),
+        // The live Browser tab and taking control are not relayed: a
+        // remote session's browser runs on its machine (PRD §6.2 Remote
+        // execution), so these are handled here and find no browser.
+        ClientMessage::BrowserAttach { .. }
+        | ClientMessage::BrowserDetach { .. }
+        | ClientMessage::BrowserControl { .. }
+        | ClientMessage::BrowserInput { .. } => return false,
     };
     let Some(row) = remote_row(state, &session_id).await else {
         return false;
