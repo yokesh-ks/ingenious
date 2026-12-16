@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 issue_create.py - Single entry point for agent-driven GitHub issue creation
-Usage: issue_create.py --type <type> --title <title> --body <body> [--parent <parent>] --area <area>... --priority <priority> [--effort <effort>] [--milestone <milestone>]
+Usage: issue_create.py --type <type> --title <title> --body <body> [--parent <parent>] --area <area>... [--milestone <milestone>]
 """
 
 import argparse
@@ -22,10 +22,7 @@ VALID_AREAS = [
     "area:agent", "area:web-ui", "area:board", "area:server",
     "area:launcher", "area:skills", "area:process", "area:docs"
 ]
-# Valid priorities (map to P0, P1, P2)
-VALID_PRIORITIES = ["Critical", "High", "Low"]
-# Valid efforts (stories only)
-VALID_EFFORTS = ["XS", "S", "M", "L"]
+
 
 
 def run_cmd(cmd: List[str], check: bool = True, capture: bool = True) -> subprocess.CompletedProcess:
@@ -64,22 +61,6 @@ def validate_areas(areas: List[str]) -> bool:
             print(f"Invalid area label: {area}. Must be one of: {', '.join(VALID_AREAS)}", file=sys.stderr)
             return False
     return True
-
-
-def validate_priority(priority: str) -> bool:
-    """Validate priority."""
-    if priority in VALID_PRIORITIES:
-        return True
-    print(f"Invalid priority: {priority}. Must be one of: {', '.join(VALID_PRIORITIES)}", file=sys.stderr)
-    return False
-
-
-def validate_effort(effort: str) -> bool:
-    """Validate effort."""
-    if effort in VALID_EFFORTS:
-        return True
-    print(f"Invalid effort: {effort}. Must be one of: {', '.join(VALID_EFFORTS)}", file=sys.stderr)
-    return False
 
 
 def validate_required_fields(areas: List[str], body: str) -> bool:
@@ -242,8 +223,6 @@ def main():
     parser.add_argument("--body", required=True, help="Issue body")
     parser.add_argument("--parent", help="Parent issue number")
     parser.add_argument("--area", action="append", required=True, choices=VALID_AREAS, help="Area label(s)")
-    parser.add_argument("--priority", required=True, choices=VALID_PRIORITIES, help="Priority")
-    parser.add_argument("--effort", choices=VALID_EFFORTS, help="Effort (for Story type)")
     parser.add_argument("--milestone", help="Milestone (for Epic type)")
     args = parser.parse_args()
 
@@ -254,19 +233,10 @@ def main():
         sys.exit(1)
     if not validate_areas(args.area):
         sys.exit(1)
-    if not validate_priority(args.priority):
-        sys.exit(1)
     if not validate_required_fields(args.area, args.body):
         sys.exit(1)
     if not validate_template_body(args.type, args.body):
         sys.exit(1)
-
-    if args.type == "Story":
-        if not args.effort:
-            print("Effort is required for Story type", file=sys.stderr)
-            sys.exit(1)
-        if not validate_effort(args.effort):
-            sys.exit(1)
 
     if args.type == "Epic" and not args.milestone:
         print("Milestone is required for Epic type", file=sys.stderr)
@@ -344,29 +314,6 @@ def main():
         # Set Status to Backlog
         if not set_project_field(project_id, item_id, "Status", "Backlog", field_data):
             sys.exit(1)
-
-        # Set Priority
-        priority_map = {"Critical": "P0", "High": "P1", "Low": "P2"}
-        if not set_project_field(project_id, item_id, "Priority", priority_map[args.priority], field_data):
-            sys.exit(1)
-
-        # Set Size for Story
-        if args.type == "Story" and args.effort:
-            if not set_project_field(project_id, item_id, "Size", args.effort, field_data):
-                sys.exit(1)
-
-        # Set Phase for Epic
-        if args.type == "Epic" and args.milestone:
-            phase_map = {
-                "Phase 0 — Foundation": "Phase 0",
-                "Phase 1 — MVP": "Phase 1",
-                "Phase 2 — v1.0": "Phase 2",
-                "Phase 3 — Ingenious Board": "Phase 3",
-                "Phase 4 — Cloud": "Phase 4",
-            }
-            phase_option = phase_map.get(args.milestone, args.milestone)
-            if not set_project_field(project_id, item_id, "Phase", phase_option, field_data):
-                sys.exit(1)
 
         # Output the issue number for the caller
         print(issue_number)

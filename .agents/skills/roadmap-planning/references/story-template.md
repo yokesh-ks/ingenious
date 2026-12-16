@@ -41,10 +41,6 @@ motivation that guides implementation decisions.>
 
 PRD §<x.y> <feature>
 
-### Size
-
-<XS | S | M>
-
 ### Priority
 
 <P0 | P1 | P2>

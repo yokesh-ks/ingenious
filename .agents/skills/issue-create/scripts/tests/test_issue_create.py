@@ -14,8 +14,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from issue_create import (
-    run_cmd, validate_type, validate_title, validate_areas, validate_priority,
-    validate_effort, validate_required_fields, validate_template_body,
+    run_cmd, validate_type, validate_title, validate_areas,
+    validate_required_fields, validate_template_body,
     check_gh_cli, get_repo_info, get_project_id, add_to_project,
     get_project_fields, set_project_field, main
 )
@@ -100,35 +100,6 @@ class TestValidateAreas:
         """Test invalid area label."""
         assert validate_areas(["area:invalid"]) is False
         assert validate_areas(["invalid"]) is False
-
-
-class TestValidatePriority:
-    """Tests for validate_priority function."""
-    
-    def test_valid_priorities(self):
-        """Test valid priorities."""
-        assert validate_priority("Critical") is True
-        assert validate_priority("High") is True
-        assert validate_priority("Low") is True
-    
-    def test_invalid_priority(self):
-        """Test invalid priority."""
-        assert validate_priority("Medium") is False
-
-
-class TestValidateEffort:
-    """Tests for validate_effort function."""
-    
-    def test_valid_efforts(self):
-        """Test valid efforts."""
-        assert validate_effort("XS") is True
-        assert validate_effort("S") is True
-        assert validate_effort("M") is True
-        assert validate_effort("L") is True
-    
-    def test_invalid_effort(self):
-        """Test invalid effort."""
-        assert validate_effort("XL") is False
 
 
 class TestValidateRequiredFields:
@@ -343,7 +314,6 @@ class TestMain:
     @patch('issue_create.validate_type')
     @patch('issue_create.validate_title')
     @patch('issue_create.validate_areas')
-    @patch('issue_create.validate_priority')
     @patch('issue_create.validate_required_fields')
     @patch('issue_create.validate_template_body')
     @patch('issue_create.check_gh_cli')
@@ -353,12 +323,11 @@ class TestMain:
     @patch('issue_create.add_to_project')
     @patch('issue_create.get_project_fields')
     @patch('issue_create.set_project_field')
-    def test_main_story_success(self, mock_set_field, mock_get_fields, mock_add, mock_get_proj, mock_get_repo, mock_run_cmd, mock_check_gh, mock_validate_template, mock_validate_req, mock_validate_priority, mock_validate_areas, mock_validate_title, mock_validate_type):
+    def test_main_story_success(self, mock_set_field, mock_get_fields, mock_add, mock_get_proj, mock_get_repo, mock_run_cmd, mock_check_gh, mock_validate_template, mock_validate_req, mock_validate_areas, mock_validate_title, mock_validate_type):
         """Test main with Story type success."""
         mock_validate_type.return_value = True
         mock_validate_title.return_value = True
         mock_validate_areas.return_value = True
-        mock_validate_priority.return_value = True
         mock_validate_req.return_value = True
         mock_validate_template.return_value = True
         mock_check_gh.return_value = True
@@ -373,7 +342,7 @@ class TestMain:
         captured = io.StringIO()
         sys.stdout = captured
         
-        test_args = ["issue_create.py", "--type", "Story", "--title", "[#123]: Test", "--body", "### Description\nTest", "--area", "area:agent", "--priority", "High", "--effort", "M"]
+        test_args = ["issue_create.py", "--type", "Story", "--title", "[#123]: Test", "--body", "### Description\nTest", "--area", "area:agent"]
         try:
             with patch.object(sys, 'argv', test_args):
                 try:
@@ -395,7 +364,7 @@ class TestMain:
         captured = io.StringIO()
         sys.stderr = captured
         
-        test_args = ["issue_create.py", "--type", "Story", "--title", "[#123]: Test", "--body", "body", "--area", "area:agent", "--priority", "High"]
+        test_args = ["issue_create.py", "--type", "Story", "--title", "[#123]: Test", "--body", "body", "--area", "area:agent"]
         try:
             with patch.object(sys, 'argv', test_args):
                 try:
@@ -416,7 +385,7 @@ class TestMain:
         captured = io.StringIO()
         sys.stderr = captured
         
-        test_args = ["issue_create.py", "--type", "Story", "--title", "Invalid", "--body", "body", "--area", "area:agent", "--priority", "High"]
+        test_args = ["issue_create.py", "--type", "Story", "--title", "Invalid", "--body", "body", "--area", "area:agent"]
         try:
             with patch.object(sys, 'argv', test_args):
                 try:

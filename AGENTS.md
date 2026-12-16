@@ -327,7 +327,7 @@ working.
     creation, ensuring consistent type, fields, sub-issue link and project
     board status.
   - `issue-triage/`: classifies and routes an incoming issue — infers Issue
-    Type and area labels, sets Priority and Size project fields, advances the
+    Type and area labels, sets the Priority project field, advances the
     board to Todo when complete, and posts a triage comment.
   - `signal-intake/`: classifies pasted external content (articles, posts,
     announcements, any signal relevant to Ingenious) into one of 13 categories,
@@ -659,16 +659,14 @@ new ones to the file first, then sync.
 - **Area**, one or more: `area:agent`, `area:web-ui`, `area:board`,
   `area:server`, `area:launcher`, `area:skills`, `area:process`,
   `area:docs`.
-- **Priority** (stories and bugs) and **Size** (stories) are **Issue
-  Fields** on the project board, not labels. Set by `issue-create` and
-  `issue-triage` via `gh project item-edit`.
+
 - **Flags**: `blocked`, `stale`, `needs-decision`, `good first issue`,
   `help wanted`.
 
 Issues are filed through the forms in
 [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/): Epic, Story, Bug
-and Chore. Each form applies its type label; triage applies area,
-priority and size labels and the milestone. Blank issues are disabled.
+and Chore. Each form applies its type label; triage applies area
+labels and the milestone. Blank issues are disabled.
 
 Agents creating issues via `gh` must use the same headings as
 `.github/ISSUE_TEMPLATE/*.yml`: each field's `label` becomes a

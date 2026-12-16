@@ -1,6 +1,6 @@
 ---
 name: issue-triage
-description: Use when an issue needs to be classified and routed — applying Issue Type, area labels, Priority and Size project fields, and moving it to Todo when complete, or posting a comment listing what still needs human input. Also use to sweep all untriaged open issues ("triage the backlog", the triage-sweep scheduled run). Invoked by the triage-sweep scheduled agent or the maintainer directly.
+description: Use when an issue needs to be classified and routed — applying Issue Type and area labels, moving it to Todo when complete, or posting a comment listing what still needs human input. Also use to sweep all untriaged open issues ("triage the backlog", the triage-sweep scheduled run). Invoked by the triage-sweep scheduled agent or the maintainer directly.
 license: Apache-2.0
 compatibility: Requires the GitHub CLI (gh) and Python 3.
 ---
@@ -14,8 +14,8 @@ everything that was set and what still needs a human.
 ## When not to use it
 
 - Creating a new issue (use `issue-create`).
-- An issue is already triaged (has type, area label, Priority field set,
-  and status is Todo or beyond).
+- An issue is already triaged (has type, area label, and status is Todo
+  or beyond).
 
 ## Inputs
 
@@ -79,67 +79,9 @@ gh issue edit <issue> --repo "$R" --add-label "<area-label>"
 # repeat for each inferred area
 ```
 
-### 5. Set Priority field
+### 5. Advance board status
 
-Scan title and body for the strongest signal:
-
-| Signal | Priority |
-|---|---|
-| `P0`, `Critical`, `severity: Critical`, `data loss`, `security`, `unusable` | P0 |
-| `P1`, `High`, `severity: Major`, `feature is broken` | P1 |
-| `P2`, `Low`, `Minor`, `cosmetic`, `nice to have` | P2 |
-| Priority dropdown value present in body (`### Priority` heading) | Use that value |
-
-If no signal is found, record **priority: unresolved** as a gap item.
-
-Priority is an Issue Field only — do not apply P0/P1/P2 as labels.
-
-```bash
-# Get item id on project board
-P=PVT_kwHOBAdtHM4BpdXc
-item=$(gh project item-list 34 --owner yokesh-ks --format json --limit 500 \
-  --jq ".items[] | select(.content.number==<issue>) | .id")
-
-# Set Priority field
-gh project item-edit --project-id $P --id "$item" \
-  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_y8 \
-  --single-select-option-id <option-id>
-```
-
-| Priority | Option id |
-|---|---|
-| P0 | `d08c3f9a` |
-| P1 | `75517596` |
-| P2 | `2b0747d7` |
-
-### 6. Set Size field (stories only)
-
-Scan the `### Size` heading in the body for `XS`, `S`, `M`, or `L`.
-If absent, infer from scope:
-
-- One function or config change → XS
-- One component or endpoint → S
-- One feature slice through 3–5 files → M
-- Touches more than 5 files or multiple systems → L (flag for splitting)
-
-Size is an Issue Field only — do not apply `size:*` as a label.
-
-```bash
-gh project item-edit --project-id $P --id "$item" \
-  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_0o \
-  --single-select-option-id <option-id>
-```
-
-| Size | Option id |
-|---|---|
-| XS | `58c8132b` |
-| S  | `ecae9bfa` |
-| M  | `42f7c129` |
-| L  | `0b773a21` |
-
-### 7. Advance board status
-
-Collect gap items (unresolved type, priority, or missing required template
+Collect gap items (unresolved type or missing required template
 sections). If there are **no gaps**, advance to **Todo**:
 
 ```bash
@@ -150,7 +92,7 @@ gh project item-edit --project-id $P --id "$item" \
 
 If there are gaps, leave the status at **Backlog**.
 
-### 8. Post triage comment
+### 6. Post triage comment
 
 Always post a comment, even in dry-run (prefix with `[dry-run]`):
 
@@ -159,8 +101,6 @@ Always post a comment, even in dry-run (prefix with `[dry-run]`):
 
 **Type:** <type or ⚠️ unresolved>
 **Area:** <labels set, comma-separated>
-**Priority:** <P0/P1/P2 or ⚠️ unresolved>
-**Size:** <XS/S/M/L or N/A for non-stories>
 **Status:** <moved to Todo / left in Backlog>
 
 **Set this run:** <comma-separated list of fields that were written>

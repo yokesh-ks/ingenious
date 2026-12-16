@@ -8,12 +8,12 @@
 
 ## Trigger conditions
 
-- Issues in Backlog with missing type, area label, or priority field
+- Issues in Backlog with missing type or area label
 - Issues with no acceptance criteria (Story type, missing `### Acceptance criteria` heading)
 
 ## Permissions needed
 
-`gh issue edit` (labels, type), `gh project item-edit` (Priority, Size fields), `gh issue comment`
+`gh issue edit` (labels, type), `gh issue comment`
 
 ## Expected output per issue
 
@@ -21,10 +21,8 @@
 ### Triage summary
 Type: Story
 Area: area:skills, area:process
-Priority: P1 (Issue Field)
-Size: S (Issue Field)
 Status: moved to Todo
-Set this run: Type, area:skills, area:process, Priority (field), Size (field), Status
+Set this run: Type, area:skills, area:process, Status
 Still needs human input: nothing — issue is fully triaged
 ```
 

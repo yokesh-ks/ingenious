@@ -1,13 +1,13 @@
 name: Story
 description: One deliverable, user-visible change with at most three acceptance criteria.
-labels: ["story"]
+type: story
 body:
   - type: markdown
     attributes:
       value: |
         A story is a vertical slice: one outcome a user can see or run, working end to end through every layer it touches.
-        Split it before filing if its size is L, its title joins two outcomes with "and", or it needs more than 3 acceptance criteria.
-        Triage sets the milestone, priority, size and area labels.
+        Split it before filing if its title joins two outcomes with "and", or it needs more than 3 acceptance criteria.
+        Triage sets the milestone, priority and area labels.
   - type: input
     id: epic
     attributes:
@@ -40,18 +40,6 @@ body:
       label: PRD references
       description: The PRD section this story traces to (Principle I).
       placeholder: "PRD §6.2 Chat"
-    validations:
-      required: true
-  - type: dropdown
-    id: size
-    attributes:
-      label: Size
-      description: XS is one function or config change, S one component or endpoint, M one feature slice through 3 to 5 files. L means split it before starting.
-      options:
-        - XS
-        - S
-        - M
-        - L — split before starting
     validations:
       required: true
   - type: dropdown

@@ -1,6 +1,6 @@
 name: Chore
 description: Upkeep with no user-facing change, such as dependencies, tooling or cleanup.
-labels: ["chore"]
+type: task
 body:
   - type: textarea
     id: what-and-why
