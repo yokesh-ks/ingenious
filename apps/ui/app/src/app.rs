@@ -19,6 +19,7 @@ pub enum Route {
 #[component]
 pub fn App() -> Element {
     crate::host::use_host_provider();
+    crate::capabilities::use_platform_provider();
     rsx! {
         document::Title { "Ingenious" }
         document::Link { rel: "stylesheet", href: TAILWIND }

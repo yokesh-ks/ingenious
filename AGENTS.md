@@ -680,7 +680,8 @@ status check with a stable name, and each runs one script, so
 Rust types), `scripts/check-web.sh` (job `web`: biome, Vitest, type
 check and build) and `scripts/check-ui.sh` (job `ui`: fmt, clippy for the
 desktop and WebAssembly builds, tests for `apps/ui`, the transport
-contract on both sockets, and a check that no view names a transport) on
+contract on both sockets, and a check that no view names a transport or
+a target's capabilities) on
 every pull request
 and push to `main`. `scripts/check-all.sh` also runs `scripts/check-ui.sh`
 when `cargo` is installed.

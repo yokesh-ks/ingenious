@@ -14,10 +14,15 @@ dioxus.workspace = true
 tw_merge.workspace = true
 icons.workspace = true
 transport = { path = "../crates/transport" }
+platform = { path = "../crates/platform" }
 futures = "0.3"
+
+[dev-dependencies]
+dioxus-ssr = "0.7"
+futures = { version = "0.3", features = ["executor"] }
 
 [features]
 default = []
-web = ["dioxus/web"]
-desktop = ["dioxus/desktop"]
+web = ["dioxus/web", "platform/web"]
+desktop = ["dioxus/desktop", "platform/desktop"]
 server = ["dioxus/server"]

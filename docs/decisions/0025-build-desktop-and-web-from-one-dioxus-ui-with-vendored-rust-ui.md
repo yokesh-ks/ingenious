@@ -83,6 +83,12 @@ deliberately.
   `gloo-timers`). The simpler `gloo-net` socket was tried and rejected: it
   drops its handlers before the socket's close event fires, which throws
   after every reconnect.
+- The platform crate (#619) adds `notify-rust` for desktop notifications:
+  the webview's own notification API does not reach the system on macOS
+  or Linux, and the alternative of calling each system's command-line
+  notifier means three code paths and quoting user text into scripts.
+  `rfd` and the tray icon crate come with Dioxus desktop already;
+  `dioxus-ssr` (tests only) renders views against fake capabilities.
 - CI gains the Rust UI checks, including WebAssembly and desktop builds.
 - Optional JS/TS SDKs for external developers stay outside the shipped
   apps (PRD §20).

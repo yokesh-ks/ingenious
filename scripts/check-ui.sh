@@ -14,11 +14,18 @@ set -e
 cd "$(dirname "$0")/../apps/ui"
 [ -f app/assets/tailwind.css ] || : > app/assets/tailwind.css
 cargo fmt --all -- --check
-# Views reach the host only through app/src/host.rs (PRD §5.1): no other
-# file in the app may name a transport.
+# Views reach the host only through app/src/host.rs and the machine only
+# through app/src/capabilities.rs (PRD §5.1): no other file in the app may
+# name a transport or a target's capabilities. Tests may use the fakes.
 named=$(grep -rlE 'transport::(native|web|memory)|NativeConnector|WebConnector|MemoryConnector' app/src | grep -v '^app/src/host.rs$' || true)
 if [ -n "$named" ]; then
 	echo "ui: these files name a transport; reach the host through app/src/host.rs instead:" >&2
+	echo "$named" >&2
+	exit 1
+fi
+named=$(grep -rlE 'platform::(desktop|web)|dioxus::desktop|rfd::|notify_rust|web_sys::(Notification|Clipboard)' app/src | grep -v '^app/src/capabilities.rs$' || true)
+if [ -n "$named" ]; then
+	echo "ui: these files name a target's capabilities; take the Platform from app/src/capabilities.rs instead:" >&2
 	echo "$named" >&2
 	exit 1
 fi

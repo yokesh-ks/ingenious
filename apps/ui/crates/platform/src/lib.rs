@@ -1,0 +1,295 @@
+//! What the Ingenious UI asks of the machine it runs on (PRD §5.1): a
+//! folder picker, notifications, a tray or menu bar entry, window
+//! controls, deep links, the clipboard, opening a terminal and starting
+//! at login.
+//!
+//! Each capability is a trait. The desktop app answers with the native
+//! window, tray, dialogs and files ([`desktop`]); the web app with the
+//! browser's APIs ([`web`]). Where a target has no honest answer it says
+//! so with [`PlatformError::Unavailable`] and a reason a view can show,
+//! rather than pretending. Views take a [`Platform`] from context and
+//! never name a target; tests hand them [`fake::FakePlatform`].
+
+use std::rc::Rc;
+
+use futures::future::LocalBoxFuture;
+
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
+pub mod desktop;
+pub mod fake;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+pub mod web;
+
+/// Why a capability did not do what was asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PlatformError {
+    /// This target cannot do it at all. The text says why, in words a view
+    /// can show next to a disabled control.
+    Unavailable(&'static str),
+    /// The person said no: closed the dialog or denied the permission.
+    Declined,
+    /// It was possible but failed.
+    Failed(String),
+}
+
+impl std::fmt::Display for PlatformError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable(why) => f.write_str(why),
+            Self::Declined => f.write_str("declined"),
+            Self::Failed(e) => f.write_str(e),
+        }
+    }
+}
+
+impl std::error::Error for PlatformError {}
+
+/// What every capability answers.
+pub type Answer<T> = LocalBoxFuture<'static, Result<T, PlatformError>>;
+
+/// Shared by every capability: whether it can work here at all, so a view
+/// can disable a control before anyone presses it.
+pub trait Capability {
+    /// `Some(reason)` when this target cannot offer the capability.
+    fn unavailable(&self) -> Option<&'static str> {
+        None
+    }
+}
+
+/// Choose a folder on this machine, for a project.
+pub trait FolderPicker: Capability {
+    /// The chosen folder's path, or [`PlatformError::Declined`].
+    fn pick_folder(&self, title: &str) -> Answer<String>;
+}
+
+/// Tell the person something while the app is in the background.
+pub trait Notifier: Capability {
+    fn notify(&self, title: &str, body: &str) -> Answer<()>;
+}
+
+/// The app's entry in the tray or menu bar (on the web, the tab title).
+pub trait Tray: Capability {
+    /// Show how many things wait on the person; 0 clears it.
+    fn set_waiting(&self, count: u32) -> Answer<()>;
+}
+
+/// The app's own window.
+pub trait WindowControls: Capability {
+    fn set_title(&self, title: &str) -> Answer<()>;
+    fn minimize(&self) -> Answer<()>;
+    fn toggle_maximize(&self) -> Answer<()>;
+    fn close(&self) -> Answer<()>;
+}
+
+/// `ingenious://` links that opened the app.
+pub trait DeepLinks: Capability {
+    /// The link the app was opened with, if any.
+    fn opened_with(&self) -> Option<String>;
+}
+
+/// The system clipboard.
+pub trait Clipboard: Capability {
+    fn write_text(&self, text: &str) -> Answer<()>;
+    fn read_text(&self) -> Answer<String>;
+}
+
+/// Open the system terminal in a folder.
+pub trait TerminalLauncher: Capability {
+    fn open_terminal(&self, folder: &str) -> Answer<()>;
+}
+
+/// Start the app when the person logs in.
+pub trait Autostart: Capability {
+    fn is_enabled(&self) -> Answer<bool>;
+    fn set_enabled(&self, enabled: bool) -> Answer<()>;
+}
+
+/// Every capability, as the views see them. Cheap to clone.
+#[derive(Clone)]
+pub struct Platform {
+    pub folders: Rc<dyn FolderPicker>,
+    pub notifications: Rc<dyn Notifier>,
+    pub tray: Rc<dyn Tray>,
+    pub window: Rc<dyn WindowControls>,
+    pub deep_links: Rc<dyn DeepLinks>,
+    pub clipboard: Rc<dyn Clipboard>,
+    pub terminal: Rc<dyn TerminalLauncher>,
+    pub autostart: Rc<dyn Autostart>,
+}
+
+impl Platform {
+    /// The answers for the target this build runs on: desktop or web, or
+    /// [`Platform::unavailable`] for a build with neither (the server's
+    /// render).
+    pub fn current() -> Self {
+        #[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
+        {
+            desktop::platform()
+        }
+        #[cfg(all(feature = "web", target_arch = "wasm32"))]
+        {
+            web::platform()
+        }
+        #[cfg(not(any(
+            all(feature = "desktop", not(target_arch = "wasm32")),
+            all(feature = "web", target_arch = "wasm32")
+        )))]
+        {
+            Self::unavailable(NO_TARGET)
+        }
+    }
+
+    /// Every capability answering [`PlatformError::Unavailable`] with `why`.
+    pub fn unavailable(why: &'static str) -> Self {
+        let none = Rc::new(Unavailable(why));
+        Self {
+            folders: none.clone(),
+            notifications: none.clone(),
+            tray: none.clone(),
+            window: none.clone(),
+            deep_links: none.clone(),
+            clipboard: none.clone(),
+            terminal: none.clone(),
+            autostart: none,
+        }
+    }
+}
+
+/// Why a build with neither target has no capabilities.
+pub const NO_TARGET: &str = "this build runs on neither the desktop nor the web";
+
+/// A capability this target cannot offer, with the reason.
+#[derive(Clone, Copy, Debug)]
+pub struct Unavailable(pub &'static str);
+
+impl Unavailable {
+    fn answer<T: 'static>(&self) -> Answer<T> {
+        let why = self.0;
+        Box::pin(async move { Err(PlatformError::Unavailable(why)) })
+    }
+}
+
+impl Capability for Unavailable {
+    fn unavailable(&self) -> Option<&'static str> {
+        Some(self.0)
+    }
+}
+
+impl FolderPicker for Unavailable {
+    fn pick_folder(&self, _: &str) -> Answer<String> {
+        self.answer()
+    }
+}
+
+impl Notifier for Unavailable {
+    fn notify(&self, _: &str, _: &str) -> Answer<()> {
+        self.answer()
+    }
+}
+
+impl Tray for Unavailable {
+    fn set_waiting(&self, _: u32) -> Answer<()> {
+        self.answer()
+    }
+}
+
+impl WindowControls for Unavailable {
+    fn set_title(&self, _: &str) -> Answer<()> {
+        self.answer()
+    }
+    fn minimize(&self) -> Answer<()> {
+        self.answer()
+    }
+    fn toggle_maximize(&self) -> Answer<()> {
+        self.answer()
+    }
+    fn close(&self) -> Answer<()> {
+        self.answer()
+    }
+}
+
+impl DeepLinks for Unavailable {
+    fn opened_with(&self) -> Option<String> {
+        None
+    }
+}
+
+impl Clipboard for Unavailable {
+    fn write_text(&self, _: &str) -> Answer<()> {
+        self.answer()
+    }
+    fn read_text(&self) -> Answer<String> {
+        self.answer()
+    }
+}
+
+impl TerminalLauncher for Unavailable {
+    fn open_terminal(&self, _: &str) -> Answer<()> {
+        self.answer()
+    }
+}
+
+impl Autostart for Unavailable {
+    fn is_enabled(&self) -> Answer<bool> {
+        self.answer()
+    }
+    fn set_enabled(&self, _: bool) -> Answer<()> {
+        self.answer()
+    }
+}
+
+/// `title` with a waiting count in front, replacing any count already
+/// there: `(3) Ingenious`. The web app's tray is its tab title.
+pub fn badged_title(title: &str, count: u32) -> String {
+    let bare = match title
+        .strip_prefix('(')
+        .and_then(|rest| rest.split_once(") "))
+    {
+        Some((digits, rest))
+            if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            rest
+        }
+        _ => title,
+    };
+    if count == 0 {
+        bare.to_owned()
+    } else {
+        format!("({count}) {bare}")
+    }
+}
+
+/// Answer at once with `value`.
+pub(crate) fn ready<T: 'static>(value: Result<T, PlatformError>) -> Answer<T> {
+    Box::pin(futures::future::ready(value))
+}
+
+#[cfg(test)]
+mod tests {
+    use futures::executor::block_on;
+
+    use super::*;
+
+    #[test]
+    fn the_tab_title_carries_one_count() {
+        assert_eq!(badged_title("Ingenious", 3), "(3) Ingenious");
+        assert_eq!(badged_title("(3) Ingenious", 5), "(5) Ingenious");
+        assert_eq!(badged_title("(3) Ingenious", 0), "Ingenious");
+        assert_eq!(badged_title("(draft) notes", 1), "(1) (draft) notes");
+    }
+
+    #[test]
+    fn a_build_with_no_target_says_why_for_every_capability() {
+        let platform = Platform::unavailable(NO_TARGET);
+        assert_eq!(platform.clipboard.unavailable(), Some(NO_TARGET));
+        assert_eq!(
+            block_on(platform.clipboard.write_text("x")),
+            Err(PlatformError::Unavailable(NO_TARGET))
+        );
+        assert_eq!(platform.deep_links.opened_with(), None);
+        assert_eq!(
+            block_on(platform.autostart.set_enabled(true)),
+            Err(PlatformError::Unavailable(NO_TARGET))
+        );
+    }
+}

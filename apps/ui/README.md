@@ -30,8 +30,11 @@ needs the WebKitGTK and GTK development libraries
 
 ## Layout
 
-- `app/`: the Dioxus app. `app/src/host.rs` is the only file that picks
-  how to reach the host; views read the `Host` from context.
+- `app/`: the Dioxus app, a library with a thin binary. `app/src/host.rs`
+  is the only file that picks how to reach the host, and
+  `app/src/capabilities.rs` the only one that picks the machine's
+  answers; views read the `Host` and the `Platform` from context.
+  Shared components live in `app/src/views/`.
 - `crates/protocol/`: the versioned host protocol, shared with the server
   (`GET /api/protocol`). The UI and host agree on a version and on
   capabilities before anything else.
@@ -39,10 +42,15 @@ needs the WebKitGTK and GTK development libraries
   subscriptions after a reconnect, with a socket for the desktop (Tokio)
   and one for the browser. The same contract tests run against both and
   against an in-memory host.
+- `crates/platform/`: one trait per machine capability (folder picker,
+  notifications, tray, window controls, deep links, clipboard, terminal,
+  start at login), each with a desktop answer, a web answer or a stated
+  reason it is unavailable, and a fake that tests use.
 
 ## Check
 
 `scripts/check-ui.sh` formats, lints (desktop and WebAssembly) and tests
-the workspace and fails if any view names a transport. Add `--build` to
+the workspace and fails if any view names a transport or a target's
+capabilities. Add `--build` to
 run both `dx` builds, and `--wasm` to run the transport contract against
 the browser socket (needs `wasm-bindgen-cli` 0.2.130 and Node 22).
