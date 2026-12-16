@@ -1,6 +1,7 @@
 import { DatabaseIcon, GaugeIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSessionStats } from "@/features/stats/hooks/use-session-stats";
+import { t } from "@/i18n";
 import {
   cacheHitPercent,
   contextPercent,
@@ -33,7 +34,9 @@ export default function SessionMetrics({
   if (!stats || stats.steps === 0) return null;
   const speed =
     stats.decode_ms > 0
-      ? `${formatTps(stats.decode_tokens / (stats.decode_ms / 1000))} tok/s`
+      ? t("chat.sessionMetrics.speed", {
+          tps: formatTps(stats.decode_tokens / (stats.decode_ms / 1000)),
+        })
       : null;
   const total = totalTokens(stats.usage);
   const hit = cacheHitPercent(stats.usage);
@@ -44,18 +47,18 @@ export default function SessionMetrics({
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would imply form controls
     <div
       role="group"
-      aria-label="Session metrics"
+      aria-label={t("chat.sessionMetrics.sessionMetrics")}
       className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums"
     >
       <span className="flex items-center gap-1">
         <GaugeIcon aria-hidden className="size-3.5" />
-        {`${stats.turns} turns ${stats.steps} steps`}
-        {speed && ` · ${speed}`}
+        {t("chat.sessionMetrics.turnsSteps", { turns: stats.turns, steps: stats.steps })}
+        {speed && t("chat.sessionMetrics.part", { part: speed })}
       </span>
       {stats.usage_steps === 0 ? (
         <span className="flex items-center gap-1">
           <DatabaseIcon aria-hidden className="size-3.5" />
-          Usage not reported
+          {t("chat.sessionMetrics.usageNotReported")}
         </span>
       ) : (
         <TooltipProvider>
@@ -63,27 +66,32 @@ export default function SessionMetrics({
             <TooltipTrigger asChild>
               <button type="button" className="flex items-center gap-1 hover:text-foreground">
                 <DatabaseIcon aria-hidden className="size-3.5" />
-                {`${formatTokens(total)} tok`}
-                {hit !== null && ` · Cache hit ${hit}%`}
+                {t("chat.sessionMetrics.tok", { value: formatTokens(total) })}
+                {hit !== null && t("chat.sessionMetrics.cacheHit", { hit })}
               </button>
             </TooltipTrigger>
             <TooltipContent>
               <UsageBreakdown usage={stats.usage} />
               {unreported > 0 && (
-                <p className="mt-1">{`Usage not reported for ${unreported} of ${stats.steps} steps`}</p>
+                <p className="mt-1">
+                  {t("chat.sessionMetrics.usageNotReportedForOf", {
+                    unreported,
+                    steps: stats.steps,
+                  })}
+                </p>
               )}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
       )}
       {stats.estimated_cost !== null && (
-        <span title="Estimated from the model's prices">
-          {`Est. cost ${formatCost(stats.estimated_cost)}`}
+        <span title={t("chat.sessionMetrics.estimatedFromTheModelS")}>
+          {t("chat.sessionMetrics.estCost", { value: formatCost(stats.estimated_cost) })}
         </span>
       )}
       {stats.context_window === null && (
-        <span title="Use /compact to summarise the session by hand">
-          Context limit unknown · no auto-compact
+        <span title={t("chat.sessionMetrics.useCompactToSummariseThe")}>
+          {t("chat.sessionMetrics.contextLimitUnknownNoAuto")}
         </span>
       ) : (
         <TooltipProvider>
@@ -108,7 +116,7 @@ export default function SessionMetrics({
         <span className="flex items-center gap-1">
           <meter
             className="sr-only"
-            aria-label={`${context}% of context used`}
+            aria-label={t("chat.sessionMetrics.ofContextUsed", { context })}
             value={context}
             min={0}
             max={100}

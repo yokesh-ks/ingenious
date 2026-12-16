@@ -9,6 +9,7 @@ import {
 } from "@/components/markdown/code-tools";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ToolItem } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { baseName, CARD, field } from "./card-shell";
 
@@ -90,14 +91,18 @@ export default function ReadCard({ tool }: { tool: ToolItem }) {
           </span>
           <span className="flex items-center gap-1">
             <IconButton
-              label="Wrap lines"
-              tooltip={wrap ? "Don't wrap lines" : "Wrap lines"}
+              label={t("chat.readCard.wrapLines")}
+              tooltip={wrap ? t("chat.readCard.donTWrapLines") : t("chat.readCard.wrapLines")}
               pressed={wrap}
               onClick={() => setWrap((value) => !value)}
             >
               <WrapTextIcon />
             </IconButton>
-            <IconButton label={copied ? "Copied" : "Copy"} tooltip="Copy" onClick={copy}>
+            <IconButton
+              label={copied ? t("common.copied") : t("common.copy")}
+              tooltip={t("common.copy")}
+              onClick={copy}
+            >
               {copied ? <CheckIcon /> : <CopyIcon />}
             </IconButton>
           </span>
@@ -110,12 +115,12 @@ export default function ReadCard({ tool }: { tool: ToolItem }) {
               {lines.slice(0, EDGE).map(row)}
               <button
                 type="button"
-                aria-label={`Expand ${hidden} more lines`}
+                aria-label={t("chat.readCard.expandMoreLines", { hidden })}
                 onClick={() => setExpanded(true)}
                 className="block w-full text-left text-muted-foreground hover:text-foreground"
                 style={{ paddingLeft: `calc(${width} + 0.75rem)` }}
               >
-                … {hidden} more lines
+                {t("chat.readCard.moreLines", { hidden })}
               </button>
               {lines.slice(-EDGE).map((line, i) => row(line, lines.length - EDGE + i))}
             </>

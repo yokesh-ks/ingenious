@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { imageProblem, MAX_IMAGES, type PendingImage, readImage } from "@/features/session/images";
+import { t } from "@/i18n";
 
 /**
  * The images attached in the composer before a message is sent (PRD §6.1
@@ -25,7 +26,7 @@ export function useImageAttachments(
       let problem = problems.find((p) => p !== null) ?? null;
       if (accepted.length > room) {
         accepted = accepted.slice(0, room);
-        problem = `A message can carry at most ${MAX_IMAGES} images.`;
+        problem = t("session.images.tooMany", { max: MAX_IMAGES });
       }
       if (problem) onProblem(problem);
       if (accepted.length === 0) return;

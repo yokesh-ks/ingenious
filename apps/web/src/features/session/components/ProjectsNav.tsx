@@ -19,6 +19,7 @@ import ProjectRowActions from "@/features/session/components/ProjectRowActions";
 import SessionRowActions from "@/features/session/components/SessionRowActions";
 import { useProjectOpened } from "@/features/session/hooks/use-project";
 import { useProjectSessions } from "@/features/session/hooks/use-project-sessions";
+import { t } from "@/i18n";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 
 type OnError = (message: string | null) => void;
@@ -35,12 +36,14 @@ function ProjectSessions({
   const { sessions } = useProjectSessions(project.id);
 
   if (sessions === null) {
-    return <p className="py-1 pr-2 pl-4 text-xs text-muted-foreground">Loading…</p>;
+    return <p className="py-1 pr-2 pl-4 text-xs text-muted-foreground">{t("common.loading")}</p>;
   }
   return (
     <>
       {sessions.length === 0 ? (
-        <p className="py-1 pr-2 pl-4 text-xs text-muted-foreground">No sessions yet.</p>
+        <p className="py-1 pr-2 pl-4 text-xs text-muted-foreground">
+          {t("session.projectsNav.noSessionsYet")}
+        </p>
       ) : (
         <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
           {sessions.map((session) => (
@@ -57,11 +60,13 @@ function ProjectSessions({
                   {session.running && (
                     <span
                       role="status"
-                      aria-label="Running"
+                      aria-label={t("session.projectsNav.running")}
                       className="size-2 shrink-0 animate-pulse rounded-full bg-primary"
                     />
                   )}
-                  {session.pinned && <PinIcon aria-label="Pinned" className="shrink-0" />}
+                  {session.pinned && (
+                    <PinIcon aria-label={t("session.projectsNav.pinned")} className="shrink-0" />
+                  )}
                   <span className="truncate">{session.title}</span>
                 </Link>
               </SidebarMenuSubButton>
@@ -181,11 +186,13 @@ export default function ProjectsNav() {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="text-sm font-semibold">Projects</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-sm font-semibold">
+        {t("common.projects")}
+      </SidebarGroupLabel>
       <SidebarGroupAction
         type="button"
-        title="Select Project Directory"
-        aria-label="Select Project Directory"
+        title={t("session.projectsNav.selectProjectDirectory")}
+        aria-label={t("session.projectsNav.selectProjectDirectory")}
         disabled={picking}
         className="disabled:opacity-50"
         onClick={pickFolder}
@@ -200,10 +207,12 @@ export default function ProjectsNav() {
             </p>
           )}
           {projects === null && !error && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">Loading…</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">{t("common.loading")}</p>
           )}
           {projects?.length === 0 && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">No projects yet.</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              {t("session.projectsNav.noProjectsYet")}
+            </p>
           )}
           {projects?.map((project) => (
             <ProjectTreeItem

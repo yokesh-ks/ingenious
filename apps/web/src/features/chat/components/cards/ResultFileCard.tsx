@@ -1,12 +1,15 @@
 import type { PresentedFile } from "@/api/types";
 import FileTypeIcon from "@/features/workspace-panel/components/FileTypeIcon";
+import { t } from "@/i18n";
 import { useOpenFile } from "@/lib/open-file";
 import { cn } from "@/lib/utils";
 
 /** What kind of file `name` is, from its extension, such as "CSV file". */
 function kindOf(name: string): string {
   const dot = name.lastIndexOf(".");
-  return dot > 0 && dot < name.length - 1 ? `${name.slice(dot + 1).toUpperCase()} file` : "File";
+  return dot > 0 && dot < name.length - 1
+    ? t("chat.resultFileCard.kindFile", { extension: name.slice(dot + 1).toUpperCase() })
+    : t("chat.resultFileCard.file");
 }
 
 /**
@@ -19,7 +22,7 @@ export function ResultFileCard({ file }: { file: PresentedFile }) {
     <button
       type="button"
       title={file.path}
-      aria-label={`Open ${file.name}`}
+      aria-label={t("chat.resultFileCard.open", { name: file.name })}
       disabled={!openFile}
       onClick={() => openFile?.({ path: file.path })}
       className={cn(
@@ -42,7 +45,7 @@ export function ResultFileCard({ file }: { file: PresentedFile }) {
 export default function ResultFileCards({ files }: { files: PresentedFile[] }) {
   if (files.length === 0) return null;
   return (
-    <ul aria-label="Result files" className="flex flex-wrap gap-2">
+    <ul aria-label={t("chat.resultFileCard.resultFiles")} className="flex flex-wrap gap-2">
       {files.map((file) => (
         <li key={file.path}>
           <ResultFileCard file={file} />

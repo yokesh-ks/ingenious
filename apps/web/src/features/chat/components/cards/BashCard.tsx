@@ -1,5 +1,6 @@
 import { useCopy } from "@/components/markdown/code-tools";
 import type { ToolItem } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { baseName, CARD, field } from "./card-shell";
 
@@ -12,7 +13,12 @@ export default function BashCard({ tool }: { tool: ToolItem }) {
   const cwd = field(tool.meta ?? undefined, "cwd");
   const { copied, copy } = useCopy(command);
   const failed = tool.status === "error" || (tool.exitCode !== null && tool.exitCode !== 0);
-  const state = tool.status === "running" ? "Running" : failed ? "Failed" : "Done";
+  const state =
+    tool.status === "running"
+      ? t("chat.bashCard.running")
+      : failed
+        ? t("chat.bashCard.failed")
+        : t("common.done");
 
   return (
     <div className={cn(CARD, "font-mono text-[11px] leading-4")}>
@@ -40,7 +46,7 @@ export default function BashCard({ tool }: { tool: ToolItem }) {
           onClick={copy}
           className="shrink-0 font-sans text-[13px] text-muted-foreground hover:text-foreground"
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("common.copied") : t("common.copy")}
         </button>
       </div>
       <Output tool={tool} failed={failed} />
@@ -56,7 +62,9 @@ function Output({ tool, failed }: { tool: ToolItem; failed: boolean }) {
   return (
     <div className="max-h-56 overflow-auto px-3.5 pb-3 pl-[30px]">
       {tool.hiddenLines > 0 && (
-        <p className="mb-1 text-muted-foreground">… {tool.hiddenLines} earlier lines not shown</p>
+        <p className="mb-1 text-muted-foreground">
+          {t("chat.bashCard.earlierLinesNotShown", { hiddenLines: tool.hiddenLines })}
+        </p>
       )}
       {tool.lines.length > 0 ? (
         <div data-testid="shell-output" className="whitespace-pre">
@@ -73,10 +81,14 @@ function Output({ tool, failed }: { tool: ToolItem; failed: boolean }) {
           ))}
         </div>
       ) : (
-        tool.status !== "running" && <p className="text-muted-foreground">(no output)</p>
+        tool.status !== "running" && (
+          <p className="text-muted-foreground">{t("chat.bashCard.noOutput")}</p>
+        )
       )}
       {failed && tool.exitCode !== null && tool.exitCode !== 0 && (
-        <p className="mt-1 font-medium text-destructive">Exit code {tool.exitCode}</p>
+        <p className="mt-1 font-medium text-destructive">
+          {t("chat.bashCard.exitCode", { exitCode: tool.exitCode })}
+        </p>
       )}
     </div>
   );

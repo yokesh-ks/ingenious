@@ -3,25 +3,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import DiffView from "@/features/git/components/DiffView";
 import type { Approval } from "@/features/session/session-reducer";
+import { type MessageKey, t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-const ANSWERS: Record<ApprovalDecision, string> = {
-  approve: "Approved",
-  deny: "Denied",
-  always_allow: "Always allowed",
+const ANSWERS: Record<ApprovalDecision, MessageKey> = {
+  approve: "chat.approvalPanel.approved",
+  deny: "chat.approvalPanel.denied",
+  always_allow: "chat.approvalPanel.alwaysAllowed",
 };
 
 /** Where a drafted skill can be saved, as its save button says it. */
-const SAVE_TO: Partial<Record<SkillSource, string>> = {
-  user: "Save to my skills",
-  project: "Save to this project",
+const SAVE_TO: Partial<Record<SkillSource, MessageKey>> = {
+  user: "chat.approvalPanel.saveToMySkills",
+  project: "chat.approvalPanel.saveToThisProject",
 };
 
-const TITLES: Record<ApprovalKind, string> = {
-  command: "Run this command?",
-  edit: "Apply this edit?",
-  skill: "Save this skill?",
-  browser_tab: "Open a tab in your browser?",
+const TITLES: Record<ApprovalKind, MessageKey> = {
+  command: "chat.approvalPanel.runThisCommand",
+  edit: "chat.approvalPanel.applyThisEdit",
+  skill: "chat.approvalPanel.saveThisSkill",
+  browser_tab: "chat.approvalPanel.openATabInYourBrowser",
 };
 
 /**
@@ -47,7 +48,7 @@ export default function ApprovalPanel({
           approval.status === "deny" ? "text-destructive" : "text-muted-foreground",
         )}
       >
-        {ANSWERS[approval.status]}
+        {t(ANSWERS[approval.status])}
       </p>
     );
   }
@@ -55,20 +56,20 @@ export default function ApprovalPanel({
     <Card
       className="mb-1.5 border border-[#e5ad1c] p-0 rounded-sm gap-4"
       role="region"
-      aria-label="Approval needed"
+      aria-label={t("chat.approvalPanel.approvalNeeded")}
     >
       <CardHeader className="bg-[#e5ad1c] py-2 rounded-none">
         <CardTitle className="text-xs font-medium">
-          {approval.skillUpdate ? `Update skill ${approval.path ?? ""}?` : TITLES[approval.kind]}
+          {approval.skillUpdate
+            ? t("chat.approvalPanel.updateSkillName", { name: approval.path })
+            : t(TITLES[approval.kind])}
         </CardTitle>
       </CardHeader>
       <CardContent>
         {approval.kind === "browser_tab" && approval.command !== null && (
           <div className="space-y-1 text-xs">
             <p className="font-medium">{approval.command}.</p>
-            <p className="text-muted-foreground">
-              The agent will act there with your sign-ins. It cannot see your other tabs.
-            </p>
+            <p className="text-muted-foreground">{t("chat.approvalPanel.theAgentWillActThere")}</p>
           </div>
         )}
         {approval.kind !== "browser_tab" && approval.command !== null && (
@@ -92,24 +93,28 @@ export default function ApprovalPanel({
                   variant={i === 0 ? "default" : "secondary"}
                   onClick={() => onAnswer("approve", folder)}
                 >
-                  {approval.skillUpdate ? "Update skill" : (SAVE_TO[folder] ?? "Save")}
+                  {approval.skillUpdate
+                    ? t("chat.approvalPanel.updateSkill")
+                    : SAVE_TO[folder]
+                      ? t(SAVE_TO[folder])
+                      : t("common.save")}
                 </Button>
               ))
             ) : (
               <Button size="sm" onClick={() => onAnswer("approve")}>
-                Approve
+                {t("chat.approvalPanel.approve")}
               </Button>
             )}
             <Button size="sm" variant="outline" onClick={() => onAnswer("deny")}>
               {approval.skillUpdate
-                ? "Don't update"
+                ? t("chat.approvalPanel.donTUpdate")
                 : approval.kind === "skill"
-                  ? "Don't save"
-                  : "Deny"}
+                  ? t("chat.approvalPanel.donTSave")
+                  : t("chat.approvalPanel.deny")}
             </Button>
             {approval.kind !== "skill" && approval.kind !== "browser_tab" && (
               <Button size="sm" variant="ghost" onClick={() => onAnswer("always_allow")}>
-                Always allow
+                {t("chat.approvalPanel.alwaysAllow")}
               </Button>
             )}
           </div>

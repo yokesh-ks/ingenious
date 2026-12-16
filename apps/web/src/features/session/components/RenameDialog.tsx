@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 
 interface RenameDialogProps {
   open: boolean;
@@ -63,7 +64,8 @@ export default function RenameDialog({
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
-              {description ?? `Enter a new ${label.toLowerCase()}.`}
+              {description ??
+                t("session.renameDialog.enterANew", { label: label.toLocaleLowerCase() })}
             </DialogDescription>
           </DialogHeader>
           <Input
@@ -79,10 +81,10 @@ export default function RenameDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={saving || name.trim() === ""}>
-              Rename
+              {t("common.rename")}
             </Button>
           </DialogFooter>
         </form>

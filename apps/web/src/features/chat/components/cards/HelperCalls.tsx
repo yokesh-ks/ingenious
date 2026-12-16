@@ -1,4 +1,5 @@
 import type { HelperRun } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { rowDetail, toolDisplayName } from "../../model/build-chat";
 import { CARD } from "./card-shell";
@@ -10,7 +11,10 @@ import { CARD } from "./card-shell";
 export default function HelperCalls({ helper }: { helper: HelperRun }) {
   if (helper.calls.length === 0) return null;
   return (
-    <ol aria-label={`${helper.name} calls`} className={cn(CARD, "flex flex-col gap-2 px-4 py-3")}>
+    <ol
+      aria-label={t("chat.helperCalls.calls", { name: helper.name })}
+      className={cn(CARD, "flex flex-col gap-2 px-4 py-3")}
+    >
       {helper.calls.map((call) => {
         const detail = rowDetail(call.args).text;
         return (
@@ -21,7 +25,7 @@ export default function HelperCalls({ helper }: { helper: HelperRun }) {
             </span>
             {call.status === "running" ? (
               <span role="status" className="text-[11px] text-muted-foreground">
-                Running…
+                {t("chat.helperCalls.running")}
               </span>
             ) : (
               <pre

@@ -1,6 +1,7 @@
 import { ImageIcon, XIcon } from "lucide-react";
 import type { ImageInfo } from "@/api/types";
 import type { PendingImage } from "@/features/session/images";
+import { t } from "@/i18n";
 
 /** The images attached in the composer, each a chip with its thumbnail and
  * a button that removes it (PRD §6.1 Image input). */
@@ -12,7 +13,7 @@ export function PendingImageChips({
   onRemove: (id: string) => void;
 }) {
   return (
-    <ul aria-label="Attached images" className="flex flex-wrap gap-2">
+    <ul aria-label={t("session.imageChips.attachedImages")} className="flex flex-wrap gap-2">
       {images.map((image) => (
         <li
           key={image.id}
@@ -26,7 +27,7 @@ export function PendingImageChips({
           <span className="min-w-0 truncate">{image.attachment.name}</span>
           <button
             type="button"
-            aria-label={`Remove ${image.attachment.name}`}
+            aria-label={t("session.imageChips.remove", { name: image.attachment.name })}
             onClick={() => onRemove(image.id)}
             className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -41,7 +42,10 @@ export function PendingImageChips({
 /** The images a sent message carried, by name. */
 export function SentImageChips({ images }: { images: ImageInfo[] }) {
   return (
-    <ul aria-label="Images sent" className="flex flex-wrap justify-end gap-1.5">
+    <ul
+      aria-label={t("session.imageChips.imagesSent")}
+      className="flex flex-wrap justify-end gap-1.5"
+    >
       {images.map((image, index) => (
         <li
           // Two images may share a name.

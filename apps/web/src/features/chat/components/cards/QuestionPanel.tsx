@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import type { QuestionCard } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 
 /** A question's heading and text, as one line. */
 function questionTitle(question: Question): string {
@@ -40,7 +41,7 @@ function QuestionForm({
 
   return (
     <section
-      aria-label="Questions"
+      aria-label={t("chat.questionPanel.questions")}
       className="flex flex-col gap-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-2"
     >
       {questions.map((q, qi) => (
@@ -86,8 +87,8 @@ function QuestionForm({
             </RadioGroup>
           )}
           <Textarea
-            aria-label="Other answer"
-            placeholder="Other answer"
+            aria-label={t("chat.questionPanel.otherAnswer")}
+            placeholder={t("chat.questionPanel.otherAnswer")}
             rows={1}
             className="min-h-8 text-xs"
             value={custom[q.id] ?? ""}
@@ -97,10 +98,10 @@ function QuestionForm({
       ))}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => onSubmit(answers())}>
-          Submit answers
+          {t("chat.questionPanel.submitAnswers")}
         </Button>
         <Button size="sm" variant="ghost" onClick={skip}>
-          Skip
+          {t("chat.questionPanel.skip")}
         </Button>
       </div>
     </section>
@@ -136,7 +137,11 @@ export default function QuestionPanel({
 }) {
   if (card.status === "pending") {
     if (!onSubmit) {
-      return <p className="text-xs text-muted-foreground">Waiting for your answer</p>;
+      return (
+        <p className="text-xs text-muted-foreground">
+          {t("chat.questionPanel.waitingForYourAnswer")}
+        </p>
+      );
     }
     return <QuestionForm questions={card.questions} onSubmit={onSubmit} />;
   }
@@ -144,7 +149,7 @@ export default function QuestionPanel({
     return (
       <div className="flex flex-col gap-1 text-xs">
         <p className="text-muted-foreground">
-          This question set was cancelled before answers were submitted.
+          {t("chat.questionPanel.thisQuestionSetWasCancelled")}
         </p>
         <ul className="list-disc pl-4">
           {card.questions.map((q) => (
@@ -156,7 +161,7 @@ export default function QuestionPanel({
   }
   const answers = card.answers;
   return (
-    <fieldset aria-label="Questions and answers" className="min-w-0">
+    <fieldset aria-label={t("chat.questionPanel.questionsAndAnswers")} className="min-w-0">
       <dl className="flex flex-col gap-1.5 text-xs">
         {card.questions.map((q) => {
           const answer = answers.find((a) => a.id === q.id);
@@ -164,7 +169,9 @@ export default function QuestionPanel({
           return (
             <div key={q.id}>
               <dt className="text-muted-foreground">{questionTitle(q)}</dt>
-              <dd className="font-medium">{parts.length > 0 ? parts.join(", ") : "Skipped"}</dd>
+              <dd className="font-medium">
+                {parts.length > 0 ? parts.join(", ") : t("chat.questionPanel.skipped")}
+              </dd>
             </div>
           );
         })}

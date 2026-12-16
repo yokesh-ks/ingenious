@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { SessionItem, ToolItem } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 import { useNotificationsEnabled } from "@/lib/notifications";
 
 /**
@@ -37,7 +38,10 @@ export function useApprovalNotification(messages: SessionItem[], projectName: st
       }
 
       function send() {
-        new Notification(name, { body: "Approval needed", tag: "approval" });
+        new Notification(name, {
+          body: t("session.approvalNotification.approvalNeeded"),
+          tag: "approval",
+        });
       }
 
       if (Notification.permission === "granted") {

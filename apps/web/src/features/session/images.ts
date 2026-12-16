@@ -1,4 +1,5 @@
 import type { ImageAttachment, ModelCatalog, SessionModel } from "@/api/types";
+import { t } from "@/i18n";
 
 /** The image formats every provider reads (PRD §6.1 Image input); the
  * server checks the same list. */
@@ -19,17 +20,21 @@ export interface PendingImage {
 }
 
 function megabytes(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return t("common.megabytes", { size: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
 /** Why `file` cannot be sent to a model, or null when it can. */
 export function imageProblem(file: Pick<File, "name" | "type" | "size">): string | null {
   if (!IMAGE_MEDIA_TYPES.includes(file.type)) {
-    return `${file.name} cannot be sent: models read PNG, JPEG, GIF and WebP images.`;
+    return t("session.images.wrongType", { name: file.name });
   }
-  if (file.size === 0) return `${file.name} cannot be sent: the file is empty.`;
+  if (file.size === 0) return t("session.images.empty", { name: file.name });
   if (file.size > MAX_IMAGE_BYTES) {
-    return `${file.name} is too large to send (${megabytes(file.size)}); images can be at most ${megabytes(MAX_IMAGE_BYTES)}.`;
+    return t("session.images.tooLarge", {
+      name: file.name,
+      size: megabytes(file.size),
+      max: megabytes(MAX_IMAGE_BYTES),
+    });
   }
   return null;
 }
@@ -44,7 +49,7 @@ export function imagesUnsupported(
   const provider = catalog.providers.find((p) => p.id === model.provider);
   const found = provider?.models.find((m) => m.id === model.model);
   if (found?.details.images?.value !== false) return null;
-  return `${found.name} cannot read images; choose a model that can.`;
+  return t("session.images.modelCannotRead", { model: found.name });
 }
 
 let nextId = 0;
@@ -53,7 +58,7 @@ let nextId = 0;
 export function readImage(file: File): Promise<PendingImage> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error(`${file.name} could not be read.`));
+    reader.onerror = () => reject(new Error(t("session.images.unreadable", { name: file.name })));
     reader.onload = () => {
       const url = String(reader.result);
       const comma = url.indexOf(",");

@@ -1,5 +1,6 @@
 import type { JsonValue } from "@/api/types";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { t } from "@/i18n";
 import { CARD } from "./card-shell";
 
 /** The image a `browser_screenshot` result carries, as an image address. */
@@ -24,21 +25,23 @@ export default function ScreenshotCard({ src }: { src: string }) {
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label="Open the screenshot full size"
+          aria-label={t("chat.screenshotCard.openTheScreenshotFullSize")}
           className={`${CARD} block w-fit max-w-full cursor-zoom-in p-1`}
         >
           <img
             src={src}
-            alt="Screenshot of the agent's browser page"
+            alt={t("chat.screenshotCard.screenshotOfTheAgentS")}
             className="max-h-56 max-w-full rounded-xl object-contain"
           />
         </button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] w-auto max-w-[90vw] overflow-auto p-2 sm:max-w-[90vw]">
-        <DialogTitle className="sr-only">Screenshot of the agent's browser page</DialogTitle>
+        <DialogTitle className="sr-only">
+          {t("chat.screenshotCard.screenshotOfTheAgentS")}
+        </DialogTitle>
         <img
           src={src}
-          alt="Screenshot of the agent's browser page, full size"
+          alt={t("chat.screenshotCard.screenshotOfTheAgentS2")}
           className="max-w-none"
         />
       </DialogContent>

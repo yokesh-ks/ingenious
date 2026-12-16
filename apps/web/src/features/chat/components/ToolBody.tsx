@@ -1,6 +1,7 @@
 import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/api/types";
 import type { ToolItem } from "@/features/session/session-reducer";
 import { toolKind } from "@/features/session/tool-names";
+import { t } from "@/i18n";
 import ApprovalPanel from "./cards/ApprovalPanel";
 import BashCard from "./cards/BashCard";
 import { CARD, InspectButton } from "./cards/card-shell";
@@ -58,7 +59,7 @@ function Card({ tool }: { tool: ToolItem }) {
   if (tool.status === "running" || tool.output === null) {
     return (
       <p role="status" className="text-xs text-muted-foreground">
-        Running…
+        {t("chat.toolBody.running")}
       </p>
     );
   }

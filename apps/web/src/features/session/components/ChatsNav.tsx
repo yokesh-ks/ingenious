@@ -52,6 +52,7 @@ import {
   notifySessionsChanged,
   useChats,
 } from "@/features/session/hooks/use-project-sessions";
+import { t } from "@/i18n";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 
 const ICON_BUTTON =
@@ -127,11 +128,11 @@ export default function ChatsNav() {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="text-sm font-semibold">Chats</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-sm font-semibold">{t("common.chats")}</SidebarGroupLabel>
       <SidebarGroupAction
         type="button"
-        title="New folder"
-        aria-label="New folder"
+        title={t("session.chatsNav.newFolder")}
+        aria-label={t("session.chatsNav.newFolder")}
         className="right-9"
         onClick={() => setEditing("new")}
       >
@@ -139,8 +140,8 @@ export default function ChatsNav() {
       </SidebarGroupAction>
       <SidebarGroupAction
         type="button"
-        title="New chat"
-        aria-label="New chat"
+        title={t("session.chatsNav.newChat")}
+        aria-label={t("session.chatsNav.newChat")}
         disabled={creating}
         className="disabled:opacity-50"
         onClick={() => newChat()}
@@ -155,7 +156,7 @@ export default function ChatsNav() {
             </p>
           )}
           {chats === null && !shownError && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">Loading…</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">{t("common.loading")}</p>
           )}
           {(folders ?? []).map((folder) => (
             <FolderGroup
@@ -171,7 +172,9 @@ export default function ChatsNav() {
             </FolderGroup>
           ))}
           {chats?.length === 0 && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">No chats yet.</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              {t("session.chatsNav.noChatsYet")}
+            </p>
           )}
           {unfiled && unfiled.length > 0 && (
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
@@ -191,21 +194,22 @@ export default function ChatsNav() {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete folder "{deleting?.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("session.chatsNav.deleteFolder", { name: deleting?.name })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Its chats stay in the Chat list, outside any folder, and keep the instruction they
-              started with.
+              {t("session.chatsNav.itsChatsStayInThe")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
                 if (deleting) deleteFolder(deleting);
               }}
             >
-              Delete folder
+              {t("session.chatsNav.deleteFolder2")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -251,11 +255,13 @@ function ChatRow({
           {chat.running && (
             <span
               role="status"
-              aria-label="Running"
+              aria-label={t("session.chatsNav.running")}
               className="size-2 shrink-0 animate-pulse rounded-full bg-primary"
             />
           )}
-          {chat.pinned && <PinIcon aria-label="Pinned" className="shrink-0" />}
+          {chat.pinned && (
+            <PinIcon aria-label={t("session.chatsNav.pinned")} className="shrink-0" />
+          )}
           <span className="truncate">{chat.title}</span>
         </Link>
       </SidebarMenuSubButton>
@@ -325,8 +331,8 @@ function FolderGroup({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                title="Folder actions"
-                aria-label={`Actions for folder ${folder.name}`}
+                title={t("session.chatsNav.folderActions")}
+                aria-label={t("session.chatsNav.actionsForFolder", { name: folder.name })}
                 className={`${ICON_BUTTON} ${menuOpen ? "" : "md:opacity-0"} group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100`}
               >
                 <MoreHorizontalIcon />
@@ -338,17 +344,17 @@ function FolderGroup({
               onCloseAutoFocus={(event) => event.preventDefault()}
             >
               <DropdownMenuItem onSelect={onEdit}>
-                <PencilIcon /> Edit folder
+                <PencilIcon /> {t("session.chatsNav.editFolder")}
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                <Trash2Icon /> Delete folder
+                <Trash2Icon /> {t("session.chatsNav.deleteFolder2")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <button
             type="button"
-            title="New chat in this folder"
-            aria-label={`New chat in ${folder.name}`}
+            title={t("session.chatsNav.newChatInThisFolder")}
+            aria-label={t("session.chatsNav.newChatIn", { name: folder.name })}
             disabled={creating}
             className={ICON_BUTTON}
             onClick={onNewChat}
@@ -361,7 +367,9 @@ function FolderGroup({
             {children.length > 0 ? (
               children
             ) : (
-              <p className="px-2 py-1 text-xs text-muted-foreground">No chats in this folder.</p>
+              <p className="px-2 py-1 text-xs text-muted-foreground">
+                {t("session.chatsNav.noChatsInThisFolder")}
+              </p>
             )}
           </SidebarMenuSub>
         </CollapsibleContent>
@@ -395,7 +403,9 @@ function ArchivedChats({
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
           <SidebarMenuButton className="text-muted-foreground data-[state=closed]:[&>svg]:-rotate-90">
-            <span className="truncate">Archived ({chats.length})</span>
+            <span className="truncate">
+              {t("session.chatsNav.archived", { count: chats.length })}
+            </span>
             <ChevronDownIcon className="size-3.5! transition-transform" />
           </SidebarMenuButton>
         </CollapsibleTrigger>
@@ -417,8 +427,8 @@ function ArchivedChats({
                 </SidebarMenuSubButton>
                 <button
                   type="button"
-                  title="Restore chat"
-                  aria-label={`Restore ${chat.title}`}
+                  title={t("session.chatsNav.restoreChat")}
+                  aria-label={t("session.chatsNav.restore", { title: chat.title })}
                   className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-md text-sidebar-foreground outline-hidden ring-sidebar-ring hover:bg-sidebar-accent focus-visible:ring-2 [&>svg]:size-3.5"
                   onClick={() => restore(chat)}
                 >

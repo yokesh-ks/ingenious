@@ -30,6 +30,7 @@ import { SidebarMenuAction } from "@/components/ui/sidebar";
 import RenameDialog from "@/features/session/components/RenameDialog";
 import { notifyProjectChanged } from "@/features/session/hooks/use-project";
 import { notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
+import { t } from "@/i18n";
 import { fileManagerName } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 
@@ -111,8 +112,8 @@ export default function ProjectRowActions({
           <SidebarMenuAction
             showOnHover
             className="right-7"
-            title="Project actions"
-            aria-label={`Actions for ${project.name}`}
+            title={t("session.projectRowActions.projectActions")}
+            aria-label={t("session.projectRowActions.actionsFor", { name: project.name })}
           >
             <MoreHorizontalIcon />
           </SidebarMenuAction>
@@ -125,26 +126,26 @@ export default function ProjectRowActions({
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           <DropdownMenuItem disabled={busy} onSelect={() => newSession(true)}>
-            <GitBranchPlusIcon /> New session in a worktree
+            <GitBranchPlusIcon /> {t("session.projectRowActions.newSessionInAWorktree")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => openDialog("rename")}>
-            <SquarePenIcon /> Rename
+            <SquarePenIcon /> {t("common.rename")}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={reveal}>
-            <FolderOpenIcon /> Show in {fileManagerName()}
+            <FolderOpenIcon /> {t("session.projectRowActions.showIn", { app: fileManagerName() })}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => openDialog("delete")}>
-            <Trash2Icon /> Delete workspace
+            <Trash2Icon /> {t("session.projectRowActions.deleteWorkspace")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <SidebarMenuAction
         showOnHover
         type="button"
-        title="New session"
-        aria-label={`New session in ${project.name}`}
+        title={t("session.projectRowActions.newSession")}
+        aria-label={t("session.projectRowActions.newSessionIn", { name: project.name })}
         disabled={busy}
         className="disabled:opacity-50"
         onClick={() => newSession()}
@@ -154,9 +155,9 @@ export default function ProjectRowActions({
 
       <RenameDialog
         open={dialog === "rename"}
-        title="Rename project"
-        description="This changes the name in Ingenious. The folder on disk keeps its name."
-        label="Project name"
+        title={t("session.projectRowActions.renameProject")}
+        description={t("session.projectRowActions.thisChangesTheNameIn")}
+        label={t("session.projectRowActions.projectName")}
         initial={project.name}
         onRename={rename}
         onClose={() => setDialog(null)}
@@ -165,10 +166,11 @@ export default function ProjectRowActions({
       <AlertDialog open={dialog === "delete"} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete workspace "{project.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("session.projectRowActions.deleteWorkspace2", { name: project.name })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the project and its session history from Ingenious and can't be undone.
-              The folder and its files at {project.path} stay on disk.
+              {t("session.projectRowActions.thisRemovesTheProjectAnd", { path: project.path })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {dialogError && (
@@ -177,7 +179,7 @@ export default function ProjectRowActions({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={busy}
@@ -187,7 +189,7 @@ export default function ProjectRowActions({
                 deleteWorkspace();
               }}
             >
-              Delete workspace
+              {t("session.projectRowActions.deleteWorkspace")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

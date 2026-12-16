@@ -1,4 +1,5 @@
 import type { SessionState } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 
 /**
  * Tools that leave nothing behind outside the conversation, as the server
@@ -41,17 +42,17 @@ export function undoTarget(state: Pick<SessionState, "messages" | "running">): U
     if (item.role === "user" && !item.steering) break;
     index--;
   }
-  if (index === -1) return { messageId: null, reason: "There is no message to undo" };
+  if (index === -1) return { messageId: null, reason: t("session.undo.noMessage") };
   const messageId = items[index].id;
-  if (state.running) return { messageId, reason: "Not while a turn is running" };
+  if (state.running) return { messageId, reason: t("session.undo.running") };
   const after = items.slice(index + 1);
   if (after.some((item) => item.role === "context" && item.kind === "compaction")) {
-    return { messageId, reason: "The session was compacted after this message" };
+    return { messageId, reason: t("session.undo.compacted") };
   }
   if (after.some((item) => item.role === "tool" && !WITHOUT_EFFECT.has(item.name))) {
     return {
       messageId,
-      reason: "The agent already acted on this message: it changed files or ran commands",
+      reason: t("session.undo.acted"),
     };
   }
   return { messageId, reason: null };

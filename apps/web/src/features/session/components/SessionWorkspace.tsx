@@ -4,6 +4,7 @@ import type { ShareSource } from "@/features/chat/model/share";
 import type { SendOptions } from "@/features/session/hooks/use-session";
 import type { SessionState } from "@/features/session/session-reducer";
 import { undoTarget } from "@/features/session/undo";
+import { t } from "@/i18n";
 import Composer from "./Composer";
 import SessionView from "./SessionView";
 
@@ -89,7 +90,7 @@ export default function SessionWorkspace({
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {!connected && (
         <p role="status" className="text-center text-xs text-muted-foreground">
-          Connecting to the Ingenious server…
+          {t("session.sessionWorkspace.connectingToTheIngeniousServer")}
         </p>
       )}
       <div className="flex min-h-0 flex-1">

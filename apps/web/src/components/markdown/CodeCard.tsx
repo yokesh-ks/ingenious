@@ -1,6 +1,7 @@
 import { CheckIcon, CopyIcon, WrapTextIcon } from "lucide-react";
 import { useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { IconButton, TokenLine, useCopy, useHighlight } from "./code-tools";
 
@@ -20,7 +21,7 @@ export default function CodeCard({ code, lang, defaultWrap = true }: CodeCardPro
   const [wrap, setWrap] = useState(defaultWrap);
   const { copied, copy } = useCopy(code);
   const tokens = useHighlight(code, lang);
-  const title = lang || "Code block";
+  const title = lang || t("markdown.codeCard.codeBlock");
 
   return (
     <TooltipProvider>
@@ -32,16 +33,18 @@ export default function CodeCard({ code, lang, defaultWrap = true }: CodeCardPro
           <span className="truncate font-mono text-xs text-muted-foreground">{title}</span>
           <span className="flex items-center gap-1">
             <IconButton
-              label="Wrap lines"
-              tooltip={wrap ? "Don't wrap lines" : "Wrap lines"}
+              label={t("markdown.codeCard.wrapLines")}
+              tooltip={
+                wrap ? t("markdown.codeCard.donTWrapLines") : t("markdown.codeCard.wrapLines")
+              }
               pressed={wrap}
               onClick={() => setWrap((value) => !value)}
             >
               <WrapTextIcon />
             </IconButton>
             <IconButton
-              label={copied ? "Copied" : "Copy"}
-              tooltip={copied ? "Copied" : "Copy"}
+              label={copied ? t("common.copied") : t("common.copy")}
+              tooltip={copied ? t("common.copied") : t("common.copy")}
               onClick={copy}
             >
               {copied ? <CheckIcon /> : <CopyIcon />}

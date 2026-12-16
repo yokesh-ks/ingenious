@@ -1,5 +1,6 @@
 import { BrainIcon, ChevronDownIcon, ChevronUpIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type ChatTurn, formatDuration } from "../model/build-chat";
 import { CATEGORY_ICONS } from "./category-icons";
@@ -33,12 +34,12 @@ export default function TurnControl({
   const agent = turn.agent && (
     <>
       <span data-testid="turn-agent" className="shrink-0">
-        {turn.agent} agent
+        {t("chat.turnControl.agent", { agent: turn.agent })}
       </span>
       <span aria-hidden>·</span>
     </>
   );
-  const agentLabel = turn.agent ? `${turn.agent} agent · ` : "";
+  const agentLabel = turn.agent ? t("chat.turnControl.agentLabel", { agent: turn.agent }) : "";
   if (turn.status === "failed" || turn.status === "stopped") {
     return (
       <p className={cn(text, "flex items-center gap-1.5")}>
@@ -46,13 +47,15 @@ export default function TurnControl({
         {separator}
         {agent}
         <span className={cn(turn.status === "failed" && "text-destructive")}>
-          {turn.status === "failed" ? "Failed" : "Stopped"}
+          {turn.status === "failed" ? t("chat.turnControl.failed") : t("chat.turnControl.stopped")}
         </span>
       </p>
     );
   }
   const label =
-    turn.durationMs !== null ? `Completed in ${formatDuration(turn.durationMs)}` : "Completed";
+    turn.durationMs !== null
+      ? t("chat.turnControl.completedIn", { duration: formatDuration(turn.durationMs) })
+      : t("chat.turnControl.completed");
   if (!turn.collapsible) {
     return (
       <p className={cn(text, "flex items-center gap-1.5")}>
@@ -68,7 +71,11 @@ export default function TurnControl({
     <button
       type="button"
       aria-expanded={!folded}
-      aria-label={turn.title ? `${turn.title} · ${agentLabel}${label}` : `${agentLabel}${label}`}
+      aria-label={
+        turn.title
+          ? t("chat.turnControl.titledLabel", { title: turn.title, label: `${agentLabel}${label}` })
+          : `${agentLabel}${label}`
+      }
       onClick={onToggle}
       className={cn(
         text,
@@ -97,9 +104,11 @@ export function RunningStatus({
   return (
     <p role="status" className="flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400">
       <SparklesIcon aria-hidden className="size-3.5" />
-      {agent && `The ${agent} agent is `}
-      {agent ? "deep diving" : "Deep diving"}
-      {startedAt !== null && ` for ${formatDuration(Math.max(0, now - startedAt))}`}
+      {agent ? t("chat.turnControl.agentDeepDiving", { agent }) : t("chat.turnControl.deepDiving")}
+      {startedAt !== null &&
+        t("chat.turnControl.forDuration", {
+          duration: formatDuration(Math.max(0, now - startedAt)),
+        })}
       <span aria-hidden className="animate-pulse">
         ···
       </span>

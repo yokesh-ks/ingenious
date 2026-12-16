@@ -1,5 +1,6 @@
 import { CheckIcon, Share2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { t } from "@/i18n";
 import { type ShareSource, shareText } from "../model/share";
 
 /**
@@ -36,7 +37,7 @@ export default function ShareReply({ text, source }: { text: string; source: Sha
   return (
     <button
       type="button"
-      aria-label={copied ? "Copied to share" : "Share reply"}
+      aria-label={copied ? t("chat.shareReply.copiedToShare") : t("chat.shareReply.shareReply")}
       onClick={() => void share()}
       className="inline-flex size-6 items-center justify-center rounded-lg text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
     >

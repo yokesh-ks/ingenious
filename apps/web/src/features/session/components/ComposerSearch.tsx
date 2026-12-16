@@ -11,6 +11,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { t } from "@/i18n";
 import { matchFiles, splitPath } from "@/lib/file-mentions";
 
 /** Most files and sessions the search lists at once, so a project with many
@@ -81,19 +82,19 @@ export default function ComposerSearch({
     <CommandDialog
       open={open}
       onOpenChange={close}
-      title="Search files and sessions"
-      description="Find a file to mention in the message, or a session to open"
+      title={t("session.composerSearch.searchFilesAndSessions")}
+      description={t("session.composerSearch.findAFileToMention")}
     >
-      <Command shouldFilter={false} label="Search files and sessions">
+      <Command shouldFilter={false} label={t("session.composerSearch.searchFilesAndSessions")}>
         <CommandInput
           value={query}
           onValueChange={setQuery}
-          placeholder="Search files and sessions…"
+          placeholder={t("session.composerSearch.searchFilesAndSessions2")}
         />
         <CommandList>
-          <CommandEmpty>No files or sessions match.</CommandEmpty>
+          <CommandEmpty>{t("session.composerSearch.noFilesOrSessionsMatch")}</CommandEmpty>
           {foundFiles.length > 0 && (
-            <CommandGroup heading="Files">
+            <CommandGroup heading={t("session.composerSearch.files")}>
               {foundFiles.map((path) => {
                 const { name, folder } = splitPath(path);
                 return (
@@ -116,7 +117,7 @@ export default function ComposerSearch({
             </CommandGroup>
           )}
           {sessions.length > 0 && (
-            <CommandGroup heading="Sessions">
+            <CommandGroup heading={t("session.composerSearch.sessions")}>
               {sessions.map((session) => (
                 <CommandItem
                   key={`session:${session.id}`}
@@ -129,7 +130,7 @@ export default function ComposerSearch({
                   <MessageSquareIcon aria-hidden />
                   <span className="min-w-0 truncate">{session.title}</span>
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {session.project_name ?? "Chat"}
+                    {session.project_name ?? t("session.composerSearch.chat")}
                   </span>
                 </CommandItem>
               ))}

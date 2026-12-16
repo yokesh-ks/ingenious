@@ -10,6 +10,7 @@ import type {
   TurnRecord,
 } from "@/features/session/session-reducer";
 import { toolKind } from "@/features/session/tool-names";
+import { type MessageKey, t } from "@/i18n";
 
 /** What a process group's tool calls did, for its title and icon. */
 export type Category =
@@ -24,17 +25,17 @@ export type Category =
   | "skills"
   | "tools";
 
-const LABELS: Record<Category, { running: string; done: string }> = {
-  read: { running: "Reading files", done: "Read files" },
-  search: { running: "Searching code", done: "Searched code" },
-  write: { running: "Writing files", done: "Wrote files" },
-  edit: { running: "Editing files", done: "Edited files" },
-  commands: { running: "Running commands", done: "Ran commands" },
-  webFetch: { running: "Visiting web pages", done: "Visited web pages" },
-  plan: { running: "Updating the plan", done: "Updated the plan" },
-  questions: { running: "Waiting for your action", done: "Asked questions" },
-  skills: { running: "Loading skills", done: "Loaded skills" },
-  tools: { running: "Calling tools", done: "Called tools" },
+const LABELS: Record<Category, { running: MessageKey; done: MessageKey }> = {
+  read: { running: "chat.category.readRunning", done: "chat.category.readDone" },
+  search: { running: "chat.category.searchRunning", done: "chat.category.searchDone" },
+  write: { running: "chat.category.writeRunning", done: "chat.category.writeDone" },
+  edit: { running: "chat.category.editRunning", done: "chat.category.editDone" },
+  commands: { running: "chat.category.commandsRunning", done: "chat.category.commandsDone" },
+  webFetch: { running: "chat.category.webFetchRunning", done: "chat.category.webFetchDone" },
+  plan: { running: "chat.category.planRunning", done: "chat.category.planDone" },
+  questions: { running: "chat.category.questionsRunning", done: "chat.category.questionsDone" },
+  skills: { running: "chat.category.skillsRunning", done: "chat.category.skillsDone" },
+  tools: { running: "chat.category.toolsRunning", done: "chat.category.toolsDone" },
 };
 
 /** The category of a tool, by name; old names map like the new ones. */
@@ -229,8 +230,8 @@ function makeGroup(items: ProcessItem[], last: boolean): ChatGroup {
     activity: ranked[0] ?? null,
     title: running
       ? runningTool
-        ? LABELS[category(runningTool.name)].running
-        : "Analyzing the request"
+        ? t(LABELS[category(runningTool.name)].running)
+        : t("chat.buildChat.analyzingTheRequest")
       : finishedTitle(items, categories),
     running,
     waiting: tools.some(
@@ -243,7 +244,7 @@ function makeGroup(items: ProcessItem[], last: boolean): ChatGroup {
  * they hold when they made none. */
 function finishedTitle(items: ProcessItem[], categories: Category[]): string {
   return categories.length === 0 && items.every((i) => i.role === "context")
-    ? "Injected context"
+    ? t("chat.buildChat.injectedContext")
     : groupTitle(categories);
 }
 
@@ -258,13 +259,14 @@ function rank(categories: Category[]): Category[] {
 /** A finished group's title from its calls' categories. */
 export function groupTitle(categories: Category[]): string {
   const labels = rank(categories).map((c, i) =>
-    i === 0 ? LABELS[c].done : LABELS[c].done.toLowerCase(),
+    i === 0 ? t(LABELS[c].done) : t(LABELS[c].done).toLocaleLowerCase(),
   );
-  if (labels.length === 0) return "Analysis completed";
-  if (labels.length === 1) return labels[0];
-  if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
-  if (labels.length === 3) return labels.join(", ");
-  return `${labels.slice(0, 3).join(", ")} etc.`;
+  const [first, second, third] = labels;
+  if (labels.length === 0) return t("chat.buildChat.analysisCompleted");
+  if (labels.length === 1) return first;
+  if (labels.length === 2) return t("chat.buildChat.titleTwo", { first, second });
+  if (labels.length === 3) return t("chat.buildChat.titleThree", { first, second, third });
+  return t("chat.buildChat.titleMore", { first, second, third });
 }
 
 const DETAIL_KEYS = [
@@ -313,35 +315,36 @@ export function rowDetail(args: JsonValue): { text: string; path: string | null 
 /** A finished turn's length: "17s", then "1m 5s" from a minute. */
 export function formatDuration(ms: number): string {
   const total = Math.round(ms / 1000);
-  if (total < 60) return `${total}s`;
-  return `${Math.floor(total / 60)}m ${total % 60}s`;
+  if (total < 60) return t("common.durationSeconds", { seconds: total });
+  return t("common.durationMinutes", { minutes: Math.floor(total / 60), seconds: total % 60 });
 }
 
 /** A tool's display name in its row. */
 export function toolDisplayName(name: string): string {
-  return DISPLAY_NAMES[name] ?? name;
+  const key = DISPLAY_NAMES[name];
+  return key ? t(key) : name;
 }
 
-const DISPLAY_NAMES: Record<string, string> = {
-  bash: "Bash",
-  run_shell: "Bash",
-  read: "Read",
-  read_file: "Read",
-  write: "Write",
-  edit: "Edit",
-  edit_file: "Edit",
-  glob: "Glob",
-  grep: "Grep",
-  list_directory: "List",
-  web_fetch: "Web fetch",
-  browser_open: "Browser open",
-  browser_state: "Browser state",
-  browser_close: "Browser close",
-  todo_write: "Todo",
-  ask_user_question: "Question",
-  present_files: "Present files",
-  preview_open: "Open preview",
-  subagent: "Helper",
-  skill_load: "Load skill",
-  skill_save: "Save skill",
+const DISPLAY_NAMES: Record<string, MessageKey> = {
+  bash: "chat.toolName.bash",
+  run_shell: "chat.toolName.bash",
+  read: "chat.toolName.read",
+  read_file: "chat.toolName.read",
+  write: "chat.toolName.write",
+  edit: "chat.toolName.edit",
+  edit_file: "chat.toolName.edit",
+  glob: "chat.toolName.glob",
+  grep: "chat.toolName.grep",
+  list_directory: "chat.toolName.list",
+  web_fetch: "chat.toolName.webFetch",
+  browser_open: "chat.toolName.browserOpen",
+  browser_state: "chat.toolName.browserState",
+  browser_close: "chat.toolName.browserClose",
+  todo_write: "chat.toolName.todo",
+  ask_user_question: "chat.toolName.question",
+  present_files: "chat.toolName.presentFiles",
+  preview_open: "chat.toolName.openPreview",
+  subagent: "chat.toolName.helper",
+  skill_load: "chat.toolName.loadSkill",
+  skill_save: "chat.toolName.saveSkill",
 };
