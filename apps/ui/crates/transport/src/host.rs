@@ -183,6 +183,36 @@ impl Host {
         Self::decode(response).await
     }
 
+    /// `PATCH` `body` as JSON to `path` and decode the JSON answer.
+    pub async fn patch<B: Serialize + ?Sized, T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, HostError> {
+        let response = self
+            .http
+            .patch(format!("{}{path}", self.base))
+            .json(body)
+            .send()
+            .await?;
+        Self::decode(response).await
+    }
+
+    /// `DELETE` the resource at `path`, ignoring any answer body.
+    pub async fn delete(&self, path: &str) -> Result<(), HostError> {
+        let response = self
+            .http
+            .delete(format!("{}{path}", self.base))
+            .send()
+            .await?;
+        let status = response.status();
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            return Err(HostError::Status(status.as_u16(), body));
+        }
+        Ok(())
+    }
+
     async fn decode<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, HostError> {
         let status = response.status();
         if !status.is_success() {

@@ -1,4 +1,10 @@
+pub mod chat;
+pub mod composer;
 pub mod feed;
+pub mod lists;
 pub mod live;
+pub mod nav;
+pub mod page;
 pub mod state;
 pub mod store;
+pub mod view;

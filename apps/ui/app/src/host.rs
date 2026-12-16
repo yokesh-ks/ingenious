@@ -62,6 +62,7 @@ pub fn interface_change(event: &HostEvent) -> Option<&InterfacePreferences> {
 pub fn use_host_provider() -> Host {
     let mut link = use_context_provider(|| Signal::new(Link::Connecting));
     let feed = use_context_provider(crate::session::feed::SessionFeed::default);
+    let lists = crate::session::lists::use_lists_provider();
     use_context_provider(move || {
         let (host, mut events, driver) =
             Host::connect(DefaultConnector::default(), host_base(), Backoff::default());
@@ -74,10 +75,16 @@ pub fn use_host_provider() -> Host {
                         link.set(state);
                     }
                     match &event {
-                        HostEvent::Connected { .. } => feed.connected(),
+                        HostEvent::Connected { .. } => {
+                            feed.connected();
+                            lists.bump();
+                        }
                         HostEvent::Message(message) => {
                             if let SocketMessage::Session(envelope) = message.as_ref() {
                                 feed.publish(envelope);
+                                if crate::session::lists::touches_lists(&envelope.event) {
+                                    lists.bump();
+                                }
                             }
                         }
                         _ => {}

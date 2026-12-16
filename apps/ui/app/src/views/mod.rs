@@ -4,6 +4,8 @@ pub mod copy_button;
 pub mod gallery;
 pub mod gallery_agent;
 pub mod gallery_demos;
+pub mod modal;
 
 pub use copy_button::CopyButton;
 pub use gallery::Gallery;
+pub mod virtual_list;

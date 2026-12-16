@@ -147,12 +147,12 @@ pub fn use_live_session(id: ReadSignal<String>) -> LiveSession {
 
 impl LiveSession {
     /// Sends a message; it shows when the host echoes it.
-    pub fn send(mut self, host: &Host, text: String) {
+    pub fn send(mut self, host: &Host, text: String, tools: bool) {
         self.state.write().sent();
         host.send(&ClientMessage::SendMessage {
             session_id: self.id.read().clone(),
             text,
-            tools: true,
+            tools,
             skill: None,
             images: Vec::new(),
         });

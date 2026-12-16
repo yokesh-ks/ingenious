@@ -8,7 +8,7 @@ pub mod sections;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::{Project, Session};
+use protocol::types::Project;
 
 use crate::app::Route;
 use crate::host::use_host;
@@ -104,7 +104,7 @@ fn SectionSidebar(section: Section) -> Element {
         div { class: "min-h-0 flex-1 overflow-auto px-2 pb-3 text-sm",
             match section {
                 Section::Work => rsx! { ProjectsNav {} },
-                Section::Chat => rsx! { ChatsNav {} },
+                Section::Chat => rsx! { crate::session::nav::ChatsNav {} },
                 _ => rsx! { SettingsNav {} },
             }
         }
@@ -127,6 +127,10 @@ fn ProjectsNav() -> Element {
         Route::Project { id } | Route::ProjectSession { id, .. } => Some(id.clone()),
         _ => None,
     };
+    let open_session = match &route {
+        Route::ProjectSession { session_id, .. } => Some(session_id.clone()),
+        _ => None,
+    };
     let list = projects.read().clone().flatten().unwrap_or_default();
     rsx! {
         if list.is_empty() {
@@ -138,46 +142,13 @@ fn ProjectsNav() -> Element {
                     Link {
                         to: Route::Project { id: project.id.clone() },
                         class: if current.as_deref() == Some(project.id.as_str()) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
-                        {project.name}
+                        {project.name.clone()}
                     }
-                }
-            }
-        }
-    }
-}
-
-/// The chats that are not archived, as the host lists them.
-#[component]
-fn ChatsNav() -> Element {
-    let host = use_host();
-    let chats = use_resource(move || {
-        let host = host.clone();
-        async move { host.get::<Vec<Session>>("/api/chats").await.ok() }
-    });
-    let route = use_route::<Route>();
-    let current = match &route {
-        Route::Chat { session_id } => Some(session_id.clone()),
-        _ => None,
-    };
-    let list: Vec<Session> = chats
-        .read()
-        .clone()
-        .flatten()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|chat| !chat.archived)
-        .collect();
-    rsx! {
-        if list.is_empty() {
-            p { class: "px-2 py-1.5 text-muted-foreground", {t("session.chatsNav.noChatsYet")} }
-        }
-        ul {
-            for chat in list {
-                li { key: "{chat.id}",
-                    Link {
-                        to: Route::Chat { session_id: chat.id.clone() },
-                        class: if current.as_deref() == Some(chat.id.as_str()) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
-                        {chat.title}
+                    if current.as_deref() == Some(project.id.as_str()) {
+                        crate::session::nav::ProjectSessions {
+                            project: project.id.clone(),
+                            active: open_session.clone(),
+                        }
                     }
                 }
             }
@@ -476,11 +447,11 @@ mod tests {
     fn the_stored_theme_and_sidebar_state_are_drawn() {
         let html = render("/chat", Some("dark"), Some("closed"));
         assert!(html.contains("data-theme=\"dark\""), "{html}");
-        assert!(!html.contains(&t("session.chatsNav.noChatsYet")), "{html}");
+        assert!(!html.contains(&t("session.chatsNav.newChat")), "{html}");
         assert!(html.contains(&t("app.openSidebar")), "{html}");
         let html = render("/chat", Some("light"), None);
         assert!(html.contains("data-theme=\"light\""), "{html}");
-        assert!(html.contains(&t("session.chatsNav.noChatsYet")), "{html}");
+        assert!(html.contains(&t("session.chatsNav.newChat")), "{html}");
     }
 
     #[test]

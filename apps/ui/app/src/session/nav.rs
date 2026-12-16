@@ -1,0 +1,910 @@
+//! The sidebar's chat and project session lists (Issue #624): start a chat
+//! or session, open one, and pin, rename, file, archive or delete it.
+//! Chat folders group chats under a shared instruction; archived chats
+//! fold away until restored.
+
+use components::icon::{Icon, IconType};
+use dioxus::prelude::*;
+use protocol::types::{
+    ChatFolder, CreateChatFolderRequest, Session, UpdateChatFolderRequest, UpdateSessionRequest,
+};
+
+use super::lists::{self, ChatGroups, ListsVersion, group_chats, use_lists};
+use crate::ai_elements::session_indicator::{SessionActivity, SessionIndicator};
+use crate::app::Route;
+use crate::host::{Link as HostLink, use_host, use_link};
+use crate::i18n::{t, tf};
+use crate::messages::host_error;
+use crate::views::modal::{BUTTON, DANGER, FIELD, Modal, PRIMARY};
+
+const ROW: &str = "group/row relative flex items-center rounded-md hover:bg-sidebar-accent";
+const ROW_ACTIVE: &str =
+    "group/row relative flex items-center rounded-md bg-sidebar-accent font-medium";
+const ROW_LINK: &str = "flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 pr-8";
+const ICON_BUTTON: &str = "flex size-6 items-center justify-center rounded-md hover:bg-sidebar-accent disabled:opacity-50";
+
+/// The Chat sidebar: start a chat, pick one, and manage chats and folders.
+#[component]
+pub fn ChatsNav() -> Element {
+    let host = use_host();
+    let version = use_lists();
+    let mut error = use_signal(|| None::<String>);
+    let mut creating = use_signal(|| false);
+    let mut editing = use_signal(|| None::<Option<ChatFolder>>);
+    let mut deleting = use_signal(|| None::<ChatFolder>);
+    let loaded = use_resource({
+        let host = host.clone();
+        move || {
+            let _ = version.read();
+            let host = host.clone();
+            async move {
+                let (chats, folders) = futures::join!(lists::chats(&host), lists::folders(&host));
+                Ok::<_, String>(group_chats(
+                    chats.map_err(|e| host_error(&e))?,
+                    folders.map_err(|e| host_error(&e))?,
+                ))
+            }
+        }
+    });
+    let route = use_route::<Route>();
+    let active = match &route {
+        Route::Chat { session_id } => Some(session_id.clone()),
+        _ => None,
+    };
+
+    let new_chat = {
+        let host = host.clone();
+        move |folder: Option<String>| {
+            let host = host.clone();
+            spawn(async move {
+                creating.set(true);
+                error.set(None);
+                match lists::create_chat(&host, folder.as_deref()).await {
+                    Ok(chat) => {
+                        version.bump();
+                        navigator().push(Route::Chat {
+                            session_id: chat.id,
+                        });
+                    }
+                    Err(e) => error.set(Some(host_error(&e))),
+                }
+                creating.set(false);
+            });
+        }
+    };
+
+    let state = loaded.read().clone();
+    let (groups, load_error) = match state {
+        Some(Ok(groups)) => (Some(groups), None),
+        Some(Err(e)) => (None, Some(e)),
+        None => (None, None),
+    };
+    let shown_error = error().or(load_error);
+    let folders: Vec<ChatFolder> = groups
+        .as_ref()
+        .map(|g| g.folders.iter().map(|(f, _)| f.clone()).collect())
+        .unwrap_or_default();
+    let next_of = |groups: &ChatGroups, id: &str| -> Option<String> {
+        groups
+            .folders
+            .iter()
+            .flat_map(|(_, list)| list.iter())
+            .chain(groups.unfiled.iter())
+            .find(|chat| chat.id != id)
+            .map(|chat| chat.id.clone())
+    };
+
+    let new_chat_top = new_chat.clone();
+    rsx! {
+        div { class: "flex items-center gap-1 px-2 pb-1",
+            span { class: "flex-1 text-sm font-semibold", {t("common.chats")} }
+            button {
+                r#type: "button",
+                class: ICON_BUTTON,
+                title: t("session.chatsNav.newFolder"),
+                aria_label: t("session.chatsNav.newFolder"),
+                onclick: move |_| editing.set(Some(None)),
+                Icon { icon: IconType::FolderPlus, class: "size-3.5" }
+            }
+            button {
+                r#type: "button",
+                class: ICON_BUTTON,
+                title: t("session.chatsNav.newChat"),
+                aria_label: t("session.chatsNav.newChat"),
+                disabled: creating(),
+                onclick: move |_| new_chat_top(None),
+                Icon { icon: IconType::MessageSquarePlus, class: "size-3.5" }
+            }
+        }
+        if let Some(message) = shown_error {
+            p { role: "alert", class: "px-2 py-1 text-xs text-destructive", "{message}" }
+        }
+        match groups {
+            None => rsx! {
+                p { class: "px-2 py-1 text-xs text-muted-foreground", {t("common.loading")} }
+            },
+            Some(groups) => {
+                let empty = groups.unfiled.is_empty()
+                    && groups.folders.iter().all(|(_, list)| list.is_empty());
+                rsx! {
+                    for (folder, chats) in groups.folders.clone() {
+                        FolderGroup {
+                            key: "{folder.id}",
+                            folder: folder.clone(),
+                            creating: creating(),
+                            onnew: {
+                                let new_chat = new_chat.clone();
+                                let id = folder.id.clone();
+                                move |_| new_chat(Some(id.clone()))
+                            },
+                            onedit: {
+                                let folder = folder.clone();
+                                move |_| editing.set(Some(Some(folder.clone())))
+                            },
+                            ondelete: {
+                                let folder = folder.clone();
+                                move |_| deleting.set(Some(folder.clone()))
+                            },
+                            for chat in chats {
+                                SessionRow {
+                                    key: "{chat.id}",
+                                    session: chat.clone(),
+                                    active: active.as_deref() == Some(chat.id.as_str()),
+                                    next: next_of(&groups, &chat.id),
+                                    folders: folders.clone(),
+                                    onerror: move |message| error.set(Some(message)),
+                                }
+                            }
+                        }
+                    }
+                    if empty {
+                        p { class: "px-2 py-1 text-xs text-muted-foreground", {t("session.chatsNav.noChatsYet")} }
+                    }
+                    ul {
+                        for chat in groups.unfiled.clone() {
+                            SessionRow {
+                                key: "{chat.id}",
+                                session: chat.clone(),
+                                active: active.as_deref() == Some(chat.id.as_str()),
+                                next: next_of(&groups, &chat.id),
+                                folders: folders.clone(),
+                                onerror: move |message| error.set(Some(message)),
+                            }
+                        }
+                    }
+                    if !groups.archived.is_empty() {
+                        ArchivedChats {
+                            chats: groups.archived.clone(),
+                            active: active.clone(),
+                            onerror: move |message| error.set(Some(message)),
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(folder) = editing() {
+            FolderDialog {
+                folder,
+                onclose: move |_| editing.set(None),
+            }
+        }
+        if let Some(folder) = deleting() {
+            DeleteFolderDialog {
+                folder,
+                onclose: move |_| deleting.set(None),
+                onerror: move |message| error.set(Some(message)),
+            }
+        }
+    }
+}
+
+/// A chat folder, open by default, with its chats and its actions.
+#[component]
+fn FolderGroup(
+    folder: ChatFolder,
+    creating: bool,
+    onnew: EventHandler<()>,
+    onedit: EventHandler<()>,
+    ondelete: EventHandler<()>,
+    children: Element,
+) -> Element {
+    let mut open = use_signal(|| true);
+    let mut menu = use_signal(|| false);
+    let name = folder.name.clone();
+    rsx! {
+        div { class: "flex flex-col",
+            div { class: ROW,
+                button {
+                    r#type: "button",
+                    aria_expanded: if open() { "true" } else { "false" },
+                    class: "flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 pr-14",
+                    onclick: move |_| open.toggle(),
+                    Icon { icon: IconType::Folder, class: "size-3.5 shrink-0" }
+                    span { class: "truncate", "{name}" }
+                    Icon {
+                        icon: if open() { IconType::ChevronDown } else { IconType::ChevronRight },
+                        class: "size-3.5 shrink-0",
+                    }
+                }
+                div { class: "absolute top-1 right-1 flex items-center gap-0.5",
+                    div { class: "relative",
+                        button {
+                            r#type: "button",
+                            class: ICON_BUTTON,
+                            title: t("session.chatsNav.folderActions"),
+                            aria_label: tf("session.chatsNav.actionsForFolder", &[("name", &folder.name)]),
+                            aria_expanded: if menu() { "true" } else { "false" },
+                            onclick: move |_| menu.toggle(),
+                            Icon { icon: IconType::Ellipsis, class: "size-3.5" }
+                        }
+                        if menu() {
+                            Menu { onclose: move |_| menu.set(false),
+                                MenuItem {
+                                    icon: IconType::Pencil,
+                                    onclick: move |_| {
+                                        menu.set(false);
+                                        onedit.call(());
+                                    },
+                                    {t("session.chatsNav.editFolder")}
+                                }
+                                MenuItem {
+                                    icon: IconType::Trash2,
+                                    danger: true,
+                                    onclick: move |_| {
+                                        menu.set(false);
+                                        ondelete.call(());
+                                    },
+                                    {t("session.chatsNav.deleteFolder2")}
+                                }
+                            }
+                        }
+                    }
+                    button {
+                        r#type: "button",
+                        class: ICON_BUTTON,
+                        title: t("session.chatsNav.newChatInThisFolder"),
+                        aria_label: tf("session.chatsNav.newChatIn", &[("name", &folder.name)]),
+                        disabled: creating,
+                        onclick: move |_| onnew.call(()),
+                        Icon { icon: IconType::MessageSquarePlus, class: "size-3.5" }
+                    }
+                }
+            }
+            if open() {
+                ul { class: "pl-3",
+                    {children}
+                }
+            }
+        }
+    }
+}
+
+/// Archived chats, folded away until restored.
+#[component]
+fn ArchivedChats(
+    chats: Vec<Session>,
+    active: Option<String>,
+    onerror: EventHandler<String>,
+) -> Element {
+    let host = use_host();
+    let version = use_lists();
+    let mut open = use_signal(|| false);
+    rsx! {
+        div { class: "flex flex-col",
+            button {
+                r#type: "button",
+                aria_expanded: if open() { "true" } else { "false" },
+                class: "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-sidebar-accent",
+                onclick: move |_| open.toggle(),
+                span { class: "truncate",
+                    {tf("session.chatsNav.archived", &[("count", &chats.len().to_string())])}
+                }
+                Icon {
+                    icon: if open() { IconType::ChevronDown } else { IconType::ChevronRight },
+                    class: "size-3.5 shrink-0",
+                }
+            }
+            if open() {
+                ul {
+                    for chat in chats {
+                        li {
+                            key: "{chat.id}",
+                            class: if active.as_deref() == Some(chat.id.as_str()) { ROW_ACTIVE } else { ROW },
+                            Link {
+                                to: Route::Chat { session_id: chat.id.clone() },
+                                class: "{ROW_LINK} pl-4",
+                                span { class: "truncate", "{chat.title}" }
+                            }
+                            button {
+                                r#type: "button",
+                                class: "absolute top-1 right-1 {ICON_BUTTON}",
+                                title: t("session.chatsNav.restoreChat"),
+                                aria_label: tf("session.chatsNav.restore", &[("title", &chat.title)]),
+                                onclick: {
+                                    let host = host.clone();
+                                    let id = chat.id.clone();
+                                    move |_| {
+                                        let host = host.clone();
+                                        let id = id.clone();
+                                        async move {
+                                            let update = UpdateSessionRequest {
+                                                archived: Some(false),
+                                                ..Default::default()
+                                            };
+                                            match lists::update_session(&host, &id, &update).await {
+                                                Ok(_) => version.bump(),
+                                                Err(e) => onerror.call(host_error(&e)),
+                                            }
+                                        }
+                                    }
+                                },
+                                Icon { icon: IconType::RotateCcw, class: "size-3.5" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What a row's action menu is doing.
+#[derive(Clone, Copy, PartialEq)]
+enum Pending {
+    Rename,
+    Delete,
+}
+
+/// One chat's or session's row: its link, its state and its actions.
+/// `folders` lists the chat folders to file a chat under; a project's
+/// session has none.
+#[component]
+pub fn SessionRow(
+    session: Session,
+    active: bool,
+    /// Where to go when this row, being open, leaves the list.
+    next: Option<String>,
+    #[props(default)] folders: Vec<ChatFolder>,
+    onerror: EventHandler<String>,
+) -> Element {
+    let host = use_host();
+    let version = use_lists();
+    let link = use_link();
+    let mut menu = use_signal(|| false);
+    let mut pending = use_signal(|| None::<Pending>);
+    let chat = session.project_id.is_none();
+    let route_of = {
+        let project = session.project_id.clone();
+        move |id: String| match project.clone() {
+            Some(project) => Route::ProjectSession {
+                id: project,
+                session_id: id,
+            },
+            None => Route::Chat { session_id: id },
+        }
+    };
+    let to = route_of(session.id.clone());
+    let leave_to = match (&session.project_id, next.clone()) {
+        (_, Some(next)) => route_of(next),
+        (Some(project), None) => Route::Project {
+            id: project.clone(),
+        },
+        (None, None) => Route::ChatHome {},
+    };
+    let activity = SessionActivity {
+        running: session.running,
+        awaiting_approval: session.awaiting_approval,
+        connected: link() == HostLink::Online,
+    };
+
+    let update = {
+        let host = host.clone();
+        let id = session.id.clone();
+        let leave_to = leave_to.clone();
+        move |update: UpdateSessionRequest, leave: bool| {
+            let host = host.clone();
+            let id = id.clone();
+            let leave_to = leave_to.clone();
+            spawn(async move {
+                match lists::update_session(&host, &id, &update).await {
+                    Ok(_) => {
+                        version.bump();
+                        if leave && active {
+                            navigator().push(leave_to);
+                        }
+                    }
+                    Err(e) => onerror.call(host_error(&e)),
+                }
+            });
+        }
+    };
+
+    let title = session.title.clone();
+    let (pin_label, archive_label, rename_label, actions_label) = if chat {
+        (
+            if session.pinned {
+                "session.sessionRowActions.unpinChat"
+            } else {
+                "session.sessionRowActions.pinChat"
+            },
+            "session.sessionRowActions.archiveChat",
+            "session.sessionRowActions.renameChat",
+            "session.sessionRowActions.chatActions",
+        )
+    } else {
+        (
+            if session.pinned {
+                "session.sessionRowActions.unpinSession"
+            } else {
+                "session.sessionRowActions.pinSession"
+            },
+            "session.sessionRowActions.archiveSession",
+            "session.sessionRowActions.renameSession",
+            "session.sessionRowActions.sessionActions",
+        )
+    };
+    let pinned = session.pinned;
+    let current_folder = session.chat_folder_id.clone();
+    let pin = update.clone();
+    let archive = update.clone();
+    let file = update.clone();
+    let rename = update.clone();
+
+    rsx! {
+        li { class: if active { ROW_ACTIVE } else { ROW },
+            Link {
+                to,
+                class: ROW_LINK,
+                aria_current: if active { "page" } else { "false" },
+                SessionIndicator { activity }
+                if pinned {
+                    span { title: t("session.chatsNav.pinned"), class: "shrink-0",
+                        Icon { icon: IconType::Pin, class: "size-3.5" }
+                    }
+                }
+                span { class: "truncate", "{title}" }
+            }
+            div { class: "absolute top-1 right-1",
+                button {
+                    r#type: "button",
+                    class: "{ICON_BUTTON} opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 aria-expanded:opacity-100",
+                    title: t(actions_label),
+                    aria_label: tf("session.sessionRowActions.actionsFor", &[("title", &session.title)]),
+                    aria_expanded: if menu() { "true" } else { "false" },
+                    onclick: move |_| menu.toggle(),
+                    Icon { icon: IconType::Ellipsis, class: "size-3.5" }
+                }
+                if menu() {
+                    Menu { onclose: move |_| menu.set(false),
+                        MenuItem {
+                            icon: if pinned { IconType::PinOff } else { IconType::Pin },
+                            onclick: move |_| {
+                                menu.set(false);
+                                pin(UpdateSessionRequest { pinned: Some(!pinned), ..Default::default() }, false);
+                            },
+                            {t(pin_label)}
+                        }
+                        MenuItem {
+                            icon: IconType::Pencil,
+                            onclick: move |_| {
+                                menu.set(false);
+                                pending.set(Some(Pending::Rename));
+                            },
+                            {t(rename_label)}
+                        }
+                        if chat && !folders.is_empty() {
+                            p { class: "px-2 pt-1.5 pb-0.5 text-xs text-muted-foreground", {t("session.sessionRowActions.moveToFolder")} }
+                            for (id, name) in std::iter::once((None, t("session.sessionRowActions.noFolder")))
+                                .chain(folders.iter().map(|f| (Some(f.id.clone()), f.name.clone())))
+                            {
+                                MenuItem {
+                                    key: "{id:?}",
+                                    icon: if id == current_folder { IconType::Check } else { IconType::Folder },
+                                    onclick: {
+                                        let file = file.clone();
+                                        let id = id.clone();
+                                        move |_| {
+                                            menu.set(false);
+                                            file(
+                                                UpdateSessionRequest {
+                                                    chat_folder_id: Some(id.clone()),
+                                                    ..Default::default()
+                                                },
+                                                false,
+                                            );
+                                        }
+                                    },
+                                    "{name}"
+                                }
+                            }
+                        }
+                        MenuItem {
+                            icon: IconType::Archive,
+                            onclick: move |_| {
+                                menu.set(false);
+                                archive(UpdateSessionRequest { archived: Some(true), ..Default::default() }, true);
+                            },
+                            {t(archive_label)}
+                        }
+                        if chat {
+                            MenuItem {
+                                icon: IconType::Trash2,
+                                danger: true,
+                                onclick: move |_| {
+                                    menu.set(false);
+                                    pending.set(Some(Pending::Delete));
+                                },
+                                {t("session.sessionRowActions.deleteChat")}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        match pending() {
+            Some(Pending::Rename) => rsx! {
+                RenameDialog {
+                    title: session.title.clone(),
+                    label: t(if chat { "session.sessionRowActions.chatTitle" } else { "session.sessionRowActions.sessionTitle" }),
+                    heading: t(rename_label),
+                    onclose: move |_| pending.set(None),
+                    onsave: {
+                        let rename = rename.clone();
+                        move |title: String| {
+                            pending.set(None);
+                            rename(UpdateSessionRequest { title: Some(title), ..Default::default() }, false);
+                        }
+                    },
+                }
+            },
+            Some(Pending::Delete) => rsx! {
+                Modal {
+                    title: tf("session.sessionRowActions.deleteChat2", &[("title", &session.title)]),
+                    description: t("session.sessionRowActions.thisRemovesTheChatAnd"),
+                    onclose: move |_| pending.set(None),
+                    footer: rsx! {
+                        button { r#type: "button", class: BUTTON, onclick: move |_| pending.set(None),
+                            {t("common.cancel")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: DANGER,
+                            onclick: {
+                                let host = host.clone();
+                                let id = session.id.clone();
+                                let leave_to = leave_to.clone();
+                                move |_| {
+                                    pending.set(None);
+                                    let host = host.clone();
+                                    let id = id.clone();
+                                    let leave_to = leave_to.clone();
+                                    async move {
+                                        match lists::delete_session(&host, &id).await {
+                                            Ok(()) => {
+                                                version.bump();
+                                                if active {
+                                                    navigator().push(leave_to);
+                                                }
+                                            }
+                                            Err(e) => onerror.call(host_error(&e)),
+                                        }
+                                    }
+                                }
+                            },
+                            {t("session.sessionRowActions.deleteChat")}
+                        }
+                    },
+                }
+            },
+            None => rsx! {},
+        }
+    }
+}
+
+/// A small menu under its button; a click outside closes it.
+#[component]
+fn Menu(onclose: EventHandler<()>, children: Element) -> Element {
+    rsx! {
+        div { class: "fixed inset-0 z-40", onclick: move |_| onclose.call(()) }
+        div {
+            role: "menu",
+            class: "absolute top-7 right-0 z-50 flex min-w-44 flex-col rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
+            onkeydown: move |event: KeyboardEvent| {
+                if event.key() == Key::Escape {
+                    onclose.call(());
+                }
+            },
+            {children}
+        }
+    }
+}
+
+#[component]
+fn MenuItem(
+    icon: components::icon::IconType,
+    #[props(default)] danger: bool,
+    onclick: EventHandler<()>,
+    children: Element,
+) -> Element {
+    rsx! {
+        button {
+            r#type: "button",
+            role: "menuitem",
+            class: if danger {
+                "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-destructive hover:bg-accent"
+            } else {
+                "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+            },
+            onclick: move |_| onclick.call(()),
+            Icon { icon, class: "size-4 shrink-0" }
+            span { class: "truncate", {children} }
+        }
+    }
+}
+
+#[component]
+fn RenameDialog(
+    title: String,
+    label: String,
+    heading: String,
+    onclose: EventHandler<()>,
+    onsave: EventHandler<String>,
+) -> Element {
+    let mut value = use_signal(|| title.clone());
+    let ok = !value.read().trim().is_empty() && value.read().trim() != title;
+    rsx! {
+        Modal {
+            title: heading,
+            description: tf("session.renameDialog.enterANew", &[("label", &label.to_lowercase())]),
+            onclose,
+            footer: rsx! {
+                button { r#type: "button", class: BUTTON, onclick: move |_| onclose.call(()),
+                    {t("common.cancel")}
+                }
+                button {
+                    r#type: "button",
+                    class: PRIMARY,
+                    disabled: !ok,
+                    onclick: move |_| onsave.call(value.peek().trim().to_string()),
+                    {t("common.save")}
+                }
+            },
+            input {
+                class: FIELD,
+                aria_label: "{label}",
+                value: "{value}",
+                autofocus: true,
+                oninput: move |event: FormEvent| value.set(event.value()),
+                onkeydown: move |event: KeyboardEvent| {
+                    let text = value.peek().trim().to_string();
+                    if event.key() == Key::Enter && !text.is_empty() {
+                        onsave.call(text);
+                    }
+                },
+            }
+        }
+    }
+}
+
+/// Creates a chat folder, or changes one's name and instruction.
+#[component]
+fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Element {
+    let host = use_host();
+    let version = use_lists();
+    let mut name = use_signal(|| folder.as_ref().map(|f| f.name.clone()).unwrap_or_default());
+    let mut instruction = use_signal(|| {
+        folder
+            .as_ref()
+            .map(|f| f.instruction.clone())
+            .unwrap_or_default()
+    });
+    let mut error = use_signal(|| None::<String>);
+    let mut saving = use_signal(|| false);
+    let editing = folder.clone();
+    let save = move |_| {
+        let host = host.clone();
+        let editing = editing.clone();
+        async move {
+            saving.set(true);
+            error.set(None);
+            let name = name.peek().trim().to_string();
+            let instruction = instruction.peek().trim().to_string();
+            let result = match editing {
+                Some(folder) => lists::update_folder(
+                    &host,
+                    &folder.id,
+                    &UpdateChatFolderRequest {
+                        name: Some(name),
+                        instruction: Some(instruction),
+                    },
+                )
+                .await
+                .map(|_| ()),
+                None => lists::create_folder(&host, &CreateChatFolderRequest { name, instruction })
+                    .await
+                    .map(|_| ()),
+            };
+            saving.set(false);
+            match result {
+                Ok(()) => {
+                    version.bump();
+                    onclose.call(());
+                }
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        }
+    };
+    let heading = if folder.is_some() {
+        t("session.chatFolderDialog.editFolder")
+    } else {
+        t("session.chatFolderDialog.newFolder")
+    };
+    rsx! {
+        Modal {
+            title: heading,
+            description: t("session.chatFolderDialog.everyChatStartedInThis"),
+            onclose,
+            footer: rsx! {
+                button { r#type: "button", class: BUTTON, onclick: move |_| onclose.call(()),
+                    {t("common.cancel")}
+                }
+                button {
+                    r#type: "button",
+                    class: PRIMARY,
+                    disabled: saving() || name.read().trim().is_empty(),
+                    onclick: save,
+                    if folder.is_some() {
+                        {t("common.save")}
+                    } else {
+                        {t("session.chatFolderDialog.createFolder")}
+                    }
+                }
+            },
+            label { class: "flex flex-col gap-1 text-sm",
+                span { {t("common.name")} }
+                input {
+                    class: FIELD,
+                    value: "{name}",
+                    autofocus: true,
+                    oninput: move |event: FormEvent| name.set(event.value()),
+                }
+            }
+            label { class: "flex flex-col gap-1 text-sm",
+                span { {t("session.chatFolderDialog.instruction")} }
+                textarea {
+                    class: "{FIELD} min-h-24",
+                    placeholder: t("session.chatFolderDialog.forExampleAnswerInFrench"),
+                    value: "{instruction}",
+                    oninput: move |event: FormEvent| instruction.set(event.value()),
+                }
+            }
+            if let Some(message) = error() {
+                p { role: "alert", class: "text-sm text-destructive", "{message}" }
+            }
+        }
+    }
+}
+
+#[component]
+fn DeleteFolderDialog(
+    folder: ChatFolder,
+    onclose: EventHandler<()>,
+    onerror: EventHandler<String>,
+) -> Element {
+    let host = use_host();
+    let version: ListsVersion = use_lists();
+    let id = folder.id.clone();
+    rsx! {
+        Modal {
+            title: tf("session.chatsNav.deleteFolder", &[("name", &folder.name)]),
+            description: t("session.chatsNav.itsChatsStayInThe"),
+            onclose,
+            footer: rsx! {
+                button { r#type: "button", class: BUTTON, onclick: move |_| onclose.call(()),
+                    {t("common.cancel")}
+                }
+                button {
+                    r#type: "button",
+                    class: DANGER,
+                    onclick: move |_| {
+                        let host = host.clone();
+                        let id = id.clone();
+                        onclose.call(());
+                        async move {
+                            match lists::delete_folder(&host, &id).await {
+                                Ok(()) => version.bump(),
+                                Err(e) => onerror.call(host_error(&e)),
+                            }
+                        }
+                    },
+                    {t("session.chatsNav.deleteFolder2")}
+                }
+            },
+        }
+    }
+}
+
+/// A project's sessions under the project, with a button to start one.
+#[component]
+pub fn ProjectSessions(project: String, active: Option<String>) -> Element {
+    let host = use_host();
+    let version = use_lists();
+    let mut error = use_signal(|| None::<String>);
+    let mut creating = use_signal(|| false);
+    let id = project.clone();
+    let sessions = use_resource({
+        let host = host.clone();
+        move || {
+            let _ = version.read();
+            let host = host.clone();
+            let id = id.clone();
+            async move {
+                lists::project_sessions(&host, &id)
+                    .await
+                    .map_err(|e| host_error(&e))
+            }
+        }
+    });
+    let start = {
+        let host = host.clone();
+        let project = project.clone();
+        move |_| {
+            let host = host.clone();
+            let project = project.clone();
+            async move {
+                creating.set(true);
+                error.set(None);
+                match lists::create_session(&host, &project).await {
+                    Ok(session) => {
+                        version.bump();
+                        navigator().push(Route::ProjectSession {
+                            id: project,
+                            session_id: session.id,
+                        });
+                    }
+                    Err(e) => error.set(Some(host_error(&e))),
+                }
+                creating.set(false);
+            }
+        }
+    };
+    let list = sessions.read().clone();
+    let (live, archived): (Vec<Session>, Vec<Session>) = match &list {
+        Some(Ok(all)) => all.iter().cloned().partition(|s| !s.archived),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let _ = archived;
+    let next_of = |id: &str| live.iter().find(|s| s.id != id).map(|s| s.id.clone());
+    rsx! {
+        div { class: "flex flex-col pl-3",
+            button {
+                r#type: "button",
+                class: "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-sidebar-accent disabled:opacity-50",
+                disabled: creating(),
+                onclick: start,
+                Icon { icon: IconType::Plus, class: "size-3.5" }
+                {t("session.projectRowActions.newSession")}
+            }
+            if let Some(Err(message)) = list.as_ref() {
+                p { role: "alert", class: "px-2 py-1 text-xs text-destructive", "{message}" }
+            }
+            if let Some(message) = error() {
+                p { role: "alert", class: "px-2 py-1 text-xs text-destructive", "{message}" }
+            }
+            if matches!(list, Some(Ok(_))) && live.is_empty() {
+                p { class: "px-2 py-1 text-xs text-muted-foreground", {t("session.projectsNav.noSessionsYet")} }
+            }
+            ul {
+                for session in live.clone() {
+                    SessionRow {
+                        key: "{session.id}",
+                        session: session.clone(),
+                        active: active.as_deref() == Some(session.id.as_str()),
+                        next: next_of(&session.id),
+                        onerror: move |message| error.set(Some(message)),
+                    }
+                }
+            }
+        }
+    }
+}

@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::{ComingSoon, PageNotFound};
+use crate::session::page::SessionPage;
 use crate::shell::Shell;
 use crate::shell::sections::SETTINGS;
 use crate::views::Gallery;
@@ -92,13 +93,12 @@ fn Work() -> Element {
 
 #[component]
 fn ChatHome() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::session::page::ChatHome {} }
 }
 
 #[component]
-fn Chat(session_id: String) -> Element {
-    let _ = session_id;
-    rsx! { ComingSoon {} }
+fn Chat(session_id: ReadSignal<String>) -> Element {
+    rsx! { SessionPage { session_id, chat: true } }
 }
 
 #[component]
@@ -108,9 +108,9 @@ fn Project(id: String) -> Element {
 }
 
 #[component]
-fn ProjectSession(id: String, session_id: String) -> Element {
-    let _ = (id, session_id);
-    rsx! { ComingSoon {} }
+fn ProjectSession(id: String, session_id: ReadSignal<String>) -> Element {
+    let _ = id;
+    rsx! { SessionPage { session_id } }
 }
 
 #[component]

@@ -1,0 +1,652 @@
+//! A session's transcript: user messages, then each turn with its
+//! process rows and replies, in a virtualized list that follows new
+//! output (Issue #624). Approval, question and tool cards get their full
+//! bodies in Issue #625; until then a tool row opens to its output.
+
+use std::collections::HashMap;
+
+use components::icon::{Icon, IconType};
+use dioxus::prelude::*;
+use transport::{Connector, DefaultConnector};
+
+use super::chat::{
+    self, Category, ChatNode, ChatTurn, Group, TurnNode, context_summary, first_line,
+    format_duration, row_detail, tool_display_name,
+};
+use super::live::LiveSession;
+use super::state::{Body, Notice, SessionState, ToolStatus, Turn, TurnStatus};
+use crate::ai_elements::trace::{self, StepKind, StepState, Trace, TraceStep};
+use crate::host::use_host;
+use crate::i18n::{t, tf, time};
+use crate::markdown::Markdown;
+use crate::views::CopyButton;
+use crate::views::virtual_list::VirtualList;
+
+/// The words for a notice.
+pub fn notice_text(notice: &Notice) -> String {
+    match notice {
+        Notice::Reverted(1) => tf("session.reducer.revertedOneFile", &[("count", "1")]),
+        Notice::Reverted(n) => tf(
+            "session.reducer.revertedFiles",
+            &[("count", &n.to_string())],
+        ),
+        Notice::Compacted { near_limit: true } => t("session.reducer.compactedNearLimit"),
+        Notice::Compacted { near_limit: false } => t("session.reducer.compacted"),
+        Notice::TurnInterrupted => t("session.reducer.turnInterrupted"),
+        Notice::ApprovalMode(mode) => {
+            let mode = t(match mode {
+                protocol::types::ApprovalMode::Ask => "lib.approvalMode.ask",
+                protocol::types::ApprovalMode::AutoEdit => "lib.approvalMode.autoEdit",
+                protocol::types::ApprovalMode::FullAuto => "lib.approvalMode.fullAuto",
+            });
+            tf("session.reducer.approvalMode", &[("mode", &mode)])
+        }
+    }
+}
+
+/// The transcript of `live`, with the earlier-messages row on top.
+#[component]
+pub fn Transcript(live: LiveSession) -> Element {
+    let state = live.state;
+    let nodes = use_memo(move || chat::build(&state.read()));
+    let folds = use_signal(HashMap::<u32, bool>::new);
+    let count = use_memo(move || nodes.read().len());
+    let host = use_host();
+
+    let read = state.read();
+    if read.items.is_empty() {
+        return rsx! {
+            section {
+                class: "flex flex-1 flex-col items-center justify-center gap-4",
+                aria_label: t("session.sessionView.session"),
+                if (live.loaded)() {
+                    p { class: "text-sm text-muted-foreground", {t("session.sessionView.noMessagesYetSendA")} }
+                }
+                if let Some(error) = read.error.clone() {
+                    ErrorAlert { message: error }
+                }
+            }
+        };
+    }
+    let waiting = waiting_for_reply(&read);
+    let footer_error = read.error.clone().filter(|error| {
+        // A failed turn already says why in its own last row.
+        !matches!(
+            read.turns.last().map(|turn| &turn.status),
+            Some(TurnStatus::Failed { message, .. }) if message == error
+        )
+    });
+    drop(read);
+
+    let header = (live.has_older)().then(|| {
+        let host = host.clone();
+        rsx! {
+            div { class: "flex justify-center pb-6",
+                button {
+                    r#type: "button",
+                    class: "rounded-md px-3 py-1 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50",
+                    disabled: (live.loading_older)(),
+                    onclick: move |_| {
+                        let host = host.clone();
+                        async move { live.load_older(host).await }
+                    },
+                    if (live.loading_older)() {
+                        {t("session.sessionView.loadingEarlierMessages")}
+                    } else {
+                        {t("session.sessionView.loadEarlierMessages")}
+                    }
+                }
+            }
+        }
+    });
+
+    rsx! {
+        VirtualList {
+            class: "flex-1",
+            content_class: "mx-auto w-full max-w-3xl px-4 py-6",
+            row_class: "pb-6",
+            label: t("session.sessionView.session"),
+            follow: true,
+            count,
+            key_of: move |i: usize| {
+                nodes.read().get(i).map(|node| node.key(&state.read())).unwrap_or_default()
+            },
+            row: move |i: usize| {
+                let node = nodes.read().get(i).cloned();
+                match node {
+                    Some(node) => rsx! { NodeView { node, state, folds } },
+                    None => rsx! {},
+                }
+            },
+            header,
+            footer: rsx! {
+                if waiting {
+                    p { role: "status", class: "text-sm text-muted-foreground",
+                        {t("session.sessionView.ingeniousIsThinking")}
+                    }
+                }
+                if let Some(error) = footer_error {
+                    ErrorAlert { message: error }
+                }
+            },
+        }
+    }
+}
+
+/// Between sending and the turn starting, and in sessions logged without
+/// turns, the session is running with nothing yet to show for it.
+fn waiting_for_reply(state: &SessionState) -> bool {
+    let running_turn = state
+        .turns
+        .last()
+        .is_some_and(|turn| turn.status == TurnStatus::Running);
+    state.running
+        && !running_turn
+        && match state.items.last().map(|item| &item.body) {
+            Some(Body::Message { role, .. }) => *role == super::state::Role::User,
+            Some(Body::Tool(tool)) => tool.status != ToolStatus::Running,
+            _ => false,
+        }
+}
+
+#[component]
+fn ErrorAlert(message: String) -> Element {
+    rsx! {
+        p {
+            role: "alert",
+            class: "mx-auto w-full max-w-3xl rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive",
+            "{message}"
+        }
+    }
+}
+
+#[component]
+fn NodeView(
+    node: ChatNode,
+    state: Signal<SessionState>,
+    folds: Signal<HashMap<u32, bool>>,
+) -> Element {
+    match node {
+        ChatNode::Turn(turn) => rsx! { TurnView { turn, state, folds } },
+        ChatNode::Group(group) => rsx! { GroupView { group, state, live: false } },
+        ChatNode::Reply(index) => rsx! { Reply { index, state } },
+        ChatNode::Notice(index) => rsx! { NoticeLine { index, state } },
+        ChatNode::Message(index) => rsx! { UserMessage { index, state } },
+    }
+}
+
+/// A user message: its bubble, then its time and Copy under it.
+#[component]
+fn UserMessage(index: usize, state: Signal<SessionState>) -> Element {
+    let read = state.read();
+    let Some(Body::Message {
+        text, images, at, ..
+    }) = read.items.get(index).map(|i| &i.body)
+    else {
+        return rsx! {};
+    };
+    let (text, images, at) = (text.clone(), images.clone(), *at);
+    drop(read);
+    rsx! {
+        div { class: "flex flex-col items-end gap-1",
+            if !images.is_empty() {
+                div { class: "flex flex-wrap justify-end gap-1",
+                    for image in images {
+                        span { class: "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground",
+                            Icon { icon: IconType::Image, class: "size-3.5" }
+                            "{image.name}"
+                        }
+                    }
+                }
+            }
+            if !text.is_empty() {
+                div {
+                    "data-testid": "message-text",
+                    class: "max-w-[85%] rounded-2xl bg-muted px-4 py-2 text-sm whitespace-pre-wrap",
+                    "{text}"
+                }
+            }
+            div { class: "flex items-center gap-2 text-xs text-muted-foreground",
+                if let Some(at) = at {
+                    span { class: "tabular-nums", {time(at as i64)} }
+                }
+                CopyButton { text, label: t("session.sessionView.copyMessage") }
+            }
+        }
+    }
+}
+
+/// A reply: the assistant's text as Markdown, outside any bubble.
+#[component]
+fn Reply(index: usize, state: Signal<SessionState>) -> Element {
+    let text = use_memo(
+        move || match state.read().items.get(index).map(|i| &i.body) {
+            Some(Body::Message { text, .. }) => text.clone(),
+            _ => String::new(),
+        },
+    );
+    rsx! {
+        div { "data-testid": "message-text",
+            Markdown { text }
+        }
+    }
+}
+
+#[component]
+fn NoticeLine(index: usize, state: Signal<SessionState>) -> Element {
+    let text = match state.read().items.get(index).map(|i| &i.body) {
+        Some(Body::Notice(notice)) => notice_text(notice),
+        _ => String::new(),
+    };
+    rsx! {
+        p { class: "text-center text-xs text-muted-foreground", "{text}" }
+    }
+}
+
+/// One turn: once finished, its control line first; then its rows
+/// (unless folded), replies, steering messages and notices; while it
+/// runs, its status last.
+#[component]
+fn TurnView(
+    turn: ChatTurn,
+    state: Signal<SessionState>,
+    mut folds: Signal<HashMap<u32, bool>>,
+) -> Element {
+    let Some(record) = state.read().turns.get(turn.record).cloned() else {
+        return rsx! {};
+    };
+    let number = record.turn;
+    let folded = folds
+        .read()
+        .get(&number)
+        .copied()
+        .unwrap_or(turn.collapsible);
+    let live = record.status == TurnStatus::Running;
+    let last_reply = turn.last_reply(&record);
+    let failure = match &record.status {
+        TurnStatus::Failed { message, .. } => Some(message.clone()),
+        _ => None,
+    };
+    let toggle = move |_| {
+        let mut all = folds.write();
+        all.insert(number, !folded);
+    };
+    rsx! {
+        div { "data-chat-turn": "{number}", class: "flex flex-col gap-3",
+            if !live {
+                div { class: "mb-1",
+                    TurnControl { turn: turn.clone(), record: record.clone(), folded, ontoggle: toggle }
+                }
+            }
+            for node in turn.nodes.clone() {
+                match node {
+                    TurnNode::Group(group) => rsx! {
+                        if !folded {
+                            GroupView { key: "g{group.key(&state.read())}", group, state, live: true }
+                        }
+                    },
+                    TurnNode::Reply(index) => rsx! {
+                        div { key: "r{index}", class: "flex flex-col gap-1",
+                            Reply { index, state }
+                            if Some(index) == last_reply {
+                                ReplyFooter { record: record.clone() }
+                            }
+                        }
+                    },
+                    TurnNode::Steer(index) => rsx! {
+                        UserMessage { key: "s{index}", index, state }
+                    },
+                    TurnNode::Notice(index) => rsx! {
+                        NoticeLine { key: "n{index}", index, state }
+                    },
+                }
+            }
+            if live {
+                RunningStatus { started_at: record.started_at, agent: record.agent.clone() }
+            }
+            if let Some(message) = failure {
+                FailureRow { message }
+            }
+        }
+    }
+}
+
+/// The line above a finished turn: the kinds of work it did and how it
+/// went. A completed turn folds its work under it.
+#[component]
+fn TurnControl(turn: ChatTurn, record: Turn, folded: bool, ontoggle: EventHandler<()>) -> Element {
+    let text = "font-mono text-xs tabular-nums text-muted-foreground";
+    let title = turn.title();
+    let icon = turn.activity.map_or(IconType::Brain, Category::icon);
+    let agent = record
+        .agent
+        .clone()
+        .map(|agent| tf("chat.turnControl.agent", &[("agent", &agent)]));
+    let (state_label, failed) = match &record.status {
+        TurnStatus::Failed { .. } => (t("chat.turnControl.failed"), true),
+        TurnStatus::Stopped => (t("chat.turnControl.stopped"), false),
+        _ => (
+            match (record.started_at, record.ended_at) {
+                (Some(start), Some(end)) => tf(
+                    "chat.turnControl.completedIn",
+                    &[("duration", &format_duration(end.saturating_sub(start)))],
+                ),
+                _ => t("chat.turnControl.completed"),
+            },
+            false,
+        ),
+    };
+    let line = rsx! {
+        if let Some(title) = title.clone() {
+            span { "data-testid": "turn-title", class: "flex min-w-0 items-center gap-1.5 text-sm",
+                Icon { icon, class: "size-3.5 shrink-0" }
+                span { class: "truncate", "{title}" }
+            }
+            span { "aria-hidden": "true", {separator()} }
+        }
+        if let Some(agent) = agent.clone() {
+            span { "data-testid": "turn-agent", class: "shrink-0", "{agent}" }
+            span { "aria-hidden": "true", {separator()} }
+        }
+        span { class: if failed { "shrink-0 text-destructive" } else { "shrink-0" }, "{state_label}" }
+    };
+    if !turn.collapsible {
+        return rsx! {
+            p { class: "{text} flex items-center gap-1.5", {line} }
+        };
+    }
+    let label = match &title {
+        Some(title) => tf(
+            "chat.turnControl.titledLabel",
+            &[("title", title), ("label", &state_label)],
+        ),
+        None => state_label.clone(),
+    };
+    rsx! {
+        button {
+            r#type: "button",
+            aria_expanded: if folded { "false" } else { "true" },
+            aria_label: "{label}",
+            class: "{text} flex w-fit max-w-full items-center gap-1.5 rounded hover:text-foreground",
+            onclick: move |_| ontoggle.call(()),
+            {line}
+            Icon {
+                icon: if folded { IconType::ChevronDown } else { IconType::ChevronUp },
+                class: "size-3.5 shrink-0",
+            }
+        }
+    }
+}
+
+/// The dot between the parts of a turn's line.
+fn separator() -> String {
+    // i18n: not translatable (a separator dot).
+    "·".to_string()
+}
+
+/// The line under a running turn's rows: how long it has been working.
+#[component]
+fn RunningStatus(started_at: Option<u64>, agent: Option<String>) -> Element {
+    let mut now = use_signal(crate::i18n::now_millis);
+    use_future(move || async move {
+        let timer = DefaultConnector::default();
+        loop {
+            timer.sleep(std::time::Duration::from_secs(1)).await;
+            now.set(crate::i18n::now_millis());
+        }
+    });
+    let lead = match &agent {
+        Some(agent) => tf("chat.turnControl.agentDeepDiving", &[("agent", agent)]),
+        None => t("chat.turnControl.deepDiving"),
+    };
+    let since = started_at
+        .map(|start| {
+            let elapsed = (now() as u64).saturating_sub(start);
+            tf(
+                "chat.turnControl.forDuration",
+                &[("duration", &format_duration(elapsed))],
+            )
+        })
+        .unwrap_or_default();
+    rsx! {
+        p { role: "status", class: "flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400",
+            Icon { icon: IconType::Sparkles, class: "size-3.5" }
+            "{lead}{since}"
+        }
+    }
+}
+
+#[component]
+fn FailureRow(message: String) -> Element {
+    rsx! {
+        div { role: "alert", class: "flex items-start gap-1.5 text-sm text-destructive",
+            Icon { icon: IconType::CircleAlert, class: "mt-0.5 size-3.5 shrink-0" }
+            div {
+                p { class: "font-medium", {t("chat.failureRow.thisTurnFailed")} }
+                p { class: "text-xs whitespace-pre-wrap", "{message}" }
+            }
+        }
+    }
+}
+
+/// The tokens a finished turn used, under its last reply.
+#[component]
+fn ReplyFooter(record: Turn) -> Element {
+    let at = record.ended_at.map(|at| time(at as i64));
+    let usage = record.usage.map(|usage| {
+        tf(
+            "chat.replyFooter.usageTok",
+            &[(
+                "value",
+                &crate::i18n::count(
+                    usage.input + usage.output + usage.cache_read + usage.cache_write,
+                ),
+            )],
+        )
+    });
+    rsx! {
+        div { class: "flex items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground",
+            if let Some(at) = at {
+                span { "{at}" }
+            }
+            if let Some(usage) = usage {
+                span { "{usage}" }
+            }
+        }
+    }
+}
+
+/// A run of reasoning and tool calls. Inside a turn (`live`) the rows
+/// show directly; outside any turn, in sessions logged before turns, the
+/// group starts closed under its own header unless it waits for the user.
+#[component]
+fn GroupView(group: Group, state: Signal<SessionState>, live: bool) -> Element {
+    let mut toggled = use_signal(|| None::<bool>);
+    let open = toggled().unwrap_or(group.running || group.waiting);
+    let rows = rsx! {
+        Trace {
+            for index in group.items.iter().copied() {
+                ChatRow { key: "{index}", index, state }
+            }
+        }
+    };
+    if live {
+        return rows;
+    }
+    let icon = group.activity.map_or(IconType::Brain, Category::icon);
+    rsx! {
+        section { class: "flex flex-col gap-2",
+            button {
+                r#type: "button",
+                aria_expanded: if open { "true" } else { "false" },
+                class: "flex w-fit items-center gap-1.5 rounded text-sm text-muted-foreground/80 hover:text-muted-foreground",
+                onclick: move |_| toggled.set(Some(!open)),
+                Icon {
+                    icon: if open { IconType::ChevronUp } else { icon },
+                    class: "size-3.5",
+                }
+                {group.title()}
+            }
+            if open {
+                {rows}
+            }
+        }
+    }
+}
+
+/// One reasoning block, context item or tool call: `[icon] Name ·
+/// detail` on one line, opening to its body.
+#[component]
+fn ChatRow(index: usize, state: Signal<SessionState>) -> Element {
+    let mut toggled = use_signal(|| None::<bool>);
+    let read = state.read();
+    let Some(item) = read.items.get(index) else {
+        return rsx! {};
+    };
+    let row = match &item.body {
+        Body::Tool(tool) => {
+            let waiting = tool.approval.as_ref().is_some_and(|a| a.decision.is_none())
+                || tool
+                    .question
+                    .as_ref()
+                    .is_some_and(|q| q.status == super::state::QuestionStatus::Pending);
+            let (detail, _) = row_detail(&tool.args);
+            let status = match tool.status {
+                ToolStatus::Running => trace::ToolStatus::Running,
+                ToolStatus::Done => trace::ToolStatus::Done,
+                ToolStatus::Error | ToolStatus::Stopped => trace::ToolStatus::Error,
+            };
+            let kind = if tool.helper.is_some() {
+                StepKind::Subagent
+            } else if tool.todos.is_some() {
+                StepKind::Plan
+            } else {
+                StepKind::Tool
+            };
+            let mut body = tool.output.clone().unwrap_or_default();
+            if body.is_empty() {
+                body = tool
+                    .lines
+                    .iter()
+                    .map(|line| line.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+            }
+            Row {
+                kind,
+                state: StepState::of_tool(status, waiting),
+                icon: Category::of(&tool.name).icon(),
+                name: tool
+                    .helper
+                    .as_ref()
+                    .map_or_else(|| tool_display_name(&tool.name), |h| h.name.clone()),
+                detail,
+                body: RowBody::Plain(body),
+                waiting,
+            }
+        }
+        Body::Reasoning(text) => Row {
+            kind: StepKind::Reasoning,
+            state: StepState::Complete,
+            icon: IconType::Brain,
+            name: t("chat.chatRow.think"),
+            detail: first_line(text).to_string(),
+            body: RowBody::Markdown(text.clone()),
+            waiting: false,
+        },
+        Body::Context { kind, text } => Row {
+            kind: StepKind::Context,
+            state: StepState::Complete,
+            icon: IconType::FileText,
+            name: t("chat.chatRow.contextInjection"),
+            detail: context_summary(kind),
+            body: RowBody::Plain(text.clone()),
+            waiting: false,
+        },
+        _ => return rsx! {},
+    };
+    drop(read);
+    let open = toggled().unwrap_or(row.waiting);
+    let label = if row.detail.is_empty() {
+        row.name.clone()
+    } else {
+        tf(
+            "chat.turnControl.titledLabel",
+            &[("title", &row.name), ("label", &row.detail)],
+        )
+    };
+    rsx! {
+        TraceStep {
+            kind: row.kind,
+            state: row.state,
+            icon: row.icon,
+            label,
+            open,
+            ontoggle: move |_| toggled.set(Some(!open)),
+            header: rsx! {
+                span { class: "shrink-0 font-medium", "{row.name}" }
+                if !row.detail.is_empty() {
+                    span { class: "min-w-0 truncate", "{separator()} {row.detail}" }
+                }
+            },
+            match row.body {
+                RowBody::Markdown(text) => rsx! {
+                    div { class: "text-[13px] leading-5 text-muted-foreground",
+                        Markdown { text }
+                    }
+                },
+                RowBody::Plain(text) => rsx! {
+                    if !text.is_empty() {
+                        pre { class: "max-h-56 overflow-auto rounded-2xl bg-muted/50 px-4 py-3 font-mono text-[11px] leading-4 whitespace-pre-wrap",
+                            "{text}"
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
+
+struct Row {
+    kind: StepKind,
+    state: StepState,
+    icon: IconType,
+    name: String,
+    detail: String,
+    body: RowBody,
+    waiting: bool,
+}
+
+enum RowBody {
+    Markdown(String),
+    Plain(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notices_read_in_words() {
+        assert!(notice_text(&Notice::Reverted(1)).contains('1'));
+        assert!(notice_text(&Notice::Reverted(3)).contains('3'));
+        assert_ne!(
+            notice_text(&Notice::Compacted { near_limit: true }),
+            notice_text(&Notice::Compacted { near_limit: false })
+        );
+        assert!(!notice_text(&Notice::ApprovalMode(protocol::types::ApprovalMode::Ask)).is_empty());
+    }
+
+    #[test]
+    fn a_session_waits_for_a_reply_between_send_and_turn_start() {
+        let mut state = SessionState::default();
+        assert!(!waiting_for_reply(&state));
+        let events = [super::super::state::tests::ev(
+            1,
+            serde_json::json!({"type": "user_message", "text": "hi"}),
+        )];
+        state = SessionState::from_events(&events);
+        state.sent();
+        assert!(waiting_for_reply(&state));
+    }
+}
