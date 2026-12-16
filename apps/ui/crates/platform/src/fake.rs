@@ -61,6 +61,8 @@ pub struct FakePlatform {
     pub opened_with: RefCell<Option<String>>,
     /// The stored preferences.
     pub preferences: RefCell<BTreeMap<String, String>>,
+    /// The language the pretend system asks for.
+    pub system_language: RefCell<Option<String>>,
 }
 
 impl FakePlatform {
@@ -229,6 +231,12 @@ impl Preferences for Part {
             .borrow_mut()
             .insert(key.into(), value.into());
         Ok(())
+    }
+    fn system_language(&self) -> Option<String> {
+        if self.unavailable().is_some() {
+            return None;
+        }
+        self.state.system_language.borrow().clone()
     }
 }
 

@@ -4,6 +4,10 @@
 
 use dioxus::prelude::*;
 use futures::StreamExt;
+use protocol::{
+    SocketMessage,
+    types::{InterfacePreferences, ServerMessage},
+};
 use transport::{Backoff, DefaultConnector, Host, host::HostEvent};
 
 /// The host the desktop app talks to when `INGENIOUS_HOST` is not set: the
@@ -41,6 +45,19 @@ pub fn next_link(event: &HostEvent) -> Option<Link> {
     }
 }
 
+/// The shared interface preferences a host event carries, if any.
+pub fn interface_change(event: &HostEvent) -> Option<&InterfacePreferences> {
+    match event {
+        HostEvent::Message(message) => match message.as_ref() {
+            SocketMessage::Server(ServerMessage::InterfaceChanged { preferences }) => {
+                Some(preferences)
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Connect to the host once, at the root, and share it with every view.
 pub fn use_host_provider() -> Host {
     let mut link = use_context_provider(|| Signal::new(Link::Connecting));
@@ -54,6 +71,11 @@ pub fn use_host_provider() -> Host {
                 while let Some(event) = events.next().await {
                     if let Some(state) = next_link(&event) {
                         link.set(state);
+                    }
+                    if let Some(shared) = interface_change(&event)
+                        && let Some(language) = try_consume_context::<Signal<&'static str>>()
+                    {
+                        crate::i18n::apply(language, shared);
                     }
                 }
             });
@@ -96,6 +118,22 @@ mod tests {
         );
         assert_eq!(next_link(&HostEvent::Disconnected), Some(Link::Offline));
         assert_eq!(next_link(&HostEvent::Unknown("{}".into())), None);
+    }
+
+    #[test]
+    fn only_an_interface_change_carries_shared_preferences() {
+        let changed = HostEvent::Message(Box::new(SocketMessage::Server(
+            ServerMessage::InterfaceChanged {
+                preferences: InterfacePreferences {
+                    language: Some("ta".into()),
+                },
+            },
+        )));
+        assert_eq!(
+            interface_change(&changed).and_then(|p| p.language.as_deref()),
+            Some("ta")
+        );
+        assert!(interface_change(&HostEvent::Disconnected).is_none());
     }
 
     #[test]

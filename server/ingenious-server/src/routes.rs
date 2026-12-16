@@ -51,6 +51,7 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     tracing::info!("WebSocket connected");
     let mut rx = state.events.subscribe();
     let mut inbox = services::inbox::subscribe();
+    let mut interface = services::interface::subscribe();
     let mut frames = state.agent.browser_frames();
     // The sessions whose browser this socket watches (PRD §6.2 Workspace
     // panel); frames of any other session are not sent.
@@ -107,6 +108,17 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
                     }
                 }
                 // The inbox list holds what a slow tab missed.
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
+            preferences = interface.recv() => match preferences {
+                Ok(preferences) => {
+                    let message = ServerMessage::InterfaceChanged { preferences };
+                    if !send_json(&mut socket, &message).await {
+                        break;
+                    }
+                }
+                // A surface that missed a change reads the saved ones.
                 Err(broadcast::error::RecvError::Lagged(_)) => {}
                 Err(broadcast::error::RecvError::Closed) => break,
             },

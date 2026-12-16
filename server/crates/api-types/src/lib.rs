@@ -1105,6 +1105,21 @@ pub enum ServerMessage {
     },
     /// A new Activity Inbox event, sent to every socket (PRD 2.0 §6.2).
     InboxEvent { event: InboxEvent },
+    /// The shared interface preferences changed on some surface, sent to
+    /// every socket so the others follow (PRD 2.0 §5.2 FR2).
+    InterfaceChanged { preferences: InterfacePreferences },
+}
+
+/// Interface preferences every connected surface shares
+/// (`GET`/`PUT /api/settings/interface`, PRD 2.0 §5.2 FR2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct InterfacePreferences {
+    /// The chosen language as a BCP 47 code, such as `ta` or `zh-Hans`;
+    /// absent until someone picks one, when each surface follows its
+    /// system language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub language: Option<String>,
 }
 
 /// A file the agent changed in a session and its diff from before the
@@ -1997,6 +2012,7 @@ pub fn typescript_bindings() -> String {
         SessionShare::decl(&cfg),
         InboxKind::decl(&cfg),
         InboxEvent::decl(&cfg),
+        InterfacePreferences::decl(&cfg),
         SharedSession::decl(&cfg),
         ReplyRating::decl(&cfg),
         TurnRating::decl(&cfg),

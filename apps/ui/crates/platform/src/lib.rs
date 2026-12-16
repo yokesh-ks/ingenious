@@ -114,6 +114,21 @@ pub trait Preferences: Capability {
     fn get(&self, key: &str) -> Option<String>;
     /// Store `value` under `key`.
     fn set(&self, key: &str, value: &str) -> Result<(), PlatformError>;
+    /// The language the browser or the operating system asks for, as a
+    /// BCP 47 tag such as `ta-IN`, or `None` when it says nothing.
+    fn system_language(&self) -> Option<String> {
+        None
+    }
+}
+
+/// Turn a POSIX locale such as `ta_IN.UTF-8` or `de_DE@euro` into a
+/// BCP 47 tag (`ta-IN`, `de-DE`); `None` for `C`, `POSIX` or an empty one.
+pub fn posix_to_bcp47(locale: &str) -> Option<String> {
+    let tag = locale.split(['.', '@']).next()?.replace('_', "-");
+    if tag.is_empty() || tag == "C" || tag == "POSIX" {
+        return None;
+    }
+    Some(tag)
 }
 
 /// Every capability, as the views see them. Cheap to clone.

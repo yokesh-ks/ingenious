@@ -157,6 +157,21 @@ impl Host {
         Self::decode(response).await
     }
 
+    /// `PUT` `body` as JSON to `path` and decode the JSON answer.
+    pub async fn put<B: Serialize + ?Sized, T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, HostError> {
+        let response = self
+            .http
+            .put(format!("{}{path}", self.base))
+            .json(body)
+            .send()
+            .await?;
+        Self::decode(response).await
+    }
+
     async fn decode<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, HostError> {
         let status = response.status();
         if !status.is_success() {

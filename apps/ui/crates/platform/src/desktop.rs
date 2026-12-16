@@ -390,11 +390,46 @@ impl Preferences for PreferenceFile {
         });
         Ok(())
     }
+    fn system_language(&self) -> Option<String> {
+        system_language(|name| std::env::var(name).ok())
+    }
+}
+
+/// The language the operating system asks for, read the way POSIX does:
+/// `LC_ALL`, then `LC_MESSAGES`, then `LANG`, the first one that is set.
+pub fn system_language(var: impl Fn(&str) -> Option<String>) -> Option<String> {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(var)
+        .find(|value| !value.is_empty())
+        .and_then(|value| crate::posix_to_bcp47(&value))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_system_language_follows_the_posix_order() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            }
+        };
+        assert_eq!(
+            system_language(env(&[("LANG", "ta_IN.UTF-8")])).as_deref(),
+            Some("ta-IN")
+        );
+        assert_eq!(
+            system_language(env(&[("LANG", "en_US.UTF-8"), ("LC_ALL", "de_DE@euro")])).as_deref(),
+            Some("de-DE")
+        );
+        assert_eq!(system_language(env(&[("LC_ALL", ""), ("LANG", "C")])), None);
+        assert_eq!(system_language(env(&[])), None);
+    }
 
     #[test]
     fn preferences_live_in_each_systems_settings_folder() {

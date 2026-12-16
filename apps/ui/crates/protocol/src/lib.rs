@@ -41,6 +41,8 @@ pub enum Capability {
     Inbox,
     /// Scheduled tasks.
     Schedules,
+    /// Interface preferences shared across surfaces, such as the language.
+    Interface,
     /// A capability this build does not know.
     Other(String),
 }
@@ -53,6 +55,7 @@ impl From<String> for Capability {
             "browser_frames" => Self::BrowserFrames,
             "inbox" => Self::Inbox,
             "schedules" => Self::Schedules,
+            "interface" => Self::Interface,
             _ => Self::Other(name),
         }
     }
@@ -66,6 +69,7 @@ impl From<Capability> for String {
             Capability::BrowserFrames => "browser_frames".into(),
             Capability::Inbox => "inbox".into(),
             Capability::Schedules => "schedules".into(),
+            Capability::Interface => "interface".into(),
             Capability::Other(name) => name,
         }
     }
@@ -88,6 +92,7 @@ pub fn known_capabilities() -> BTreeSet<Capability> {
         Capability::BrowserFrames,
         Capability::Inbox,
         Capability::Schedules,
+        Capability::Interface,
     ]
     .into_iter()
     .collect()
@@ -275,6 +280,13 @@ mod tests {
             serde_json::from_str::<SocketMessage>(session),
             Ok(SocketMessage::Session(_))
         ));
+        let language = r#"{"type":"interface_changed","preferences":{"language":"ta"}}"#;
+        match serde_json::from_str::<SocketMessage>(language) {
+            Ok(SocketMessage::Server(types::ServerMessage::InterfaceChanged { preferences })) => {
+                assert_eq!(preferences.language.as_deref(), Some("ta"));
+            }
+            other => panic!("{other:?}"),
+        }
         let unknown = r#"{"type":"no_such_message"}"#;
         assert!(serde_json::from_str::<SocketMessage>(unknown).is_err());
     }

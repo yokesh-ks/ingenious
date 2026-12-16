@@ -81,6 +81,14 @@ call_id: string | null, read: boolean,
  */
 created_at: number, };
 
+export type InterfacePreferences = { 
+/**
+ * The chosen language as a BCP 47 code, such as `ta` or `zh-Hans`;
+ * absent until someone picks one, when each surface follows its
+ * system language.
+ */
+language?: string, };
+
 export type SharedSession = { title: string, 
 /**
  * The project's name; `None` for a chat.
@@ -686,7 +694,7 @@ url: string,
 /**
  * The frame as a base64-encoded JPEG.
  */
-data: string, } | { "type": "inbox_event", event: InboxEvent, };
+data: string, } | { "type": "inbox_event", event: InboxEvent, } | { "type": "interface_changed", preferences: InterfacePreferences, };
 
 export type OutputStream = "stdout" | "stderr";
 

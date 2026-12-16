@@ -16,9 +16,9 @@ use agent::{
 };
 use api_types::{
     AddCustomProviderRequest, ApiProtocol, FetchCustomModelsRequest, FetchModelsRequest,
-    FigureSourceKind, KeySource, ModelDetails, ProviderCustomization, ProviderKeyStatus,
-    ProviderKeyTest, ProviderModel, SessionDefaults, SetProviderCustomizationRequest,
-    SetProviderKeyRequest,
+    FigureSourceKind, InterfacePreferences, KeySource, ModelDetails, ProviderCustomization,
+    ProviderKeyStatus, ProviderKeyTest, ProviderModel, SessionDefaults,
+    SetProviderCustomizationRequest, SetProviderKeyRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -252,6 +252,34 @@ pub fn router() -> Router<Arc<AppState>> {
             delete(remove_custom_provider),
         )
         .route("/settings/defaults", get(get_defaults).put(set_defaults))
+        .route("/settings/interface", get(get_interface).put(set_interface))
+}
+
+/// The interface preferences every surface shares.
+async fn get_interface(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<InterfacePreferences>, ApiFailure> {
+    services::interface::preferences(&state.db)
+        .await
+        .map(Json)
+        .map_err(|e| ApiFailure::internal(e.to_string()))
+}
+
+/// Saves the interface preferences and tells every open socket.
+async fn set_interface(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<InterfacePreferences>,
+) -> Result<Json<InterfacePreferences>, ApiFailure> {
+    use services::interface::InterfaceError;
+    services::interface::set_preferences(&state.db, body)
+        .await
+        .map(Json)
+        .map_err(|err| match err {
+            InterfaceError::BadLanguage(_) => {
+                ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string())
+            }
+            InterfaceError::Db(e) => ApiFailure::internal(e.to_string()),
+        })
 }
 
 const DEFAULTS: &str = "session-defaults";

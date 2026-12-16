@@ -173,6 +173,9 @@ impl Preferences for LocalStorage {
             .set_item(&format!("{PREFIX}{key}"), value)
             .map_err(failed)
     }
+    fn system_language(&self) -> Option<String> {
+        web_sys::window()?.navigator().language()
+    }
 }
 
 const NO_STORAGE: &str = "This browser does not keep settings between visits";
