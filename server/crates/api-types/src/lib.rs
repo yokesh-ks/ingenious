@@ -453,17 +453,6 @@ pub struct FoundSession {
     pub project_name: Option<String>,
 }
 
-/// A session found by `GET /api/sessions/search`, with the name of its
-/// project (`None` for a chat), for the composer's search (PRD §6.2
-/// Projects and session list).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct FoundSession {
-    #[serde(flatten)]
-    #[ts(flatten)]
-    pub session: Session,
-    pub project_name: Option<String>,
-}
-
 /// Body of `PATCH /api/sessions/{id}`: what to change about a session.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct UpdateSessionRequest {
@@ -517,32 +506,6 @@ where
     T: Deserialize<'de>,
 {
     T::deserialize(deserializer).map(Some)
-}
-
-/// Body of `POST /api/sessions/{id}/move-to-project`: where a chat's folder
-/// goes when it becomes a project.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct MoveToProjectRequest {
-    /// The existing folder the project's folder is made in.
-    pub parent: String,
-    /// The project folder's name; no folder of that name may exist yet.
-    pub name: String,
-}
-
-/// The `meta` of a `present_files` result: the files the agent presented
-/// to the user, shown as cards under its reply (PRD §6.2 Chats).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct PresentedFiles {
-    pub files: Vec<PresentedFile>,
-}
-
-/// One presented file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct PresentedFile {
-    /// Relative to the session's folder, `/`-separated.
-    pub path: String,
-    /// The file's name.
-    pub name: String,
 }
 
 /// Body of `POST /api/sessions/{id}/move-to-project`: where a chat's folder

@@ -283,37 +283,6 @@ agent?: string,
  */
 worktree?: SessionWorktree, };
 
-export type FoundSession = { project_name: string | null, id: string, 
-/**
- * `None` for a chat.
- */
-project_id: string | null, kind: SessionKind, 
-/**
- * A chat's scratch folder; `None` for a project's session.
- */
-folder: string | null, title: string, created_at: number, updated_at: number, 
-/**
- * True while the agent is working in this session.
- */
-running: boolean, 
-/**
- * The model the session was started with; `None` for sessions created
- * before models could be picked.
- */
-model: SessionModel | null, approval_mode: ApprovalMode, 
-/**
- * Pinned sessions stay at the top of the project's list.
- */
-pinned: boolean, 
-/**
- * Archived sessions are hidden from the list until restored.
- */
-archived: boolean, 
-/**
- * The chat folder a chat is filed under; absent outside one.
- */
-chat_folder_id?: string, };
-
 export type OpenProjectRequest = { path: string, };
 
 export type RenameProjectRequest = { name: string, };
@@ -367,73 +336,6 @@ export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: Sch
  * The chat folder to file runs' chats in, or `null` for none.
  */
 folder_id?: string | null, };
-
-export type ScheduleRunStatus = "running" | "completed" | "failed" | "interrupted" | "skipped";
-
-export type ScheduleRun = { id: string, schedule_id: string, 
-/**
- * The chat the run started; `None` when it could not start one.
- */
-session_id: string | null, 
-/**
- * When the run was due.
- */
-due_at: number, started_at: number, 
-/**
- * `None` while it runs.
- */
-finished_at: number | null, status: ScheduleRunStatus, 
-/**
- * True when it started late because Ingenious was not running at its
- * due time.
- */
-late: boolean, 
-/**
- * Why it failed or stopped.
- */
-error: string | null, 
-/**
- * The result files the run presented.
- */
-files: Array<PresentedFile>, };
-
-export type MoveToProjectRequest = { 
-/**
- * The existing folder the project's folder is made in.
- */
-parent: string, 
-/**
- * The project folder's name; no folder of that name may exist yet.
- */
-name: string, };
-
-export type PresentedFiles = { files: Array<PresentedFile>, };
-
-export type PresentedFile = { 
-/**
- * Relative to the session's folder, `/`-separated.
- */
-path: string, 
-/**
- * The file's name.
- */
-name: string, };
-
-export type ScheduleRule = { "kind": "hourly", minute: number, } | { "kind": "daily", hour: number, minute: number, } | { "kind": "weekly", weekday: number, hour: number, minute: number, } | { "kind": "cron", expression: string, };
-
-export type Schedule = { id: string, name: string, prompt: string, rule: ScheduleRule, model: SessionModel, 
-/**
- * The chat folder its runs' chats are filed in; `None` for none.
- */
-folder_id: string | null, paused: boolean, created_at: number, 
-/**
- * When it next runs; `None` while paused.
- */
-next_run_at: number | null, };
-
-export type CreateScheduleRequest = { name: string, prompt: string, rule: ScheduleRule, model: SessionModel, folder_id?: string, };
-
-export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: ScheduleRule, model?: SessionModel, };
 
 export type ScheduleRunStatus = "running" | "completed" | "failed" | "interrupted" | "skipped";
 

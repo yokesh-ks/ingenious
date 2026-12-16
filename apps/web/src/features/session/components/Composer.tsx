@@ -251,42 +251,6 @@ export default function Composer({
     input.current?.focus();
   }
 
-  /** Runs `command` as `text` (the command and any arguments), unless it
-   * does not apply to the session now. */
-  function run(command: SlashCommand, text: string) {
-    const reason = command.unavailable(context);
-    if (reason) {
-      setNotice(`/${command.name}: ${reason}`);
-      return;
-    }
-    if (command.runs === "app") {
-      // Never sent to the agent. Arguments stay in the box rather than be lost.
-      // A menu it opens returns focus to whatever has it now, so make that the box.
-      input.current?.focus();
-      if (appCommands[command.name]?.() && text === `/${command.name}`) setValue("");
-      return;
-    }
-    send(text);
-  }
-
-  /** Opens the search over the project's files and the user's sessions. */
-  function openSearch(): boolean {
-    setSearching(true);
-    return true;
-  }
-
-  /** Inserts a file found by the search as a mention at the caret. */
-  function insertFound(path: string) {
-    const before = value.slice(0, caret);
-    const gap = before === "" || /\s$/.test(before) ? "" : " ";
-    const inserted = `${gap}@${path} `;
-    setValue(before + inserted + value.slice(caret));
-    const next = caret + inserted.length;
-    setCaret(next);
-    pendingCaret.current = next;
-    input.current?.focus();
-  }
-
   function complete(name: string) {
     setValue(`/${name}`);
     input.current?.focus();

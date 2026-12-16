@@ -17,8 +17,6 @@ import { usePullRequest } from "@/features/git/hooks/use-pull-request";
 import RemoteSessionBadge from "@/features/remote/components/RemoteSessionBadge";
 import { useSessionRemote } from "@/features/remote/hooks/use-session-remote";
 import AgentPicker from "@/features/sandbox/components/AgentPicker";
-import { usePullRequest } from "@/features/git/hooks/use-pull-request";
-import AgentPicker from "@/features/sandbox/components/AgentPicker";
 import ApprovalModePicker from "@/features/sandbox/components/ApprovalModePicker";
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";

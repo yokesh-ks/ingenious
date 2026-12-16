@@ -80,13 +80,6 @@ enum Command {
     Exec(exec::ExecArgs),
 }
 
-#[derive(clap::Subcommand, Debug)]
-enum Command {
-    // PRD §6.1 Headless mode.
-    /// Run one task without the web UI, for scripts and CI pipelines
-    Exec(exec::ExecArgs),
-}
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
