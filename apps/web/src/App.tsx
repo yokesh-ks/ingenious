@@ -7,6 +7,7 @@ import { sectionForPath } from "@/components/layout/app-sections";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { InboxBell } from "@/features/inbox/components/InboxBell";
 import SchedulesPage from "@/features/scheduled/components/SchedulesPage";
 import { SessionTabsBar } from "@/features/session/components/SessionTabs";
 import SettingsSidebar from "@/features/settings/components/SettingsSidebar";
@@ -131,13 +132,18 @@ function AppShell() {
                 <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                   {(sidebarFeature || onSettings) && <ReopenSidebarTrigger />}
                   <AppBreadcrumb path={path} />
-                  {onSession && (
+                  {onSession ? (
                     <>
                       <div className="ml-auto">
                         <SessionTabsBar />
                       </div>
+                      <InboxBell />
                       <WorkspacePanelTrigger />
                     </>
+                  ) : (
+                    <div className="ml-auto">
+                      <InboxBell />
+                    </div>
                   )}
                 </header>
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">

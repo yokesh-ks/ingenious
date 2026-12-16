@@ -87,22 +87,32 @@ fn session_link(session: &Session) -> String {
 /// Records the inbox event `event` makes, if any. The event's title is the
 /// session's title; the app words the rest from its kind.
 pub async fn record(state: &AppState, event: &SessionEvent, now: i64) -> Option<InboxEvent> {
-    let kind = kind_of(event)?;
     let session_id = event.session_id();
+    // An answered card no longer needs the user.
+    if let SessionEvent::ApprovalResolved { call_id, .. }
+    | SessionEvent::QuestionAnswered { call_id, .. } = event
+    {
+        if let Err(err) = services::inbox::mark_call_read(&state.db, session_id, call_id).await {
+            tracing::warn!(%err, %session_id, "cannot mark an inbox event read");
+        }
+        return None;
+    }
+    let kind = kind_of(event)?;
+    let call_id = match event {
+        SessionEvent::ApprovalRequested { call_id, .. }
+        | SessionEvent::QuestionAsked { call_id, .. } => Some(call_id.as_str()),
+        _ => None,
+    };
     let session = services::projects::get_session(&state.db, session_id)
         .await
         .ok()?;
     let link = session_link(&session);
-    match services::inbox::add(
-        &state.db,
-        kind,
-        &session.title,
-        Some(&link),
-        Some(session_id),
-        now,
-    )
-    .await
-    {
+    let about = services::inbox::About {
+        link: Some(&link),
+        session_id: Some(session_id),
+        call_id,
+    };
+    match services::inbox::add(&state.db, kind, &session.title, about, now).await {
         Ok(event) => Some(event),
         Err(err) => {
             tracing::warn!(%err, %session_id, "cannot record an inbox event");

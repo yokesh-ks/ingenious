@@ -49,6 +49,8 @@ pub struct InboxEvent {
     /// The app path it opens, such as `/projects/p1/sessions/s1`.
     pub link: Option<String>,
     pub session_id: Option<String>,
+    /// The approval card or question to answer, for those kinds.
+    pub call_id: Option<String>,
     pub read: bool,
     /// Milliseconds since the Unix epoch.
     #[ts(type = "number")]

@@ -28,9 +28,18 @@ fn event(row: InboxRow) -> Option<InboxEvent> {
         title: row.title,
         link: row.link,
         session_id: row.session_id,
+        call_id: row.call_id,
         read: row.read,
         created_at: row.created_at,
     })
+}
+
+/// What a new event is about.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct About<'a> {
+    pub link: Option<&'a str>,
+    pub session_id: Option<&'a str>,
+    pub call_id: Option<&'a str>,
 }
 
 /// Stores a new unread event and sends it to every subscriber.
@@ -38,11 +47,17 @@ pub async fn add(
     pool: &SqlitePool,
     kind: InboxKind,
     title: &str,
-    link: Option<&str>,
-    session_id: Option<&str>,
+    about: About<'_>,
     now: i64,
 ) -> Result<InboxEvent, DbError> {
-    let row = db::inbox::add_event(pool, kind.as_str(), title, link, session_id, now).await?;
+    let new = db::inbox::NewEvent {
+        kind: kind.as_str(),
+        title,
+        link: about.link,
+        session_id: about.session_id,
+        call_id: about.call_id,
+    };
+    let row = db::inbox::add_event(pool, new, now).await?;
     let event = event(row).expect("a stored kind parses");
     // No subscriber is not an error: the event waits in the list.
     let _ = feed().send(event.clone());
@@ -61,6 +76,15 @@ pub async fn mark_read(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
     db::inbox::mark_read(pool, id).await
 }
 
+/// Marks read the events about a card once it is answered.
+pub async fn mark_call_read(
+    pool: &SqlitePool,
+    session_id: &str,
+    call_id: &str,
+) -> Result<u64, DbError> {
+    db::inbox::mark_call_read(pool, session_id, call_id).await
+}
+
 /// Marks every event read.
 pub async fn mark_all_read(pool: &SqlitePool) -> Result<u64, DbError> {
     db::inbox::mark_all_read(pool).await
@@ -74,17 +98,14 @@ mod tests {
     async fn stores_lists_and_marks_events_read() {
         let pool = db::connect(":memory:").await.unwrap();
         let mut rx = subscribe();
-        let first = add(
-            &pool,
-            InboxKind::RunFinished,
-            "Fix it finished",
-            Some("/chats/c1"),
-            None,
-            1,
-        )
-        .await
-        .unwrap();
-        let second = add(&pool, InboxKind::UsageAlert, "Budget at 80%", None, None, 2)
+        let about = About {
+            link: Some("/chats/c1"),
+            ..Default::default()
+        };
+        let first = add(&pool, InboxKind::RunFinished, "Fix it finished", about, 1)
+            .await
+            .unwrap();
+        let second = add(&pool, InboxKind::UsageAlert, "Budget", About::default(), 2)
             .await
             .unwrap();
         assert_eq!(rx.recv().await.unwrap(), first);

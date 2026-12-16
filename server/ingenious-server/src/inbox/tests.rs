@@ -60,6 +60,7 @@ async fn approvals_and_finished_or_failed_turns_become_inbox_events() {
     let (state, session, chat) = state().await;
     let made = record(&state, &approval(&session.id), 10).await.unwrap();
     assert_eq!(made.kind, InboxKind::ApprovalRequested);
+    assert_eq!(made.call_id.as_deref(), Some("t1"));
     assert_eq!(made.title, session.title);
     assert_eq!(
         made.link.as_deref(),
@@ -124,6 +125,20 @@ async fn approvals_and_finished_or_failed_turns_become_inbox_events() {
             InboxKind::ApprovalRequested
         ]
     );
+}
+
+#[tokio::test]
+async fn answering_a_card_marks_its_event_read() {
+    let (state, session, _) = state().await;
+    record(&state, &approval(&session.id), 10).await.unwrap();
+    let resolved = SessionEvent::ApprovalResolved {
+        session_id: session.id.clone(),
+        call_id: "t1".into(),
+        decision: api_types::ApprovalDecision::Approve,
+    };
+    assert!(record(&state, &resolved, 11).await.is_none());
+    let events = services::inbox::list(&state.db).await.unwrap();
+    assert!(events[0].read);
 }
 
 #[tokio::test]

@@ -71,7 +71,11 @@ export type InboxEvent = { id: string, kind: InboxKind, title: string,
 /**
  * The app path it opens, such as `/projects/p1/sessions/s1`.
  */
-link: string | null, session_id: string | null, read: boolean, 
+link: string | null, session_id: string | null, 
+/**
+ * The approval card or question to answer, for those kinds.
+ */
+call_id: string | null, read: boolean, 
 /**
  * Milliseconds since the Unix epoch.
  */
