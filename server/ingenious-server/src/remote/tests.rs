@@ -521,3 +521,206 @@ async fn a_session_runs_on_a_machine_reached_over_ssh() {
     // Closing the tunnel stops its program.
     close_tunnels().await;
 }
+
+/// Replies "local reply" and keeps each request's conversation as text.
+#[derive(Default)]
+struct Recording(Mutex<Vec<String>>);
+
+impl ModelClient for Recording {
+    fn stream(&self, request: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("{:?}", request.messages));
+        let (tx, rx) = mpsc::channel(1);
+        tokio::spawn(async move {
+            let _ = tx
+                .send(Ok(ModelEvent::TextDelta("local reply".into())))
+                .await;
+        });
+        rx
+    }
+}
+
+/// The parts of a session's events its view shows, without their numbers.
+async fn history(local: &str, sid: &str) -> Vec<Value> {
+    get_json(&format!("{local}/api/sessions/{sid}/events"))
+        .await
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] != "error")
+        .map(|e| {
+            let mut e = e.clone();
+            let fields = e.as_object_mut().unwrap();
+            fields.remove("seq");
+            fields.remove("ts");
+            e
+        })
+        .collect()
+}
+
+/// Runs one turn ("first" → "one") of a remote session, and waits until
+/// this server keeps a copy of its log.
+async fn ran_remotely() -> (String, String, Arc<AppState>, Arc<Recording>, String) {
+    let (remote_model, _) = Scripted::new(vec![text("one")]);
+    let (remote, remote_repo, _) = server(remote_model).await;
+    let recording = Arc::new(Recording::default());
+    let (local, repo, state) = server(recording.clone()).await;
+    let pid = remote_project(&local, &repo, &remote, &remote_repo).await;
+    let (_, session) = post_json(&format!("{local}/api/projects/{pid}/sessions"), json!({})).await;
+    let sid = session["id"].as_str().unwrap().to_string();
+    let mut ws = browser(&local).await;
+    send(
+        &mut ws,
+        json!({ "type": "send_message", "session_id": sid, "text": "first" }),
+    )
+    .await;
+    until(&mut ws, &sid, "turn_ended").await;
+    let log = state.events.log().unwrap().clone();
+    for _ in 0..100 {
+        if log.copy(&sid).unwrap().is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    (local, sid, state, recording, remote)
+}
+
+#[tokio::test]
+async fn a_remote_session_s_log_is_kept_here() {
+    let (_, sid, state, _, _) = ran_remotely().await;
+    let copy = state
+        .events
+        .log()
+        .unwrap()
+        .copy(&sid)
+        .unwrap()
+        .expect("a copy of the remote log is kept");
+    let conversation = format!("{copy:?}");
+    assert!(conversation.contains("first") && conversation.contains("one"));
+    assert!(copy
+        .iter()
+        .any(|r| matches!(r, services::log::LogRecord::Message { .. })));
+}
+
+#[tokio::test]
+async fn a_remote_session_resumes_here_with_the_same_history() {
+    let (local, sid, _, recording, _) = ran_remotely().await;
+    let before = history(&local, &sid).await;
+
+    let (status, session) = post_json(
+        &format!("{local}/api/sessions/{sid}/resume-here"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, 200, "{session}");
+    assert_eq!(session["id"], sid.as_str());
+    assert_eq!(
+        get_json(&format!("{local}/api/sessions/{sid}/remote")).await,
+        Value::Null
+    );
+    assert_eq!(history(&local, &sid).await, before);
+
+    // The next message runs here, with the conversation it had there.
+    let mut ws = browser(&local).await;
+    send(
+        &mut ws,
+        json!({ "type": "send_message", "session_id": sid, "text": "second" }),
+    )
+    .await;
+    let events = until(&mut ws, &sid, "turn_ended").await;
+    assert!(events
+        .iter()
+        .any(|e| e["type"] == "output" && e["chunk"] == "local reply"));
+    let requests = recording.0.lock().unwrap().clone();
+    assert_eq!(requests.len(), 1);
+    for said in ["first", "one", "second"] {
+        assert!(
+            requests[0].contains(said),
+            "{said} missing: {}",
+            requests[0]
+        );
+    }
+    // Resumed once; it runs here now.
+    let (status, _) = post_json(
+        &format!("{local}/api/sessions/{sid}/resume-here"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, 409);
+}
+
+#[tokio::test]
+async fn a_session_resumes_from_the_kept_copy_once_its_machine_is_gone() {
+    let (local, sid, state, recording, _) = ran_remotely().await;
+    let before = history(&local, &sid).await;
+    forget(&sid);
+    let closed = {
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    let mut row = db::remote::remote_session(&state.db, &sid)
+        .await
+        .unwrap()
+        .unwrap();
+    row.target = format!("http://127.0.0.1:{closed}");
+    db::remote::set_remote_session(&state.db, &row)
+        .await
+        .unwrap();
+
+    let (status, body) = post_json(
+        &format!("{local}/api/sessions/{sid}/resume-here"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(history(&local, &sid).await, before);
+
+    let mut ws = browser(&local).await;
+    send(
+        &mut ws,
+        json!({ "type": "send_message", "session_id": sid, "text": "second" }),
+    )
+    .await;
+    until(&mut ws, &sid, "turn_ended").await;
+    assert!(recording.0.lock().unwrap()[0].contains("first"));
+}
+
+#[tokio::test]
+async fn a_session_with_no_kept_log_and_no_machine_cannot_resume() {
+    let (local, repo, state) = server(Scripted::new(vec![]).0).await;
+    let (_, project) = post_json(&format!("{local}/api/projects"), json!({ "path": repo })).await;
+    let pid = project["id"].as_str().unwrap();
+    let (session, _) = services::projects::create_session(&state.db, pid, None)
+        .await
+        .unwrap();
+    let closed = {
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    db::remote::set_remote_session(
+        &state.db,
+        &RemoteSessionRow {
+            session_id: session.id.clone(),
+            target: format!("http://127.0.0.1:{closed}"),
+            server_port: 3000,
+            remote_session_id: "gone".into(),
+            last_seq: 0,
+        },
+    )
+    .await
+    .unwrap();
+
+    let (status, body) = post_json(
+        &format!("{local}/api/sessions/{}/resume-here", session.id),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, 502);
+    assert!(body["error"]
+        .as_str()
+        .unwrap()
+        .contains("no copy of its log is kept"));
+    assert!(remote_row(&state, &session.id).await.is_some());
+}

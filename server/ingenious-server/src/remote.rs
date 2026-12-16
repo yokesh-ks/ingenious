@@ -6,6 +6,8 @@
 //! interrupts to it and relays its events back, so the browser uses the
 //! same interface and the events come from the remote server. A machine
 //! that cannot be reached is reported, and the session runs here instead.
+//! After each remote turn this server keeps a copy of the remote session's
+//! log, so the session can be resumed here with the same history.
 
 use std::{
     collections::HashMap,
@@ -46,6 +48,8 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/projects/{id}/remote/check", post(check_remote))
         .route("/sessions/{id}/remote", get(session_remote))
+        .route("/sessions/{id}/log", get(session_log))
+        .route("/sessions/{id}/resume-here", post(resume_here))
 }
 
 type ApiResult<T> = Result<Json<T>, ApiFailure>;
@@ -482,6 +486,134 @@ pub(crate) async fn create_remote_session(
     Ok(session)
 }
 
+/// A session's whole log as written, so the server of the machine that
+/// started it can keep a copy and resume it (PRD §6.1 Sessions and resume).
+async fn session_log(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<Value>> {
+    services::projects::get_session(&state.db, &id).await?;
+    let Some(log) = state.events.log().cloned() else {
+        return Ok(Json(Vec::new()));
+    };
+    tokio::task::spawn_blocking(move || log.raw(&id))
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?
+        .map(Json)
+        .map_err(|e| ApiFailure::internal(e.to_string()))
+}
+
+/// Keeps a fresh copy of a remote session's log beside this server's
+/// session logs.
+async fn keep_copy(
+    events: &EventService,
+    base: &str,
+    row: &RemoteSessionRow,
+) -> Result<(), String> {
+    let records: Vec<Value> =
+        call(client().get(format!("{base}/api/sessions/{}/log", row.remote_session_id))).await?;
+    let Some(log) = events.log().cloned() else {
+        return Ok(());
+    };
+    let id = row.session_id.clone();
+    tokio::task::spawn_blocking(move || log.save_copy(&id, &records))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Whether a log's last turn has not ended.
+fn ends_in_turn(records: &[services::log::LogRecord]) -> bool {
+    let mut open = false;
+    for record in records {
+        if let services::log::LogRecord::Event { event, .. } = record {
+            match event {
+                SessionEvent::TurnStarted { .. } => open = true,
+                SessionEvent::TurnEnded { .. } => open = false,
+                _ => {}
+            }
+        }
+    }
+    open
+}
+
+/// Carries a session that ran on another machine on here: its log becomes
+/// the copy of the remote log, refreshed now when the machine answers, and
+/// its next message runs on this machine with the history it had there
+/// (PRD §6.2 Remote execution, §6.1 Sessions and resume).
+async fn resume_here(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Session> {
+    services::projects::get_session(&state.db, &id).await?;
+    let Some(row) = remote_row(&state, &id).await else {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "this session already runs on this machine",
+        ));
+    };
+    if is_running(&id) {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            format!(
+                "the session is in a turn on {}; stop it or let it finish first",
+                row.target
+            ),
+        ));
+    }
+    let Some(log) = state.events.log().cloned() else {
+        return Err(ApiFailure::internal("this server keeps no session logs"));
+    };
+    let refreshed = match base_url(&row.target, row.server_port).await {
+        Ok(base) => keep_copy(&state.events, &base, &row).await,
+        Err(err) => Err(err),
+    };
+    let copy = {
+        let (log, id) = (log.clone(), id.clone());
+        tokio::task::spawn_blocking(move || log.copy(&id))
+            .await
+            .map_err(|e| ApiFailure::internal(e.to_string()))?
+            .map_err(|e| ApiFailure::internal(e.to_string()))?
+    };
+    let Some(copy) = copy else {
+        let reason = refreshed.err().unwrap_or_default();
+        return Err(ApiFailure::new(
+            StatusCode::BAD_GATEWAY,
+            format!(
+                "cannot reach {} and no copy of its log is kept yet: {reason}",
+                row.target
+            ),
+        ));
+    };
+    // A turn still running there would be cut off; one whose machine went
+    // away mid-turn is closed as failed when the session opens here.
+    if refreshed.is_ok() && ends_in_turn(&copy) {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            format!(
+                "the session is in a turn on {}; stop it or let it finish first",
+                row.target
+            ),
+        ));
+    }
+    forget(&id);
+    {
+        let id = id.clone();
+        tokio::task::spawn_blocking(move || log.adopt_copy(&id))
+            .await
+            .map_err(|e| ApiFailure::internal(e.to_string()))?
+            .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    }
+    db::remote::clear_remote_session(&state.db, &id)
+        .await
+        .map_err(db_failure)?;
+    state.agent.close_session(&id);
+    crate::routes::ensure_open(&state, &id).await;
+    let mut session = services::projects::get_session(&state.db, &id).await?;
+    session.running = state.agent.is_running(&id);
+    Ok(Json(session))
+}
+
 /// A live connection to a remote session's server.
 struct Link {
     /// Messages for the remote server, already addressed to its session.
@@ -708,6 +840,15 @@ impl Relay {
             SessionEvent::TurnEnded { .. } => {
                 self.link.running.store(false, Ordering::Relaxed);
                 save_now = true;
+                // Keep the session's log here too, so it can resume here
+                // even once that machine is gone.
+                let (events, base, row) =
+                    (self.events.clone(), self.base.clone(), self.row.clone());
+                tokio::spawn(async move {
+                    if let Err(err) = keep_copy(&events, &base, &row).await {
+                        tracing::warn!(%err, session = %row.session_id, "cannot keep a copy of a remote log");
+                    }
+                });
             }
             SessionEvent::SessionTitle { title, .. } => {
                 if let Err(err) = services::projects::update_session(

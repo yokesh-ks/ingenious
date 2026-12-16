@@ -316,3 +316,59 @@ fn a_transcript_of_an_old_log_keeps_its_text_chunks() {
     let transcript = log.transcript("a").unwrap();
     assert!(matches!(&transcript[0].event, SessionEvent::Output { chunk, .. } if chunk == "hello"));
 }
+
+#[test]
+fn a_remote_session_s_log_is_kept_and_adopted_without_file_baselines() {
+    let path = dir();
+    let remote = SessionLog::open(path.join("remote")).unwrap();
+    remote.append_event(&output("r1", "hello")).unwrap();
+    remote
+        .append(
+            "r1",
+            &LogRecord::Message {
+                message: json!({"role":"user","content":"hi"}),
+            },
+        )
+        .unwrap();
+    remote
+        .append(
+            "r1",
+            &LogRecord::Original {
+                path: "a.txt".into(),
+                content: Some("old".into()),
+            },
+        )
+        .unwrap();
+    remote.append_event(&output("r1", "again")).unwrap();
+
+    let log = SessionLog::open(path.join("local")).unwrap();
+    // Relayed here with more events than the remote one, as a lost
+    // connection's notice adds.
+    for chunk in ["hello", "notice", "again"] {
+        log.append_event(&output("l1", chunk)).unwrap();
+    }
+    assert!(!log.adopt_copy("l1").unwrap(), "no copy is kept yet");
+    log.save_copy("l1", &remote.raw("r1").unwrap()).unwrap();
+    let copy = log.copy("l1").unwrap().unwrap();
+    assert_eq!(copy.len(), 4);
+
+    assert!(log.adopt_copy("l1").unwrap());
+    let records = log.read("l1").unwrap();
+    assert_eq!(records.len(), 3, "the file baseline is left out");
+    assert!(matches!(&records[1], LogRecord::Message { .. }));
+    let events = log.events_after("l1", 0).unwrap();
+    assert_eq!(
+        events.iter().map(|e| e.seq).collect::<Vec<_>>(),
+        vec![1, 2],
+        "the remote numbers"
+    );
+    assert_eq!(events[0].event.session_id(), "l1");
+    // Later events go above every number browsers have seen.
+    assert_eq!(log.append_event(&output("l1", "next")).unwrap(), Some(4));
+    assert!(log.copy("l1").unwrap().is_none(), "the copy is used up");
+
+    log.save_copy("l1", &remote.raw("r1").unwrap()).unwrap();
+    log.remove("l1").unwrap();
+    assert!(log.copy("l1").unwrap().is_none());
+    let _ = fs::remove_dir_all(path);
+}
