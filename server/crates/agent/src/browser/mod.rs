@@ -2,7 +2,7 @@
 //! installed Chrome, Edge or Chromium over the DevTools Protocol and reads
 //! a page as headings, text and numbered controls. With Use my browser
 //! on, the same page driver works in an approved tab of the user's own
-//! browser instead (`user_tab`, ADR 0025).
+//! browser instead (`user_tab`, ADR 0024).
 
 pub mod cdp;
 pub mod detect;
@@ -40,7 +40,7 @@ pub enum BrowserBackend {
     /// The agent's own headless browser; dropping it kills the process.
     Headless(Child),
     /// A tab the agent opened in the user's browser, with the user's
-    /// approval; dropping it hands the tab back (ADR 0025).
+    /// approval; dropping it hands the tab back (ADR 0024).
     UserTab(user_tab::Lease),
     /// A page in a browser started elsewhere, such as a stand-in in tests;
     /// nothing to clean up.

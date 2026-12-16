@@ -2,7 +2,7 @@
 //! numbered requests, matched responses, and events for whoever listens,
 //! such as the live view's screencast (ADR 0017). A connection to a whole
 //! browser can be bound to one tab's session, with a gate every request
-//! passes first (Use my browser, ADR 0025).
+//! passes first (Use my browser, ADR 0024).
 
 use std::{
     collections::HashMap,

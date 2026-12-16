@@ -1,4 +1,4 @@
-# 0024. Run remote sessions on an Ingenious server over an SSH tunnel
+# 0023. Run remote sessions on an Ingenious server over an SSH tunnel
 
 - **Status:** Proposed
 - **Date:** 2026-12-16

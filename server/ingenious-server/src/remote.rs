@@ -1,5 +1,5 @@
 //! Sessions that run on another machine (PRD §6.2 Remote execution, ADR
-//! 0024). A project can name another machine where an Ingenious server
+//! 0023). A project can name another machine where an Ingenious server
 //! runs, reached over an SSH tunnel or at an `http://` address. A new
 //! session in that project is created on that server; this server keeps a
 //! session record of its own, forwards the browser's messages, approvals and
