@@ -17,6 +17,7 @@ import {
   WorkspacePanelProvider,
 } from "@/features/workspace-panel/workspace-panel-context";
 import { t } from "@/i18n";
+import { useLocale } from "@/i18n/use-locale";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 import ChatPage from "@/pages/ChatPage";
 import ComingSoonPage from "@/pages/ComingSoonPage";
@@ -96,7 +97,7 @@ function useSettingsOpensItsFirstPage(path: string) {
   }, [path]);
 }
 
-export default function App() {
+function AppShell() {
   const path = usePath();
   const sectionId = sectionForPath(path)?.id;
   const onWork = sectionId === "work";
@@ -148,4 +149,11 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+/** The app, rebuilt whenever the language changes, so every label, including
+ * those worked out once per component, is shown in the new language. */
+export default function App() {
+  const { locale } = useLocale();
+  return <AppShell key={locale} />;
 }

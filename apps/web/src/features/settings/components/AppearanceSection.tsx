@@ -1,6 +1,8 @@
 import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { selectClass } from "@/features/sandbox/components/ModelFields";
 import { type ThemePreference, useTheme } from "@/hooks/use-theme";
-import { t } from "@/i18n";
+import { LOCALES, t } from "@/i18n";
+import { useLocale } from "@/i18n/use-locale";
 
 const OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
   {
@@ -26,10 +28,43 @@ const OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
   },
 ];
 
-/** Picks the theme: a fixed one, or whatever the system uses. */
+/** Picks the UI's language among those translated end to end. */
+function LanguagePicker() {
+  const { locale, setLocale } = useLocale();
+  return (
+    <label className="flex max-w-xs flex-col gap-1 text-sm">
+      {t("settings.appearanceSection.language")}
+      <select className={selectClass} value={locale} onChange={(e) => setLocale(e.target.value)}>
+        {LOCALES.map((option) => (
+          <option key={option.id} value={option.id} lang={option.id}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Picks the theme (a fixed one, or whatever the system uses) and the
+ * language. */
 export default function AppearanceSection() {
   const { preference, setPreference } = useTheme();
 
+  return (
+    <div className="flex flex-col gap-6">
+      <ThemePicker preference={preference} setPreference={setPreference} />
+      <LanguagePicker />
+    </div>
+  );
+}
+
+function ThemePicker({
+  preference,
+  setPreference,
+}: {
+  preference: ThemePreference;
+  setPreference: (preference: ThemePreference) => void;
+}) {
   return (
     <fieldset className="grid grid-cols-3 gap-3">
       <legend className="sr-only">{t("settings.appearanceSection.theme")}</legend>
