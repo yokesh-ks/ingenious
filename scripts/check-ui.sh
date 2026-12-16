@@ -40,6 +40,8 @@ if command -v cargo-nextest > /dev/null 2>&1; then
 else
 	cargo test --workspace --features "$features"
 fi
+# How much of English each language covers (Issue #643).
+cargo run -q -p i18n --example coverage
 for arg in "$@"; do
 	case "$arg" in
 	--build) (cd app && dx build --platform web && dx build --platform desktop) ;;

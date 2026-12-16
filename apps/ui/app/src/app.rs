@@ -62,6 +62,7 @@ pub fn App() -> Element {
     crate::i18n::use_language_provider();
     crate::shell::prefs::use_shell_prefs_provider();
     rsx! {
+        // i18n: not translatable (the product name).
         document::Title { "Ingenious" }
         document::Link { rel: "stylesheet", href: TAILWIND }
         Router::<Route> {}

@@ -6,6 +6,7 @@ use icons::{Check, Copy};
 use platform::{Platform, PlatformError};
 
 use crate::capabilities::use_platform;
+use crate::i18n::t;
 
 /// Copy `text` with this machine's clipboard.
 pub async fn copy(platform: &Platform, text: &str) -> Result<(), PlatformError> {
@@ -13,7 +14,8 @@ pub async fn copy(platform: &Platform, text: &str) -> Result<(), PlatformError> 
 }
 
 #[component]
-pub fn CopyButton(text: String, #[props(default = "Copy".to_owned())] label: String) -> Element {
+pub fn CopyButton(text: String, label: Option<String>) -> Element {
+    let label = label.unwrap_or_else(|| t("common.copy"));
     let platform = use_platform();
     let mut copied = use_signal(|| false);
     let why = platform.clipboard.unavailable();
@@ -34,7 +36,7 @@ pub fn CopyButton(text: String, #[props(default = "Copy".to_owned())] label: Str
             },
             if copied() {
                 Check { class: "size-4" }
-                "Copied"
+                {t("common.copied")}
             } else {
                 Copy { class: "size-4" }
                 {label}

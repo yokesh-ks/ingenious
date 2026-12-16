@@ -171,7 +171,11 @@ working.
   [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
   Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
   and never write words in place; the test `app/tests/catalogue.rs`
-  fails on a missing or unused key.
+  fails on a missing or unused key, on a translation whose placeholders
+  differ from English, and on words written in a view (mark a literal
+  that must stay, such as the product name, with
+  `// i18n: not translatable`). `scripts/check-ui.sh` prints each
+  language's coverage.
 - `locales/`: the one catalogue of interface text every surface reads,
   `en.json` first, with English filling any missing key (ADR
   [0026](docs/decisions/0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md)).

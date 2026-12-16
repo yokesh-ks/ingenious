@@ -1,6 +1,9 @@
 //! The component gallery: every copied Rust/UI component with its upstream
 //! demos, so a change to the tokens or a component can be checked by eye in
 //! light and dark (Issue #620).
+//!
+//! i18n: not translatable. The gallery is a tool for people working on the
+//! UI and shows component names in English.
 
 use std::collections::BTreeSet;
 
