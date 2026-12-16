@@ -207,6 +207,77 @@ JavaScript application code in the shipped apps.
 | Chrome Extension | A browser-extension stack chosen in an ADR |
 | Marketing website | Astro |
 
+### 5.2 Human-language localization
+
+The Multi-Language addendum (v0.2) asks that people use Ingenious in their
+own language. It covers human-language text in the desktop app, the web
+app, the Android app and the Chrome Extension. Support for programming
+languages is a separate matter.
+
+**Goals:** people use the app in their preferred language; onboarding and
+task completion improve for developers whose first language is not
+English; Indian regional languages and the main global developer
+languages are supported without translating code; and adding a language
+needs no code change.
+
+**Non-goals for the MVP:** translating programming languages, code
+keywords, API names, CLI flags, stack traces or package names; localizing
+editor behaviour or compiler output; right-to-left layout (Arabic is
+phase 2); and voice interfaces or localized AI chat responses.
+
+| Phase | Languages (BCP 47 codes) |
+| :--- | :--- |
+| **Source** | English (`en`) |
+| **M1 (MVP)** | Hindi (`hi`), Tamil (`ta`), Telugu (`te`), Kannada (`kn`), Spanish (`es`), Simplified Chinese (`zh-Hans`), French (`fr`), German (`de`), Japanese (`ja`) |
+| **M2** | Arabic (`ar`, right to left), Brazilian Portuguese (`pt-BR`), Korean (`ko`), Malayalam (`ml`), Marathi (`mr`), Bengali (`bn`), Gujarati (`gu`) |
+| **M3** | Further languages on demand, such as Traditional Chinese, Russian, Indonesian, Turkish, Vietnamese, Italian, Polish and Thai |
+
+**Milestones:** M0 builds the localization system, extracts every string
+and sets the English baseline; M1 ships the MVP languages; M2 adds Arabic
+with right-to-left layout and the other phase 2 languages; M3 adds
+languages as people ask for them.
+
+**Requirements:**
+
+| ID | Requirement |
+| :--- | :--- |
+| FR1 | A language selector in Settings and in onboarding |
+| FR2 | The language preference persists across sessions and surfaces |
+| FR3 | UI strings, onboarding, notifications, plan text, help content and common errors are localized |
+| FR4 | Code, API names, CLI flags, stack traces and technical identifiers stay in English |
+| FR5 | A shared technical glossary keeps terms consistent across languages |
+| FR6 | A missing translation falls back to English, key by key |
+| FR7 | Dates, numbers and currency follow the locale |
+| FR8 | Translations carry string IDs, versions and review status |
+| FR9 | Tamil, Telugu and Kannada scripts render correctly |
+| FR10 | A pseudo-localization mode finds untranslated and clipped text before release |
+
+- **No hard-coded UI strings:** every string a person reads comes from
+  the catalogue by key, and CI fails on a missing key.
+- **Switching:** changing language does not reload the app where that
+  can be avoided.
+- **Quality:** native speakers review every MVP language before general
+  availability; localized screens meet WCAG 2.1 AA basics.
+- **Content rules:** translate instructional text and keep technical
+  terms such as `API`, `async` and `JWT` in English where that reads
+  naturally; never translate keywords, function names or error codes;
+  show each language's name in its own script, such as தமிழ், తెలుగు,
+  ಕನ್ನಡ, हिन्दी, 日本語, Deutsch and Français.
+- **Consistency:** the desktop and web UI, the Android app and the
+  extension share one catalogue and one glossary.
+- **Success measures:** at least 90% translation coverage for each MVP
+  language; at least 25% of people in target markets choose a language
+  other than English; better onboarding and task completion than the
+  English-only baseline; fewer language-related support requests; and no
+  rise in crash or error rates.
+- **Risks:** poor translation of technical terms (the glossary and native
+  developer review), broken Indic rendering (script QA and
+  pseudo-localization), awkward mixing of English terms (native review),
+  upkeep of translations (string IDs and review status) and missing
+  strings in production (English fallback and a CI key check).
+
+ADR 0026 records the catalogue format, locale codes and fallback rules.
+
 ## 6. Core navigation and global productivity surfaces
 
 ### 6.1 SideRail features (exactly 9)

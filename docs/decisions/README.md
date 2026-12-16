@@ -33,3 +33,4 @@ new ADR that supersedes the old one. See
 | [0023](0023-run-remote-sessions-on-an-ingenious-server-over-an-ssh-tunnel.md) | Run remote sessions on an Ingenious server over an SSH tunnel | Proposed | 2026-12-16 |
 | [0024](0024-reach-the-users-browser-over-cdp-with-a-tab-allow-list.md) | Reach the user's browser over the DevTools Protocol with a tab allow-list | Proposed | 2026-12-16 |
 | [0025](0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md) | Build desktop and web from one Dioxus UI with vendored Rust/UI | Proposed | 2026-12-16 |
+| [0026](0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md) | Localize every surface from one JSON catalogue with English fallback | Proposed | 2026-12-16 |
