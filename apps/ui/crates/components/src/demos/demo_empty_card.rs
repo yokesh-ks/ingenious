@@ -1,5 +1,5 @@
+use crate::icon::{ArrowUpRight, Folder};
 use dioxus::prelude::*;
-use icons::{ArrowUpRight, Folder};
 
 use crate::ui::button::{Button, ButtonVariant};
 use crate::ui::card::{Card, CardContent};

@@ -1,5 +1,5 @@
+use crate::icon::{ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown, CircleX};
 use dioxus::prelude::*;
-use icons::{ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown, CircleX};
 
 use crate::ui::dropdown_menu::{
     DropdownMenu, DropdownMenuAction, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,

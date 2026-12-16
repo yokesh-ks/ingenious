@@ -1,5 +1,5 @@
+use crate::icon::Calendar;
 use dioxus::prelude::*;
-use icons::Calendar;
 
 use crate::ui::avatar::{Avatar, AvatarFallback, AvatarImage};
 use crate::ui::button::{Button, ButtonVariant};

@@ -16,4 +16,5 @@
 
 pub mod demos;
 pub mod hooks;
+pub mod icon;
 pub mod ui;

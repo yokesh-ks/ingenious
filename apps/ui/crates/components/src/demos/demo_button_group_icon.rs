@@ -1,5 +1,5 @@
+use crate::icon::{Minus, Plus};
 use dioxus::prelude::*;
-use icons::{Minus, Plus};
 
 use crate::ui::button::{Button, ButtonSize, ButtonVariant};
 use crate::ui::button_group::{ButtonGroup, ButtonGroupOrientation};

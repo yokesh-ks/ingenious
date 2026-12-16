@@ -1,5 +1,5 @@
+use crate::icon::{CircleAlert, Cloud, Search};
 use dioxus::prelude::*;
-use icons::{CircleAlert, Cloud, Search};
 
 use crate::ui::button::{Button, ButtonVariant};
 

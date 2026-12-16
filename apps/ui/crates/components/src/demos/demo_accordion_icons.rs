@@ -1,5 +1,5 @@
+use crate::icon::{AlignHorizontalSpaceAround, Blocks, Compass, LogIn, PanelLeft, Search};
 use dioxus::prelude::*;
-use icons::{AlignHorizontalSpaceAround, Blocks, Compass, LogIn, PanelLeft, Search};
 
 use crate::ui::accordion::{
     Accordion, AccordionContent, AccordionItem, AccordionLink, AccordionTitle, AccordionTrigger,

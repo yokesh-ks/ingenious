@@ -13,25 +13,57 @@ use crate::capabilities::use_platform;
 /// app it replaces.
 pub const LANGUAGE: &str = "language";
 
+/// The preference that turns on QA mode, which offers the pseudo-locale;
+/// set it to `on`. The desktop app also turns it on when `INGENIOUS_QA`
+/// is set.
+pub const QA: &str = "qa";
+
+/// Whether QA mode is on for this device.
+pub fn qa_mode(platform: &platform::Platform) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::var_os("INGENIOUS_QA").is_some() {
+        return true;
+    }
+    platform.preferences.get(QA).as_deref() == Some("on")
+}
+
+/// The languages a person can pick: the offered catalogues, and the
+/// pseudo-locale in QA mode.
+pub fn languages(qa: bool) -> Vec<i18n::Locale> {
+    let mut all = i18n::offered();
+    if qa {
+        all.push(i18n::PSEUDO);
+    }
+    all
+}
+
 /// Where the host keeps the preferences every surface shares.
 pub const INTERFACE_PATH: &str = "/api/settings/interface";
 
 /// The language to start in: the one chosen on this device, else the one
 /// the browser or system asks for, each only when the catalogue has it;
 /// otherwise English.
-pub fn initial(stored: Option<String>, system: Option<String>) -> &'static str {
+pub fn initial(stored: Option<String>, system: Option<String>, qa: bool) -> &'static str {
     [stored, system]
         .into_iter()
         .flatten()
-        .find_map(|id| offered(&id))
+        .find_map(|id| offered(&id, qa))
         .unwrap_or(i18n::SOURCE)
 }
 
-/// The catalogue's id for `id`, if the catalogue has that language.
-fn offered(id: &str) -> Option<&'static str> {
+/// The catalogue's id for `id`, if that language can be picked.
+fn offered(id: &str, qa: bool) -> Option<&'static str> {
     let locale = i18n::resolve(id);
+    if locale == i18n::PSEUDO {
+        return qa.then_some(locale.id);
+    }
     let language = id.split('-').next().unwrap_or(id);
     (locale.id == id || locale.id == language).then_some(locale.id)
+}
+
+/// Whether QA mode is on, read from the platform in context.
+fn qa_here() -> bool {
+    try_consume_context::<platform::Platform>().is_some_and(|platform| qa_mode(&platform))
 }
 
 /// Provide the chosen language to every view, once, at the root, then
@@ -42,6 +74,7 @@ pub fn use_language_provider() -> Signal<&'static str> {
         Signal::new(initial(
             platform.preferences.get(LANGUAGE),
             platform.preferences.system_language(),
+            qa_mode(&platform),
         ))
     });
     use_hook(|| {
@@ -82,7 +115,11 @@ pub fn choose(language: Signal<&'static str>, id: &str) {
 
 /// Take the language another surface chose, as the host reports it.
 pub fn apply(language: Signal<&'static str>, shared: &InterfacePreferences) {
-    if let Some(id) = shared.language.as_deref().and_then(offered) {
+    if let Some(id) = shared
+        .language
+        .as_deref()
+        .and_then(|id| offered(id, qa_here()))
+    {
         set_here(language, id);
     }
 }
@@ -187,17 +224,25 @@ mod tests {
 
     #[test]
     fn an_unknown_or_missing_language_starts_in_english() {
-        assert_eq!(initial(None, None), "en");
-        assert_eq!(initial(Some("xx".into()), None), "en");
-        assert_eq!(initial(Some("es".into()), None), "es");
+        assert_eq!(initial(None, None, false), "en");
+        assert_eq!(initial(Some("xx".into()), None, false), "en");
+        assert_eq!(initial(Some("es".into()), None, false), "es");
     }
 
     #[test]
     fn with_no_choice_the_system_language_is_used_when_offered() {
-        assert_eq!(initial(None, Some("es-MX".into())), "es");
-        assert_eq!(initial(None, Some("xx-YY".into())), "en");
-        assert_eq!(initial(Some("en".into()), Some("es".into())), "en");
-        assert_eq!(initial(Some("xx".into()), Some("es".into())), "es");
+        assert_eq!(initial(None, Some("es-MX".into()), false), "es");
+        assert_eq!(initial(None, Some("xx-YY".into()), false), "en");
+        assert_eq!(initial(Some("en".into()), Some("es".into()), false), "en");
+        assert_eq!(initial(Some("xx".into()), Some("es".into()), false), "es");
+    }
+
+    #[test]
+    fn the_pseudo_locale_is_offered_only_in_qa_mode() {
+        assert_eq!(initial(Some("en-XA".into()), None, false), "en");
+        assert_eq!(initial(Some("en-XA".into()), None, true), "en-XA");
+        assert!(!languages(false).contains(&i18n::PSEUDO));
+        assert!(languages(true).contains(&i18n::PSEUDO));
     }
 
     #[test]

@@ -29,6 +29,14 @@ if [ -n "$named" ]; then
 	echo "$named" >&2
 	exit 1
 fi
+# Icons come from crates/components/src/icon.rs, which hides them from
+# screen readers; the icons crate's own components add an English title.
+named=$(grep -rlE 'use icons::|icons::(DioxusIcon|[A-Z][A-Za-z0-9]* *\{)' app/src crates/components/src | grep -v '^crates/components/src/icon.rs$' || true)
+if [ -n "$named" ]; then
+	echo "ui: these files use the icons crate directly; use components::icon instead:" >&2
+	echo "$named" >&2
+	exit 1
+fi
 cargo clippy --workspace --all-targets --features ingenious-ui/desktop -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features ingenious-ui/web -- -D warnings
 # Tests run under cargo nextest where it is installed (CI installs it);

@@ -1,5 +1,5 @@
+use crate::icon::ChevronsUpDown;
 use dioxus::prelude::*;
-use icons::ChevronsUpDown;
 
 use crate::ui::dropdown_menu::{
     DropdownMenu, DropdownMenuAction, DropdownMenuAlign, DropdownMenuContent, DropdownMenuGroup,

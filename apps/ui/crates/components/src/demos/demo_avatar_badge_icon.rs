@@ -1,5 +1,5 @@
+use crate::icon::Plus;
 use dioxus::prelude::*;
-use icons::Plus;
 
 use crate::ui::avatar::{Avatar, AvatarBadge, AvatarFallback, AvatarImage};
 

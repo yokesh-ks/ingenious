@@ -1,5 +1,5 @@
+use crate::icon::{Bold, Italic, Underline};
 use dioxus::prelude::*;
-use icons::{Bold, Italic, Underline};
 
 use crate::ui::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupVariant};
 

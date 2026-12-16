@@ -1,5 +1,5 @@
+use crate::icon::{Check, CreditCard, Info, Mail, Search, Star};
 use dioxus::prelude::*;
-use icons::{Check, CreditCard, Info, Mail, Search, Star};
 
 use crate::ui::input_group::{InputGroup, InputGroupAddon, InputGroupAddonAlign, InputGroupInput};
 

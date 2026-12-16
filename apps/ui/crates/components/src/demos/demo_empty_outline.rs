@@ -1,5 +1,5 @@
+use crate::icon::{Cloud, Upload};
 use dioxus::prelude::*;
-use icons::{Cloud, Upload};
 
 use crate::ui::button::{Button, ButtonSize, ButtonVariant};
 use crate::ui::empty::{

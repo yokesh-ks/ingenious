@@ -1,5 +1,5 @@
+use crate::icon::{ChevronRight, Ellipsis};
 use dioxus::prelude::*;
-use icons::{ChevronRight, Ellipsis};
 use tw_merge::tw_merge;
 
 #[component]

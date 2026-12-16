@@ -1,5 +1,5 @@
+use crate::icon::{ArrowUp, AtSign, ChevronDown, Globe, Paperclip, WandSparkles};
 use dioxus::prelude::*;
-use icons::{ArrowUp, AtSign, ChevronDown, Globe, Paperclip, WandSparkles};
 
 use crate::ui::badge::{Badge, BadgeVariant};
 use crate::ui::input_group::{

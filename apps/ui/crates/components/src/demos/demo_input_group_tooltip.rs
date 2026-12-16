@@ -1,5 +1,5 @@
+use crate::icon::Info;
 use dioxus::prelude::*;
-use icons::Info;
 
 use crate::ui::field::{Field, FieldGroup, FieldLabel};
 use crate::ui::input_group::{

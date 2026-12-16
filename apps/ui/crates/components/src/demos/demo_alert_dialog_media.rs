@@ -1,5 +1,5 @@
+use crate::icon::CirclePlus;
 use dioxus::prelude::*;
-use icons::CirclePlus;
 
 use crate::ui::alert_dialog::{
     AlertDialog, AlertDialogBody, AlertDialogClose, AlertDialogContent, AlertDialogDescription,

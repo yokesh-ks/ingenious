@@ -1,5 +1,5 @@
+use crate::icon::{ExternalLink, Mail};
 use dioxus::prelude::*;
-use icons::{ExternalLink, Mail};
 
 use crate::ui::button::{Button, ButtonVariant};
 use crate::ui::card::{Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle};

@@ -1,5 +1,5 @@
+use crate::icon::Search;
 use dioxus::prelude::*;
-use icons::Search;
 
 use crate::ui::empty::{Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle};
 use crate::ui::input_group::{InputGroup, InputGroupAddon, InputGroupAddonAlign, InputGroupInput};

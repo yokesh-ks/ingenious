@@ -1,8 +1,8 @@
 //! A button that copies text, disabled with the reason where the clipboard
 //! cannot be reached.
 
+use components::icon::{Check, Copy};
 use dioxus::prelude::*;
-use icons::{Check, Copy};
 use platform::{Platform, PlatformError};
 
 use crate::capabilities::use_platform;

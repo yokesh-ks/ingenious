@@ -2,7 +2,7 @@
 //! each opens, its label key and its icon, and which section a path
 //! belongs to.
 
-use icons::IconType;
+use components::icon::IconType;
 
 use crate::app::Route;
 

@@ -11,3 +11,6 @@ dioxus.workspace = true
 tw_merge.workspace = true
 icons.workspace = true
 strum = { version = "0.28", features = ["derive"] }
+
+[dev-dependencies]
+dioxus-ssr = "0.7"

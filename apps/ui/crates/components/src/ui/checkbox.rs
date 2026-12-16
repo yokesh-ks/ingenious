@@ -1,5 +1,5 @@
+use crate::icon::Check;
 use dioxus::prelude::*;
-use icons::Check;
 use tw_merge::tw_merge;
 
 #[component]

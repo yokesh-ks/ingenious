@@ -1,5 +1,5 @@
+use crate::icon::{Maximize, Minimize};
 use dioxus::prelude::*;
-use icons::{Maximize, Minimize};
 
 use crate::ui::card::{Card, CardContent, CardDescription, CardHeader, CardTitle};
 use crate::ui::collapsible::{Collapsible, CollapsibleContent, CollapsibleTrigger};

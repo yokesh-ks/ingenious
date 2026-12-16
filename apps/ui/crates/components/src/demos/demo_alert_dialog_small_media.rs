@@ -1,5 +1,5 @@
+use crate::icon::Bluetooth;
 use dioxus::prelude::*;
-use icons::Bluetooth;
 
 use crate::ui::alert_dialog::{
     AlertDialog, AlertDialogBody, AlertDialogClose, AlertDialogContent, AlertDialogDescription,

@@ -1,5 +1,5 @@
+use crate::icon::{Loader, LoaderCircle};
 use dioxus::prelude::*;
-use icons::{Loader, LoaderCircle};
 use tw_merge::tw_merge;
 
 #[component]

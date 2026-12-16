@@ -1,5 +1,5 @@
+use crate::icon::{Bell, RefreshCcw};
 use dioxus::prelude::*;
-use icons::{Bell, RefreshCcw};
 
 use crate::ui::button::{Button, ButtonSize, ButtonVariant};
 use crate::ui::empty::{

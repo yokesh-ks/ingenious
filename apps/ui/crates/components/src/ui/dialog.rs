@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::icon::X;
 use dioxus::prelude::*;
-use icons::X;
 use tw_merge::tw_merge;
 
 static DIALOG_COUNTER: AtomicUsize = AtomicUsize::new(0);

@@ -1,5 +1,5 @@
+use crate::icon::{Check, Copy};
 use dioxus::prelude::*;
-use icons::{Check, Copy};
 
 use crate::ui::button::{Button, ButtonVariant};
 use crate::ui::input::Input;

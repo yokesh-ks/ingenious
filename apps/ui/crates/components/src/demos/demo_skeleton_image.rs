@@ -1,5 +1,5 @@
+use crate::icon::Image;
 use dioxus::prelude::*;
-use icons::Image;
 
 use crate::ui::skeleton::Skeleton;
 

@@ -1,5 +1,5 @@
+use crate::icon::File;
 use dioxus::prelude::*;
-use icons::File;
 
 use crate::ui::item::{
     Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemMediaVariant, ItemSeparator,

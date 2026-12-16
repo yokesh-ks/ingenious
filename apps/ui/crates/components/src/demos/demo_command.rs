@@ -1,5 +1,5 @@
+use crate::icon::{ArrowDown, ArrowRight, ArrowUp, CircleDashed, CornerDownLeft, Search};
 use dioxus::prelude::*;
-use icons::{ArrowDown, ArrowRight, ArrowUp, CircleDashed, CornerDownLeft, Search};
 use strum::Display;
 
 use crate::ui::command::{

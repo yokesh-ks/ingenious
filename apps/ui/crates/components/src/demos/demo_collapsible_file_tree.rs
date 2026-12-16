@@ -1,5 +1,5 @@
+use crate::icon::{ChevronRight, File, Folder};
 use dioxus::prelude::*;
-use icons::{ChevronRight, File, Folder};
 
 use crate::ui::card::{Card, CardContent, CardHeader};
 use crate::ui::collapsible::{Collapsible, CollapsibleContent, CollapsibleTrigger};

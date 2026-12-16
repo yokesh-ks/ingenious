@@ -1,5 +1,5 @@
+use crate::icon::{Check, ChevronDown, ChevronUp};
 use dioxus::prelude::*;
-use icons::{Check, ChevronDown, ChevronUp};
 use tw_merge::tw_merge;
 
 #[component]

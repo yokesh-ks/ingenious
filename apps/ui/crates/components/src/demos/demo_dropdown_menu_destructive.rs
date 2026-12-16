@@ -1,5 +1,5 @@
+use crate::icon::{Pencil, Share2, Trash2};
 use dioxus::prelude::*;
-use icons::{Pencil, Share2, Trash2};
 
 use crate::ui::dropdown_menu::{
     DropdownMenu, DropdownMenuAction, DropdownMenuActionVariant, DropdownMenuContent,

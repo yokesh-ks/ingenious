@@ -1,5 +1,5 @@
+use crate::icon::{ChevronDown, Ellipsis};
 use dioxus::prelude::*;
-use icons::{ChevronDown, Ellipsis};
 
 use crate::ui::dropdown_menu::{
     DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger,

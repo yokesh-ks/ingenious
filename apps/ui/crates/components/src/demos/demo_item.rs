@@ -1,5 +1,5 @@
+use crate::icon::{BadgeCheck, ChevronRight};
 use dioxus::prelude::*;
-use icons::{BadgeCheck, ChevronRight};
 
 use crate::ui::button::{Button, ButtonSize, ButtonVariant};
 use crate::ui::item::{

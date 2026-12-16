@@ -1,5 +1,5 @@
+use crate::icon::TriangleAlert;
 use dioxus::prelude::*;
-use icons::TriangleAlert;
 
 use crate::ui::alert::{Alert, AlertDescription, AlertTitle};
 

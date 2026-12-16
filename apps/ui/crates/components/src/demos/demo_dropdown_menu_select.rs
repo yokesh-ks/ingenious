@@ -1,5 +1,5 @@
+use crate::icon::{ChevronsUpDown, LayoutTemplate, Sparkles, Star};
 use dioxus::prelude::*;
-use icons::{ChevronsUpDown, LayoutTemplate, Sparkles, Star};
 
 use crate::ui::dropdown_menu::{
     DropdownMenu, DropdownMenuAlign, DropdownMenuContent, DropdownMenuRadioGroup,

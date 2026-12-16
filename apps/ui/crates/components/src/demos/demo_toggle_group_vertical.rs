@@ -1,5 +1,5 @@
+use crate::icon::{AlignCenter, AlignLeft, AlignRight};
 use dioxus::prelude::*;
-use icons::{AlignCenter, AlignLeft, AlignRight};
 
 use crate::ui::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupOrientation};
 

@@ -30,6 +30,15 @@ pub struct Locale {
 /// [`offered`].
 pub const CATALOGUES: &[Locale] = include!(concat!(env!("OUT_DIR"), "/catalogues.rs"));
 
+/// The pseudo-locale: English with every letter accented, about 40%
+/// longer and bracketed, so text written in place and clipped layouts show
+/// up before release. Offered only in QA mode.
+pub const PSEUDO: Locale = Locale {
+    id: "en-XA",
+    name: "⟦Ƥšéûðö⟧",
+    source: "",
+};
+
 /// How much of the English catalogue a language must cover to be offered
 /// (ADR 0026); the rest shows in English.
 pub const OFFER_AT: f64 = 0.9;
@@ -82,6 +91,9 @@ pub fn offered() -> Vec<Locale> {
 /// The offered locale for an id, or English for one that is not offered.
 /// A regional id falls back to its language (`pt-BR` to `pt`).
 pub fn resolve(id: &str) -> Locale {
+    if id == PSEUDO.id {
+        return PSEUDO;
+    }
     let offered = offered();
     let language = id.split('-').next().unwrap_or(id);
     offered
@@ -176,9 +188,57 @@ pub fn plural(locale: &str, count: i64) -> &'static str {
     })
 }
 
+/// English made strange on purpose: each ASCII letter accented, about 40%
+/// longer, inside `⟦ ⟧`. `{placeholders}` and `<tags>` are kept as they
+/// are, so the message still fills and marks up.
+pub fn pseudo(text: &str) -> String {
+    const PADDING: &str = "ļöŕéɱ ïƥšûɱ ðöļöŕ šîţ åɱéţ ";
+    let mut out = String::from("⟦");
+    let mut letters: usize = 0;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '{' || c == '<' {
+            let close = if c == '{' { '}' } else { '>' };
+            out.push(c);
+            for inner in chars.by_ref() {
+                out.push(inner);
+                if inner == close {
+                    break;
+                }
+            }
+            continue;
+        }
+        if c.is_ascii_alphabetic() {
+            letters += 1;
+        }
+        out.push(accent(c));
+    }
+    let pad = (letters * 2).div_ceil(5);
+    if pad > 0 {
+        out.push(' ');
+        out.extend(PADDING.chars().cycle().take(pad));
+    }
+    out.push('⟧');
+    out
+}
+
+fn accent(c: char) -> char {
+    const FROM: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const TO: &str = "åƀçðéƒĝĥîĵķļɱñöƥǫŕšţûṽŵẋýžÅƁÇÐÉƑĜĤÎĴĶĻṀÑÖƤǪŔŠŢÛṼŴẊÝŽ";
+    FROM.find(c).and_then(|at| TO.chars().nth(at)).unwrap_or(c)
+}
+
+fn message<'a>(locale: &str, key: &'a str) -> std::borrow::Cow<'a, str> {
+    if locale == PSEUDO.id {
+        std::borrow::Cow::Owned(pseudo(lookup(SOURCE, key)))
+    } else {
+        std::borrow::Cow::Borrowed(lookup(locale, key))
+    }
+}
+
 /// The text for `key` in `locale` with its placeholders filled.
 pub fn translate(locale: &str, key: &str, vars: &[(&str, &str)]) -> String {
-    format(lookup(locale, key), vars)
+    format(&message(locale, key), vars)
 }
 
 /// The form of a counted message that fits `count`, with `{count}` filled.
@@ -193,7 +253,41 @@ pub fn translate_count(locale: &str, base: &str, count: i64, vars: &[(&str, &str
     let count = count.to_string();
     let mut all = vec![("count", count.as_str())];
     all.extend_from_slice(vars);
-    format(lookup(locale, &key), &all)
+    format(&message(locale, &key), &all)
+}
+
+#[cfg(test)]
+mod pseudo_tests {
+    use super::*;
+
+    #[test]
+    fn the_pseudo_locale_accents_lengthens_and_brackets() {
+        let text = pseudo("Save changes");
+        assert!(text.starts_with('⟦') && text.ends_with('⟧'), "{text}");
+        assert!(!text.chars().any(|c| c.is_ascii_alphabetic()), "{text}");
+        let inner = text.chars().count() - 2;
+        assert!(inner as f64 >= "Save changes".len() as f64 * 1.3, "{text}");
+    }
+
+    #[test]
+    fn the_pseudo_locale_keeps_placeholders_and_tags() {
+        let text = pseudo("Hi {name}, <b>go</b>");
+        assert!(text.contains("{name}") && text.contains("<b>") && text.contains("</b>"));
+        assert!(
+            translate(PSEUDO.id, "session.chatsNav.newChatIn", &[("name", "Ops")]).contains("Ops")
+        );
+        let counted = translate_count(PSEUDO.id, "trajectory.ledger.steps", 3, &[]);
+        assert!(
+            counted.starts_with('⟦') && counted.contains('3'),
+            "{counted}"
+        );
+    }
+
+    #[test]
+    fn the_pseudo_locale_is_not_a_catalogue() {
+        assert!(!offered().contains(&PSEUDO));
+        assert_eq!(resolve("en-XA"), PSEUDO);
+    }
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
+use crate::icon::ChevronRight;
 use dioxus::prelude::*;
-use icons::ChevronRight;
 
 use crate::ui::badge::{Badge, BadgeVariant};
 use crate::ui::item::{

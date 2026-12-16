@@ -6,8 +6,8 @@
 pub mod prefs;
 pub mod sections;
 
+use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use icons::{DioxusIcon, IconType};
 use protocol::types::{Project, Session};
 
 use crate::app::Route;
@@ -70,7 +70,7 @@ fn SideRail(active: Option<Section>) -> Element {
                     } else {
                         "flex size-10 items-center justify-center rounded-md text-on-iron-muted hover:bg-iron-raised hover:text-on-iron"
                     },
-                    DioxusIcon { icon: section.icon(), class: "size-5" }
+                    Icon { icon: section.icon(), class: "size-5" }
                 }
             }
         }
@@ -98,7 +98,7 @@ fn SectionSidebar(section: Section) -> Element {
                 "aria-label": collapse,
                 class: "rounded-md p-1 hover:bg-sidebar-accent",
                 onclick: move |_| set_sidebar(prefs, false),
-                DioxusIcon { icon: IconType::PanelLeftClose, class: "size-4" }
+                Icon { icon: IconType::PanelLeftClose, class: "size-4" }
             }
         }
         div { class: "min-h-0 flex-1 overflow-auto px-2 pb-3 text-sm",
@@ -289,7 +289,7 @@ fn Header(route: Route, section: Option<Section>) -> Element {
                     "aria-label": t("app.openSidebar"),
                     class: "rounded-md p-1 hover:bg-accent",
                     onclick: move |_| set_sidebar(prefs, true),
-                    DioxusIcon { icon: IconType::PanelLeft, class: "size-4" }
+                    Icon { icon: IconType::PanelLeft, class: "size-4" }
                 }
             }
             nav { "aria-label": t("ui.breadcrumb.breadcrumb"), class: "min-w-0 flex-1",
@@ -316,7 +316,7 @@ fn Header(route: Route, section: Option<Section>) -> Element {
                 "aria-label": switch,
                 class: "rounded-md p-1 hover:bg-accent",
                 onclick: move |_| set_theme(prefs, if dark { Theme::Light } else { Theme::Dark }),
-                DioxusIcon { icon: if dark { IconType::Sun } else { IconType::Moon }, class: "size-4" }
+                Icon { icon: if dark { IconType::Sun } else { IconType::Moon }, class: "size-4" }
             }
         }
     }
@@ -361,6 +361,11 @@ mod tests {
                         .insert(key.into(), value.clone());
                 }
             }
+            if language.as_deref() == Some(i18n::PSEUDO.id) {
+                fake.preferences
+                    .borrow_mut()
+                    .insert(crate::i18n::QA.into(), "on".into());
+            }
             provide_context(fake.platform());
             provide_context(crate::host::offline_host());
             let start = dioxus::history::MemoryHistory::with_initial_path(path.clone());
@@ -383,6 +388,59 @@ mod tests {
         );
         dom.rebuild_in_place();
         dioxus_ssr::render(&dom)
+    }
+
+    /// The words a reader sees: text between tags and the read
+    /// attributes, with entities left as written.
+    fn visible_text(html: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        for part in html.split('<').skip(1) {
+            let (tag, text) = part.split_once('>').unwrap_or((part, ""));
+            if !text.trim().is_empty() {
+                found.push(text.trim().to_owned());
+            }
+            for attribute in ["aria-label=\"", "title=\"", "placeholder=\"", "alt=\""] {
+                let mut rest = tag;
+                while let Some(at) = rest.find(attribute) {
+                    let value = &rest[at + attribute.len()..];
+                    let end = value.find('"').unwrap_or(value.len());
+                    found.push(value[..end].to_owned());
+                    rest = &value[end..];
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn key_screens_show_no_untranslated_text_in_the_pseudo_locale() {
+        for path in [
+            "/",
+            "/chat",
+            "/scheduled",
+            "/usage",
+            "/settings/general",
+            "/nowhere",
+        ] {
+            let mut dom = VirtualDom::new_with_props(
+                At,
+                AtProps {
+                    path: path.into(),
+                    theme: None,
+                    sidebar: None,
+                    language: Some(i18n::PSEUDO.id.into()),
+                },
+            );
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            let english: Vec<_> = visible_text(&html)
+                .into_iter()
+                .filter(|text| text.chars().any(|c| c.is_ascii_alphabetic()))
+                .filter(|text| !(text.starts_with('⟦') && text.ends_with('⟧')))
+                .collect();
+            assert!(english.is_empty(), "{path}: untranslated {english:?}");
+            assert!(html.contains('⟦'), "{path}: {html}");
+        }
     }
 
     #[test]
