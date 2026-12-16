@@ -196,7 +196,7 @@ fn render_link(href: &str, children: &[Inline], links: &Links) -> Element {
 
 /// Asks the host to colour `code`; none when it cannot, so the code stays
 /// plain.
-async fn colour(
+pub(crate) async fn colour(
     host: Option<Host>,
     code: String,
     lang: String,
@@ -302,7 +302,7 @@ pub fn CodeCard(
     }
 }
 
-fn render_lines(lines: &[Vec<HighlightToken>]) -> Element {
+pub(crate) fn render_lines(lines: &[Vec<HighlightToken>]) -> Element {
     let last = lines.len().saturating_sub(1);
     rsx! {
         for (index, line) in lines.iter().enumerate() {

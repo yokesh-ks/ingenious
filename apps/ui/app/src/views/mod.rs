@@ -1,6 +1,7 @@
 //! Components views share. Each takes what it needs from context.
 
 pub mod copy_button;
+pub mod diff;
 pub mod gallery;
 pub mod gallery_agent;
 pub mod gallery_demos;

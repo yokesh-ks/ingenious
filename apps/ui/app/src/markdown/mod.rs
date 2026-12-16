@@ -4,7 +4,7 @@
 //! shown as text, and only web and project-file links become links.
 
 mod links;
-mod view;
+pub(crate) mod view;
 
 pub use links::{FileTarget, file_link, is_web};
 pub use view::{CodeCard, Markdown};

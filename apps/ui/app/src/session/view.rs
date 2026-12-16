@@ -9,6 +9,7 @@ use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use transport::{Connector, DefaultConnector};
 
+use super::cards::ToolBody;
 use super::chat::{
     self, Category, ChatNode, ChatTurn, Group, TurnNode, context_summary, first_line,
     format_duration, row_detail, tool_display_name,
@@ -47,6 +48,7 @@ pub fn notice_text(notice: &Notice) -> String {
 /// The transcript of `live`, with the earlier-messages row on top.
 #[component]
 pub fn Transcript(live: LiveSession) -> Element {
+    use_context_provider(|| live);
     let state = live.state;
     let nodes = use_memo(move || chat::build(&state.read()));
     let folds = use_signal(HashMap::<u32, bool>::new);
@@ -379,7 +381,7 @@ fn TurnControl(turn: ChatTurn, record: Turn, folded: bool, ontoggle: EventHandle
 }
 
 /// The dot between the parts of a turn's line.
-fn separator() -> String {
+pub(crate) fn separator() -> String {
     // i18n: not translatable (a separator dot).
     "·".to_string()
 }
@@ -523,15 +525,6 @@ fn ChatRow(index: usize, state: Signal<SessionState>) -> Element {
             } else {
                 StepKind::Tool
             };
-            let mut body = tool.output.clone().unwrap_or_default();
-            if body.is_empty() {
-                body = tool
-                    .lines
-                    .iter()
-                    .map(|line| line.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n");
-            }
             Row {
                 kind,
                 state: StepState::of_tool(status, waiting),
@@ -541,7 +534,7 @@ fn ChatRow(index: usize, state: Signal<SessionState>) -> Element {
                     .as_ref()
                     .map_or_else(|| tool_display_name(&tool.name), |h| h.name.clone()),
                 detail,
-                body: RowBody::Plain(body),
+                body: RowBody::Tool,
                 waiting,
             }
         }
@@ -595,6 +588,9 @@ fn ChatRow(index: usize, state: Signal<SessionState>) -> Element {
                         Markdown { text }
                     }
                 },
+                RowBody::Tool => rsx! {
+                    ToolBody { index, state }
+                },
                 RowBody::Plain(text) => rsx! {
                     if !text.is_empty() {
                         pre { class: "max-h-56 overflow-auto rounded-2xl bg-muted/50 px-4 py-3 font-mono text-[11px] leading-4 whitespace-pre-wrap",
@@ -620,6 +616,8 @@ struct Row {
 enum RowBody {
     Markdown(String),
     Plain(String),
+    /// A tool call's card, read from the state as it streams.
+    Tool,
 }
 
 #[cfg(test)]

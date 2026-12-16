@@ -158,6 +158,38 @@ impl LiveSession {
         });
     }
 
+    /// Answers the approval card on tool call `call_id`; the card updates
+    /// when the host reports the answer.
+    pub fn answer_approval(
+        self,
+        host: &Host,
+        call_id: String,
+        decision: protocol::types::ApprovalDecision,
+        skill_folder: Option<protocol::types::SkillSource>,
+    ) {
+        host.send(&ClientMessage::AnswerApproval {
+            session_id: self.id.read().clone(),
+            call_id,
+            decision,
+            skill_folder,
+        });
+    }
+
+    /// Answers the question card on tool call `call_id`, one answer per
+    /// question.
+    pub fn answer_question(
+        self,
+        host: &Host,
+        call_id: String,
+        answers: Vec<protocol::types::QuestionAnswer>,
+    ) {
+        host.send(&ClientMessage::AnswerQuestion {
+            session_id: self.id.read().clone(),
+            call_id,
+            answers,
+        });
+    }
+
     /// Stops the running turn.
     pub fn stop(self, host: &Host) {
         host.send(&ClientMessage::Interrupt {
