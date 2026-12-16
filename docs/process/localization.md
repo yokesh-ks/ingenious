@@ -31,3 +31,19 @@ Then pick the pseudo-locale from the language list. The test
 `key_screens_show_no_untranslated_text_in_the_pseudo_locale` renders the
 main screens in it and fails on any plain English, so `scripts/check-ui.sh`
 catches most cases before anyone looks.
+
+## Text that comes from the host
+
+The host sends English with a stable code, so the UI can say it in the
+user's language (issue #649):
+
+- A failure the user may see gets a code on its `ApiFailure`, such as
+  `.code("skill_not_found").param("id", id)`. The body keeps its English
+  `error`, which a UI shows for a code it does not know.
+- Every code has a key in `HOST_ERRORS` in `apps/ui/app/src/messages.rs`
+  and a `hostError.*` message in `locales/en.json`. A test fails when the
+  host sends a code without one.
+- Inbox events are labelled by their kind. Their titles name the user's
+  own work, so they stay as written.
+- Help and plan pages are Markdown in `locales/help/<language>/<topic>.md`.
+  A language without a page shows the English one.

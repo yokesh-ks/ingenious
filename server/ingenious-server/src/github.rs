@@ -63,6 +63,7 @@ async fn login_for(api: &str, token: &str) -> Result<String, ApiFailure> {
         .await
         .map_err(|e| {
             ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+                .code("github_unreachable")
         })?;
     match res.status() {
         status if status.is_success() => res.json::<User>().await.map(|u| u.login).map_err(|e| {
@@ -122,6 +123,7 @@ pub async fn open_pull_request(
         .await
         .map_err(|e| {
             ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+                .code("github_unreachable")
         })?;
     let status = res.status();
     if status.is_success() {
@@ -180,6 +182,7 @@ pub async fn pull_request_status(
     }
     let res = req.send().await.map_err(|e| {
         ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+            .code("github_unreachable")
     })?;
     let status = res.status();
     if !status.is_success() {

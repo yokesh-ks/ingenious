@@ -9,6 +9,8 @@ extend-exclude = [
   # Translations are not English.
   "locales/*.json",
   "!locales/en.json",
+  "locales/help/",
+  "!locales/help/en/",
   "**/*.lock",
   "**/package-lock.json",
   "**/*.svg",

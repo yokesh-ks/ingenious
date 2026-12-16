@@ -144,7 +144,7 @@ fn set_here(mut language: Signal<&'static str>, id: &str) -> &'static str {
 
 /// The current language, read so the calling view re-renders when it
 /// changes; English outside a view tree.
-fn current() -> &'static str {
+pub(crate) fn current() -> &'static str {
     let in_view = dioxus::core::Runtime::try_current()
         .is_some_and(|runtime| runtime.try_current_scope_id().is_some());
     if !in_view {

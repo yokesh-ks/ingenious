@@ -126,26 +126,54 @@ pub fn router() -> Router<Arc<AppState>> {
 
 /// A failed request: its status and a message for the user.
 #[derive(Debug)]
-pub struct ApiFailure(StatusCode, String);
+pub struct ApiFailure {
+    status: StatusCode,
+    message: String,
+    code: Option<&'static str>,
+    params: std::collections::BTreeMap<String, String>,
+}
 
 impl ApiFailure {
     pub fn new(status: StatusCode, message: impl Into<String>) -> Self {
-        Self(status, message.into())
+        Self {
+            status,
+            message: message.into(),
+            code: None,
+            params: Default::default(),
+        }
     }
 
     pub fn internal(message: impl Into<String>) -> Self {
-        Self(StatusCode::INTERNAL_SERVER_ERROR, message.into())
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, message)
+    }
+
+    /// Names the failure so the UI can show it in the user's language
+    /// (issue #649). The English message stays as the fallback.
+    pub fn code(mut self, code: &'static str) -> Self {
+        self.code = Some(code);
+        self
+    }
+
+    /// A value the localized text fills in.
+    pub fn param(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.params.insert(name.to_owned(), value.into());
+        self
     }
 
     /// Why the request failed, as the browser is told.
     pub fn message(&self) -> &str {
-        &self.1
+        &self.message
     }
 }
 
 impl IntoResponse for ApiFailure {
     fn into_response(self) -> Response {
-        (self.0, Json(ApiError { error: self.1 })).into_response()
+        let body = ApiError {
+            error: self.message,
+            code: self.code.map(str::to_owned),
+            params: self.params,
+        };
+        (self.status, Json(body)).into_response()
     }
 }
 
@@ -175,7 +203,7 @@ impl From<ProjectError> for ApiFailure {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
         };
-        Self(status, err.to_string())
+        Self::new(status, err.to_string())
     }
 }
 
@@ -314,7 +342,7 @@ async fn open_folder_in(root: String, body: OpenInRequest) -> Result<(), ApiFail
         .path
         .map(|rel| ToolBox::new(&root).project_path(&rel))
         .transpose()
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let root = std::path::PathBuf::from(root);
     let application = body.application;
     tokio::task::spawn_blocking(move || match (file, application) {
@@ -335,7 +363,8 @@ fn ensure_idle(state: &AppState, session_id: &str, action: &str) -> Result<(), A
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
             format!("this session is still running; stop it before {action} it"),
-        ));
+        )
+        .code("session_running"));
     }
     Ok(())
 }
@@ -471,7 +500,8 @@ async fn remove_worktree(
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
             "this session is still running; stop it before removing its worktree",
-        ));
+        )
+        .code("session_running"));
     }
     // Its terminal and agent worked in the folder that goes.
     state
@@ -515,7 +545,10 @@ pub(crate) async fn folder_root<const BY_SESSION: bool>(
         projects::session_folder(&state.db, id)
             .await?
             .map(|folder| folder.to_string_lossy().into_owned())
-            .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+            .ok_or_else(|| {
+                ApiFailure::new(StatusCode::NOT_FOUND, "session not found")
+                    .code("session_not_found")
+            })
     } else {
         Ok(projects::get_project(&state.db, id).await?.path)
     }
@@ -533,7 +566,7 @@ async fn project_files<const BY_SESSION: bool>(
         services::workspace::list_files(std::path::Path::new(&root), MAX_LISTED_FILES)
     })
     .await
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(list))
 }
 
@@ -560,7 +593,7 @@ async fn in_folder<const BY_SESSION: bool, T: Send + 'static>(
     tokio::task::spawn_blocking(move || op(std::path::Path::new(&root)))
         .await
         .map_err(|e| ApiFailure::internal(e.to_string()))?
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))
 }
 
 /// Creates and checks out a branch; returns the new status.
@@ -622,7 +655,7 @@ async fn draft_commit_message(
         .agent
         .draft_commit_message(&id, &changes)
         .await
-        .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_GATEWAY, err.to_string()))?;
     Ok(Json(CommitMessageDraft { message }))
 }
 
@@ -655,7 +688,7 @@ async fn open_pull_request(
         .agent
         .draft_pull_request(&id, &changes)
         .await
-        .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_GATEWAY, err.to_string()))?;
     let (title, body) = draft.split_once("\n\n").unwrap_or((draft.as_str(), ""));
     let title = title.lines().next().unwrap_or("");
     let pr = crate::github::open_pull_request(
@@ -719,7 +752,7 @@ async fn project_file<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     tokio::task::spawn_blocking(move || read_viewed_file(&root, &query.path))
         .await
-        .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .map(Json)
 }
 
@@ -732,7 +765,7 @@ async fn project_file_applications<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let relative = ToolBox::new(&root)
         .project_path(&query.path)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let file = std::path::PathBuf::from(&root).join(relative);
     let applications =
         tokio::task::spawn_blocking(move || services::file_apps::applications_for(&file))
@@ -798,7 +831,7 @@ async fn project_file_office_pdf<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let (_, full, meta) = viewed_path(&root, &query.path)?;
     if meta.len() > office::MAX_INPUT_BYTES {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             office::OfficeError::TooLarge.to_string(),
         ));
@@ -814,7 +847,7 @@ async fn project_file_office_pdf<const BY_SESSION: bool>(
                 office::OfficeError::Timeout => StatusCode::GATEWAY_TIMEOUT,
                 office::OfficeError::Failed => StatusCode::BAD_GATEWAY,
             };
-            ApiFailure(status, error.to_string())
+            ApiFailure::new(status, error.to_string())
         })?;
     let fonts = serde_json::to_string(&converted.missing_fonts)
         .map_err(|e| ApiFailure::internal(e.to_string()))?;
@@ -842,19 +875,21 @@ async fn project_file_office_pdf<const BY_SESSION: bool>(
 fn read_raw_file(root: &str, requested: &str) -> Result<(Vec<u8>, &'static str), ApiFailure> {
     let (path, full, meta) = viewed_path(root, requested)?;
     let media = raw_media_type(&path).ok_or_else(|| {
-        ApiFailure(
+        ApiFailure::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             format!("{path} has no viewer"),
         )
     })?;
     if meta.len() > MAX_RAW_BYTES {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             format!("{path} is too large to show ({} bytes)", meta.len()),
-        ));
+        )
+        .code("file_too_large")
+        .param("path", path.to_string()));
     }
     let bytes = std::fs::read(&full).map_err(|err| {
-        ApiFailure(
+        ApiFailure::new(
             StatusCode::BAD_REQUEST,
             format!("cannot read {path}: {err}"),
         )
@@ -870,25 +905,26 @@ fn viewed_path(
 ) -> Result<(String, std::path::PathBuf, std::fs::Metadata), ApiFailure> {
     let path = ToolBox::new(root)
         .project_path(requested)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let full = std::path::Path::new(root).join(&path);
     let meta = match std::fs::symlink_metadata(&full) {
         Ok(meta) => meta,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Err(ApiFailure(
-                StatusCode::NOT_FOUND,
-                format!("{path} does not exist"),
-            ));
+            return Err(
+                ApiFailure::new(StatusCode::NOT_FOUND, format!("{path} does not exist"))
+                    .code("path_not_found")
+                    .param("path", path.to_string()),
+            );
         }
         Err(err) => {
-            return Err(ApiFailure(
+            return Err(ApiFailure::new(
                 StatusCode::BAD_REQUEST,
                 format!("cannot read {path}: {err}"),
             ));
         }
     };
     if !meta.is_file() {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             format!("{path} is not a regular file"),
         ));
@@ -899,20 +935,22 @@ fn viewed_path(
 pub(crate) fn read_viewed_file(root: &str, requested: &str) -> Result<FileContent, ApiFailure> {
     let (path, full, meta) = viewed_path(root, requested)?;
     if meta.len() > MAX_VIEWED_BYTES as u64 {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             format!("{path} is too large to show ({} bytes)", meta.len()),
-        ));
+        )
+        .code("file_too_large")
+        .param("path", path.to_string()));
     }
     let bytes = std::fs::read(&full).map_err(|err| {
-        ApiFailure(
+        ApiFailure::new(
             StatusCode::BAD_REQUEST,
             format!("cannot read {path}: {err}"),
         )
     })?;
     match String::from_utf8(bytes) {
         Ok(content) if !content.contains('\0') => Ok(FileContent { path, content }),
-        _ => Err(ApiFailure(
+        _ => Err(ApiFailure::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             format!("{path} is not a UTF-8 text file"),
         )),
@@ -938,22 +976,22 @@ async fn project_directory<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let rel = ToolBox::new(&root)
         .project_path(&query.path)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let dir = std::path::Path::new(&root).join(&rel);
     tokio::task::spawn_blocking(move || {
         services::workspace::list_directory(&dir, MAX_LISTED_ENTRIES)
     })
     .await
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
     .map(Json)
     .map_err(|err| match err.kind() {
         std::io::ErrorKind::NotFound => {
-            ApiFailure(StatusCode::NOT_FOUND, format!("{rel} does not exist"))
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("{rel} does not exist"))
         }
         std::io::ErrorKind::NotADirectory => {
-            ApiFailure(StatusCode::BAD_REQUEST, format!("{rel} is not a folder"))
+            ApiFailure::new(StatusCode::BAD_REQUEST, format!("{rel} is not a folder"))
         }
-        _ => ApiFailure(StatusCode::BAD_REQUEST, format!("cannot read {rel}: {err}")),
+        _ => ApiFailure::new(StatusCode::BAD_REQUEST, format!("cannot read {rel}: {err}")),
     })
 }
 
@@ -990,7 +1028,7 @@ fn unusable_model(err: ModelError) -> ApiFailure {
         ModelError::MissingApiKey { .. } | ModelError::NoProvider => StatusCode::CONFLICT,
         _ => StatusCode::BAD_REQUEST,
     };
-    ApiFailure(status, err.to_string())
+    ApiFailure::new(status, err.to_string())
 }
 
 /// Creates a session with the chosen model, or the catalog default, in its
@@ -1117,7 +1155,7 @@ pub(crate) async fn start_session(
     state
         .agent
         .open_session_with(&session.id, tools, &choice.into())
-        .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string()))?;
     apply_project_network(state, &session.id, &folder).await;
     state
         .agent
@@ -1139,11 +1177,9 @@ async fn session_sandbox(
     Path(id): Path<String>,
 ) -> ApiResult<SandboxInfo> {
     crate::routes::ensure_open(&state, &id).await;
-    state
-        .agent
-        .sandbox_info(&id)
-        .map(Json)
-        .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+    state.agent.sandbox_info(&id).map(Json).ok_or_else(|| {
+        ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+    })
 }
 
 /// Updates a session's sandbox policy; the agent uses it from its next
@@ -1156,10 +1192,11 @@ async fn update_sandbox(
     crate::routes::ensure_open(&state, &id).await;
     // Prevent changing sandbox policy while a turn is running
     if state.agent.is_running(&id) {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::CONFLICT,
-            "the sandbox policy can change once this turn has finished".into(),
-        ));
+            "the sandbox policy can change once this turn has finished",
+        )
+        .code("turn_running"));
     }
     // Get the session's project folder for the fallback policy
     let project_folder = services::projects::session_folder(&state.db, &id)
@@ -1178,19 +1215,16 @@ async fn update_sandbox(
     };
     let success = state.agent.set_sandbox_policy(&id, policy);
     if !success {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     }
     if let Some(on) = body.use_my_browser {
         state.agent.set_use_my_browser(&id, on);
     }
-    state
-        .agent
-        .sandbox_info(&id)
-        .map(Json)
-        .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+    state.agent.sandbox_info(&id).map(Json).ok_or_else(|| {
+        ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+    })
 }
 
 /// Changes a session's approval mode; the agent uses it from its next
@@ -1239,16 +1273,17 @@ async fn set_session_model(
         .map_err(unusable_model)?;
     crate::routes::ensure_open(&state, &id).await;
     if state.agent.is_running(&id) {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::CONFLICT,
-            "the model can change once this turn has finished".into(),
-        ));
+            "the model can change once this turn has finished",
+        )
+        .code("turn_running"));
     }
     let session = projects::set_session_model(&state.db, &id, &body.model).await?;
     state
         .agent
         .set_model(&id, &choice)
-        .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string()))?;
     Ok(Json(session))
 }
 
@@ -1338,14 +1373,13 @@ async fn session_events(
         .map_err(ProjectError::from)?
         .is_some();
     if !known {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     }
     let page = query
         .page()
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     // Opening restores the session, closing a turn the server cut off.
     crate::routes::ensure_open(&state, &id).await;
     let Some(log) = state.events.log().cloned() else {
@@ -1356,8 +1390,8 @@ async fn session_events(
         EventsPage::Before { before, limit } => log.events_before(&id, before, limit),
     })
     .await
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(events))
 }
 
@@ -1368,10 +1402,9 @@ async fn whole_log(state: &AppState, id: &str) -> Result<Vec<SessionEnvelope>, A
         .map_err(ProjectError::from)?
         .is_some();
     if !known {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     }
     let Some(log) = state.events.log().cloned() else {
         return Ok(Vec::new());
@@ -1379,8 +1412,8 @@ async fn whole_log(state: &AppState, id: &str) -> Result<Vec<SessionEnvelope>, A
     let id = id.to_string();
     tokio::task::spawn_blocking(move || log.events_after(&id, 0))
         .await
-        .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+        .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 /// A session's totals for the composer metrics and Statistics view,
@@ -1420,7 +1453,7 @@ async fn compact_session(
             }
             _ => StatusCode::BAD_GATEWAY,
         };
-        ApiFailure(status, err.to_string())
+        ApiFailure::new(status, err.to_string())
     })?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1440,7 +1473,7 @@ async fn undo_message(
             AgentError::UnknownSession => StatusCode::NOT_FOUND,
             _ => StatusCode::CONFLICT,
         };
-        ApiFailure(status, err.to_string())
+        ApiFailure::new(status, err.to_string())
     })?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1456,10 +1489,9 @@ async fn session_transcript(
         .await
         .map_err(ProjectError::from)?
     else {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     };
     let events = match state.events.log().cloned() {
         Some(log) => {
@@ -2407,6 +2439,31 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_named_failure_carries_its_code_and_values() {
+        let failure = ApiFailure::new(StatusCode::NOT_FOUND, "no skill x")
+            .code("skill_not_found")
+            .param("id", "x")
+            .into_response();
+        assert_eq!(failure.status(), StatusCode::NOT_FOUND);
+        let bytes = axum::body::to_bytes(failure.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            body,
+            json!({ "error": "no skill x", "code": "skill_not_found", "params": { "id": "x" } })
+        );
+        let plain = ApiFailure::internal("boom").into_response();
+        let bytes = axum::body::to_bytes(plain.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+            json!({ "error": "boom" })
+        );
     }
 
     #[tokio::test]
@@ -3726,7 +3783,10 @@ mod tests {
         let (api, _) = start().await;
         let (status, body) = get_json(&format!("{api}/sessions/nope/events")).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(body, json!({ "error": "session not found" }));
+        assert_eq!(
+            body,
+            json!({ "error": "session not found", "code": "session_not_found" })
+        );
     }
 
     #[tokio::test]

@@ -909,10 +909,20 @@ pub enum TerminalNotice {
     Exit,
 }
 
-/// The body of every failed API response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// The body of every failed API response. `error` is English; a UI that
+/// knows `code` shows its own text for it, filled from `params`, and falls
+/// back to `error` for a code it does not know.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ApiError {
     pub error: String,
+    /// A stable name for the failure, such as `session_not_found`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub code: Option<String>,
+    /// Values the localized text fills in, such as a file's path.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(as = "Option<std::collections::BTreeMap<String, String>>", optional)]
+    pub params: std::collections::BTreeMap<String, String>,
 }
 
 fn offer_tools() -> bool {

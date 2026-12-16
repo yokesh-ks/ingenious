@@ -599,7 +599,15 @@ export type TerminalInput = { "type": "input", data: string, } | { "type": "resi
 
 export type TerminalNotice = { "type": "exit" };
 
-export type ApiError = { error: string, };
+export type ApiError = { error: string, 
+/**
+ * A stable name for the failure, such as `session_not_found`.
+ */
+code?: string, 
+/**
+ * Values the localized text fills in, such as a file's path.
+ */
+params?: { [key in string]: string }, };
 
 export type ApprovalKind = "edit" | "command" | "skill" | "browser_tab";
 

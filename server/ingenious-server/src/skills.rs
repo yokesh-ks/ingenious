@@ -111,10 +111,9 @@ async fn session_skills(
     Path(id): Path<String>,
 ) -> Result<Json<Vec<api_types::Skill>>, ApiFailure> {
     crate::routes::ensure_open(&state, &id).await;
-    let skills = state
-        .agent
-        .session_skills(&id)
-        .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, "no such session"))?;
+    let skills = state.agent.session_skills(&id).ok_or_else(|| {
+        ApiFailure::new(StatusCode::NOT_FOUND, "no such session").code("session_not_found")
+    })?;
     let project = match services::projects::get_session(&state.db, &id).await {
         Ok(session) => match session.project_id {
             Some(project_id) => services::projects::get_project(&state.db, &project_id)
@@ -164,7 +163,11 @@ async fn list_skills(
 
 /// The installed skill `id` names, with its project for a project skill.
 async fn find(state: &AppState, id: &str) -> Result<(Skill, Option<Project>), ApiFailure> {
-    let missing = || ApiFailure::new(StatusCode::NOT_FOUND, format!("no skill {id}"));
+    let missing = || {
+        ApiFailure::new(StatusCode::NOT_FOUND, format!("no skill {id}"))
+            .code("skill_not_found")
+            .param("id", id.to_string())
+    };
     let (source, project, name) = match id.split(':').collect::<Vec<_>>()[..] {
         ["user", name] => (SkillSource::User, None, name),
         ["built_in", name] => (SkillSource::BuiltIn, None, name),

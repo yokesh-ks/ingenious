@@ -65,7 +65,8 @@ async fn set_session_agent(
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
             "the agent can change once this turn has finished",
-        ));
+        )
+        .code("turn_running"));
     }
     state
         .agent

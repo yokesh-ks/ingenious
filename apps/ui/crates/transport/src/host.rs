@@ -33,6 +33,17 @@ impl std::fmt::Display for HostError {
 
 impl std::error::Error for HostError {}
 
+impl HostError {
+    /// The host's error body, when it answered with one: its English text,
+    /// and the code and values a UI shows in the user's language.
+    pub fn api_error(&self) -> Option<protocol::types::ApiError> {
+        match self {
+            Self::Status(_, body) => serde_json::from_str(body).ok(),
+            _ => None,
+        }
+    }
+}
+
 impl From<reqwest::Error> for HostError {
     fn from(e: reqwest::Error) -> Self {
         Self::Http(e.to_string())
@@ -210,6 +221,25 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_error_body_is_read_with_its_code() {
+        let coded = HostError::Status(
+            404,
+            r#"{"error":"no skill x","code":"skill_not_found","params":{"id":"x"}}"#.into(),
+        );
+        let body = coded.api_error().unwrap();
+        assert_eq!(body.code.as_deref(), Some("skill_not_found"));
+        assert_eq!(body.params["id"], "x");
+        let plain = HostError::Status(500, r#"{"error":"boom"}"#.into());
+        assert_eq!(plain.api_error().unwrap().code, None);
+        assert!(
+            HostError::Status(502, "Bad Gateway".into())
+                .api_error()
+                .is_none()
+        );
+        assert!(HostError::Http("down".into()).api_error().is_none());
+    }
 
     #[test]
     fn socket_url_follows_the_scheme() {

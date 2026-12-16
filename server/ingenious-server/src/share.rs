@@ -96,6 +96,7 @@ async fn session_for(state: &AppState, token: &str) -> Result<String, ApiFailure
                 StatusCode::NOT_FOUND,
                 "this link does not exist or was revoked",
             )
+            .code("share_link_revoked")
         })
 }
 

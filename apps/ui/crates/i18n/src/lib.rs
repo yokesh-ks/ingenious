@@ -236,6 +236,21 @@ fn message<'a>(locale: &str, key: &'a str) -> std::borrow::Cow<'a, str> {
     }
 }
 
+/// Every help and plan page: its language, its topic and its Markdown.
+pub const HELP: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/help.rs"));
+
+/// The help page `topic` in `locale`, falling back to English and then to
+/// the base language (`pt` for `pt-BR`). `None` when English has no such page.
+pub fn help(locale: &str, topic: &str) -> Option<&'static str> {
+    let page = |id: &str| {
+        HELP.iter()
+            .find(|(language, name, _)| *language == id && *name == topic)
+            .map(|(_, _, text)| *text)
+    };
+    let base = locale.split('-').next().unwrap_or(locale);
+    page(locale).or_else(|| page(base)).or_else(|| page(SOURCE))
+}
+
 /// The text for `key` in `locale` with its placeholders filled.
 pub fn translate(locale: &str, key: &str, vars: &[(&str, &str)]) -> String {
     format(&message(locale, key), vars)
@@ -254,6 +269,39 @@ pub fn translate_count(locale: &str, base: &str, count: i64, vars: &[(&str, &str
     let mut all = vec![("count", count.as_str())];
     all.extend_from_slice(vars);
     format(&message(locale, &key), &all)
+}
+
+#[cfg(test)]
+mod help_tests {
+    use super::*;
+
+    #[test]
+    fn help_falls_back_to_english() {
+        let english = help("en", "getting-started").unwrap();
+        assert_eq!(
+            help("es", "getting-started"),
+            Some(
+                HELP.iter()
+                    .find(|(l, t, _)| *l == "es" && *t == "getting-started")
+                    .unwrap()
+                    .2
+            )
+        );
+        assert_ne!(help("es", "getting-started"), Some(english));
+        assert_eq!(help("ta", "getting-started"), Some(english));
+        assert_eq!(help("en", "no-such-topic"), None);
+    }
+
+    #[test]
+    fn every_translated_page_has_an_english_page() {
+        for (language, topic, text) in HELP {
+            assert!(!text.trim().is_empty(), "{language}/{topic} is empty");
+            assert!(
+                help(SOURCE, topic).is_some(),
+                "help/{language}/{topic}.md has no English page"
+            );
+        }
+    }
 }
 
 #[cfg(test)]

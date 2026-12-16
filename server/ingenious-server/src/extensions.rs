@@ -409,10 +409,11 @@ async fn update_mcp(
     let saved = {
         let _saving = SAVING.lock().await;
         let mut servers = saved_servers(&state.db).await;
-        let slot = servers
-            .iter_mut()
-            .find(|s| s.id == id)
-            .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, format!("no MCP server {id}")))?;
+        let slot = servers.iter_mut().find(|s| s.id == id).ok_or_else(|| {
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("no MCP server {id}"))
+                .code("mcp_server_not_found")
+                .param("id", id.to_string())
+        })?;
         slot.secrets = store_secrets(&state, &id, &request.secrets, &slot.secrets).await?;
         slot.name = request.name;
         slot.transport = request.transport;
@@ -436,10 +437,11 @@ async fn remove_mcp(
     let _saving = SAVING.lock().await;
     let mut servers = saved_servers(&state.db).await;
     let Some(at) = servers.iter().position(|s| s.id == id) else {
-        return Err(ApiFailure::new(
-            StatusCode::NOT_FOUND,
-            format!("no MCP server {id}"),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("no MCP server {id}"))
+                .code("mcp_server_not_found")
+                .param("id", id.to_string()),
+        );
     };
     let removed = servers.remove(at);
     save_servers(&state.db, &servers).await?;

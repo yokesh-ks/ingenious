@@ -337,7 +337,11 @@ fn provider(state: &AppState, id: &str) -> Result<ProviderKey, ApiFailure> {
         .unwrap()
         .get(id)
         .cloned()
-        .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, format!("unknown provider: {id}")))
+        .ok_or_else(|| {
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("unknown provider: {id}"))
+                .code("provider_unknown")
+                .param("id", id.to_string())
+        })
 }
 
 fn store(state: &AppState) -> Result<&SecretStore, ApiFailure> {
@@ -358,7 +362,9 @@ async fn set_key(
     let provider = provider(&state, &id)?;
     let key = body.key.trim();
     if key.is_empty() {
-        return Err(ApiFailure::new(StatusCode::BAD_REQUEST, "enter an API key"));
+        return Err(
+            ApiFailure::new(StatusCode::BAD_REQUEST, "enter an API key").code("api_key_missing")
+        );
     }
     store(&state)?
         .set(&secret_name(&id), key)
@@ -630,7 +636,9 @@ async fn fetch_provider_models(
         .filter(|key| !key.is_empty())
         .map(String::from)
         .or_else(|| current_key(&provider.handle))
-        .ok_or_else(|| bad("enter an API key to fetch models".to_string()))?;
+        .ok_or_else(|| {
+            bad("enter an API key to fetch models".to_string()).code("api_key_missing")
+        })?;
     let base_url = match body.base_url.as_deref().map(str::trim) {
         None | Some("") => adapter.default_base_url(),
         Some(url) => check_base_url(url).map_err(bad)?,
@@ -728,7 +736,7 @@ async fn fetch_custom_models(
     let base_url = check_base_url(&body.base_url).map_err(bad)?;
     let key = body.key.trim();
     if key.is_empty() {
-        return Err(bad("enter an API key to fetch models".to_string()));
+        return Err(bad("enter an API key to fetch models".to_string()).code("api_key_missing"));
     }
     let (adapter, _) = custom_adapter(&CustomProvider {
         id: "draft".into(),
@@ -760,7 +768,7 @@ async fn add_custom_provider(
     let base_url = check_base_url(&body.base_url).map_err(bad)?;
     let key = body.key.trim();
     if key.is_empty() {
-        return Err(bad("enter an API key".to_string()));
+        return Err(bad("enter an API key".to_string()).code("api_key_missing"));
     }
     let mut models = clean_models(Some(body.models))
         .ok_or_else(|| bad("enter at least one model id".to_string()))?;
