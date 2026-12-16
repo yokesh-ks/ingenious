@@ -1,0 +1,213 @@
+//! The one handle views use to reach a host. It does not know whether the
+//! host runs in this process's machine or on a paired one: it only has a
+//! base URL and a socket.
+
+use futures::{channel::mpsc, future::LocalBoxFuture, stream::StreamExt};
+use protocol::{
+    HostInfo, Mismatch, Negotiated, PROTOCOL_PATH, SOCKET_PATH, SocketMessage, types::ClientMessage,
+};
+use serde::{Serialize, de::DeserializeOwned};
+
+use crate::connection::{self, Backoff, Client, Connector, Event};
+
+/// Why a call to the host failed.
+#[derive(Debug)]
+pub enum HostError {
+    /// The request did not reach the host, or its answer did not decode.
+    Http(String),
+    /// The host answered with an error status.
+    Status(u16, String),
+    /// The host speaks a protocol version this UI cannot.
+    Mismatch(Mismatch),
+}
+
+impl std::fmt::Display for HostError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Http(e) => write!(f, "could not reach the host: {e}"),
+            Self::Status(code, body) => write!(f, "the host answered {code}: {body}"),
+            Self::Mismatch(m) => m.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for HostError {}
+
+impl From<reqwest::Error> for HostError {
+    fn from(e: reqwest::Error) -> Self {
+        Self::Http(e.to_string())
+    }
+}
+
+/// What the host's socket tells the UI.
+#[derive(Clone, Debug)]
+pub enum HostEvent {
+    /// The socket opened; see [`Event::Connected`].
+    Connected { resumed: bool },
+    /// The socket closed; the connection retries by itself.
+    Disconnected,
+    /// A message from the host.
+    Message(Box<SocketMessage>),
+    /// A message this UI does not understand, kept so a newer host does
+    /// not break an older UI.
+    Unknown(String),
+}
+
+impl From<Event> for HostEvent {
+    fn from(event: Event) -> Self {
+        match event {
+            Event::Connected { resumed } => Self::Connected { resumed },
+            Event::Disconnected => Self::Disconnected,
+            Event::Message(text) => match serde_json::from_str(&text) {
+                Ok(message) => Self::Message(Box::new(message)),
+                Err(_) => Self::Unknown(text),
+            },
+        }
+    }
+}
+
+/// The socket address for a host at `base` (`http://h:3000` becomes
+/// `ws://h:3000/ws`).
+pub fn socket_url(base: &str) -> String {
+    let base = base.trim_end_matches('/');
+    let rest = if let Some(rest) = base.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = base.strip_prefix("http://") {
+        format!("ws://{rest}")
+    } else {
+        base.to_owned()
+    };
+    format!("{rest}{SOCKET_PATH}")
+}
+
+/// A connection to one host. Cheap to clone.
+#[derive(Clone)]
+pub struct Host {
+    base: String,
+    http: reqwest::Client,
+    socket: Client,
+}
+
+impl Host {
+    /// Connect to the host at `base` with `connector`'s sockets. Returns
+    /// the host, its events and the driver the caller spawns.
+    pub fn connect<C: Connector>(
+        connector: C,
+        base: impl Into<String>,
+        backoff: Backoff,
+    ) -> (
+        Self,
+        mpsc::UnboundedReceiver<HostEvent>,
+        LocalBoxFuture<'static, ()>,
+    ) {
+        let base = base.into().trim_end_matches('/').to_owned();
+        let (socket, raw, driver) = connection::connect(connector, socket_url(&base), backoff);
+        let (events, rx) = mpsc::unbounded();
+        let forward = async move {
+            let mut raw = raw;
+            while let Some(event) = raw.next().await {
+                if events.unbounded_send(HostEvent::from(event)).is_err() {
+                    break;
+                }
+            }
+        };
+        let driver = Box::pin(async move {
+            futures::join!(driver, forward);
+        });
+        (
+            Self {
+                base,
+                http: reqwest::Client::new(),
+                socket,
+            },
+            rx,
+            driver,
+        )
+    }
+
+    /// The host's base URL.
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
+    /// Ask the host which protocol it speaks and agree on a version.
+    pub async fn negotiate(&self) -> Result<Negotiated, HostError> {
+        let info: HostInfo = self.get(PROTOCOL_PATH).await?;
+        protocol::negotiate(&info).map_err(HostError::Mismatch)
+    }
+
+    /// `GET` a JSON resource at `path` (for example `/api/sessions`).
+    pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
+        let response = self.http.get(format!("{}{path}", self.base)).send().await?;
+        Self::decode(response).await
+    }
+
+    /// `POST` `body` as JSON to `path` and decode the JSON answer.
+    pub async fn post<B: Serialize + ?Sized, T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, HostError> {
+        let response = self
+            .http
+            .post(format!("{}{path}", self.base))
+            .json(body)
+            .send()
+            .await?;
+        Self::decode(response).await
+    }
+
+    async fn decode<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, HostError> {
+        let status = response.status();
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            return Err(HostError::Status(status.as_u16(), body));
+        }
+        Ok(response.json().await?)
+    }
+
+    /// Send `message` on the socket now, or once it reconnects.
+    pub fn send(&self, message: &ClientMessage) {
+        if let Ok(text) = serde_json::to_string(message) {
+            self.socket.send(text);
+        }
+    }
+
+    /// Send `message` now and after every reconnect until
+    /// [`Host::unsubscribe`] with the same `key`.
+    pub fn subscribe(&self, key: impl Into<String>, message: &ClientMessage) {
+        if let Ok(text) = serde_json::to_string(message) {
+            self.socket.subscribe(key, text);
+        }
+    }
+
+    /// Stop re-sending the subscription `key`.
+    pub fn unsubscribe(&self, key: impl Into<String>) {
+        self.socket.unsubscribe(key);
+    }
+
+    /// Close the socket for good.
+    pub fn close(&self) {
+        self.socket.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn socket_url_follows_the_scheme() {
+        assert_eq!(
+            socket_url("http://localhost:3000"),
+            "ws://localhost:3000/ws"
+        );
+        assert_eq!(socket_url("https://h.example/"), "wss://h.example/ws");
+    }
+
+    #[test]
+    fn unknown_messages_are_kept_not_dropped() {
+        let event = HostEvent::from(Event::Message(r#"{"type":"from_the_future"}"#.into()));
+        assert!(matches!(event, HostEvent::Unknown(t) if t.contains("from_the_future")));
+    }
+}

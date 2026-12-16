@@ -4,6 +4,8 @@ use dioxus::prelude::*;
 use icons::Sparkles;
 use tw_merge::tw_merge;
 
+use crate::host::{Link, use_host, use_link};
+
 const TAILWIND: Asset = asset!("/assets/tailwind.css");
 
 /// The routes of the app. Each SideRail feature gets its own route as it is
@@ -16,6 +18,7 @@ pub enum Route {
 
 #[component]
 pub fn App() -> Element {
+    crate::host::use_host_provider();
     rsx! {
         document::Title { "Ingenious" }
         document::Link { rel: "stylesheet", href: TAILWIND }
@@ -34,12 +37,20 @@ pub fn heading_class(extra: Option<&str>) -> String {
 
 #[component]
 fn Home() -> Element {
+    let host = use_host();
+    let link = use_link();
+    let status = match link() {
+        Link::Connecting => format!("Connecting to {}", host.base()),
+        Link::Online => format!("Connected to {}", host.base()),
+        Link::Offline => format!("{} is not reachable; retrying", host.base()),
+    };
     rsx! {
-        main { class: "flex min-h-screen items-center justify-center",
+        main { class: "flex min-h-screen flex-col items-center justify-center gap-2",
             h1 { class: heading_class(None),
                 Sparkles { class: "size-6" }
                 "Ingenious"
             }
+            p { class: "text-sm text-neutral-500", {status} }
         }
     }
 }

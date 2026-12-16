@@ -4,18 +4,41 @@
 # stylesheet; an empty one is enough for cargo, which only checks that the
 # asset exists. CI job: ui.
 #
-# Usage: scripts/check-ui.sh [--build]   (--build also runs `dx build` for
-# web and desktop; needs the Dioxus CLI at the version pinned in
-# apps/ui/Cargo.toml)
+# Usage: scripts/check-ui.sh [--build] [--wasm]
+#   --build  also runs `dx build` for web and desktop (needs the Dioxus CLI
+#            at the version pinned in apps/ui/Cargo.toml)
+#   --wasm   also runs the transport contract against the browser socket
+#            (needs wasm-bindgen-test-runner and Node 22 or later)
 
 set -e
 cd "$(dirname "$0")/../apps/ui"
 [ -f app/assets/tailwind.css ] || : > app/assets/tailwind.css
 cargo fmt --all -- --check
+# Views reach the host only through app/src/host.rs (PRD §5.1): no other
+# file in the app may name a transport.
+named=$(grep -rlE 'transport::(native|web|memory)|NativeConnector|WebConnector|MemoryConnector' app/src | grep -v '^app/src/host.rs$' || true)
+if [ -n "$named" ]; then
+	echo "ui: these files name a transport; reach the host through app/src/host.rs instead:" >&2
+	echo "$named" >&2
+	exit 1
+fi
 cargo clippy --workspace --all-targets --features ingenious-ui/desktop -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features ingenious-ui/web -- -D warnings
-cargo test --workspace --features ingenious-ui/desktop
-if [ "$1" = "--build" ]; then
-	(cd app && dx build --platform web && dx build --platform desktop)
-fi
+cargo test --workspace --features ingenious-ui/desktop,transport/contract
+for arg in "$@"; do
+	case "$arg" in
+	--build) (cd app && dx build --platform web && dx build --platform desktop) ;;
+	--wasm)
+		cargo build -p transport --example echo_host
+		port=39117
+		target/debug/examples/echo_host "$port" > /dev/null &
+		echo_pid=$!
+		trap 'kill "$echo_pid" 2>/dev/null' EXIT
+		sleep 1
+		CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner \
+			INGENIOUS_ECHO_URL="ws://127.0.0.1:$port/ws" \
+			cargo test -p transport --target wasm32-unknown-unknown --features contract --test web_contract
+		;;
+	esac
+done
 echo "ui: ok"

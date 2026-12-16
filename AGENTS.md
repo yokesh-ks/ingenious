@@ -618,7 +618,8 @@ code. Change checks and patterns there only.
 - `scripts/check-server.sh`, `scripts/check-web.sh` and
   `scripts/check-ui.sh` — the `build` CI workflow's checks, runnable
   locally (`scripts/check-ui.sh --build` also runs `dx build` for web and
-  desktop; install the CLI with `cargo install dioxus-cli --version 0.7.9 --locked`).
+  desktop; install the CLI with `cargo install dioxus-cli --version 0.7.9 --locked`;
+  `--wasm` runs the transport contract against the browser socket).
 - `cd server && cargo build --workspace` — build the Rust backend
   workspace.
 - `cd server && cargo clippy --workspace --all-targets` — lint the Rust
@@ -678,7 +679,9 @@ status check with a stable name, and each runs one script, so
 `api-types` tests fail when `apps/web/src/api/types.ts` drifts from the
 Rust types), `scripts/check-web.sh` (job `web`: biome, Vitest, type
 check and build) and `scripts/check-ui.sh` (job `ui`: fmt, clippy for the
-desktop and WebAssembly builds, tests for `apps/ui`) on every pull request
+desktop and WebAssembly builds, tests for `apps/ui`, the transport
+contract on both sockets, and a check that no view names a transport) on
+every pull request
 and push to `main`. `scripts/check-all.sh` also runs `scripts/check-ui.sh`
 when `cargo` is installed.
 

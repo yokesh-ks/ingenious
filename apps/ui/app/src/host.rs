@@ -1,0 +1,96 @@
+//! The one place the app decides how to reach the host (ADR 0025). Views
+//! read the [`Host`] and the [`Link`] state from context and never name a
+//! transport; `scripts/check-ui.sh` fails if one does.
+
+use dioxus::prelude::*;
+use futures::StreamExt;
+use transport::{Backoff, DefaultConnector, Host, host::HostEvent};
+
+/// The host the desktop app talks to when `INGENIOUS_HOST` is not set: the
+/// local server on its default port.
+#[cfg(not(target_arch = "wasm32"))]
+pub const LOCAL_HOST: &str = "http://127.0.0.1:3000";
+
+/// Whether the socket to the host is up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Link {
+    Connecting,
+    Online,
+    Offline,
+}
+
+/// Where the host is. The web app talks to the host that served it; the
+/// desktop app to the local host, or the one `INGENIOUS_HOST` names.
+pub fn host_base() -> String {
+    #[cfg(target_arch = "wasm32")]
+    {
+        transport::web::page_origin().unwrap_or_default()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::var("INGENIOUS_HOST").unwrap_or_else(|_| LOCAL_HOST.to_owned())
+    }
+}
+
+/// The link state a host event leaves behind, if it changes it.
+pub fn next_link(event: &HostEvent) -> Option<Link> {
+    match event {
+        HostEvent::Connected { .. } => Some(Link::Online),
+        HostEvent::Disconnected => Some(Link::Offline),
+        HostEvent::Message(_) | HostEvent::Unknown(_) => None,
+    }
+}
+
+/// Connect to the host once, at the root, and share it with every view.
+pub fn use_host_provider() -> Host {
+    let mut link = use_context_provider(|| Signal::new(Link::Connecting));
+    use_context_provider(move || {
+        let (host, mut events, driver) =
+            Host::connect(DefaultConnector::default(), host_base(), Backoff::default());
+        // A server-side render has no socket to keep open.
+        if !cfg!(feature = "server") {
+            spawn(driver);
+            spawn(async move {
+                while let Some(event) = events.next().await {
+                    if let Some(state) = next_link(&event) {
+                        link.set(state);
+                    }
+                }
+            });
+        }
+        host
+    })
+}
+
+/// The host, for a view that reads from it or sends to it.
+pub fn use_host() -> Host {
+    use_context()
+}
+
+/// Whether the host is reachable, for a view that shows it.
+pub fn use_link() -> Signal<Link> {
+    use_context()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connecting_and_losing_the_socket_change_the_link() {
+        assert_eq!(
+            next_link(&HostEvent::Connected { resumed: true }),
+            Some(Link::Online)
+        );
+        assert_eq!(next_link(&HostEvent::Disconnected), Some(Link::Offline));
+        assert_eq!(next_link(&HostEvent::Unknown("{}".into())), None);
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn the_desktop_app_defaults_to_the_local_host() {
+        if std::env::var_os("INGENIOUS_HOST").is_none() {
+            assert_eq!(host_base(), LOCAL_HOST);
+        }
+    }
+}

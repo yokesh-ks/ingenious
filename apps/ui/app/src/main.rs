@@ -3,6 +3,7 @@
 //! (PRD §5.1, ADR 0025).
 
 mod app;
+mod host;
 
 fn main() {
     dioxus::launch(app::App);

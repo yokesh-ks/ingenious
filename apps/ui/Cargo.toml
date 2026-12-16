@@ -2,7 +2,7 @@
 # (PRD §5.1, ADR 0025). One app crate builds for both targets with `dx`.
 [workspace]
 resolver = "2"
-members = ["app"]
+members = ["app", "crates/*"]
 
 [workspace.package]
 version = "0.1.0"

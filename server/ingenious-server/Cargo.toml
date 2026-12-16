@@ -22,6 +22,7 @@ db.workspace = true
 services.workspace = true
 git.workspace = true
 api-types.workspace = true
+protocol.workspace = true
 sqlx.workspace = true
 serde_json.workspace = true
 serde.workspace = true

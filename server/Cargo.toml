@@ -33,6 +33,8 @@ jiff = "1"
 semver = { version = "1", features = ["serde"] }
 
 api-types = { path = "crates/api-types" }
+# The versioned host protocol, shared with the UI (ADR 0025).
+protocol = { path = "../apps/ui/crates/protocol" }
 db = { path = "crates/db" }
 services = { path = "crates/services" }
 agent = { path = "crates/agent" }

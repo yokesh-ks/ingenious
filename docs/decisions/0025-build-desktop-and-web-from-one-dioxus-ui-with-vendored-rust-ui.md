@@ -77,6 +77,12 @@ deliberately.
   the React-based stories now point at `apps/ui/`.
 - New crates (dioxus, tw_merge, the Lucide icon crate and any Rust/UI
   dependencies) are recorded with this ADR as the reason (Principle VIII).
+- The transport crate (#618) adds `futures`, `reqwest` and
+  `tokio-tungstenite`, which the host already uses, and on the web only
+  the browser bindings Dioxus already pulls in (`web-sys`, `wasm-bindgen`,
+  `gloo-timers`). The simpler `gloo-net` socket was tried and rejected: it
+  drops its handlers before the socket's close event fires, which throws
+  after every reconnect.
 - CI gains the Rust UI checks, including WebAssembly and desktop builds.
 - Optional JS/TS SDKs for external developers stay outside the shipped
   apps (PRD §20).

@@ -13,6 +13,8 @@ workspace = true
 dioxus.workspace = true
 tw_merge.workspace = true
 icons.workspace = true
+transport = { path = "../crates/transport" }
+futures = "0.3"
 
 [features]
 default = []
