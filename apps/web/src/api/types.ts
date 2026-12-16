@@ -65,6 +65,18 @@ export type SessionShare = { token: string,
  */
 created_at: number, };
 
+export type InboxKind = "approval_requested" | "agent_question" | "run_finished" | "run_failed" | "review_completed" | "scan_completed" | "routine_delivered" | "usage_alert";
+
+export type InboxEvent = { id: string, kind: InboxKind, title: string, 
+/**
+ * The app path it opens, such as `/projects/p1/sessions/s1`.
+ */
+link: string | null, session_id: string | null, read: boolean, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+created_at: number, };
+
 export type SharedSession = { title: string, 
 /**
  * The project's name; `None` for a chat.
@@ -670,7 +682,7 @@ url: string,
 /**
  * The frame as a base64-encoded JPEG.
  */
-data: string, };
+data: string, } | { "type": "inbox_event", event: InboxEvent, };
 
 export type OutputStream = "stdout" | "stderr";
 

@@ -2,6 +2,7 @@ pub mod chat_folders;
 pub mod chats;
 pub mod file_apps;
 pub mod folders;
+pub mod inbox;
 pub mod log;
 pub mod office;
 pub mod projects;

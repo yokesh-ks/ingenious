@@ -23,6 +23,7 @@ pub fn router() -> Router<Arc<AppState>> {
             crate::projects::router()
                 .merge(crate::settings::router())
                 .merge(crate::github::router())
+                .merge(crate::inbox::router())
                 .merge(crate::skills::router())
                 .merge(crate::extensions::router())
                 .merge(crate::schedules::router())
@@ -49,6 +50,7 @@ pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     tracing::info!("WebSocket connected");
     let mut rx = state.events.subscribe();
+    let mut inbox = services::inbox::subscribe();
     let mut frames = state.agent.browser_frames();
     // The sessions whose browser this socket watches (PRD §6.2 Workspace
     // panel); frames of any other session are not sent.
@@ -96,6 +98,16 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
                 Err(broadcast::error::RecvError::Lagged(skipped)) => {
                     tracing::warn!(skipped, "WebSocket client fell behind; events dropped");
                 }
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
+            event = inbox.recv() => match event {
+                Ok(event) => {
+                    if !send_json(&mut socket, &ServerMessage::InboxEvent { event }).await {
+                        break;
+                    }
+                }
+                // The inbox list holds what a slow tab missed.
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
                 Err(broadcast::error::RecvError::Closed) => break,
             },
             // Frames are read only while watching, so an idle socket does

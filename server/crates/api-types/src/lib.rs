@@ -1,4 +1,5 @@
 mod agents;
+mod inbox;
 mod onboarding;
 mod remote;
 mod schedules;
@@ -8,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use agents::*;
+pub use inbox::*;
 pub use onboarding::*;
 pub use remote::*;
 pub use schedules::*;
@@ -1101,6 +1103,8 @@ pub enum ServerMessage {
         /// The frame as a base64-encoded JPEG.
         data: String,
     },
+    /// A new Activity Inbox event, sent to every socket (PRD 2.0 §6.2).
+    InboxEvent { event: InboxEvent },
 }
 
 /// A file the agent changed in a session and its diff from before the
@@ -1991,6 +1995,8 @@ pub fn typescript_bindings() -> String {
         RemoteCheck::decl(&cfg),
         RemoteSession::decl(&cfg),
         SessionShare::decl(&cfg),
+        InboxKind::decl(&cfg),
+        InboxEvent::decl(&cfg),
         SharedSession::decl(&cfg),
         ReplyRating::decl(&cfg),
         TurnRating::decl(&cfg),

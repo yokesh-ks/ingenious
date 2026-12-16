@@ -1,3 +1,4 @@
+pub mod inbox;
 pub mod remote;
 pub mod schedules;
 pub mod shares;
