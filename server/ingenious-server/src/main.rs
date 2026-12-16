@@ -11,6 +11,7 @@ mod routes;
 mod schedules;
 mod server_info;
 mod settings;
+mod share;
 mod skills;
 mod state;
 mod terminal;
