@@ -1,0 +1,18 @@
+# packages
+
+Packages that ship outside the host binary and the web app.
+
+| Folder | What it is | PRD |
+| --- | --- | --- |
+| `launcher/` | The `ingenious` npm package that starts the host (`npx ingenious`) | Appendix A §6.2 |
+| `placeholder/` | A reserved npm name that prints "coming soon" | — |
+
+Ingenious 2.0 adds shared packages here, each its own npm project with its
+own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
+
+- `agent-client/` and `agent-ui/`: the event client and shared agent UI
+  components (Epic #418)
+- `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
+
+Rust packages that the host loads (manifests, registry, lockfile) live in
+`server/crates/packages/` (Epic #401).

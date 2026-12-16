@@ -152,6 +152,11 @@ working.
   `features/git/components/GitBadge.tsx`; `pages/__tests__/HomePage.test.tsx`
   tests `pages/HomePage.tsx`), rather than sitting beside the source file.
   See ADR [0009](docs/decisions/0009-feature-based-web-ui-structure.md).
+- `apps/desktop/`, `apps/android/`, `apps/extension/`, `apps/website/`:
+  the Ingenious 2.0 surfaces (PRD Part I §2), placeholders with a README
+  until their epics land. `packages/`: the launcher and the shared
+  packages listed in `packages/README.md`. Each JavaScript folder is its
+  own npm project with its own lockfile; there is no root workspace.
 - `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the
   binary, wiring only) and `crates/{api-types,db,services,agent,git,utils}`
   mapping to the PRD §8 module list. `agent` holds the model providers, tools,

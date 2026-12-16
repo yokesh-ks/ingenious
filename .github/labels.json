@@ -40,6 +40,31 @@
     "description": "Area: PRD, README, AGENTS.md, decision records and reference docs."
   },
   {
+    "name": "area:desktop",
+    "color": "0a3069",
+    "description": "Area: the desktop shell and background host daemon (PRD 2, 5)."
+  },
+  {
+    "name": "area:android",
+    "color": "033d8b",
+    "description": "Area: the Android companion and remote-control app (PRD 17)."
+  },
+  {
+    "name": "area:extension",
+    "color": "0349b4",
+    "description": "Area: the Chrome extension (PRD 16)."
+  },
+  {
+    "name": "area:website",
+    "color": "2f81f7",
+    "description": "Area: the Astro marketing website (PRD 18)."
+  },
+  {
+    "name": "area:packages",
+    "color": "79c0ff",
+    "description": "Area: the package model, registry, ingenious CLI and shared packages (PRD 4, 19, 20)."
+  },
+  {
     "name": "blocked",
     "color": "e11d21",
     "description": "Flag: cannot move until a linked issue or outside event resolves."
