@@ -16,4 +16,5 @@ own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
 
 Rust packages that the host loads (manifests, registry, lockfile) live in
 `server/crates/packages/` (Epic #401); the manifest format is in
-[docs/packages/manifest.md](../docs/packages/manifest.md).
+[docs/packages/manifest.md](../docs/packages/manifest.md), and resolution
+and the lockfile in [docs/packages/lockfile.md](../docs/packages/lockfile.md).

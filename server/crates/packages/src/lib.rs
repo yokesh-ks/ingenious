@@ -5,9 +5,18 @@
 //! reports every problem at once, each with the field it is about, so the
 //! host can refuse an invalid package and say why. The schema is
 //! documented in `docs/packages/manifest.md`.
+//!
+//! [`resolve`] turns dependency ranges into exact versions, and
+//! [`Lockfile`] records them in `ingenious.lock`.
 
 use std::collections::BTreeMap;
 use std::fmt;
+
+pub mod lock;
+pub mod resolve;
+
+pub use lock::{LockError, LockedPackage, Lockfile, LOCK_FILE};
+pub use resolve::{resolve, Index, MemoryIndex, Release, ResolveError};
 
 use semver::{Version, VersionReq};
 use serde_json::{Map, Value};
