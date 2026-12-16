@@ -2,6 +2,7 @@ import { AppWindowIcon, HandIcon, LoaderCircleIcon, Undo2Icon } from "lucide-rea
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, type WheelEvent } from "react";
 import type { BrowserInput, MouseButton, MouseEventKind } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { type BrowserFrame, useBrowserView } from "../hooks/use-browser-view";
 import { type FrameSize, framePoint, keyText, modifierBits } from "../model/browser";
 import { PaneHeader } from "./pane-parts";
@@ -137,22 +138,22 @@ export default function BrowserTab({
       <PaneHeader>
         <AppWindowIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />
         <input
-          aria-label="Address"
+          aria-label={t("workspacePanel.browserTab.address")}
           readOnly
           value={frame?.url ?? ""}
-          placeholder="No page open"
+          placeholder={t("workspacePanel.browserTab.noPageOpen")}
           className="mr-2 h-7 min-w-0 flex-1 truncate rounded border-[0.5px] border-border bg-muted/40 px-2 text-xs text-foreground outline-none"
         />
         {using && !controlled && (
           <span className="flex flex-none items-center gap-1.5 pr-1 text-xs text-muted-foreground">
             <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
-            Agent is using the browser
+            {t("workspacePanel.browserTab.agentIsUsingTheBrowser")}
           </span>
         )}
         {controlled ? (
           <Button size="sm" className="h-7 flex-none" onClick={() => control("hand_back")}>
             <Undo2Icon aria-hidden />
-            Hand back
+            {t("workspacePanel.browserTab.handBack")}
           </Button>
         ) : (
           <Button
@@ -163,21 +164,20 @@ export default function BrowserTab({
             onClick={() => control("take")}
           >
             <HandIcon aria-hidden />
-            Take control
+            {t("workspacePanel.browserTab.takeControl")}
           </Button>
         )}
       </PaneHeader>
       {controlled && (
         <p className="m-0 flex-none border-b border-border/70 bg-muted/40 px-4 py-1.5 text-xs text-muted-foreground">
-          You have control: your clicks and keys go to the page. The agent waits until you hand it
-          back.
+          {t("workspacePanel.browserTab.youHaveControlYourClicks")}
         </p>
       )}
       {frame ? (
         <div
           ref={surface}
           role="application"
-          aria-label="The agent's page"
+          aria-label={t("workspacePanel.browserTab.theAgentSPage")}
           tabIndex={controlled ? 0 : -1}
           onKeyDown={key("down")}
           onKeyUp={key("up")}
@@ -186,7 +186,9 @@ export default function BrowserTab({
           <img
             ref={image}
             src={frameSrc(frame)}
-            alt={`The agent's browser showing ${frame.url || "a page"}`}
+            alt={t("workspacePanel.browserTab.theAgentSBrowserShowing", {
+              value: frame.url || t("workspacePanel.browserTab.aPage"),
+            })}
             draggable={false}
             onPointerDown={pointer("down")}
             onPointerUp={pointer("up")}
@@ -207,8 +209,8 @@ export default function BrowserTab({
           />
           <p className="m-0">
             {using
-              ? "The agent is using the browser. Its page shows here."
-              : "The agent's browser shows here when it opens a page."}
+              ? t("workspacePanel.browserTab.theAgentIsUsingThe")
+              : t("workspacePanel.browserTab.theAgentSBrowserShows")}
           </p>
         </div>
       )}

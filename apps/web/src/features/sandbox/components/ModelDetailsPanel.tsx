@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { ModelDetails } from "@/api/types";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { t } from "@/i18n";
 import { formatCapability, formatPrice, formatTokenCount, sourcesOf } from "@/lib/models";
 
 interface ModelDetailsPanelProps {
@@ -21,11 +22,23 @@ export default function ModelDetailsPanel({ details }: ModelDetailsPanelProps) {
     details.reasoning,
   ];
   return (
-    <section aria-label="Model details" className="flex flex-col gap-1 text-xs">
+    <section
+      aria-label={t("sandbox.modelDetailsPanel.modelDetails")}
+      className="flex flex-col gap-1 text-xs"
+    >
       <dl className="grid grid-cols-3 gap-2">
-        <Item label="Context" value={formatTokenCount(details.context_window)} />
-        <Item label="Input" value={formatPrice(details.input_price)} />
-        <Item label="Output" value={formatPrice(details.output_price)} />
+        <Item
+          label={t("sandbox.modelDetailsPanel.context")}
+          value={formatTokenCount(details.context_window)}
+        />
+        <Item
+          label={t("sandbox.modelDetailsPanel.input")}
+          value={formatPrice(details.input_price)}
+        />
+        <Item
+          label={t("sandbox.modelDetailsPanel.output")}
+          value={formatPrice(details.output_price)}
+        />
       </dl>
       <Sources figures={key} />
       <Collapsible>
@@ -34,16 +47,34 @@ export default function ModelDetailsPanel({ details }: ModelDetailsPanelProps) {
             aria-hidden
             className="size-3 transition-transform group-data-[state=open]:rotate-90"
           />
-          Advanced
+          {t("sandbox.modelDetailsPanel.advanced")}
         </CollapsibleTrigger>
         <CollapsibleContent className="flex flex-col gap-1 pt-1">
           <dl className="grid grid-cols-3 gap-2">
-            <Item label="Max output" value={formatTokenCount(details.max_output)} />
-            <Item label="Cache read" value={formatPrice(details.cache_read_price)} />
-            <Item label="Cache write" value={formatPrice(details.cache_write_price)} />
-            <Item label="Tools" value={formatCapability(details.tools)} />
-            <Item label="Images" value={formatCapability(details.images)} />
-            <Item label="Reasoning effort" value={formatCapability(details.reasoning)} />
+            <Item
+              label={t("sandbox.modelDetailsPanel.maxOutput")}
+              value={formatTokenCount(details.max_output)}
+            />
+            <Item
+              label={t("sandbox.modelDetailsPanel.cacheRead")}
+              value={formatPrice(details.cache_read_price)}
+            />
+            <Item
+              label={t("sandbox.modelDetailsPanel.cacheWrite")}
+              value={formatPrice(details.cache_write_price)}
+            />
+            <Item
+              label={t("sandbox.modelDetailsPanel.tools")}
+              value={formatCapability(details.tools)}
+            />
+            <Item
+              label={t("sandbox.modelDetailsPanel.images")}
+              value={formatCapability(details.images)}
+            />
+            <Item
+              label={t("sandbox.modelDetailsPanel.reasoningEffort")}
+              value={formatCapability(details.reasoning)}
+            />
           </dl>
           <Sources figures={advanced} />
         </CollapsibleContent>
@@ -56,8 +87,10 @@ function Sources({ figures }: { figures: Parameters<typeof sourcesOf>[0] }) {
   const sources = sourcesOf(figures);
   return (
     <p className="text-muted-foreground">
-      Prices per million tokens.{" "}
-      {sources.length > 0 ? `Source: ${sources.join("; ")}.` : "No source has these figures."}
+      {t("sandbox.modelDetailsPanel.pricesPerMillionTokens")}{" "}
+      {sources.length > 0
+        ? t("sandbox.modelDetailsPanel.source", { sources: sources.join("; ") })
+        : t("sandbox.modelDetailsPanel.noSourceHasTheseFigures")}
     </p>
   );
 }

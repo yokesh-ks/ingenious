@@ -15,6 +15,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { WorkspaceTree as Tree } from "../hooks/use-workspace-tree";
 import {
@@ -228,7 +229,7 @@ export default function FileTab({
     >
       {layout !== "fill" && (
         <ResizeHandle
-          label="Resize file tree"
+          label={t("workspacePanel.fileTab.resizeFileTree")}
           width={treeWidth}
           min={180}
           max={Math.max(180, measured.row - (layout === "push" ? 336 : 120))}
@@ -245,7 +246,7 @@ export default function FileTab({
     main = (
       <div className={EMPTY}>
         <StatusIcon path={path} />
-        <p className="m-0">Preview is not available for this file type yet.</p>
+        <p className="m-0">{t("workspacePanel.fileTab.previewIsNotAvailableFor")}</p>
         <OpenTarget folder={folder} path={path} prominent />
       </div>
     );
@@ -287,7 +288,7 @@ export default function FileTab({
             className="inline-flex h-8 flex-none items-center gap-1.5 rounded-lg border-[0.5px] border-border pr-3.5 pl-3 text-[13px] text-foreground hover:bg-muted"
           >
             <RefreshCwIcon aria-hidden className="size-3.5" />
-            Retry
+            {t("common.retry")}
           </button>
         )}
       </div>
@@ -306,7 +307,7 @@ export default function FileTab({
             onClick={read}
             className="rounded border-[0.5px] border-border bg-background px-2.5 py-1 text-[13px] text-foreground hover:bg-muted"
           >
-            Reload
+            {t("workspacePanel.fileTab.reload")}
           </button>
         </p>
       )}
@@ -317,7 +318,7 @@ export default function FileTab({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="Open with"
+                aria-label={t("workspacePanel.fileTab.openWith")}
                 title={selected.title}
                 className="inline-flex h-7 max-w-40 flex-none items-center justify-center truncate rounded px-1.5 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -341,24 +342,40 @@ export default function FileTab({
         {selected.id === "office" && <FontNotice fonts={missingFonts} />}
         {!unviewable && selected.wrap && (
           <ToolButton
-            aria-label="Line wrap"
+            aria-label={t("workspacePanel.fileTab.lineWrap")}
             aria-pressed={wrap}
-            title={wrap ? "Turn off line wrap" : "Turn on line wrap"}
+            title={
+              wrap
+                ? t("workspacePanel.fileTab.turnOffLineWrap")
+                : t("workspacePanel.fileTab.turnOnLineWrap")
+            }
             onClick={() => setWrap((value) => !value)}
           >
             {wrap ? <ArrowRightToLineIcon aria-hidden /> : <WrapTextIcon aria-hidden />}
           </ToolButton>
         )}
         {!unviewable && (
-          <ToolButton aria-label="Read the file again" title="Read the file again" onClick={reload}>
+          <ToolButton
+            aria-label={t("workspacePanel.fileTab.readTheFileAgain")}
+            title={t("workspacePanel.fileTab.readTheFileAgain")}
+            onClick={reload}
+          >
             <RefreshCwIcon aria-hidden />
           </ToolButton>
         )}
         <OpenTarget folder={folder} path={path} />
         <ToolButton
           ref={toggleButton}
-          aria-label={shown ? "Hide file tree" : "Show file tree"}
-          title={shown ? "Hide file tree" : "Show file tree"}
+          aria-label={
+            shown
+              ? t("workspacePanel.fileTab.hideFileTree")
+              : t("workspacePanel.fileTab.showFileTree")
+          }
+          title={
+            shown
+              ? t("workspacePanel.fileTab.hideFileTree")
+              : t("workspacePanel.fileTab.showFileTree")
+          }
           aria-expanded={shown}
           onClick={() => setShown(!shown)}
         >

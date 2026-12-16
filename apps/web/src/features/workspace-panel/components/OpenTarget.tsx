@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { fileManagerName } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +56,9 @@ export default function OpenTarget({
       .catch((err: Error) => {
         const reveal = isFile && app === "file_manager";
         toast.error(
-          reveal ? "Could not show the file location. Try again." : "Could not open. Try again.",
+          reveal
+            ? t("workspacePanel.openTarget.couldNotShowLocation")
+            : t("workspacePanel.openTarget.couldNotOpen"),
           {
             description: err.message,
           },
@@ -68,10 +71,10 @@ export default function OpenTarget({
   };
 
   const primaryLabel = preferred
-    ? `Open in ${preferred.name}`
+    ? t("workspacePanel.openTarget.openIn", { app: preferred.name })
     : isFile
-      ? "Open in VS Code"
-      : `Open in ${manager}`;
+      ? t("workspacePanel.openTarget.openIn", { app: t("session.sessionRowActions.vsCode") })
+      : t("workspacePanel.openTarget.openIn", { app: manager });
   const runPrimary = () => {
     if (!preferred) open(primaryApp);
     else if (preferred.default) open("default_app");
@@ -113,13 +116,13 @@ export default function OpenTarget({
           ) : (
             <ArrowUpRightIcon aria-hidden className={size} />
           )}
-          {prominent && "Open"}
+          {prominent && t("common.open")}
         </button>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             disabled={busy}
-            aria-label="More ways to open"
+            aria-label={t("workspacePanel.openTarget.moreWaysToOpen")}
             className={cn(
               "inline-flex items-center justify-center border-l-[0.5px] border-border text-muted-foreground hover:bg-muted disabled:cursor-default",
               prominent ? "px-2.5 py-1.5" : "py-[3px] pr-1 pl-[3px]",
@@ -144,34 +147,42 @@ export default function OpenTarget({
                     className="size-4 flex-none"
                   />
                 )}
-                {application === preferred ? `${application.name} (default)` : application.name}
+                {application === preferred
+                  ? t("workspacePanel.openTarget.defaultApp", { name: application.name })
+                  : application.name}
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => open("file_manager")}>
               <FolderOpenIcon aria-hidden />
-              Show file location
+              {t("workspacePanel.openTarget.showFileLocation")}
             </DropdownMenuItem>
           </>
         ) : isFile ? (
           <>
-            <DropdownMenuItem onSelect={() => open("vs_code")}>VS Code (default)</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("vs_code")}>
+              {t("workspacePanel.openTarget.vsCodeDefault")}
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("default_app")}>
-              Default application
+              {t("workspacePanel.openTarget.defaultApplication")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => open("file_manager")}>
               <FolderOpenIcon aria-hidden />
-              Show file location
+              {t("workspacePanel.openTarget.showFileLocation")}
             </DropdownMenuItem>
           </>
         ) : (
           <>
             <DropdownMenuItem onSelect={() => open("file_manager")}>
-              {manager} (default)
+              {t("workspacePanel.openTarget.default", { manager })}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => open("vs_code")}>VS Code</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => open("terminal")}>Terminal</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("vs_code")}>
+              {t("workspacePanel.openTarget.vsCode")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("terminal")}>
+              {t("workspacePanel.openTarget.terminal")}
+            </DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>

@@ -7,17 +7,18 @@ import type {
   ReasoningEffort,
   SessionModel,
 } from "@/api/types";
+import { type MessageKey, t } from "@/i18n";
 
-const EFFORT_LABELS: Record<ReasoningEffort, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "Extra high",
-  max: "Max",
+const EFFORT_LABELS: Record<ReasoningEffort, MessageKey> = {
+  low: "lib.models.effortLow",
+  medium: "lib.models.effortMedium",
+  high: "lib.models.effortHigh",
+  xhigh: "lib.models.effortExtraHigh",
+  max: "lib.models.effortMax",
 };
 
 export function effortLabel(effort: ReasoningEffort): string {
-  return EFFORT_LABELS[effort];
+  return t(EFFORT_LABELS[effort]);
 }
 
 /** The effort to use when moving to `model`: the current one if it is offered,
@@ -44,34 +45,34 @@ export function describeModel(model: SessionModel, catalog: ModelCatalog | null)
 }
 
 /** Shown for a figure Ingenious does not know, which is never zero or free. */
-export const UNKNOWN = "Unknown";
+const unknown = () => t("lib.models.unknown");
 
 /** A token count such as a context limit: "200K tokens", "1M tokens". */
 export function formatTokenCount(figure: Figure | null): string {
-  if (!figure) return UNKNOWN;
+  if (!figure) return unknown();
   const short = new Intl.NumberFormat("en", { notation: "compact" }).format(figure.value);
-  return `${short} tokens`;
+  return t("lib.models.tokens", { count: short });
 }
 
 /** A price per million tokens, stored in millionths of a dollar: "$3.00",
  * "$0.075", or "Free" for a real zero. */
 export function formatPrice(figure: Figure | null): string {
-  if (!figure) return UNKNOWN;
-  if (figure.value === 0) return "Free";
+  if (!figure) return unknown();
+  if (figure.value === 0) return t("lib.models.free");
   const dollars = figure.value / 1_000_000;
   return `$${dollars.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`;
 }
 
 /** Whether a model supports something: "Yes", "No" or "Unknown". */
 export function formatCapability(capability: Capability | null): string {
-  if (!capability) return UNKNOWN;
-  return capability.value ? "Yes" : "No";
+  if (!capability) return unknown();
+  return capability.value ? t("common.yes") : t("common.no");
 }
 
 /** A figure's source as the user reads it: its name and, when known, its date. */
 export function describeSource(source: FigureSource): string {
-  const name = source.kind === "user" ? "Entered by you" : source.name;
-  return source.date ? `${name}, ${source.date}` : name;
+  const name = source.kind === "user" ? t("lib.models.enteredByYou") : source.name;
+  return source.date ? t("lib.models.sourceDate", { name, date: source.date }) : name;
 }
 
 /** The distinct sources of `figures`, in order, as {@link describeSource}

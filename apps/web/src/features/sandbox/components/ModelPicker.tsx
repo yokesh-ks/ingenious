@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { describeModel, effortLabel, fitEffort } from "@/lib/models";
 
 interface ModelPickerProps {
@@ -63,7 +64,7 @@ export default function ModelPicker({
           size="sm"
           variant="ghost"
           title={names.provider}
-          aria-label={`Model: ${names.model}`}
+          aria-label={t("sandbox.modelPicker.model", { model: names.model })}
           disabled={disabled || !catalog}
         >
           <span className="max-w-48 truncate">{names.model}</span>
@@ -97,7 +98,7 @@ export default function ModelPicker({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Reasoning effort</DropdownMenuLabel>
+              <DropdownMenuLabel>{t("sandbox.modelPicker.reasoningEffort")}</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={current.effort}>
                 {selected.efforts.map((effort) => (
                   <DropdownMenuRadioItem

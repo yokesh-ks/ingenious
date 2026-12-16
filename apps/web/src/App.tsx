@@ -16,6 +16,7 @@ import {
   useWorkspacePanelContext,
   WorkspacePanelProvider,
 } from "@/features/workspace-panel/workspace-panel-context";
+import { t } from "@/i18n";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 import ChatPage from "@/pages/ChatPage";
 import ComingSoonPage from "@/pages/ComingSoonPage";
@@ -42,7 +43,7 @@ function Page({ path }: { path: string }) {
   if (project) return <ProjectPage key={project.id} projectId={project.id} sessionId={null} />;
   return (
     <main className="px-4 py-6 text-sm text-muted-foreground">
-      Page not found. <Link to="/">Go to your projects.</Link>
+      {t("app.pageNotFound")} <Link to="/">{t("app.goToYourProjects")}</Link>
     </main>
   );
 }
@@ -51,7 +52,7 @@ function Page({ path }: { path: string }) {
 function ReopenSidebarTrigger() {
   const { isMobile, state } = useSidebar();
   if (!isMobile && state === "expanded") return null;
-  return <SidebarTrigger aria-label="Open sidebar" />;
+  return <SidebarTrigger aria-label={t("app.openSidebar")} />;
 }
 
 /** Toggles the workspace panel; only renders when WorkspacePanel has registered itself. */
@@ -62,7 +63,7 @@ function WorkspacePanelTrigger() {
       type="button"
       variant="ghost"
       size="icon-sm"
-      aria-label="Toggle workspace panel"
+      aria-label={t("app.toggleWorkspacePanel")}
       onClick={() => ctx?.toggleRef.current?.()}
     >
       <PanelRightIcon className="size-4" />

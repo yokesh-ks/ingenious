@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type {
   AddCustomProviderRequest,
   ApiError,
@@ -78,12 +79,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(path, init);
   } catch {
-    throw new ApiRequestError("Cannot reach the Ingenious server.", 0);
+    throw new ApiRequestError(t("api.cannotReachServer"), 0);
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ApiError | null;
     throw new ApiRequestError(
-      body?.error ?? `Request failed (${response.status})`,
+      body?.error ?? t("api.requestFailed", { status: response.status }),
       response.status,
     );
   }

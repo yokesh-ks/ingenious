@@ -11,6 +11,7 @@ import { useProject } from "@/features/session/hooks/use-project";
 import { useChats } from "@/features/session/hooks/use-project-sessions";
 import { useSessionTitle } from "@/features/session/hooks/use-session-title";
 import { settingsSectionForPath } from "@/features/settings/settings-sections";
+import { t } from "@/i18n";
 import { Link, matchPath } from "@/lib/router";
 
 /** The page header's breadcrumb: the section, the open project, the open session. */
@@ -23,7 +24,7 @@ export default function AppBreadcrumb({ path }: { path: string }) {
   const chatMatch = matchPath("/chats/:sessionId", path);
   const { sessions: chats, archived: archivedChats } = useChats(chatMatch !== null);
   const section = sectionForPath(path);
-  const root = section && section.id !== "work" ? section.label : "Projects";
+  const root = section && section.id !== "work" ? section.label : t("common.projects");
   const settingsPage = settingsSectionForPath(path);
 
   if (chatMatch) {

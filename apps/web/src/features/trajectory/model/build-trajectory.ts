@@ -1,4 +1,5 @@
 import type { JsonValue, MessageSource, SessionEnvelope, ToolSchema, Usage } from "@/api/types";
+import { t, tCount } from "@/i18n";
 
 /**
  * The Trajectory view's projection of a session log: one record per thing
@@ -237,7 +238,10 @@ export function buildTrajectory(events: SessionEnvelope[]): Trajectory {
           turn,
           step,
           at,
-          preview: systems === 1 ? "Initial System Prompt" : "System Prompt Updated",
+          preview:
+            systems === 1
+              ? t("trajectory.buildTrajectory.initialSystemPrompt")
+              : t("trajectory.buildTrajectory.systemPromptUpdated"),
           text: envelope.text,
           tools: schemas,
         };
@@ -275,7 +279,7 @@ export function buildTrajectory(events: SessionEnvelope[]): Trajectory {
           turn: envelope.turn,
           step: envelope.step,
           at,
-          preview: oneLine(text) || "(tool call only)",
+          preview: oneLine(text) || t("trajectory.buildTrajectory.toolCallOnly"),
           request,
           blocks,
           provider: envelope.provider || provider,
@@ -406,8 +410,6 @@ export interface LedgerOptions {
   flipped?: Set<string>;
 }
 
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
-
 /** The ledger's rows: records with folded groups replaced by a summary
  * row, narrowed to a search when one is typed. */
 export function ledgerRows(records: TrajectoryRecord[], options: LedgerOptions): LedgerRow[] {
@@ -453,7 +455,10 @@ export function ledgerRows(records: TrajectoryRecord[], options: LedgerOptions):
           type: "turn",
           key,
           turn,
-          summary: `${plural(steps.size, "step")} · ${plural(calls, "tool call")}`,
+          summary: t("trajectory.ledger.turnSummary", {
+            steps: tCount("trajectory.ledger.steps", steps.size),
+            calls: tCount("trajectory.ledger.toolCalls", calls),
+          }),
         });
         i = end;
         continue;
@@ -472,7 +477,10 @@ export function ledgerRows(records: TrajectoryRecord[], options: LedgerOptions):
           type: "calls",
           key,
           parentId: record.id,
-          summary: `${plural(calls.length, "tool call")} · ${names}`,
+          summary: t("trajectory.ledger.callsSummary", {
+            calls: tCount("trajectory.ledger.toolCalls", calls.length),
+            names,
+          }),
         });
         i = end;
       }

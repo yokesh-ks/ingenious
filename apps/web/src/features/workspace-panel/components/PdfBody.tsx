@@ -3,6 +3,7 @@ import { getDocument, type PDFDocumentProxy, type PDFPageProxy, PDFWorker } from
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { TextLayerBuilder } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { t } from "@/i18n";
 import DocumentLoading from "./DocumentLoading";
 import ZoomViewport, { FIT_WIDTH, ZOOM_SURFACE, type ZoomPreference } from "./ZoomViewport";
 
@@ -34,9 +35,11 @@ const MAX_CANVAS_AREA = 16_777_216;
 
 function failureText(error: unknown): string {
   if (error instanceof Error && error.name === "PasswordException") {
-    return "This PDF requires a password; password-protected previews are not supported.";
+    return t("workspacePanel.pdfBody.needsPassword");
   }
-  return `Cannot display PDF: ${error instanceof Error ? error.message : String(error)}`;
+  return t("workspacePanel.pdfBody.cannotDisplay", {
+    error: error instanceof Error ? error.message : String(error),
+  });
 }
 
 const STATUS = "flex items-center gap-2 p-2.5 text-[13px] leading-normal text-muted-foreground";
@@ -197,7 +200,10 @@ function PdfPage({
       {!failure &&
         !ready &&
         (requested ? (
-          <output aria-label="Rendering page…" className="block aspect-[3/4] w-full bg-muted" />
+          <output
+            aria-label={t("workspacePanel.pdfBody.renderingPage")}
+            className="block aspect-[3/4] w-full bg-muted"
+          />
         ) : (
           <div className="aspect-[3/4] w-full bg-muted" />
         ))}
@@ -205,7 +211,7 @@ function PdfPage({
         <div role="alert" className={STATUS}>
           <span>{failureText(failure.error)}</span>
           <button type="button" className={RETRY} onClick={() => setAttempt((n) => n + 1)}>
-            Retry
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -218,7 +224,7 @@ function PdfPage({
         <canvas
           ref={canvas}
           role="img"
-          aria-label={`PDF page ${page}`}
+          aria-label={t("workspacePanel.pdfBody.pdfPage", { page })}
           className="mx-auto block h-auto w-full max-w-none"
         />
         <div ref={textHost} data-pdf-text="" className="pdf-text absolute inset-0 overflow-clip" />
@@ -277,7 +283,7 @@ export default function PdfBody({ data }: { data: Uint8Array }) {
       <div role="alert" className={STATUS}>
         <span>{failureText(load.error)}</span>
         <button type="button" className={RETRY} onClick={() => setAttempt((n) => n + 1)}>
-          Retry
+          {t("common.retry")}
         </button>
       </div>
     );

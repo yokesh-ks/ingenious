@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { Capability, Figure, FigureSource, ModelDetails } from "@/api/types";
 import { Input } from "@/components/ui/input";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
+import { t } from "@/i18n";
 import { describeSource } from "@/lib/models";
 
 type NumberKey =
@@ -14,18 +15,69 @@ type NumberKey =
 type FlagKey = "tools" | "images" | "reasoning";
 
 const NUMBERS: { key: NumberKey; label: string; price: boolean }[] = [
-  { key: "context_window", label: "Context limit (tokens)", price: false },
-  { key: "max_output", label: "Maximum output (tokens)", price: false },
-  { key: "input_price", label: "Input price ($ per million tokens)", price: true },
-  { key: "output_price", label: "Output price ($ per million tokens)", price: true },
-  { key: "cache_read_price", label: "Cache read price ($ per million tokens)", price: true },
-  { key: "cache_write_price", label: "Cache write price ($ per million tokens)", price: true },
+  {
+    key: "context_window",
+    get label() {
+      return t("settings.modelDetail.contextLimitTokens");
+    },
+    price: false,
+  },
+  {
+    key: "max_output",
+    get label() {
+      return t("settings.modelDetail.maximumOutputTokens");
+    },
+    price: false,
+  },
+  {
+    key: "input_price",
+    get label() {
+      return t("settings.modelDetail.inputPricePerMillionTokens");
+    },
+    price: true,
+  },
+  {
+    key: "output_price",
+    get label() {
+      return t("settings.modelDetail.outputPricePerMillionTokens");
+    },
+    price: true,
+  },
+  {
+    key: "cache_read_price",
+    get label() {
+      return t("settings.modelDetail.cacheReadPricePerMillion");
+    },
+    price: true,
+  },
+  {
+    key: "cache_write_price",
+    get label() {
+      return t("settings.modelDetail.cacheWritePricePerMillion");
+    },
+    price: true,
+  },
 ];
 
 const FLAGS: { key: FlagKey; label: string }[] = [
-  { key: "tools", label: "Tools" },
-  { key: "images", label: "Images" },
-  { key: "reasoning", label: "Reasoning effort" },
+  {
+    key: "tools",
+    get label() {
+      return t("settings.modelDetail.tools");
+    },
+  },
+  {
+    key: "images",
+    get label() {
+      return t("settings.modelDetail.images");
+    },
+  },
+  {
+    key: "reasoning",
+    get label() {
+      return t("settings.modelDetail.reasoningEffort");
+    },
+  },
 ];
 
 export const EMPTY_DETAILS: ModelDetails = {
@@ -108,7 +160,7 @@ export default function ModelDetailsEditor({
             <Input
               id={`${id}-${key}`}
               inputMode="decimal"
-              placeholder="Unknown"
+              placeholder={t("settings.modelDetailsEditor.unknown")}
               value={texts[key]}
               aria-invalid={invalid || undefined}
               onChange={(e) => changeNumber(key, price, e.target.value)}
@@ -127,9 +179,9 @@ export default function ModelDetailsEditor({
               value={flag === null ? "" : flag.value ? "yes" : "no"}
               onChange={(e) => changeFlag(key, e.target.value)}
             >
-              <option value="">Unknown</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
+              <option value="">{t("settings.modelDetailsEditor.unknown")}</option>
+              <option value="yes">{t("common.yes")}</option>
+              <option value="no">{t("common.no")}</option>
             </select>
             <SourceNote figure={flag} />
           </label>

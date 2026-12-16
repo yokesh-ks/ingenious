@@ -16,12 +16,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
+import { t } from "@/i18n";
 import { ReloadExtensionsButton } from "./ReloadExtensionsButton";
 
 /** How an extension's state reads as a badge; `ready` names the ready
  * state, such as "Connected" for a server. */
 export function StateBadge({ state, ready }: { state: ExtensionState; ready: string }) {
-  const label = state === "ready" ? ready : state === "failed" ? "Failed" : "Starting";
+  const label =
+    state === "ready"
+      ? ready
+      : state === "failed"
+        ? t("settings.extensionState.failed")
+        : t("settings.extensionState.starting");
   return (
     <Badge
       variant={state === "failed" ? "destructive" : state === "ready" ? "secondary" : "outline"}
@@ -81,14 +87,17 @@ export default function McpServersSection() {
   };
 
   if (error) return <p className="text-sm text-destructive">{error}</p>;
-  if (!servers) return <p className="text-sm text-muted-foreground">Loading MCP servers…</p>;
+  if (!servers)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("settings.mcpServersSection.loadingMcpServers")}
+      </p>
+    );
 
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        An MCP server gives the agent extra tools, such as a database, an issue tracker or
-        documentation. Its tools are offered from the agent's next request, and each call asks for
-        approval like a command unless the session runs in Full auto.
+        {t("settings.mcpServersSection.anMcpServerGivesThe")}
       </p>
       {actionError && (
         <p role="alert" className="text-sm text-destructive">
@@ -96,32 +105,39 @@ export default function McpServersSection() {
         </p>
       )}
       {servers.length === 0 && editing === null && (
-        <p className="text-sm text-muted-foreground">No MCP servers yet.</p>
+        <p className="text-sm text-muted-foreground">
+          {t("settings.mcpServersSection.noMcpServersYet")}
+        </p>
       )}
       {servers.length > 0 && (
-        <ul aria-label="MCP servers" className="flex flex-col gap-2">
+        <ul aria-label={t("settings.mcpServersSection.mcpServers")} className="flex flex-col gap-2">
           {servers.map((server) => (
             <li key={server.id} className="flex flex-col gap-2 rounded-lg border p-3">
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium">
                     <span className="truncate">{server.name}</span>
-                    <StateBadge state={server.state} ready="Connected" />
+                    <StateBadge
+                      state={server.state}
+                      ready={t("settings.mcpServersSection.connected")}
+                    />
                   </p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
                     {describeTransport(server.transport)}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => setEditing(server)}>
-                  Edit
+                  {t("common.edit")}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  aria-label={`Remove the ${server.name} server`}
+                  aria-label={t("settings.mcpServersSection.removeTheServer", {
+                    name: server.name,
+                  })}
                   onClick={() => setRemoving(server)}
                 >
-                  Remove
+                  {t("common.remove")}
                 </Button>
               </div>
               {server.error && (
@@ -131,12 +147,15 @@ export default function McpServersSection() {
                   }`}
                 >
                   {server.state === "ready"
-                    ? `The last restart failed, so the earlier connection stays in use: ${server.error}`
+                    ? t("settings.mcpServersSection.lastRestartFailed", { error: server.error })
                     : server.error}
                 </p>
               )}
               {server.tools.length > 0 && (
-                <ul aria-label={`Tools of ${server.name}`} className="flex flex-col gap-1">
+                <ul
+                  aria-label={t("settings.mcpServersSection.toolsOf", { name: server.name })}
+                  className="flex flex-col gap-1"
+                >
                   {server.tools.map((tool) => (
                     <li key={tool.offered_as} className="text-xs">
                       <span className="font-mono">{tool.name}</span>
@@ -151,7 +170,9 @@ export default function McpServersSection() {
       )}
       {editing === null ? (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setEditing("new")}>Add MCP server</Button>
+          <Button onClick={() => setEditing("new")}>
+            {t("settings.mcpServersSection.addMcpServer")}
+          </Button>
           <ReloadExtensionsButton
             onReloaded={(reloaded) => setServers(reloaded.mcp_servers)}
             onError={setActionError}
@@ -168,13 +189,15 @@ export default function McpServersSection() {
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove the "{removing?.name}" server?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("settings.mcpServersSection.removeTheServer2", { name: removing?.name })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Its tools stop being offered to the agent, and its saved sign-in is deleted.
+              {t("settings.mcpServersSection.itsToolsStopBeingOffered")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={(event) => {
@@ -182,7 +205,7 @@ export default function McpServersSection() {
                 if (removing) remove(removing);
               }}
             >
-              Remove
+              {t("common.remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -265,45 +288,49 @@ function McpServerForm({
   const local = type === "stdio";
   return (
     <form
-      aria-label={server ? `Change ${server.name}` : "Add an MCP server"}
+      aria-label={
+        server
+          ? t("settings.mcpServersSection.change", { name: server.name })
+          : t("settings.mcpServersSection.addAnMcpServer")
+      }
       onSubmit={save}
       className="flex flex-col gap-3 rounded-lg border p-3"
     >
       <label htmlFor={`${id}-name`} className="flex flex-col gap-1 text-sm">
-        Name
+        {t("common.name")}
         <Input
           id={`${id}-name`}
           value={name}
-          placeholder="Docs"
+          placeholder={t("settings.mcpServersSection.docs")}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
       <label htmlFor={`${id}-type`} className="flex flex-col gap-1 text-sm">
-        Runs as
+        {t("settings.mcpServersSection.runsAs")}
         <select
           id={`${id}-type`}
           className={`${selectClass} sm:max-w-xs`}
           value={type}
           onChange={(e) => setType(e.target.value as McpTransport["type"])}
         >
-          <option value="stdio">A command on this computer</option>
-          <option value="http">A remote server at a URL</option>
+          <option value="stdio">{t("settings.mcpServersSection.aCommandOnThisComputer")}</option>
+          <option value="http">{t("settings.mcpServersSection.aRemoteServerAtA")}</option>
         </select>
       </label>
       {local ? (
         <>
           <label htmlFor={`${id}-command`} className="flex flex-col gap-1 text-sm">
-            Command
+            {t("settings.mcpServersSection.command")}
             <Input
               id={`${id}-command`}
               value={command}
-              placeholder="npx"
+              placeholder={t("settings.mcpServersSection.npx")}
               className="font-mono"
               onChange={(e) => setCommand(e.target.value)}
             />
           </label>
           <label htmlFor={`${id}-args`} className="flex flex-col gap-1 text-sm">
-            Arguments, one a line
+            {t("settings.mcpServersSection.argumentsOneALine")}
             <Textarea
               id={`${id}-args`}
               value={args}
@@ -315,12 +342,12 @@ function McpServerForm({
         </>
       ) : (
         <label htmlFor={`${id}-url`} className="flex flex-col gap-1 text-sm">
-          URL
+          {t("settings.mcpServersSection.url")}
           <Input
             id={`${id}-url`}
             type="url"
             value={url}
-            placeholder="https://mcp.example.com/mcp"
+            placeholder={t("settings.mcpServersSection.httpsMcpExampleComMcp")}
             className="font-mono"
             onChange={(e) => setUrl(e.target.value)}
           />
@@ -328,31 +355,39 @@ function McpServerForm({
       )}
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm">
-          Sign-in {local ? "(environment variables)" : "(request headers)"}
+          {local
+            ? t("settings.mcpServersSection.signInEnvironment")
+            : t("settings.mcpServersSection.signInHeaders")}
         </legend>
         <p className="text-xs text-muted-foreground">
-          Stored encrypted and never shown again.{" "}
+          {t("settings.mcpServersSection.storedEncryptedAndNeverShown")}{" "}
           {local
-            ? "For example API_TOKEN, if the server reads its token from the environment."
-            : "For example Authorization with the value Bearer and a token."}
+            ? t("settings.mcpServersSection.forExampleApiTokenIf")
+            : t("settings.mcpServersSection.forExampleAuthorizationWithThe")}
         </p>
         {secrets.map((secret, index) => (
           // Rows have no id of their own; their order is stable while editing.
           // biome-ignore lint/suspicious/noArrayIndexKey: see above
           <div key={index} className="flex gap-2">
             <Input
-              aria-label="Sign-in name"
+              aria-label={t("settings.mcpServersSection.signInName")}
               value={secret.name}
-              placeholder={local ? "API_TOKEN" : "Authorization"}
+              placeholder={local ? "API_TOKEN" : t("settings.mcpServersSection.authorization")}
               className="font-mono"
               onChange={(e) => setSecret(index, { name: e.target.value })}
             />
             <Input
-              aria-label={`Value of ${secret.name || "the sign-in"}`}
+              aria-label={t("settings.mcpServersSection.valueOf", {
+                value: secret.name || t("settings.mcpServersSection.theSignIn"),
+              })}
               type="password"
               autoComplete="off"
               value={secret.value}
-              placeholder={secret.hint ? `Saved: ${secret.hint}` : "Value"}
+              placeholder={
+                secret.hint
+                  ? t("settings.mcpServersSection.saved", { hint: secret.hint })
+                  : t("settings.mcpServersSection.value")
+              }
               onChange={(e) => setSecret(index, { value: e.target.value })}
             />
             <Button
@@ -361,7 +396,7 @@ function McpServerForm({
               size="sm"
               onClick={() => setSecrets((rows) => rows.filter((_, i) => i !== index))}
             >
-              Remove
+              {t("common.remove")}
             </Button>
           </div>
         ))}
@@ -372,7 +407,7 @@ function McpServerForm({
           className="self-start"
           onClick={() => setSecrets((rows) => [...rows, { name: "", value: "", hint: null }])}
         >
-          Add sign-in value
+          {t("settings.mcpServersSection.addSignInValue")}
         </Button>
       </fieldset>
       {error && (
@@ -382,10 +417,14 @@ function McpServerForm({
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
-          {busy ? "Starting…" : server ? "Save and restart" : "Add server"}
+          {busy
+            ? t("settings.mcpServersSection.starting")
+            : server
+              ? t("settings.mcpServersSection.saveAndRestart")
+              : t("settings.mcpServersSection.addServer")}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </Button>
       </div>
     </form>

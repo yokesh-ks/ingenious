@@ -20,6 +20,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { ctrlShortcutLabel, shortcutLabel } from "@/lib/platform";
 import { pickShell, rememberShell } from "../model/shell-choice";
 import type { TabKind, TabShell } from "../model/tabs";
@@ -34,8 +35,8 @@ type ShellMenu =
 function TerminalEntry({ onOpen }: { onOpen: (shell?: TabShell) => void }) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<ShellMenu>({ phase: "loading" });
-  const title = "New terminal";
-  const description = "Run commands in the Session workspace";
+  const title = t("workspacePanel.startPage.newTerminal");
+  const description = t("workspacePanel.startPage.newTerminalDescription");
 
   const load = () => {
     setMenu({ phase: "loading" });
@@ -73,7 +74,7 @@ function TerminalEntry({ onOpen }: { onOpen: (shell?: TabShell) => void }) {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="Choose shell"
+                aria-label={t("workspacePanel.startPage.chooseShell")}
                 className="pointer-events-auto flex size-5 flex-none items-center justify-center rounded text-muted-foreground/70 hover:bg-muted"
               >
                 <ChevronDownIcon aria-hidden className="size-3.5" />
@@ -81,23 +82,29 @@ function TerminalEntry({ onOpen }: { onOpen: (shell?: TabShell) => void }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[136px]">
               {menu.phase === "loading" && (
-                <DropdownMenuItem disabled>Loading shells…</DropdownMenuItem>
+                <DropdownMenuItem disabled>
+                  {t("workspacePanel.startPage.loadingShells")}
+                </DropdownMenuItem>
               )}
               {menu.phase === "failed" && (
                 <>
-                  <DropdownMenuItem disabled>Terminal error: {menu.message}</DropdownMenuItem>
+                  <DropdownMenuItem disabled>
+                    {t("workspacePanel.startPage.terminalError", { message: menu.message })}
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={(event) => {
                       event.preventDefault();
                       load();
                     }}
                   >
-                    Retry
+                    {t("common.retry")}
                   </DropdownMenuItem>
                 </>
               )}
               {menu.phase === "ready" && menu.shells.length === 0 && (
-                <DropdownMenuItem disabled>No shells available</DropdownMenuItem>
+                <DropdownMenuItem disabled>
+                  {t("workspacePanel.startPage.noShellsAvailable")}
+                </DropdownMenuItem>
               )}
               {menu.phase === "ready" && menu.shells.length > 0 && (
                 <DropdownMenuRadioGroup value={menu.selected}>
@@ -186,36 +193,36 @@ export default function StartPage({
       <Entry
         icon={FolderIcon}
         iconClass="size-[26px] text-amber-500"
-        title="Workspace files"
-        description="Browse files in this session's workspace"
+        title={t("workspacePanel.startPage.workspaceFiles")}
+        description={t("workspacePanel.startPage.browseFilesInThisSession")}
         shortcut={shortcutLabel("alt", "P")}
         onPick={() => onOpen("files")}
       />
       {changes && (
         <Entry
           icon={GitCompareArrowsIcon}
-          title="Code review and changes"
-          description="Review code changes in this session"
+          title={t("workspacePanel.startPage.codeReviewAndChanges")}
+          description={t("workspacePanel.startPage.reviewCodeChangesInThis")}
           onPick={() => onOpen("changes")}
         />
       )}
       <TerminalEntry onOpen={(shell) => onOpen("terminal", shell)} />
       <Entry
         icon={GlobeIcon}
-        title="Preview"
-        description="Show a web app this session started, by its port"
+        title={t("workspacePanel.startPage.preview")}
+        description={t("workspacePanel.startPage.showAWebAppThis")}
         onPick={() => onOpen("preview")}
       />
       <Entry
         icon={AppWindowIcon}
-        title="Browser"
-        description="Watch the agent's browser live"
+        title={t("workspacePanel.startPage.browser")}
+        description={t("workspacePanel.startPage.watchTheAgentSBrowser")}
         onPick={() => onOpen("browser")}
       />
       <Entry
         icon={BoxIcon}
-        title="Session log"
-        description="Analyze raw logs and grouped chat messages for the current session"
+        title={t("workspacePanel.startPage.sessionLog")}
+        description={t("workspacePanel.startPage.analyzeRawLogsAndGrouped")}
         onPick={() => onOpen("log")}
       />
     </div>

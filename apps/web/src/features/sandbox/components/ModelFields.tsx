@@ -1,4 +1,5 @@
 import type { ModelCatalog, ReasoningEffort, SessionModel } from "@/api/types";
+import { t } from "@/i18n";
 import { effortLabel, fitEffort } from "@/lib/models";
 import ModelDetailsPanel from "./ModelDetailsPanel";
 
@@ -39,7 +40,7 @@ export default function ModelFields({ catalog, value, onChange }: ModelFieldsPro
   return (
     <>
       <label className="flex flex-col gap-1 text-sm">
-        Provider
+        {t("sandbox.modelFields.provider")}
         <select
           className={selectClass}
           value={value.provider}
@@ -53,7 +54,7 @@ export default function ModelFields({ catalog, value, onChange }: ModelFieldsPro
         </select>
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        Model
+        {t("common.model")}
         <select
           className={selectClass}
           value={value.model}
@@ -69,7 +70,7 @@ export default function ModelFields({ catalog, value, onChange }: ModelFieldsPro
       {model && <ModelDetailsPanel details={model.details} />}
       {model && model.efforts.length > 0 && (
         <label className="flex flex-col gap-1 text-sm">
-          Reasoning effort
+          {t("sandbox.modelFields.reasoningEffort")}
           <select
             className={selectClass}
             value={value.effort}

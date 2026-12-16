@@ -3,6 +3,8 @@ import { api } from "@/api/client";
 import type { GitHubConnection } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
+import { tRich } from "@/i18n/rich";
 
 /** The GitHub account git push uses for github.com remotes. */
 export default function GitHubSection() {
@@ -41,11 +43,16 @@ export default function GitHubSection() {
   }
 
   return (
-    <section aria-label="GitHub connection" className="flex flex-col gap-3 rounded-lg border p-3">
+    <section
+      aria-label={t("settings.gitHubSection.githubConnection")}
+      className="flex flex-col gap-3 rounded-lg border p-3"
+    >
       {connection?.connected ? (
         <div className="flex items-center gap-2">
           <span className="text-sm">
-            Connected as @{connection.login ?? "your account"}. Pushes to github.com use it.
+            {connection.login
+              ? t("settings.gitHubSection.connectedAs", { login: connection.login })
+              : t("settings.gitHubSection.connectedToYourAccount")}
           </span>
           <Button
             size="sm"
@@ -54,27 +61,27 @@ export default function GitHubSection() {
             disabled={busy}
             onClick={() => run(() => api.disconnectGitHub())}
           >
-            Disconnect
+            {t("settings.gitHubSection.disconnect")}
           </Button>
         </div>
       ) : (
         connection && (
           <form className="flex flex-col gap-2" onSubmit={connect}>
             <p className="text-sm text-muted-foreground">
-              Paste a personal access token with the <code>repo</code> scope (create one in your
-              GitHub settings under Developer settings). It is checked with GitHub and stored
-              encrypted.
+              {tRich("settings.gitHubSection.pasteAToken", {
+                code: (chunk) => <code>{chunk}</code>,
+              })}
             </p>
             <div className="flex gap-2">
               <Input
                 type="password"
                 autoComplete="off"
-                aria-label="GitHub token"
+                aria-label={t("settings.gitHubSection.githubToken")}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
               />
               <Button type="submit" size="sm" disabled={busy || token.trim() === ""}>
-                Connect GitHub
+                {t("settings.gitHubSection.connectGithub")}
               </Button>
             </div>
           </form>

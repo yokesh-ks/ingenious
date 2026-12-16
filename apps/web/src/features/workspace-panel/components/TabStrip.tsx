@@ -27,6 +27,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { t } from "@/i18n";
 import { primaryShortcutLabel, shortcutLabel } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { MAX_PANES } from "../model/panes";
@@ -160,7 +161,7 @@ function Chip({
             <input
               // biome-ignore lint/a11y/noAutofocus: the field exists because the user asked to type
               autoFocus
-              aria-label="Terminal name"
+              aria-label={t("workspacePanel.tabStrip.terminalName")}
               defaultValue={title}
               maxLength={120}
               onFocus={(event) => event.currentTarget.select()}
@@ -210,10 +211,10 @@ function Chip({
             </button>
           )}
           {closable && !editing && (
-            <StripTip label="Close" keys={shortcutLabel("alt", "W")}>
+            <StripTip label={t("common.close")} keys={shortcutLabel("alt", "W")}>
               <button
                 type="button"
-                aria-label={`Close ${title}`}
+                aria-label={t("workspacePanel.tabStrip.close", { title })}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={onClose}
                 className={cn(
@@ -230,7 +231,7 @@ function Chip({
       <ContextMenuContent className={MENU}>
         <ContextMenuItem className={MENU_ITEM} disabled={!menu.close} onSelect={onClose}>
           <XIcon aria-hidden />
-          Close
+          {t("common.close")}
           <ContextMenuShortcut>{shortcutLabel("alt", "W")}</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem
@@ -238,11 +239,11 @@ function Chip({
           disabled={menu.others.length === 0}
           onSelect={() => onCloseMany(menu.others)}
         >
-          Close Other Tabs
+          {t("workspacePanel.tabStrip.closeOtherTabs")}
         </ContextMenuItem>
         {menu.right.length > 0 && (
           <ContextMenuItem className={MENU_ITEM} onSelect={() => onCloseMany(menu.right)}>
-            Close Tabs to the Right
+            {t("workspacePanel.tabStrip.closeTabsToTheRight")}
           </ContextMenuItem>
         )}
       </ContextMenuContent>
@@ -334,10 +335,10 @@ export default function TabStrip({
 
   const limit = paneCount >= MAX_PANES;
   const reason = limit
-    ? "Two panes is the limit"
+    ? t("workspacePanel.tabStrip.twoPanesIsTheLimit")
     : room
       ? null
-      : "Not enough width to split, widen the sidebar";
+      : t("workspacePanel.tabStrip.notEnoughWidth");
 
   return (
     <div
@@ -349,7 +350,7 @@ export default function TabStrip({
       <div
         ref={list}
         role="tablist"
-        aria-label="Workspace panel tabs"
+        aria-label={t("workspacePanel.tabStrip.workspacePanelTabs")}
         onKeyDown={(event) => {
           if (list.current && moveChipFocus(list.current, event.key)) event.preventDefault();
         }}
@@ -382,8 +383,13 @@ export default function TabStrip({
         })}
       </div>
       {canAddStart(state) && (
-        <StripTip label="New tab">
-          <button type="button" aria-label="New tab" className={STRIP_BUTTON} onClick={onAddStart}>
+        <StripTip label={t("workspacePanel.tabStrip.newTab")}>
+          <button
+            type="button"
+            aria-label={t("workspacePanel.tabStrip.newTab")}
+            className={STRIP_BUTTON}
+            onClick={onAddStart}
+          >
             <PlusIcon aria-hidden className="size-4" />
           </button>
         </StripTip>
@@ -395,7 +401,7 @@ export default function TabStrip({
             {/* Stays focusable while blocked, so the reason can be read. */}
             <button
               type="button"
-              aria-label="Split"
+              aria-label={t("workspacePanel.tabStrip.split")}
               aria-disabled={reason !== null}
               data-split-control=""
               className={STRIP_BUTTON}
@@ -408,7 +414,7 @@ export default function TabStrip({
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            {reason ?? "Split"}
+            {reason ?? t("workspacePanel.tabStrip.split")}
             {reason === null && (
               <span className="ml-2 opacity-70">{primaryShortcutLabel("\\")}</span>
             )}

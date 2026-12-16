@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 type LineKind = "header" | "hunk" | "added" | "removed" | "context" | "meta";
@@ -25,7 +26,7 @@ export default function DiffView({ diff }: { diff: string }) {
   const lines = diff.split("\n");
   if (lines[lines.length - 1] === "") lines.pop();
   if (lines.length === 0) {
-    return <p className="text-xs text-muted-foreground">No changes.</p>;
+    return <p className="text-xs text-muted-foreground">{t("git.diffView.noChanges")}</p>;
   }
   return (
     <pre className="overflow-x-auto rounded-md border font-mono text-xs leading-relaxed">

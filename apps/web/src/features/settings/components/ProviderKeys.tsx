@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import type { ProviderKeyStatus, ProviderKeyTest } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import CustomProviderPanel from "./CustomProviderPanel";
 import ProviderKeyPanel from "./ProviderKeyPanel";
 import ProviderLogo from "./ProviderLogo";
@@ -59,7 +60,7 @@ export default function ProviderKeys() {
 
   return (
     <section
-      aria-label="Model providers"
+      aria-label={t("settings.providerKeys.modelProviders")}
       className="@container/providers flex min-h-0 flex-1 flex-col"
     >
       <div className="flex min-h-0 flex-1 flex-col @2xl/providers:flex-row">
@@ -73,20 +74,24 @@ export default function ProviderKeys() {
               {error}
             </p>
           )}
-          {!providers && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
+          {!providers && !error && (
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+          )}
           {providers && (
             <>
-              <ProviderGroup title="Connected providers">
+              <ProviderGroup title={t("settings.providerKeys.connectedProviders")}>
                 {connected.length > 0 ? (
                   connected.map(row)
                 ) : (
-                  <li className="py-3 text-sm text-muted-foreground">No connected providers</li>
+                  <li className="py-3 text-sm text-muted-foreground">
+                    {t("settings.providerKeys.noConnectedProviders")}
+                  </li>
                 )}
               </ProviderGroup>
-              <ProviderGroup title="Popular providers">
+              <ProviderGroup title={t("settings.providerKeys.popularProviders")}>
                 {available.map(row)}
                 <li
-                  aria-label="Custom provider"
+                  aria-label={t("settings.providerKeys.customProvider")}
                   aria-current={panel === "custom" ? "true" : undefined}
                   className={`-mx-2 rounded px-2 py-3 ${panel === "custom" ? "bg-muted" : ""}`}
                 >
@@ -94,20 +99,22 @@ export default function ProviderKeys() {
                     <ProviderLogo provider="custom" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">Custom provider</span>
-                        <Badge variant="secondary">Custom</Badge>
+                        <span className="font-medium">
+                          {t("settings.providerKeys.customProvider")}
+                        </span>
+                        <Badge variant="secondary">{t("settings.providerKeys.custom")}</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        Add a custom provider by base URL.
+                        {t("settings.providerKeys.addACustomProviderBy")}
                       </p>
                     </div>
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label="Connect a custom provider"
+                      aria-label={t("settings.providerKeys.connectACustomProvider")}
                       onClick={() => setPanel("custom")}
                     >
-                      <PlusIcon /> Connect
+                      <PlusIcon /> {t("settings.providerKeys.connect")}
                     </Button>
                   </div>
                 </li>
@@ -161,10 +168,10 @@ function ProviderGroup({ title, children }: { title: string; children: React.Rea
 function KeyDot({ valid }: { valid: boolean | null }) {
   const [label, color] =
     valid === null
-      ? ["API key not tested", "bg-muted-foreground/50"]
+      ? [t("settings.providerKeys.keyNotTested"), "bg-muted-foreground/50"]
       : valid
-        ? ["API key valid", "bg-green-500"]
-        : ["API key not valid", "bg-destructive"];
+        ? [t("settings.providerKeys.keyValid"), "bg-green-500"]
+        : [t("settings.providerKeys.keyNotValid"), "bg-destructive"];
   return (
     <span
       role="img"
@@ -240,11 +247,16 @@ function ProviderRow({
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{status.name}</span>
             {status.source && <KeyDot valid={status.key_valid} />}
-            {status.custom && <Badge variant="secondary">Custom</Badge>}
-            {status.source === "environment" && <Badge variant="secondary">Environment</Badge>}
+            {status.custom && (
+              <Badge variant="secondary">{t("settings.providerKeys.custom")}</Badge>
+            )}
+            {status.source === "environment" && (
+              <Badge variant="secondary">{t("settings.providerKeys.environment")}</Badge>
+            )}
           </div>
           <p className="text-sm text-muted-foreground">
-            {status.source === "environment" && `Using ${status.env_var} (${hint})`}
+            {status.source === "environment" &&
+              t("settings.providerKeys.using", { env: status.env_var, hint })}
             {!status.source && status.description}
           </p>
         </div>
@@ -252,10 +264,10 @@ function ProviderRow({
           {status.source ? (
             <>
               <Button size="sm" variant="ghost" disabled={busy} onClick={testKey}>
-                {busy ? "Working…" : "Test key"}
+                {busy ? t("settings.providerKeys.working") : t("settings.providerKeys.testKey")}
               </Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={onEnterKey}>
-                Edit
+                {t("common.edit")}
               </Button>
               {/* A key from the environment can only be removed from there. */}
               {status.source === "settings" && (
@@ -266,7 +278,7 @@ function ProviderRow({
                   disabled={busy}
                   onClick={disconnect}
                 >
-                  Disconnect
+                  {t("settings.providerKeys.disconnect")}
                 </Button>
               )}
             </>
@@ -274,22 +286,22 @@ function ProviderRow({
             <Button
               size="sm"
               variant="ghost"
-              aria-label={`Connect ${status.name}`}
+              aria-label={t("settings.providerKeys.connect2", { name: status.name })}
               onClick={onEnterKey}
             >
-              <PlusIcon /> Connect
+              <PlusIcon /> {t("settings.providerKeys.connect")}
             </Button>
           )}
         </div>
       </div>
       {tested?.ok && (
         <p role="status" className="text-sm text-muted-foreground">
-          {status.name} accepted this key.
+          {t("settings.providerKeys.acceptedThisKey", { name: status.name })}
         </p>
       )}
       {tested && !tested.ok && (
         <p role="alert" className="text-sm text-destructive">
-          {tested.message ?? `${status.name} did not accept this key.`}
+          {tested.message ?? t("settings.providerKeys.didNotAccept", { name: status.name })}
         </p>
       )}
       {error && (

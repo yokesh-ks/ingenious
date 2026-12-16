@@ -1,3 +1,4 @@
+import { type MessageKey, t } from "@/i18n";
 /** The panel's tabs. Start is a doorway: a page opened from it takes its
  * place, and New tab brings it back. */
 
@@ -180,15 +181,15 @@ export function closeTab(state: PanelTabs, id: string): PanelTabs {
   return { ...state, tabs, active: (tabs[index] ?? tabs[index - 1]).id };
 }
 
-const TITLES: Record<TabKind, string> = {
-  start: "Start",
-  files: "Files",
-  changes: "Changes",
-  terminal: "Terminal",
-  file: "File",
-  log: "Session log",
-  preview: "Preview",
-  browser: "Browser",
+const TITLES: Record<TabKind, MessageKey> = {
+  start: "workspacePanel.tab.start",
+  files: "workspacePanel.tab.files",
+  changes: "workspacePanel.tab.changes",
+  terminal: "workspacePanel.tab.terminal",
+  file: "workspacePanel.tab.file",
+  log: "workspacePanel.tab.sessionLog",
+  preview: "workspacePanel.tab.preview",
+  browser: "workspacePanel.tab.browser",
 };
 
 /** A tab's title: the name the user gave it, its file or its shell. Terminals
@@ -197,8 +198,11 @@ export function titleOf(state: PanelTabs, tab: PanelTab): string {
   if (tab.title) return tab.title;
   if (tab.kind === "terminal" && tab.shell) return tab.shell.name;
   if (tab.kind === "file" && tab.path) return tab.path.split("/").pop() ?? tab.path;
-  if (tab.kind === "preview" && tab.port) return `Preview ${tab.port}`;
-  if (tab.kind !== "terminal") return TITLES[tab.kind];
+  if (tab.kind === "preview" && tab.port)
+    return t("workspacePanel.tab.previewPort", { port: tab.port });
+  if (tab.kind !== "terminal") return t(TITLES[tab.kind]);
   const position = state.tabs.filter((t) => t.kind === "terminal").indexOf(tab);
-  return position === 0 ? "Terminal" : `Terminal ${position + 1}`;
+  return position === 0
+    ? t("workspacePanel.tab.terminal")
+    : t("workspacePanel.tab.terminalNumber", { number: position + 1 });
 }

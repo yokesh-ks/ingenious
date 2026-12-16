@@ -21,6 +21,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { t, tCount } from "@/i18n";
+import { tRich } from "@/i18n/rich";
 import { PROVIDER_KEY_PAGES } from "../provider-key-pages";
 import ModelDetailsEditor from "./ModelDetailsEditor";
 import {
@@ -96,8 +98,15 @@ export default function ProviderKeyPanel({
     >
       <PanelHeader
         id="provider-panel-title"
-        title={provider.source ? `Edit ${provider.name}` : `Connect ${provider.name}`}
-        description="This key is encrypted, stored locally and only used to make API requests from Ingenious."
+        title={t(
+          provider.source
+            ? "settings.providerKeyPanel.editName"
+            : "settings.providerKeyPanel.connectName",
+          {
+            name: provider.name,
+          },
+        )}
+        description={t("settings.providerKeyPanel.thisKeyIsEncryptedStored")}
         onBack={onClose}
       />
       <div className={PANEL_BODY}>
@@ -111,14 +120,16 @@ export default function ProviderKeyPanel({
               checked={useCustomUrl}
               onCheckedChange={(on) => setUseCustomUrl(on === true)}
             />
-            Use custom base URL
+            {t("settings.providerKeyPanel.useCustomBaseUrl")}
           </label>
           <p className="break-all text-sm text-muted-foreground">
-            Default: {provider.default_base_url}
+            {t("settings.providerKeyPanel.default", {
+              default_base_url: provider.default_base_url,
+            })}
           </p>
           {useCustomUrl && (
             <Input
-              aria-label="Base URL"
+              aria-label={t("settings.providerKeyPanel.baseUrl")}
               type="url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
@@ -147,13 +158,13 @@ export default function ProviderKeyPanel({
       )}
       <footer className={PANEL_FOOTER}>
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button
           type="submit"
           disabled={busy || (provider.source ? !typedKey && !customized : !typedKey)}
         >
-          {provider.source ? "Save" : "Connect"}
+          {provider.source ? t("common.save") : t("settings.providerKeyPanel.connect")}
         </Button>
       </footer>
     </form>
@@ -174,15 +185,15 @@ function KeyField({
   const fromEnv = provider.source === "environment";
   const keyPage = PROVIDER_KEY_PAGES[provider.provider];
   const placeholder = fromEnv
-    ? `Leave blank to use ${env}`
+    ? t("settings.providerKeyPanel.leaveBlankToUse", { env })
     : provider.source
-      ? "Enter a new key to replace it"
-      : "Paste your API key";
+      ? t("settings.providerKeyPanel.enterANewKey")
+      : t("settings.providerKeyPanel.pasteYourApiKey");
 
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor="provider-key" className="text-sm">
-        {provider.name} API key
+        {t("settings.providerKeyPanel.apiKey", { name: provider.name })}
       </label>
       <Input
         id="provider-key"
@@ -194,17 +205,27 @@ function KeyField({
       />
       {keyPage && (
         <p className="text-sm text-muted-foreground">
-          You can get your {provider.name} API key by{" "}
-          <a href={keyPage} target="_blank" rel="noreferrer" className="underline">
-            signing up here
-          </a>
-          .
+          {tRich(
+            "settings.providerKeyPanel.getYourKey",
+            {
+              link: (chunk) => (
+                <a href={keyPage} target="_blank" rel="noreferrer" className="underline">
+                  {chunk}
+                </a>
+              ),
+            },
+            { provider: provider.name },
+          )}
         </p>
       )}
-      {fromEnv && <p className="text-sm text-muted-foreground">Detected {env}.</p>}
+      {fromEnv && (
+        <p className="text-sm text-muted-foreground">
+          {t("settings.providerKeyPanel.detected", { env })}
+        </p>
+      )}
       {!provider.source && env && (
         <p className="text-sm text-amber-700 dark:text-amber-500">
-          Env var not detected. Enter an API key, or set {env} before starting Ingenious.
+          {t("settings.providerKeyPanel.envVarNotDetectedEnter", { env })}
         </p>
       )}
     </div>
@@ -253,19 +274,21 @@ export function ModelList({
   };
 
   return (
-    <section aria-label="Models" className="flex flex-col gap-2">
+    <section aria-label={t("settings.providerKeyPanel.models")} className="flex flex-col gap-2">
       <div>
         <div className="flex flex-wrap items-center gap-1">
-          <p className="mr-auto text-sm">Models</p>
+          <p className="mr-auto text-sm">{t("settings.providerKeyPanel.models")}</p>
           {models && defaults && (
             <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
-              Restore defaults
+              {t("settings.providerKeyPanel.restoreDefaults")}
             </Button>
           )}
         </div>
         {(models || defaults) && (
           <p className="text-sm text-muted-foreground">
-            {models ? "Customized model list; the first is the default" : "Using the built-in list"}
+            {models
+              ? t("settings.providerKeyPanel.customizedModelListTheFirst")
+              : t("settings.providerKeyPanel.usingTheBuiltInList")}
           </p>
         )}
       </div>
@@ -277,14 +300,14 @@ export function ModelList({
               <div className="flex items-start gap-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-1 @lg:flex-row">
                   <Input
-                    aria-label={`Model ID ${index + 1}`}
-                    placeholder="Model ID"
+                    aria-label={t("settings.providerKeyPanel.modelId", { value: index + 1 })}
+                    placeholder={t("settings.providerKeyPanel.modelId2")}
                     value={model.id}
                     onChange={(e) => update(index, { id: e.target.value })}
                   />
                   <Input
-                    aria-label={`Display name ${index + 1}`}
-                    placeholder="Display name"
+                    aria-label={t("settings.providerKeyPanel.displayName", { value: index + 1 })}
+                    placeholder={t("settings.providerKeyPanel.displayName2")}
                     value={model.name}
                     onChange={(e) => update(index, { name: e.target.value })}
                   />
@@ -293,7 +316,7 @@ export function ModelList({
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Move model ${index + 1} up`}
+                  aria-label={t("settings.providerKeyPanel.moveModelUp", { value: index + 1 })}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
                 >
@@ -303,7 +326,7 @@ export function ModelList({
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Move model ${index + 1} down`}
+                  aria-label={t("settings.providerKeyPanel.moveModelDown", { value: index + 1 })}
                   disabled={index === current.length - 1}
                   onClick={() => move(index, 1)}
                 >
@@ -313,7 +336,7 @@ export function ModelList({
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Delete model ${index + 1}`}
+                  aria-label={t("settings.providerKeyPanel.deleteModel", { value: index + 1 })}
                   // A provider with its own list cannot be left with none: an empty
                   // list means the built-in one.
                   disabled={defaults !== null && current.length === 1}
@@ -329,7 +352,7 @@ export function ModelList({
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={`Details of model ${index + 1}`}
+                    aria-label={t("settings.providerKeyPanel.detailsOfModel", { value: index + 1 })}
                     aria-expanded={open.has(index)}
                     onClick={() => toggle(index)}
                   >
@@ -339,7 +362,7 @@ export function ModelList({
               </div>
               {editDetails && open.has(index) && (
                 <ModelDetailsEditor
-                  label={`Details of model ${index + 1}`}
+                  label={t("settings.providerKeyPanel.detailsOfModel", { value: index + 1 })}
                   details={model.details}
                   onChange={(details) => update(index, { details })}
                 />
@@ -349,7 +372,7 @@ export function ModelList({
         </ul>
       ) : (
         <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-          Add at least one model, or fetch them from the provider.
+          {t("settings.providerKeyPanel.addAtLeastOneModel")}
         </p>
       )}
       <Button
@@ -359,7 +382,7 @@ export function ModelList({
         className="self-start"
         onClick={() => setAdding(true)}
       >
-        <PlusIcon /> Add model
+        <PlusIcon /> {t("settings.providerKeyPanel.addModel")}
       </Button>
       {adding && (
         <AddModelSheet
@@ -394,15 +417,17 @@ function AddModelSheet({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Add model</SheetTitle>
+          <SheetTitle>{t("settings.providerKeyPanel.addModel")}</SheetTitle>
           <SheetDescription>
-            Pick from the models this provider serves, or enter a model ID yourself.
+            {t("settings.providerKeyPanel.pickFromTheModelsThis")}
           </SheetDescription>
         </SheetHeader>
         <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
           <TabsList className="mx-4 grid w-auto grid-cols-2">
-            <TabsTrigger value="provider">From provider</TabsTrigger>
-            <TabsTrigger value="manual">Enter manually</TabsTrigger>
+            <TabsTrigger value="provider">
+              {t("settings.providerKeyPanel.fromProvider")}
+            </TabsTrigger>
+            <TabsTrigger value="manual">{t("settings.providerKeyPanel.enterManually")}</TabsTrigger>
           </TabsList>
           {/* Kept mounted so switching tabs does not lose the list or what was ticked. */}
           <TabsContent value="provider" forceMount hidden={tab !== "provider"} className={TAB_PANE}>
@@ -455,7 +480,7 @@ function PickFromProvider({
     latest.current().then(
       (models) => {
         if (cancelled) return;
-        if (models.length === 0) setError("This provider listed no models.");
+        if (models.length === 0) setError(t("settings.providerKeyPanel.noModelsListed"));
         else setFound(models);
       },
       (err: Error) => {
@@ -490,7 +515,7 @@ function PickFromProvider({
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
         {!found && !error && (
           <p role="status" className="py-6 text-center text-sm text-muted-foreground">
-            Loading models…
+            {t("settings.providerKeyPanel.loadingModels")}
           </p>
         )}
         {error && (
@@ -505,10 +530,10 @@ function PickFromProvider({
                 variant="outline"
                 onClick={() => setAttempt((n) => n + 1)}
               >
-                Try again
+                {t("settings.providerKeyPanel.tryAgain")}
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={onEnterManually}>
-                Enter a model ID instead
+                {t("settings.providerKeyPanel.enterAModelIdInstead")}
               </Button>
             </div>
           </div>
@@ -522,8 +547,10 @@ function PickFromProvider({
                   className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 />
                 <Input
-                  aria-label="Search models"
-                  placeholder={`Search ${found.length} models`}
+                  aria-label={t("settings.providerKeyPanel.searchModels")}
+                  placeholder={t("settings.providerKeyPanel.searchModels2", {
+                    count: found.length,
+                  })}
                   className="pl-8"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -542,7 +569,9 @@ function PickFromProvider({
                   )
                 }
               >
-                {allTicked ? "Deselect all" : "Select all"}
+                {allTicked
+                  ? t("settings.providerKeyPanel.deselectAll")
+                  : t("settings.providerKeyPanel.selectAll")}
               </Button>
             </div>
             <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -570,14 +599,18 @@ function PickFromProvider({
                           </span>
                         )}
                       </span>
-                      {already && <span className="shrink-0 text-xs">Added</span>}
+                      {already && (
+                        <span className="shrink-0 text-xs">
+                          {t("settings.providerKeyPanel.added")}
+                        </span>
+                      )}
                     </label>
                   </li>
                 );
               })}
               {shown.length === 0 && (
                 <li className="py-6 text-center text-sm text-muted-foreground">
-                  No models match your search.
+                  {t("settings.providerKeyPanel.noModelsMatchYourSearch")}
                 </li>
               )}
             </ul>
@@ -586,12 +619,12 @@ function PickFromProvider({
       </div>
       <SheetFooter className="mt-0 flex-row justify-end border-t">
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button type="button" disabled={chosen.length === 0} onClick={() => onAdd(chosen)}>
           {chosen.length === 0
-            ? "Add models"
-            : `Add ${chosen.length} ${chosen.length === 1 ? "model" : "models"}`}
+            ? t("settings.providerKeyPanel.addModels")
+            : tCount("settings.providerKeyPanel.addCount", chosen.length)}
         </Button>
       </SheetFooter>
     </>
@@ -626,43 +659,45 @@ function EnterManually({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="add-model-id" className="text-sm">
-            Model ID
+            {t("settings.providerKeyPanel.modelId2")}
           </label>
           <Input
             id="add-model-id"
-            placeholder="model-id"
+            placeholder={t("settings.providerKeyPanel.modelId3")}
             value={id}
             onChange={(e) => setId(e.target.value)}
           />
           {trimmed && duplicate ? (
             <p role="alert" className="text-sm text-destructive">
-              This model is already in the list.
+              {t("settings.providerKeyPanel.thisModelIsAlreadyIn")}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">Use the ID the provider expects.</p>
+            <p className="text-sm text-muted-foreground">
+              {t("settings.providerKeyPanel.useTheIdTheProvider")}
+            </p>
           )}
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="add-model-name" className="text-sm">
-            Display name
+            {t("settings.providerKeyPanel.displayName2")}
           </label>
           <Input
             id="add-model-name"
-            placeholder={trimmed || "Optional"}
+            placeholder={trimmed || t("settings.providerKeyPanel.optional")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
           <p className="text-sm text-muted-foreground">
-            What the model picker shows. The ID is used if you leave this blank.
+            {t("settings.providerKeyPanel.whatTheModelPickerShows")}
           </p>
         </div>
       </div>
       <SheetFooter className="mt-0 flex-row justify-end border-t">
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={!trimmed || duplicate}>
-          Add model
+          {t("settings.providerKeyPanel.addModel")}
         </Button>
       </SheetFooter>
     </form>

@@ -26,6 +26,7 @@ import ChangedFilesPanel from "@/features/git/components/ChangedFilesPanel";
 import { useProject } from "@/features/session/hooks/use-project";
 import type { FileChange } from "@/features/session/session-reducer";
 import TerminalPanel from "@/features/terminal/components/TerminalPanel";
+import { t } from "@/i18n";
 import { type FileTarget, toProjectPath } from "@/lib/open-file";
 import { shortcutLabel } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -124,7 +125,7 @@ function PaneDivider({
     // biome-ignore lint/a11y/useSemanticElements: a focusable splitter, which <hr> cannot be
     <div
       role="separator"
-      aria-label="Resize panes"
+      aria-label={t("workspacePanel.workspacePanel.resizePanes")}
       aria-orientation="vertical"
       aria-valuenow={percent}
       aria-valuemin={20}
@@ -207,15 +208,27 @@ function DropOverlay({ target }: { target: DropTarget }) {
   const zones =
     target.kind === "split"
       ? [
-          { id: "left", label: "Add left split", Icon: PanelLeftIcon, hot: target.side === "left" },
+          {
+            id: "left",
+            label: t("workspacePanel.workspacePanel.addLeftSplit"),
+            Icon: PanelLeftIcon,
+            hot: target.side === "left",
+          },
           {
             id: "right",
-            label: "Add right split",
+            label: t("workspacePanel.workspacePanel.addRightSplit"),
             Icon: PanelRightIcon,
             hot: target.side === "right",
           },
         ]
-      : [{ id: "center", label: "Move here", Icon: MoveIcon, hot: true }];
+      : [
+          {
+            id: "center",
+            label: t("workspacePanel.workspacePanel.moveHere"),
+            Icon: MoveIcon,
+            hot: true,
+          },
+        ];
   return (
     <div className="absolute inset-0 flex bg-background/70 p-2 backdrop-blur-[6px]">
       {zones.map(({ id, label, Icon, hot }, index) => (
@@ -616,7 +629,7 @@ export default function WorkspacePanel({
           floating panels stay on screen. */}
       <aside
         ref={aside}
-        aria-label="Workspace panel"
+        aria-label={t("workspacePanel.workspacePanel.workspacePanel")}
         aria-hidden={!open && layout.floats.length === 0 ? true : undefined}
         style={!open ? offStage(shownWidth) : fullscreen ? undefined : { width: shownWidth }}
         className={cn(
@@ -630,7 +643,7 @@ export default function WorkspacePanel({
       >
         {!fullscreen && (
           <ResizeHandle
-            label="Resize workspace panel"
+            label={t("workspacePanel.workspacePanel.resizeWorkspacePanel")}
             width={shownWidth}
             min={WIDTH_MIN}
             max={Math.round(window.innerWidth * WIDTH_MAX_RATIO)}
@@ -675,12 +688,20 @@ export default function WorkspacePanel({
             >
               {pane === lastPane && (
                 <StripTip
-                  label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+                  label={
+                    fullscreen
+                      ? t("workspacePanel.workspacePanel.exitFullscreen")
+                      : t("workspacePanel.workspacePanel.fullscreen")
+                  }
                   keys={shortcutLabel("alt", "↩")}
                 >
                   <button
                     type="button"
-                    aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+                    aria-label={
+                      fullscreen
+                        ? t("workspacePanel.workspacePanel.exitFullscreen")
+                        : t("workspacePanel.workspacePanel.fullscreen")
+                    }
                     className={STRIP_BUTTON}
                     onClick={() => setFullscreen((v) => !v)}
                   >

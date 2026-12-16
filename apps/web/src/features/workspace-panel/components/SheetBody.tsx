@@ -3,6 +3,7 @@ import fortuneCss from "@fortune-sheet/react/dist/index.css?inline";
 import { TriangleAlertIcon } from "lucide-react";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { type MessageKey, t } from "@/i18n";
 import type { ExcelFormat } from "../vendor/sheet/format";
 import type { ExcelLimits, ExcelPreview } from "../vendor/sheet/model";
 import { parseExcel } from "../vendor/sheet/parse";
@@ -26,24 +27,19 @@ const scopedStyles = `@scope ([data-excel-preview]) { ${fortuneCss} }
 [data-excel-preview] .fortune-fx-input { min-width: 0; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; }
 [data-excel-formulas] .fortune-fx-input { padding-left: 24px; }`;
 
-const MESSAGES: Record<string, string> = {
-  invalid:
-    "This spreadsheet could not be opened. Check its format, contents, or password protection.",
-  tooLarge: "This workbook exceeds the preview size limit.",
-  timeout: "Opening this workbook timed out. Try again or open it in a system application.",
-  encoding:
-    "This text encoding could not be read. Save the file as UTF-8 or UTF-16 with a BOM and retry.",
+const MESSAGES: Record<string, MessageKey> = {
+  invalid: "workspacePanel.sheetBody.invalid",
+  tooLarge: "workspacePanel.sheetBody.tooLarge",
+  timeout: "workspacePanel.sheetBody.timeout",
+  encoding: "workspacePanel.sheetBody.encoding",
 };
 
-const FEATURES: Record<string, string> = {
-  charts: "charts",
-  images: "images",
-  shapes: "shapes",
-  conditionalFormatting: "conditional formatting",
+const FEATURES: Record<string, MessageKey> = {
+  charts: "workspacePanel.sheetBody.featureCharts",
+  images: "workspacePanel.sheetBody.featureImages",
+  shapes: "workspacePanel.sheetBody.featureShapes",
+  conditionalFormatting: "workspacePanel.sheetBody.featureConditionalFormatting",
 };
-
-const FORMULA_WARNING =
-  "This workbook contains formulas. Displayed results may be missing or inaccurate.";
 
 const SELECT_AFTER_MS = 300;
 
@@ -100,13 +96,13 @@ export default function SheetBody({ data, format }: { data: Uint8Array; format: 
         role="alert"
         className="flex h-full items-center justify-center gap-2 p-4 text-muted-foreground"
       >
-        <span>{MESSAGES[state.error] ?? MESSAGES.invalid}</span>
+        <span>{t(MESSAGES[state.error] ?? MESSAGES.invalid)}</span>
         <button
           type="button"
           className="rounded-md border-[0.5px] border-border px-2.5 py-1 text-xs hover:bg-muted"
           onClick={() => setAttempt((n) => n + 1)}
         >
-          Retry
+          {t("common.retry")}
         </button>
       </div>
     );
@@ -118,7 +114,7 @@ export default function SheetBody({ data, format }: { data: Uint8Array; format: 
   return (
     <section
       data-excel-preview=""
-      aria-label="Spreadsheet"
+      aria-label={t("workspacePanel.sheetBody.spreadsheet")}
       className="flex h-full min-h-0 flex-col overflow-hidden"
     >
       <style>{scopedStyles}</style>
@@ -129,9 +125,11 @@ export default function SheetBody({ data, format }: { data: Uint8Array; format: 
         >
           <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 flex-none" />
           <span>
-            This preview does not support{" "}
-            {unsupportedFeatures.map((feature) => FEATURES[feature]).join(", ")} in this workbook.
-            Open it in a system application to see them.
+            {t("workspacePanel.sheetBody.thisPreviewDoesNotSupport", {
+              value: unsupportedFeatures
+                .map((feature) => (feature in FEATURES ? t(FEATURES[feature]) : feature))
+                .join(t("common.listSeparator")),
+            })}
           </span>
         </div>
       )}
@@ -146,13 +144,15 @@ export default function SheetBody({ data, format }: { data: Uint8Array; format: 
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label={FORMULA_WARNING}
+                  aria-label={t("workspacePanel.sheetBody.formulaWarning")}
                   className="absolute top-1 left-[142px] z-[3] flex size-5 rounded p-[3px] text-amber-700 hover:bg-amber-500/10"
                 >
                   <TriangleAlertIcon aria-hidden className="size-3.5" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">{FORMULA_WARNING}</TooltipContent>
+              <TooltipContent side="bottom">
+                {t("workspacePanel.sheetBody.formulaWarning")}
+              </TooltipContent>
             </Tooltip>
           </TooltipProvider>
         )}

@@ -4,6 +4,7 @@ import type { ApprovalMode, SessionDefaults, SessionModel } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import ModelFields, { selectClass } from "@/features/sandbox/components/ModelFields";
 import { useModelCatalog } from "@/features/sandbox/hooks/use-model-catalog";
+import { t } from "@/i18n";
 import { APPROVAL_MODES } from "@/lib/approval-modes";
 
 /** The model, effort and approval mode new sessions start with. */
@@ -58,17 +59,17 @@ export default function SessionDefaultsForm() {
   const loadError = catalogError;
   return (
     <form
-      aria-label="New session defaults"
+      aria-label={t("settings.sessionDefaultsForm.newSessionDefaults")}
       className="flex flex-col gap-3 rounded-lg border p-3"
       onSubmit={save}
     >
       <p className="text-sm text-muted-foreground">
-        New sessions start with these; sessions already open keep their own.
+        {t("settings.sessionDefaultsForm.newSessionsStartWithThese")}
       </p>
       {loadError && <p className="text-sm text-destructive">{loadError}</p>}
       {catalog && model && <ModelFields catalog={catalog} value={model} onChange={setModel} />}
       <label className="flex flex-col gap-1 text-sm">
-        Approval mode
+        {t("settings.sessionDefaultsForm.approvalMode")}
         <select
           className={selectClass}
           value={mode}
@@ -88,9 +89,13 @@ export default function SessionDefaultsForm() {
       )}
       <div className="flex items-center gap-2">
         <Button type="submit" size="sm" disabled={busy || !defaults}>
-          Save defaults
+          {t("settings.sessionDefaultsForm.saveDefaults")}
         </Button>
-        {saved && <span className="text-sm text-muted-foreground">Saved</span>}
+        {saved && (
+          <span className="text-sm text-muted-foreground">
+            {t("settings.sessionDefaultsForm.saved")}
+          </span>
+        )}
       </div>
     </form>
   );

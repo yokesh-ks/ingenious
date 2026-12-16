@@ -5,6 +5,7 @@ import ResizeHandle from "@/components/layout/ResizeHandle";
 import Markdown from "@/components/markdown/Markdown";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMs } from "@/features/stats/model/build-stats";
+import { type MessageKey, t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
   type AssistantRecord,
@@ -31,7 +32,7 @@ export function formatStamp(ts: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
 }
 
-const tok = (n: number) => `${n} tok`;
+const tok = (n: number) => t("trajectory.tokens", { count: n });
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -86,18 +87,28 @@ const Muted = ({ children }: { children: ReactNode }) => (
 );
 
 function ToolStatusText({ status }: { status: ToolRecord["status"] }) {
-  if (status === "failed") return <span className="text-destructive">Failed</span>;
-  return <>{status === "pending" ? "Pending" : "Completed"}</>;
+  if (status === "failed")
+    return <span className="text-destructive">{t("trajectory.recordInspector.failed")}</span>;
+  return (
+    <>
+      {status === "pending"
+        ? t("trajectory.recordInspector.pending")
+        : t("trajectory.recordInspector.completed")}
+    </>
+  );
 }
 
 function Schema({ schema }: { schema: ToolSchema | null }) {
-  if (!schema) return <Muted>Schema unavailable</Muted>;
+  if (!schema) return <Muted>{t("trajectory.recordInspector.schemaUnavailable")}</Muted>;
   return (
     <div className="flex flex-col gap-1">
       <p className="font-mono text-xs font-semibold">{schema.name}</p>
       <p className="text-xs text-muted-foreground">{schema.description}</p>
-      <p className="mt-1 text-xs font-medium">Parameters</p>
-      <JsonTree value={schema.parameters} label={`${schema.name} parameters JSON`} />
+      <p className="mt-1 text-xs font-medium">{t("trajectory.recordInspector.parameters")}</p>
+      <JsonTree
+        value={schema.parameters}
+        label={t("trajectory.recordInspector.parametersJson", { name: schema.name })}
+      />
     </div>
   );
 }
@@ -105,28 +116,33 @@ function Schema({ schema }: { schema: ToolSchema | null }) {
 function ToolTiming({ record }: { record: ToolRecord }) {
   return (
     <Fields>
-      <Field label="Started">
-        {record.startedAt === null ? "Not recorded" : formatStamp(record.startedAt)}
+      <Field label={t("trajectory.recordInspector.started")}>
+        {record.startedAt === null
+          ? t("trajectory.recordInspector.notRecorded")
+          : formatStamp(record.startedAt)}
       </Field>
-      <Field label="Duration">
+      <Field label={t("trajectory.recordInspector.duration")}>
         {record.startedAt !== null && record.endedAt !== null
           ? formatMs(record.endedAt - record.startedAt)
-          : "Not available"}
+          : t("trajectory.recordInspector.notAvailable")}
       </Field>
-      <Field label="Timing source">
-        {record.endedAt === null ? "Session timestamps (running)" : "Session timestamps"}
+      <Field label={t("trajectory.recordInspector.timingSource")}>
+        {record.endedAt === null
+          ? t("trajectory.recordInspector.sessionTimestampsRunning")
+          : t("trajectory.recordInspector.sessionTimestamps")}
       </Field>
     </Fields>
   );
 }
 
 function Payload({ args }: { args: JsonValue }) {
-  return <JsonTree value={args} label="Payload JSON" />;
+  return <JsonTree value={args} label={t("trajectory.recordInspector.payloadJson")} />;
 }
 
 function Rendered({ record }: { record: ToolRecord }) {
-  if (record.output === null) return <Muted>No result captured</Muted>;
-  if (record.output === "") return <Muted>No output</Muted>;
+  if (record.output === null)
+    return <Muted>{t("trajectory.recordInspector.noResultCaptured")}</Muted>;
+  if (record.output === "") return <Muted>{t("trajectory.recordInspector.noOutput")}</Muted>;
   return <Text>{record.output}</Text>;
 }
 
@@ -136,38 +152,52 @@ function RequestTiming({ reply }: { reply: AssistantRecord }) {
     reply.usage && reply.generationMs ? reply.usage.output / (reply.generationMs / 1000) : null;
   return (
     <Fields>
-      <Field label="Started">
-        {reply.startedAt === null ? "Step start unavailable" : formatStamp(reply.startedAt)}
+      <Field label={t("trajectory.recordInspector.started")}>
+        {reply.startedAt === null
+          ? t("trajectory.recordInspector.stepStartUnavailable")
+          : formatStamp(reply.startedAt)}
       </Field>
-      <Field label="Total duration">{total === null ? "Not recorded" : formatMs(total)}</Field>
-      <Field label="TTFT">
-        {reply.firstTokenMs === null ? "First token unavailable" : formatMs(reply.firstTokenMs)}
+      <Field label={t("trajectory.recordInspector.totalDuration")}>
+        {total === null ? t("trajectory.recordInspector.notRecorded") : formatMs(total)}
       </Field>
-      <Field label="Generation">
-        {reply.generationMs === null ? "Not recorded" : formatMs(reply.generationMs)}
+      <Field label={t("trajectory.recordInspector.ttft")}>
+        {reply.firstTokenMs === null
+          ? t("trajectory.recordInspector.firstTokenUnavailable")
+          : formatMs(reply.firstTokenMs)}
       </Field>
-      <Field label="Throughput">
-        {tps === null ? "Output tokens unavailable" : `${tps.toFixed(1)} tok/s`}
+      <Field label={t("trajectory.recordInspector.generation")}>
+        {reply.generationMs === null
+          ? t("trajectory.recordInspector.notRecorded")
+          : formatMs(reply.generationMs)}
+      </Field>
+      <Field label={t("trajectory.recordInspector.throughput")}>
+        {tps === null
+          ? t("trajectory.recordInspector.outputTokensUnavailable")
+          : t("chat.sessionMetrics.speed", { tps: tps.toFixed(1) })}
       </Field>
     </Fields>
   );
 }
 
 function UsageFields({ usage }: { usage: Usage | null }) {
-  if (!usage) return <Muted>Usage not reported</Muted>;
+  if (!usage) return <Muted>{t("trajectory.recordInspector.usageNotReported")}</Muted>;
   return (
     <Fields>
-      <Field label="Input">{tok(usage.input + usage.cache_read + usage.cache_write)}</Field>
-      <Field label="Cached">{tok(usage.cache_read)}</Field>
-      {usage.cache_write > 0 && <Field label="Cache created">{tok(usage.cache_write)}</Field>}
-      <Field label="Other">{tok(usage.input)}</Field>
-      <Field label="Output">{tok(usage.output)}</Field>
+      <Field label={t("trajectory.recordInspector.input")}>
+        {tok(usage.input + usage.cache_read + usage.cache_write)}
+      </Field>
+      <Field label={t("trajectory.recordInspector.cached")}>{tok(usage.cache_read)}</Field>
+      {usage.cache_write > 0 && (
+        <Field label={t("trajectory.recordInspector.cacheCreated")}>{tok(usage.cache_write)}</Field>
+      )}
+      <Field label={t("trajectory.recordInspector.other")}>{tok(usage.input)}</Field>
+      <Field label={t("trajectory.recordInspector.output")}>{tok(usage.output)}</Field>
     </Fields>
   );
 }
 
 function Blocks({ blocks, raw }: { blocks: Block[]; raw: boolean }) {
-  if (blocks.length === 0) return <Muted>No content</Muted>;
+  if (blocks.length === 0) return <Muted>{t("trajectory.recordInspector.noContent")}</Muted>;
   return (
     <div className="flex flex-col gap-2">
       {blocks.map((block, i) => (
@@ -175,11 +205,13 @@ function Blocks({ blocks, raw }: { blocks: Block[]; raw: boolean }) {
         <div key={i} className="flex flex-col gap-0.5">
           {raw ? (
             <p className="text-[11px] text-muted-foreground">
-              Block #{i + 1} {block.type}
+              {t("trajectory.recordInspector.block", { value: i + 1, type: block.type })}
             </p>
           ) : (
             block.type === "thinking" && (
-              <p className="text-[11px] text-muted-foreground">Thinking</p>
+              <p className="text-[11px] text-muted-foreground">
+                {t("trajectory.recordInspector.thinking")}
+              </p>
             )
           )}
           {block.type === "tool-call" && !raw && (
@@ -201,6 +233,23 @@ interface TabSpec {
   body: ReactNode;
 }
 
+/** Each tab's label; its name stays English, so the open tab is kept as
+ * the selection changes whatever the language. */
+const TAB_LABELS: Record<string, MessageKey> = {
+  Summary: "trajectory.tab.summary",
+  Options: "trajectory.tab.options",
+  Usage: "trajectory.tab.usage",
+  Timing: "trajectory.tab.timing",
+  "System Prompt": "trajectory.tab.systemPrompt",
+  Tools: "trajectory.tab.tools",
+  Preview: "trajectory.tab.preview",
+  Raw: "trajectory.tab.raw",
+  Source: "trajectory.tab.source",
+  Payload: "trajectory.tab.payload",
+  Result: "trajectory.tab.result",
+  Schema: "trajectory.tab.schema",
+};
+
 function tabsFor(
   selection: Selection,
   records: TrajectoryRecord[],
@@ -220,35 +269,49 @@ function tabsFor(
         body: (
           <>
             <Fields>
-              <Field label="Status">{reply.endedAt === null ? "Pending" : "Completed"}</Field>
-              <Field label="Provider">{reply.provider}</Field>
-              <Field label="Model">{reply.model}</Field>
-              <Field label="Tool calls">{reply.toolCalls}</Field>
-              <Field label="Result">
-                <LinkButton onClick={() => select(reply.id)}>Assistant Message</LinkButton>
+              <Field label={t("trajectory.recordInspector.status")}>
+                {reply.endedAt === null
+                  ? t("trajectory.recordInspector.pending")
+                  : t("trajectory.recordInspector.completed")}
+              </Field>
+              <Field label={t("trajectory.recordInspector.provider")}>{reply.provider}</Field>
+              <Field label={t("common.model")}>{reply.model}</Field>
+              <Field label={t("trajectory.recordInspector.toolCalls")}>{reply.toolCalls}</Field>
+              <Field label={t("trajectory.recordInspector.result")}>
+                <LinkButton onClick={() => select(reply.id)}>
+                  {t("trajectory.recordInspector.assistantMessage")}
+                </LinkButton>
               </Field>
             </Fields>
-            <Section title="Options" onOpen={() => open("Options")}>
-              <JsonTree value={options} label="Request options JSON" />
+            <Section title={t("trajectory.recordInspector.options")} onOpen={() => open("Options")}>
+              <JsonTree
+                value={options}
+                label={t("trajectory.recordInspector.requestOptionsJson")}
+              />
             </Section>
-            <Section title="Usage" onOpen={() => open("Usage")}>
+            <Section title={t("trajectory.recordInspector.usage")} onOpen={() => open("Usage")}>
               <UsageFields usage={reply.usage} />
             </Section>
-            <Section title="Timing" onOpen={() => open("Timing")}>
+            <Section title={t("trajectory.recordInspector.timing")} onOpen={() => open("Timing")}>
               <RequestTiming reply={reply} />
             </Section>
           </>
         ),
       },
-      { name: "Options", body: <JsonTree value={options} label="Request options JSON" /> },
+      {
+        name: "Options",
+        body: (
+          <JsonTree value={options} label={t("trajectory.recordInspector.requestOptionsJson")} />
+        ),
+      },
       {
         name: "Usage",
         body: (
           <>
-            <Section title="This request">
+            <Section title={t("trajectory.recordInspector.thisRequest")}>
               <UsageFields usage={reply.usage} />
             </Section>
-            <Section title="Session cumulative">
+            <Section title={t("trajectory.recordInspector.sessionCumulative")}>
               <UsageFields usage={sessionUsageUpTo(records, reply.request)} />
             </Section>
           </>
@@ -267,7 +330,7 @@ function tabsFor(
           name: "Tools",
           body:
             record.tools.length === 0 ? (
-              <Muted>No tools in this request</Muted>
+              <Muted>{t("trajectory.recordInspector.noToolsInThisRequest")}</Muted>
             ) : (
               <div className="flex flex-col gap-3">
                 {record.tools.map((tool) => (
@@ -292,16 +355,21 @@ function tabsFor(
           body: (
             <>
               <Fields>
-                <Field label="Source">
+                <Field label={t("trajectory.recordInspector.source")}>
                   {record.kind === "context"
                     ? record.source
                     : record.source === "steering"
-                      ? "Steering"
-                      : "User"}
+                      ? t("trajectory.recordInspector.steering")
+                      : t("trajectory.recordInspector.user")}
                 </Field>
-                <Field label="Status">Completed</Field>
+                <Field label={t("trajectory.recordInspector.status")}>
+                  {t("trajectory.recordInspector.completed")}
+                </Field>
               </Fields>
-              <Section title="Preview" onOpen={() => open("Preview")}>
+              <Section
+                title={t("trajectory.recordInspector.preview")}
+                onOpen={() => open("Preview")}
+              >
                 <Text>{record.text}</Text>
               </Section>
             </>
@@ -309,7 +377,12 @@ function tabsFor(
         },
         { name: "Preview", body: <Text>{record.text}</Text> },
         { name: "Raw", body: <Blocks blocks={[{ type: "text", text: record.text }]} raw /> },
-        { name: "Source", body: <JsonTree value={source} label="Message source JSON" /> },
+        {
+          name: "Source",
+          body: (
+            <JsonTree value={source} label={t("trajectory.recordInspector.messageSourceJson")} />
+          ),
+        },
       ];
     }
     case "assistant":
@@ -319,20 +392,29 @@ function tabsFor(
           body: (
             <>
               <Fields>
-                <Field label="Source">
+                <Field label={t("trajectory.recordInspector.source")}>
                   <LinkButton onClick={() => select(requestIdOf(record))}>
-                    Request #{record.request}
+                    {t("trajectory.recordInspector.request", { request: record.request })}
                   </LinkButton>
                 </Field>
-                <Field label="Status">{record.endedAt === null ? "Pending" : "Completed"}</Field>
-                <Field label="Tokens">
-                  {record.usage ? tok(record.usage.output) : "Usage unavailable"}
+                <Field label={t("trajectory.recordInspector.status")}>
+                  {record.endedAt === null
+                    ? t("trajectory.recordInspector.pending")
+                    : t("trajectory.recordInspector.completed")}
+                </Field>
+                <Field label={t("trajectory.recordInspector.tokens")}>
+                  {record.usage
+                    ? tok(record.usage.output)
+                    : t("trajectory.recordInspector.usageUnavailable")}
                 </Field>
               </Fields>
-              <Section title="Preview" onOpen={() => open("Preview")}>
+              <Section
+                title={t("trajectory.recordInspector.preview")}
+                onOpen={() => open("Preview")}
+              >
                 <Blocks blocks={record.blocks} raw={false} />
               </Section>
-              <Section title="Request Timing">
+              <Section title={t("trajectory.recordInspector.requestTiming")}>
                 <RequestTiming reply={record} />
               </Section>
             </>
@@ -348,23 +430,26 @@ function tabsFor(
           body: (
             <>
               <Fields>
-                <Field label="Hierarchy">
+                <Field label={t("trajectory.recordInspector.hierarchy")}>
                   {record.parentId ? (
                     <LinkButton onClick={() => select(record.parentId ?? "")}>
-                      Assistant Message
+                      {t("trajectory.recordInspector.assistantMessage")}
                     </LinkButton>
                   ) : (
-                    "Not recorded"
+                    t("trajectory.recordInspector.notRecorded")
                   )}
                 </Field>
-                <Field label="Status">
+                <Field label={t("trajectory.recordInspector.status")}>
                   <ToolStatusText status={record.status} />
                 </Field>
               </Fields>
-              <Section title="Payload" onOpen={() => open("Payload")}>
+              <Section
+                title={t("trajectory.recordInspector.payload")}
+                onOpen={() => open("Payload")}
+              >
                 <Payload args={record.args} />
               </Section>
-              <Section title="Result" onOpen={() => open("Result")}>
+              <Section title={t("trajectory.recordInspector.result")} onOpen={() => open("Result")}>
                 <div
                   className={cn(
                     "max-h-36 overflow-auto overscroll-contain",
@@ -375,10 +460,10 @@ function tabsFor(
                   <Rendered record={record} />
                 </div>
               </Section>
-              <Section title="Schema" onOpen={() => open("Schema")}>
+              <Section title={t("trajectory.recordInspector.schema")} onOpen={() => open("Schema")}>
                 <Schema schema={record.schema} />
               </Section>
-              <Section title="Timing" onOpen={() => open("Timing")}>
+              <Section title={t("trajectory.recordInspector.timing")} onOpen={() => open("Timing")}>
                 <ToolTiming record={record} />
               </Section>
             </>
@@ -389,14 +474,17 @@ function tabsFor(
           name: "Result",
           body: (
             <>
-              <Section title="Raw result">
+              <Section title={t("trajectory.recordInspector.rawResult")}>
                 {record.meta === null ? (
-                  <Muted>No structured result was recorded for this call</Muted>
+                  <Muted>{t("trajectory.recordInspector.noStructuredResultWasRecorded")}</Muted>
                 ) : (
-                  <JsonTree value={record.meta} label="Result JSON" />
+                  <JsonTree
+                    value={record.meta}
+                    label={t("trajectory.recordInspector.resultJson")}
+                  />
                 )}
               </Section>
-              <Section title="Rendered result">
+              <Section title={t("trajectory.recordInspector.renderedResult")}>
                 <Rendered record={record} />
               </Section>
             </>
@@ -425,8 +513,13 @@ function heading(selection: Selection): { badge: ReactNode; subtitle: string } {
   if (selection.type === "request") {
     const reply = selection.reply;
     return {
-      badge: <span className="text-xs font-semibold">Request #{reply.request}</span>,
-      subtitle: reply.turn === null ? "" : `Turn ${reply.turn}`,
+      badge: (
+        <span className="text-xs font-semibold">
+          {t("trajectory.recordInspector.request", { request: reply.request })}
+        </span>
+      ),
+      subtitle:
+        reply.turn === null ? "" : t("trajectory.recordInspector.turn", { turn: reply.turn }),
     };
   }
   const record = selection.record;
@@ -434,8 +527,8 @@ function heading(selection: Selection): { badge: ReactNode; subtitle: string } {
     return { badge: <KindBadge kind="system" />, subtitle: record.preview };
   }
   const parts = [
-    ...(record.turn === null ? [] : [`Turn ${record.turn}`]),
-    ...(record.step === null ? [] : [`Step ${record.step}`]),
+    ...(record.turn === null ? [] : [t("trajectory.recordInspector.turn", { turn: record.turn })]),
+    ...(record.step === null ? [] : [t("trajectory.recordInspector.step", { step: record.step })]),
   ];
   return { badge: <KindBadge kind={record.kind} />, subtitle: parts.join(" · ") };
 }
@@ -481,12 +574,12 @@ export default function RecordInspector({
   const { badge, subtitle } = heading(selection);
   return (
     <aside
-      aria-label="Event details"
+      aria-label={t("trajectory.recordInspector.eventDetails")}
       style={width === null ? undefined : { width }}
       className="relative flex min-h-0 w-[clamp(320px,38%,440px)] max-w-[calc(100%-280px)] shrink-0 flex-col border-l bg-background"
     >
       <ResizeHandle
-        label="Resize event details"
+        label={t("trajectory.recordInspector.resizeEventDetails")}
         width={width}
         min={WIDTH_MIN}
         max={WIDTH_MAX}
@@ -498,7 +591,7 @@ export default function RecordInspector({
         <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
         <button
           type="button"
-          aria-label="Close details"
+          aria-label={t("trajectory.recordInspector.closeDetails")}
           onClick={onClose}
           className="ml-auto rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
@@ -507,9 +600,9 @@ export default function RecordInspector({
       </div>
       <Tabs value={current} onValueChange={onTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList variant="line" className="px-2">
-          {tabs.map((t) => (
-            <TabsTrigger key={t.name} value={t.name} className="text-xs">
-              {t.name}
+          {tabs.map((spec) => (
+            <TabsTrigger key={spec.name} value={spec.name} className="text-xs">
+              {spec.name in TAB_LABELS ? t(TAB_LABELS[spec.name]) : spec.name}
             </TabsTrigger>
           ))}
         </TabsList>

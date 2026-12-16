@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export type ZoomPreference = { kind: "fit-width" } | { kind: "fixed"; scale: number };
@@ -73,7 +74,7 @@ function ZoomControls({
   return (
     <div
       role="toolbar"
-      aria-label="Zoom controls"
+      aria-label={t("workspacePanel.zoomViewport.zoomControls")}
       data-document-zoom-controls=""
       data-document-zoom-visible={visible || undefined}
       onPointerEnter={() => setHovered(true)}
@@ -91,8 +92,8 @@ function ZoomControls({
     >
       <button
         type="button"
-        aria-label="Zoom out"
-        title="Zoom out"
+        aria-label={t("workspacePanel.zoomViewport.zoomOut")}
+        title={t("workspacePanel.zoomViewport.zoomOut")}
         disabled={zoom <= MIN_ZOOM}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => onZoom(stepped(zoom, -1))}
@@ -104,7 +105,7 @@ function ZoomControls({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label="Choose zoom"
+            aria-label={t("workspacePanel.zoomViewport.chooseZoom")}
             onMouseDown={(event) => event.preventDefault()}
             className="inline-flex h-7 min-w-14 items-center justify-center gap-0.5 rounded-md tabular-nums hover:bg-muted"
           >
@@ -114,7 +115,7 @@ function ZoomControls({
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" className="min-w-28">
           <DropdownMenuItem data-selected={fitted || undefined} onSelect={onFit}>
-            Fit width
+            {t("workspacePanel.zoomViewport.fitWidth")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {PRESETS.map((value) => (
@@ -130,8 +131,8 @@ function ZoomControls({
       </DropdownMenu>
       <button
         type="button"
-        aria-label="Zoom in"
-        title="Zoom in"
+        aria-label={t("workspacePanel.zoomViewport.zoomIn")}
+        title={t("workspacePanel.zoomViewport.zoomIn")}
         disabled={zoom >= MAX_ZOOM}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => onZoom(stepped(zoom, 1))}

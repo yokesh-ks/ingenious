@@ -1,10 +1,14 @@
+import { t } from "@/i18n";
 import { SHORTCUTS } from "../model/shortcuts";
 
 /** The keyboard shortcuts the app binds, written the way this platform
  * writes them (PRD §6.2 Settings). */
 export default function ShortcutsSection() {
   return (
-    <section aria-label="Keyboard shortcuts" className="flex flex-col rounded-lg border">
+    <section
+      aria-label={t("settings.shortcutsSection.keyboardShortcuts")}
+      className="flex flex-col rounded-lg border"
+    >
       {SHORTCUTS.map(({ action, keys }) => (
         <div
           key={action}

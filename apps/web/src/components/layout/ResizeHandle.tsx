@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { t } from "@/i18n";
 
 const STEP = 16;
 
@@ -48,7 +49,7 @@ export default function ResizeHandle({
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      title="Drag to resize. Double-click to reset."
+      title={t("layout.resizeHandle.dragToResizeDoubleClick")}
       onDoubleClick={() => onWidth(null)}
       onPointerDown={(e) => {
         if (e.button !== 0) return;

@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NoProviderPrompt } from "@/features/sandbox/components/NewSessionForm";
 import { useModelCatalog } from "@/features/sandbox/hooks/use-model-catalog";
+import { t } from "@/i18n";
 import { describeModel } from "@/lib/models";
 import { schedulesApi } from "../api/schedules";
 import { describeRule, formatWhen } from "../model/rules";
@@ -117,9 +118,9 @@ export default function SchedulesPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold">Scheduled</h2>
+          <h2 className="text-xl font-semibold">{t("scheduled.schedulesPage.scheduled")}</h2>
           <p className="text-sm text-muted-foreground">
-            Each run starts a new chat in Full-auto mode inside the sandbox.
+            {t("scheduled.schedulesPage.eachRunStartsANew")}
           </p>
         </div>
         {!creating && catalog && !noProvider && (
@@ -131,7 +132,7 @@ export default function SchedulesPage() {
             }}
           >
             <PlusIcon aria-hidden />
-            New schedule
+            {t("scheduled.schedulesPage.newSchedule")}
           </Button>
         )}
       </div>
@@ -153,15 +154,19 @@ export default function SchedulesPage() {
         </p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {!error && !schedules && <p className="text-sm text-muted-foreground">Loading schedules…</p>}
+      {!error && !schedules && (
+        <p className="text-sm text-muted-foreground">
+          {t("scheduled.schedulesPage.loadingSchedules")}
+        </p>
+      )}
       {schedules?.length === 0 && !creating && (
         <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
           <CalendarClockIcon aria-hidden className="size-8" />
-          No schedules yet. Create one to run a prompt as a new chat at set times.
+          {t("scheduled.schedulesPage.noSchedulesYetCreateOne")}
         </div>
       )}
       {schedules && schedules.length > 0 && (
-        <ul aria-label="Schedules" className="flex flex-col gap-2">
+        <ul aria-label={t("scheduled.schedulesPage.schedules")} className="flex flex-col gap-2">
           {schedules.map((schedule) =>
             editing === schedule.id && catalog ? (
               <li key={schedule.id}>
@@ -199,14 +204,15 @@ export default function SchedulesPage() {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete the "{deleting?.name}" schedule?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("scheduled.schedulesPage.deleteTheSchedule", { name: deleting?.name })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              It stops running and its run history is removed. The chats its runs created stay in
-              your Chat list.
+              {t("scheduled.schedulesPage.itStopsRunningAndIts")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={(event) => {
@@ -214,7 +220,7 @@ export default function SchedulesPage() {
                 if (deleting) remove(deleting);
               }}
             >
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -254,7 +260,9 @@ function ScheduleItem({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="flex items-center gap-2 text-sm font-medium">
             <span className="truncate">{name}</span>
-            {schedule.paused && <Badge variant="secondary">Paused</Badge>}
+            {schedule.paused && (
+              <Badge variant="secondary">{t("scheduled.schedulesPage.paused")}</Badge>
+            )}
           </p>
           <p className="line-clamp-2 text-xs text-muted-foreground">{schedule.prompt}</p>
           <p className="text-xs text-muted-foreground">
@@ -262,10 +270,10 @@ function ScheduleItem({
           </p>
           <p className="text-xs">
             {schedule.next_run_at === null ? (
-              "No next run while paused"
+              t("scheduled.schedulesPage.noNextRunWhilePaused")
             ) : (
               <>
-                Next run{" "}
+                {t("scheduled.schedulesPage.nextRun")}{" "}
                 <time dateTime={new Date(schedule.next_run_at).toISOString()}>
                   {formatWhen(schedule.next_run_at)}
                 </time>
@@ -274,33 +282,48 @@ function ScheduleItem({
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
-          <Button variant="outline" size="sm" aria-label={`Run ${name} now`} onClick={onRunNow}>
-            Run now
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t("scheduled.schedulesPage.runNow", { name })}
+            onClick={onRunNow}
+          >
+            {t("scheduled.schedulesPage.runNow2")}
           </Button>
           {schedule.paused ? (
             <Button
               variant="outline"
               size="sm"
-              aria-label={`Resume ${name}`}
+              aria-label={t("scheduled.schedulesPage.resume", { name })}
               onClick={() => onPause(false)}
             >
-              Resume
+              {t("scheduled.schedulesPage.resume2")}
             </Button>
           ) : (
             <Button
               variant="outline"
               size="sm"
-              aria-label={`Pause ${name}`}
+              aria-label={t("scheduled.schedulesPage.pause", { name })}
               onClick={() => onPause(true)}
             >
-              Pause
+              {t("scheduled.schedulesPage.pause2")}
             </Button>
           )}
-          <Button variant="outline" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
-            Edit
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t("scheduled.schedulesPage.edit", { name })}
+            onClick={onEdit}
+          >
+            {t("common.edit")}
           </Button>
-          <Button variant="outline" size="sm" aria-label={`Delete ${name}`} onClick={onDelete}>
-            Delete
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t("scheduled.schedulesPage.delete", { name })}
+            onClick={onDelete}
+          >
+            {t("common.delete")}
           </Button>
         </div>
       </div>
@@ -309,10 +332,12 @@ function ScheduleItem({
         size="sm"
         className="self-start"
         aria-expanded={historyOpen}
-        aria-label={`Run history of ${name}`}
+        aria-label={t("scheduled.schedulesPage.runHistoryOf", { name })}
         onClick={onToggleHistory}
       >
-        {historyOpen ? "Hide history" : "History"}
+        {historyOpen
+          ? t("scheduled.schedulesPage.hideHistory")
+          : t("scheduled.schedulesPage.history")}
       </Button>
       {historyOpen && (
         <RunHistory key={`${schedule.id}-${historyVersion}`} scheduleId={schedule.id} />

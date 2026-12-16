@@ -1,6 +1,7 @@
 import { FolderIcon, FolderOpenIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { DirectoryEntry } from "@/api/types";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { WorkspaceTree as Tree, TreeLevel } from "../hooks/use-workspace-tree";
 import FileTypeIcon from "./FileTypeIcon";
@@ -25,9 +26,11 @@ const LABEL = "min-w-0 truncate";
 function levelError(level: TreeLevel): string {
   switch (level.error?.status) {
     case 404:
-      return "That directory is gone. It may have been moved or deleted.";
+      return t("workspacePanel.workspaceTree.directoryGone");
     default:
-      return `Read failed: ${level.error?.message ?? "unknown error"}`;
+      return t("workspacePanel.readFailed", {
+        error: level.error?.message ?? t("workspacePanel.unknownError"),
+      });
   }
 }
 
@@ -44,7 +47,7 @@ function Level({
 }) {
   const level = tree.levels[dir];
   if (!level || (level.status === "loading" && level.entries.length === 0)) {
-    return <p className={NOTE}>Reading…</p>;
+    return <p className={NOTE}>{t("workspacePanel.workspaceTree.reading")}</p>;
   }
   if (level.status === "failed") {
     return (
@@ -53,7 +56,8 @@ function Level({
       </p>
     );
   }
-  if (level.entries.length === 0) return <p className={NOTE}>Empty directory</p>;
+  if (level.entries.length === 0)
+    return <p className={NOTE}>{t("workspacePanel.workspaceTree.emptyDirectory")}</p>;
 
   return (
     <>
@@ -83,7 +87,7 @@ function Level({
           if (entry.kind === "other") {
             return (
               <li key={entry.name}>
-                <div className={ROW} title="Not a file or a directory, so it cannot be opened.">
+                <div className={ROW} title={t("workspacePanel.workspaceTree.notAFileOrA")}>
                   <span className={cn(ACTION, "cursor-default text-muted-foreground/70")}>
                     <FileTypeIcon path={entry.name} />
                     <span className={LABEL}>{entry.name}</span>
@@ -110,7 +114,9 @@ function Level({
           );
         })}
       </ul>
-      {level.truncated && <p className={NOTE}>Too many entries, showing only some of them.</p>}
+      {level.truncated && (
+        <p className={NOTE}>{t("workspacePanel.workspaceTree.tooManyEntriesShowingOnly")}</p>
+      )}
     </>
   );
 }

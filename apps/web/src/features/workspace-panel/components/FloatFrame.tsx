@@ -1,5 +1,6 @@
 import { PanelRightIcon, XIcon } from "lucide-react";
 import type { PointerEvent, ReactNode } from "react";
+import { t } from "@/i18n";
 import { STRIP_BUTTON } from "./TabStrip";
 
 /** The title row of a floating panel; pressing it moves the panel. */
@@ -32,8 +33,8 @@ export function FloatHeader({
       <span className="min-w-0 flex-1" />
       <button
         type="button"
-        aria-label="Send back to the sidebar"
-        title="Send back to the sidebar"
+        aria-label={t("workspacePanel.floatFrame.sendBackToTheSidebar")}
+        title={t("workspacePanel.floatFrame.sendBackToTheSidebar")}
         className={STRIP_BUTTON}
         onPointerDown={stay}
         onClick={onDock}
@@ -43,8 +44,8 @@ export function FloatHeader({
       {closable && (
         <button
           type="button"
-          aria-label="Close"
-          title="Close"
+          aria-label={t("common.close")}
+          title={t("common.close")}
           className={STRIP_BUTTON}
           onPointerDown={stay}
           onClick={onClose}

@@ -19,6 +19,7 @@ import {
 } from "@/components/markdown/code-tools";
 import Markdown from "@/components/markdown/Markdown";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { t } from "@/i18n";
 import { parseFileLink } from "@/lib/open-file";
 import { cn } from "@/lib/utils";
 import { useFileBytes } from "../hooks/use-file-bytes";
@@ -61,7 +62,11 @@ export function CodeViewer({
           {lang}
         </span>
         <TooltipProvider>
-          <IconButton label={copied ? "Copied" : "Copy"} tooltip="Copy" onClick={copy}>
+          <IconButton
+            label={copied ? t("common.copied") : t("common.copy")}
+            tooltip={t("common.copy")}
+            onClick={copy}
+          >
             {copied ? <CheckIcon /> : <CopyIcon />}
           </IconButton>
         </TooltipProvider>
@@ -234,12 +239,12 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
       <div data-image-preview="" className="box-border flex h-max min-h-full w-full min-w-full p-3">
         {state === "loading" && (
           <output className="m-auto text-[13px] text-muted-foreground">
-            Rendering document...
+            {t("workspacePanel.fileViewers.renderingDocument")}
           </output>
         )}
         {state === "failed" && (
           <p role="alert" className="m-auto p-2.5 text-[13px] text-muted-foreground">
-            This image could not be displayed.
+            {t("workspacePanel.fileViewers.thisImageCouldNotBe")}
           </p>
         )}
         <div
@@ -251,7 +256,7 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
           <img
             ref={setImage}
             src={src}
-            alt={`Preview of ${name}`}
+            alt={t("workspacePanel.fileViewers.previewOf", { name })}
             decoding="async"
             referrerPolicy="no-referrer"
             onLoad={(event) => {
@@ -290,7 +295,7 @@ export async function packHtml(
   read: (reference: string) => Promise<string>,
 ): Promise<HtmlAsset[]> {
   let total = bytesOf(content);
-  if (total > MAX_TOTAL_BYTES) throw new Error("HTML package exceeds its total byte limit");
+  if (total > MAX_TOTAL_BYTES) throw new Error(t("workspacePanel.fileViewers.packageTooLarge"));
   const template = document.createElement("template");
   template.innerHTML = content;
   if (template.content.querySelector("base[href]")) return [];
@@ -310,12 +315,12 @@ export async function packHtml(
     const kind = script ? "script" : "stylesheet";
     const key = `${kind}:${reference}`;
     if (seen.has(key)) continue;
-    if (assets.length >= MAX_ASSETS) throw new Error("HTML package exceeds its asset count limit");
+    if (assets.length >= MAX_ASSETS) throw new Error(t("workspacePanel.fileViewers.tooManyAssets"));
     const text = await read(reference);
     const size = bytesOf(text);
-    if (size > MAX_ASSET_BYTES) throw new Error("HTML asset exceeds its byte limit");
+    if (size > MAX_ASSET_BYTES) throw new Error(t("workspacePanel.fileViewers.assetTooLarge"));
     total += size;
-    if (total > MAX_TOTAL_BYTES) throw new Error("HTML package exceeds its total byte limit");
+    if (total > MAX_TOTAL_BYTES) throw new Error(t("workspacePanel.fileViewers.packageTooLarge"));
     assets.push({ kind, reference, text });
     seen.add(key);
   }
@@ -368,7 +373,7 @@ export function HtmlViewer({
       const suffix = reference.search(/[?#]/u);
       const relative = decodeURIComponent(suffix === -1 ? reference : reference.slice(0, suffix));
       const target = parseFileLink(relative, base.replace(/\/$/, ""));
-      if (!target) throw new Error("HTML dependency must use a relative file path");
+      if (!target) throw new Error(t("workspacePanel.fileViewers.relativePathOnly"));
       return (await api.projectFile(folder, target.path)).content;
     };
     packHtml(content, read).then(
@@ -390,7 +395,7 @@ export function HtmlViewer({
   if (frame.url === null) {
     return (
       <p role="alert" className="m-0 p-6 text-center text-[13px] text-muted-foreground">
-        This HTML page could not be displayed.
+        {t("workspacePanel.fileViewers.thisHtmlPageCouldNot")}
       </p>
     );
   }
@@ -399,7 +404,7 @@ export function HtmlViewer({
       key={frame.url}
       src={frame.url}
       sandbox="allow-scripts"
-      title={`HTML preview: ${name}`}
+      title={t("workspacePanel.fileViewers.htmlPreview", { name })}
       data-html-preview=""
       className="block size-full border-0 bg-white"
     />
@@ -429,13 +434,13 @@ class ViewerBoundary extends Component<
         role="alert"
         className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-[13px] text-muted-foreground"
       >
-        <p className="m-0">This file could not be displayed.</p>
+        <p className="m-0">{t("workspacePanel.fileViewers.thisFileCouldNotBe")}</p>
         <button
           type="button"
           onClick={this.props.onRetry}
           className="rounded-md border-[0.5px] border-border px-3 py-1.5 text-foreground hover:bg-muted"
         >
-          Retry
+          {t("common.retry")}
         </button>
       </div>
     );
@@ -474,7 +479,7 @@ export function BytesViewer({
           onClick={onRetry}
           className="rounded-md border-[0.5px] border-border px-3 py-1.5 text-[13px] text-foreground hover:bg-muted"
         >
-          Retry
+          {t("common.retry")}
         </button>
       </div>
     );

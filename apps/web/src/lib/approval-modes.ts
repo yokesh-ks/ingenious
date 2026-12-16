@@ -1,17 +1,34 @@
 import type { ApprovalMode } from "@/api/types";
+import { t } from "@/i18n";
 
 /** The approval modes, least autonomous first (PRD §6.1 Approval modes). */
 export const APPROVAL_MODES: { mode: ApprovalMode; label: string; description: string }[] = [
-  { mode: "ask", label: "Ask", description: "Approve every edit and command." },
+  {
+    mode: "ask",
+    get label() {
+      return t("lib.approvalMode.ask");
+    },
+    get description() {
+      return t("lib.approvalMode.approveEveryEditAndCommandDescription");
+    },
+  },
   {
     mode: "auto_edit",
-    label: "Auto-edit",
-    description: "Edits apply freely; commands need approval.",
+    get label() {
+      return t("lib.approvalMode.autoEdit");
+    },
+    get description() {
+      return t("lib.approvalMode.editsApplyFreelyCommandsNeedDescription");
+    },
   },
   {
     mode: "full_auto",
-    label: "Full-auto",
-    description: "Everything runs inside the sandbox without prompts.",
+    get label() {
+      return t("lib.approvalMode.fullAuto");
+    },
+    get description() {
+      return t("lib.approvalMode.everythingRunsInsideTheSandboxDescription");
+    },
   },
 ];
 

@@ -2,6 +2,7 @@ import { ChevronDownIcon, ChevronRightIcon, CrosshairIcon, FilterIcon } from "lu
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SessionEnvelope } from "@/api/types";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
   ancestorsOf,
@@ -59,7 +60,7 @@ function TypeFilter({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Filter types"
+          aria-label={t("workspacePanel.sessionLogTab.filterTypes")}
           aria-pressed={value !== ""}
           className={cn(
             "inline-flex rounded-[3px] p-0.5 hover:bg-muted hover:text-primary",
@@ -73,8 +74,8 @@ function TypeFilter({
         <input
           // biome-ignore lint/a11y/noAutofocus: opening the filter is asking to type
           autoFocus
-          aria-label="Type keyword"
-          placeholder="Type a fragment, e.g. delta"
+          aria-label={t("workspacePanel.sessionLogTab.typeKeyword")}
+          placeholder={t("workspacePanel.sessionLogTab.typeAFragmentEG")}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -86,12 +87,16 @@ function TypeFilter({
           className="box-border w-full rounded border-[0.5px] border-border bg-transparent px-1.5 py-[5px] outline-none"
         />
         <p className="m-0 text-muted-foreground">
-          Contains matching (*keyword*). Enter confirms; Esc cancels.
+          {t("workspacePanel.sessionLogTab.containsMatchingKeywordEnterConfirms")}
         </p>
-        <div role="listbox" aria-label="Type suggestions" className="max-h-[180px] overflow-auto">
+        <div
+          role="listbox"
+          aria-label={t("workspacePanel.sessionLogTab.typeSuggestions")}
+          className="max-h-[180px] overflow-auto"
+        >
           {suggestions.length === 0 ? (
             <p className="m-0 text-muted-foreground">
-              No suggestions. You can still apply this keyword.
+              {t("workspacePanel.sessionLogTab.noSuggestionsYouCanStill")}
             </p>
           ) : (
             suggestions.map((type) => (
@@ -114,21 +119,21 @@ function TypeFilter({
             className="rounded border-[0.5px] border-border px-1.5 py-[3px]"
             onClick={() => apply("")}
           >
-            Clear
+            {t("workspacePanel.sessionLogTab.clear")}
           </button>
           <button
             type="button"
             className="rounded border-[0.5px] border-border px-1.5 py-[3px]"
             onClick={() => setOpen(false)}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
             className="rounded border-[0.5px] border-border px-1.5 py-[3px]"
             onClick={() => apply(draft)}
           >
-            Apply filter
+            {t("workspacePanel.sessionLogTab.applyFilter")}
           </button>
         </div>
       </PopoverContent>
@@ -218,7 +223,7 @@ export default function SessionLogTab({
   onPicked.current = (target) => {
     const row = rowForChat(all, target);
     if (!row) {
-      setNotice("No matching record in this table. Pick another element or press Esc to cancel.");
+      setNotice(t("workspacePanel.sessionLogTab.noMatchingRecord"));
       return false;
     }
     setNotice(null);
@@ -239,10 +244,10 @@ export default function SessionLogTab({
     );
     if (!stop) {
       setPicking(false);
-      setNotice("Open this session in the main chat before picking.");
+      setNotice(t("workspacePanel.sessionLogTab.openInMainChat"));
       return;
     }
-    setNotice("Hover in the main chat to preview, then click to select. Esc cancels.");
+    setNotice(t("workspacePanel.sessionLogTab.hoverToPreview"));
     return stop;
   }, [picking]);
 
@@ -293,7 +298,11 @@ export default function SessionLogTab({
             {branch ? (
               <button
                 type="button"
-                aria-label={closed ? "Expand children" : "Collapse children"}
+                aria-label={
+                  closed
+                    ? t("workspacePanel.sessionLogTab.expandChildren")
+                    : t("workspacePanel.sessionLogTab.collapseChildren")
+                }
                 aria-expanded={!closed}
                 onClick={() => toggle(row.key)}
                 className="w-4 flex-none"
@@ -309,7 +318,9 @@ export default function SessionLogTab({
             )}
             <button
               type="button"
-              title={context ? "Parent context of a matching record" : undefined}
+              title={
+                context ? t("workspacePanel.sessionLogTab.parentContextOfAMatching") : undefined
+              }
               onClick={() => select(row)}
               className="truncate text-left"
             >
@@ -332,7 +343,10 @@ export default function SessionLogTab({
     );
   };
 
-  const title = mode === "raw" ? "Raw log" : "Chat group";
+  const title =
+    mode === "raw"
+      ? t("workspacePanel.sessionLogTab.rawLog")
+      : t("workspacePanel.sessionLogTab.chatGroup");
 
   return (
     <section
@@ -343,7 +357,7 @@ export default function SessionLogTab({
       <div className="flex flex-none items-center gap-2 px-2 py-1.5">
         <span className="flex min-w-0 flex-1 items-center gap-1">
           <select
-            aria-label="Presentation"
+            aria-label={t("workspacePanel.sessionLogTab.presentation")}
             value={mode}
             onChange={(event) => {
               setPicking(false);
@@ -355,14 +369,18 @@ export default function SessionLogTab({
             }}
             className="bg-background px-1 py-0.5"
           >
-            <option value="raw">Raw log</option>
-            <option value="chat">Chat group</option>
+            <option value="raw">{t("workspacePanel.sessionLogTab.rawLog")}</option>
+            <option value="chat">{t("workspacePanel.sessionLogTab.chatGroup")}</option>
           </select>
           <button
             type="button"
-            aria-label="Pick an element in the chat view"
+            aria-label={t("workspacePanel.sessionLogTab.pickAnElementInThe")}
             aria-pressed={picking}
-            title={picking ? "Cancel picking (Esc)" : "Pick an element in the chat view"}
+            title={
+              picking
+                ? t("workspacePanel.sessionLogTab.cancelPickingEsc")
+                : t("workspacePanel.sessionLogTab.pickAnElementInThe")
+            }
             onClick={() => {
               setNotice(null);
               setPicking((value) => !value);
@@ -380,19 +398,19 @@ export default function SessionLogTab({
           <button
             type="button"
             aria-pressed={hideHelpers}
-            title="Hide the records of helper agents"
+            title={t("workspacePanel.sessionLogTab.hideTheRecordsOfHelper")}
             className={cn(CONTROL, hideHelpers && "text-primary")}
             onClick={() => {
               setHideHelpers((value) => !value);
               reset();
             }}
           >
-            Hide helpers
+            {t("workspacePanel.sessionLogTab.hideHelpers")}
           </button>
         )}
         {hasOlder && (
           <button type="button" disabled={loadingOlder} className={CONTROL} onClick={onLoadOlder}>
-            {loadingOlder ? "Loading…" : "Load earlier"}
+            {loadingOlder ? t("common.loading") : t("workspacePanel.sessionLogTab.loadEarlier")}
           </button>
         )}
         <button
@@ -404,7 +422,7 @@ export default function SessionLogTab({
             if (element) element.scrollTop = element.scrollHeight;
           }}
         >
-          Follow latest
+          {t("workspacePanel.sessionLogTab.followLatest")}
         </button>
       </div>
       {notice && (
@@ -439,10 +457,12 @@ export default function SessionLogTab({
           </colgroup>
           <thead className="sticky top-0 z-10 bg-background">
             <tr>
-              <th className={cn(CELL, "text-left font-normal")}>Index</th>
+              <th className={cn(CELL, "text-left font-normal")}>
+                {t("workspacePanel.sessionLogTab.index")}
+              </th>
               <th className={cn(CELL, "text-left font-normal")}>
                 <span className="inline-flex items-center gap-1">
-                  Type
+                  {t("workspacePanel.sessionLogTab.type")}
                   <TypeFilter
                     value={fragment}
                     types={types}
@@ -453,9 +473,17 @@ export default function SessionLogTab({
                   />
                 </span>
               </th>
-              <th className={cn(CELL, "text-left font-normal")}>T/S</th>
-              {showTime && <th className={cn(CELL, "text-left font-normal")}>Time (UTC)</th>}
-              <th className={cn(CELL, "text-left font-normal")}>Data</th>
+              <th className={cn(CELL, "text-left font-normal")}>
+                {t("workspacePanel.sessionLogTab.tS")}
+              </th>
+              {showTime && (
+                <th className={cn(CELL, "text-left font-normal")}>
+                  {t("workspacePanel.sessionLogTab.timeUtc")}
+                </th>
+              )}
+              <th className={cn(CELL, "text-left font-normal")}>
+                {t("workspacePanel.sessionLogTab.data")}
+              </th>
             </tr>
             {pinned.map((row) => rowOf(row, true))}
           </thead>
@@ -477,7 +505,9 @@ export default function SessionLogTab({
           </tbody>
         </table>
         {shown.length === 0 && (
-          <p className="m-0 p-3 text-center text-muted-foreground">No records</p>
+          <p className="m-0 p-3 text-center text-muted-foreground">
+            {t("workspacePanel.sessionLogTab.noRecords")}
+          </p>
         )}
       </div>
       {selected !== null && (
@@ -488,7 +518,7 @@ export default function SessionLogTab({
           {/* biome-ignore lint/a11y/useSemanticElements: a focusable splitter, which <hr> cannot be */}
           <div
             role="separator"
-            aria-label="Resize raw data panel"
+            aria-label={t("workspacePanel.sessionLogTab.resizeRawDataPanel")}
             aria-orientation="horizontal"
             aria-valuenow={Math.round(detailsShare * 100)}
             tabIndex={0}
@@ -525,17 +555,21 @@ export default function SessionLogTab({
             className="h-[5px] flex-none cursor-row-resize touch-none bg-border select-none hover:bg-primary focus-visible:bg-primary"
           />
           <div className="flex flex-none items-center justify-between px-2 py-1">
-            <span>Raw data</span>
+            <span>{t("workspacePanel.sessionLogTab.rawData")}</span>
             <button type="button" className={CONTROL} onClick={() => setSelected(null)}>
-              Close
+              {t("common.close")}
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-auto p-2">
             {record ? (
-              <RawDataTree key={record.key} value={record.value} label="Raw data" />
+              <RawDataTree
+                key={record.key}
+                value={record.value}
+                label={t("workspacePanel.sessionLogTab.rawData")}
+              />
             ) : (
               <p className="m-0 text-muted-foreground">
-                This record was removed or settled. Select a current record.
+                {t("workspacePanel.sessionLogTab.thisRecordWasRemovedOr")}
               </p>
             )}
           </div>

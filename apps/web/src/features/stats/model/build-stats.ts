@@ -1,4 +1,5 @@
 import type { ApprovalDecision, JsonValue, SessionEnvelope, Usage } from "@/api/types";
+import { type MessageKey, t } from "@/i18n";
 
 /** Text kept for an answer or a tool result in a step's details. */
 export const TEXT_LIMIT = 16_000;
@@ -175,16 +176,16 @@ export function diffLines(diff: string): CodeLine[] {
 const numberField = (fields: Record<string, JsonValue> | null, key: string) =>
   typeof fields?.[key] === "number" ? (fields[key] as number) : null;
 
-const DECISIONS: Record<ApprovalDecision, string> = {
-  approve: "allowed once",
-  always_allow: "always allowed",
-  deny: "rejected",
+const DECISIONS: Record<ApprovalDecision, MessageKey> = {
+  approve: "stats.decision.allowedOnce",
+  always_allow: "stats.decision.alwaysAllowed",
+  deny: "stats.decision.rejected",
 };
 
-const REASONS: Record<string, string> = {
-  first: "initial",
-  model_changed: "model changed",
-  tools_changed: "tools changed",
+const REASONS: Record<string, MessageKey> = {
+  first: "stats.reason.initial",
+  model_changed: "stats.reason.modelChanged",
+  tools_changed: "stats.reason.toolsChanged",
 };
 /** The text blocks of an assistant message's content. */
 function textOf(content: JsonValue[]): string | null {
@@ -204,7 +205,9 @@ function textOf(content: JsonValue[]): string | null {
 
 /** A character count: "943 chars", "6.1K chars". */
 export function formatChars(count: number): string {
-  return count < 1000 ? `${count} chars` : `${(count / 1000).toFixed(1)}K chars`;
+  return count < 1000
+    ? t("stats.statisticsView.charsCount", { count })
+    : t("stats.statisticsView.charsCount", { count: `${(count / 1000).toFixed(1)}K` });
 }
 
 /** What an approval asked about, by call. */
@@ -216,65 +219,95 @@ function eventRow(envelope: SessionEnvelope, asked: Asked): EventStat | null {
   switch (envelope.type) {
     case "system_prompt":
       return {
-        label: "System prompt",
-        subject: "set",
-        detail: `set · ${formatChars(envelope.text.length)}`,
+        label: t("stats.event.systemPrompt"),
+        subject: t("stats.event.set"),
+        detail: t("stats.event.setDetail", { size: formatChars(envelope.text.length) }),
         at,
       };
     case "request_header":
       return {
-        label: "Request header",
+        label: t("stats.event.requestHeader"),
         subject: `${envelope.provider} / ${envelope.model}`,
-        detail: `${REASONS[envelope.reason] ?? envelope.reason} · ${envelope.tools.length} tools`,
+        detail: t("stats.event.requestHeaderDetail", {
+          reason: envelope.reason in REASONS ? t(REASONS[envelope.reason]) : envelope.reason,
+          count: envelope.tools.length,
+        }),
         at,
       };
     case "request_context": {
       const model = `${envelope.provider} / ${envelope.model}`;
       return {
-        label: "Request context",
+        label: t("stats.event.requestContext"),
         subject: model,
         detail:
           envelope.context_window === null
-            ? `${model} · context window unknown`
-            : `${model} · ${formatKTokens(envelope.context_window)} context window`,
+            ? t("stats.event.contextWindowUnknown", { model })
+            : t("stats.event.contextWindow", {
+                model,
+                size: formatKTokens(envelope.context_window),
+              }),
         at,
       };
     }
     case "approval_requested": {
       const target = envelope.command ?? envelope.path ?? envelope.kind;
       asked.set(envelope.call_id, { kind: envelope.kind, target });
-      return { label: "Approval", subject: envelope.kind, detail: `${target} · waiting`, at };
+      return {
+        label: t("stats.event.approval"),
+        subject: envelope.kind,
+        detail: t("stats.event.waiting", { target }),
+        at,
+      };
     }
     case "approval_resolved": {
       const request = asked.get(envelope.call_id);
       return {
-        label: "Approval",
+        label: t("stats.event.approval"),
         subject: request?.kind ?? "",
-        detail: `${request?.target ?? envelope.call_id} · ${DECISIONS[envelope.decision]}`,
+        detail: t("stats.event.decided", {
+          target: request?.target ?? envelope.call_id,
+          decision: t(DECISIONS[envelope.decision]),
+        }),
         at,
       };
     }
     case "assistant_attempt":
       return {
-        label: "Model attempt",
+        label: t("stats.event.modelAttempt"),
         subject: envelope.error,
-        detail: "Model attempt without a committed message",
+        detail: t("stats.event.modelAttemptDetail"),
         at,
       };
     case "model_changed":
       return {
-        label: "Model changed",
+        label: t("stats.event.modelChanged"),
         subject: `${envelope.to.provider} / ${envelope.to.model}`,
-        detail: envelope.from ? `from ${envelope.from.provider} / ${envelope.from.model}` : "",
+        detail: envelope.from
+          ? t("stats.event.modelChangedFrom", {
+              model: `${envelope.from.provider} / ${envelope.from.model}`,
+            })
+          : "",
         at,
       };
     case "approval_mode_changed":
-      return { label: "Approval mode", subject: envelope.mode.replace("_", "-"), detail: "", at };
+      return {
+        label: t("stats.event.approvalMode"),
+        subject: envelope.mode.replace("_", "-"),
+        detail: "",
+        at,
+      };
     case "sandbox_changed":
       return {
-        label: "Sandbox",
+        label: t("stats.event.sandbox"),
         subject: envelope.sandbox.name,
-        detail: `${envelope.sandbox.writable.length} writable · network ${envelope.sandbox.network ? "on" : "off"}`,
+        detail: t(
+          envelope.sandbox.network
+            ? "stats.event.sandboxNetworkOn"
+            : "stats.event.sandboxNetworkOff",
+          {
+            count: envelope.sandbox.writable.length,
+          },
+        ),
         at,
       };
     default:
@@ -522,9 +555,9 @@ export function turnTotals(turn: TurnStat, basis: "latest" | "cumulative"): Turn
 /** A duration: "864 ms", "2.27 s", "1.2 min"; a dash when unknown. */
 export function formatMs(ms: number | null): string {
   if (ms === null) return "—";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(2)} s`;
-  return `${(ms / 60_000).toFixed(1)} min`;
+  if (ms < 1000) return t("common.unitMs", { value: Math.round(ms) });
+  if (ms < 60_000) return t("common.unitS", { value: (ms / 1000).toFixed(2) });
+  return t("common.unitMin", { value: (ms / 60_000).toFixed(1) });
 }
 
 /** Tokens in thousands: two decimals below 1K, else one; millions from
