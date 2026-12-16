@@ -655,17 +655,20 @@ Labels are defined in [`.github/labels.json`](.github/labels.json); each
 description says when to apply the label. Use only these labels, and add
 new ones to the file first, then sync.
 
-- **Type**, exactly one: `epic`, `story`, `bug`, `chore`.
+Issue types are defined in [`.github/issue-types.json`](.github/issue-types.json).
+Valid types: `Epic`, `Story`, `Bug`, `Task`.
+
+- **Type**, exactly one: `epic`, `story`, `bug`, `task` (as GitHub Issue Types, not labels).
 - **Area**, one or more: `area:agent`, `area:web-ui`, `area:board`,
   `area:server`, `area:launcher`, `area:skills`, `area:process`,
-  `area:docs`.
+  `area:docs` (from `.github/labels.json`).
 
 - **Flags**: `blocked`, `stale`, `needs-decision`, `good first issue`,
   `help wanted`.
 
 Issues are filed through the forms in
 [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/): Epic, Story, Bug
-and Chore. Each form applies its type label; triage applies area
+and Task. Each form sets the GitHub Issue Type; triage applies area
 labels and the milestone. Blank issues are disabled.
 
 Agents creating issues via `gh` must use the same headings as

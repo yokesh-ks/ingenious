@@ -210,25 +210,12 @@ def fetch_status_and_priority_graphql(
                 (n.get("fieldValueByName") or {}).get("name")
                 for n in items
             ]
-            priorities = [
-                (n.get("fieldValueByName") or {}).get("name")
-                for n in items
-                if (n.get("fieldValueByName") or {}).get("name") in PRIORITY_WEIGHT
-            ]
             status_map[number] = statuses
-            priority_map[number] = priorities[0] if priorities else None
-    return status_map, priority_map
+    return status_map, None
 
 
 def order_key(seed: int, number: int) -> str:
     return hashlib.sha256(f"{seed}:{number}".encode()).hexdigest()
-
-
-def priority_rank(priority: Optional[str]) -> int:
-    """Return sort rank for a priority (lower = higher priority)."""
-    if priority is None:
-        return UNKNOWN_PRIORITY_RANK
-    return PRIORITY_WEIGHT.get(priority, UNKNOWN_PRIORITY_RANK)
 
 
 def check_hot_files(issue: Dict[str, Any]) -> List[str]:
@@ -295,8 +282,6 @@ def main() -> None:
         itype = None  # issueType not available via REST; falls back to labels
 
         statuses: List[str] = status_map.get(issue["number"], []) if status_map else []
-        priority: Optional[str] = priority_map.get(issue["number"]) if priority_map else None
-        issue["priority"] = priority
         issue["status"] = statuses[0] if statuses else None
 
         open_prs = [
@@ -350,28 +335,14 @@ def main() -> None:
             "title": issue["title"],
             "url": issue["url"],
             "issue_type": itype,
-            "priority": priority,
             "status": issue["status"],
             "labels": sorted(l["name"] for l in issue["labels"]["nodes"]),
             "milestone": (issue["milestone"] or {}).get("title") if issue.get("milestone") else None,
             "createdAt": issue.get("createdAt", ""),
         })
 
-    # Priority-aware ordering: P0 > P1 > P2, then age (oldest first),
-    # seeded shuffle within each priority bucket.
-    buckets: Dict[int, List[Dict[str, Any]]] = {0: [], 1: [], 2: [], UNKNOWN_PRIORITY_RANK: []}
-    for issue in pool:
-        rank = priority_rank(issue.get("priority"))
-        buckets.setdefault(rank, []).append(issue)
-
-    ordered_pool: List[Dict[str, Any]] = []
-    for rank in sorted(buckets):
-        bucket = buckets[rank]
-        # Sort by age (oldest first) within the bucket.
-        bucket.sort(key=lambda i: i.get("createdAt", ""))
-        # Seeded shuffle within the bucket for reproducibility.
-        bucket.sort(key=lambda i: order_key(seed, i["number"]))
-        ordered_pool.extend(bucket)
+    # Order by age (oldest first), then seeded shuffle for reproducibility.
+    ordered_pool = sorted(pool, key=lambda i: (i.get("createdAt", ""), order_key(seed, i["number"])))
 
     report: Dict[str, Any] = {
         "repository": f"{owner}/{name}",

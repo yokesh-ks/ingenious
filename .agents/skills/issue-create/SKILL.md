@@ -20,11 +20,11 @@ project fields, sub-issue link, and board status.
 
 | Input | Values | Required |
 |---|---|---|
-| `type` | `Epic` \| `Story` \| `Bug` \| `Chore` | Yes |
+| `type` | Issue type name from `.github/issue-types.json` (e.g., `Epic`, `Story`, `Bug`, `Task`) | Yes |
 | `title` | String — must pass title validation below | Yes |
 | `body` | Markdown string with the correct template headings | Yes |
 | `parent` | Issue number of the parent epic | No (stories only) |
-| `area` | One or more of `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | Yes |
+| `area` | One or more area labels from `.github/labels.json` (must start with `area:`) | Yes |
 | `milestone` | GitHub milestone title | Epics only |
 
 ## Workflow
@@ -137,5 +137,6 @@ field updates and cleanup internally.
 - [scripts/issue_create.py](scripts/issue_create.py)
 - Issue templates: `.github/ISSUE_TEMPLATE/`
 - Project board fields and ids: `docs/process/project-board.md`
+- Issue type definitions: `.github/issue-types.json`
 - Label definitions: `.github/labels.json`
 - Commit/title convention: `AGENTS.md` § Conventions

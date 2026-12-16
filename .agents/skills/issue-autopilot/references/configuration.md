@@ -15,7 +15,7 @@ issue_autopilot:
   history:
     avoid_failed_runs: 5     # exclude issues from the last N failed or stopped runs; 0 = off
   ordering:
-    priority_aware: true     # P0 > P1 > P2, then age, then seeded shuffle within bucket
+    priority_aware: false    # age (oldest first), then seeded shuffle
 ```
 
 ## Validation
@@ -34,7 +34,7 @@ These follow from the principles and from what an unasked-for PR needs, so no se
 - `pr-gate` must be `READY` before a PR is opened.
 - Built-in excluded labels: `blocked`, `needs-decision`, `no-ai`, `epic`.
 - Default status filter: `Todo` (agents only pick Todo issues per AGENTS.md).
-- Priority-aware ordering: P0 > P1 > P2, then oldest first, seeded shuffle within bucket.
+- Ordering: age (oldest first), then seeded shuffle.
 - Structured JSON Lines logs on stderr for CI/CD integration.
 - Hot-file guardrail warnings for AGENTS.md, PRD.md, types.ts references.
 

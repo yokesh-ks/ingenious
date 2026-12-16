@@ -59,7 +59,8 @@ gh issue edit <issue> --repo "$R" --type "<inferred-type>"
 ### 4. Infer area labels
 
 Scan `TITLE` and `BODY` for signals. Apply every area that matches; at
-least one is required.
+least one is required. Valid area labels are loaded from `.github/labels.json`
+(filtering for names starting with `area:`).
 
 | Area label | Signals |
 |---|---|
@@ -118,4 +119,5 @@ gh issue comment <issue> --repo "$R" --body-file <temp-file>
 - Project board fields and ids: `docs/process/project-board.md`
 - Issue templates: `.github/ISSUE_TEMPLATE/`
 - Label definitions: `.github/labels.json`
+- Issue type definitions: `.github/issue-types.json`
 - Issue creation: `issue-create` skill
