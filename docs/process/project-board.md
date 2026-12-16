@@ -27,26 +27,22 @@ made by the workflows below or by the maintainer.
 | Field | Type | Options | Notes |
 |---|---|---|---|
 | Status | Single select | Backlog, Todo, In Progress, In Review, Done | Built-in field, options as above |
-| Priority | Single select | P0, P1, P2 | Mirrors the `P0`–`P2` labels, so views can sort by it |
-| Size | Single select | XS, S, M, L | Mirrors the `size:*` labels; L means split it first |
 | Phase | Single select | 0 Foundation, 1 MVP, 2 v1.0, 3 Board, 4 Cloud | Phases of PRD §9; process and skills work is 0 Foundation |
 
 Built-in fields used by the views: Assignees, Labels, Milestone, Parent
 issue, Sub-issues progress, Linked pull requests.
 
-When an issue has a priority or size label, set the matching field to the
-same value. The label is what triage applies; the field is what the board
-sorts on.
+
 
 ## Views
 
 | # | Name | Layout | Filter | Group by | Fields shown |
 |---|---|---|---|---|---|
 | 2 | Board | Board | `-closed:<@today-14d` | Status (columns) | Title, Assignees, Status, Linked pull requests, Sub-issues progress |
-| 3 | Roadmap | Table | none | Phase; sort by Parent issue | Title, Assignees, Status, Phase, Parent issue, Sub-issues progress, Priority, Size |
+| 3 | Roadmap | Table | none | Phase; sort by Parent issue | Title, Assignees, Status, Phase, Parent issue, Sub-issues progress |
 | 4 | Epics | Table | `label:epic` | none | Title, Assignees, Status, Phase, Milestone, Sub-issues progress |
-| 5 | In flight | Table | `status:"In Progress","In Review"` | Assignees | Title, Assignees, Status, Linked pull requests, Priority, Size |
-| 6 | Blocked | Table | `label:blocked` | none | Title, Assignees, Status, Labels, Priority, Size |
+| 5 | In flight | Table | `status:"In Progress","In Review"` | Assignees | Title, Assignees, Status, Linked pull requests |
+| 6 | Blocked | Table | `label:blocked` | none | Title, Assignees, Status, Labels |
 
 Notes on the filters, checked on the live board on 2026-10-30:
 
@@ -106,10 +102,6 @@ gh api graphql -f query="mutation { updateProjectV2Field(input:{fieldId:\"$STATU
   {id:\"$DONE\", name:\"Done\", color:PURPLE, description:\"Merged or closed\"}]}) { clientMutationId } }"
 
 # 2. Custom fields
-gh project field-create 34 --owner yokesh-ks --name Priority \
-  --data-type SINGLE_SELECT --single-select-options "P0,P1,P2"
-gh project field-create 34 --owner yokesh-ks --name Size \
-  --data-type SINGLE_SELECT --single-select-options "XS,S,M,L"
 gh project field-create 34 --owner yokesh-ks --name Phase \
   --data-type SINGLE_SELECT \
   --single-select-options "0 Foundation,1 MVP,2 v1.0,3 Board,4 Cloud"
@@ -141,10 +133,6 @@ setting its own claimed issue to **In Progress** at `workspace-setup`.
 | Project | `PVT_kwHOBAdtHM4BpdXc` |
 | Status field | `PVTSSF_lAHOBAdtHM4BpdXczhn47Y8` |
 | Status options | Backlog `fdb23e39`, Todo `f75ad846`, In Progress `47fc9ee4`, In Review `011a42ee`, Done `98236657` |
-| Priority field | `PVTSSF_lAHOBAdtHM4BpdXczhn6_y8` |
-| Priority options | P0 `d08c3f9a`, P1 `75517596`, P2 `2b0747d7` |
-| Size field | `PVTSSF_lAHOBAdtHM4BpdXczhn6_0o` |
-| Size options | XS `58c8132b`, S `ecae9bfa`, M `42f7c129`, L `0b773a21` |
 | Phase field | `PVTSSF_lAHOBAdtHM4BpdXczhn6_0w` |
 | Phase options | 0 Foundation `33879dff`, 1 MVP `89b5dcfa`, 2 v1.0 `92a79d08`, 3 Board `802b4bb6`, 4 Cloud `f19a827e` |
 
@@ -172,11 +160,7 @@ item=$(gh project item-list 34 --owner yokesh-ks --format json --limit 500 \
 gh project item-edit --project-id $P --id "$item" \
   --field-id PVTSSF_lAHOBAdtHM4BpdXczhn47Y8 --single-select-option-id 47fc9ee4
 
-# Set Priority, Size or Phase (here Size M)
-gh project item-edit --project-id $P --id "$item" \
-  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_0o --single-select-option-id 42f7c129
-
 # Read an item's status and fields
 gh project item-list 34 --owner yokesh-ks --format json --limit 500 \
-  --jq '.items[] | select(.content.number==<n>) | {status, priority, size, phase}'
+  --jq '.items[] | select(.content.number==<n>) | {status, phase}'
 ```

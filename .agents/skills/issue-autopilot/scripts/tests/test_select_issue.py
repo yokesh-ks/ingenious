@@ -72,7 +72,7 @@ class TestMain:
         with patch('select_issue.current_repo', return_value=("owner", "repo")), \
              patch('select_issue.fetch_issues_rest', return_value=issues), \
              patch('select_issue.fetch_pr_issue_refs', return_value=pr_refs or {}), \
-             patch('select_issue.fetch_status_graphql', return_value=None):
+             patch('select_issue.fetch_status_and_priority_graphql', return_value=(None, None)):
             main()
         captured = capsys.readouterr()
         return json.loads(captured.out)

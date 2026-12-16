@@ -44,7 +44,6 @@ Each type has a dedicated issue template in `.github/ISSUE_TEMPLATE/`.
 | **Outcome** | ✅ | One sentence on what the user can see or do after this story. |
 | **Acceptance criteria** | ✅ | At most 3 testable bullets, each something a reviewer can run or look at. More than 3 means split it. |
 | **PRD references** | ✅ | The PRD section this story traces to (Principle I). |
-| **Size** | ✅ | XS (one function/config), S (one component/endpoint), M (feature slice through 3–5 files), L (split before starting). |
 | **Priority** | ✅ | P0 (needed for MVP), P1 (needed for v1.0), P2 (later release). As in PRD §6. |
 | **Dependencies** | ✅ | One line per blocker: `Blocked by #<n>`. Write `None` if there are none. |
 | **Likely areas** | ❌ | Paths or modules this story is likely to touch. |
@@ -101,8 +100,6 @@ Fields are set on the **GitHub Project board** (Project 34) and mirrored by labe
 
 | Field | Type | Applies to | Values | Set by |
 |-------|------|------------|--------|--------|
-| **Priority** | Single select | Stories, Bugs | P0, P1, P2 | Triage (label → field) |
-| **Size** | Single select | Stories | XS, S, M, L | Triage (label → field) |
 | **Phase** | Single select | All | 0 Foundation, 1 MVP, 2 v1.0, 3 Board, 4 Cloud | Triage / roadmap-planning |
 | **Start date** | Date | Epics, Stories | ISO 8601 date | Maintainer / roadmap-planning |
 | **Target date** | Date | Epics, Stories | ISO 8601 date | Maintainer / roadmap-planning |
@@ -110,14 +107,6 @@ Fields are set on the **GitHub Project board** (Project 34) and mirrored by labe
 ### How agents set fields via `gh api`
 
 ```bash
-# Set Priority field on a project item
-gh project item-edit --project-id $P --id "$ITEM_ID" \
-  --field-id $PRIORITY_FIELD_ID --single-select-option-id $P0_OPTION_ID
-
-# Set Size field
-gh project item-edit --project-id $P --id "$ITEM_ID" \
-  --field-id $SIZE_FIELD_ID --single-select-option-id $M_OPTION_ID
-
 # Set Phase field
 gh project item-edit --project-id $P --id "$ITEM_ID" \
   --field-id $PHASE_FIELD_ID --single-select-option-id $PHASE_1_OPTION_ID
@@ -172,7 +161,7 @@ Status moves **forward only** through these states:
 
 ### Status transition rules
 
-- **Backlog → Todo**: Maintainer or `roadmap-planning` moves it after refinement (epic refined, story has acceptance criteria, size ≤ M, dependencies resolved).
+- **Backlog → Todo**: Maintainer or `roadmap-planning` moves it after refinement (epic refined, story has acceptance criteria, dependencies resolved).
 - **Todo → In Progress**: Agent claims the issue, assigns itself, creates branch/worktree via `workspace-setup`, and sets status.
 - **In Progress → In Review**: Automatic when a PR is linked to the issue.
 - **In Review → Done**: Automatic when PR is merged (squash-merged) or issue is closed.
@@ -202,15 +191,11 @@ Use only these labels; add new ones to the file first, then sync with `node scri
 | **Type** | `epic`, `story`, `bug`, `chore` | **Active** — applied by issue template; retained alongside GitHub Issue Types for filtering. |
 | **Area** | `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | **Active** — applied by triage, used for filtering and ownership. |
 | **Flag** | `blocked`, `stale`, `needs-decision`, `good first issue`, `help wanted` | **Active** — signal state or invitation. |
-| **Priority** | ~~`P0`, `P1`, `P2`~~ | **Removed** — replaced by the Priority Issue Field on project board. Set via `issue-create` / `issue-triage`. |
-| **Size** | ~~`size:XS`, `size:S`, `size:M`, `size:L`~~ | **Removed** — replaced by the Size Issue Field on project board. Set via `issue-create` / `issue-triage`. |
-
 ### Label application rules
 
 1. **Exactly one Type label** is applied by the issue template (`epic`, `story`, `bug`, or `chore`).
 2. **One or more Area labels** are applied by triage based on the "Suggested area" field.
-3. **Priority and Size** are Issue Fields on the project board, set by `issue-create` and `issue-triage` — not labels.
-4. **Flag labels** are applied by anyone at any time to signal state.
+3. **Flag labels** are applied by anyone at any time to signal state.
 5. **No other labels** should be used.
 
 ### Syncing labels

@@ -11,7 +11,6 @@ maintainer has approved that exact change in chat.
 | Status field | `PVTSSF_lAHOBAdtHM4BpdXczhn47Y8` |
 | Status options | Backlog `fdb23e39`, Todo `f75ad846`, In Progress `47fc9ee4`, In Review `011a42ee`, Done `98236657` |
 | Priority field | `PVTSSF_lAHOBAdtHM4BpdXczhn6_y8`: P0 `d08c3f9a`, P1 `75517596`, P2 `2b0747d7` |
-| Size field | `PVTSSF_lAHOBAdtHM4BpdXczhn6_0o`: XS `58c8132b`, S `ecae9bfa`, M `42f7c129`, L `0b773a21` |
 | Phase field | `PVTSSF_lAHOBAdtHM4BpdXczhn6_0w`: 0 Foundation `33879dff`, 1 MVP `89b5dcfa`, 2 v1.0 `92a79d08`, 3 Board `802b4bb6`, 4 Cloud `f19a827e` |
 | Labels | From `.github/labels.yml` if it exists; else `epic` (exists), `story`, `stale` (create if missing) |
 
@@ -129,9 +128,8 @@ fi
 
 # Phase from the issue's milestone ("Phase <n> — …"); option ids in the table above
 set_field PVTSSF_lAHOBAdtHM4BpdXczhn6_0w <phase option id>
-# Stories only: Priority and Size matching their P* and size:* labels
+# Stories only: Priority matching its P* label
 set_field PVTSSF_lAHOBAdtHM4BpdXczhn6_y8 <priority option id>
-set_field PVTSSF_lAHOBAdtHM4BpdXczhn6_0o <size option id>
 ```
 
 `item-add` is idempotent: adding an issue already on the board returns its

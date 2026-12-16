@@ -65,13 +65,9 @@ run Mode D first and show what exists; do not create a second set.
 5. **Issue Types and labels.** `epic` and `story` are GitHub Issue Types,
    not labels — set via `issue-create` (which passes `--type`). Area labels
    (`area:*`) and `stale` are ordinary labels from `.github/labels.json`.
-   Priority and Size are Issue Fields on the project board, set by
-   `issue-create` and `issue-triage`. Do not apply `P0`/`P1`/`P2` or
-   `size:*` as labels. Do not invent other labels.
+   Do not apply `P0`/`P1`/`P2` or `size:*` as labels. Do not invent other labels.
 6. **Board.** Every epic and story is added to project 34 and gets the
-   milestone of its phase and the matching Phase field. Priority and Size are
-   Issue Fields (not labels) set by `issue-create`; `issue-create` also
-   handles the sub-issue link. Status follows
+   milestone of its phase and the matching Phase field. Status follows
    `docs/process/project-board.md`: a new epic is **Backlog** until it
    is refined; a story is **Todo** when it has no open blocker, else
    **Backlog**, and moves to Todo when its blockers close.
@@ -140,11 +136,10 @@ run Mode D first and show what exists; do not create a second set.
    story that shows its result to a user.
 4. **Check every story before presenting** and split any that fails:
 
-   - [ ] size XS, S or M (L and XL are split);
    - [ ] title has no "and", "&", "plus" or a comma joining two outcomes
      (a comma before a detail of one outcome is fine);
    - [ ] at most 3 acceptance criteria, each testable;
-   - [ ] PRD ref, size, priority, `Blocked by` line, likely areas, how to
+   - [ ] PRD ref, priority, `Blocked by` line, likely areas, how to
      verify and next step.
 
    Every epic done-when check is covered by at least one story's criteria.
@@ -153,8 +148,8 @@ run Mode D first and show what exists; do not create a second set.
 6. **Create** after approval: each story via the `issue-create` skill
    (type `Story`, title, body from
    [references/story-template.md](references/story-template.md), area
-   labels, priority, size, parent epic number). `issue-create` sets the
-   Issue Type, Priority and Size fields, sub-issue link, and board item.
+   labels, priority, parent epic number). `issue-create` sets the Issue
+   Type field, sub-issue link, and board item.
    Add `blocked_by` links manually after creation. Move the epic to Todo.
    Then set the epic's Refined section to `yes`, fill its "Stories" list,
    and update `docs/ROADMAP.md`.
@@ -233,8 +228,7 @@ Phases with a milestone but no epics show `No epics yet.`
 ## Outputs
 
 - Milestones, `Epic` and `Story` issues (via `issue-create`), `blocked_by`
-  links and project 34 items, after approval. `issue-create` handles Issue
-  Type, Priority / Size fields, sub-issue linking and board placement.
+  links and project 34 items, after approval. `issue-create` handles Issue Type field, sub-issue linking and board placement.
 - `docs/ROADMAP.md`, the committed index.
 - `output/planning/roadmap/`: drafts and issue bodies (Git-ignored).
 

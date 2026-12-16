@@ -30,3 +30,6 @@ packages/launcher/node_modules/
 
 # dev-start.sh server logs
 .dev-logs/
+
+# Editor/IDE state
+.continue/

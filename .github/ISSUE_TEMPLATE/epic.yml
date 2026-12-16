@@ -1,6 +1,6 @@
 name: Epic
 description: A large body of work that delivers one outcome a user can see, tracked as sub-issue stories.
-labels: ["epic"]
+type: epic
 body:
   - type: markdown
     attributes:

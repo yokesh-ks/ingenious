@@ -9,7 +9,7 @@ compatibility: Requires the GitHub CLI (gh), git and Python 3.
 
 Single entry point for all agent-driven GitHub issue creation. Ensures
 every issue is created with the correct type, body structure, labels,
-Priority/Size project fields, sub-issue link, and board status.
+project fields, sub-issue link, and board status.
 
 ## When not to use it
 
@@ -25,8 +25,6 @@ Priority/Size project fields, sub-issue link, and board status.
 | `body` | Markdown string with the correct template headings | Yes |
 | `parent` | Issue number of the parent epic | No (stories only) |
 | `area` | One or more of `area:agent`, `area:web-ui`, `area:board`, `area:server`, `area:launcher`, `area:skills`, `area:process`, `area:docs` | Yes |
-| `priority` | `Critical` \| `High` \| `Low` (maps to P0/P1/P2) | Stories and bugs |
-| `size` | `XS` \| `S` \| `M` \| `L` | Stories |
 | `milestone` | GitHub milestone title | Epics only |
 
 ## Workflow
@@ -50,7 +48,7 @@ becomes a `### <label>` heading, in order:
 `### Open questions`, `### Suggested area`
 
 **Story:** `### Epic`, `### Outcome`, `### Acceptance criteria`,
-`### PRD references`, `### Size`, `### Priority`, `### Dependencies`,
+`### PRD references`, `### Dependencies`,
 `### Likely areas`, `### How to verify`, `### Next step`, `### Suggested area`
 
 **Bug:** `### What happened`, `### What was expected`,
@@ -89,8 +87,7 @@ Capture the returned issue number as `ISSUE_NUM`.
 Type → label mapping: Epic → `epic`, Story → `story`, Bug → `bug`,
 Chore → `chore`.
 
-Priority and Size are Issue Fields on the project board — do not apply them
-as labels. Set them in step 6 via `gh project item-edit`.
+
 
 ### 5. Link as sub-issue (stories only)
 
@@ -116,30 +113,6 @@ gh project item-edit --project-id $P --id "$item" \
   --single-select-option-id fdb23e39
 ```
 
-Set Priority field (stories and bugs). Option ids are listed below; they are
-specific to project 34 and documented in `docs/process/project-board.md`.
-
-| Input | P-label | Board option |
-|---|---|---|
-| `Critical` | `P0` | P0 |
-| `High` | `P1` | P1 |
-| `Low` | `P2` | P2 |
-
-Set Size field (stories only):
-
-| Size | Option id |
-|---|---|
-| XS | `58c8132b` |
-| S  | `ecae9bfa` |
-| M  | `42f7c129` |
-| L  | `0b773a21` |
-
-```bash
-gh project item-edit --project-id $P --id "$item" \
-  --field-id PVTSSF_lAHOBAdtHM4BpdXczhn6_0o \
-  --single-select-option-id <size-option-id>
-```
-
 ### 7. Return
 
 Output the issue number and URL so the calling skill can use them:
@@ -155,8 +128,8 @@ Clean up: `rm -f "$BODY_FILE"`
 Agents that can run shell scripts may invoke
 [scripts/issue_create.py](scripts/issue_create.py) directly instead of
 following the manual steps above. It accepts the same inputs as CLI flags
-(`--type`, `--title`, `--body`, `--parent`, `--area`, `--priority`,
-`--effort`, `--milestone`) and handles validation, temp file, project
+(`--type`, `--title`, `--body`, `--parent`, `--area`,
+`--milestone`) and handles validation, temp file, project
 field updates and cleanup internally.
 
 ## References

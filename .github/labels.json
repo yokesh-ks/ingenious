@@ -1,25 +1,5 @@
 [
   {
-    "name": "epic",
-    "color": "5319e7",
-    "description": "Type: a large body of work tracked as sub-issues. Apply exactly one type."
-  },
-  {
-    "name": "story",
-    "color": "8250df",
-    "description": "Type: one deliverable change with acceptance criteria. Apply exactly one type."
-  },
-  {
-    "name": "bug",
-    "color": "a475f9",
-    "description": "Type: something that works differently from the PRD or docs. Apply exactly one type."
-  },
-  {
-    "name": "chore",
-    "color": "d8b9ff",
-    "description": "Type: upkeep with no user-facing change (deps, tooling, cleanup). Apply exactly one type."
-  },
-  {
     "name": "area:agent",
     "color": "0550ae",
     "description": "Area: Ingenious Agent loop, tools, sandbox and models (PRD 6.1)."
