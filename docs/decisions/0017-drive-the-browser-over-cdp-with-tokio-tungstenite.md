@@ -39,5 +39,5 @@ The browser runs outside the command sandbox but only touches its profile.
 ## Consequences
 
 - With no browser found, the tool result says how to install one.
-- The CDP client ignores events; page load is polled with `readyState`.
+- Page load is polled with `readyState`. The CDP client hands events to whoever listens, such as the Browser tab's screencast (`Page.startScreencast` while a tab watches).
 - Page text is returned marked as untrusted web content.

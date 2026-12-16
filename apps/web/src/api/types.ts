@@ -656,7 +656,17 @@ images?: Array<ImageAttachment>, } | { "type": "interrupt", session_id: string, 
  * For a drafted skill, the folder to save it to: `user` or
  * `project`; the card's default when absent.
  */
-skill_folder?: SkillSource, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, };
+skill_folder?: SkillSource, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, } | { "type": "browser_attach", session_id: string, } | { "type": "browser_detach", session_id: string, };
+
+export type ServerMessage = { "type": "browser_frame", session_id: string, 
+/**
+ * The page's address.
+ */
+url: string, 
+/**
+ * The frame as a base64-encoded JPEG.
+ */
+data: string, };
 
 export type OutputStream = "stdout" | "stderr";
 

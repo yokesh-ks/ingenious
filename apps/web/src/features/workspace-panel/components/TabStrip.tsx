@@ -1,4 +1,5 @@
 import {
+  AppWindowIcon,
   BoxIcon,
   CompassIcon,
   FolderIcon,
@@ -39,6 +40,7 @@ const ICONS: Record<Exclude<TabKind, "file">, LucideIcon> = {
   terminal: SquareTerminalIcon,
   log: BoxIcon,
   preview: GlobeIcon,
+  browser: AppWindowIcon,
 };
 
 export const STRIP_BUTTON =

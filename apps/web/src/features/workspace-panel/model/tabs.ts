@@ -1,7 +1,15 @@
 /** The panel's tabs. Start is a doorway: a page opened from it takes its
  * place, and New tab brings it back. */
 
-export type TabKind = "start" | "files" | "changes" | "terminal" | "file" | "log" | "preview";
+export type TabKind =
+  | "start"
+  | "files"
+  | "changes"
+  | "terminal"
+  | "file"
+  | "log"
+  | "preview"
+  | "browser";
 
 export interface PanelTab {
   id: string;
@@ -48,7 +56,7 @@ export function initialTabs(next = 1): PanelTabs {
 const isStart = (tab: PanelTab | undefined) => tab?.kind === "start";
 const activeTab = (state: PanelTabs) => state.tabs.find((t) => t.id === state.active);
 
-/** Files and Changes open once; a terminal or a preview opens as often as asked. */
+/** Files, Changes and Browser open once; a terminal or a preview opens as often as asked. */
 export function openTab(state: PanelTabs, kind: Exclude<TabKind, "start" | "file">): PanelTabs {
   const current = activeTab(state);
   const existing =
@@ -180,6 +188,7 @@ const TITLES: Record<TabKind, string> = {
   file: "File",
   log: "Session log",
   preview: "Preview",
+  browser: "Browser",
 };
 
 /** A tab's title: the name the user gave it, its file or its shell. Terminals

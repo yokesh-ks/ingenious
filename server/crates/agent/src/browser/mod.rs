@@ -5,9 +5,10 @@
 pub mod cdp;
 pub mod detect;
 pub mod launch;
+pub mod live;
 pub mod page_state;
 
-use std::{path::Path, time::Duration};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use serde_json::{json, Value};
 use tokio::process::Child;
@@ -27,7 +28,7 @@ const UNTRUSTED: &str =
 const SANDBOX_NOTE: &str = "[Sandbox: the browser runs outside the command sandbox and only reads and writes its own profile folder.]";
 
 pub struct Browser {
-    cdp: cdp::Cdp,
+    cdp: Arc<cdp::Cdp>,
     _child: Child,
     controls: Vec<i64>,
     /// Bumped every time `controls` is replaced by a fresh page read, so
@@ -58,7 +59,7 @@ impl Browser {
             .find(|t| t["type"] == "page")
             .and_then(|t| t["webSocketDebuggerUrl"].as_str())
             .ok_or("the browser has no page to drive")?;
-        let cdp = cdp::Cdp::connect(ws).await?;
+        let cdp = Arc::new(cdp::Cdp::connect(ws).await?);
         cdp.call("Page.enable", json!({})).await?;
         cdp.call("Accessibility.enable", json!({})).await?;
         Ok(Self {
@@ -110,6 +111,11 @@ impl Browser {
             "{UNTRUSTED}\n{}\n{SANDBOX_NOTE}",
             page.text.trim_end()
         ))
+    }
+
+    /// The browser's DevTools connection, for the live view.
+    pub fn cdp(&self) -> Arc<cdp::Cdp> {
+        self.cdp.clone()
     }
 
     /// Identifies the current set of numbered controls, so an "always

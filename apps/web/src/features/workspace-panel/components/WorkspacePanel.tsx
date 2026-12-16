@@ -14,6 +14,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -30,6 +31,7 @@ import { shortcutLabel } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { type DropTarget, useTabDrag } from "../hooks/use-tab-drag";
 import { useWorkspaceTree } from "../hooks/use-workspace-tree";
+import { browserActivity } from "../model/browser";
 import { legalRect, resistedRect, resizedRect } from "../model/float-geometry";
 import {
   activateTab,
@@ -47,6 +49,7 @@ import {
   isSoleDocked,
   menuTabs,
   moveTab,
+  openBrowserTab,
   openFileTab,
   openPage,
   openPreviewTab,
@@ -64,6 +67,7 @@ import { readPanel, readWidth, writePanel, writeWidth } from "../model/saved-lay
 import { pickShell } from "../model/shell-choice";
 import { type PanelTab, type TabKind, type TabShell, titleOf } from "../model/tabs";
 import { useWorkspacePanelContext } from "../workspace-panel-context";
+import BrowserTab from "./BrowserTab";
 import FilesPage from "./FilesPage";
 import FileTab from "./FileTab";
 import FileTypeIcon from "./FileTypeIcon";
@@ -101,6 +105,8 @@ export interface WorkspacePanelControl {
   openFile: (target: FileTarget) => void;
   /** Opens or selects the Preview tab of `port`, at `page` when given. */
   openPreview: (port: number, page?: string) => void;
+  /** Opens or selects the Browser tab. */
+  openBrowser: () => void;
 }
 
 /** The hairline between two panes, with a wider place to grab it. */
@@ -419,10 +425,17 @@ export default function WorkspacePanel({
     setLayout((l) => openPreviewTab(l, port, page));
   }, []);
 
-  useImperativeHandle(control, () => ({ openFile: (target) => openFile(target), openPreview }), [
-    openFile,
-    openPreview,
-  ]);
+  const openBrowser = useCallback(() => {
+    setOpen(true);
+    setLayout((l) => openBrowserTab(l));
+  }, []);
+
+  useImperativeHandle(
+    control,
+    () => ({ openFile: (target) => openFile(target), openPreview, openBrowser }),
+    [openFile, openPreview, openBrowser],
+  );
+  const browser = useMemo(() => browserActivity(log.events), [log.events]);
 
   // Terminals opened without a choice run the remembered shell.
   const waiting = layout.panes.some((pane) =>
@@ -572,6 +585,14 @@ export default function WorkspacePanel({
             port={tab.port}
             page={tab.page}
             onPort={(port) => setLayout((l) => setPreviewPort(l, tab.id, port))}
+          />
+        );
+      case "browser":
+        return (
+          <BrowserTab
+            sessionId={sessionId}
+            watching={open && (pane ? tab.id === pane.tabs.active : true)}
+            using={browser.using}
           />
         );
     }
@@ -741,7 +762,10 @@ export default function WorkspacePanel({
                   data-tab-body=""
                   className={cn(
                     "flex min-h-0 min-w-0 flex-1 flex-col",
-                    tab.kind === "file" || tab.kind === "files" || tab.kind === "preview"
+                    tab.kind === "file" ||
+                      tab.kind === "files" ||
+                      tab.kind === "preview" ||
+                      tab.kind === "browser"
                       ? "overflow-hidden"
                       : "overflow-y-auto",
                     tab.kind === "changes" && "p-3",

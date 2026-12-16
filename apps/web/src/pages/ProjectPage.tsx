@@ -42,6 +42,7 @@ import TrajectoryView from "@/features/trajectory/components/TrajectoryView";
 import WorkspacePanel, {
   type WorkspacePanelControl,
 } from "@/features/workspace-panel/components/WorkspacePanel";
+import { useOpenedBrowser } from "@/features/workspace-panel/hooks/use-opened-browser";
 import { useOpenedPreviews } from "@/features/workspace-panel/hooks/use-opened-previews";
 import { type FileTarget, OpenFileContext } from "@/lib/open-file";
 import { OpenPreviewContext } from "@/lib/open-preview";
@@ -226,6 +227,9 @@ export function SessionPane({
   );
   // The agent's preview_open opens the Preview tab (PRD §6.2 Workspace panel).
   useOpenedPreviews(sessionId, events, loaded, openPreview);
+  // The agent's first browser tool call opens the Browser tab.
+  const openBrowser = useCallback(() => panel.current?.openBrowser(), []);
+  useOpenedBrowser(sessionId, events, loaded, openBrowser);
   const [view] = useSessionView();
   // The list lives in the chat view; don't let it reopen on coming back.
   useEffect(() => {

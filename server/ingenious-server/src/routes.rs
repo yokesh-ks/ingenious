@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use agent::tools::ToolBox;
-use api_types::{ClientMessage, SessionEvent, TitleSource};
+use api_types::{ClientMessage, ServerMessage, SessionEvent, TitleSource};
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -47,20 +47,47 @@ pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     tracing::info!("WebSocket connected");
     let mut rx = state.events.subscribe();
+    let mut frames = state.agent.browser_frames();
+    // The sessions whose browser this socket watches (PRD §6.2 Workspace
+    // panel); frames of any other session are not sent.
+    let mut watching = HashSet::<String>::new();
     loop {
         tokio::select! {
             incoming = socket.recv() => match incoming {
-                Some(Ok(Message::Text(text))) => handle_client_message(&state, &text).await,
+                Some(Ok(Message::Text(text))) => {
+                    let Some(message) = parse_client_message(&text) else {
+                        continue;
+                    };
+                    match message {
+                        ClientMessage::BrowserAttach { session_id } => {
+                            if watching.is_empty() {
+                                // Start from now: frames sent while nothing
+                                // was watched are stale.
+                                frames = state.agent.browser_frames();
+                            }
+                            if watching.insert(session_id.clone()) {
+                                let last = state.agent.attach_browser(&session_id);
+                                if let Some(frame) = last {
+                                    if !send_json(&mut socket, &ServerMessage::from(frame)).await {
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        ClientMessage::BrowserDetach { session_id } => {
+                            if watching.remove(&session_id) {
+                                state.agent.detach_browser(&session_id);
+                            }
+                        }
+                        message => handle_message(&state, message).await,
+                    }
+                }
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
                 Some(Ok(_)) => {}
             },
             event = rx.recv() => match event {
                 Ok(event) => {
-                    let Ok(payload) = serde_json::to_string(&event) else {
-                        tracing::warn!("failed to serialize event");
-                        continue;
-                    };
-                    if socket.send(Message::Text(payload.into())).await.is_err() {
+                    if !send_json(&mut socket, &event).await {
                         break;
                     }
                 }
@@ -69,9 +96,36 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             },
+            // Frames are read only while watching, so an idle socket does
+            // not copy every frame.
+            frame = frames.recv(), if !watching.is_empty() => match frame {
+                Ok(frame) => {
+                    if watching.contains(&frame.session_id)
+                        && !send_json(&mut socket, &ServerMessage::from(frame)).await
+                    {
+                        break;
+                    }
+                }
+                // A frame that came too late is replaced by the next one.
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
         }
     }
+    // A closed tab stops watching; the agent and its browser go on.
+    for session_id in watching {
+        state.agent.detach_browser(&session_id);
+    }
     tracing::info!("WebSocket disconnected");
+}
+
+/// Sends `value` as JSON; false when the socket is gone.
+async fn send_json(socket: &mut WebSocket, value: &impl serde::Serialize) -> bool {
+    let Ok(payload) = serde_json::to_string(value) else {
+        tracing::warn!("failed to serialize a WebSocket message");
+        return true;
+    };
+    socket.send(Message::Text(payload.into())).await.is_ok()
 }
 
 /// Opens a session the agent has not seen since the server started, such as
@@ -130,14 +184,25 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
     state.agent.set_approval_mode(session_id, mode);
 }
 
-pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
-    let message = match serde_json::from_str::<ClientMessage>(text) {
-        Ok(message) => message,
+fn parse_client_message(text: &str) -> Option<ClientMessage> {
+    match serde_json::from_str::<ClientMessage>(text) {
+        Ok(message) => Some(message),
         Err(err) => {
             tracing::warn!(%err, "ignoring malformed client message");
-            return;
+            None
         }
-    };
+    }
+}
+
+/// Handles one message as if it came over a socket; for tests.
+#[cfg(test)]
+pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
+    if let Some(message) = parse_client_message(text) {
+        handle_message(state, message).await;
+    }
+}
+
+async fn handle_message(state: &AppState, message: ClientMessage) {
     match message {
         ClientMessage::SendMessage {
             session_id,
@@ -223,6 +288,8 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
                 tracing::debug!(%session_id, "interrupt with no running turn");
             }
         }
+        // Watching belongs to a socket; `handle_socket` answers these.
+        ClientMessage::BrowserAttach { .. } | ClientMessage::BrowserDetach { .. } => {}
     }
 }
 
@@ -369,6 +436,95 @@ mod tests {
 
     fn send_message(session_id: &str, text: &str) -> Value {
         json!({ "type": "send_message", "session_id": session_id, "text": text })
+    }
+
+    /// A server whose agent never replies, and that agent.
+    async fn start_quiet() -> (String, Agent) {
+        let events = EventService::new();
+        let agent = Agent::new(
+            Arc::new(ScriptedModel {
+                replies: Mutex::new(VecDeque::new()),
+                delay: Duration::ZERO,
+                emitted_at: Arc::default(),
+            }),
+            events.clone(),
+        );
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: agent.clone(),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, router().with_state(state))
+                .await
+                .unwrap();
+        });
+        (format!("ws://{addr}/ws"), agent)
+    }
+
+    fn frame(session_id: &str, data: &str) -> agent::browser::live::Frame {
+        agent::browser::live::Frame {
+            session_id: session_id.into(),
+            url: "https://example.com/".into(),
+            data: data.into(),
+        }
+    }
+
+    async fn next_text(ws: &mut Ws, wait: Duration) -> Option<Value> {
+        loop {
+            let msg = tokio::time::timeout(wait, ws.next()).await.ok()??.ok()?;
+            if let WsMessage::Text(text) = msg {
+                return serde_json::from_str(&text).ok();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn browser_frames_reach_only_sockets_attached_to_their_session() {
+        let (url, agent) = start_quiet().await;
+        let mut watcher = connect(&url).await;
+        let mut other = connect(&url).await;
+        send(
+            &mut watcher,
+            json!({ "type": "browser_attach", "session_id": "s1" }),
+        )
+        .await;
+        // Let the server take the attach before frames are sent.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+
+        agent.publish_browser_frame(frame("s2", "other"));
+        agent.publish_browser_frame(frame("s1", "mine"));
+
+        let got = next_text(&mut watcher, Duration::from_secs(2))
+            .await
+            .unwrap();
+        assert_eq!(
+            got,
+            json!({ "type": "browser_frame", "session_id": "s1",
+                    "url": "https://example.com/", "data": "mine" })
+        );
+        assert_eq!(
+            next_text(&mut other, Duration::from_millis(200)).await,
+            None,
+            "a socket that never attached gets no frames"
+        );
+
+        // Detached, the socket gets no more frames.
+        send(
+            &mut watcher,
+            json!({ "type": "browser_detach", "session_id": "s1" }),
+        )
+        .await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        agent.publish_browser_frame(frame("s1", "later"));
+        assert_eq!(
+            next_text(&mut watcher, Duration::from_millis(200)).await,
+            None
+        );
     }
 
     #[tokio::test]
