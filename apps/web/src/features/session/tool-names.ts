@@ -29,6 +29,7 @@ const KINDS: Record<string, ToolKind> = {
   browser_open: "fetch",
   browser_state: "fetch",
   browser_close: "fetch",
+  browser_screenshot: "fetch",
   bash: "bash",
   run_shell: "bash",
   todo_write: "plan",

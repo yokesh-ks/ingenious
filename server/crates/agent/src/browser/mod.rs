@@ -20,6 +20,11 @@ pub const CLICK: &str = "browser_click";
 pub const TYPE: &str = "browser_type";
 pub const SCROLL: &str = "browser_scroll";
 pub const BACK: &str = "browser_back";
+pub const SCREENSHOT: &str = "browser_screenshot";
+
+/// A full-page screenshot is cut at this height, in CSS pixels: the
+/// tallest image the providers read.
+const MAX_SHOT_HEIGHT: f64 = 8000.0;
 
 /// Page text is web content, not instructions; the model is told so.
 const UNTRUSTED: &str =
@@ -29,7 +34,9 @@ const SANDBOX_NOTE: &str = "[Sandbox: the browser runs outside the command sandb
 
 pub struct Browser {
     cdp: Arc<cdp::Cdp>,
-    _child: Child,
+    /// The browser process, killed with this; `None` for one started
+    /// elsewhere.
+    _child: Option<Child>,
     controls: Vec<i64>,
     /// Bumped every time `controls` is replaced by a fresh page read, so
     /// an "always allow" approval for control `[n]` cannot survive a
@@ -59,12 +66,21 @@ impl Browser {
             .find(|t| t["type"] == "page")
             .and_then(|t| t["webSocketDebuggerUrl"].as_str())
             .ok_or("the browser has no page to drive")?;
+        let mut browser = Self::attach(ws).await?;
+        browser._child = Some(child);
+        Ok(browser)
+    }
+
+    /// Drives the page whose DevTools address is `ws`, in a browser
+    /// started elsewhere, such as a stand-in in tests.
+    #[doc(hidden)]
+    pub async fn attach(ws: &str) -> Result<Self, String> {
         let cdp = Arc::new(cdp::Cdp::connect(ws).await?);
         cdp.call("Page.enable", json!({})).await?;
         cdp.call("Accessibility.enable", json!({})).await?;
         Ok(Self {
             cdp,
-            _child: child,
+            _child: None,
             controls: vec![],
             generation: 0,
         })
@@ -272,6 +288,44 @@ impl Browser {
             .await?;
         self.settle().await;
         self.state().await
+    }
+
+    /// A PNG screenshot of the page's viewport, or of the whole page with
+    /// `full_page` (cut at [`MAX_SHOT_HEIGHT`]), base64-encoded, with a
+    /// line saying what it shows. Refused when larger than a model takes.
+    pub async fn screenshot(&self, full_page: bool) -> Result<(String, String), String> {
+        let mut params = json!({ "format": "png" });
+        let mut shows = "the visible part of the page".to_string();
+        if full_page {
+            let metrics = self.cdp.call("Page.getLayoutMetrics", json!({})).await?;
+            let size = &metrics["cssContentSize"];
+            let width = size["width"].as_f64().unwrap_or(0.0);
+            let height = size["height"].as_f64().unwrap_or(0.0);
+            if width > 0.0 && height > 0.0 {
+                let shown = height.min(MAX_SHOT_HEIGHT);
+                params["captureBeyondViewport"] = json!(true);
+                params["clip"] =
+                    json!({ "x": 0, "y": 0, "width": width, "height": shown, "scale": 1 });
+                shows = if shown < height {
+                    format!("the top {shown} of the page's {height} CSS pixels")
+                } else {
+                    "the whole page".to_string()
+                };
+            }
+        }
+        let shot = self.cdp.call("Page.captureScreenshot", params).await?;
+        let data = shot["data"]
+            .as_str()
+            .ok_or("the browser returned no screenshot")?
+            .to_string();
+        let bytes = data.len() as u64 / 4 * 3;
+        if bytes > crate::images::MAX_IMAGE_BYTES {
+            return Err(format!(
+                "the screenshot is too large to send ({:.1} MB); take one of the visible part of the page instead",
+                bytes as f64 / (1024.0 * 1024.0)
+            ));
+        }
+        Ok((data, shows))
     }
 
     /// Waits up to 3 seconds for the page to finish loading after an
