@@ -1,4 +1,4 @@
-//! Use my browser (PRD §6.1 Browser, ADR 0025): with the setting on, the
+//! Use my browser (PRD §6.1 Browser, ADR 0024): with the setting on, the
 //! agent's browser tools work in a new tab of the user's own browser, only
 //! after the user approves that tab, in every approval mode; the tab shows
 //! a banner; and nothing reaches a tab the agent did not open.

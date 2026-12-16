@@ -1,4 +1,4 @@
-# 0025. Reach the user's browser over the DevTools Protocol with a tab allow-list
+# 0024. Reach the user's browser over the DevTools Protocol with a tab allow-list
 
 - **Status:** Proposed
 - **Date:** 2026-12-16

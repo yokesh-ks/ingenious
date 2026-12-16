@@ -1,4 +1,4 @@
-//! Use my browser (PRD §6.1 Browser, ADR 0025): the agent works in a new
+//! Use my browser (PRD §6.1 Browser, ADR 0024): the agent works in a new
 //! tab of the user's running Chrome or Edge, with the user's sign-ins,
 //! over the DevTools Protocol. The connection reaches the whole browser,
 //! so everything goes through two checks: [`UserBrowser`] only opens,
