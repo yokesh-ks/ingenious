@@ -2162,3 +2162,36 @@ pub fn typescript_bindings() -> String {
     }
     out
 }
+
+/// A request to colour a code block (`POST /api/highlight`, Issue #623).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HighlightRequest {
+    /// The code, as the message shows it.
+    pub code: String,
+    /// The fence's language, such as `rust` or `ts`.
+    pub lang: String,
+}
+
+/// One coloured run of text in a highlighted line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HighlightToken {
+    /// The text of the run.
+    pub content: String,
+    /// Its colour in the light theme, as `#rrggbb`.
+    pub light: String,
+    /// Its colour in the dark theme, as `#rrggbb`.
+    pub dark: String,
+    /// Whether the run is italic.
+    #[serde(default)]
+    pub italic: bool,
+    /// Whether the run is bold.
+    #[serde(default)]
+    pub bold: bool,
+}
+
+/// A highlighted code block: one list of runs per line, or none when the
+/// language is unknown, so the UI keeps the plain text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Highlighted {
+    pub lines: Option<Vec<Vec<HighlightToken>>>,
+}

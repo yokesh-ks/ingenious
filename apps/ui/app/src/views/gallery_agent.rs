@@ -117,3 +117,14 @@ pub fn TraceSteps() -> Element {
         }
     }
 }
+
+/// A sample reply with the Markdown a model writes, for checking the view.
+const SAMPLE: &str = "## Plan\n\nI'll change **two** files, see [the docs](https://dioxuslabs.com) or `src/main.rs`.\n\n- [x] Read the code\n- [ ] Write the test\n\n| File | Lines |\n|:--|--:|\n| main.rs | 12 |\n\n```rust\nfn main() {\n    println!(\"hello\");\n}\n```\n\n> Raw <b>HTML</b> shows as text.";
+
+/// A reply rendered as Markdown, with a code card.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn MarkdownMessage() -> Element {
+    rsx! {
+        crate::markdown::Markdown { text: SAMPLE.to_string() }
+    }
+}

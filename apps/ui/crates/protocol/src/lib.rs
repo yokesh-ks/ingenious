@@ -22,6 +22,9 @@ pub const MIN_PROTOCOL_VERSION: u32 = 1;
 /// The path the host serves [`HostInfo`] at.
 pub const PROTOCOL_PATH: &str = "/api/protocol";
 
+/// The path where the host colours a code block.
+pub const HIGHLIGHT_PATH: &str = "/api/highlight";
+
 /// The path of the host's event socket.
 pub const SOCKET_PATH: &str = "/ws";
 
@@ -43,6 +46,8 @@ pub enum Capability {
     Schedules,
     /// Interface preferences shared across surfaces, such as the language.
     Interface,
+    /// Code blocks are coloured on the host (`POST /api/highlight`).
+    Highlight,
     /// A capability this build does not know.
     Other(String),
 }
@@ -56,6 +61,7 @@ impl From<String> for Capability {
             "inbox" => Self::Inbox,
             "schedules" => Self::Schedules,
             "interface" => Self::Interface,
+            "highlight" => Self::Highlight,
             _ => Self::Other(name),
         }
     }
@@ -70,6 +76,7 @@ impl From<Capability> for String {
             Capability::Inbox => "inbox".into(),
             Capability::Schedules => "schedules".into(),
             Capability::Interface => "interface".into(),
+            Capability::Highlight => "highlight".into(),
             Capability::Other(name) => name,
         }
     }
@@ -93,6 +100,7 @@ pub fn known_capabilities() -> BTreeSet<Capability> {
         Capability::Inbox,
         Capability::Schedules,
         Capability::Interface,
+        Capability::Highlight,
     ]
     .into_iter()
     .collect()

@@ -3,6 +3,7 @@ mod chat_folders;
 mod exec;
 mod extensions;
 mod github;
+mod highlight;
 mod inbox;
 mod onboarding;
 mod preview;
@@ -130,6 +131,7 @@ async fn main() -> anyhow::Result<()> {
     let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
     let app = routes::router()
         .merge(server_info::router(server_info::info(&args.db_path)))
+        .merge(highlight::router())
         .fallback_service(serve_dir)
         .with_state(state);
 

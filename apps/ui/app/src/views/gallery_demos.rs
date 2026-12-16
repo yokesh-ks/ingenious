@@ -742,4 +742,9 @@ pub const DEMOS: &[Demo] = &[
         name: "trace_steps",
         render: gallery_agent::TraceSteps,
     },
+    Demo {
+        component: "markdown",
+        name: "markdown_message",
+        render: gallery_agent::MarkdownMessage,
+    },
 ];
