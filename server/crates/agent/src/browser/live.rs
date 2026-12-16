@@ -44,6 +44,22 @@ pub struct Screen {
 }
 
 impl Screen {
+    /// Scales a point in the pixels of a `width` by `height` frame to the
+    /// page's viewport, in CSS pixels.
+    pub fn to_viewport(&self, x: u32, y: u32, width: u32, height: u32) -> (f64, f64) {
+        let (sx, sy) = self.scale(width, height);
+        (x as f64 * sx, y as f64 * sy - self.offset_top)
+    }
+
+    /// How many viewport pixels one pixel of a `width` by `height` frame is,
+    /// across and down.
+    fn scale(&self, width: u32, height: u32) -> (f64, f64) {
+        (
+            self.width / width.max(1) as f64,
+            self.height / height.max(1) as f64,
+        )
+    }
+
     fn from_metadata(metadata: &Value) -> Option<Self> {
         Some(Self {
             width: metadata["deviceWidth"].as_f64()?,
@@ -147,9 +163,96 @@ impl Live {
         self.seen.lock().unwrap().screen
     }
 
+    /// Sends the user's `input` to the page, scaling a pointer position
+    /// from the frame the user saw to the page's viewport.
+    pub async fn dispatch(&self, input: &api_types::BrowserInput) -> Result<(), String> {
+        let (method, params) = input_command(input, self.screen())?;
+        self.cdp.call(method, params).await.map(|_| ())
+    }
+
     /// The page's address as the browser last reported it.
     pub fn url(&self) -> String {
         self.seen.lock().unwrap().url.clone()
+    }
+}
+
+/// The DevTools command that sends `input` to a page whose frames show
+/// `screen`.
+pub fn input_command(
+    input: &api_types::BrowserInput,
+    screen: Option<Screen>,
+) -> Result<(&'static str, Value), String> {
+    use api_types::{BrowserInput, KeyEventKind, MouseButton, MouseEventKind};
+    match input {
+        BrowserInput::Mouse {
+            event,
+            x,
+            y,
+            width,
+            height,
+            button,
+            click_count,
+            delta_x,
+            delta_y,
+            modifiers,
+        } => {
+            let screen = screen.ok_or("the page has not been shown yet")?;
+            let (vx, vy) = screen.to_viewport(*x, *y, *width, *height);
+            let (sx, sy) = screen.scale(*width, *height);
+            let kind = match event {
+                MouseEventKind::Down => "mousePressed",
+                MouseEventKind::Up => "mouseReleased",
+                MouseEventKind::Move => "mouseMoved",
+                MouseEventKind::Wheel => "mouseWheel",
+            };
+            let button = match button {
+                MouseButton::None => "none",
+                MouseButton::Left => "left",
+                MouseButton::Middle => "middle",
+                MouseButton::Right => "right",
+            };
+            Ok((
+                "Input.dispatchMouseEvent",
+                json!({
+                    "type": kind,
+                    "x": vx,
+                    "y": vy,
+                    "button": button,
+                    "clickCount": click_count,
+                    "deltaX": *delta_x as f64 * sx,
+                    "deltaY": *delta_y as f64 * sy,
+                    "modifiers": modifiers,
+                }),
+            ))
+        }
+        BrowserInput::Key {
+            event,
+            key,
+            code,
+            text,
+            key_code,
+            modifiers,
+        } => {
+            let text = text.as_deref().filter(|t| !t.is_empty());
+            // A key that types text goes down as `keyDown`, which inserts
+            // it; one that does not, such as an arrow, as `rawKeyDown`.
+            let kind = match (event, text) {
+                (KeyEventKind::Down, Some(_)) => "keyDown",
+                (KeyEventKind::Down, None) => "rawKeyDown",
+                (KeyEventKind::Up, _) => "keyUp",
+            };
+            let mut params = json!({
+                "type": kind,
+                "key": key,
+                "code": code,
+                "windowsVirtualKeyCode": key_code,
+                "modifiers": modifiers,
+            });
+            if let (Some(text), KeyEventKind::Down) = (text, event) {
+                params["text"] = json!(text);
+            }
+            Ok(("Input.dispatchKeyEvent", params))
+        }
     }
 }
 
@@ -329,6 +432,97 @@ mod tests {
         live.want(false);
         live.sync().await;
         assert_eq!(next_call(&mut calls).await["method"], "Page.stopScreencast");
+    }
+
+    #[test]
+    fn scales_frame_pixels_to_the_page_viewport() {
+        let screen = Screen {
+            width: 1600.0,
+            height: 900.0,
+            offset_top: 0.0,
+        };
+        // A 1280-wide frame of a 1600-wide page, shown at 640 by 360.
+        assert_eq!(screen.to_viewport(320, 180, 640, 360), (800.0, 450.0));
+        assert_eq!(screen.to_viewport(0, 0, 640, 360), (0.0, 0.0));
+        let below_a_bar = Screen {
+            offset_top: 20.0,
+            ..screen
+        };
+        assert_eq!(below_a_bar.to_viewport(320, 180, 640, 360), (800.0, 430.0));
+    }
+
+    #[test]
+    fn turns_clicks_wheels_and_keys_into_input_commands() {
+        use api_types::{BrowserInput, KeyEventKind, MouseButton, MouseEventKind};
+        let screen = Some(Screen {
+            width: 800.0,
+            height: 600.0,
+            offset_top: 0.0,
+        });
+        let click = BrowserInput::Mouse {
+            event: MouseEventKind::Down,
+            x: 200,
+            y: 150,
+            width: 400,
+            height: 300,
+            button: MouseButton::Left,
+            click_count: 1,
+            delta_x: 0,
+            delta_y: 0,
+            modifiers: 0,
+        };
+        let (method, params) = input_command(&click, screen).unwrap();
+        assert_eq!(method, "Input.dispatchMouseEvent");
+        assert_eq!(params["type"], "mousePressed");
+        assert_eq!(params["x"], 400.0);
+        assert_eq!(params["y"], 300.0);
+        assert_eq!(params["button"], "left");
+        assert_eq!(params["clickCount"], 1);
+
+        let wheel = BrowserInput::Mouse {
+            event: MouseEventKind::Wheel,
+            x: 0,
+            y: 0,
+            width: 400,
+            height: 300,
+            button: MouseButton::None,
+            click_count: 0,
+            delta_x: 0,
+            delta_y: 50,
+            modifiers: 0,
+        };
+        let (_, params) = input_command(&wheel, screen).unwrap();
+        assert_eq!(params["type"], "mouseWheel");
+        assert_eq!(params["deltaY"], 100.0);
+
+        assert!(
+            input_command(&click, None).is_err(),
+            "a click needs a frame to place it"
+        );
+
+        let typed = BrowserInput::Key {
+            event: KeyEventKind::Down,
+            key: "a".into(),
+            code: "KeyA".into(),
+            text: Some("a".into()),
+            key_code: 65,
+            modifiers: 0,
+        };
+        let (method, params) = input_command(&typed, None).unwrap();
+        assert_eq!(method, "Input.dispatchKeyEvent");
+        assert_eq!(params["type"], "keyDown");
+        assert_eq!(params["text"], "a");
+        let arrow = BrowserInput::Key {
+            event: KeyEventKind::Down,
+            key: "ArrowDown".into(),
+            code: "ArrowDown".into(),
+            text: None,
+            key_code: 40,
+            modifiers: 0,
+        };
+        let (_, params) = input_command(&arrow, None).unwrap();
+        assert_eq!(params["type"], "rawKeyDown");
+        assert!(params.get("text").is_none());
     }
 
     #[test]

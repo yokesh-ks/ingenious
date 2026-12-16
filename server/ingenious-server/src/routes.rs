@@ -1,7 +1,7 @@
 use std::{collections::HashSet, sync::Arc};
 
 use agent::tools::ToolBox;
-use api_types::{ClientMessage, ServerMessage, SessionEvent, TitleSource};
+use api_types::{BrowserControlAction, ClientMessage, ServerMessage, SessionEvent, TitleSource};
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -288,6 +288,23 @@ async fn handle_message(state: &AppState, message: ClientMessage) {
                 tracing::debug!(%session_id, "interrupt with no running turn");
             }
         }
+        ClientMessage::BrowserControl { session_id, action } => match action {
+            BrowserControlAction::Take => {
+                if let Err(message) = state.agent.take_browser_control(&session_id) {
+                    state.events.publish(SessionEvent::Error {
+                        session_id,
+                        message,
+                    });
+                }
+            }
+            BrowserControlAction::HandBack => state.agent.hand_back_browser_control(&session_id),
+        },
+        ClientMessage::BrowserInput { session_id, input } => {
+            // Awaited, so the page gets the user's input in order.
+            if let Err(err) = state.agent.browser_input(&session_id, &input).await {
+                tracing::debug!(%err, %session_id, "browser input not sent");
+            }
+        }
         // Watching belongs to a socket; `handle_socket` answers these.
         ClientMessage::BrowserAttach { .. } | ClientMessage::BrowserDetach { .. } => {}
     }
@@ -524,6 +541,22 @@ mod tests {
         assert_eq!(
             next_text(&mut watcher, Duration::from_millis(200)).await,
             None
+        );
+    }
+
+    #[tokio::test]
+    async fn taking_control_of_a_session_with_no_browser_says_why() {
+        let (url, _) = start(vec![], Duration::ZERO).await;
+        let mut ws = connect(&url).await;
+        send(
+            &mut ws,
+            json!({ "type": "browser_control", "session_id": "s1", "action": "take" }),
+        )
+        .await;
+        assert_eq!(
+            next_event(&mut ws).await,
+            json!({ "type": "error", "session_id": "s1",
+                    "message": "The agent has no browser open in this session." })
         );
     }
 

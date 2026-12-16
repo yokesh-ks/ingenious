@@ -593,6 +593,7 @@ export default function WorkspacePanel({
             sessionId={sessionId}
             watching={open && (pane ? tab.id === pane.tabs.active : true)}
             using={browser.using}
+            controlled={browser.controlled}
           />
         );
     }
