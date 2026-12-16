@@ -23,8 +23,12 @@ violate principle N?" with yes or no.
 - Development-process tooling (skills, git and agent hooks, CI, `scripts/`
   and `docs/process/`) is not a product feature. It MUST trace to a GitHub
   issue instead, and MUST NOT be added to the PRD.
-- Ingenious MUST ship as a web UI launched with `npx ingenious`. Plans
-  MUST NOT add a desktop app, terminal UI or editor extension as a delivery
+- Ingenious MUST ship as one local host whose web UI is launched with
+  `npx ingenious`. The other delivery surfaces are only those that
+  `docs/PRD.md` names: the desktop shell, the Android app, the Chrome
+  extension and the marketing website. Each one MUST talk to the same host
+  and MUST NOT carry product logic the host lacks.
+- Plans MUST NOT add a terminal UI or an editor extension as a delivery
   surface. `ingenious exec` stays only as a headless entry point for automation.
 
 *Reason:* one document settles scope arguments, so work does not drift.
@@ -88,8 +92,14 @@ the author of record.
 
 **VIII. Simplicity first.**
 - A change MUST NOT add a language, service, datastore or runtime
-  dependency beyond what `docs/PRD.md` §8 names, unless its plan records
-  the simpler option considered and why it falls short.
+  dependency beyond what `docs/PRD.md` names for its architecture,
+  unless its plan records the simpler option considered and why it falls
+  short. The named stacks are Rust (host), TypeScript with React (web UI,
+  desktop shell UI, Chrome extension and shared packages), Kotlin with
+  Jetpack Compose (Android) and Astro (marketing website), each only in
+  its own surface.
+- A new surface's framework or shell (for example the desktop shell) MUST
+  be chosen in an ADR under `docs/decisions/` before code for it lands.
 - A change SHOULD NOT add code, config or docs that no current PRD
   requirement uses.
 
@@ -107,7 +117,7 @@ working.
   redefined, MINOR when one is added or materially expanded, PATCH for
   wording. Dates are ISO 8601.
 
-**Version** 1.2.1 · **Ratified** 2026-10-30 · **Last amended** 2026-12-04
+**Version** 2.0.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-16
 
 ## Repository layout
 
