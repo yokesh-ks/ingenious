@@ -403,8 +403,8 @@ function FirstTaskStep({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const waitingFor = [
-    !hasProvider && t("onboarding.onboardingGuide.aModelProvider"),
-    !project && t("onboarding.onboardingGuide.aProject"),
+    !hasProvider && t("onboarding.missing.provider"),
+    !project && t("onboarding.missing.project"),
   ].filter((item): item is string => typeof item === "string");
 
   async function start() {
