@@ -1,0 +1,33 @@
+# The shared Pure-Rust UI for the Ingenious desktop and web apps
+# (PRD §5.1, ADR 0025). One app crate builds for both targets with `dx`.
+[workspace]
+resolver = "2"
+members = ["app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+# Pinned to 0.7.9: dioxus 0.7.10 needs dioxus-desktop 0.7.10, which is not
+# on crates.io. Keep `dx` (dioxus-cli) on the same version.
+dioxus = { version = "=0.7.9", features = ["router", "fullstack"] }
+tw_merge = "0.1"
+icons = { version = "0.19", features = ["dioxus"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.wasm-dev]
+inherits = "dev"
+opt-level = 1
+
+[profile.server-dev]
+inherits = "dev"
+
+[profile.android-dev]
+inherits = "dev"

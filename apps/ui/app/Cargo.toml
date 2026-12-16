@@ -1,0 +1,21 @@
+[package]
+name = "ingenious-ui"
+description = "The Ingenious desktop and web app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+tw_merge.workspace = true
+icons.workspace = true
+
+[features]
+default = []
+web = ["dioxus/web"]
+desktop = ["dioxus/desktop"]
+server = ["dioxus/server"]

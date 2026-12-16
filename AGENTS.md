@@ -164,6 +164,11 @@ working.
   `features/git/components/GitBadge.tsx`; `pages/__tests__/HomePage.test.tsx`
   tests `pages/HomePage.tsx`), rather than sitting beside the source file.
   See ADR [0009](docs/decisions/0009-feature-based-web-ui-structure.md).
+- `apps/ui/`: the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
+  `tw_merge`, Lucide icons) that builds as both the desktop app and the
+  web app; a Cargo workspace whose `app/` crate `dx` builds for each
+  target. It replaces `apps/web/` feature by feature (Epic #615, ADR
+  [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
 - `apps/desktop/`, `apps/android/`, `apps/extension/`, `apps/website/`:
   the Ingenious 2.0 surfaces (PRD Part I §2), placeholders with a README
   until their epics land. `packages/`: the launcher and the shared
@@ -610,8 +615,10 @@ code. Change checks and patterns there only.
 - `cd apps/web && npm test` — run the web SPA's unit tests (Vitest).
 - `cd server && UPDATE_API_TYPES=1 cargo test -p api-types` — regenerate
   `apps/web/src/api/types.ts` after changing `api-types`.
-- `scripts/check-server.sh` and `scripts/check-web.sh` — the `build` CI
-  workflow's checks, runnable locally.
+- `scripts/check-server.sh`, `scripts/check-web.sh` and
+  `scripts/check-ui.sh` — the `build` CI workflow's checks, runnable
+  locally (`scripts/check-ui.sh --build` also runs `dx build` for web and
+  desktop; install the CLI with `cargo install dioxus-cli --version 0.7.9 --locked`).
 - `cd server && cargo build --workspace` — build the Rust backend
   workspace.
 - `cd server && cargo clippy --workspace --all-targets` — lint the Rust
@@ -669,8 +676,11 @@ status check with a stable name, and each runs one script, so
 `.github/workflows/build.yml` runs `scripts/check-server.sh` (job
 `server`: `cargo fmt --check`, clippy with warnings denied, tests; the
 `api-types` tests fail when `apps/web/src/api/types.ts` drifts from the
-Rust types) and `scripts/check-web.sh` (job `web`: biome, Vitest, type
-check and build) on every pull request and push to `main`.
+Rust types), `scripts/check-web.sh` (job `web`: biome, Vitest, type
+check and build) and `scripts/check-ui.sh` (job `ui`: fmt, clippy for the
+desktop and WebAssembly builds, tests for `apps/ui`) on every pull request
+and push to `main`. `scripts/check-all.sh` also runs `scripts/check-ui.sh`
+when `cargo` is installed.
 
 `validate_sop.py` rejects any file not named `*.sop.md`, but the agent-sop
 references follow the same structure, so `check-sop.sh` validates each

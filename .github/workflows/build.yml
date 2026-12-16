@@ -1,5 +1,6 @@
-# Build checks for the shipped code: the Rust server and the web SPA.
-# All logic lives in scripts/check-server.sh and scripts/check-web.sh.
+# Build checks for the shipped code: the Rust server, the web SPA and the
+# shared Pure-Rust UI. All logic lives in scripts/check-server.sh,
+# scripts/check-web.sh and scripts/check-ui.sh.
 # Uses the Rust and Node toolchains preinstalled on the runner.
 #
 # A paths-filter job detects which areas changed so the server and web
@@ -24,6 +25,7 @@ jobs:
     outputs:
       server: ${{ steps.filter.outputs.server }}
       web: ${{ steps.filter.outputs.web }}
+      ui: ${{ steps.filter.outputs.ui }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,6 +42,9 @@ jobs:
             web:
               - "apps/web/**"
               - "scripts/check-web.sh"
+            ui:
+              - "apps/ui/**"
+              - "scripts/check-ui.sh"
 
   server:
     name: server
@@ -60,3 +65,15 @@ jobs:
       - run: npm ci
         working-directory: apps/web
       - run: scripts/check-web.sh
+
+  ui:
+    name: ui
+    needs: paths-filter
+    if: needs.paths-filter.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install the desktop webview libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libxdo-dev
+      - run: rustup target add wasm32-unknown-unknown
+      - run: scripts/check-ui.sh

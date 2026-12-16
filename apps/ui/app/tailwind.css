@@ -1,0 +1,5 @@
+/* Tailwind CSS v4 input for the Ingenious UI. `dx` runs the Tailwind
+   build and writes assets/tailwind.css; nothing from Node ships in the app. */
+@import "tailwindcss";
+
+@source "./src/**/*.rs";

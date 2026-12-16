@@ -1,0 +1,9 @@
+[application]
+name = "Ingenious"
+
+[web.app]
+title = "Ingenious"
+
+[bundle]
+identifier = "dev.ingenious.app"
+publisher = "Ingenious"
