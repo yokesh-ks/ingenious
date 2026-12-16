@@ -4,6 +4,7 @@ import type { Skill, SkillVersion, SkillVersionDetail } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import DiffView from "@/features/git/components/DiffView";
+import { t } from "@/i18n";
 
 const when = (ms: number) =>
   new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -12,10 +13,16 @@ const when = (ms: number) =>
 function origin(version: SkillVersion, all: SkillVersion[]): string {
   if (version.restored_from) {
     const from = all.find((v) => v.id === version.restored_from);
-    return from ? `Restored from ${when(from.saved_at)}` : "Restored";
+    return from
+      ? t("settings.skillVersions.restoredFrom", { when: when(from.saved_at) })
+      : t("settings.skillVersions.restored");
   }
-  if (version.session_id) return `Saved in ${version.session_title ?? "a deleted session"}`;
-  return "Original";
+  if (version.session_id) {
+    return t("settings.skillVersions.savedIn", {
+      session: version.session_title ?? t("settings.skillVersions.aDeletedSession"),
+    });
+  }
+  return t("settings.skillVersions.original");
 }
 
 /** A skill's saved versions (PRD §6.1 Skills), newest first, each with its
@@ -78,13 +85,15 @@ export default function SkillVersions({ skill, onClose }: { skill: Skill; onClos
 
   return (
     <section
-      aria-label={`Versions of the ${skill.name} skill`}
+      aria-label={t("settings.skillVersions.versionsOfTheSkill", { name: skill.name })}
       className="flex flex-col gap-2 rounded-lg border p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="truncate text-sm font-medium">Versions of {skill.name}</h3>
+        <h3 className="truncate text-sm font-medium">
+          {t("settings.skillVersions.versionsOf", { name: skill.name })}
+        </h3>
         <Button variant="ghost" size="sm" onClick={onClose}>
-          Close
+          {t("common.close")}
         </Button>
       </div>
       {error && (
@@ -94,12 +103,15 @@ export default function SkillVersions({ skill, onClose }: { skill: Skill; onClos
       )}
       {versions?.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          No saved versions yet. Each change the agent saves to this skill is kept here.
+          {t("settings.skillVersions.noSavedVersionsYetEach")}
         </p>
       )}
       {versions && versions.length > 0 && (
         <div className="flex min-h-0 flex-col gap-3 md:flex-row">
-          <ul aria-label="Skill versions" className="flex shrink-0 flex-col gap-1 md:w-64">
+          <ul
+            aria-label={t("settings.skillVersions.skillVersions")}
+            className="flex shrink-0 flex-col gap-1 md:w-64"
+          >
             {newestFirst.map((version) => (
               <li key={version.id}>
                 <div
@@ -118,7 +130,9 @@ export default function SkillVersions({ skill, onClose }: { skill: Skill; onClos
                   >
                     <span className="flex items-center gap-2 text-sm">
                       {when(version.saved_at)}
-                      {version.id === current && <Badge variant="secondary">Current</Badge>}
+                      {version.id === current && (
+                        <Badge variant="secondary">{t("settings.skillVersions.current")}</Badge>
+                      )}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {origin(version, versions)}
@@ -129,10 +143,12 @@ export default function SkillVersions({ skill, onClose }: { skill: Skill; onClos
                       variant="outline"
                       size="sm"
                       disabled={busy}
-                      aria-label={`Restore the version from ${when(version.saved_at)}`}
+                      aria-label={t("settings.skillVersions.restoreTheVersionFrom", {
+                        value: when(version.saved_at),
+                      })}
                       onClick={() => restore(version)}
                     >
-                      Restore
+                      {t("settings.skillVersions.restore")}
                     </Button>
                   )}
                 </div>
@@ -142,13 +158,15 @@ export default function SkillVersions({ skill, onClose }: { skill: Skill; onClos
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             {others.length > 0 && (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                Compare with
+                {t("settings.skillVersions.compareWith")}
                 <select
                   className="rounded-md border bg-background px-2 py-1 text-xs"
                   value={against ?? detail?.compared_with ?? ""}
                   onChange={(event) => setAgainst(event.target.value || null)}
                 >
-                  {!detail?.compared_with && against === null && <option value="">Nothing</option>}
+                  {!detail?.compared_with && against === null && (
+                    <option value="">{t("settings.skillVersions.nothing")}</option>
+                  )}
                   {others.map((v) => (
                     <option key={v.id} value={v.id}>
                       {when(v.saved_at)}

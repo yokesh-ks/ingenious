@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { TrajectoryRecord } from "../model/build-trajectory";
 import {
@@ -42,7 +43,7 @@ const COLORS: Record<TimelineSpan["kind"], string> = {
 function Frame({ children }: { children: ReactNode }) {
   return (
     <section
-      aria-label="Trajectory timeline"
+      aria-label={t("trajectory.trajectoryTimeline.trajectoryTimeline")}
       className="relative isolate shrink-0 border-b select-none"
     >
       <div className="grid h-[50px] grid-cols-[44px_minmax(0,1fr)] overflow-hidden bg-muted/50">
@@ -50,7 +51,11 @@ function Frame({ children }: { children: ReactNode }) {
           aria-hidden
           className="relative border-r text-[10px] leading-none text-muted-foreground"
         >
-          {["Input", "Model", "Tools"].map((label, lane) => (
+          {[
+            t("trajectory.trajectoryTimeline.input"),
+            t("trajectory.trajectoryTimeline.model"),
+            t("trajectory.trajectoryTimeline.tools"),
+          ].map((label, lane) => (
             <span
               key={label}
               className="absolute right-[3px] flex h-2 items-center"
@@ -70,9 +75,17 @@ function EarlierButton({ loading, onLoad }: { loading: boolean; onLoad: () => vo
   return (
     <button
       type="button"
-      aria-label={loading ? "Loading earlier history…" : "Load earlier history"}
+      aria-label={
+        loading
+          ? t("trajectory.trajectoryTimeline.loadingEarlierHistory")
+          : t("trajectory.trajectoryTimeline.loadEarlierHistory")
+      }
       aria-disabled={loading}
-      title={loading ? "Loading earlier history…" : "Click to load earlier history"}
+      title={
+        loading
+          ? t("trajectory.trajectoryTimeline.loadingEarlierHistory")
+          : t("trajectory.trajectoryTimeline.clickToLoadEarlierHistory")
+      }
       onClick={() => {
         if (!loading) onLoad();
       }}
@@ -244,7 +257,7 @@ export default function TrajectoryTimeline({
       <Frame>
         <div className="relative overflow-hidden">
           <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-            No timing data
+            {t("trajectory.trajectoryTimeline.noTimingData")}
           </span>
           {hasOlder && <EarlierButton loading={loadingOlder} onLoad={onLoadOlder} />}
         </div>
@@ -354,7 +367,7 @@ export default function TrajectoryTimeline({
         <div
           ref={trackRef}
           role="application"
-          aria-label="Timeline overview; drag horizontally to focus events"
+          aria-label={t("trajectory.trajectoryTimeline.timelineOverviewDragHorizontallyTo")}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: focus is what lets Escape clear the range
           tabIndex={0}
           onKeyDown={(e) => {

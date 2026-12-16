@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { type MessageKey, t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useSessionStats } from "../hooks/use-session-stats";
 import {
@@ -34,51 +35,28 @@ import {
 
 type Basis = "latest" | "cumulative";
 
-const COLUMNS: { label: string; hint: string; width: string }[] = [
-  {
-    label: "Turn / step",
-    width: "13%",
-    hint: "A turn row holds the turn total; click a row to expand or collapse its steps",
-  },
-  { label: "Trigger", width: "15%", hint: "What opened this turn: the user's message" },
-  {
-    label: "Execution",
-    width: "13.5%",
-    hint: "Tools this step called and how often; a step without tool calls previews its answer text",
-  },
-  { label: "Context", width: "5.5%", hint: "usage input tokens + cache read + cache write" },
-  { label: "Output", width: "5.5%", hint: "usage output tokens of the step" },
-  {
-    label: "Cache hit",
-    width: "6.5%",
-    hint: "cache read ÷ (input + cache read + cache write): the share of the prompt served from cache",
-  },
-  { label: "First token", width: "6%", hint: "step start to the first output fragment (TTFT)" },
-  {
-    label: "Model time",
-    width: "6%",
-    hint: "step start to the settled reply (includes the first-token delay)",
-  },
-  { label: "Output speed", width: "7.5%", hint: "output tokens ÷ generation seconds (tok/s)" },
-  {
-    label: "Tool time",
-    width: "6%",
-    hint: "sum of every tool call up to its result inside the step; calls without a result are excluded",
-  },
-  {
-    label: "Total time",
-    width: "15.5%",
-    hint: "total split: light blue first token, blue generation, orange tool calls, gray everything else. Bar length uses a square-root scale; steps compare only with steps of the same turn, turns with turns",
-  },
+const COLUMNS: { label: MessageKey; hint: MessageKey; width: string }[] = [
+  { label: "stats.column.turnStep", hint: "stats.column.turnStepHint", width: "13%" },
+  { label: "stats.column.trigger", hint: "stats.column.triggerHint", width: "15%" },
+  { label: "stats.column.execution", hint: "stats.column.executionHint", width: "13.5%" },
+  { label: "stats.column.context", hint: "stats.column.contextHint", width: "5.5%" },
+  { label: "stats.column.output", hint: "stats.column.outputHint", width: "5.5%" },
+  { label: "stats.column.cacheHit", hint: "stats.column.cacheHitHint", width: "6.5%" },
+  { label: "stats.column.firstToken", hint: "stats.column.firstTokenHint", width: "6%" },
+  { label: "stats.column.modelTime", hint: "stats.column.modelTimeHint", width: "6%" },
+  { label: "stats.column.outputSpeed", hint: "stats.column.outputSpeedHint", width: "7.5%" },
+  { label: "stats.column.toolTime", hint: "stats.column.toolTimeHint", width: "6%" },
+  { label: "stats.column.totalTime", hint: "stats.column.totalTimeHint", width: "15.5%" },
 ];
 
 /** A figure whose inputs were not recorded: a dash that says so. */
 function Dash() {
-  return <span title="not recorded">—</span>;
+  return <span title={t("stats.statisticsView.notRecorded")}>—</span>;
 }
 
 const ms = (value: number | null) => (value === null ? <Dash /> : formatMs(value));
-const tps = (value: number | null) => (value === null ? <Dash /> : `${value.toFixed(1)} tok/s`);
+const tps = (value: number | null) =>
+  value === null ? <Dash /> : t("chat.sessionMetrics.speed", { tps: value.toFixed(1) });
 
 const TOOL_COLORS = [
   "bg-blue-500",
@@ -136,14 +114,14 @@ function TimeBar({
   ];
   const width = longest > 0 ? (Math.sqrt(total) / Math.sqrt(longest)) * 100 : 0;
   const title = [
-    ...(startedAt === null ? [] : [`started ${formatClock(startedAt)}`]),
-    `first token ${formatMs(timing.firstTokenMs)}`,
-    `generation ${formatMs(timing.generationMs)}`,
-    `tool calls ${formatMs(timing.toolMs ?? 0)}`,
-    `other ${formatMs(timing.otherMs)}`,
-    `total ${formatMs(total)}`,
+    ...(startedAt === null ? [] : [t("stats.timeBar.started", { time: formatClock(startedAt) })]),
+    t("stats.timeBar.firstToken", { time: formatMs(timing.firstTokenMs) }),
+    t("stats.timeBar.generation", { time: formatMs(timing.generationMs) }),
+    t("stats.timeBar.toolCalls", { time: formatMs(timing.toolMs ?? 0) }),
+    t("stats.timeBar.other", { time: formatMs(timing.otherMs) }),
+    t("stats.timeBar.total", { time: formatMs(total) }),
     ...(gapMs !== null && gapMs >= STEP_GAP_MIN_MS
-      ? [`gap since previous step ${formatMs(gapMs)}`]
+      ? [t("stats.timeBar.gap", { time: formatMs(gapMs) })]
       : []),
   ].join(" · ");
   return (
@@ -169,7 +147,11 @@ function CacheCell({ usage }: { usage: StepStat["usage"] }) {
   if (!usage || hit === null) return <Dash />;
   return (
     <span
-      title={`cache read ${usage.cache_read.toLocaleString()} · input ${usage.input.toLocaleString()} · cache write ${usage.cache_write.toLocaleString()}`}
+      title={t("stats.statisticsView.cacheReadInputCacheWrite", {
+        value: usage.cache_read.toLocaleString(),
+        value2: usage.input.toLocaleString(),
+        value3: usage.cache_write.toLocaleString(),
+      })}
     >
       {hit}
     </span>
@@ -185,22 +167,25 @@ function Markers({ state, usage }: { state?: TurnState; usage: StepStat["usage"]
   const miss = usage !== null && prompt > 0 && usage.cache_read / prompt < 0.5;
   return (
     <>
-      {state === "running" && <span className="ml-1.5 font-normal text-blue-600">running</span>}
-      {state === "interrupted" && <span className={WARN}>interrupted</span>}
+      {state === "running" && (
+        <span className="ml-1.5 font-normal text-blue-600">
+          {t("stats.statisticsView.running")}
+        </span>
+      )}
+      {state === "interrupted" && (
+        <span className={WARN}>{t("stats.statisticsView.interrupted")}</span>
+      )}
       {state === "failed" && (
         <span
           className="ml-1.5 font-normal text-muted-foreground"
-          title="The turn closed without a settled reply"
+          title={t("stats.statisticsView.theTurnClosedWithoutA")}
         >
-          failed
+          {t("stats.statisticsView.failed")}
         </span>
       )}
       {miss && (
-        <span
-          className={WARN}
-          title="The prompt barely hit the cache: usually the first request after a restart or a session resume, paid at full input price"
-        >
-          cache miss
+        <span className={WARN} title={t("stats.statisticsView.thePromptBarelyHitThe")}>
+          {t("stats.statisticsView.cacheMiss")}
         </span>
       )}
     </>
@@ -214,9 +199,9 @@ function FailedPill({ count }: { count: number }) {
   return (
     <span
       className="mr-1.5 inline-flex h-[19px] items-center rounded-[2px] bg-destructive px-1.5 text-[10px] font-semibold text-background"
-      title={`${count} tool calls in this step returned an error result`}
+      title={t("stats.statisticsView.failedCallsHint", { count })}
     >
-      {count} failed
+      {t("stats.statisticsView.failed2", { count })}
     </span>
   );
 }
@@ -225,7 +210,9 @@ function FailedPill({ count }: { count: number }) {
 function ToolOutputStat({ name, calls }: { name: string; calls: ToolStat[] }) {
   if (name === "read") {
     const lines = calls.reduce((a, c) => a + c.lines, 0);
-    return lines > 0 ? <span> {lines.toLocaleString()} lines</span> : null;
+    return lines > 0 ? (
+      <span> {t("stats.statisticsView.lines", { value: lines.toLocaleString() })}</span>
+    ) : null;
   }
   if (name === "edit" || name === "write") {
     const added = calls.reduce((a, c) => a + (c.added ?? 0), 0);
@@ -236,15 +223,17 @@ function ToolOutputStat({ name, calls }: { name: string; calls: ToolStat[] }) {
         {" "}
         {added > 0 && (
           <span className="text-green-700 dark:text-green-400">
-            +{added.toLocaleString()}
-            {removed > 0 ? "" : " lines"}
+            {removed > 0
+              ? t("stats.statisticsView.added", { count: added.toLocaleString() })
+              : t("stats.statisticsView.addedLines", { count: added.toLocaleString() })}
           </span>
         )}
         {added > 0 && removed > 0 && " "}
         {removed > 0 && (
           <span className="text-red-700 dark:text-red-400">
-            −{removed.toLocaleString()}
-            {added > 0 ? "" : " lines"}
+            {added > 0
+              ? t("stats.statisticsView.removed", { count: removed.toLocaleString() })
+              : t("stats.statisticsView.removedLines", { count: removed.toLocaleString() })}
           </span>
         )}
       </span>
@@ -264,7 +253,11 @@ function StepExecution({ step }: { step: StepStat }) {
     const preview = answerPreview(step.answer);
     return (
       <span className={CLIP} title={step.answer ?? undefined}>
-        {step.endedAt === null ? "generating" : step.answer ? "answer" : "no answer"}
+        {step.endedAt === null
+          ? t("stats.statisticsView.generating")
+          : step.answer
+            ? t("stats.statisticsView.answerShort")
+            : t("stats.statisticsView.noAnswer")}
         {preview && <span className="text-muted-foreground"> · {preview}</span>}
       </span>
     );
@@ -286,7 +279,12 @@ function StepExecution({ step }: { step: StepStat }) {
           <ToolOutputStat name={group.name} calls={group.calls} />
         </span>
       ))}
-      {hidden > 0 && <span className="text-muted-foreground"> {hidden} more calls</span>}
+      {hidden > 0 && (
+        <span className="text-muted-foreground">
+          {" "}
+          {t("stats.statisticsView.moreCalls", { hidden })}
+        </span>
+      )}
     </span>
   );
 }
@@ -300,7 +298,11 @@ function Tally({ turn }: { turn: TurnStat }) {
     const preview = answerPreview(answer);
     return (
       <span className={CLIP} title={answer ?? undefined}>
-        {turn.state === "running" ? "generating" : answer ? "answer" : "no answer"}
+        {turn.state === "running"
+          ? t("stats.statisticsView.generating")
+          : answer
+            ? t("stats.statisticsView.answerShort")
+            : t("stats.statisticsView.noAnswer")}
         {preview && <span className="text-muted-foreground"> · {preview}</span>}
       </span>
     );
@@ -313,7 +315,10 @@ function Tally({ turn }: { turn: TurnStat }) {
   return (
     <span
       className="block max-w-[380px]"
-      title={`${tools.length} calls: ${sorted.map(([n, c]) => `${n} ×${c}`).join(" · ")}`}
+      title={t("stats.statisticsView.calls", {
+        count: tools.length,
+        value: sorted.map(([n, c]) => `${n} ×${c}`).join(" · "),
+      })}
     >
       <span className="flex flex-wrap items-center gap-1.5">
         {failed > 0 && <FailedPill count={failed} />}
@@ -324,12 +329,16 @@ function Tally({ turn }: { turn: TurnStat }) {
           </span>
         ))}
         {sorted.length > 3 && (
-          <span className={cn(PILL, "text-muted-foreground")}>{sorted.length - 3} more</span>
+          <span className={cn(PILL, "text-muted-foreground")}>
+            {t("stats.statisticsView.more", { value: sorted.length - 3 })}
+          </span>
         )}
         {chars > 0 && (
           <span
             className={cn(PILL, "text-muted-foreground")}
-            title={`${chars.toLocaleString()} characters of tool output in this step; they become part of the next prompt`}
+            title={t("stats.statisticsView.charactersOfToolOutputIn", {
+              value: chars.toLocaleString(),
+            })}
           >
             → {formatChars(chars)}
           </span>
@@ -373,7 +382,10 @@ function CodeBlock({ lines, wrap }: { lines: CodeLine[]; wrap: boolean }) {
       ))}
       {shown.length < lines.length && (
         <span className="block py-1.5 text-muted-foreground">
-          Showing the first {shown.length.toLocaleString()} of {lines.length.toLocaleString()} lines
+          {t("stats.statisticsView.showingTheFirstOfLines", {
+            value: shown.length.toLocaleString(),
+            value2: lines.length.toLocaleString(),
+          })}
         </span>
       )}
     </pre>
@@ -403,7 +415,7 @@ function CallBody({ tool, wrap, raw }: { tool: ToolStat; wrap: boolean; raw: boo
   if (raw) {
     return (
       <>
-        <div className={SUB}>raw arguments</div>
+        <div className={SUB}>{t("stats.statisticsView.rawArguments")}</div>
         <CodeBlock lines={plain(JSON.stringify(tool.args, null, 2))} wrap />
       </>
     );
@@ -413,7 +425,7 @@ function CallBody({ tool, wrap, raw }: { tool: ToolStat; wrap: boolean; raw: boo
     if (lines.length > 0) {
       return (
         <>
-          <div className={SUB}>change</div>
+          <div className={SUB}>{t("stats.statisticsView.change")}</div>
           <CodeBlock lines={lines} wrap={wrap} />
         </>
       );
@@ -424,7 +436,10 @@ function CallBody({ tool, wrap, raw }: { tool: ToolStat; wrap: boolean; raw: boo
     return (
       <>
         <div className={SUB}>
-          {file.path ?? "file"} · {file.lines.length.toLocaleString()} lines
+          {t("stats.statisticsView.fileLines", {
+            file: file.path ?? t("stats.statisticsView.file"),
+            count: file.lines.length.toLocaleString(),
+          })}
         </div>
         <CodeBlock lines={file.lines} wrap={wrap} />
       </>
@@ -433,7 +448,7 @@ function CallBody({ tool, wrap, raw }: { tool: ToolStat; wrap: boolean; raw: boo
   if (!tool.output) {
     return (
       <span className="block px-2 py-1.5 text-[11px] text-muted-foreground">
-        This call left no text
+        {t("stats.statisticsView.thisCallLeftNoText")}
       </span>
     );
   }
@@ -441,7 +456,9 @@ function CallBody({ tool, wrap, raw }: { tool: ToolStat; wrap: boolean; raw: boo
     <>
       {tool.truncated && (
         <div className={SUB}>
-          Too long: only the first {tool.output.length.toLocaleString()} characters are kept
+          {t("stats.statisticsView.tooLongOnlyTheFirst", {
+            value: tool.output.length.toLocaleString(),
+          })}
         </div>
       )}
       <CodeBlock lines={plain(tool.output)} wrap={wrap} />
@@ -457,8 +474,8 @@ function CallBlock({ tool, wrap }: { tool: ToolStat; wrap: boolean }) {
   const pretty = JSON.stringify(tool.args, null, 2);
   const { copied, copy } = useCopy(raw ? pretty : (tool.output ?? ""));
   const meta = [
-    `${tool.chars.toLocaleString()} chars`,
-    `${tool.lines.toLocaleString()} lines`,
+    t("stats.statisticsView.charsCount", { count: tool.chars.toLocaleString() }),
+    t("stats.statisticsView.linesCount", { count: tool.lines.toLocaleString() }),
     ...(tool.ms === null ? [] : [formatMs(tool.ms)]),
   ];
   return (
@@ -471,7 +488,7 @@ function CallBlock({ tool, wrap }: { tool: ToolStat; wrap: boolean }) {
         <button
           type="button"
           className={cn(CHIP, "ml-1 shrink-0")}
-          title="Show the raw JSON arguments"
+          title={t("stats.statisticsView.showTheRawJsonArguments")}
           aria-pressed={raw}
           onClick={() => setRaw((value) => !value)}
         >
@@ -480,10 +497,10 @@ function CallBlock({ tool, wrap }: { tool: ToolStat; wrap: boolean }) {
         <button
           type="button"
           onClick={copy}
-          title="Copy this text"
+          title={t("stats.statisticsView.copyThisText")}
           className="ml-auto shrink-0 text-muted-foreground hover:text-foreground"
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("common.copied") : t("common.copy")}
         </button>
       </div>
       <CallBody tool={tool} wrap={wrap} raw={raw} />
@@ -497,19 +514,22 @@ function StepDetails({ step }: { step: StepStat }) {
   const answer = step.answer?.slice(0, TEXT_LIMIT) ?? null;
   const listed = step.tools.slice(0, CALL_LIMIT);
   return (
-    <section aria-label={`Step ${step.step} details`} className="flex flex-col gap-3 py-2 pl-6">
+    <section
+      aria-label={t("stats.statisticsView.stepDetails", { step: step.step })}
+      className="flex flex-col gap-3 py-2 pl-6"
+    >
       {answer && (
         <div className="flex flex-col gap-1">
           <p className="text-xs font-medium">
-            Answer{" "}
+            {t("stats.statisticsView.answer")}{" "}
             <span className="font-normal text-muted-foreground">
-              · {answer.length.toLocaleString()} chars
+              {t("stats.statisticsView.chars", { value: answer.length.toLocaleString() })}
             </span>
           </p>
           <Markdown text={answer} className="text-xs leading-5" />
           {step.answer && step.answer.length > TEXT_LIMIT && (
             <p className="text-[11px] text-muted-foreground">
-              Answer is long; only the first 16,000 chars are kept
+              {t("stats.statisticsView.answerIsLongOnlyThe")}
             </p>
           )}
         </div>
@@ -518,22 +538,22 @@ function StepDetails({ step }: { step: StepStat }) {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium">
-              {step.tools.length} tool calls
+              {t("stats.statisticsView.toolCallsCount", { count: step.tools.length })}
               {total > 0 && (
                 <span className="font-normal text-muted-foreground">
                   {" "}
-                  · {total.toLocaleString()} chars
+                  {t("stats.statisticsView.chars", { value: total.toLocaleString() })}
                 </span>
               )}
             </p>
             <button
               type="button"
               className={CHIP}
-              title="Wrap long lines instead of scrolling sideways"
+              title={t("stats.statisticsView.wrapLongLinesInsteadOf")}
               aria-pressed={wrap}
               onClick={() => setWrap((value) => !value)}
             >
-              Wrap
+              {t("stats.statisticsView.wrap")}
             </button>
           </div>
           {listed.map((tool) => (
@@ -541,8 +561,10 @@ function StepDetails({ step }: { step: StepStat }) {
           ))}
           {step.tools.length > listed.length && (
             <p className="text-[11px] text-muted-foreground">
-              {step.tools.length - listed.length} more calls are not listed (at most {CALL_LIMIT}{" "}
-              per step)
+              {t("stats.statisticsView.moreCallsAreNotListed", {
+                value: step.tools.length - listed.length,
+                CALL_LIMIT,
+              })}
             </p>
           )}
         </div>
@@ -556,7 +578,7 @@ function EventRow({ event }: { event: EventStat }) {
   return (
     <tr
       className="text-xs text-muted-foreground"
-      title="Non-step event rows: request, prompt, approval and setting changes excluded from the turn step totals"
+      title={t("stats.statisticsView.nonStepEventRowsRequest")}
     >
       <td className="py-1 pl-[22px]! shadow-[inset_2px_0_0_var(--color-border)]">
         {event.label}
@@ -616,11 +638,13 @@ function TurnRows({
         aria-expanded={!folded}
       >
         <td className="py-1.5 font-semibold whitespace-normal!">
-          Turn {turn.turn}
+          {t("stats.statisticsView.turnNumber", { turn: turn.turn })}
           {turn.startedAt !== null && (
             <span
               className="font-normal text-muted-foreground"
-              title={`this turn started at ${formatClockMs(turn.startedAt, true)}`}
+              title={t("stats.statisticsView.thisTurnStartedAt", {
+                value: formatClockMs(turn.startedAt, true),
+              })}
             >
               {" · "}
               {formatClockMs(turn.startedAt, false)}
@@ -724,10 +748,12 @@ function StepRows({
       >
         <td
           className="h-[30px] pl-[22px]! text-muted-foreground shadow-[inset_2px_0_0_var(--color-border)]"
-          title="Click this row to expand or collapse the tool details"
+          title={t("stats.statisticsView.clickThisRowToExpand")}
         >
-          Step {step.step}{" "}
-          <span className="text-muted-foreground">· {open ? "hide" : "details"}</span>
+          {t("stats.statisticsView.stepNumber", { step: step.step })}{" "}
+          <span className="text-muted-foreground">
+            {open ? t("stats.statisticsView.hide") : t("stats.statisticsView.details")}
+          </span>
           <Markers usage={step.usage} />
         </td>
         <td className="tabular-nums text-muted-foreground">
@@ -795,13 +821,13 @@ function TotalRow({ stats }: { stats: SessionStats }) {
   return (
     <tr
       className="border-t text-xs font-medium"
-      title="Totals for the complete session; total time is model time + tool time (no inter-turn gaps)"
+      title={t("stats.statisticsView.totalsForTheCompleteSession")}
     >
       <td colSpan={2} className="py-2">
-        Whole-session total
+        {t("stats.statisticsView.wholeSessionTotal")}
         <span className="font-normal text-muted-foreground">
           {" "}
-          · {stats.turns} turns · {stats.steps} steps
+          {t("stats.statisticsView.turnsSteps", { turns: stats.turns, steps: stats.steps })}
         </span>
       </td>
       <td />
@@ -882,24 +908,29 @@ export default function StatisticsView({
   const anyFolded = folded.size > 0;
 
   return (
-    <section aria-label="Statistics" className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
+    <section
+      aria-label={t("stats.statisticsView.statistics")}
+      className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3"
+    >
       <div className="min-h-0 flex-1 overflow-auto">
         <p className="py-2 text-center text-xs text-muted-foreground">
           {hasOlder ? (
             <Button variant="ghost" size="sm" disabled={loadingOlder} onClick={onLoadOlder}>
-              {loadingOlder ? "Loading earlier turns…" : "Load earlier turns"}
+              {loadingOlder
+                ? t("stats.statisticsView.loadingEarlierTurns")
+                : t("stats.statisticsView.loadEarlierTurns")}
             </Button>
           ) : (
-            "Beginning of history reached"
+            t("stats.statisticsView.beginningOfHistoryReached")
           )}
         </p>
         {turns.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No turns yet. Statistics appear once the agent has run a turn.
+            {t("stats.statisticsView.noTurnsYetStatisticsAppear")}
           </p>
         ) : (
           <table
-            aria-label="Statistics"
+            aria-label={t("stats.statisticsView.statistics")}
             className="w-full table-fixed border-collapse text-left text-xs tabular-nums [&_td]:overflow-hidden [&_td]:px-2 [&_td]:text-ellipsis [&_td]:whitespace-nowrap [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:border-b [&_th]:bg-background [&_th]:px-2 [&_th]:py-1 [&_th]:align-bottom [&_th]:leading-tight [&_th]:font-medium"
           >
             <colgroup>
@@ -910,8 +941,8 @@ export default function StatisticsView({
             <thead className="text-muted-foreground">
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c.label} title={c.hint}>
-                    {c.label}
+                  <th key={c.label} title={t(c.hint)}>
+                    {t(c.label)}
                   </th>
                 ))}
               </tr>
@@ -940,28 +971,28 @@ export default function StatisticsView({
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3 text-xs">
         <span className="text-muted-foreground">
-          {turns.length} turns · {steps} steps
+          {t("stats.statisticsView.turnsSteps2", { count: turns.length, steps })}
         </span>
         <Toggle
           id="stats-total"
-          label="Show total row"
+          label={t("stats.statisticsView.showTotalRow")}
           checked={showTotal}
           onChange={setShowTotal}
         />
         <Toggle
           id="stats-events"
-          label="Show event rows"
+          label={t("stats.statisticsView.showEventRows")}
           checked={showEvents}
           onChange={setShowEvents}
         />
         <Toggle
           id="stats-delta"
-          label="Show context delta"
+          label={t("stats.statisticsView.showContextDelta")}
           checked={showDelta}
           onChange={setShowDelta}
         />
         <span className="flex items-center gap-2">
-          <span className="text-muted-foreground">Context basis</span>
+          <span className="text-muted-foreground">{t("stats.statisticsView.contextBasis")}</span>
           <ToggleGroup
             type="single"
             size="sm"
@@ -969,8 +1000,10 @@ export default function StatisticsView({
             value={basis}
             onValueChange={(value) => value && setBasis(value as Basis)}
           >
-            <ToggleGroupItem value="latest">Latest</ToggleGroupItem>
-            <ToggleGroupItem value="cumulative">Cumulative</ToggleGroupItem>
+            <ToggleGroupItem value="latest">{t("stats.statisticsView.latest")}</ToggleGroupItem>
+            <ToggleGroupItem value="cumulative">
+              {t("stats.statisticsView.cumulative")}
+            </ToggleGroupItem>
           </ToggleGroup>
         </span>
         <Button
@@ -979,7 +1012,7 @@ export default function StatisticsView({
           className="ml-auto"
           onClick={() => setFolded(anyFolded ? new Set() : new Set(turns.map((t) => t.turn)))}
         >
-          {anyFolded ? "Expand all" : "Collapse all"}
+          {anyFolded ? t("stats.statisticsView.expandAll") : t("stats.statisticsView.collapseAll")}
         </Button>
       </div>
     </section>

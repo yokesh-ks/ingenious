@@ -15,19 +15,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CodeViewer, MarkdownViewer } from "@/features/workspace-panel/components/file-viewers";
+import { type MessageKey, t } from "@/i18n";
 import SkillVersions from "./SkillVersions";
 
-const SOURCES: Record<SkillSource, string> = {
-  user: "User",
-  project: "Project",
-  built_in: "Built-in",
+const SOURCES: Record<SkillSource, MessageKey> = {
+  user: "settings.skillSource.user",
+  project: "settings.skillSource.project",
+  built_in: "settings.skillSource.builtIn",
 };
 
 /** Where a skill comes from, as its row names it. */
 export function sourceLabel(skill: Skill): string {
   return skill.source === "project" && skill.project
-    ? `Project · ${skill.project}`
-    : SOURCES[skill.source];
+    ? t("settings.skillsSection.projectSource", { project: skill.project })
+    : t(SOURCES[skill.source]);
 }
 
 /** The installed skills (PRD §6.1 Skills, §6.2 Settings): each with its
@@ -81,13 +82,13 @@ export default function SkillsSection() {
   };
 
   if (error) return <p className="text-sm text-destructive">{error}</p>;
-  if (!skills) return <p className="text-sm text-muted-foreground">Loading skills…</p>;
+  if (!skills)
+    return (
+      <p className="text-sm text-muted-foreground">{t("settings.skillsSection.loadingSkills")}</p>
+    );
   if (skills.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No skills yet. Add a folder with a SKILL.md to ~/.agents/skills/ or to a project's
-        .agents/skills/.
-      </p>
+      <p className="text-sm text-muted-foreground">{t("settings.skillsSection.noSkillsYetAddA")}</p>
     );
   }
 
@@ -98,7 +99,7 @@ export default function SkillsSection() {
           {actionError}
         </p>
       )}
-      <ul aria-label="Skills" className="flex flex-col gap-2">
+      <ul aria-label={t("settings.skillsSection.skills")} className="flex flex-col gap-2">
         {skills.map((skill) => (
           <li key={skill.id} className="flex items-center gap-3 rounded-lg border p-3">
             <div className="min-w-0 flex-1">
@@ -112,29 +113,29 @@ export default function SkillsSection() {
             <Switch
               checked={skill.enabled}
               onCheckedChange={(enabled) => setEnabled(skill, enabled)}
-              aria-label={`Use the ${skill.name} skill`}
+              aria-label={t("settings.skillsSection.useTheSkill", { name: skill.name })}
             />
             <Button variant="outline" size="sm" onClick={() => setOpened(skill)}>
-              Open
+              {t("common.open")}
             </Button>
             {skill.source !== "built_in" && (
               <Button
                 variant="outline"
                 size="sm"
-                aria-label={`Versions of the ${skill.name} skill`}
+                aria-label={t("settings.skillsSection.versionsOfTheSkill", { name: skill.name })}
                 onClick={() => setVersionsOf(skill)}
               >
-                Versions
+                {t("settings.skillsSection.versions")}
               </Button>
             )}
             {skill.source !== "built_in" && (
               <Button
                 variant="outline"
                 size="sm"
-                aria-label={`Delete the ${skill.name} skill`}
+                aria-label={t("settings.skillsSection.deleteTheSkill", { name: skill.name })}
                 onClick={() => setDeleting(skill)}
               >
-                Delete
+                {t("common.delete")}
               </Button>
             )}
           </li>
@@ -147,14 +148,15 @@ export default function SkillsSection() {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete the "{deleting?.name}" skill?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("settings.skillsSection.deleteTheSkill2", { name: deleting?.name })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes its folder, {deleting?.path}, and every file in it from disk. It can't be
-              undone.
+              {t("settings.skillsSection.thisRemovesItsFolderAnd", { path: deleting?.path })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={busy}
@@ -163,7 +165,7 @@ export default function SkillsSection() {
                 if (deleting) remove(deleting);
               }}
             >
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -206,7 +208,7 @@ function SkillFiles({ skill, onClose }: { skill: Skill; onClose: () => void }) {
 
   return (
     <section
-      aria-label={`Files of the ${skill.name} skill`}
+      aria-label={t("settings.skillsSection.filesOfTheSkill", { name: skill.name })}
       className="flex flex-col gap-2 rounded-lg border p-3"
     >
       <div className="flex items-center justify-between gap-2">
@@ -214,11 +216,15 @@ function SkillFiles({ skill, onClose }: { skill: Skill; onClose: () => void }) {
           {skill.path}/{path}
         </h3>
         <Button variant="ghost" size="sm" onClick={onClose}>
-          Close
+          {t("common.close")}
         </Button>
       </div>
       {files && files.length > 1 && (
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Skill files">
+        <div
+          className="flex flex-wrap gap-1"
+          role="tablist"
+          aria-label={t("settings.skillsSection.skillFiles")}
+        >
           {files.map((file) => (
             <Button
               key={file}

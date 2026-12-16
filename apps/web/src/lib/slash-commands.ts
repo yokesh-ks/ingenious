@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /** What decides whether a command applies to the session right now. */
 export interface CommandContext {
   /** A turn is running: a message sent now would steer it. */
@@ -28,64 +29,78 @@ export interface SlashCommand {
   unavailable: (context: CommandContext) => string | null;
 }
 
-const BUSY = "Not while a turn is running";
+const busyReason = () => t("lib.slashCommands.busy");
+const notHere = () => t("lib.slashCommands.notAvailableHere");
 
 /** Sent during a turn, an agent command would only steer it as plain text. */
 function idleOnly({ busy }: CommandContext): string | null {
-  return busy ? BUSY : null;
+  return busy ? busyReason() : null;
 }
 
 export const SLASH_COMMANDS: SlashCommand[] = [
   {
     name: "init",
-    description: "Generate an AGENTS.md for this project",
+    get description() {
+      return t("lib.slashCommand.init");
+    },
     runs: "agent",
     unavailable: idleOnly,
   },
   {
     name: "review",
-    description: "Review uncommitted changes, or a commit or branch named after it",
+    get description() {
+      return t("lib.slashCommand.review");
+    },
     runs: "agent",
     unavailable: (context) => {
-      if (context.gitRepository === false) return "Needs a git repository";
+      if (context.gitRepository === false) return t("lib.slashCommands.needsGit");
       return idleOnly(context);
     },
   },
   {
     name: "export",
-    description: "Export this session's transcript as JSON",
+    get description() {
+      return t("lib.slashCommand.export");
+    },
     runs: "app",
     // A running session exports what it has logged so far.
-    unavailable: ({ canExport }) => (canExport ? null : "Not available here"),
+    unavailable: ({ canExport }) => (canExport ? null : notHere()),
   },
   {
     name: "model",
-    description: "Choose the model for this session",
+    get description() {
+      return t("lib.slashCommand.model");
+    },
     runs: "app",
     unavailable: ({ busy, canChooseModel }) => {
-      if (!canChooseModel) return "Not available here";
-      return busy ? BUSY : null;
+      if (!canChooseModel) return notHere();
+      return busy ? busyReason() : null;
     },
   },
   {
     name: "compact",
-    description: "Summarise the conversation so far to shrink its context",
+    get description() {
+      return t("lib.slashCommand.compact");
+    },
     runs: "app",
-    unavailable: (context) => (context.canCompact ? idleOnly(context) : "Not available here"),
+    unavailable: (context) => (context.canCompact ? idleOnly(context) : notHere()),
   },
   {
     name: "search",
-    description: "Search the project's files and your sessions (Ctrl+P or ⌘P)",
+    get description() {
+      return t("lib.slashCommand.search");
+    },
     runs: "app",
     // The composer itself opens the search, during a turn too.
     unavailable: () => null,
   },
   {
     name: "undo",
-    description: "Undo your last message, so the next one starts from before it",
+    get description() {
+      return t("lib.slashCommand.undo");
+    },
     runs: "app",
-    unavailable: ({ canUndo, undoBlocked }) =>
-      canUndo ? (undoBlocked ?? null) : "Not available here",
+    unavailable: ({ canUndo, undoBlocked }) => (canUndo ? (undoBlocked ?? null) : notHere()),
   },
 ];
 

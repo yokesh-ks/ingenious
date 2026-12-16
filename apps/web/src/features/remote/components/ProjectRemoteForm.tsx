@@ -3,6 +3,7 @@ import type { ProjectRemote, RemoteCheck } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 import { remoteApi } from "../api/remote-api";
 
 /** The port an Ingenious server listens on unless told otherwise. */
@@ -95,34 +96,34 @@ export default function ProjectRemoteForm({
     });
   }
 
-  if (!loaded) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  if (!loaded) return <p className="text-xs text-muted-foreground">{t("common.loading")}</p>;
   const field = (name: string) => `remote-${name}-${projectId}`;
 
   return (
     <form
       onSubmit={save}
-      aria-label={`Remote machine for ${projectName}`}
+      aria-label={t("remote.projectRemoteForm.remoteMachineFor", { projectName })}
       className="flex flex-col gap-3"
     >
       <p className="text-xs text-muted-foreground">
         {saved
-          ? `New sessions run on ${saved.target}. Sessions already started stay where they are.`
-          : "New sessions run on this machine. To run them on another machine, start Ingenious there and name it here."}
+          ? t("remote.projectRemoteForm.newSessionsRunOn", { target: saved.target })
+          : t("remote.projectRemoteForm.newSessionsRunOnThis")}
       </p>
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={field("target")}>Machine</Label>
+          <Label htmlFor={field("target")}>{t("remote.projectRemoteForm.machine")}</Label>
           <Input
             id={field("target")}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="user@host or http://host:3000"
+            placeholder={t("remote.projectRemoteForm.userHostOrHttpHost")}
             autoComplete="off"
             spellCheck={false}
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={field("port")}>Server port</Label>
+          <Label htmlFor={field("port")}>{t("remote.projectRemoteForm.serverPort")}</Label>
           <Input
             id={field("port")}
             type="number"
@@ -134,12 +135,14 @@ export default function ProjectRemoteForm({
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={field("path")}>Project folder on that machine</Label>
+        <Label htmlFor={field("path")}>
+          {t("remote.projectRemoteForm.projectFolderOnThatMachine")}
+        </Label>
         <Input
           id={field("path")}
           value={path}
           onChange={(e) => setPath(e.target.value)}
-          placeholder="/home/me/code/project"
+          placeholder={t("remote.projectRemoteForm.homeMeCodeProject")}
           autoComplete="off"
           spellCheck={false}
         />
@@ -152,19 +155,23 @@ export default function ProjectRemoteForm({
       {check && (
         <p role="status" className={check.reachable ? "text-xs" : "text-xs text-destructive"}>
           {check.reachable
-            ? `${saved?.target ?? "The machine"} answers.`
-            : `Cannot reach it: ${check.error ?? "no answer"}`}
+            ? t("remote.projectRemoteForm.answers", {
+                target: saved?.target ?? t("remote.projectRemoteForm.theMachine"),
+              })
+            : t("remote.projectRemoteForm.cannotReach", {
+                error: check.error ?? t("remote.projectRemoteForm.noAnswer"),
+              })}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={busy || !target.trim() || !path.trim()}>
-          Save
+          {t("common.save")}
         </Button>
         <Button type="button" size="sm" variant="outline" disabled={busy || !saved} onClick={test}>
-          Test connection
+          {t("remote.projectRemoteForm.testConnection")}
         </Button>
         <Button type="button" size="sm" variant="ghost" disabled={busy || !saved} onClick={clear}>
-          Run here instead
+          {t("remote.projectRemoteForm.runHereInstead")}
         </Button>
       </div>
     </form>

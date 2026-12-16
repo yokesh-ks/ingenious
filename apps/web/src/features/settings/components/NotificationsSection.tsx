@@ -1,4 +1,5 @@
 import { BellIcon, BellOffIcon } from "lucide-react";
+import { t } from "@/i18n";
 import { useNotificationsEnabled } from "@/lib/notifications";
 
 /** Lets the user turn browser notifications on or off. */
@@ -8,8 +9,7 @@ export default function NotificationsSection() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        When you are away from the tab, Ingenious can send a browser notification when an approval
-        is waiting.
+        {t("settings.notificationsSection.whenYouAreAwayFrom")}
       </p>
       <div className="flex items-center justify-between rounded-lg border p-4">
         <div className="flex items-center gap-3">
@@ -19,11 +19,13 @@ export default function NotificationsSection() {
             <BellOffIcon className="size-5 text-muted-foreground" aria-hidden="true" />
           )}
           <div>
-            <p className="text-sm font-medium">Approval notifications</p>
+            <p className="text-sm font-medium">
+              {t("settings.notificationsSection.approvalNotifications")}
+            </p>
             <p className="text-xs text-muted-foreground">
               {enabled
-                ? "On — notifies you when approval is needed"
-                : "Off — no notifications will be sent"}
+                ? t("settings.notificationsSection.onNotifiesYouWhenApproval")
+                : t("settings.notificationsSection.offNoNotificationsWillBe")}
             </p>
           </div>
         </div>
@@ -37,7 +39,9 @@ export default function NotificationsSection() {
           }`}
         >
           <span className="sr-only">
-            {enabled ? "Disable notifications" : "Enable notifications"}
+            {enabled
+              ? t("settings.notificationsSection.disableNotifications")
+              : t("settings.notificationsSection.enableNotifications")}
           </span>
           <span
             className={`pointer-events-none block size-5 rounded-full bg-background shadow-lg ring-0 transition-transform ${

@@ -1,11 +1,12 @@
 import { TriangleAlertIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { ToolButton } from "./pane-parts";
 
 /** The header's warning that an Office file used fonts this computer lacks. */
 export default function FontNotice({ fonts }: { fonts: string[] }) {
   if (fonts.length === 0) return null;
-  const label = `Missing fonts: ${fonts.length}. Click to view.`;
+  const label = t("workspacePanel.fontNotice.missingFontsCount", { count: fonts.length });
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -14,12 +15,13 @@ export default function FontNotice({ fonts }: { fonts: string[] }) {
         </ToolButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 text-[13px]">
-        <h3 className="m-0 text-sm font-medium">Missing fonts</h3>
+        <h3 className="m-0 text-sm font-medium">{t("workspacePanel.fontNotice.missingFonts")}</h3>
         <p className="mt-1 mb-2 text-muted-foreground">
-          These fonts are unavailable for this preview. Text and layout may differ from the original
-          document.
+          {t("workspacePanel.fontNotice.theseFontsAreUnavailableFor")}
         </p>
-        <p className="m-0 text-muted-foreground">Fonts: {fonts.length}</p>
+        <p className="m-0 text-muted-foreground">
+          {t("workspacePanel.fontNotice.fonts", { count: fonts.length })}
+        </p>
         <ul className="m-0 mt-1 max-h-48 list-none overflow-auto p-0">
           {fonts.map((font) => (
             <li key={font}>{font}</li>

@@ -2,6 +2,7 @@ import { CheckIcon, ChevronDownIcon, ShieldIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ApprovalMode } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { APPROVAL_MODES, approvalModeLabel } from "@/lib/approval-modes";
 
 interface ApprovalModePickerProps {
@@ -49,7 +50,9 @@ export default function ApprovalModePicker({
         variant="ghost"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Approval mode: ${approvalModeLabel(mode)}`}
+        aria-label={t("sandbox.approvalModePicker.approvalMode", {
+          value: approvalModeLabel(mode),
+        })}
         disabled={saving}
         onClick={() => setOpen((o) => !o)}
       >
@@ -60,7 +63,7 @@ export default function ApprovalModePicker({
       {open && (
         <div
           role="menu"
-          aria-label="Approval mode"
+          aria-label={t("sandbox.approvalModePicker.approvalMode2")}
           className="absolute bottom-full left-0 z-10 mb-1 w-64 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {APPROVAL_MODES.map((option) => (

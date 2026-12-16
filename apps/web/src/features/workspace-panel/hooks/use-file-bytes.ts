@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "@/i18n";
 
 export interface FileBytes {
   data: Uint8Array;
@@ -24,7 +25,7 @@ export function useFileBytes(url: string | null): BytesState {
           const body = await response.json().catch(() => null);
           setState({
             status: "failed",
-            message: body?.error ?? `Request failed (${response.status})`,
+            message: body?.error ?? t("api.requestFailed", { status: response.status }),
             httpStatus: response.status,
           });
           return;

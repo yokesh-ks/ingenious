@@ -1,14 +1,20 @@
 import type { ScheduleRule } from "@/api/types";
+import { type MessageKey, t } from "@/i18n";
 
-export const WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
+const WEEKDAY_KEYS: MessageKey[] = [
+  "common.weekday.sunday",
+  "common.weekday.monday",
+  "common.weekday.tuesday",
+  "common.weekday.wednesday",
+  "common.weekday.thursday",
+  "common.weekday.friday",
+  "common.weekday.saturday",
 ];
+
+/** The days of the week, Sunday first, in the UI's language. */
+export function weekdays(): string[] {
+  return WEEKDAY_KEYS.map((key) => t(key));
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -21,13 +27,18 @@ export function clockTime(hour: number, minute: number): string {
 export function describeRule(rule: ScheduleRule): string {
   switch (rule.kind) {
     case "hourly":
-      return rule.minute === 0 ? "Every hour, on the hour" : `Every hour at ${rule.minute} past`;
+      return rule.minute === 0
+        ? t("scheduled.rule.everyHourOnTheHour")
+        : t("scheduled.rule.everyHourAt", { minute: rule.minute });
     case "daily":
-      return `Every day at ${clockTime(rule.hour, rule.minute)}`;
+      return t("scheduled.rule.everyDayAt", { time: clockTime(rule.hour, rule.minute) });
     case "weekly":
-      return `Every ${WEEKDAYS[rule.weekday] ?? "week"} at ${clockTime(rule.hour, rule.minute)}`;
+      return t("scheduled.rule.everyWeekdayAt", {
+        day: weekdays()[rule.weekday] ?? t("scheduled.rule.week"),
+        time: clockTime(rule.hour, rule.minute),
+      });
     case "cron":
-      return `Cron: ${rule.expression}`;
+      return t("scheduled.rule.cron", { expression: rule.expression });
   }
 }
 
@@ -45,10 +56,10 @@ export function formatWhen(ms: number): string {
 /** How long a run took, such as "45s", "3m 20s" or "1h 5m". */
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return t("common.durationSeconds", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return t("common.durationMinutes", { minutes, seconds: seconds % 60 });
+  return t("common.durationHours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
 /** When a late run was due: the clock time alone on the day it started,

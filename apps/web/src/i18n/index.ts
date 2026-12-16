@@ -23,3 +23,21 @@ export function format(template: string, vars?: MessageVars): string {
 export function t(key: MessageKey, vars?: MessageVars): string {
   return format(english[key] ?? key, vars);
 }
+
+/** A message that changes with a count: the catalogue holds it as
+ * `<key>.one`, `<key>.other` and any other plural forms the language uses. */
+export type CountKey = MessageKey extends infer K
+  ? K extends `${infer Base}.other`
+    ? Base
+    : never
+  : never;
+
+const plurals = new Intl.PluralRules("en");
+
+/** The form of `key` for `count`, with `{count}` filled. A form the
+ * language's catalogue lacks falls back to `.other`. */
+export function tCount(key: CountKey, count: number, vars?: MessageVars): string {
+  const form = `${key}.${plurals.select(count)}` as MessageKey;
+  const chosen = form in english ? form : (`${key}.other` as MessageKey);
+  return t(chosen, { count, ...vars });
+}

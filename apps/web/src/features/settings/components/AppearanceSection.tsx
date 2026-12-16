@@ -1,10 +1,29 @@
 import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { type ThemePreference, useTheme } from "@/hooks/use-theme";
+import { t } from "@/i18n";
 
 const OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "System", icon: MonitorIcon },
+  {
+    value: "light",
+    get label() {
+      return t("settings.theme.light");
+    },
+    icon: SunIcon,
+  },
+  {
+    value: "dark",
+    get label() {
+      return t("settings.theme.dark");
+    },
+    icon: MoonIcon,
+  },
+  {
+    value: "system",
+    get label() {
+      return t("settings.theme.system");
+    },
+    icon: MonitorIcon,
+  },
 ];
 
 /** Picks the theme: a fixed one, or whatever the system uses. */
@@ -13,7 +32,7 @@ export default function AppearanceSection() {
 
   return (
     <fieldset className="grid grid-cols-3 gap-3">
-      <legend className="sr-only">Theme</legend>
+      <legend className="sr-only">{t("settings.appearanceSection.theme")}</legend>
       {OPTIONS.map(({ value, label, icon: Icon }) => (
         <label
           key={value}

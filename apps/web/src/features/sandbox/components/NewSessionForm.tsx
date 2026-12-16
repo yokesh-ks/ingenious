@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import type { ModelCatalog, SessionModel } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { Link } from "@/lib/router";
 import ModelFields from "./ModelFields";
 
@@ -19,17 +20,20 @@ interface NewSessionFormProps {
  * respond until the user adds a key. */
 export function NoProviderPrompt({ onCancel }: { onCancel?: () => void }) {
   return (
-    <section aria-label="New session" className="flex flex-col gap-3 p-4">
+    <section
+      aria-label={t("sandbox.newSessionForm.newSession")}
+      className="flex flex-col gap-3 p-4"
+    >
       <p className="text-sm text-muted-foreground">
-        No model provider is configured. Add an API key in Settings to start a session.
+        {t("sandbox.newSessionForm.noModelProviderIsConfigured")}
       </p>
       <div className="flex gap-2">
         <Button asChild size="sm">
-          <Link to="/settings/providers">Open Settings</Link>
+          <Link to="/settings/providers">{t("sandbox.newSessionForm.openSettings")}</Link>
         </Button>
         {onCancel && (
           <Button variant="outline" size="sm" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         )}
       </div>
@@ -47,16 +51,21 @@ export default function NewSessionForm({
 }: NewSessionFormProps) {
   if (!catalog) {
     return (
-      <section aria-label="New session" className="flex flex-col gap-3 p-4">
+      <section
+        aria-label={t("sandbox.newSessionForm.newSession")}
+        className="flex flex-col gap-3 p-4"
+      >
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">Loading models…</p>
+          <p className="text-sm text-muted-foreground">
+            {t("sandbox.newSessionForm.loadingModels")}
+          </p>
         )}
         <Button variant="outline" size="sm" className="self-start" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </Button>
       </section>
     );
@@ -97,18 +106,18 @@ function ModelPicker({
 
   return (
     <form
-      aria-label="New session"
+      aria-label={t("sandbox.newSessionForm.newSession")}
       className="mx-auto flex w-full max-w-sm flex-col gap-4 p-4"
       onSubmit={submit}
     >
-      <h3 className="text-base font-semibold">Start a new session</h3>
+      <h3 className="text-base font-semibold">{t("sandbox.newSessionForm.startANewSession")}</h3>
       <ModelFields catalog={catalog} value={choice} onChange={setChoice} />
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={starting || !choice.model}>
-          Start session
+          {t("sandbox.newSessionForm.startSession")}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </Button>
       </div>
     </form>

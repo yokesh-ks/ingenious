@@ -12,15 +12,16 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
-import { clockTime, WEEKDAYS } from "../model/rules";
+import { type MessageKey, t } from "@/i18n";
+import { clockTime, weekdays } from "../model/rules";
 
 type RuleKind = ScheduleRule["kind"];
 
-const KINDS: { kind: RuleKind; label: string }[] = [
-  { kind: "hourly", label: "Hourly" },
-  { kind: "daily", label: "Daily" },
-  { kind: "weekly", label: "Weekly" },
-  { kind: "cron", label: "Cron" },
+const KINDS: { kind: RuleKind; label: MessageKey }[] = [
+  { kind: "hourly", label: "scheduled.kind.hourly" },
+  { kind: "daily", label: "scheduled.kind.daily" },
+  { kind: "weekly", label: "scheduled.kind.weekly" },
+  { kind: "cron", label: "scheduled.kind.cron" },
 ];
 
 /** What the form saves: a new schedule's fields, with `folder_id` `null`
@@ -113,16 +114,20 @@ export default function ScheduleForm({
 
   return (
     <form
-      aria-label={initial ? `Edit ${initial.name}` : "New schedule"}
+      aria-label={
+        initial
+          ? t("scheduled.scheduleForm.edit", { name: initial.name })
+          : t("scheduled.scheduleForm.newSchedule")
+      }
       className="flex flex-col gap-3 rounded-lg border p-4"
       onSubmit={submit}
     >
       <div className="flex flex-col gap-1 text-sm">
-        <label htmlFor={`${id}-name`}>Name</label>
+        <label htmlFor={`${id}-name`}>{t("common.name")}</label>
         <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="flex flex-col gap-1 text-sm">
-        <label htmlFor={`${id}-prompt`}>Prompt</label>
+        <label htmlFor={`${id}-prompt`}>{t("scheduled.scheduleForm.prompt")}</label>
         <Textarea
           id={`${id}-prompt`}
           rows={4}
@@ -132,7 +137,7 @@ export default function ScheduleForm({
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">
-          Repeat
+          {t("scheduled.scheduleForm.repeat")}
           <select
             className={selectClass}
             value={rule.kind}
@@ -140,14 +145,14 @@ export default function ScheduleForm({
           >
             {KINDS.map(({ kind, label }) => (
               <option key={kind} value={kind}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
         </label>
         {rule.kind === "hourly" && (
           <div className="flex flex-col gap-1 text-sm">
-            <label htmlFor={`${id}-minute`}>Minutes past the hour</label>
+            <label htmlFor={`${id}-minute`}>{t("scheduled.scheduleForm.minutesPastTheHour")}</label>
             <Input
               id={`${id}-minute`}
               type="number"
@@ -163,13 +168,13 @@ export default function ScheduleForm({
         )}
         {rule.kind === "weekly" && (
           <label className="flex flex-col gap-1 text-sm">
-            Day
+            {t("scheduled.scheduleForm.day")}
             <select
               className={selectClass}
               value={rule.weekday}
               onChange={(e) => setRule({ ...rule, weekday: Number(e.target.value) })}
             >
-              {WEEKDAYS.map((day, i) => (
+              {weekdays().map((day, i) => (
                 <option key={day} value={i}>
                   {day}
                 </option>
@@ -179,7 +184,7 @@ export default function ScheduleForm({
         )}
         {(rule.kind === "daily" || rule.kind === "weekly") && (
           <div className="flex flex-col gap-1 text-sm">
-            <label htmlFor={`${id}-time`}>Time</label>
+            <label htmlFor={`${id}-time`}>{t("scheduled.scheduleForm.time")}</label>
             <Input
               id={`${id}-time`}
               type="time"
@@ -191,7 +196,7 @@ export default function ScheduleForm({
         )}
         {rule.kind === "cron" && (
           <div className="flex min-w-60 flex-1 flex-col gap-1 text-sm">
-            <label htmlFor={`${id}-cron`}>Cron expression</label>
+            <label htmlFor={`${id}-cron`}>{t("scheduled.scheduleForm.cronExpression")}</label>
             <Input
               id={`${id}-cron`}
               className="font-mono"
@@ -204,29 +209,29 @@ export default function ScheduleForm({
       </div>
       {rule.kind === "cron" && (
         <p className="text-xs text-muted-foreground">
-          Five fields: minute, hour, day of month, month and day of week, in your local time.
+          {t("scheduled.scheduleForm.fiveFieldsMinuteHourDay")}
         </p>
       )}
       <div className="flex items-center gap-2 text-sm">
-        <span>Model</span>
+        <span>{t("common.model")}</span>
         <ModelPicker model={model} catalog={catalog} onChange={setModel} />
       </div>
       {(folders.length > 0 || folder !== "") && (
         <label className="flex flex-col gap-1 text-sm">
-          Chat folder
+          {t("scheduled.scheduleForm.chatFolder")}
           <select
             className={selectClass}
             value={folder}
             onChange={(e) => setFolder(e.target.value)}
           >
-            <option value="">No folder</option>
+            <option value="">{t("scheduled.scheduleForm.noFolder")}</option>
             {folders.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
             ))}
             {folder !== "" && !folders.some((f) => f.id === folder) && (
-              <option value={folder}>A deleted folder</option>
+              <option value={folder}>{t("scheduled.scheduleForm.aDeletedFolder")}</option>
             )}
           </select>
         </label>
@@ -238,10 +243,10 @@ export default function ScheduleForm({
       )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={saving || !ready}>
-          {initial ? "Save" : "Create schedule"}
+          {initial ? t("common.save") : t("scheduled.scheduleForm.createSchedule")}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </Button>
       </div>
     </form>

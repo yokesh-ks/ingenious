@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { PluginList } from "@/api/types";
+import { t } from "@/i18n";
+import { tRich } from "@/i18n/rich";
 import { StateBadge } from "./McpServersSection";
 import { ReloadExtensionsButton } from "./ReloadExtensionsButton";
 
@@ -23,16 +25,22 @@ export default function PluginsSection() {
   }, []);
 
   if (error) return <p className="text-sm text-destructive">{error}</p>;
-  if (!list) return <p className="text-sm text-muted-foreground">Loading plugins…</p>;
+  if (!list)
+    return (
+      <p className="text-sm text-muted-foreground">{t("settings.pluginsSection.loadingPlugins")}</p>
+    );
 
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        A plugin is a folder with a <code className="font-mono">plugin.json</code> in{" "}
-        <code className="break-all font-mono">{list.folder}</code>. Its tools are offered to the
-        agent beside the built-in ones, ask for approval like a command, and run inside the
-        session's sandbox. Its model providers' models join the model picker. After changing a
-        plugin, reload to use it from the agent's next request.
+        {tRich(
+          "settings.pluginsSection.intro",
+          {
+            code: (chunk) => <code className="font-mono">{chunk}</code>,
+            folder: (chunk) => <code className="break-all font-mono">{chunk}</code>,
+          },
+          { folder: list.folder },
+        )}
       </p>
       <ReloadExtensionsButton
         onReloaded={(reloaded) => setList(reloaded.plugins)}
@@ -44,15 +52,15 @@ export default function PluginsSection() {
         </p>
       )}
       {list.plugins.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No plugins yet.</p>
+        <p className="text-sm text-muted-foreground">{t("settings.pluginsSection.noPluginsYet")}</p>
       ) : (
-        <ul aria-label="Plugins" className="flex flex-col gap-2">
+        <ul aria-label={t("settings.pluginsSection.plugins")} className="flex flex-col gap-2">
           {list.plugins.map((plugin) => (
             <li key={plugin.id} className="flex flex-col gap-2 rounded-lg border p-3">
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   <span className="truncate">{plugin.name}</span>
-                  <StateBadge state={plugin.state} ready="Loaded" />
+                  <StateBadge state={plugin.state} ready={t("settings.pluginsSection.loaded")} />
                 </p>
                 {plugin.description && (
                   <p className="text-xs text-muted-foreground">{plugin.description}</p>
@@ -66,12 +74,15 @@ export default function PluginsSection() {
                   }`}
                 >
                   {plugin.state === "ready"
-                    ? `The last reload failed, so the earlier version stays in use: ${plugin.error}`
+                    ? t("settings.pluginsSection.lastReloadFailed", { error: plugin.error })
                     : plugin.error}
                 </p>
               )}
               {plugin.tools.length > 0 && (
-                <ul aria-label={`Tools of ${plugin.name}`} className="flex flex-col gap-1">
+                <ul
+                  aria-label={t("settings.pluginsSection.toolsOf", { name: plugin.name })}
+                  className="flex flex-col gap-1"
+                >
                   {plugin.tools.map((tool) => (
                     <li key={tool.offered_as} className="text-xs">
                       <span className="font-mono">{tool.name}</span>
@@ -82,7 +93,7 @@ export default function PluginsSection() {
               )}
               {plugin.providers.length > 0 && (
                 <ul
-                  aria-label={`Model providers of ${plugin.name}`}
+                  aria-label={t("settings.pluginsSection.modelProvidersOf", { name: plugin.name })}
                   className="flex flex-col gap-1"
                 >
                   {plugin.providers.map((provider) => (

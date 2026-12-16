@@ -9,6 +9,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { t } from "@/i18n";
 import { Link } from "@/lib/router";
 import { SETTINGS_SECTIONS, settingsSectionForPath } from "../settings-sections";
 
@@ -24,12 +25,14 @@ export default function SettingsSidebar({ path }: { path: string }) {
       className="h-full [&>[data-slot=sidebar-inner]]:bg-background"
     >
       <SidebarHeader className="flex-row items-center justify-between px-4 py-2.5">
-        <h2 className="text-[26px] leading-[28px] font-display font-bold">Settings</h2>
-        <SidebarTrigger aria-label="Collapse sidebar" />
+        <h2 className="text-[26px] leading-[28px] font-display font-bold">
+          {t("common.settings")}
+        </h2>
+        <SidebarTrigger aria-label={t("settings.settingsSidebar.collapseSidebar")} />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <nav aria-label="Settings">
+          <nav aria-label={t("common.settings")}>
             <SidebarMenu>
               {SETTINGS_SECTIONS.map((section) => (
                 <SidebarMenuItem key={section.id}>

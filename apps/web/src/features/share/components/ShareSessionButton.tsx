@@ -11,6 +11,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { shareUrl } from "../api/share-api";
 import { useSessionShare } from "../hooks/use-session-share";
 
@@ -24,13 +25,16 @@ export default function ShareSessionButton({ sessionId }: { sessionId: string })
   const { copied, copy } = useCopy(url);
 
   function makeLink() {
-    create().catch((err: Error) => toast.error(`Could not share the session: ${err.message}`));
+    create().catch((err: Error) =>
+      toast.error(t("share.shareSessionButton.couldNotShare", { error: err.message })),
+    );
   }
 
   function revokeLink() {
     revoke().then(
-      () => toast.success("The link no longer works"),
-      (err: Error) => toast.error(`Could not revoke the link: ${err.message}`),
+      () => toast.success(t("share.shareSessionButton.linkRevoked")),
+      (err: Error) =>
+        toast.error(t("share.shareSessionButton.couldNotRevoke", { error: err.message })),
     );
   }
 
@@ -39,15 +43,14 @@ export default function ShareSessionButton({ sessionId }: { sessionId: string })
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" size="sm">
           <Share2Icon aria-hidden className="size-3.5" />
-          {share ? "Shared" : "Share"}
+          {share ? t("share.shareSessionButton.shared") : t("share.shareSessionButton.share")}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
-          <PopoverTitle>Share this session</PopoverTitle>
+          <PopoverTitle>{t("share.shareSessionButton.shareThisSession")}</PopoverTitle>
           <PopoverDescription>
-            Anyone with the link can watch this session live. They cannot send messages or answer
-            approvals.
+            {t("share.shareSessionButton.anyoneWithTheLinkCan")}
           </PopoverDescription>
         </PopoverHeader>
         {share ? (
@@ -56,14 +59,14 @@ export default function ShareSessionButton({ sessionId }: { sessionId: string })
               <Input
                 readOnly
                 value={url}
-                aria-label="Share link"
+                aria-label={t("share.shareSessionButton.shareLink")}
                 onFocus={(e) => e.target.select()}
               />
               <Button
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                aria-label={copied ? "Copied" : "Copy link"}
+                aria-label={copied ? t("common.copied") : t("share.shareSessionButton.copyLink")}
                 onClick={copy}
               >
                 {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
@@ -76,12 +79,12 @@ export default function ShareSessionButton({ sessionId }: { sessionId: string })
               disabled={busy}
               onClick={revokeLink}
             >
-              Revoke link
+              {t("share.shareSessionButton.revokeLink")}
             </Button>
           </>
         ) : (
           <Button type="button" size="sm" disabled={busy} onClick={makeLink}>
-            Create link
+            {t("share.shareSessionButton.createLink")}
           </Button>
         )}
       </PopoverContent>

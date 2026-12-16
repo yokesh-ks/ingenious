@@ -47,6 +47,7 @@ import WorkspacePanel, {
 } from "@/features/workspace-panel/components/WorkspacePanel";
 import { useOpenedBrowser } from "@/features/workspace-panel/hooks/use-opened-browser";
 import { useOpenedPreviews } from "@/features/workspace-panel/hooks/use-opened-previews";
+import { t } from "@/i18n";
 import { type FileTarget, OpenFileContext } from "@/lib/open-file";
 import { OpenPreviewContext } from "@/lib/open-preview";
 import { navigate } from "@/lib/router";
@@ -173,10 +174,10 @@ export function SessionPane({
   const { ratings, rate } = useReplyRatings(sessionId);
   /** Why `/model` cannot open the model list; `null` when it can. */
   function modelBlockedReason(): string | null {
-    if (state.running) return "The model can't change while a turn is running.";
-    if (savingModel) return "The model is still being saved.";
-    if (!catalog) return "The list of models isn't available yet.";
-    if (!(model ?? catalog.default)) return "No model is set up. Add a provider in Settings.";
+    if (state.running) return t("pages.projectPage.modelBusy");
+    if (savingModel) return t("pages.projectPage.modelSaving");
+    if (!catalog) return t("pages.projectPage.modelsNotLoaded");
+    if (!(model ?? catalog.default)) return t("pages.projectPage.noModel");
     return null;
   }
   /** `/model`: opens the composer's model list, when the model can change. */
@@ -193,20 +194,20 @@ export function SessionPane({
   /** `/export`: downloads the transcript, even while a turn runs. */
   function exportSession(): boolean {
     exportTranscript(sessionId).catch((err: Error) =>
-      toast.error(`Could not export the transcript: ${err.message}`),
+      toast.error(t("pages.projectPage.couldNotExport", { error: err.message })),
     );
     return true;
   }
   /** `/compact`: summarises the conversation so far, between turns. */
   function compactSession(): boolean {
     if (state.running) {
-      toast.info("The session can be compacted once this turn has finished.");
+      toast.info(t("pages.projectPage.compactAfterTurn"));
       return false;
     }
     toast.promise(api.compactSession(sessionId), {
-      loading: "Compacting the session…",
-      success: "Session compacted",
-      error: (err: Error) => `Could not compact the session: ${err.message}`,
+      loading: t("pages.projectPage.compacting"),
+      success: t("session.reducer.compacted"),
+      error: (err: Error) => t("pages.projectPage.couldNotCompact", { error: err.message }),
     });
     return true;
   }
@@ -215,7 +216,9 @@ export function SessionPane({
   function undoMessage(): boolean {
     api
       .undoMessage(sessionId)
-      .catch((err: Error) => toast.error(`Could not undo the message: ${err.message}`));
+      .catch((err: Error) =>
+        toast.error(t("pages.projectPage.couldNotUndo", { error: err.message })),
+      );
     return true;
   }
   function returnFromModelMenu(event: Event) {
@@ -267,17 +270,15 @@ export function SessionPane({
       // Check if tab is in background
       if (document.visibilityState === "hidden" && "Notification" in window) {
         if (Notification.permission === "granted" && project?.name) {
-          const outcome = lastTurn.status === "completed" ? "completed" : "failed";
-          const message = `${project.name}: Turn ${outcome}`;
-          new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+          const message = turnMessage(project.name, lastTurn.status);
+          new Notification(t("app.name"), { body: message, tag: `turn-${lastTurn.turn}` });
           notifiedTurnRef.current = lastTurn.turn;
         } else if (Notification.permission !== "denied" && project?.name) {
           // Request permission for future turns
           Notification.requestPermission().then((permission) => {
             if (permission === "granted" && document.visibilityState === "hidden") {
-              const outcome = lastTurn.status === "completed" ? "completed" : "failed";
-              const message = `${project.name}: Turn ${outcome}`;
-              new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+              const message = turnMessage(project.name, lastTurn.status);
+              new Notification(t("app.name"), { body: message, tag: `turn-${lastTurn.turn}` });
               notifiedTurnRef.current = lastTurn.turn;
             }
           });
@@ -302,9 +303,8 @@ export function SessionPane({
       "Notification" in window &&
       Notification.permission === "granted"
     ) {
-      const outcome = lastTurn.status === "completed" ? "completed" : "failed";
-      const message = `${project.name}: Turn ${outcome}`;
-      new Notification("Ingenious", { body: message, tag: `turn-${lastTurn.turn}` });
+      const message = turnMessage(project.name, lastTurn.status);
+      new Notification(t("app.name"), { body: message, tag: `turn-${lastTurn.turn}` });
       notifiedTurnRef.current = lastTurn.turn;
     }
   }, [project?.name, state.turns]);
@@ -348,7 +348,10 @@ export function SessionPane({
                 onLoadOlder={loadOlder}
                 shareSource={
                   project
-                    ? { project: project.name, session: sessionTitle || "Untitled session" }
+                    ? {
+                        project: project.name,
+                        session: sessionTitle || t("pages.projectPage.untitledSession"),
+                      }
                     : undefined
                 }
                 footer={
@@ -440,6 +443,16 @@ export function SessionPane({
   );
 }
 
+/** A finished turn's desktop notification text. */
+function turnMessage(project: string, status: string): string {
+  return t(
+    status === "completed" ? "pages.projectPage.turnCompleted" : "pages.projectPage.turnFailed",
+    {
+      project,
+    },
+  );
+}
+
 export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) {
   const [error, setError] = useState<string | null>(null);
   const { sessions, error: sessionsError, reload } = useProjectSessions(projectId);
@@ -454,8 +467,8 @@ export default function ProjectPage({ projectId, sessionId }: ProjectPageProps) 
     if (problems.length === 0) return;
     toast.warning(
       problems.length === 1
-        ? "An agent file in this project could not be read"
-        : `${problems.length} agent files in this project could not be read`,
+        ? t("pages.projectPage.agentFileUnreadable")
+        : t("pages.projectPage.agentFilesUnreadable", { count: problems.length }),
       {
         id: `agent-problems-${projectId}`,
         description: problems.map((p) => `${p.path}: ${p.error}`).join("\n"),

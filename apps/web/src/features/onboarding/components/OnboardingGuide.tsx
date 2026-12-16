@@ -16,11 +16,13 @@ import { notifyProjectOpened } from "@/features/session/hooks/use-project";
 import { notifySessionsChanged } from "@/features/session/hooks/use-project-sessions";
 import ProviderKeyPanel from "@/features/settings/components/ProviderKeyPanel";
 import ProviderLogo from "@/features/settings/components/ProviderLogo";
+import { type MessageKey, t } from "@/i18n";
+import { tRich } from "@/i18n/rich";
 import { navigate } from "@/lib/router";
 
-const PREREQUISITE_NAMES: Record<PrerequisiteKind, string> = {
-  git: "Git",
-  sandbox: "Command sandbox",
+const PREREQUISITE_NAMES: Record<PrerequisiteKind, MessageKey> = {
+  git: "onboarding.prerequisite.git",
+  sandbox: "onboarding.prerequisite.sandbox",
 };
 
 interface Setup {
@@ -33,15 +35,18 @@ interface Setup {
 export function missingForFirstTask(setup: Setup): string[] {
   const missing = setup.prerequisites
     .filter((p) => !p.ok)
-    .map((p) => PREREQUISITE_NAMES[p.kind].toLowerCase());
-  if (!setup.providers.some((p) => p.source)) missing.push("a model provider");
-  if (setup.projects.length === 0) missing.push("a project");
+    .map((p) => t(PREREQUISITE_NAMES[p.kind]).toLocaleLowerCase());
+  if (!setup.providers.some((p) => p.source)) missing.push(t("onboarding.missing.provider"));
+  if (setup.projects.length === 0) missing.push(t("onboarding.missing.project"));
   return missing;
 }
 
 function listed(items: string[]) {
   if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return t("common.listAnd", {
+    items: items.slice(0, -1).join(t("common.listSeparator")),
+    last: items[items.length - 1],
+  });
 }
 
 /**
@@ -94,18 +99,18 @@ export default function OnboardingGuide({
         <header className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 id="onboarding-title" className="text-xl font-semibold">
-              Get ready for your first task
+              {t("onboarding.onboardingGuide.getReadyForYourFirst")}
             </h2>
             <p role="status" className="mt-1 text-sm text-muted-foreground">
               {setup === null
-                ? "Checking what is set up…"
+                ? t("onboarding.onboardingGuide.checkingWhatIsSetUp")
                 : missing.length > 0
-                  ? `Before the first task, Ingenious still needs ${listed(missing)}.`
-                  : "Everything is ready. Start your first task below."}
+                  ? t("onboarding.onboardingGuide.stillNeeds", { missing: listed(missing) })
+                  : t("onboarding.onboardingGuide.everythingIsReadyStartYour")}
             </p>
           </div>
           <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
-            <XIcon /> Dismiss guide
+            <XIcon /> {t("onboarding.onboardingGuide.dismissGuide")}
           </Button>
         </header>
         {setup && (
@@ -156,7 +161,11 @@ function Step({
   problem?: boolean;
   children: ReactNode;
 }) {
-  const state = done ? "Done" : problem ? "Needs attention" : "To do";
+  const state = done
+    ? t("common.done")
+    : problem
+      ? t("onboarding.onboardingGuide.needsAttention")
+      : t("onboarding.onboardingGuide.toDo");
   return (
     <li aria-label={title} className="flex gap-3 p-4">
       <span className="mt-0.5 shrink-0" role="img" aria-label={state}>
@@ -200,12 +209,14 @@ function PrerequisitesStep({
   }
 
   return (
-    <Step title="Check this machine" done={allMet} problem={!allMet}>
+    <Step title={t("onboarding.onboardingGuide.checkThisMachine")} done={allMet} problem={!allMet}>
       <ul className="flex flex-col gap-2 text-sm">
         {prerequisites.map((p) => (
           <li key={p.kind}>
-            <span className="font-medium">{PREREQUISITE_NAMES[p.kind]}</span>
-            {p.ok ? "" : " (missing)"}:{" "}
+            <span className="font-medium">{t(PREREQUISITE_NAMES[p.kind])}</span>
+            {p.ok
+              ? t("onboarding.onboardingGuide.colon")
+              : t("onboarding.onboardingGuide.missingColon")}
             <span className={p.ok ? "text-muted-foreground" : "text-destructive"}>{p.detail}</span>
           </li>
         ))}
@@ -224,7 +235,7 @@ function PrerequisitesStep({
             disabled={checking}
             onClick={checkAgain}
           >
-            <RefreshCwIcon /> Check again
+            <RefreshCwIcon /> {t("onboarding.onboardingGuide.checkAgain")}
           </Button>
         </div>
       )}
@@ -245,10 +256,12 @@ function ProviderStep({
   const offered = providers.filter((p) => !p.source && !p.custom);
 
   return (
-    <Step title="Add a model provider" done={connected.length > 0}>
+    <Step title={t("onboarding.onboardingGuide.addAModelProvider")} done={connected.length > 0}>
       {connected.length > 0 ? (
         <p className="text-sm text-muted-foreground">
-          Connected: {connected.map((p) => p.name).join(", ")}.
+          {t("onboarding.onboardingGuide.connected", {
+            value: connected.map((p) => p.name).join(", "),
+          })}
         </p>
       ) : editing ? (
         <div className="@container/providers rounded-md border p-4">
@@ -265,10 +278,12 @@ function ProviderStep({
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            The agent needs a model to work with. Paste an API key for one provider; more providers,
-            and custom ones, are in Settings.
+            {t("onboarding.onboardingGuide.theAgentNeedsAModel")}
           </p>
-          <ul aria-label="Providers" className="flex flex-col gap-2">
+          <ul
+            aria-label={t("onboarding.onboardingGuide.providers")}
+            className="flex flex-col gap-2"
+          >
             {offered.map((p) => (
               <li key={p.provider} className="flex items-center gap-3">
                 <ProviderLogo provider={p.provider} />
@@ -280,10 +295,10 @@ function ProviderStep({
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={`Connect ${p.name}`}
+                  aria-label={t("onboarding.onboardingGuide.connect", { name: p.name })}
                   onClick={() => setEditing(p)}
                 >
-                  Connect
+                  {t("onboarding.onboardingGuide.connect2")}
                 </Button>
               </li>
             ))}
@@ -329,15 +344,18 @@ function ProjectStep({
   }
 
   return (
-    <Step title="Open a project" done={project !== null}>
+    <Step title={t("onboarding.onboardingGuide.openAProject")} done={project !== null}>
       {project ? (
         <p className="text-sm text-muted-foreground">
-          The first task will run in{" "}
-          <span className="font-medium text-foreground">{project.name}</span> ({project.path}).
+          {tRich(
+            "onboarding.onboardingGuide.firstTaskRunsIn",
+            { name: (chunk) => <span className="font-medium text-foreground">{chunk}</span> },
+            { name: project.name, path: project.path },
+          )}
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">
-          A project is a folder on this machine that the agent works in.
+          {t("onboarding.onboardingGuide.aProjectIsAFolder")}
         </p>
       )}
       <form onSubmit={openTyped} className="flex flex-wrap gap-2">
@@ -348,17 +366,20 @@ function ProjectStep({
           disabled={busy}
           onClick={() => open(async () => (await api.pickFolder()).path)}
         >
-          <FolderOpenIcon /> {project ? "Choose another folder" : "Choose a folder"}
+          <FolderOpenIcon />{" "}
+          {project
+            ? t("onboarding.onboardingGuide.chooseAnotherFolder")
+            : t("onboarding.onboardingGuide.chooseAFolder")}
         </Button>
         <Input
-          aria-label="Folder path"
-          placeholder="Or type a folder's path"
+          aria-label={t("onboarding.onboardingGuide.folderPath")}
+          placeholder={t("onboarding.onboardingGuide.orTypeAFolderS")}
           className="h-8 min-w-48 flex-1"
           value={path}
           onChange={(e) => setPath(e.target.value)}
         />
         <Button type="submit" size="sm" variant="outline" disabled={busy || !path.trim()}>
-          Open
+          {t("common.open")}
         </Button>
       </form>
       {error && (
@@ -381,9 +402,10 @@ function FirstTaskStep({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const waitingFor = [!hasProvider && "a model provider", !project && "a project"].filter(
-    (item): item is string => typeof item === "string",
-  );
+  const waitingFor = [
+    !hasProvider && t("onboarding.onboardingGuide.aModelProvider"),
+    !project && t("onboarding.onboardingGuide.aProject"),
+  ].filter((item): item is string => typeof item === "string");
 
   async function start() {
     if (!project) return;
@@ -401,15 +423,15 @@ function FirstTaskStep({
   }
 
   return (
-    <Step title="Run a first task" done={false}>
+    <Step title={t("onboarding.onboardingGuide.runAFirstTask")} done={false}>
       <p className="text-sm text-muted-foreground">
         {waitingFor.length > 0
-          ? `Add ${listed(waitingFor)} first.`
-          : "Start a session and ask the agent for something small, such as explaining how the project is laid out."}
+          ? t("onboarding.onboardingGuide.addFirst", { missing: listed(waitingFor) })
+          : t("onboarding.onboardingGuide.startASessionAndAsk")}
       </p>
       <div>
         <Button type="button" size="sm" disabled={busy || waitingFor.length > 0} onClick={start}>
-          <PlayIcon /> Start the first task
+          <PlayIcon /> {t("onboarding.onboardingGuide.startTheFirstTask")}
         </Button>
       </div>
       {error && (

@@ -1,4 +1,5 @@
 import { APP_SECTIONS, sectionForPath } from "@/components/layout/app-sections";
+import { t } from "@/i18n";
 import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import logoUrl from "/logo.svg";
@@ -9,11 +10,17 @@ export default function AppRail({ path }: { path: string }) {
 
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t("layout.appRail.sections")}
       className="flex w-15 shrink-0 flex-col overflow-y-auto px-1 py-4 space-y-5 bg-iron"
     >
       <div className="flex items-center justify-center w-full gap-3">
-        <img src={logoUrl} alt="Ingenious Clan" className="flex-none" width={28} height={28} />
+        <img
+          src={logoUrl}
+          alt={t("layout.appRail.ingeniousClan")}
+          className="flex-none"
+          width={28}
+          height={28}
+        />
       </div>
       {APP_SECTIONS.filter((section) => !section.comingSoon).map((section) => {
         const isActive = section.id === active?.id;

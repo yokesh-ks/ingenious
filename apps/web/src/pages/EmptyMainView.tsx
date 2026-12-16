@@ -1,12 +1,13 @@
 import { useState } from "react";
 import OnboardingGuide from "@/features/onboarding/components/OnboardingGuide";
 import { dismissGuide, isGuideDismissed } from "@/features/onboarding/guide-state";
+import { t } from "@/i18n";
 
 function SelectProjectHint() {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-6">
       <p className="text-sm text-muted-foreground">
-        Select a project or open a folder to get started.
+        {t("pages.emptyMainView.selectAProjectOrOpen")}
       </p>
     </main>
   );

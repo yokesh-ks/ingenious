@@ -37,7 +37,9 @@ export default function ProjectPicker({ projectId }: { projectId: string }) {
           size="sm"
           variant="ghost"
           className="min-w-0"
-          aria-label={t("session.projectPicker.project", { value: project?.name ?? "loading" })}
+          aria-label={t("session.projectPicker.project", {
+            value: project?.name ?? t("session.projectPicker.loading"),
+          })}
           title={project?.path}
           disabled={!project}
         >

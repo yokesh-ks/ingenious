@@ -3,6 +3,7 @@ import { Sidebar, SidebarContent, SidebarHeader, SidebarTrigger } from "@/compon
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import ChatsNav from "@/features/session/components/ChatsNav";
 import ProjectsNav from "@/features/session/components/ProjectsNav";
+import { t } from "@/i18n";
 
 /** What the Work sidebar lists: projects (Code) or chats (Chat). */
 export type WorkMode = "code" | "chat";
@@ -42,8 +43,10 @@ export default function AppSidebar() {
     <Sidebar side="left" collapsible="offcanvas" className="h-full">
       <SidebarHeader className="gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-[26px] leading-[28px] font-display font-bold">Work</h2>
-          <SidebarTrigger aria-label="Collapse sidebar" />
+          <h2 className="text-[26px] leading-[28px] font-display font-bold">
+            {t("layout.appSidebar.work")}
+          </h2>
+          <SidebarTrigger aria-label={t("layout.appSidebar.collapseSidebar")} />
         </div>
         <ToggleGroup
           type="single"
@@ -52,14 +55,14 @@ export default function AppSidebar() {
           spacing={0}
           value={mode}
           onValueChange={choose}
-          aria-label="Work mode"
+          aria-label={t("layout.appSidebar.workMode")}
           className="w-full"
         >
           <ToggleGroupItem value="code" className="flex-1">
-            Code
+            {t("layout.appSidebar.code")}
           </ToggleGroupItem>
           <ToggleGroupItem value="chat" className="flex-1">
-            Chat
+            {t("layout.appSidebar.chat")}
           </ToggleGroupItem>
         </ToggleGroup>
       </SidebarHeader>

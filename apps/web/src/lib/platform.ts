@@ -1,10 +1,12 @@
+import { t } from "@/i18n";
+
 const isMac = () => navigator.userAgent.includes("Mac");
 
 /** The system file manager's name, as the user knows it. */
 export function fileManagerName(userAgent = navigator.userAgent) {
-  if (userAgent.includes("Mac")) return "Finder";
-  if (userAgent.includes("Windows")) return "Explorer";
-  return "file manager";
+  if (userAgent.includes("Mac")) return t("lib.platform.finder");
+  if (userAgent.includes("Windows")) return t("lib.platform.explorer");
+  return t("lib.platform.fileManager");
 }
 
 /** A keyboard shortcut, written the way this platform writes it. */

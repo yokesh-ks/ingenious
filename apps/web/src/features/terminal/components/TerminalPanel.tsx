@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useTerminal } from "@/features/terminal/hooks/use-terminal";
 import { useTheme } from "@/hooks/use-theme";
+import { t } from "@/i18n";
 
 /** The terminal's colours, taken from the page's current theme. */
 function themeColors() {
@@ -90,22 +91,22 @@ export default function TerminalPanel({
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {status === "connecting" && (
         <p role="status" className="text-xs text-muted-foreground">
-          Connecting to the terminal…
+          {t("terminal.terminalPanel.connectingToTheTerminal")}
         </p>
       )}
       {status === "closed" && (
         <p role="status" className="text-xs text-muted-foreground">
-          Disconnected from the terminal.{" "}
+          {t("terminal.terminalPanel.disconnectedFromTheTerminal")}{" "}
           <Button size="sm" variant="link" className="h-auto p-0" onClick={restart}>
-            Reconnect
+            {t("terminal.terminalPanel.reconnect")}
           </Button>
         </p>
       )}
       {status === "exited" && (
         <p role="status" className="text-xs text-muted-foreground">
-          The shell exited.{" "}
+          {t("terminal.terminalPanel.theShellExited")}{" "}
           <Button size="sm" variant="link" className="h-auto p-0" onClick={restart}>
-            Restart
+            {t("terminal.terminalPanel.restart")}
           </Button>
         </p>
       )}

@@ -4,6 +4,7 @@ import type { ApiProtocol, ProviderKeyStatus, ProviderModel } from "@/api/types"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
+import { t } from "@/i18n";
 import { ModelList } from "./ProviderKeyPanel";
 import {
   PANEL,
@@ -15,9 +16,24 @@ import {
 } from "./ProviderPanel";
 
 const PROTOCOLS: { value: ApiProtocol; label: string }[] = [
-  { value: "openai_chat", label: "OpenAI Chat Completions" },
-  { value: "openai_responses", label: "OpenAI Responses" },
-  { value: "anthropic_messages", label: "Anthropic Messages" },
+  {
+    value: "openai_chat",
+    get label() {
+      return t("settings.protocol.openaiChatCompletions");
+    },
+  },
+  {
+    value: "openai_responses",
+    get label() {
+      return t("settings.protocol.openaiResponses");
+    },
+  },
+  {
+    value: "anthropic_messages",
+    get label() {
+      return t("settings.protocol.anthropicMessages");
+    },
+  },
 ];
 
 /** Adds an API by its base URL, protocol and models. */
@@ -63,7 +79,7 @@ export default function CustomProviderPanel({
 
   async function fetchModels() {
     if (baseUrl.trim() === "" || key.trim() === "") {
-      throw new Error("Enter a base URL and an API key to fetch models.");
+      throw new Error(t("settings.customProviderPanel.enterBaseUrlAndKey"));
     }
     return api.fetchCustomProviderModels({ base_url: baseUrl, protocol, key });
   }
@@ -78,32 +94,31 @@ export default function CustomProviderPanel({
     >
       <PanelHeader
         id="custom-panel-title"
-        title="Custom provider"
-        description="Connect a relay, a self-hosted server, or any other OpenAI- or Anthropic-compatible endpoint by its base URL, protocol and models. Your key is encrypted on this computer and is never sent back to the browser."
+        title={t("settings.customProviderPanel.customProvider")}
+        description={t("settings.customProviderPanel.connectARelayASelf")}
         onBack={onClose}
       />
       <div className={PANEL_BODY}>
         <div className={PANEL_SECTION}>
           <div className="flex flex-col gap-1">
             <label htmlFor="custom-id" className="text-sm">
-              Provider ID
+              {t("settings.customProviderPanel.providerId")}
             </label>
             <Input
               id="custom-id"
-              placeholder="acme-gateway"
+              placeholder={t("settings.customProviderPanel.acmeGateway")}
               value={id}
               onChange={(e) => setId(e.target.value)}
             />
             <p className="text-sm text-muted-foreground">
-              Lowercase identifier, starting with a letter, that uniquely names this provider. It
-              cannot be changed later.
+              {t("settings.customProviderPanel.lowercaseIdentifierStartingWithA")}
             </p>
           </div>
           <label htmlFor="custom-name" className="flex flex-col gap-1 text-sm">
-            Display name
+            {t("settings.customProviderPanel.displayName")}
             <Input
               id="custom-name"
-              placeholder="Display name"
+              placeholder={t("settings.customProviderPanel.displayName")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -111,17 +126,17 @@ export default function CustomProviderPanel({
         </div>
         <div className={PANEL_SECTION}>
           <label htmlFor="custom-url" className="flex flex-col gap-1 text-sm">
-            Base URL
+            {t("settings.customProviderPanel.baseUrl")}
             <Input
               id="custom-url"
               type="url"
-              placeholder="https://gateway.example/v1"
+              placeholder={t("settings.customProviderPanel.httpsGatewayExampleV1")}
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
             />
           </label>
           <label htmlFor="custom-protocol" className="flex flex-col gap-1 text-sm">
-            API protocol
+            {t("settings.customProviderPanel.apiProtocol")}
             <select
               id="custom-protocol"
               className={`${selectClass} sm:max-w-xs`}
@@ -136,12 +151,12 @@ export default function CustomProviderPanel({
             </select>
           </label>
           <label htmlFor="custom-key" className="flex flex-col gap-1 text-sm">
-            API key
+            {t("settings.customProviderPanel.apiKey")}
             <Input
               id="custom-key"
               type="password"
               autoComplete="off"
-              placeholder="Enter your API key"
+              placeholder={t("settings.customProviderPanel.enterYourApiKey")}
               value={key}
               onChange={(e) => setKey(e.target.value)}
             />
@@ -164,10 +179,10 @@ export default function CustomProviderPanel({
       </div>
       <footer className={PANEL_FOOTER}>
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={busy || !ready}>
-          Create provider
+          {t("settings.customProviderPanel.createProvider")}
         </Button>
       </footer>
     </form>

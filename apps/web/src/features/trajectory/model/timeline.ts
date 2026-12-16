@@ -1,4 +1,5 @@
 import { formatClockMs, formatMs } from "@/features/stats/model/build-stats";
+import { t } from "@/i18n";
 import { type RecordKind, replyDuration, type TrajectoryRecord } from "./build-trajectory";
 
 /** Equal slots per operation, or recorded durations without idle gaps. */
@@ -224,15 +225,20 @@ export function tooltipLabel(span: TimelineSpan): string {
   if (span.startedAt !== null) {
     lines.push(
       span.durationMs === null
-        ? `Started ${clock(span.startedAt)}`
+        ? t("trajectory.timeline.started", { time: clock(span.startedAt) })
         : `${clock(span.startedAt)} → ${clock(span.startedAt + span.durationMs)}`,
     );
   }
   const timing = [
-    ...(span.durationMs === null ? [] : [`Total ${formatMs(span.durationMs)}`]),
+    ...(span.durationMs === null
+      ? []
+      : [t("trajectory.timeline.total", { time: formatMs(span.durationMs) })]),
     ...(span.ttftMs === null || span.decodingMs === null
       ? []
-      : [`TTFT ${formatMs(span.ttftMs)}`, `Decoding ${formatMs(span.decodingMs)}`]),
+      : [
+          t("trajectory.timeline.ttft", { time: formatMs(span.ttftMs) }),
+          t("trajectory.timeline.decoding", { time: formatMs(span.decodingMs) }),
+        ]),
   ].join(" · ");
   if (timing !== "") lines.push(timing);
   return lines.join("\n");

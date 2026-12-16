@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "@/api/client";
 import type { ReloadedExtensions } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /** Reloads every MCP server and plugin without restarting Ingenious (PRD
  * §6.1 MCP tools, §6.2 Plugin architecture), for a change made outside
@@ -24,7 +25,9 @@ export function ReloadExtensionsButton({
   };
   return (
     <Button variant="outline" className="self-start" disabled={busy} onClick={reload}>
-      {busy ? "Reloading…" : "Reload servers and plugins"}
+      {busy
+        ? t("settings.reloadExtensionsButton.reloading")
+        : t("settings.reloadExtensionsButton.reloadServersAndPlugins")}
     </Button>
   );
 }

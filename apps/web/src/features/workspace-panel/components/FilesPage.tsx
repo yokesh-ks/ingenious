@@ -1,5 +1,6 @@
 import { RefreshCwIcon } from "lucide-react";
 import type { FolderSource } from "@/api/client";
+import { t } from "@/i18n";
 import type { WorkspaceTree as Tree } from "../hooks/use-workspace-tree";
 import OpenTarget from "./OpenTarget";
 import { PaneHeader, PathLabel, ToolButton } from "./pane-parts";
@@ -21,7 +22,11 @@ export default function FilesPage({
     <div className="flex h-full min-h-0 min-w-0 flex-[1_1_auto] flex-col">
       <PaneHeader>
         <PathLabel path={rootPath} />
-        <ToolButton aria-label="Reload" title="Reload" onClick={tree.reload}>
+        <ToolButton
+          aria-label={t("workspacePanel.filesPage.reload")}
+          title={t("workspacePanel.filesPage.reload")}
+          onClick={tree.reload}
+        >
           <RefreshCwIcon aria-hidden />
         </ToolButton>
         <OpenTarget folder={folder} />

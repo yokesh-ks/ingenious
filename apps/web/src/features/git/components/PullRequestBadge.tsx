@@ -6,12 +6,13 @@ import {
 } from "lucide-react";
 import type { PullRequestState, SessionPullRequest } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
+import { type MessageKey, t } from "@/i18n";
 
-const STATES: Record<PullRequestState, { label: string; Icon: typeof GitPullRequestIcon }> = {
-  open: { label: "Open", Icon: GitPullRequestIcon },
-  draft: { label: "Draft", Icon: GitPullRequestDraftIcon },
-  merged: { label: "Merged", Icon: GitMergeIcon },
-  closed: { label: "Closed", Icon: GitPullRequestClosedIcon },
+const STATES: Record<PullRequestState, { label: MessageKey; Icon: typeof GitPullRequestIcon }> = {
+  open: { label: "git.pullRequestBadge.open", Icon: GitPullRequestIcon },
+  draft: { label: "git.pullRequestBadge.draft", Icon: GitPullRequestDraftIcon },
+  merged: { label: "git.pullRequestBadge.merged", Icon: GitMergeIcon },
+  closed: { label: "git.pullRequestBadge.closed", Icon: GitPullRequestClosedIcon },
 };
 
 /**
@@ -26,14 +27,19 @@ export default function PullRequestBadge({
   error?: string | null;
 }) {
   if (!pullRequest) return null;
-  const { label, Icon } = STATES[pullRequest.state];
+  const { label: labelKey, Icon } = STATES[pullRequest.state];
+  const label = t(labelKey);
   return (
     <a
       href={pullRequest.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Pull request #${pullRequest.number}: ${label}`}
-      title={error ? `${pullRequest.title}. Could not refresh: ${error}` : pullRequest.title}
+      aria-label={t("git.pullRequestBadge.pullRequest", { number: pullRequest.number, label })}
+      title={
+        error
+          ? t("git.pullRequestBadge.couldNotRefresh", { title: pullRequest.title, error })
+          : pullRequest.title
+      }
       className="shrink-0 rounded-md outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Badge variant={pullRequest.state === "closed" ? "secondary" : "outline"}>

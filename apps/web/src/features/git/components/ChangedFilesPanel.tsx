@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { FileChange } from "@/features/session/session-reducer";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import DiffView from "./DiffView";
 
@@ -26,17 +27,17 @@ export default function ChangedFilesPanel({
     <section aria-labelledby="changed-files-heading" className="flex min-h-0 flex-col gap-3">
       <div className="flex items-center gap-2">
         <h2 id="changed-files-heading" className="flex-1 text-sm font-semibold">
-          Changed files ({files.length})
+          {t("git.changedFilesPanel.changedFiles", { count: files.length })}
         </h2>
         {onRevertAll && files.length > 0 && !confirming && (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirming(true)}>
-            Revert all
+            {t("git.changedFilesPanel.revertAll")}
           </Button>
         )}
         {onRevertAll && files.length > 0 && confirming && (
           <>
             <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               size="sm"
@@ -47,13 +48,13 @@ export default function ChangedFilesPanel({
                 onRevertAll();
               }}
             >
-              Confirm revert
+              {t("git.changedFilesPanel.confirmRevert")}
             </Button>
           </>
         )}
       </div>
       {files.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No changes yet.</p>
+        <p className="text-xs text-muted-foreground">{t("git.changedFilesPanel.noChangesYet")}</p>
       ) : (
         <ul className="flex flex-col gap-0.5">
           {files.map((file) => (

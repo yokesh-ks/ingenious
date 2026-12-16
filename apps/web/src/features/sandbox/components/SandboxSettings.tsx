@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import type { SandboxInfo } from "@/api/types";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { t } from "@/i18n";
 
 interface SandboxSettingsProps {
   sandbox: SandboxInfo | null;
@@ -53,7 +54,7 @@ export default function SandboxSettings({
   if (!sandbox) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>Sandbox: loading…</span>
+        <span>{t("sandbox.sandboxSettings.sandboxLoading")}</span>
       </div>
     );
   }
@@ -61,37 +62,40 @@ export default function SandboxSettings({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Label htmlFor="sandbox-network" className="text-xs font-medium">
-        Network access
+        {t("sandbox.sandboxSettings.networkAccess")}
       </Label>
       <Switch
         id="sandbox-network"
         checked={networkEnabled}
         onCheckedChange={handleToggle}
         disabled={disabled || saving}
-        aria-label="Enable network access for this session"
+        aria-label={t("sandbox.sandboxSettings.enableNetworkAccessForThis")}
       />
       <Label htmlFor="sandbox-my-browser" className="text-xs font-medium">
-        Use my browser
+        {t("sandbox.sandboxSettings.useMyBrowser")}
       </Label>
       <Switch
         id="sandbox-my-browser"
         checked={useMyBrowser}
         onCheckedChange={handleBrowserToggle}
         disabled={disabled || saving}
-        aria-label="Let the agent work in tabs of your own browser for this session"
+        aria-label={t("sandbox.sandboxSettings.letTheAgentWorkIn")}
         aria-describedby="sandbox-my-browser-warning"
       />
       <span id="sandbox-my-browser-warning" className="text-xs text-muted-foreground">
-        The agent works in tabs of your Chrome or Edge with your sign-ins, after you approve each
-        tab.
+        {t("sandbox.sandboxSettings.theAgentWorksInTabs")}
       </span>
-      {saving && <span className="text-xs text-muted-foreground">Saving…</span>}
+      {saving && <span className="text-xs text-muted-foreground">{t("common.saving")}</span>}
       {error && (
         <span className="text-xs text-destructive" role="alert">
           {error}
         </span>
       )}
-      {!sandbox.active && <span className="text-xs text-muted-foreground">(Sandbox inactive)</span>}
+      {!sandbox.active && (
+        <span className="text-xs text-muted-foreground">
+          {t("sandbox.sandboxSettings.sandboxInactive")}
+        </span>
+      )}
     </div>
   );
 }

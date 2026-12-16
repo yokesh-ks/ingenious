@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { ctrlShortcutLabel, primaryShortcutLabel, shortcutLabel } from "@/lib/platform";
 
 export interface Shortcut {
@@ -10,14 +11,64 @@ export interface Shortcut {
  * `components/ui/sidebar.tsx`, `workspace-panel/components/WorkspacePanel.tsx`
  * and `session/components/SessionRowActions.tsx`). */
 export const SHORTCUTS: Shortcut[] = [
-  { action: "Toggle sidebar", keys: () => primaryShortcutLabel("B") },
-  { action: "Toggle workspace panel", keys: () => shortcutLabel("shift", "B") },
-  { action: "Open workspace files", keys: () => shortcutLabel("alt", "P") },
-  { action: "Open a new terminal", keys: () => ctrlShortcutLabel("`") },
-  { action: "Toggle fullscreen", keys: () => shortcutLabel("alt", "↩") },
-  { action: "Split the pane", keys: () => primaryShortcutLabel("\\") },
-  { action: "Close the tab", keys: () => shortcutLabel("alt", "W") },
-  { action: "Rename the session", keys: () => shortcutLabel("alt", "G") },
-  { action: "Fork the session", keys: () => shortcutLabel("shift", "F") },
-  { action: "Archive the session", keys: () => shortcutLabel("alt", "A") },
+  {
+    get action() {
+      return t("settings.shortcut.toggleSidebar");
+    },
+    keys: () => primaryShortcutLabel("B"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.toggleWorkspacePanel");
+    },
+    keys: () => shortcutLabel("shift", "B"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.openWorkspaceFiles");
+    },
+    keys: () => shortcutLabel("alt", "P"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.openANewTerminal");
+    },
+    keys: () => ctrlShortcutLabel("`"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.toggleFullscreen");
+    },
+    keys: () => shortcutLabel("alt", "↩"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.splitThePane");
+    },
+    keys: () => primaryShortcutLabel("\\"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.closeTheTab");
+    },
+    keys: () => shortcutLabel("alt", "W"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.renameTheSession");
+    },
+    keys: () => shortcutLabel("alt", "G"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.forkTheSession");
+    },
+    keys: () => shortcutLabel("shift", "F"),
+  },
+  {
+    get action() {
+      return t("settings.shortcut.archiveTheSession");
+    },
+    keys: () => shortcutLabel("alt", "A"),
+  },
 ];

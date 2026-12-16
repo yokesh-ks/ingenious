@@ -4,6 +4,7 @@ import type { SharedSession } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import SessionView from "@/features/session/components/SessionView";
 import { useSession } from "@/features/session/hooks/use-session";
+import { t } from "@/i18n";
 import { shareApi, sharedSource } from "../api/share-api";
 
 type About = { kind: "loading" } | { kind: "found"; session: SharedSession } | { kind: "gone" };
@@ -44,7 +45,7 @@ export default function SharedSessionPage({ token }: { token: string }) {
   if (about.kind === "gone") {
     return (
       <main className="flex h-svh items-center justify-center p-6 text-sm text-muted-foreground">
-        This link does not exist or was revoked.
+        {t("share.sharedSessionPage.thisLinkDoesNotExist")}
       </main>
     );
   }
@@ -55,22 +56,26 @@ export default function SharedSessionPage({ token }: { token: string }) {
     <main className="flex h-svh flex-col bg-background">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
         <div className="flex min-w-0 flex-col">
-          <h1 className="truncate text-sm font-medium">{title || "Shared session"}</h1>
+          <h1 className="truncate text-sm font-medium">
+            {title || t("share.sharedSessionPage.sharedSession")}
+          </h1>
           {projectName && <p className="truncate text-xs text-muted-foreground">{projectName}</p>}
         </div>
         <Badge variant="secondary" className="ml-auto shrink-0">
           <EyeIcon aria-hidden className="size-3" />
-          Read-only
+          {t("share.sharedSessionPage.readOnly")}
         </Badge>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-4">
         {!connected && (
           <p role="status" className="text-center text-xs text-muted-foreground">
-            Connecting…
+            {t("share.sharedSessionPage.connecting")}
           </p>
         )}
         {loaded && state.messages.length === 0 && (
-          <p className="text-center text-sm text-muted-foreground">Nothing has happened yet.</p>
+          <p className="text-center text-sm text-muted-foreground">
+            {t("share.sharedSessionPage.nothingHasHappenedYet")}
+          </p>
         )}
         <div className="flex min-h-0 flex-1">
           <SessionView

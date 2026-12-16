@@ -1,4 +1,5 @@
 import { languageOf } from "@/components/markdown/code-tools";
+import { t } from "@/i18n";
 
 /** The ways a file tab can show a file. */
 export type ViewerId = "markdown" | "code" | "text" | "image" | "pdf" | "html" | "sheet" | "office";
@@ -12,14 +13,66 @@ export interface Viewer {
   bytes?: boolean;
 }
 
-const MARKDOWN: Viewer = { id: "markdown", title: "Markdown", wrap: false };
-const CODE: Viewer = { id: "code", title: "Code", wrap: true };
-const TEXT: Viewer = { id: "text", title: "Plain text", wrap: true };
-const IMAGE: Viewer = { id: "image", title: "Image", wrap: false, bytes: true };
-const PDF: Viewer = { id: "pdf", title: "PDF", wrap: false, bytes: true };
-const HTML: Viewer = { id: "html", title: "HTML", wrap: false };
-const SHEET: Viewer = { id: "sheet", title: "Spreadsheet", wrap: false, bytes: true };
-const OFFICE: Viewer = { id: "office", title: "Office document", wrap: false, bytes: true };
+const MARKDOWN: Viewer = {
+  id: "markdown",
+  get title() {
+    return t("workspacePanel.viewer.markdown");
+  },
+  wrap: false,
+};
+const CODE: Viewer = {
+  id: "code",
+  get title() {
+    return t("workspacePanel.viewer.code");
+  },
+  wrap: true,
+};
+const TEXT: Viewer = {
+  id: "text",
+  get title() {
+    return t("workspacePanel.viewer.text");
+  },
+  wrap: true,
+};
+const IMAGE: Viewer = {
+  id: "image",
+  get title() {
+    return t("workspacePanel.viewer.image");
+  },
+  wrap: false,
+  bytes: true,
+};
+const PDF: Viewer = {
+  id: "pdf",
+  get title() {
+    return t("workspacePanel.viewer.pdf");
+  },
+  wrap: false,
+  bytes: true,
+};
+const HTML: Viewer = {
+  id: "html",
+  get title() {
+    return t("workspacePanel.viewer.html");
+  },
+  wrap: false,
+};
+const SHEET: Viewer = {
+  id: "sheet",
+  get title() {
+    return t("workspacePanel.viewer.sheet");
+  },
+  wrap: false,
+  bytes: true,
+};
+const OFFICE: Viewer = {
+  id: "office",
+  get title() {
+    return t("workspacePanel.viewer.office");
+  },
+  wrap: false,
+  bytes: true,
+};
 
 const nameOf = (path: string) => (path.split("/").pop() ?? path).toLowerCase();
 
@@ -82,15 +135,15 @@ export function fileFailure(status: number, message: string): FileFailure {
 export function failureLine(failure: FileFailure): string {
   switch (failure.kind) {
     case "not-found":
-      return "File not found. It may have been moved or deleted.";
+      return t("workspacePanel.filePreview.notFound");
     case "too-large":
-      return "This file exceeds the 2 MB limit and cannot be read.";
+      return t("workspacePanel.filePreview.tooLarge");
     case "not-text":
-      return "Preview is not available for this file type yet.";
+      return t("workspacePanel.filePreview.notText");
     case "not-regular":
-      return "Not a regular file, nothing to display.";
+      return t("workspacePanel.filePreview.notRegular");
     case "other":
-      return `Read failed: ${failure.message}`;
+      return t("workspacePanel.readFailed", { error: failure.message });
   }
 }
 

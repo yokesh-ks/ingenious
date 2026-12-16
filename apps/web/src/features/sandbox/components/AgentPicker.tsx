@@ -2,6 +2,7 @@ import { BotIcon, CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-r
 import { useEffect, useRef, useState } from "react";
 import type { ProjectAgents } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 interface AgentPickerProps {
   /** The project agent the session acts as; `null` for the default agent. */
@@ -52,14 +53,18 @@ export default function AgentPicker({
   }
 
   const options = [
-    { name: null, label: "Default agent", description: "Every tool, no extra instructions" },
+    {
+      name: null,
+      label: t("sandbox.agentPicker.defaultAgent"),
+      description: t("sandbox.agentPicker.defaultAgentDescription"),
+    },
     ...listed.map((a) => ({
       name: a.name,
       label: a.name,
       description: a.tools ? `${a.description} · ${a.tools.join(", ")}` : a.description,
     })),
   ];
-  const label = agent ?? "Default agent";
+  const label = agent ?? t("sandbox.agentPicker.defaultAgent");
 
   return (
     <div ref={root} className="relative">
@@ -69,7 +74,7 @@ export default function AgentPicker({
         variant="ghost"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Agent: ${label}`}
+        aria-label={t("sandbox.agentPicker.agent", { label })}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >
@@ -80,7 +85,7 @@ export default function AgentPicker({
       {open && (
         <div
           role="menu"
-          aria-label="Agent"
+          aria-label={t("sandbox.agentPicker.agent2")}
           className="absolute bottom-full left-0 z-10 mb-1 max-h-96 w-72 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {options.map((option) => (

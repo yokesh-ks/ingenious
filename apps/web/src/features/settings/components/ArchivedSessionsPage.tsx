@@ -6,6 +6,7 @@ import type { Session } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { t } from "@/i18n";
 
 interface ArchivedSessionWithProject extends Session {
   projectName: string;
@@ -35,7 +36,7 @@ export default function ArchivedSessionsPage() {
         });
         // Archived chats have no project; they share a group of their own.
         allArchived.push(
-          ...chats.filter((c) => c.archived).map((c) => ({ ...c, projectName: "Chats" })),
+          ...chats.filter((c) => c.archived).map((c) => ({ ...c, projectName: t("common.chats") })),
         );
 
         allArchived.sort(
@@ -70,9 +71,13 @@ export default function ArchivedSessionsPage() {
   }
 
   async function deleteSession(session: ArchivedSessionWithProject) {
-    const files =
-      session.kind === "chat" ? " Its scratch folder and every file in it are deleted too." : "";
-    if (!window.confirm(`Permanently delete "${session.title}"? This cannot be undone.${files}`)) {
+    const question = t(
+      session.kind === "chat"
+        ? "settings.archivedSessionsPage.confirmDeleteChat"
+        : "settings.archivedSessionsPage.confirmDelete",
+      { title: session.title },
+    );
+    if (!window.confirm(question)) {
       return;
     }
     setError(null);
@@ -105,7 +110,9 @@ export default function ArchivedSessionsPage() {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2Icon className="size-8 animate-spin text-muted-foreground" />
-        <span className="ml-3 text-muted-foreground">Loading archived sessions…</span>
+        <span className="ml-3 text-muted-foreground">
+          {t("settings.archivedSessionsPage.loadingArchivedSessions")}
+        </span>
       </div>
     );
   }
@@ -114,7 +121,7 @@ export default function ArchivedSessionsPage() {
     return (
       <div className="flex items-center justify-center gap-2 py-12 text-destructive">
         <AlertCircleIcon className="size-6" />
-        <span>Failed to load archived sessions: {error}</span>
+        <span>{t("settings.archivedSessionsPage.failedToLoadArchivedSessions", { error })}</span>
       </div>
     );
   }
@@ -125,10 +132,11 @@ export default function ArchivedSessionsPage() {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <ArchiveIcon className="size-12 text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium">No archived sessions</h3>
+        <h3 className="text-lg font-medium">
+          {t("settings.archivedSessionsPage.noArchivedSessions")}
+        </h3>
         <p className="text-muted-foreground mt-1">
-          Sessions you archive will appear here. Archive a session from its menu in the Work
-          section.
+          {t("settings.archivedSessionsPage.sessionsYouArchiveWillAppear")}
         </p>
       </div>
     );
@@ -155,8 +163,11 @@ export default function ArchivedSessionsPage() {
                       <div className="min-w-0 flex-1">
                         <h4 className="font-medium truncate">{session.title}</h4>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Archived{" "}
-                          {formatDistanceToNow(new Date(session.updated_at), { addSuffix: true })}
+                          {t("settings.archivedSessionsPage.archived", {
+                            value: formatDistanceToNow(new Date(session.updated_at), {
+                              addSuffix: true,
+                            }),
+                          })}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -167,7 +178,7 @@ export default function ArchivedSessionsPage() {
                           disabled={isPending}
                         >
                           <RotateCcwIcon className="size-3.5 mr-1.5" />
-                          Restore
+                          {t("settings.archivedSessionsPage.restore")}
                         </Button>
                         <Button
                           variant="destructive"
@@ -176,7 +187,7 @@ export default function ArchivedSessionsPage() {
                           disabled={isPending}
                         >
                           <Trash2Icon className="size-3.5 mr-1.5" />
-                          Delete
+                          {t("common.delete")}
                         </Button>
                       </div>
                     </div>

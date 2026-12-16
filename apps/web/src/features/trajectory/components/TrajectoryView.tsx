@@ -2,6 +2,7 @@ import { ClockIcon, SearchIcon, SquareMinusIcon, SquarePlusIcon } from "lucide-r
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SessionEnvelope } from "@/api/types";
 import { formatMs } from "@/features/stats/model/build-stats";
+import { t } from "@/i18n";
 import { useQueryParam } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import {
@@ -46,7 +47,7 @@ function rowMeta(record: TrajectoryRecord): string {
     const duration = replyDuration(record);
     const parts = [
       ...(duration === null ? [] : [formatMs(duration)]),
-      ...(record.usage ? [`${record.usage.output} tok`] : []),
+      ...(record.usage ? [t("trajectory.tokens", { count: record.usage.output })] : []),
     ];
     return parts.join(" · ");
   }
@@ -56,7 +57,11 @@ function rowMeta(record: TrajectoryRecord): string {
 function rowLabel(record: TrajectoryRecord): string {
   const kind = record.kind.toUpperCase();
   return record.kind === "assistant"
-    ? `Request ${record.request}, ${kind}, ${record.preview}`
+    ? t("trajectory.trajectoryView.requestRow", {
+        request: record.request,
+        kind,
+        preview: record.preview,
+      })
     : `${kind}, ${record.preview}`;
 }
 
@@ -169,16 +174,18 @@ function RecordRow({
               inActiveTurn && "bg-blue-500/20 text-blue-700 dark:text-blue-300",
             )}
           >
-            <span className="@max-[620px]:hidden">Turn {record.turn}</span>
+            <span className="@max-[620px]:hidden">
+              {t("trajectory.trajectoryView.turn", { turn: record.turn })}
+            </span>
             <span className="hidden @max-[620px]:inline">#{record.turn}</span>
           </span>
         )}
         {record.kind === "assistant" && (
           <button
             type="button"
-            aria-label={`Request #${record.request}`}
+            aria-label={t("trajectory.trajectoryView.request", { request: record.request })}
             aria-pressed={requestSelected}
-            title={`Request #${record.request}`}
+            title={t("trajectory.trajectoryView.request", { request: record.request })}
             onClick={(e) => {
               e.stopPropagation();
               onSelect(requestIdOf(record));
@@ -218,9 +225,9 @@ function SummaryRow({
   const kind = row.type === "turn" ? "turn" : "assistant";
   return (
     <tr
-      aria-label={`Collapsed ${kind} summary, ${row.summary}`}
+      aria-label={t("trajectory.trajectoryView.collapsedSummary", { kind, summary: row.summary })}
       tabIndex={0}
-      title="Open this group"
+      title={t("trajectory.trajectoryView.openThisGroup")}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -251,8 +258,15 @@ function FoldButton({
   return (
     <button
       type="button"
-      aria-label={`${folded ? "Expand" : "Collapse"} ${label.toLowerCase()}`}
-      title={`${folded ? "Expand" : "Collapse"} ${label.toLowerCase()}`}
+      aria-label={t(
+        folded ? "trajectory.trajectoryView.expand" : "trajectory.trajectoryView.collapse",
+        {
+          what: label.toLocaleLowerCase(),
+        },
+      )}
+      title={t(folded ? "trajectory.trajectoryView.expand" : "trajectory.trajectoryView.collapse", {
+        what: label.toLocaleLowerCase(),
+      })}
       aria-pressed={folded}
       onClick={onToggle}
       className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:text-foreground"
@@ -413,17 +427,24 @@ export default function TrajectoryView({
     selection?.type === "request" ? selection.reply.turn : (selection?.record.turn ?? null);
 
   return (
-    <section aria-label="Trajectory" className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+    <section
+      aria-label={t("trajectory.trajectoryView.trajectory")}
+      className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
+    >
       <div
         role="toolbar"
-        aria-label="Trajectory toolbar"
+        aria-label={t("trajectory.trajectoryView.trajectoryToolbar")}
         className="flex items-center gap-1 border-b px-1 py-1"
       >
         <button
           type="button"
-          aria-label="Use actual duration"
+          aria-label={t("trajectory.trajectoryView.useActualDuration")}
           aria-pressed={actualDuration}
-          title={actualDuration ? "Use equal-width operations" : "Use actual duration"}
+          title={
+            actualDuration
+              ? t("trajectory.trajectoryView.useEqualWidthOperations")
+              : t("trajectory.trajectoryView.useActualDuration")
+          }
           onClick={() => {
             const next = !actualDuration;
             setActualDuration(next);
@@ -437,10 +458,10 @@ export default function TrajectoryView({
           className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
         >
           <ClockIcon aria-hidden className="size-3" />
-          Duration
+          {t("trajectory.trajectoryView.duration")}
         </button>
         <FoldButton
-          label="Turns"
+          label={t("trajectory.trajectoryView.turns")}
           folded={turns}
           onToggle={() => {
             setTurns((v) => !v);
@@ -448,7 +469,7 @@ export default function TrajectoryView({
           }}
         />
         <FoldButton
-          label="Calls"
+          label={t("trajectory.trajectoryView.calls")}
           folded={calls}
           onToggle={() => {
             setCalls((v) => !v);
@@ -459,8 +480,8 @@ export default function TrajectoryView({
           <SearchIcon aria-hidden className="size-3 text-muted-foreground" />
           <input
             type="search"
-            aria-label="Search trajectory"
-            placeholder="Search"
+            aria-label={t("trajectory.trajectoryView.searchTrajectory")}
+            placeholder={t("common.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="min-w-0 flex-1 bg-transparent outline-none"
@@ -506,18 +527,23 @@ export default function TrajectoryView({
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >
-                {loadingOlder ? "Loading earlier history…" : "Load earlier history"}
+                {loadingOlder
+                  ? t("trajectory.trajectoryView.loadingEarlierHistory")
+                  : t("trajectory.trajectoryView.loadEarlierHistory")}
               </button>
             </p>
           )}
           {records.length === 0 ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">
               {loaded
-                ? "No records yet. The trajectory fills in once the agent has run a turn."
-                : "Loading trajectory…"}
+                ? t("trajectory.trajectoryView.noRecordsYetTheTrajectory")
+                : t("trajectory.trajectoryView.loadingTrajectory")}
             </p>
           ) : (
-            <table aria-label="Trajectory ledger" className="w-full table-fixed border-collapse">
+            <table
+              aria-label={t("trajectory.trajectoryView.trajectoryLedger")}
+              className="w-full table-fixed border-collapse"
+            >
               <tbody>
                 {shown.map((row) =>
                   row.type === "record" ? (

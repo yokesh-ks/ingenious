@@ -1,6 +1,7 @@
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { type RefObject, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /** The layout shared by the provider configuration pages: sections split by
  * dividers, with the actions at the very end. */
@@ -30,7 +31,7 @@ export function PanelHeader({
         className="-ml-2 @2xl/providers:hidden"
         onClick={onBack}
       >
-        <ArrowLeftIcon /> Back to providers
+        <ArrowLeftIcon /> {t("settings.providerPanel.backToProviders")}
       </Button>
       <div className="flex w-full items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -43,7 +44,7 @@ export function PanelHeader({
           type="button"
           size="icon-sm"
           variant="ghost"
-          aria-label="Close"
+          aria-label={t("common.close")}
           className="hidden @2xl/providers:inline-flex"
           onClick={onBack}
         >

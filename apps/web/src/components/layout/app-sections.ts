@@ -8,6 +8,7 @@ import {
   SettingsIcon,
   ShapesIcon,
 } from "lucide-react";
+import { t } from "@/i18n";
 
 export interface AppSection {
   id: string;
@@ -20,19 +21,66 @@ export interface AppSection {
 
 /** The global icon rail's sections, in order (PRD §6.2 App navigation). */
 export const APP_SECTIONS: AppSection[] = [
-  { id: "work", label: "Work", to: "/", icon: LayersIcon },
-  { id: "artifacts", label: "Artifacts", to: "/artifacts", icon: ShapesIcon, comingSoon: true },
-  { id: "scheduled", label: "Scheduled", to: "/scheduled", icon: CalendarClockIcon },
-  { id: "plugins", label: "Plugins", to: "/plugins", icon: PuzzleIcon, comingSoon: true },
-  { id: "sites", label: "Sites", to: "/sites", icon: GlobeIcon, comingSoon: true },
+  {
+    id: "work",
+    get label() {
+      return t("layout.section.work");
+    },
+    to: "/",
+    icon: LayersIcon,
+  },
+  {
+    id: "artifacts",
+    get label() {
+      return t("layout.section.artifacts");
+    },
+    to: "/artifacts",
+    icon: ShapesIcon,
+    comingSoon: true,
+  },
+  {
+    id: "scheduled",
+    get label() {
+      return t("layout.section.scheduled");
+    },
+    to: "/scheduled",
+    icon: CalendarClockIcon,
+  },
+  {
+    id: "plugins",
+    get label() {
+      return t("layout.section.plugins");
+    },
+    to: "/plugins",
+    icon: PuzzleIcon,
+    comingSoon: true,
+  },
+  {
+    id: "sites",
+    get label() {
+      return t("layout.section.sites");
+    },
+    to: "/sites",
+    icon: GlobeIcon,
+    comingSoon: true,
+  },
   {
     id: "code-review",
-    label: "Code Review",
+    get label() {
+      return t("layout.section.codeReview");
+    },
     to: "/code-review",
     icon: GitPullRequestIcon,
     comingSoon: true,
   },
-  { id: "settings", label: "Settings", to: "/settings", icon: SettingsIcon },
+  {
+    id: "settings",
+    get label() {
+      return t("layout.section.settings");
+    },
+    to: "/settings",
+    icon: SettingsIcon,
+  },
 ];
 
 /** The section `path` belongs to; `null` for a path no section owns. */
