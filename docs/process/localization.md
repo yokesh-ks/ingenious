@@ -49,6 +49,26 @@ The check fails on a translation with no record. Stale and draft strings
 are reported, not refused, so English can change without blocking work.
 A language is released only after a native speaker has reviewed it.
 
+## The technical glossary
+
+`locales/glossary.json` is the one glossary for the Rust UI, Android and
+the Chrome extension (issue #645):
+
+- **`keep`** lists terms that stay exactly as written in every language,
+  such as `API`, `JWT`, `GitHub` and `MCP`. A translation that changes
+  one fails `translations -- check`.
+- **`terms`** gives each language's preferred words for the rest, such as
+  `sesión` for "session". The check counts strings that use another word;
+  `translations -- check --terms` lists them for the reviewer.
+- Code in backticks and command-line flags such as `--amend` stay as
+  written, in strings and in help pages, and the pseudo-locale leaves them
+  untouched.
+
+Code, file names, identifiers, stack traces, command output and error
+codes are never passed through translation. The UI shows them as data
+from the host, and only looks up catalogue keys for its own words and for
+the host's coded errors.
+
 ## Checking with the pseudo-locale
 
 The pseudo-locale `en-XA` shows English with every letter accented,

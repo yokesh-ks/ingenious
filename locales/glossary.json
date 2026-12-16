@@ -1,0 +1,40 @@
+{
+  "about": "Shared by the Rust UI, Android and the Chrome extension (issue #645). 'keep' terms stay exactly as written in every language. 'terms' gives each language's preferred word for the rest. See docs/process/localization.md.",
+  "keep": [
+    "AGENTS.md",
+    "API",
+    "async",
+    "Cargo",
+    "CLI",
+    "Docker",
+    "Git",
+    "GitHub",
+    "HTTP",
+    "HTTPS",
+    "Ingenious",
+    "JSON",
+    "JWT",
+    "Markdown",
+    "MCP",
+    "npm",
+    "OAuth",
+    "SDK",
+    "SSH",
+    "URL",
+    "WebSocket",
+    "YAML"
+  ],
+  "terms": {
+    "agent": { "es": ["agente", "agentes"] },
+    "approval": { "es": ["aprobación", "aprobaciones", "aprobar"] },
+    "branch": { "es": ["rama", "ramas"] },
+    "model": { "es": ["modelo", "modelos"] },
+    "project": { "es": ["proyecto", "proyectos"] },
+    "prompt": { "es": ["instrucción", "instrucciones"] },
+    "provider": { "es": ["proveedor", "proveedores"] },
+    "session": { "es": ["sesión", "sesiones"] },
+    "settings": { "es": ["configuración"] },
+    "skill": { "es": ["habilidad", "habilidades"] },
+    "token": { "es": ["token", "tokens"] }
+  }
+}

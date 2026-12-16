@@ -115,7 +115,7 @@ mod tests {
         let spanish = in_language("es", || {
             host_error(&coded("skill_not_found", r#"{"id":"lint"}"#))
         });
-        assert_eq!(spanish, "No hay ninguna skill llamada lint.");
+        assert_eq!(spanish, "No hay ninguna habilidad llamada lint.");
     }
 
     #[test]

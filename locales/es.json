@@ -227,7 +227,7 @@
   "hostError.sessionNotFound": "Esta sesión ya no existe.",
   "hostError.sessionRunning": "Esta sesión sigue en marcha. Detenla primero.",
   "hostError.shareLinkRevoked": "Este enlace no existe o se ha revocado.",
-  "hostError.skillNotFound": "No hay ninguna skill llamada {id}.",
+  "hostError.skillNotFound": "No hay ninguna habilidad llamada {id}.",
   "hostError.turnRunning": "Podrás cambiarlo cuando termine el turno actual.",
   "inbox.inboxBell.approve": "Aprobar",
   "inbox.inboxBell.deny": "Denegar",

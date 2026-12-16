@@ -7,6 +7,7 @@
 //! lacks falls back to English, so a page never shows a bare key.
 
 pub mod formats;
+pub mod glossary;
 pub mod review;
 
 use std::collections::HashMap;
@@ -198,8 +199,12 @@ pub fn pseudo(text: &str) -> String {
     let mut letters: usize = 0;
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '{' || c == '<' {
-            let close = if c == '{' { '}' } else { '>' };
+        if matches!(c, '{' | '<' | '`') {
+            let close = match c {
+                '{' => '}',
+                '<' => '>',
+                _ => '`',
+            };
             out.push(c);
             for inner in chars.by_ref() {
                 out.push(inner);
@@ -322,6 +327,7 @@ mod pseudo_tests {
     fn the_pseudo_locale_keeps_placeholders_and_tags() {
         let text = pseudo("Hi {name}, <b>go</b>");
         assert!(text.contains("{name}") && text.contains("<b>") && text.contains("</b>"));
+        assert!(pseudo("Run `git status` now").contains("`git status`"));
         assert!(
             translate(PSEUDO.id, "session.chatsNav.newChatIn", &[("name", "Ops")]).contains("Ops")
         );

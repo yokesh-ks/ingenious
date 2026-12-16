@@ -2,8 +2,9 @@
 //!
 //! ```sh
 //! # Report reviewed, draft, stale and missing strings; fail on a
-//! # translation with no record.
-//! cargo run -q -p i18n --example translations -- check
+//! # translation with no record or one that breaks the glossary.
+//! # --terms lists strings that do not use the glossary's preferred word.
+//! cargo run -q -p i18n --example translations -- check [--terms]
 //! # Record keys of `es` as drafts made from today's English: the keys
 //! # named, or every translated key without a current record.
 //! cargo run -q -p i18n --example translations -- stamp es [keys..]
@@ -13,7 +14,10 @@
 
 use std::{collections::BTreeMap, fs, path::PathBuf, process::ExitCode};
 
-use i18n::review::{self, Status};
+use i18n::{
+    glossary::Glossary,
+    review::{self, Status},
+};
 use serde_json::Value;
 
 fn locales() -> PathBuf {
@@ -37,6 +41,8 @@ fn main() -> ExitCode {
         Some("check") => {
             let mut failed = false;
             let mut lines = Vec::new();
+            let glossary = Glossary::shared();
+            let verbose = args.iter().any(|a| a == "--terms");
             for locale in i18n::CATALOGUES.iter().filter(|l| l.id != i18n::SOURCE) {
                 let out = review::report(&english, &texts(locale.id), &meta(locale.id));
                 lines.push(format!(
@@ -53,6 +59,39 @@ fn main() -> ExitCode {
                 for key in &out.unrecorded {
                     eprintln!("no review record: {} {key}", locale.id);
                     failed = true;
+                }
+                let theirs = texts(locale.id);
+                let mut off = 0;
+                for (key, english_text) in &english {
+                    let Some(text) = theirs.get(key).filter(|t| !t.is_empty()) else {
+                        continue;
+                    };
+                    for reason in glossary.broken(english_text, text) {
+                        eprintln!("glossary: {} {key} {reason}", locale.id);
+                        failed = true;
+                    }
+                    for term in glossary.off_glossary(locale.id, english_text, text) {
+                        off += 1;
+                        if verbose {
+                            eprintln!(
+                                "term: {} {key} does not use the word for \"{term}\"",
+                                locale.id
+                            );
+                        }
+                    }
+                }
+                for (language, topic, page) in i18n::HELP.iter().filter(|(l, ..)| *l == locale.id) {
+                    let english_page = i18n::help(i18n::SOURCE, topic).unwrap_or_default();
+                    for reason in glossary.broken(english_page, page) {
+                        eprintln!("glossary: help/{language}/{topic}.md {reason}");
+                        failed = true;
+                    }
+                }
+                if off > 0 {
+                    lines.push(format!(
+                        "{} {off} strings off the glossary (--terms lists them)",
+                        locale.id
+                    ));
                 }
             }
             println!("i18n review: {}", lines.join("; "));
