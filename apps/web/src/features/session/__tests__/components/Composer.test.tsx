@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import type { FoundSession } from "@/api/types";
+import { setLocale } from "@/i18n";
 import Composer from "../../components/Composer";
 
 function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
@@ -16,6 +17,15 @@ function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
 }
 
 describe("Composer", () => {
+  afterEach(() => setLocale("en"));
+
+  it("speaks the language chosen in Settings", () => {
+    setLocale("es");
+    render(<Composer onSend={vi.fn(() => true)} />);
+    expect(screen.getByPlaceholderText("Pide a Ingenious que haga algo…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar mensaje" })).toBeInTheDocument();
+  });
+
   it("disables the send button until there is text", async () => {
     const { input, button } = setup();
     expect(button).toBeDisabled();

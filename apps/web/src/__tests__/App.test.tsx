@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@/i18n";
 import { fakeFetch } from "@/test/fake-fetch";
 import { FakeSocket } from "@/test/fake-socket";
 import App from "../App";
@@ -12,6 +13,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
+  setLocale("en");
+  localStorage.clear();
 });
 
 describe("App", () => {
@@ -157,6 +160,26 @@ describe("App", () => {
     // It opens on the first page, in place of /settings in the history.
     expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/settings/appearance");
+  });
+
+  it("switches the whole UI's language from Settings, and back", async () => {
+    fakeFetch({ "GET /api/projects": [], "GET /api/settings/providers": [] });
+    window.history.replaceState(null, "", "/settings/appearance");
+    render(<App />);
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "Language" }),
+      "Español",
+    );
+
+    expect(await screen.findByRole("heading", { name: "Apariencia" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Configuración" });
+    expect(within(nav).getByRole("link", { name: "Notificaciones" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Oscuro" })).toBeInTheDocument();
+    expect(localStorage.getItem("ingenious-language")).toBe("es");
+
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Idioma" }), "English");
+    expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("gives Settings its own sidebar, one URL per page", async () => {
