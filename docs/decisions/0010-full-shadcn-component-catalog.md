@@ -2,7 +2,7 @@
 
 Forge is now Ingenious; see ADR 0016.
 
-- **Status:** Proposed
+- **Status:** Superseded by 0025
 - **Date:** 2026-11-06
 - **PRD:** §8 Architecture (Frontend: React and TypeScript SPA)
 

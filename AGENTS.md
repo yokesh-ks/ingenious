@@ -6,7 +6,9 @@ Ingenious is a web-native coding harness (Agent, web platform and
 board). The repository holds a working implementation: a Rust backend
 (`server/`) that runs an agent over a local project, and a React web UI
 (`apps/web/`) with the session view, workspace panel, and Trajectory and
-Statistics tabs. It is pre-release. The PRD is Draft v2.0: Part I is
+Statistics tabs. The React UI is being replaced by one Pure-Rust Dioxus UI
+for desktop and web in `apps/ui/` (Epic #615, ADR
+[0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)). It is pre-release. The PRD is Draft v2.0: Part I is
 Ingenious 2.0 (nine SideRail features, packages, and desktop, Android,
 Chrome extension and website surfaces, tracked by Epic #399 on the branch
 `epic/ingenious-2.0`), and Appendix A keeps the first-release

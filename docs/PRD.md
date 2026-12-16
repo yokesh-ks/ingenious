@@ -78,8 +78,8 @@ Ingenious is distributed as a **modular package ecosystem**:
 
 | Surface | Purpose |
 | :--- | :--- |
-| **Desktop App** | Native personal workbench; runs a background host daemon so agents, schedules and jobs continue when the window is closed |
-| **Web App** | Browser access to the same workbench through a paired host (`npx ingenious` starts the host and opens it) |
+| **Desktop App** | Native personal workbench built from the shared Pure-Rust UI; runs or connects to a local host, and a background host daemon keeps agents, schedules and jobs running when the window is closed |
+| **Web App** | The same Pure-Rust UI compiled for the browser, connected to a paired host (`npx ingenious` starts the host and opens it) |
 | **Android App** | Paired companion and remote-control client (remote chat and remote control) |
 | **Chrome Extension** | Browser interaction, page context, browsing agent and WebFetch |
 | **Marketing Website** | Public site built in Astro with a clean, minimal theme and shadcn-style components |
@@ -140,9 +140,11 @@ Ingenious is distributed as a **modular package ecosystem**:
 Ingenious uses a two-layer architecture without exposing implementation
 detail to end users:
 
-- **Orchestration shell:** owns multi-window UX, Git review, previews,
-  terminals, automation setup, platform permissions, updates and
-  notifications.
+- **Shared Pure-Rust UI:** one UI codebase builds as both the desktop app
+  and the web app. It owns presentation only: view state, layout,
+  rendering and input. It renders Git review, previews, terminals,
+  automation setup and notifications, and reaches platform features
+  through capability traits.
 - **Local core engine (host):** the Rust host. It owns agent execution,
   the tool registry, permissions, policy rules, persistence, scheduling,
   bots, review, security, usage polling, pairing and remote control.
@@ -159,10 +161,51 @@ detail to end users:
 - **Observability:** structured logs, optional error reporting and a
   developer inspector. No telemetry by default.
 
-**Stacks:** Rust for the host; TypeScript and React for the web UI, the
-desktop shell's UI, the Chrome extension and shared packages; Kotlin and
-Jetpack Compose for Android; Astro for the marketing website. The desktop
-shell's framework is chosen in an ADR. Local data is SQLite.
+### 5.1 Shared Pure-Rust UI
+
+Desktop and Web are built from one shared Pure-Rust UI codebase, with no
+per-platform view forks and no React, TypeScript, Vite or other
+JavaScript application code in the shipped apps.
+
+| Layer | Choice |
+| :--- | :--- |
+| **UI framework** | Dioxus 0.7 fullstack |
+| **Component system** | Rust/UI, a copy-in component registry, vendored and owned by the project |
+| **Styling** | Tailwind CSS v4 with `tw_merge`, and Ingenious design tokens |
+| **Icons** | Lucide icons for Dioxus |
+| **Web target** | WebAssembly, built with `dx` for the web |
+| **Desktop target** | A native webview, built with `dx` for the desktop |
+
+- **Host and UI boundary:** the UI owns presentation; the host owns
+  execution: the agent loop, scheduling, tools, files, terminals, bots,
+  artifacts, review, security, usage, pairing and persistence.
+- **One protocol, several transports:** the desktop app connects to a
+  local or embedded host; the web app connects to a paired host over
+  WebSocket or server-sent events. The UI depends only on the versioned
+  host protocol and does not know whether the host is local or remote.
+- **Platform capabilities:** folder picker, notifications, tray and menu
+  bar, window controls, deep links, clipboard, terminal launch and
+  autostart are injected through platform traits with desktop and web
+  implementations.
+- **Performance invariants:** no UI-thread blocking; rendering performs no
+  I/O; long lists are virtualized; streaming and terminal output are
+  batched.
+- **Vendored components:** Rust/UI components live in the UI workspace,
+  pinned so upstream breaking changes are absorbed deliberately.
+- **Tooling:** a Cargo workspace and the Dioxus CLI build both targets;
+  `cargo fmt`, `cargo clippy` with warnings denied, `cargo deny`,
+  `cargo audit`, `cargo nextest` and `typos` run in CI. Node.js is used
+  only to build Tailwind CSS.
+
+**Stacks:**
+
+| Surface | Stack |
+| :--- | :--- |
+| Desktop app and web app | Rust: Dioxus, Rust/UI and the host protocol |
+| Host, CLI and packages | Rust; local data is SQLite |
+| Android app | Kotlin and Jetpack Compose |
+| Chrome Extension | A browser-extension stack chosen in an ADR |
+| Marketing website | Astro |
 
 ## 6. Core navigation and global productivity surfaces
 
@@ -600,9 +643,9 @@ over the same protocol as Desktop and Web.
 
 ### 19.1 `ai-elements`
 
-Composable agentic interface patterns built on the Ingenious UI
-primitives. Copied in rather than installed opaquely, so the source is
-owned, with a consistent step shape.
+Composable agentic interface patterns built in Rust with Dioxus on the
+Ingenious UI primitives. Copied in rather than installed opaquely, so the
+source is owned, with a consistent step shape.
 
 - **Conversation and thread:** Chat, Message, Prompt Input, Suggestion,
   Checkpoint, Context, Model Selector.
@@ -659,6 +702,12 @@ protocols.
   chat and agent UI, register frontend tools and shared state, render
   generative UI, connect their own AG-UI agents, expose app actions to
   browser and voice agents through WebMCP, and debug with the Inspector.
+- **Stacks:** Ingenious's own UI uses Rust/Dioxus versions of these
+  packages. External developers get Rust/Dioxus-native packages and
+  framework-agnostic bridges (the protocol, a WebAssembly web component,
+  an iframe embed and MCP Apps) for other web frameworks. Optional JS/TS
+  SDKs are external developer packages only and are not part of the
+  shipped desktop or web app.
 - **Security:** sandboxed iframes for MCP Apps; strict origin isolation;
   consent and approval for frontend tools; audit of tool calls and state
   writes.
