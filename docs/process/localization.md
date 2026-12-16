@@ -15,6 +15,40 @@ addendum, ADR
   readers. A control that shows only an icon names itself with a
   translated `aria-label`.
 
+## Adding, translating and reviewing strings
+
+Each language is `locales/<code>.json`, keyed like `en.json`, with
+`locales/<code>.meta.json` beside it. The metadata names the language in
+its own script and records, for every translated key, a fingerprint of the
+English it was made from and its status, `draft` or `reviewed`
+(issue #644).
+
+1. **Add a string:** add its key to `locales/en.json` and use it in the
+   view. Other languages show the English until they translate it.
+2. **Translate:** add the key to `locales/<code>.json`, then record it as a
+   draft:
+
+   ```sh
+   cd apps/ui && cargo run -q -p i18n --example translations -- stamp <code>
+   ```
+
+   With no keys named, this records every translated key that has no
+   current record.
+3. **Review:** a native speaker reads the drafts in the app, fixes them,
+   then records them as reviewed, by key or all at once:
+
+   ```sh
+   cargo run -q -p i18n --example translations -- stamp <code> --reviewed [keys..]
+   ```
+
+4. **Change English:** a changed English text makes its translations
+   stale. `translations -- check`, which `scripts/check-ui.sh` runs,
+   lists them. Update the translation, then stamp it again.
+
+The check fails on a translation with no record. Stale and draft strings
+are reported, not refused, so English can change without blocking work.
+A language is released only after a native speaker has reviewed it.
+
 ## Checking with the pseudo-locale
 
 The pseudo-locale `en-XA` shows English with every letter accented,

@@ -7,6 +7,7 @@
 //! lacks falls back to English, so a page never shows a bare key.
 
 pub mod formats;
+pub mod review;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
