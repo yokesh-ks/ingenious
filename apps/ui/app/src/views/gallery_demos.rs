@@ -1,8 +1,11 @@
 //! The demos the component gallery shows, grouped by component. Generated
 //! from `crates/components/src/demos` by listing each demo file under the
-//! component whose name it starts with.
+//! component whose name it starts with. Ingenious's own components, which
+//! are not copied from Rust/UI, are added by hand at the end.
 
 use components::demos::*;
+
+use crate::views::gallery_agent;
 use dioxus::prelude::*;
 
 /// One demo: the component it belongs to, its name and what renders it.
@@ -723,5 +726,20 @@ pub const DEMOS: &[Demo] = &[
         component: "tooltip",
         name: "tooltip",
         render: demo_tooltip::DemoTooltip,
+    },
+    Demo {
+        component: "dot_matrix",
+        name: "dot_matrix_states",
+        render: gallery_agent::DotMatrixStates,
+    },
+    Demo {
+        component: "session_indicator",
+        name: "session_indicator",
+        render: gallery_agent::SessionIndicators,
+    },
+    Demo {
+        component: "trace",
+        name: "trace_steps",
+        render: gallery_agent::TraceSteps,
     },
 ];

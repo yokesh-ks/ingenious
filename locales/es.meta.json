@@ -1,6 +1,86 @@
 {
   "name": "Español",
   "strings": {
+    "aiElements.dotMatrix.connecting": {
+      "source": "4b052cb287d81da7",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.downloading": {
+      "source": "7c557a9cb9a109c7",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.error": {
+      "source": "5f343a43e7ea9f91",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.idle": {
+      "source": "c92905d14a9421f3",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.info": {
+      "source": "1eaccbf2d6af8ab5",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.listening": {
+      "source": "dcede3fb3f24874a",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.loading": {
+      "source": "b59d68ed12d46377",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.offline": {
+      "source": "cde3342a428aaee8",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.paused": {
+      "source": "95bc8722b2708f8b",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.recording": {
+      "source": "eb8c7c11a6c3f9ec",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.searching": {
+      "source": "970de9ba0cf07677",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.speaking": {
+      "source": "4dcc4dfea260c637",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.stopped": {
+      "source": "c5fcb9351a03ab2e",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.streaming": {
+      "source": "ecb7fa88a28ecbfb",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.success": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.syncing": {
+      "source": "3c78ac5747dbe7e6",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.thinking": {
+      "source": "cc2f862c1d285c7d",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.uploading": {
+      "source": "66f0d2ff46b33ffc",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.waiting": {
+      "source": "123b7254b44dd148",
+      "status": "draft"
+    },
+    "aiElements.dotMatrix.warning": {
+      "source": "34be76c6b1eadbef",
+      "status": "draft"
+    },
     "aiElements.messageScroller.scrollToEnd": {
       "source": "d22b903275830404",
       "status": "draft"

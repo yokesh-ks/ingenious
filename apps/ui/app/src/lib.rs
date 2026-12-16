@@ -6,6 +6,7 @@
 //! picks how to reach the host, and [`capabilities`] picks the machine's
 //! answers. Views take both from context.
 
+pub mod ai_elements;
 pub mod app;
 pub mod capabilities;
 pub mod host;
