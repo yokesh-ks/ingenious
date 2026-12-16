@@ -379,6 +379,59 @@ fn views_write_no_words_in_place() {
     );
 }
 
+/// Places that write a number or a date the English way instead of with
+/// the language's own formats.
+fn english_formatting(text: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let rounded = line.match_indices(":.").any(|(at, _)| {
+            let before = &line[..at];
+            before.rfind('{').is_some_and(|open| {
+                before[open + 1..]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            })
+        });
+        if rounded
+            || line.contains(".format(\"%")
+            || line.contains("chrono::")
+            || line.contains("jiff::")
+        {
+            found.push((index + 1, line.trim().to_owned()));
+        }
+    }
+    found
+}
+
+#[test]
+fn views_format_numbers_and_dates_through_i18n() {
+    let mut files = Vec::new();
+    sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
+    let mut found = Vec::new();
+    for (path, text) in &files {
+        if path.ends_with("i18n.rs") {
+            continue;
+        }
+        for (line, code) in english_formatting(text) {
+            found.push(format!("{}:{line}: {code}", path.display()));
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "format numbers and dates with i18n::number, date, relative and the rest:\n{}",
+        found.join("\n")
+    );
+    assert_eq!(
+        english_formatting("let a = format!(\"{ratio:.1}\");").len(),
+        1
+    );
+    assert_eq!(
+        english_formatting("let a = format!(\"{:.2}\", x);").len(),
+        1
+    );
+    assert!(english_formatting("let a = b.c(); let d = \"{name}\";").is_empty());
+}
+
 #[test]
 fn the_hard_coded_check_finds_text_and_read_attributes_only() {
     let view = r#"

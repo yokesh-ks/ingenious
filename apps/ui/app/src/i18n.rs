@@ -125,6 +125,62 @@ pub fn tn(key: &str, count: i64, vars: &[(&str, &str)]) -> String {
     i18n::translate_count(current(), key, count, vars)
 }
 
+/// A host time (milliseconds since 1970 UTC) as a moment in this
+/// device's time zone.
+pub fn moment(millis: i64) -> i18n::formats::Moment {
+    let seconds = millis.div_euclid(1000);
+    let offset = jiff::Timestamp::from_second(seconds).map_or(0, |at| {
+        jiff::tz::TimeZone::system().to_offset(at).seconds() / 60
+    });
+    i18n::formats::Moment { seconds, offset }
+}
+
+/// Milliseconds since 1970 UTC, now.
+pub fn now_millis() -> i64 {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+/// A number in the chosen language, at most `fraction` digits after the
+/// decimal mark.
+pub fn number(value: f64, fraction: u8) -> String {
+    i18n::formats::number(current(), value, fraction)
+}
+
+/// A whole count in the chosen language ("12,345", "12.345").
+pub fn count(value: u64) -> String {
+    i18n::formats::number(current(), value as f64, 0)
+}
+
+/// A share (`0.42`) as a percentage in the chosen language.
+pub fn percent(ratio: f64) -> String {
+    i18n::formats::percent(current(), ratio)
+}
+
+/// Money in the ISO 4217 currency `code`, in the chosen language.
+pub fn money(amount: f64, code: &str) -> String {
+    i18n::formats::currency(current(), amount, code)
+}
+
+/// The date of a host time, in the chosen language.
+pub fn date(millis: i64) -> String {
+    i18n::formats::date(current(), moment(millis))
+}
+
+/// The time of day of a host time, in the chosen language.
+pub fn time(millis: i64) -> String {
+    i18n::formats::time(current(), moment(millis))
+}
+
+/// The date and time of a host time, in the chosen language.
+pub fn date_time(millis: i64) -> String {
+    i18n::formats::date_time(current(), moment(millis))
+}
+
+/// How long ago or ahead a host time is from now ("3 hours ago").
+pub fn relative(millis: i64) -> String {
+    i18n::formats::relative(current(), (millis - now_millis()).div_euclid(1000))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +198,29 @@ mod tests {
         assert_eq!(initial(None, Some("xx-YY".into())), "en");
         assert_eq!(initial(Some("en".into()), Some("es".into())), "en");
         assert_eq!(initial(Some("xx".into()), Some("es".into())), "es");
+    }
+
+    #[test]
+    fn numbers_and_times_follow_the_chosen_language() {
+        let mut dom = VirtualDom::new(harness);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            assert_eq!(number(1234.5, 1), "1,234.5");
+            choose(use_language(), "es");
+        });
+        dom.render_immediate(&mut NoOpMutations);
+        dom.in_scope(ScopeId::APP, || {
+            assert_eq!(number(1234.5, 1), i18n::formats::number("es", 1234.5, 1));
+            let hour_ago = now_millis() - 3_600_000;
+            assert_eq!(relative(hour_ago), i18n::formats::relative("es", -3600));
+            assert!(!date(hour_ago).is_empty());
+        });
+    }
+
+    #[test]
+    fn host_times_are_seen_in_milliseconds() {
+        assert_eq!(moment(1_797_436_246_999).seconds, 1_797_436_246);
+        assert_eq!(moment(-1).seconds, -1);
     }
 
     #[test]

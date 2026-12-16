@@ -10,9 +10,15 @@ publish = false
 workspace = true
 
 [dependencies]
+fixed_decimal = "0.7.3"
+icu_calendar = "2"
+icu_datetime = "2"
+icu_decimal = "2"
+icu_experimental = { version = "0.7", default-features = false, features = ["compiled_data"] }
 icu_locale_core = "2"
 icu_plurals = "2"
 serde_json = "1"
+writeable = "0.6"
 
 [build-dependencies]
 serde_json = "1"

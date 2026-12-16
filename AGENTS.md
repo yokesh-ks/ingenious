@@ -179,6 +179,9 @@ working.
 - `locales/`: the one catalogue of interface text every surface reads,
   `en.json` first, with English filling any missing key (ADR
   [0026](docs/decisions/0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md)).
+  Views write numbers, money, dates and relative times with the app's
+  `i18n::number`, `money`, `date`, `relative` and the rest, never with
+  `format!`; a test in `apps/ui/app/tests/catalogue.rs` enforces it.
 - `apps/desktop/`, `apps/android/`, `apps/extension/`, `apps/website/`:
   the Ingenious 2.0 surfaces (PRD Part I §2), placeholders with a README
   until their epics land. `packages/`: the launcher and the shared

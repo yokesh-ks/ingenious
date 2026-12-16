@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+jiff = { version = "0.2", features = ["js"] }
 dioxus.workspace = true
 tw_merge.workspace = true
 icons.workspace = true

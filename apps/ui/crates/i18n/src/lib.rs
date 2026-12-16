@@ -6,6 +6,8 @@
 //! form it needs (`.one`, `.other` and so on). A key the chosen language
 //! lacks falls back to English, so a page never shows a bare key.
 
+pub mod formats;
+
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
