@@ -255,7 +255,7 @@ A button that opens the project or a file in the user's own editor, for when the
 Share a read-only live link to a session so a teammate can watch an agent work.
 
 #### Remote execution — P2
-Run a project on another machine (over SSH) or in a container instead of locally, with the same UI.
+Run a project on another machine (over SSH) or in a container instead of locally, with the same UI. A session that ran on another machine keeps a copy of its log here and can be resumed on this machine with the same history.
 
 #### Languages — P2
 The UI can be translated; English first.

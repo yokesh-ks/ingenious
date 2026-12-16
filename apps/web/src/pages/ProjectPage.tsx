@@ -144,7 +144,7 @@ export function SessionPane({
   const { project } = useProject(projectId);
   const { sandbox } = useSandbox(sessionId);
   // A session that runs on another machine (PRD §6.2 Remote execution).
-  const { remote } = useSessionRemote(sessionId);
+  const { remote, reload: reloadRemote } = useSessionRemote(sessionId);
   // A chat, or a session in its own worktree, works in a folder of its own.
   const folder = useMemo<FolderSource>(
     () => (projectId !== null && worktree === null ? projectId : { session: sessionId }),
@@ -317,7 +317,12 @@ export function SessionPane({
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <RemoteSessionBadge remote={remote} />
+                <RemoteSessionBadge
+                  sessionId={sessionId}
+                  remote={remote}
+                  running={state.running}
+                  onResumed={reloadRemote}
+                />
                 <SandboxBadge sandbox={sandbox} />
               </div>
               {sandbox && <SandboxSettings sandbox={sandbox} sessionId={sessionId} />}

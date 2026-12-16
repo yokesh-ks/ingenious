@@ -41,6 +41,17 @@ answers and interrupts for that session, and its approval mode and model,
 are forwarded to the remote server. The local agent never opens a remote
 session.
 
+After each remote turn the local server fetches the remote session's whole
+log (`GET /api/sessions/{id}/log`) and keeps it beside its own session
+logs as `<id>.remote.jsonl`. Resuming the session here (`POST
+/api/sessions/{id}/resume-here`) refreshes that copy when the machine
+answers, refuses while a turn runs there, and otherwise makes the copy the
+session's own log, without its file baselines, which describe the other
+machine's files. The local agent then restores the conversation from it
+like after a restart, and the next message runs here. Events logged later
+are numbered above every number either log used, so open tabs keep
+following the session.
+
 When the machine or its server cannot be reached as a session is created,
 the session is created locally instead and its first event says why. A
 lost connection, or a message that cannot be delivered, is reported in the

@@ -133,16 +133,117 @@ impl SessionLog {
         fs::write(self.path(to), copy)
     }
 
-    /// Deletes a session's log. A session with no log is fine.
+    /// Deletes a session's log, and the copy of its remote log if one is
+    /// kept. A session with no log is fine.
     pub fn remove(&self, session_id: &str) -> io::Result<()> {
         if !is_safe_id(session_id) {
             return Err(unsafe_id(session_id));
         }
         self.seqs.lock().unwrap().remove(session_id);
-        match fs::remove_file(self.path(session_id)) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
-            _ => Ok(()),
+        for path in [self.path(session_id), self.copy_path(session_id)] {
+            match fs::remove_file(path) {
+                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+                _ => {}
+            }
         }
+        Ok(())
+    }
+
+    fn copy_path(&self, session_id: &str) -> PathBuf {
+        self.dir.join(format!("{session_id}.remote.jsonl"))
+    }
+
+    /// Keeps `records`, the log another machine's server wrote for a
+    /// session that runs there (PRD §6.2 Remote execution), as this
+    /// session's copy, with its events re-addressed to `session_id`.
+    /// Replaces any earlier copy.
+    pub fn save_copy(&self, session_id: &str, records: &[Value]) -> io::Result<()> {
+        if !is_safe_id(session_id) {
+            return Err(unsafe_id(session_id));
+        }
+        let mut copy = String::new();
+        for record in records {
+            let mut record = record.clone();
+            if let Some(event) = record.get_mut("event").and_then(Value::as_object_mut) {
+                event.insert("session_id".to_string(), Value::from(session_id));
+            }
+            copy.push_str(&serde_json::to_string(&record)?);
+            copy.push('\n');
+        }
+        // Written aside and renamed, so a reader never sees half a copy.
+        let partial = self.dir.join(format!("{session_id}.remote.partial"));
+        fs::write(&partial, copy)?;
+        fs::rename(partial, self.copy_path(session_id))
+    }
+
+    /// The kept copy of a remote session's log; `None` when none is kept.
+    pub fn copy(&self, session_id: &str) -> io::Result<Option<Vec<LogRecord>>> {
+        if !is_safe_id(session_id) {
+            return Ok(None);
+        }
+        let text = match fs::read_to_string(self.copy_path(session_id)) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        Ok(Some(
+            text.lines()
+                .filter(|line| !line.trim().is_empty())
+                .filter_map(|line| serde_json::from_str(line).ok())
+                .collect(),
+        ))
+    }
+
+    /// Makes the kept copy of a remote session's log this session's own
+    /// log, so the session can carry on here with the history it had
+    /// there. File baselines are left out, as they describe the other
+    /// machine's files. Events logged later are numbered above every
+    /// number either log used. False when no copy is kept.
+    pub fn adopt_copy(&self, session_id: &str) -> io::Result<bool> {
+        let Some(records) = self.copy(session_id)? else {
+            return Ok(false);
+        };
+        let mut seqs = self.seqs.lock().unwrap();
+        let last = match seqs.get(session_id) {
+            Some(last) => *last,
+            None => self.last_seq(session_id)?,
+        };
+        let mut text = String::new();
+        let mut adopted_last = 0;
+        for record in &records {
+            match record {
+                LogRecord::Original { .. } | LogRecord::Originals { .. } => continue,
+                LogRecord::Event { seq, .. } => adopted_last = adopted_last.max(*seq),
+                _ => {}
+            }
+            text.push_str(&serde_json::to_string(record)?);
+            text.push('\n');
+        }
+        let partial = self.dir.join(format!("{session_id}.partial"));
+        fs::write(&partial, text)?;
+        fs::rename(partial, self.path(session_id))?;
+        seqs.insert(session_id.to_string(), last.max(adopted_last));
+        drop(seqs);
+        let _ = fs::remove_file(self.copy_path(session_id));
+        Ok(true)
+    }
+
+    /// Every record of a session's log as written, for another machine's
+    /// server that keeps a copy of it (PRD §6.2 Remote execution).
+    pub fn raw(&self, session_id: &str) -> io::Result<Vec<Value>> {
+        if !is_safe_id(session_id) {
+            return Ok(Vec::new());
+        }
+        let text = match fs::read_to_string(self.path(session_id)) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e),
+        };
+        Ok(text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect())
     }
 
     /// Numbers `event`, appends it and returns its sequence number, or

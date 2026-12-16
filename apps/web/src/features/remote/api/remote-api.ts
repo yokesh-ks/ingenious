@@ -1,5 +1,5 @@
 import { post, request } from "@/api/client";
-import type { ProjectRemote, RemoteCheck, RemoteSession } from "@/api/types";
+import type { ProjectRemote, RemoteCheck, RemoteSession, Session } from "@/api/types";
 
 const project = (id: string) => `/api/projects/${encodeURIComponent(id)}/remote`;
 
@@ -18,4 +18,8 @@ export const remoteApi = {
   /** Where a session runs when it runs on another machine; `null` here. */
   sessionRemote: (sessionId: string) =>
     request<RemoteSession | null>(`/api/sessions/${encodeURIComponent(sessionId)}/remote`),
+  /** Carries a session that ran on another machine on here, with the same
+   * history; its next message runs on this machine. */
+  resumeHere: (sessionId: string) =>
+    post<Session>(`/api/sessions/${encodeURIComponent(sessionId)}/resume-here`, {}),
 };
