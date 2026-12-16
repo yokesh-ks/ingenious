@@ -1017,6 +1017,97 @@ pub enum ClientMessage {
     /// Stop watching `session_id`'s browser. The agent and its browser go
     /// on.
     BrowserDetach { session_id: String },
+    /// Take control of `session_id`'s browser, pausing the agent's browser
+    /// tools, or hand it back (PRD §6.2 Workspace panel).
+    BrowserControl {
+        session_id: String,
+        action: BrowserControlAction,
+    },
+    /// A click, pointer move, scroll or key the user made on the Browser
+    /// tab while holding control, for the page.
+    BrowserInput {
+        session_id: String,
+        input: BrowserInput,
+    },
+}
+
+/// What a `browser_control` message does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BrowserControlAction {
+    Take,
+    HandBack,
+}
+
+/// Input for the page of the agent's browser. A pointer position is in
+/// the pixels of the frame the user saw, `width` by `height`; the agent
+/// scales it to the page's viewport.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BrowserInput {
+    Mouse {
+        event: MouseEventKind,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+        #[serde(default)]
+        button: MouseButton,
+        /// 1 for a click, 2 for a double click.
+        #[serde(default)]
+        click_count: u32,
+        /// How far a wheel event scrolls, in the frame's pixels.
+        #[serde(default)]
+        delta_x: i32,
+        #[serde(default)]
+        delta_y: i32,
+        /// Alt 1, Ctrl 2, Meta 4, Shift 8, as the DevTools Protocol counts
+        /// them.
+        #[serde(default)]
+        modifiers: u32,
+    },
+    Key {
+        event: KeyEventKind,
+        /// The key's value, such as `a` or `Enter`.
+        key: String,
+        /// The physical key, such as `KeyA`.
+        code: String,
+        /// The text the key types, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        text: Option<String>,
+        /// The Windows virtual key code, such as 13 for Enter.
+        #[serde(default)]
+        key_code: u32,
+        #[serde(default)]
+        modifiers: u32,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum MouseEventKind {
+    Down,
+    Up,
+    Move,
+    Wheel,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum MouseButton {
+    #[default]
+    None,
+    Left,
+    Middle,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyEventKind {
+    Down,
+    Up,
 }
 
 /// Messages the server sends over the session WebSocket besides session
@@ -1518,6 +1609,16 @@ pub enum SessionEvent {
         port: u16,
         path: String,
     },
+    /// The user took control of the agent's browser: its browser tools wait
+    /// until it is handed back (PRD §6.2 Workspace panel).
+    BrowserControlTaken {
+        session_id: String,
+    },
+    /// The user handed the browser back; the agent goes on from the page
+    /// as the user left it.
+    BrowserControlReturned {
+        session_id: String,
+    },
     /// The agent waits for the user to answer `questions` (tool call
     /// `call_id`).
     QuestionAsked {
@@ -1881,6 +1982,8 @@ impl SessionEvent {
             | Self::SandboxChanged { session_id, .. }
             | Self::TodosUpdated { session_id, .. }
             | Self::PreviewOpened { session_id, .. }
+            | Self::BrowserControlTaken { session_id }
+            | Self::BrowserControlReturned { session_id }
             | Self::QuestionAsked { session_id, .. }
             | Self::QuestionAnswered { session_id, .. }
             | Self::SkillLoaded { session_id, .. } => session_id,
@@ -1978,6 +2081,11 @@ pub fn typescript_bindings() -> String {
         ImageAttachment::decl(&cfg),
         ImageInfo::decl(&cfg),
         ClientMessage::decl(&cfg),
+        BrowserControlAction::decl(&cfg),
+        BrowserInput::decl(&cfg),
+        MouseEventKind::decl(&cfg),
+        MouseButton::decl(&cfg),
+        KeyEventKind::decl(&cfg),
         ServerMessage::decl(&cfg),
         OutputStream::decl(&cfg),
         SandboxInfo::decl(&cfg),

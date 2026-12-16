@@ -148,6 +148,8 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             SessionEvent::ChangesReverted { paths, .. } => format!("reverted:{paths:?}"),
             SessionEvent::TodosUpdated { todos, .. } => format!("todos:{}", todos.len()),
             SessionEvent::PreviewOpened { port, .. } => format!("preview:{port}"),
+            SessionEvent::BrowserControlTaken { .. } => "browser-taken".to_string(),
+            SessionEvent::BrowserControlReturned { .. } => "browser-returned".to_string(),
             SessionEvent::QuestionAsked { call_id, .. } => format!("question:{call_id}"),
             SessionEvent::QuestionAnswered { call_id, .. } => format!("answer:{call_id}"),
             SessionEvent::HelperToolCall { helper, name, .. } => format!("helper:{helper}:{name}"),

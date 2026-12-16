@@ -1,4 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createFakeSocket, FakeSocket } from "@/test/fake-socket";
 import BrowserTab from "../../components/BrowserTab";
@@ -52,5 +53,80 @@ describe("BrowserTab", () => {
     expect(FakeSocket.instances).toHaveLength(2);
     unmount();
     expect(FakeSocket.latest().closed).toBe(true);
+  });
+
+  it("takes control, sends clicks and keys in the frame's pixels, and hands back", async () => {
+    const { rerender } = render(
+      <BrowserTab sessionId="s1" watching using={false} createSocket={createFakeSocket} />,
+    );
+    const socket = FakeSocket.latest();
+    act(() => socket.open());
+    act(() => socket.emitRaw(frame("s1", "https://example.com/login", "/9j/AA==")));
+    const sent = () => socket.sent.map((m) => JSON.parse(m));
+
+    await userEvent.click(screen.getByRole("button", { name: "Take control" }));
+    expect(sent().at(-1)).toEqual({ type: "browser_control", session_id: "s1", action: "take" });
+
+    // The session log says the user took it; the tab follows.
+    rerender(
+      <BrowserTab sessionId="s1" watching using controlled createSocket={createFakeSocket} />,
+    );
+    expect(screen.getByText(/You have control/)).toBeVisible();
+    const img = screen.getByRole("img");
+    Object.defineProperty(img, "naturalWidth", { value: 1280 });
+    Object.defineProperty(img, "naturalHeight", { value: 720 });
+    img.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360 }) as DOMRect;
+
+    fireEvent.pointerDown(img, { clientX: 100, clientY: 50, button: 0, detail: 1 });
+    expect(sent().at(-1)).toEqual({
+      type: "browser_input",
+      session_id: "s1",
+      input: {
+        kind: "mouse",
+        event: "down",
+        x: 200,
+        y: 100,
+        width: 1280,
+        height: 720,
+        button: "left",
+        click_count: 1,
+        delta_x: 0,
+        delta_y: 0,
+        modifiers: 0,
+      },
+    });
+
+    fireEvent.keyDown(screen.getByRole("application"), { key: "a", code: "KeyA", keyCode: 65 });
+    expect(sent().at(-1)).toEqual({
+      type: "browser_input",
+      session_id: "s1",
+      input: {
+        kind: "key",
+        event: "down",
+        key: "a",
+        code: "KeyA",
+        text: "a",
+        key_code: 65,
+        modifiers: 0,
+      },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Hand back" }));
+    expect(sent().at(-1)).toEqual({
+      type: "browser_control",
+      session_id: "s1",
+      action: "hand_back",
+    });
+  });
+
+  it("sends nothing from the frame without control, and cannot take an empty browser", () => {
+    render(<BrowserTab sessionId="s1" watching using={false} createSocket={createFakeSocket} />);
+    expect(screen.getByRole("button", { name: "Take control" })).toBeDisabled();
+    const socket = FakeSocket.latest();
+    act(() => socket.open());
+    act(() => socket.emitRaw(frame("s1", "https://example.com/", "/9j/AA==")));
+    fireEvent.pointerDown(screen.getByRole("img"), { clientX: 1, clientY: 1 });
+    expect(socket.sent).toHaveLength(1);
   });
 });

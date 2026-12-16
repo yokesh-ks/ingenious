@@ -287,6 +287,13 @@ struct Reply {
     interrupted: bool,
 }
 
+/// What a browser tool says first after the user hands the browser back.
+const HANDED_BACK: &str =
+    "[The user took control of the browser and handed it back; the page may have changed.]";
+/// Why a click or typing after a hand-back was not done.
+const NOT_DONE_AFTER_HAND_BACK: &str =
+    "The action was not done, because control numbers may now name other controls. The page now:";
+
 #[derive(Clone)]
 pub struct Agent {
     providers: Arc<Providers>,
@@ -304,6 +311,12 @@ pub struct Agent {
     viewers: Arc<Mutex<HashMap<String, usize>>>,
     /// Frames of watched browsers, for the WebSocket relay.
     frames: broadcast::Sender<browser::live::Frame>,
+    /// Whether the user holds each session's browser; its browser tools
+    /// wait while true.
+    control: Arc<Mutex<HashMap<String, watch::Sender<bool>>>>,
+    /// Sessions whose browser the user handed back since its last browser
+    /// tool call: the page may have changed under the agent.
+    handed_back: Arc<Mutex<BTreeSet<String>>>,
     /// Where sessions find skills besides their project (PRD §6.1 Skills).
     skills: skills::SkillFolders,
     /// MCP servers and plugins, whose tools every session is offered.
@@ -336,6 +349,8 @@ impl Agent {
             lives: Arc::default(),
             viewers: Arc::default(),
             frames: broadcast::channel(64).0,
+            control: Arc::default(),
+            handed_back: Arc::default(),
             skills: skills::SkillFolders::default(),
             extensions,
             hooks: None,
@@ -435,6 +450,89 @@ impl Agent {
             browsers.remove(session_id);
         }
         self.lives.lock().unwrap().remove(session_id);
+        self.control.lock().unwrap().remove(session_id);
+        self.handed_back.lock().unwrap().remove(session_id);
+    }
+
+    /// Follows the page behind `cdp` as `session_id`'s live view, as a
+    /// launched browser does. Tests use it with a stand-in browser.
+    #[doc(hidden)]
+    pub fn follow_browser(&self, session_id: &str, cdp: Arc<browser::cdp::Cdp>) {
+        let live = browser::live::Live::new(session_id, cdp, self.frames.clone());
+        self.lives
+            .lock()
+            .unwrap()
+            .insert(session_id.to_string(), Arc::new(live));
+        self.sync_live(session_id);
+    }
+
+    /// Whether the user holds `session_id`'s browser, as a watch.
+    fn browser_control(&self, session_id: &str) -> watch::Receiver<bool> {
+        self.control
+            .lock()
+            .unwrap()
+            .entry(session_id.to_string())
+            .or_insert_with(|| watch::channel(false).0)
+            .subscribe()
+    }
+
+    /// The user takes control of `session_id`'s browser (PRD §6.2 Workspace
+    /// panel): its browser tools wait until it is handed back, and the
+    /// session log records it. Fails when the session has no browser open.
+    pub fn take_browser_control(&self, session_id: &str) -> Result<(), String> {
+        if !self.lives.lock().unwrap().contains_key(session_id) {
+            return Err("The agent has no browser open in this session.".into());
+        }
+        let taken = {
+            let mut control = self.control.lock().unwrap();
+            let flag = control
+                .entry(session_id.to_string())
+                .or_insert_with(|| watch::channel(false).0);
+            !flag.send_replace(true)
+        };
+        if taken {
+            self.events.publish(SessionEvent::BrowserControlTaken {
+                session_id: session_id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// The user hands `session_id`'s browser back: waiting browser tools
+    /// go on from the page as the user left it.
+    pub fn hand_back_browser_control(&self, session_id: &str) {
+        let returned = {
+            let control = self.control.lock().unwrap();
+            control
+                .get(session_id)
+                .is_some_and(|flag| flag.send_replace(false))
+        };
+        if returned {
+            self.handed_back
+                .lock()
+                .unwrap()
+                .insert(session_id.to_string());
+            self.events.publish(SessionEvent::BrowserControlReturned {
+                session_id: session_id.to_string(),
+            });
+        }
+    }
+
+    /// Sends the user's click, scroll or key to `session_id`'s page, only
+    /// while the user holds the browser.
+    pub async fn browser_input(
+        &self,
+        session_id: &str,
+        input: &api_types::BrowserInput,
+    ) -> Result<(), String> {
+        if !*self.browser_control(session_id).borrow() {
+            return Err("take control of the browser first".into());
+        }
+        let live = self.lives.lock().unwrap().get(session_id).cloned();
+        match live {
+            Some(live) => live.dispatch(input).await,
+            None => Err("The agent has no browser open in this session.".into()),
+        }
     }
 
     /// Frames of the browsers Browser tabs watch, for the WebSocket relay
@@ -2238,7 +2336,9 @@ impl Agent {
                 | browser::SCROLL
                 | browser::BACK
         ) {
-            let outcome = self.run_browser(session_id, &name, &input).await;
+            let outcome = self
+                .run_browser(session_id, &name, &input, cancelled.clone())
+                .await;
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
@@ -2956,8 +3056,43 @@ impl Agent {
         session_id: &str,
         name: &str,
         input: &serde_json::Value,
+        mut cancelled: watch::Receiver<bool>,
     ) -> tools::ToolOutcome {
+        // While the user holds the browser, its tools wait; stopping the
+        // turn still ends the wait (PRD §6.2 Workspace panel).
+        let mut held = self.browser_control(session_id);
+        if *held.borrow() {
+            tokio::select! {
+                _ = held.wait_for(|taken| !*taken) => {}
+                _ = cancelled.wait_for(|stop| *stop) => {
+                    return tools::ToolOutcome::error(
+                        "The turn was stopped while the user had control of the browser.",
+                    );
+                }
+            }
+        }
         let mut browsers = self.browsers.lock().await;
+        let handed_back = self.handed_back.lock().unwrap().remove(session_id);
+        let outcome = self
+            .run_browser_tool(&mut browsers, session_id, name, input, handed_back)
+            .await;
+        if handed_back && !outcome.is_error {
+            return tools::ToolOutcome {
+                output: format!("{HANDED_BACK}\n{}", outcome.output),
+                ..outcome
+            };
+        }
+        outcome
+    }
+
+    async fn run_browser_tool(
+        &self,
+        browsers: &mut HashMap<String, browser::Browser>,
+        session_id: &str,
+        name: &str,
+        input: &serde_json::Value,
+        handed_back: bool,
+    ) -> tools::ToolOutcome {
         if name == browser::CLOSE {
             let closed = browsers.remove(session_id).is_some();
             self.lives.lock().unwrap().remove(session_id);
@@ -2992,17 +3127,8 @@ impl Agent {
                     .join(".ingenious-browser");
                 match browser::Browser::launch(&profile).await {
                     Ok(started) => {
-                        let live = browser::live::Live::new(
-                            session_id,
-                            started.cdp(),
-                            self.frames.clone(),
-                        );
-                        self.lives
-                            .lock()
-                            .unwrap()
-                            .insert(session_id.to_string(), Arc::new(live));
+                        self.follow_browser(session_id, started.cdp());
                         browsers.insert(session_id.to_string(), started);
-                        self.sync_live(session_id);
                     }
                     Err(err) => {
                         // Do not leave a profile folder behind after a failed start.
@@ -3031,6 +3157,18 @@ impl Agent {
                 "No page is open. Call browser_open with a URL first.",
             );
         };
+        // Control numbers name the page as the agent last read it; after
+        // the user's turn they may name something else, so read it again.
+        if handed_back && matches!(name, browser::CLICK | browser::TYPE) {
+            return match open.state().await {
+                Ok(text) => tools::ToolOutcome {
+                    output: format!("{NOT_DONE_AFTER_HAND_BACK}\n{text}"),
+                    is_error: false,
+                    meta: None,
+                },
+                Err(err) => tools::ToolOutcome::error(err),
+            };
+        }
         let result = match name {
             browser::CLICK => match input["n"].as_u64() {
                 Some(n) => open.click(n as usize).await,

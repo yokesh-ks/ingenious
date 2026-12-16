@@ -298,3 +298,41 @@ async fn until_end_or_request(rx: &mut broadcast::Receiver<SessionEnvelope>) -> 
         }
     }
 }
+
+/// After the user takes control and hands back, a click by control number
+/// is not done: the agent gets the page as the user left it instead.
+#[tokio::test]
+#[ignore]
+async fn a_click_after_a_hand_back_reads_the_page_again_instead() {
+    let base = serve().await;
+    let (agent, mut rx) = setup(
+        "hand-back",
+        vec![
+            call(
+                "open",
+                browser::OPEN,
+                json!({ "url": format!("{base}/page") }),
+            ),
+            call("click", browser::CLICK, json!({ "n": 1 })),
+            reply("done"),
+        ],
+    );
+    agent.set_approval_mode("hand-back", ApprovalMode::FullAuto);
+    agent.send_message("hand-back", "open and click").unwrap();
+    assert!(matches!(
+        until_end_or_request(&mut rx).await,
+        Event::ToolResult { is_error: false }
+    ));
+    agent.take_browser_control("hand-back").unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    agent.hand_back_browser_control("hand-back");
+    let events = until_end(&mut rx).await;
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, SessionEvent::BrowserControlReturned { .. })));
+    let (is_error, output) = tool_result(&events).unwrap();
+    assert!(!is_error, "{output}");
+    assert!(output.contains("handed it back"), "{output}");
+    assert!(output.contains("not done"), "{output}");
+    assert!(output.contains("button \"Plain\""), "{output}");
+}

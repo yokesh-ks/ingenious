@@ -656,7 +656,46 @@ images?: Array<ImageAttachment>, } | { "type": "interrupt", session_id: string, 
  * For a drafted skill, the folder to save it to: `user` or
  * `project`; the card's default when absent.
  */
-skill_folder?: SkillSource, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, } | { "type": "browser_attach", session_id: string, } | { "type": "browser_detach", session_id: string, };
+skill_folder?: SkillSource, } | { "type": "answer_question", session_id: string, call_id: string, answers: Array<QuestionAnswer>, } | { "type": "browser_attach", session_id: string, } | { "type": "browser_detach", session_id: string, } | { "type": "browser_control", session_id: string, action: BrowserControlAction, } | { "type": "browser_input", session_id: string, input: BrowserInput, };
+
+export type BrowserControlAction = "take" | "hand_back";
+
+export type BrowserInput = { "kind": "mouse", event: MouseEventKind, x: number, y: number, width: number, height: number, button: MouseButton, 
+/**
+ * 1 for a click, 2 for a double click.
+ */
+click_count: number, 
+/**
+ * How far a wheel event scrolls, in the frame's pixels.
+ */
+delta_x: number, delta_y: number, 
+/**
+ * Alt 1, Ctrl 2, Meta 4, Shift 8, as the DevTools Protocol counts
+ * them.
+ */
+modifiers: number, } | { "kind": "key", event: KeyEventKind, 
+/**
+ * The key's value, such as `a` or `Enter`.
+ */
+key: string, 
+/**
+ * The physical key, such as `KeyA`.
+ */
+code: string, 
+/**
+ * The text the key types, if any.
+ */
+text?: string, 
+/**
+ * The Windows virtual key code, such as 13 for Enter.
+ */
+key_code: number, modifiers: number, };
+
+export type MouseEventKind = "down" | "up" | "move" | "wheel";
+
+export type MouseButton = "none" | "left" | "middle" | "right";
+
+export type KeyEventKind = "down" | "up";
 
 export type ServerMessage = { "type": "browser_frame", session_id: string, 
 /**
@@ -988,7 +1027,7 @@ skill_folders?: Array<SkillSource>,
  * For a skill, true when the draft updates an existing skill, in
  * its own folder, rather than creating one.
  */
-skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "browser_control_taken", session_id: string, } | { "type": "browser_control_returned", session_id: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
 /**
  * The skill's folder.
  */
@@ -1075,7 +1114,7 @@ skill_folders?: Array<SkillSource>,
  * For a skill, true when the draft updates an existing skill, in
  * its own folder, rather than creating one.
  */
-skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "browser_control_taken", session_id: string, } | { "type": "browser_control_returned", session_id: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
 /**
  * The skill's folder.
  */

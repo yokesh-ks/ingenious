@@ -212,6 +212,12 @@ fn event_session_id_accessor_covers_every_variant() {
         SessionEvent::Done {
             session_id: "a".into(),
         },
+        SessionEvent::BrowserControlTaken {
+            session_id: "a".into(),
+        },
+        SessionEvent::BrowserControlReturned {
+            session_id: "a".into(),
+        },
     ];
     for event in events {
         assert_eq!(event.session_id(), "a");
@@ -348,6 +354,89 @@ fn browser_attach_and_detach_parse_and_frames_serialize() {
             "url": "https://example.com/",
             "data": "/9j/"
         })
+    );
+}
+
+#[test]
+fn browser_control_and_input_parse_and_their_events_serialize() {
+    use api_types::{
+        BrowserControlAction, BrowserInput, KeyEventKind, MouseButton, MouseEventKind,
+    };
+    let take: ClientMessage = serde_json::from_value(
+        json!({ "type": "browser_control", "session_id": "s1", "action": "take" }),
+    )
+    .unwrap();
+    assert_eq!(
+        take,
+        ClientMessage::BrowserControl {
+            session_id: "s1".into(),
+            action: BrowserControlAction::Take
+        }
+    );
+    let back: ClientMessage = serde_json::from_value(
+        json!({ "type": "browser_control", "session_id": "s1", "action": "hand_back" }),
+    )
+    .unwrap();
+    assert!(matches!(
+        back,
+        ClientMessage::BrowserControl {
+            action: BrowserControlAction::HandBack,
+            ..
+        }
+    ));
+    let click: ClientMessage = serde_json::from_value(json!({
+        "type": "browser_input", "session_id": "s1",
+        "input": { "kind": "mouse", "event": "down", "x": 10, "y": 20,
+                   "width": 640, "height": 360, "button": "left", "click_count": 1 }
+    }))
+    .unwrap();
+    assert_eq!(
+        click,
+        ClientMessage::BrowserInput {
+            session_id: "s1".into(),
+            input: BrowserInput::Mouse {
+                event: MouseEventKind::Down,
+                x: 10,
+                y: 20,
+                width: 640,
+                height: 360,
+                button: MouseButton::Left,
+                click_count: 1,
+                delta_x: 0,
+                delta_y: 0,
+                modifiers: 0,
+            }
+        }
+    );
+    let key: ClientMessage = serde_json::from_value(json!({
+        "type": "browser_input", "session_id": "s1",
+        "input": { "kind": "key", "event": "down", "key": "a", "code": "KeyA", "text": "a", "key_code": 65 }
+    }))
+    .unwrap();
+    assert!(matches!(
+        key,
+        ClientMessage::BrowserInput {
+            input: BrowserInput::Key {
+                event: KeyEventKind::Down,
+                key_code: 65,
+                ..
+            },
+            ..
+        }
+    ));
+    assert_eq!(
+        serde_json::to_value(SessionEvent::BrowserControlTaken {
+            session_id: "s1".into()
+        })
+        .unwrap(),
+        json!({ "type": "browser_control_taken", "session_id": "s1" })
+    );
+    assert_eq!(
+        serde_json::to_value(SessionEvent::BrowserControlReturned {
+            session_id: "s1".into()
+        })
+        .unwrap(),
+        json!({ "type": "browser_control_returned", "session_id": "s1" })
     );
 }
 
