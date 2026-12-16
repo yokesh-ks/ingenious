@@ -8,6 +8,8 @@ use super::live::use_live_session;
 use super::view::Transcript;
 use crate::host::use_host;
 use crate::i18n::t;
+use crate::remote::RemoteSessionBadge;
+use crate::share::ShareSessionButton;
 use crate::trajectory::view::TrajectoryView;
 use crate::workspace::WorkspacePanel;
 use components::icon::{Icon, IconType};
@@ -35,16 +37,22 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                         Icon { icon: IconType::PanelRight, class: "size-4" }
                     }
                 }
-                div { class: "flex flex-none items-center gap-1 px-3 pt-2", role: "tablist",
-                    for (on , key) in [(false, "session.sessionTabs.chat"), (true, "session.sessionTabs.trajectory")] {
-                        button {
-                            key: "{key}",
-                            role: "tab",
-                            "aria-selected": trajectory() == on,
-                            class: if trajectory() == on { "inline-flex h-7 items-center rounded-md bg-accent px-2.5 text-xs font-medium" } else { "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent/60" },
-                            onclick: move |_| trajectory.set(on),
-                            {t(key)}
+                div { class: "flex flex-none items-center gap-2 pl-3 pr-12 pt-2",
+                    div { class: "flex items-center gap-1", role: "tablist",
+                        for (on , key) in [(false, "session.sessionTabs.chat"), (true, "session.sessionTabs.trajectory")] {
+                            button {
+                                key: "{key}",
+                                role: "tab",
+                                "aria-selected": trajectory() == on,
+                                class: if trajectory() == on { "inline-flex h-7 items-center rounded-md bg-accent px-2.5 text-xs font-medium" } else { "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent/60" },
+                                onclick: move |_| trajectory.set(on),
+                                {t(key)}
+                            }
                         }
+                    }
+                    div { class: "ml-auto flex min-w-0 items-center gap-2",
+                        RemoteSessionBadge { key: "{session_id}", session_id, running: busy }
+                        ShareSessionButton { key: "{session_id}", session_id }
                     }
                 }
                 if trajectory() {

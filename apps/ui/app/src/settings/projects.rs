@@ -46,7 +46,8 @@ pub fn ProjectsSection() -> Element {
         Failure { text: failure() }
         ul { aria_label: t("common.projects"), class: "flex flex-col gap-2",
             for project in shown {
-                li { key: "{project.id}", class: "flex items-center justify-between gap-3 rounded-lg border p-3",
+                li { key: "{project.id}", class: "flex flex-col gap-2 rounded-lg border p-3",
+                    div { class: "flex items-center justify-between gap-3",
                     div { class: "min-w-0",
                         p { class: "flex items-center gap-2 text-sm font-medium",
                             span { class: "truncate", "{project.name}" }
@@ -100,7 +101,29 @@ pub fn ProjectsSection() -> Element {
                                 {t("common.open")}
                             }
                     }
+                    }
+                    RemoteDisclosure { project_id: project.id.clone(), project_name: project.name.clone() }
                 }
+            }
+        }
+    }
+}
+
+/// A project's remote machine, behind a link that opens its form.
+#[component]
+fn RemoteDisclosure(project_id: String, project_name: String) -> Element {
+    let mut open = use_signal(|| false);
+    rsx! {
+        button {
+            r#type: "button",
+            class: "self-start text-xs text-primary underline-offset-4 hover:underline",
+            aria_expanded: open(),
+            onclick: move |_| open.toggle(),
+            {t("settings.projectsSection.runOnAnotherMachine")}
+        }
+        if open() {
+            div { class: "pt-1",
+                crate::remote::ProjectRemoteForm { project_id, project_name }
             }
         }
     }

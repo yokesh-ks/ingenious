@@ -1,0 +1,593 @@
+//! The first-run guide: checks this machine, adds a model provider, opens a
+//! project and starts a first task, all on one page. It shows on `/` and
+//! `/work` until it is put away or the first task starts, and only when
+//! something is missing at first look.
+
+use dioxus::prelude::*;
+use protocol::types::{
+    OpenProjectRequest, PickedFolder, Prerequisite, PrerequisiteKind, Project, ProviderKeyStatus,
+};
+
+use crate::app::Route;
+use crate::capabilities::use_platform;
+use crate::host::use_host;
+use crate::i18n::{t, tf};
+use crate::messages::host_error;
+use crate::session::lists::{create_session, use_lists};
+use crate::settings::basics::tag_parts;
+use crate::settings::providers::{ProviderKeyPanel, ProviderLogo};
+use crate::settings::{Failure, GHOST, INPUT, OUTLINE, PRIMARY};
+use components::icon::{Icon, IconType};
+
+/// Where this device remembers that the guide was put away.
+pub const DISMISSED: &str = "ingenious.onboarding-dismissed";
+
+const STEP: &str = "flex gap-3 p-4";
+const NOTE: &str = "text-sm text-muted-foreground";
+const MET: &str = "text-muted-foreground";
+const UNMET: &str = "text-destructive";
+const DONE_ICON: &str = "size-5 text-green-600";
+const PROBLEM_ICON: &str = "size-5 text-destructive";
+const TODO_ICON: &str = "size-5 text-muted-foreground";
+
+fn prerequisite_name(kind: PrerequisiteKind) -> String {
+    t(match kind {
+        PrerequisiteKind::Git => "onboarding.prerequisite.git",
+        PrerequisiteKind::Sandbox => "onboarding.prerequisite.sandbox",
+    })
+}
+
+/// What is set up, as the guide reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Setup {
+    pub prerequisites: Vec<Prerequisite>,
+    pub providers: Vec<ProviderKeyStatus>,
+    pub projects: Vec<Project>,
+}
+
+impl Setup {
+    fn has_provider(&self) -> bool {
+        self.providers.iter().any(|p| p.source.is_some())
+    }
+}
+
+/// What the first task still needs, in the order the guide's steps take
+/// them.
+pub fn missing_for_first_task(setup: &Setup) -> Vec<String> {
+    let mut missing: Vec<String> = setup
+        .prerequisites
+        .iter()
+        .filter(|p| !p.ok)
+        .map(|p| prerequisite_name(p.kind).to_lowercase())
+        .collect();
+    if !setup.has_provider() {
+        missing.push(t("onboarding.missing.provider"));
+    }
+    if setup.projects.is_empty() {
+        missing.push(t("onboarding.missing.project"));
+    }
+    missing
+}
+
+/// `items` joined as a sentence lists them: "a, b and c".
+pub fn listed(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => tf(
+            "common.listAnd",
+            &[
+                ("items", &rest.join(&t("common.listSeparator"))),
+                ("last", last),
+            ],
+        ),
+    }
+}
+
+/// `/` and `/work` while the projects live in the sidebar: the guide on a
+/// first run, a hint otherwise.
+#[component]
+pub fn EmptyMainView() -> Element {
+    let platform = use_platform();
+    let away = platform.preferences.get(DISMISSED).as_deref() == Some("true");
+    let mut put_away = use_signal(move || away);
+    let ondismiss = {
+        let platform = platform.clone();
+        move |_| {
+            // Without storage the guide stays away until the page reloads.
+            let _ = platform.preferences.set(DISMISSED, "true");
+            put_away.set(true);
+        }
+    };
+    let onstarted = move |_| {
+        let _ = platform.preferences.set(DISMISSED, "true");
+        put_away.set(true);
+    };
+    if put_away() {
+        return rsx! { SelectProjectHint {} };
+    }
+    rsx! {
+        OnboardingGuide { ondismiss, onstarted }
+    }
+}
+
+#[component]
+fn SelectProjectHint() -> Element {
+    rsx! {
+        main { class: "flex flex-1 items-center justify-center px-4 py-6",
+            p { class: NOTE, {t("pages.emptyMainView.selectAProjectOrOpen")} }
+        }
+    }
+}
+
+/// What the guide has read.
+#[derive(Clone, Debug, PartialEq)]
+enum Read {
+    Reading,
+    /// Nothing could be read, or nothing was missing at first look: no
+    /// first run.
+    NotNeeded,
+    FirstRun(Setup),
+}
+
+#[component]
+pub fn OnboardingGuide(ondismiss: EventHandler<()>, onstarted: EventHandler<()>) -> Element {
+    let host = use_host();
+    let mut read = use_signal(|| Read::Reading);
+    let _read = use_resource(move || {
+        let host = host.clone();
+        async move {
+            let (prerequisites, providers, projects) = futures::join!(
+                host.get::<Vec<Prerequisite>>("/api/prerequisites"),
+                host.get::<Vec<ProviderKeyStatus>>("/api/settings/providers"),
+                host.get::<Vec<Project>>("/api/projects"),
+            );
+            read.set(match (prerequisites, providers, projects) {
+                (Ok(prerequisites), Ok(providers), Ok(projects)) => {
+                    let found = Setup {
+                        prerequisites,
+                        providers,
+                        projects,
+                    };
+                    if missing_for_first_task(&found).is_empty() {
+                        Read::NotNeeded
+                    } else {
+                        Read::FirstRun(found)
+                    }
+                }
+                _ => Read::NotNeeded,
+            });
+        }
+    });
+    let setup = match read() {
+        Read::Reading => return rsx! {},
+        Read::NotNeeded => return rsx! { SelectProjectHint {} },
+        Read::FirstRun(setup) => setup,
+    };
+    let missing = missing_for_first_task(&setup);
+    let status = if missing.is_empty() {
+        t("onboarding.onboardingGuide.everythingIsReadyStartYour")
+    } else {
+        tf(
+            "onboarding.onboardingGuide.stillNeeds",
+            &[("missing", &listed(&missing))],
+        )
+    };
+    let mut update = move |change: &dyn Fn(&mut Setup)| {
+        if let Read::FirstRun(setup) = &mut *read.write() {
+            change(setup);
+        }
+    };
+    let project = setup.projects.first().cloned();
+    rsx! {
+        main { class: "flex flex-1 justify-center overflow-y-auto px-4 py-8",
+            section { aria_labelledby: "onboarding-title", class: "flex w-full max-w-2xl flex-col gap-6",
+                header { class: "flex items-start gap-3",
+                    div { class: "min-w-0 flex-1",
+                        h2 { id: "onboarding-title", class: "text-xl font-semibold",
+                            {t("onboarding.onboardingGuide.getReadyForYourFirst")}
+                        }
+                        p { role: "status", class: "mt-1 {NOTE}", "{status}" }
+                    }
+                    button { r#type: "button", class: GHOST, onclick: move |_| ondismiss.call(()),
+                        Icon { icon: IconType::X, class: "size-4" }
+                        {t("onboarding.onboardingGuide.dismissGuide")}
+                    }
+                }
+                ol { class: "flex flex-col divide-y rounded-lg border",
+                    PrerequisitesStep {
+                        prerequisites: setup.prerequisites.clone(),
+                        onchecked: move |found: Vec<Prerequisite>| update(&|s| s.prerequisites = found.clone()),
+                    }
+                    ProviderStep {
+                        providers: setup.providers.clone(),
+                        onsaved: move |status: ProviderKeyStatus| update(&|s| {
+                            for p in s.providers.iter_mut().filter(|p| p.provider == status.provider) {
+                                *p = status.clone();
+                            }
+                        }),
+                    }
+                    ProjectStep {
+                        project: project.clone(),
+                        onopened: move |opened: Project| update(&|s| {
+                            s.projects.retain(|p| p.id != opened.id);
+                            s.projects.insert(0, opened.clone());
+                        }),
+                    }
+                    FirstTaskStep { project, has_provider: setup.has_provider(), onstarted }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Step(title: String, done: bool, #[props(default)] problem: bool, children: Element) -> Element {
+    let (state, icon, class) = if done {
+        (t("common.done"), IconType::CircleCheck, DONE_ICON)
+    } else if problem {
+        (
+            t("onboarding.onboardingGuide.needsAttention"),
+            IconType::CircleAlert,
+            PROBLEM_ICON,
+        )
+    } else {
+        (
+            t("onboarding.onboardingGuide.toDo"),
+            IconType::Circle,
+            TODO_ICON,
+        )
+    };
+    rsx! {
+        li { aria_label: "{title}", class: STEP,
+            span { class: "mt-0.5 shrink-0", role: "img", aria_label: "{state}",
+                Icon { icon, class }
+            }
+            div { class: "flex min-w-0 flex-1 flex-col gap-3",
+                h3 { class: "font-medium", "{title}" }
+                {children}
+            }
+        }
+    }
+}
+
+#[component]
+fn PrerequisitesStep(
+    prerequisites: Vec<Prerequisite>,
+    onchecked: EventHandler<Vec<Prerequisite>>,
+) -> Element {
+    let host = use_host();
+    let mut checking = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let all_met = prerequisites.iter().all(|p| p.ok);
+    let check_again = move |_| {
+        let host = host.clone();
+        checking.set(true);
+        error.set(None);
+        spawn(async move {
+            match host.get::<Vec<Prerequisite>>("/api/prerequisites").await {
+                Ok(found) => onchecked.call(found),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+            checking.set(false);
+        });
+    };
+    rsx! {
+        Step { title: t("onboarding.onboardingGuide.checkThisMachine"), done: all_met, problem: !all_met,
+            ul { class: "flex flex-col gap-2 text-sm",
+                for p in prerequisites {
+                    li { key: "{prerequisite_name(p.kind)}",
+                        span { class: "font-medium", {prerequisite_name(p.kind)} }
+                        if p.ok {
+                            {t("onboarding.onboardingGuide.colon")}
+                        } else {
+                            {t("onboarding.onboardingGuide.missingColon")}
+                        }
+                        span { class: if p.ok { MET } else { UNMET }, "{p.detail}" }
+                    }
+                }
+            }
+            Failure { text: error() }
+            if !all_met {
+                div {
+                    button { r#type: "button", class: OUTLINE, disabled: checking(), onclick: check_again,
+                        Icon { icon: IconType::RefreshCw, class: "size-4" }
+                        {t("onboarding.onboardingGuide.checkAgain")}
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ProviderStep(
+    providers: Vec<ProviderKeyStatus>,
+    onsaved: EventHandler<ProviderKeyStatus>,
+) -> Element {
+    let mut editing = use_signal(|| None::<ProviderKeyStatus>);
+    let connected: Vec<String> = providers
+        .iter()
+        .filter(|p| p.source.is_some())
+        .map(|p| p.name.clone())
+        .collect();
+    // A custom provider needs more than a key; Settings has its own form.
+    let offered: Vec<ProviderKeyStatus> = providers
+        .iter()
+        .filter(|p| p.source.is_none() && !p.custom)
+        .cloned()
+        .collect();
+    let body = if !connected.is_empty() {
+        rsx! {
+            p { class: NOTE, {tf("onboarding.onboardingGuide.connected", &[("value", &connected.join(", "))])} }
+        }
+    } else if let Some(provider) = editing() {
+        rsx! {
+            div { class: "@container/providers rounded-md border p-4",
+                ProviderKeyPanel {
+                    key: "{provider.provider}",
+                    provider,
+                    onclose: move |_| editing.set(None),
+                    onsaved: move |status: ProviderKeyStatus| {
+                        editing.set(None);
+                        onsaved.call(status);
+                    },
+                }
+            }
+        }
+    } else {
+        rsx! {
+            p { class: NOTE, {t("onboarding.onboardingGuide.theAgentNeedsAModel")} }
+            ul { aria_label: t("onboarding.onboardingGuide.providers"), class: "flex flex-col gap-2",
+                for p in offered {
+                    li { key: "{p.provider}", class: "flex items-center gap-3",
+                        ProviderLogo { provider: p.provider.clone() }
+                        div { class: "min-w-0 flex-1",
+                            p { class: "text-sm font-medium", "{p.name}" }
+                            p { class: "truncate text-xs text-muted-foreground", "{p.description}" }
+                        }
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            aria_label: tf("onboarding.onboardingGuide.connect", &[("name", &p.name)]),
+                            onclick: {
+                                let p = p.clone();
+                                move |_| editing.set(Some(p.clone()))
+                            },
+                            {t("onboarding.onboardingGuide.connect2")}
+                        }
+                    }
+                }
+            }
+        }
+    };
+    rsx! {
+        Step { title: t("onboarding.onboardingGuide.addAModelProvider"), done: !connected.is_empty(), {body} }
+    }
+}
+
+#[component]
+fn ProjectStep(project: Option<Project>, onopened: EventHandler<Project>) -> Element {
+    let host = use_host();
+    let lists = use_lists();
+    let mut path = use_signal(String::new);
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    // Opens the folder `typed`, or the one the host's picker returns.
+    let open = move |typed: Option<String>| {
+        let host = host.clone();
+        busy.set(true);
+        error.set(None);
+        spawn(async move {
+            let chosen = match typed {
+                Some(typed) => Ok(Some(typed)),
+                None => host
+                    .post::<_, PickedFolder>("/api/fs/pick-folder", &serde_json::json!({}))
+                    .await
+                    .map(|picked| picked.path),
+            };
+            let opened = match chosen {
+                Ok(Some(folder)) => host
+                    .post::<_, Project>("/api/projects", &OpenProjectRequest { path: folder })
+                    .await
+                    .map(Some),
+                Ok(None) => Ok(None),
+                Err(e) => Err(e),
+            };
+            match opened {
+                Ok(Some(project)) => {
+                    lists.bump();
+                    onopened.call(project);
+                    path.set(String::new());
+                }
+                Ok(None) => {}
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+            busy.set(false);
+        });
+    };
+    let mut open_typed = open.clone();
+    let mut open_picked = open;
+    let about = match &project {
+        Some(project) => {
+            let text = tf(
+                "onboarding.onboardingGuide.firstTaskRunsIn",
+                &[("name", &project.name), ("path", &project.path)],
+            );
+            rsx! {
+                p { class: NOTE,
+                    for (i, (named, part)) in tag_parts(&text, "name").into_iter().enumerate() {
+                        if named {
+                            span { key: "{i}", class: "font-medium text-foreground", "{part}" }
+                        } else {
+                            span { key: "{i}", "{part}" }
+                        }
+                    }
+                }
+            }
+        }
+        None => rsx! {
+            p { class: NOTE, {t("onboarding.onboardingGuide.aProjectIsAFolder")} }
+        },
+    };
+    let choose = if project.is_some() {
+        t("onboarding.onboardingGuide.chooseAnotherFolder")
+    } else {
+        t("onboarding.onboardingGuide.chooseAFolder")
+    };
+    rsx! {
+        Step { title: t("onboarding.onboardingGuide.openAProject"), done: project.is_some(),
+            {about}
+            form {
+                class: "flex flex-wrap gap-2",
+                onsubmit: move |e: FormEvent| {
+                    e.prevent_default();
+                    let typed = path().trim().to_owned();
+                    if !typed.is_empty() {
+                        open_typed(Some(typed));
+                    }
+                },
+                button {
+                    r#type: "button",
+                    class: if project.is_some() { GHOST } else { OUTLINE },
+                    disabled: busy(),
+                    onclick: move |_| open_picked(None),
+                    Icon { icon: IconType::FolderOpen, class: "size-4" }
+                    "{choose}"
+                }
+                input {
+                    class: "{INPUT} h-8 min-w-48 flex-1",
+                    aria_label: t("onboarding.onboardingGuide.folderPath"),
+                    placeholder: t("onboarding.onboardingGuide.orTypeAFolderS"),
+                    value: "{path}",
+                    oninput: move |e| path.set(e.value()),
+                }
+                button { r#type: "submit", class: OUTLINE, disabled: busy() || path().trim().is_empty(),
+                    {t("common.open")}
+                }
+            }
+            Failure { text: error() }
+        }
+    }
+}
+
+#[component]
+fn FirstTaskStep(
+    project: Option<Project>,
+    has_provider: bool,
+    onstarted: EventHandler<()>,
+) -> Element {
+    let host = use_host();
+    let lists = use_lists();
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let mut waiting_for = Vec::new();
+    if !has_provider {
+        waiting_for.push(t("onboarding.missing.provider"));
+    }
+    if project.is_none() {
+        waiting_for.push(t("onboarding.missing.project"));
+    }
+    let text = if waiting_for.is_empty() {
+        t("onboarding.onboardingGuide.startASessionAndAsk")
+    } else {
+        tf(
+            "onboarding.onboardingGuide.addFirst",
+            &[("missing", &listed(&waiting_for))],
+        )
+    };
+    let ready = waiting_for.is_empty();
+    let start = move |_| {
+        let Some(project) = project.clone() else {
+            return;
+        };
+        let host = host.clone();
+        busy.set(true);
+        error.set(None);
+        spawn(async move {
+            match create_session(&host, &project.id).await {
+                Ok(created) => {
+                    lists.bump();
+                    onstarted.call(());
+                    navigator().push(Route::ProjectSession {
+                        id: project.id.clone(),
+                        session_id: created.id,
+                    });
+                }
+                Err(e) => {
+                    error.set(Some(host_error(&e)));
+                    busy.set(false);
+                }
+            }
+        });
+    };
+    rsx! {
+        Step { title: t("onboarding.onboardingGuide.runAFirstTask"), done: false,
+            p { class: NOTE, "{text}" }
+            div {
+                button { r#type: "button", class: PRIMARY, disabled: busy() || !ready, onclick: start,
+                    Icon { icon: IconType::Play, class: "size-4" }
+                    {t("onboarding.onboardingGuide.startTheFirstTask")}
+                }
+            }
+            Failure { text: error() }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use protocol::types::KeySource;
+
+    fn provider(source: Option<KeySource>) -> ProviderKeyStatus {
+        ProviderKeyStatus {
+            provider: "anthropic".into(),
+            name: "Anthropic".into(),
+            description: String::new(),
+            hint: None,
+            source,
+            env_var: String::new(),
+            custom: false,
+            base_url: None,
+            default_base_url: String::new(),
+            models: None,
+            default_models: Vec::new(),
+            key_valid: None,
+        }
+    }
+
+    #[test]
+    fn a_first_run_lists_what_is_missing_in_step_order() {
+        let setup = Setup {
+            prerequisites: vec![Prerequisite {
+                kind: PrerequisiteKind::Git,
+                ok: false,
+                detail: String::new(),
+            }],
+            providers: vec![provider(None)],
+            projects: Vec::new(),
+        };
+        let missing = missing_for_first_task(&setup);
+        assert_eq!(missing.len(), 3);
+        assert_eq!(missing[1], t("onboarding.missing.provider"));
+        assert_eq!(missing[2], t("onboarding.missing.project"));
+        let ready = Setup {
+            prerequisites: Vec::new(),
+            providers: vec![provider(Some(KeySource::Settings))],
+            projects: Vec::new(),
+        };
+        assert_eq!(
+            missing_for_first_task(&ready),
+            vec![t("onboarding.missing.project")]
+        );
+    }
+
+    #[test]
+    fn lists_read_as_a_sentence() {
+        let items = ["a".to_owned(), "b".to_owned(), "c".to_owned()];
+        assert_eq!(listed(&items[..1]), "a");
+        assert_eq!(listed(&items), "a, b and c");
+        assert_eq!(listed(&[]), "");
+    }
+}

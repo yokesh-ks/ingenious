@@ -118,7 +118,11 @@ const NAV_ITEM_ACTIVE: &str = "block truncate rounded-md px-2 py-1.5 bg-sidebar-
 #[component]
 fn ProjectsNav() -> Element {
     let host = use_host();
+    let lists = crate::session::lists::use_lists();
+    // Read again when a project is opened elsewhere, such as the first-run
+    // guide.
     let projects = use_resource(move || {
+        let _ = lists.read();
         let host = host.clone();
         async move { host.get::<Vec<Project>>("/api/projects").await.ok() }
     });

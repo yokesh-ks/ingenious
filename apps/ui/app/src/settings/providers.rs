@@ -494,7 +494,7 @@ pub fn customization(
 
 /// Connects a provider, or changes its key, base URL or model list.
 #[component]
-fn ProviderKeyPanel(
+pub fn ProviderKeyPanel(
     provider: ProviderKeyStatus,
     onclose: EventHandler<()>,
     onsaved: EventHandler<ProviderKeyStatus>,

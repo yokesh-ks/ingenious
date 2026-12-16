@@ -197,16 +197,23 @@ pub fn Server() -> Element {
 
 /// Text with `<code>` parts, as pieces marked code or not.
 pub fn code_parts(text: &str) -> Vec<(bool, String)> {
+    tag_parts(text, "code")
+}
+
+/// Text with `<tag>` parts, as pieces marked inside the tag or not.
+pub fn tag_parts(text: &str, tag: &str) -> Vec<(bool, String)> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
     let mut parts = Vec::new();
     let mut rest = text;
-    while let Some(start) = rest.find("<code>") {
+    while let Some(start) = rest.find(&open) {
         if start > 0 {
             parts.push((false, rest[..start].to_owned()));
         }
-        let after = &rest[start + 6..];
-        let end = after.find("</code>").unwrap_or(after.len());
+        let after = &rest[start + open.len()..];
+        let end = after.find(&close).unwrap_or(after.len());
         parts.push((true, after[..end].to_owned()));
-        rest = after.get(end + 7..).unwrap_or("");
+        rest = after.get(end + close.len()..).unwrap_or("");
     }
     if !rest.is_empty() {
         parts.push((false, rest.to_owned()));

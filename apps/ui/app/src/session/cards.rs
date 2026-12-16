@@ -93,7 +93,8 @@ pub fn ToolBody(index: usize, state: Signal<SessionState>) -> Element {
     };
     let tool: ToolItem = (**tool).clone();
     drop(read);
-    let live = try_consume_context::<LiveSession>();
+    // A share link's viewer only watches.
+    let live = try_consume_context::<LiveSession>().filter(|live| !live.shared);
     let host = try_consume_context::<Host>();
     let answerable = live.zip(host);
     let waiting = tool

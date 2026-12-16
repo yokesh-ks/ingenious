@@ -76,19 +76,18 @@ fn GalleryIndex() -> Element {
 }
 
 #[component]
-fn Shared(token: String) -> Element {
-    let _ = token;
-    rsx! { ComingSoon {} }
+fn Shared(token: ReadSignal<String>) -> Element {
+    rsx! { crate::share::SharedSessionPage { token } }
 }
 
 #[component]
 fn Home() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::onboarding::EmptyMainView {} }
 }
 
 #[component]
 fn Work() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::onboarding::EmptyMainView {} }
 }
 
 #[component]
