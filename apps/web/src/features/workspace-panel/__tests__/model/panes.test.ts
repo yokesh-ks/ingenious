@@ -13,6 +13,7 @@ import {
   isSoleDocked,
   menuTabs,
   moveTab,
+  openBrowserTab,
   openFileTab,
   openPage,
   openPreviewTab,
@@ -105,6 +106,19 @@ describe("files across panes", () => {
 
   it("opens a new file in the active pane", () => {
     expect(shape(openFileTab(twoPanes(), "c.ts"))).toEqual([["a.ts", "b.ts"], ["c.ts"]]);
+  });
+});
+
+describe("the Browser tab", () => {
+  it("opens once across the panel, in a pane or floating", () => {
+    let layout = openBrowserTab(initialLayout());
+    expect(shape(layout)).toEqual([["browser"]]);
+    layout = split(layout, layout.panes[0].id);
+    const again = openBrowserTab(layout);
+    expect(shape(again)).toEqual([["browser"], ["start"]]);
+    expect(again.activePane).toBe(again.panes[0].id);
+    const floated = floatTab(again, again.panes[0].tabs.active, floatRectAt(10, 10));
+    expect(openBrowserTab(floated)).toEqual(raiseFloat(floated, floated.floats[0].id));
   });
 });
 

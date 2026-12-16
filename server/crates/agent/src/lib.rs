@@ -35,7 +35,7 @@ use api_types::{
     ModelRef, QuestionAnswer, SessionEvent, TodoItem, TodoStatus, ToolSchema, TurnEndReason,
 };
 use services::{log::LogRecord, EventService};
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 
 use model::{ChatMessage, ContentBlock, ModelClient, ModelError, ModelEvent, ModelRequest};
 use providers::{ModelChoice, Providers};
@@ -297,6 +297,13 @@ pub struct Agent {
     /// Each session's headless browser, started on first use. Dropping one
     /// kills the browser, so closing a session closes it.
     browsers: Arc<tokio::sync::Mutex<HashMap<String, browser::Browser>>>,
+    /// The live view of each open browser, kept apart so watching never
+    /// waits for a browser tool to finish (PRD §6.2 Workspace panel).
+    lives: Arc<Mutex<HashMap<String, Arc<browser::live::Live>>>>,
+    /// How many Browser tabs watch each session's browser.
+    viewers: Arc<Mutex<HashMap<String, usize>>>,
+    /// Frames of watched browsers, for the WebSocket relay.
+    frames: broadcast::Sender<browser::live::Frame>,
     /// Where sessions find skills besides their project (PRD §6.1 Skills).
     skills: skills::SkillFolders,
     /// MCP servers and plugins, whose tools every session is offered.
@@ -326,6 +333,9 @@ impl Agent {
             events,
             sessions: Arc::default(),
             browsers: Arc::default(),
+            lives: Arc::default(),
+            viewers: Arc::default(),
+            frames: broadcast::channel(64).0,
             skills: skills::SkillFolders::default(),
             extensions,
             hooks: None,
@@ -424,6 +434,59 @@ impl Agent {
         if let Ok(mut browsers) = self.browsers.try_lock() {
             browsers.remove(session_id);
         }
+        self.lives.lock().unwrap().remove(session_id);
+    }
+
+    /// Frames of the browsers Browser tabs watch, for the WebSocket relay
+    /// (PRD §6.2 Workspace panel).
+    pub fn browser_frames(&self) -> broadcast::Receiver<browser::live::Frame> {
+        self.frames.subscribe()
+    }
+
+    /// Hands `frame` to the relay as if the session's browser sent it.
+    pub fn publish_browser_frame(&self, frame: browser::live::Frame) {
+        let _ = self.frames.send(frame);
+    }
+
+    /// A Browser tab starts watching `session_id`'s browser: its page is
+    /// screencast while anyone watches. Returns the newest frame, so the
+    /// tab shows the page at once.
+    pub fn attach_browser(&self, session_id: &str) -> Option<browser::live::Frame> {
+        *self
+            .viewers
+            .lock()
+            .unwrap()
+            .entry(session_id.to_string())
+            .or_default() += 1;
+        self.sync_live(session_id);
+        let live = self.lives.lock().unwrap().get(session_id).cloned();
+        live.and_then(|live| live.last_frame())
+    }
+
+    /// A Browser tab stops watching `session_id`'s browser. The browser
+    /// and the agent go on; with nobody watching, the screencast stops.
+    pub fn detach_browser(&self, session_id: &str) {
+        {
+            let mut viewers = self.viewers.lock().unwrap();
+            match viewers.get_mut(session_id) {
+                Some(count) if *count > 1 => *count -= 1,
+                Some(_) => {
+                    viewers.remove(session_id);
+                }
+                None => return,
+            }
+        }
+        self.sync_live(session_id);
+    }
+
+    /// Starts or stops `session_id`'s screencast to match its viewers.
+    fn sync_live(&self, session_id: &str) {
+        let Some(live) = self.lives.lock().unwrap().get(session_id).cloned() else {
+            return;
+        };
+        let watched = self.viewers.lock().unwrap().contains_key(session_id);
+        live.want(watched);
+        tokio::spawn(async move { live.sync().await });
     }
 
     /// The sandbox and writable folders of an open session.
@@ -2897,6 +2960,7 @@ impl Agent {
         let mut browsers = self.browsers.lock().await;
         if name == browser::CLOSE {
             let closed = browsers.remove(session_id).is_some();
+            self.lives.lock().unwrap().remove(session_id);
             return tools::ToolOutcome {
                 output: if closed {
                     "Browser closed."
@@ -2928,7 +2992,17 @@ impl Agent {
                     .join(".ingenious-browser");
                 match browser::Browser::launch(&profile).await {
                     Ok(started) => {
+                        let live = browser::live::Live::new(
+                            session_id,
+                            started.cdp(),
+                            self.frames.clone(),
+                        );
+                        self.lives
+                            .lock()
+                            .unwrap()
+                            .insert(session_id.to_string(), Arc::new(live));
                         browsers.insert(session_id.to_string(), started);
+                        self.sync_live(session_id);
                     }
                     Err(err) => {
                         // Do not leave a profile folder behind after a failed start.

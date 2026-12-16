@@ -1,5 +1,5 @@
 use api_types::{
-    typescript_bindings, ClientMessage, MessageSource, SessionEvent, TurnEndReason,
+    typescript_bindings, ClientMessage, MessageSource, ServerMessage, SessionEvent, TurnEndReason,
     UpdateSessionRequest, Usage,
 };
 use serde_json::json;
@@ -314,6 +314,40 @@ fn client_interrupt_parses() {
         ClientMessage::Interrupt {
             session_id: "s1".into()
         }
+    );
+}
+
+#[test]
+fn browser_attach_and_detach_parse_and_frames_serialize() {
+    let attach: ClientMessage =
+        serde_json::from_value(json!({ "type": "browser_attach", "session_id": "s1" })).unwrap();
+    assert_eq!(
+        attach,
+        ClientMessage::BrowserAttach {
+            session_id: "s1".into()
+        }
+    );
+    let detach: ClientMessage =
+        serde_json::from_value(json!({ "type": "browser_detach", "session_id": "s1" })).unwrap();
+    assert_eq!(
+        detach,
+        ClientMessage::BrowserDetach {
+            session_id: "s1".into()
+        }
+    );
+    let frame = ServerMessage::BrowserFrame {
+        session_id: "s1".into(),
+        url: "https://example.com/".into(),
+        data: "/9j/".into(),
+    };
+    assert_eq!(
+        serde_json::to_value(&frame).unwrap(),
+        json!({
+            "type": "browser_frame",
+            "session_id": "s1",
+            "url": "https://example.com/",
+            "data": "/9j/"
+        })
     );
 }
 

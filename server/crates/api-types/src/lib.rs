@@ -1010,6 +1010,29 @@ pub enum ClientMessage {
         call_id: String,
         answers: Vec<QuestionAnswer>,
     },
+    /// Watch `session_id`'s browser: its page streams to this socket as
+    /// `browser_frame` messages until detached or closed (PRD §6.2
+    /// Workspace panel).
+    BrowserAttach { session_id: String },
+    /// Stop watching `session_id`'s browser. The agent and its browser go
+    /// on.
+    BrowserDetach { session_id: String },
+}
+
+/// Messages the server sends over the session WebSocket besides session
+/// events. They are not written to the session log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    /// A frame of the page the agent's browser shows, sent to sockets
+    /// attached to `session_id` (PRD §6.2 Workspace panel).
+    BrowserFrame {
+        session_id: String,
+        /// The page's address.
+        url: String,
+        /// The frame as a base64-encoded JPEG.
+        data: String,
+    },
 }
 
 /// A file the agent changed in a session and its diff from before the
@@ -1955,6 +1978,7 @@ pub fn typescript_bindings() -> String {
         ImageAttachment::decl(&cfg),
         ImageInfo::decl(&cfg),
         ClientMessage::decl(&cfg),
+        ServerMessage::decl(&cfg),
         OutputStream::decl(&cfg),
         SandboxInfo::decl(&cfg),
         Usage::decl(&cfg),

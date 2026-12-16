@@ -1,4 +1,5 @@
 import {
+  AppWindowIcon,
   BoxIcon,
   ChevronDownIcon,
   CompassIcon,
@@ -204,6 +205,12 @@ export default function StartPage({
         title="Preview"
         description="Show a web app this session started, by its port"
         onPick={() => onOpen("preview")}
+      />
+      <Entry
+        icon={AppWindowIcon}
+        title="Browser"
+        description="Watch the agent's browser live"
+        onPick={() => onOpen("browser")}
       />
       <Entry
         icon={BoxIcon}

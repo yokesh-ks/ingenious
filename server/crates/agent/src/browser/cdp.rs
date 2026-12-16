@@ -1,5 +1,6 @@
 //! A minimal Chrome DevTools Protocol client over `tokio-tungstenite`:
-//! numbered requests, matched responses; events are ignored (ADR 0017).
+//! numbered requests, matched responses, and events for whoever listens,
+//! such as the live view's screencast (ADR 0017).
 
 use std::{
     collections::HashMap,
@@ -12,15 +13,23 @@ use std::{
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
 
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>;
+
+/// A message the browser sent unasked, such as `Page.screencastFrame`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CdpEvent {
+    pub method: String,
+    pub params: Value,
+}
 
 pub struct Cdp {
     next_id: AtomicU64,
     out: mpsc::UnboundedSender<Message>,
     pending: Pending,
+    events: broadcast::Sender<CdpEvent>,
 }
 
 impl Cdp {
@@ -31,6 +40,7 @@ impl Cdp {
         let (mut sink, mut stream) = socket.split();
         let (out, mut rx) = mpsc::unbounded_channel::<Message>();
         let pending: Pending = Arc::default();
+        let (events, _) = broadcast::channel(64);
         tokio::spawn(async move {
             while let Some(message) = rx.recv().await {
                 if sink.send(message).await.is_err() {
@@ -39,6 +49,7 @@ impl Cdp {
             }
         });
         let waiting = pending.clone();
+        let heard = events.clone();
         tokio::spawn(async move {
             while let Some(Ok(message)) = stream.next().await {
                 let Message::Text(text) = message else {
@@ -48,6 +59,13 @@ impl Cdp {
                     continue;
                 };
                 let Some(id) = value["id"].as_u64() else {
+                    if let Some(method) = value["method"].as_str() {
+                        // Nobody listening is fine: the event is dropped.
+                        let _ = heard.send(CdpEvent {
+                            method: method.to_string(),
+                            params: value["params"].clone(),
+                        });
+                    }
                     continue;
                 };
                 if let Some(tx) = waiting.lock().unwrap().remove(&id) {
@@ -69,7 +87,13 @@ impl Cdp {
             next_id: AtomicU64::new(1),
             out,
             pending,
+            events,
         })
+    }
+
+    /// The events the browser sends from now on.
+    pub fn events(&self) -> broadcast::Receiver<CdpEvent> {
+        self.events.subscribe()
     }
 
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, String> {

@@ -184,6 +184,15 @@ export function openPreviewTab(layout: PanelLayout, port: number, page?: string)
   );
 }
 
+/** The one Browser tab across the panel: selected where it is, floating
+ * or in either pane, and opened in the active pane otherwise. */
+export function openBrowserTab(layout: PanelLayout): PanelLayout {
+  const floating = layout.floats.find((f) => f.tab.kind === "browser");
+  if (floating) return raiseFloat(layout, floating.id);
+  const holder = layout.panes.find((p) => p.tabs.tabs.some((t) => t.kind === "browser"));
+  return openPage(layout, "browser", { paneId: holder?.id });
+}
+
 /** Points a preview tab at another port, at the app's root. */
 export const setPreviewPort = (layout: PanelLayout, tabId: string, port: number): PanelLayout =>
   mapTab(layout, tabId, (tab) => ({ ...withPage(tab, "/"), port }));
