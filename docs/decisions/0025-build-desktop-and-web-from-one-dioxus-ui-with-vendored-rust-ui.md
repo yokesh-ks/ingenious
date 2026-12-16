@@ -89,6 +89,9 @@ deliberately.
   notifier means three code paths and quoting user text into scripts.
   `rfd` and the tray icon crate come with Dioxus desktop already;
   `dioxus-ssr` (tests only) renders views against fake capabilities.
+- The components crate (#620) copies Rust/UI and its upstream demos under
+  the MIT License, and adds `strum`, which the copied components use to
+  name their variants. It is the version already in the lock file.
 - CI gains the Rust UI checks, including WebAssembly and desktop builds.
 - Optional JS/TS SDKs for external developers stay outside the shipped
   apps (PRD §20).

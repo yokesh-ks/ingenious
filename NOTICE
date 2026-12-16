@@ -10,6 +10,10 @@ own license:
   https://github.com/deepseek-ai/deepseek-harness, Copyright (c) 2026 DeepSeek, under the
   MIT License. See apps/web/src/features/workspace-panel/vendor/sheet/LICENSE.
 
+- apps/ui/crates/components/ is copied from https://github.com/rust-ui/ui
+  (commit 9fc58023), Copyright (c) 2026 Max Wells, under the MIT License.
+  See apps/ui/crates/components/LICENSE and UPSTREAM.md.
+
 - .agents/skills/adhd/ is derived from https://github.com/UditAkhourii/adhd,
   Copyright (c) 2026 ADHD contributors, under the MIT License. See
   .agents/skills/adhd/LICENSE.
@@ -170,6 +174,9 @@ own license:
   the MIT License. See server/crates/agent/catalog/LICENSE. It keeps only the
   figures of the providers Ingenious ships; scripts/refresh-model-catalog.mjs
   rebuilds it (ADR 0018).
+
+- apps/ui/app/public/fonts/ holds the same font files as apps/web/public/fonts/,
+  under the SIL Open Font License 1.1. See apps/ui/app/public/fonts/OFL.txt.
 
 - apps/web/public/fonts/ holds WOFF2 font files from Google Fonts, under the
   SIL Open Font License (OFL) 1.1. See apps/web/public/fonts/OFL.txt.

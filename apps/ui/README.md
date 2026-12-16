@@ -46,6 +46,10 @@ needs the WebKitGTK and GTK development libraries
   notifications, tray, window controls, deep links, clipboard, terminal,
   start at login), each with a desktop answer, a web answer or a stated
   reason it is unavailable, and a fake that tests use.
+- `crates/components/`: Rust/UI components copied in and owned here, with
+  their upstream demos. `UPSTREAM.md` records the commit and every local
+  change. Open `/gallery` in the running app to see each component in
+  light and dark.
 
 ## Check
 

@@ -15,6 +15,7 @@ tw_merge.workspace = true
 icons.workspace = true
 transport = { path = "../crates/transport" }
 platform = { path = "../crates/platform" }
+components = { path = "../crates/components" }
 futures = "0.3"
 
 [dev-dependencies]

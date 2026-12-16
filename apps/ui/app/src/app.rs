@@ -5,6 +5,7 @@ use icons::Sparkles;
 use tw_merge::tw_merge;
 
 use crate::host::{Link, use_host, use_link};
+use crate::views::Gallery;
 
 const TAILWIND: Asset = asset!("/assets/tailwind.css");
 
@@ -14,6 +15,11 @@ const TAILWIND: Asset = asset!("/assets/tailwind.css");
 pub enum Route {
     #[route("/")]
     Home {},
+    /// The component gallery (Issue #620).
+    #[route("/gallery")]
+    GalleryIndex {},
+    #[route("/gallery/:component")]
+    Gallery { component: String },
 }
 
 #[component]
@@ -34,6 +40,11 @@ pub fn heading_class(extra: Option<&str>) -> String {
         "flex items-center gap-2 text-2xl font-semibold",
         extra.unwrap_or_default()
     )
+}
+
+#[component]
+fn GalleryIndex() -> Element {
+    rsx! { Gallery { component: String::new() } }
 }
 
 #[component]
