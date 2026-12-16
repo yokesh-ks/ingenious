@@ -4,8 +4,14 @@
 pub mod archived;
 pub mod basics;
 pub mod defaults;
+pub mod details;
+pub mod logos;
+pub mod mcp;
 pub mod models;
+pub mod plugins;
 pub mod projects;
+pub mod providers;
+pub mod skills;
 
 use dioxus::prelude::*;
 use serde::de::DeserializeOwned;
@@ -114,6 +120,10 @@ pub fn SettingsView(section: String) -> Element {
     let page = match section.as_str() {
         "appearance" => rsx! { basics::Appearance {} },
         "notifications" => rsx! { basics::Notifications {} },
+        "providers" => rsx! { providers::ProviderKeys {} },
+        "skills" => rsx! { skills::SkillsSection {} },
+        "mcp" => rsx! { mcp::McpServersSection {} },
+        "plugins" => rsx! { plugins::PluginsSection {} },
         "defaults" => rsx! { defaults::SessionDefaultsForm {} },
         "shortcuts" => rsx! { basics::Shortcuts {} },
         "projects" => rsx! { projects::ProjectsSection {} },

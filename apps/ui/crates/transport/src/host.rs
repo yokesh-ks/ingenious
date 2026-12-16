@@ -215,7 +215,6 @@ impl Host {
         Self::decode(response).await
     }
 
-    /// `DELETE` the resource at `path`, ignoring any answer body.
     /// POSTs with no body to an action that answers with none, such as
     /// marking an inbox event read.
     pub async fn post_empty(&self, path: &str) -> Result<(), HostError> {
@@ -232,6 +231,28 @@ impl Host {
         Ok(())
     }
 
+    /// POSTs with no body to an action that answers with JSON, such as
+    /// testing a provider's key.
+    pub async fn post_for<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
+        let response = self
+            .http
+            .post(format!("{}{path}", self.base))
+            .send()
+            .await?;
+        Self::decode(response).await
+    }
+
+    /// `DELETE` the resource at `path`, reading the JSON it answers with.
+    pub async fn delete_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
+        let response = self
+            .http
+            .delete(format!("{}{path}", self.base))
+            .send()
+            .await?;
+        Self::decode(response).await
+    }
+
+    /// `DELETE` the resource at `path`, ignoring any answer body.
     pub async fn delete(&self, path: &str) -> Result<(), HostError> {
         let response = self
             .http
