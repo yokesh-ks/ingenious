@@ -8,6 +8,7 @@
 
 use std::{
     cell::RefCell,
+    collections::BTreeMap,
     path::{Path, PathBuf},
     process::Command,
     rc::Rc,
@@ -18,7 +19,7 @@ use futures::channel::oneshot;
 
 use crate::{
     Answer, Autostart, Capability, Clipboard, DeepLinks, FolderPicker, Notifier, Platform,
-    PlatformError, TerminalLauncher, Tray, WindowControls, ready,
+    PlatformError, Preferences, TerminalLauncher, Tray, WindowControls, ready,
 };
 
 /// The URL scheme the installer registers.
@@ -35,6 +36,7 @@ pub fn platform() -> Platform {
         clipboard: Rc::new(WebviewClipboard),
         terminal: Rc::new(Terminal),
         autostart: Rc::new(LoginItem),
+        preferences: Rc::new(PreferenceFile::default()),
     }
 }
 
@@ -317,9 +319,103 @@ impl Autostart for LoginItem {
     }
 }
 
+/// Where the desktop app keeps its preferences on `os`. `home` and
+/// `config` are as for [`login_item`].
+pub fn preferences_file(os: &str, home: &Path, config: Option<&Path>) -> PathBuf {
+    match os {
+        "macos" => home.join("Library/Application Support/Ingenious/ui.json"),
+        "windows" => config
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| home.join("AppData/Roaming"))
+            .join("Ingenious/ui.json"),
+        _ => config
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| home.join(".config"))
+            .join("ingenious/ui.json"),
+    }
+}
+
+/// Preferences in a small JSON file, read once and written off the view's
+/// thread after each change.
+#[derive(Default)]
+struct PreferenceFile {
+    values: RefCell<Option<BTreeMap<String, String>>>,
+}
+
+impl PreferenceFile {
+    fn path() -> Option<PathBuf> {
+        let os = std::env::consts::OS;
+        let home = std::env::var_os(if os == "windows" {
+            "USERPROFILE"
+        } else {
+            "HOME"
+        })?;
+        let config = std::env::var_os(if os == "windows" {
+            "APPDATA"
+        } else {
+            "XDG_CONFIG_HOME"
+        })
+        .map(PathBuf::from);
+        Some(preferences_file(os, Path::new(&home), config.as_deref()))
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> T {
+        let mut values = self.values.borrow_mut();
+        let values = values.get_or_insert_with(|| {
+            Self::path()
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default()
+        });
+        f(values)
+    }
+}
+
+impl Capability for PreferenceFile {}
+impl Preferences for PreferenceFile {
+    fn get(&self, key: &str) -> Option<String> {
+        self.with(|values| values.get(key).cloned())
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), PlatformError> {
+        let text = self.with(|values| {
+            values.insert(key.to_owned(), value.to_owned());
+            serde_json::to_string_pretty(values).map_err(failed)
+        })?;
+        let path = Self::path().ok_or_else(|| failed("the home folder is not known"))?;
+        std::thread::spawn(move || {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(path, text);
+        });
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preferences_live_in_each_systems_settings_folder() {
+        let home = Path::new("/home/a");
+        assert_eq!(
+            preferences_file("linux", home, None),
+            Path::new("/home/a/.config/ingenious/ui.json")
+        );
+        assert_eq!(
+            preferences_file("linux", home, Some(Path::new("/x"))),
+            Path::new("/x/ingenious/ui.json")
+        );
+        assert_eq!(
+            preferences_file("macos", home, None),
+            Path::new("/home/a/Library/Application Support/Ingenious/ui.json")
+        );
+        assert_eq!(
+            preferences_file("windows", home, Some(Path::new("/r"))),
+            Path::new("/r/Ingenious/ui.json")
+        );
+    }
 
     #[test]
     fn the_link_is_found_among_the_arguments() {

@@ -169,6 +169,12 @@ working.
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
   target. It replaces `apps/web/` feature by feature (Epic #615, ADR
   [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
+  Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
+  and never write words in place; the test `app/tests/catalogue.rs`
+  fails on a missing or unused key.
+- `locales/`: the one catalogue of interface text every surface reads,
+  `en.json` first, with English filling any missing key (ADR
+  [0026](docs/decisions/0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md)).
 - `apps/desktop/`, `apps/android/`, `apps/extension/`, `apps/website/`:
   the Ingenious 2.0 surfaces (PRD Part I §2), placeholders with a README
   until their epics land. `packages/`: the launcher and the shared

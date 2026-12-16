@@ -9,8 +9,8 @@ use wasm_bindgen_futures::JsFuture;
 use web_sys::{Notification, NotificationOptions, NotificationPermission};
 
 use crate::{
-    Answer, Capability, Clipboard, Notifier, Platform, PlatformError, Tray, Unavailable,
-    WindowControls, badged_title, ready,
+    Answer, Capability, Clipboard, Notifier, Platform, PlatformError, Preferences, Tray,
+    Unavailable, WindowControls, badged_title, ready,
 };
 
 /// Why the web app picks no folders itself.
@@ -37,6 +37,7 @@ pub fn platform() -> Platform {
         clipboard: Rc::new(BrowserClipboard),
         terminal: Rc::new(Unavailable(NO_TERMINAL)),
         autostart: Rc::new(Unavailable(NO_AUTOSTART)),
+        preferences: Rc::new(LocalStorage),
     }
 }
 
@@ -144,3 +145,34 @@ impl Clipboard for BrowserClipboard {
         })
     }
 }
+
+/// What every stored key starts with, shared with the React app it
+/// replaces so a person keeps their theme and language.
+pub const PREFIX: &str = "ingenious-";
+
+/// Preferences in the browser's `localStorage`.
+struct LocalStorage;
+
+impl LocalStorage {
+    fn storage() -> Option<web_sys::Storage> {
+        web_sys::window()?.local_storage().ok().flatten()
+    }
+}
+
+impl Capability for LocalStorage {}
+impl Preferences for LocalStorage {
+    fn get(&self, key: &str) -> Option<String> {
+        Self::storage()?
+            .get_item(&format!("{PREFIX}{key}"))
+            .ok()
+            .flatten()
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), PlatformError> {
+        let storage = Self::storage().ok_or(PlatformError::Unavailable(NO_STORAGE))?;
+        storage
+            .set_item(&format!("{PREFIX}{key}"), value)
+            .map_err(failed)
+    }
+}
+
+const NO_STORAGE: &str = "This browser does not keep settings between visits";

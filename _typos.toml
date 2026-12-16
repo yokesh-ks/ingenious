@@ -7,7 +7,8 @@ extend-exclude = [
   "**/vendor/",
   "apps/ui/crates/components/src/",
   # Translations are not English.
-  "apps/web/src/i18n/locales/",
+  "locales/*.json",
+  "!locales/en.json",
   "**/*.lock",
   "**/package-lock.json",
   "**/*.svg",

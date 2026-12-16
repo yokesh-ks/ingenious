@@ -1,6 +1,6 @@
+import en from "@locales/en.json";
 import { describe, expect, it } from "vitest";
 import { format, t } from "@/i18n";
-import en from "@/i18n/locales/en.json";
 
 describe("t", () => {
   it("returns the catalogue's English text for a key", () => {

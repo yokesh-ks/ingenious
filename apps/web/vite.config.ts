@@ -12,9 +12,13 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
+      // The string catalogues every surface shares (ADR 0026).
+      "@locales": path.resolve(import.meta.dirname, "../../locales"),
     },
   },
   server: {
+    // Let the dev server read the shared catalogues at the repository root.
+    fs: { allow: [".", "../../locales"] },
     // The Rust server owns the API and the session WebSocket in development.
     proxy: {
       // `ws` carries the project terminal's socket, which lives under /api.

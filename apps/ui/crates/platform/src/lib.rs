@@ -1,7 +1,7 @@
 //! What the Ingenious UI asks of the machine it runs on (PRD §5.1): a
 //! folder picker, notifications, a tray or menu bar entry, window
 //! controls, deep links, the clipboard, opening a terminal and starting
-//! at login.
+//! at login, and small preferences that survive a restart.
 //!
 //! Each capability is a trait. The desktop app answers with the native
 //! window, tray, dialogs and files ([`desktop`]); the web app with the
@@ -104,6 +104,18 @@ pub trait Autostart: Capability {
     fn set_enabled(&self, enabled: bool) -> Answer<()>;
 }
 
+/// Small named settings that survive a reload or restart: the theme, the
+/// language, whether the sidebar is open. Reading is synchronous so the
+/// first frame already has them; a target keeps them in memory and writes
+/// them out without blocking the view.
+pub trait Preferences: Capability {
+    /// The stored value, or `None` when nothing is stored or the target
+    /// keeps nothing.
+    fn get(&self, key: &str) -> Option<String>;
+    /// Store `value` under `key`.
+    fn set(&self, key: &str, value: &str) -> Result<(), PlatformError>;
+}
+
 /// Every capability, as the views see them. Cheap to clone.
 #[derive(Clone)]
 pub struct Platform {
@@ -115,6 +127,7 @@ pub struct Platform {
     pub clipboard: Rc<dyn Clipboard>,
     pub terminal: Rc<dyn TerminalLauncher>,
     pub autostart: Rc<dyn Autostart>,
+    pub preferences: Rc<dyn Preferences>,
 }
 
 impl Platform {
@@ -150,7 +163,8 @@ impl Platform {
             deep_links: none.clone(),
             clipboard: none.clone(),
             terminal: none.clone(),
-            autostart: none,
+            autostart: none.clone(),
+            preferences: none,
         }
     }
 }
@@ -235,6 +249,15 @@ impl Autostart for Unavailable {
     }
     fn set_enabled(&self, _: bool) -> Answer<()> {
         self.answer()
+    }
+}
+
+impl Preferences for Unavailable {
+    fn get(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn set(&self, _: &str, _: &str) -> Result<(), PlatformError> {
+        Err(PlatformError::Unavailable(self.0))
     }
 }
 

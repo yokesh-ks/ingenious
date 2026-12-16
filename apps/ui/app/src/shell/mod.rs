@@ -1,0 +1,490 @@
+//! The frame every page sits in (Issue #621): the SideRail of sections,
+//! the sidebar the section owns, and the header with its breadcrumb and
+//! theme switch. Mirrors the React shell it replaces, with the same
+//! catalogue keys and the same stored preferences.
+
+pub mod prefs;
+pub mod sections;
+
+use dioxus::prelude::*;
+use icons::{DioxusIcon, IconType};
+use protocol::types::{Project, Session};
+
+use crate::app::Route;
+use crate::host::use_host;
+use crate::i18n::t;
+use prefs::{Theme, set_sidebar, set_theme, use_shell_prefs};
+use sections::{SETTINGS, Section, section_for_path, settings_page};
+
+/// The sidebar's width, as the React shell had it.
+pub const SIDEBAR_WIDTH: &str = "15.625rem";
+
+/// The layout route: rail, sidebar, header and the page.
+#[component]
+pub fn Shell() -> Element {
+    let route = use_route::<Route>();
+    let section = section_for_path(&route.to_string());
+    let prefs = use_shell_prefs();
+    let sidebar = section.filter(|s| s.has_sidebar() && (prefs.sidebar)());
+    rsx! {
+        div {
+            "data-theme": prefs.drawn(),
+            class: "flex h-screen overflow-hidden bg-background text-foreground",
+            SideRail { active: section }
+            if let Some(section) = sidebar {
+                aside {
+                    class: "flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+                    style: "width: {SIDEBAR_WIDTH}",
+                    SectionSidebar { section }
+                }
+            }
+            div { class: "flex min-w-0 flex-1 flex-col",
+                Header { route: route.clone(), section }
+                main { class: "min-h-0 flex-1 overflow-auto", Outlet::<Route> {} }
+            }
+        }
+    }
+}
+
+/// The column of sections down the left edge.
+#[component]
+fn SideRail(active: Option<Section>) -> Element {
+    rsx! {
+        nav {
+            "aria-label": t("layout.appRail.sections"),
+            class: "flex w-14 shrink-0 flex-col items-center gap-1 bg-iron py-3 text-on-iron",
+            img {
+                src: asset!("/public/favicon.svg"),
+                alt: t("layout.appRail.ingeniousClan"),
+                class: "mb-3 size-7",
+            }
+            for section in Section::ALL {
+                Link {
+                    key: "{section.label()}",
+                    to: section.route(),
+                    title: t(section.label()),
+                    "aria-label": t(section.label()),
+                    "aria-current": if active == Some(section) { "page" } else { "false" },
+                    class: if active == Some(section) {
+                        "flex size-10 items-center justify-center rounded-md bg-iron-raised"
+                    } else {
+                        "flex size-10 items-center justify-center rounded-md text-on-iron-muted hover:bg-iron-raised hover:text-on-iron"
+                    },
+                    DioxusIcon { icon: section.icon(), class: "size-5" }
+                }
+            }
+        }
+    }
+}
+
+/// The sidebar a section shows: projects, chats or settings pages.
+#[component]
+fn SectionSidebar(section: Section) -> Element {
+    let prefs = use_shell_prefs();
+    let title = match section {
+        Section::Settings => t("common.settings"),
+        other => t(other.label()),
+    };
+    let collapse = match section {
+        Section::Settings => t("settings.settingsSidebar.collapseSidebar"),
+        _ => t("layout.appSidebar.collapseSidebar"),
+    };
+    rsx! {
+        div { class: "flex items-center justify-between px-4 pt-4 pb-2",
+            h2 { class: "font-display text-[26px] font-bold", {title} }
+            button {
+                r#type: "button",
+                title: collapse.clone(),
+                "aria-label": collapse,
+                class: "rounded-md p-1 hover:bg-sidebar-accent",
+                onclick: move |_| set_sidebar(prefs, false),
+                DioxusIcon { icon: IconType::PanelLeftClose, class: "size-4" }
+            }
+        }
+        div { class: "min-h-0 flex-1 overflow-auto px-2 pb-3 text-sm",
+            match section {
+                Section::Work => rsx! { ProjectsNav {} },
+                Section::Chat => rsx! { ChatsNav {} },
+                _ => rsx! { SettingsNav {} },
+            }
+        }
+    }
+}
+
+const NAV_ITEM: &str = "block truncate rounded-md px-2 py-1.5 hover:bg-sidebar-accent";
+const NAV_ITEM_ACTIVE: &str = "block truncate rounded-md px-2 py-1.5 bg-sidebar-accent font-medium";
+
+/// The projects, most recently opened first, as the host lists them.
+#[component]
+fn ProjectsNav() -> Element {
+    let host = use_host();
+    let projects = use_resource(move || {
+        let host = host.clone();
+        async move { host.get::<Vec<Project>>("/api/projects").await.ok() }
+    });
+    let route = use_route::<Route>();
+    let current = match &route {
+        Route::Project { id } | Route::ProjectSession { id, .. } => Some(id.clone()),
+        _ => None,
+    };
+    let list = projects.read().clone().flatten().unwrap_or_default();
+    rsx! {
+        if list.is_empty() {
+            p { class: "px-2 py-1.5 text-muted-foreground", {t("session.projectsNav.noProjectsYet")} }
+        }
+        ul {
+            for project in list {
+                li { key: "{project.id}",
+                    Link {
+                        to: Route::Project { id: project.id.clone() },
+                        class: if current.as_deref() == Some(project.id.as_str()) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
+                        {project.name}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The chats that are not archived, as the host lists them.
+#[component]
+fn ChatsNav() -> Element {
+    let host = use_host();
+    let chats = use_resource(move || {
+        let host = host.clone();
+        async move { host.get::<Vec<Session>>("/api/chats").await.ok() }
+    });
+    let route = use_route::<Route>();
+    let current = match &route {
+        Route::Chat { session_id } => Some(session_id.clone()),
+        _ => None,
+    };
+    let list: Vec<Session> = chats
+        .read()
+        .clone()
+        .flatten()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|chat| !chat.archived)
+        .collect();
+    rsx! {
+        if list.is_empty() {
+            p { class: "px-2 py-1.5 text-muted-foreground", {t("session.chatsNav.noChatsYet")} }
+        }
+        ul {
+            for chat in list {
+                li { key: "{chat.id}",
+                    Link {
+                        to: Route::Chat { session_id: chat.id.clone() },
+                        class: if current.as_deref() == Some(chat.id.as_str()) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
+                        {chat.title}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The settings pages.
+#[component]
+fn SettingsNav() -> Element {
+    let route = use_route::<Route>();
+    let current = match &route {
+        Route::Settings { section } => section.clone(),
+        _ => String::new(),
+    };
+    rsx! {
+        ul {
+            for page in SETTINGS {
+                li { key: "{page.slug}",
+                    Link {
+                        to: Route::Settings { section: page.slug.to_owned() },
+                        class: if current == page.slug { NAV_ITEM_ACTIVE } else { NAV_ITEM },
+                        {t(page.label)}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One step of the breadcrumb: its text and where it leads, if anywhere.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crumb {
+    pub text: String,
+    pub to: Option<Route>,
+}
+
+/// The breadcrumb for `route`. `project` is the open project's name, once
+/// the host has said it.
+pub fn crumbs(route: &Route, section: Option<Section>, project: Option<String>) -> Vec<Crumb> {
+    match route {
+        Route::Project { id } | Route::ProjectSession { id, .. } => vec![
+            Crumb {
+                text: t("common.projects"),
+                to: Some(Route::Work {}),
+            },
+            Crumb {
+                text: project.unwrap_or_default(),
+                to: matches!(route, Route::ProjectSession { .. })
+                    .then(|| Route::Project { id: id.clone() }),
+            },
+        ],
+        Route::Settings { section: slug } => {
+            let mut out = vec![Crumb {
+                text: t("common.settings"),
+                to: None,
+            }];
+            if let Some(page) = settings_page(slug) {
+                out.push(Crumb {
+                    text: t(page.label),
+                    to: None,
+                });
+            }
+            out
+        }
+        _ => section
+            .map(|section| Crumb {
+                text: t(section.label()),
+                to: None,
+            })
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// The bar across the top: the sidebar's opener, the breadcrumb and the
+/// theme switch.
+#[component]
+fn Header(route: Route, section: Option<Section>) -> Element {
+    let prefs = use_shell_prefs();
+    let host = use_host();
+    let project_id = match &route {
+        Route::Project { id } | Route::ProjectSession { id, .. } => Some(id.clone()),
+        _ => None,
+    };
+    let project = use_resource(use_reactive!(|project_id| {
+        let host = host.clone();
+        async move {
+            let id = project_id?;
+            let path = format!("/api/projects/{}", encode(&id));
+            host.get::<Project>(&path).await.ok().map(|p| p.name)
+        }
+    }));
+    let trail = crumbs(&route, section, project.read().clone().flatten());
+    let last = trail.len().saturating_sub(1);
+    let can_open = section.is_some_and(Section::has_sidebar) && !(prefs.sidebar)();
+    let dark = prefs.drawn() == "dark";
+    let switch = if dark {
+        t("themeToggle.themeToggle.switchToLightTheme")
+    } else {
+        t("themeToggle.themeToggle.switchToDarkTheme")
+    };
+    rsx! {
+        header { class: "flex h-12 shrink-0 items-center gap-2 border-b border-border px-3",
+            if can_open {
+                button {
+                    r#type: "button",
+                    title: t("app.openSidebar"),
+                    "aria-label": t("app.openSidebar"),
+                    class: "rounded-md p-1 hover:bg-accent",
+                    onclick: move |_| set_sidebar(prefs, true),
+                    DioxusIcon { icon: IconType::PanelLeft, class: "size-4" }
+                }
+            }
+            nav { "aria-label": t("ui.breadcrumb.breadcrumb"), class: "min-w-0 flex-1",
+                ol { class: "flex items-center gap-1.5 text-sm text-muted-foreground",
+                    for (index, crumb) in trail.into_iter().enumerate() {
+                        if index > 0 {
+                            li { role: "presentation", "aria-hidden": "true", "/" }
+                        }
+                        li { class: "truncate",
+                            if let Some(to) = crumb.to {
+                                Link { to, class: "hover:text-foreground", {crumb.text} }
+                            } else if index == last {
+                                span { "aria-current": "page", class: "font-medium text-foreground", {crumb.text} }
+                            } else {
+                                span { {crumb.text} }
+                            }
+                        }
+                    }
+                }
+            }
+            button {
+                r#type: "button",
+                title: switch.clone(),
+                "aria-label": switch,
+                class: "rounded-md p-1 hover:bg-accent",
+                onclick: move |_| set_theme(prefs, if dark { Theme::Light } else { Theme::Dark }),
+                DioxusIcon { icon: if dark { IconType::Sun } else { IconType::Moon }, class: "size-4" }
+            }
+        }
+    }
+}
+
+/// `text` made safe as one path segment.
+pub fn encode(text: &str) -> String {
+    let mut out = String::new();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use platform::fake::FakePlatform;
+
+    use super::*;
+
+    #[component]
+    fn At(
+        path: String,
+        theme: Option<String>,
+        sidebar: Option<String>,
+        language: Option<String>,
+    ) -> Element {
+        use_hook(|| {
+            let fake = FakePlatform::new();
+            for (key, value) in [
+                (prefs::THEME, &theme),
+                (prefs::SIDEBAR, &sidebar),
+                (crate::i18n::LANGUAGE, &language),
+            ] {
+                if let Some(value) = value {
+                    fake.preferences
+                        .borrow_mut()
+                        .insert(key.into(), value.clone());
+                }
+            }
+            provide_context(fake.platform());
+            provide_context(crate::host::offline_host());
+            let start = dioxus::history::MemoryHistory::with_initial_path(path.clone());
+            dioxus::history::provide_history_context(std::rc::Rc::new(start));
+        });
+        crate::i18n::use_language_provider();
+        prefs::use_shell_prefs_provider();
+        rsx! { Router::<Route> {} }
+    }
+
+    fn render(path: &str, theme: Option<&str>, sidebar: Option<&str>) -> String {
+        let mut dom = VirtualDom::new_with_props(
+            At,
+            AtProps {
+                path: path.into(),
+                theme: theme.map(Into::into),
+                sidebar: sidebar.map(Into::into),
+                language: None,
+            },
+        );
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn every_page_sits_in_the_rail_with_its_breadcrumb() {
+        for (path, crumb) in [
+            ("/", "Work"),
+            ("/chat", "Chat"),
+            ("/scheduled", "Scheduled"),
+            ("/usage", "Usage"),
+            ("/settings/github", "GitHub"),
+            ("/projects/p1", "Projects"),
+        ] {
+            let html = render(path, None, None);
+            for section in Section::ALL {
+                assert!(
+                    html.contains(&format!("aria-label=\"{}\"", t(section.label()))),
+                    "{path}"
+                );
+            }
+            assert!(html.contains(crumb), "{path}: {html}");
+        }
+    }
+
+    #[test]
+    fn the_settings_sidebar_lists_every_page() {
+        let html = render("/settings/appearance", None, None);
+        for page in SETTINGS {
+            assert!(html.contains(&t(page.label)), "{}", page.label);
+        }
+    }
+
+    #[test]
+    fn the_stored_theme_and_sidebar_state_are_drawn() {
+        let html = render("/chat", Some("dark"), Some("closed"));
+        assert!(html.contains("data-theme=\"dark\""), "{html}");
+        assert!(!html.contains(&t("session.chatsNav.noChatsYet")), "{html}");
+        assert!(html.contains(&t("app.openSidebar")), "{html}");
+        let html = render("/chat", Some("light"), None);
+        assert!(html.contains("data-theme=\"light\""), "{html}");
+        assert!(html.contains(&t("session.chatsNav.noChatsYet")), "{html}");
+    }
+
+    #[test]
+    fn the_stored_language_is_spoken() {
+        let mut dom = VirtualDom::new_with_props(
+            At,
+            AtProps {
+                path: "/settings/appearance".into(),
+                theme: None,
+                sidebar: None,
+                language: Some("es".into()),
+            },
+        );
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        let spanish = i18n::lookup("es", "settings.section.appearance");
+        assert_ne!(spanish, "Appearance");
+        assert!(html.contains(spanish), "{html}");
+    }
+
+    #[test]
+    fn an_unknown_address_says_so_inside_the_shell() {
+        let html = render("/nowhere", None, None);
+        assert!(html.contains(&t("app.pageNotFound")), "{html}");
+        assert!(html.contains(&t("layout.appRail.sections")), "{html}");
+    }
+
+    #[test]
+    fn a_project_page_reads_projects_then_its_name() {
+        let route = Route::ProjectSession {
+            id: "p1".into(),
+            session_id: "s1".into(),
+        };
+        let trail = crumbs(&route, Some(Section::Work), Some("Atlas".into()));
+        assert_eq!(trail[0].text, "Projects");
+        assert_eq!(trail[1].text, "Atlas");
+        assert_eq!(trail[1].to, Some(Route::Project { id: "p1".into() }));
+    }
+
+    #[test]
+    fn a_settings_page_reads_settings_then_the_page() {
+        let route = Route::Settings {
+            section: "mcp".into(),
+        };
+        let texts: Vec<_> = crumbs(&route, Some(Section::Settings), None)
+            .into_iter()
+            .map(|c| c.text)
+            .collect();
+        assert_eq!(texts, ["Settings", "MCP servers"]);
+    }
+
+    #[test]
+    fn other_pages_read_their_section() {
+        let texts: Vec<_> = crumbs(&Route::Usage {}, Some(Section::Usage), None)
+            .into_iter()
+            .map(|c| c.text)
+            .collect();
+        assert_eq!(texts, ["Usage"]);
+    }
+
+    #[test]
+    fn path_segments_are_escaped() {
+        assert_eq!(encode("a b/c"), "a%20b%2Fc");
+    }
+}

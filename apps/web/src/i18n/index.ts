@@ -1,5 +1,5 @@
-import en from "./locales/en.json";
-import es from "./locales/es.json";
+import en from "@locales/en.json";
+import es from "@locales/es.json";
 
 /** A key of the UI's string catalogue. A key the catalogue does not hold is a
  * type error, so the build fails on it. */

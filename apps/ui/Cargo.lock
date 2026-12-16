@@ -2807,6 +2807,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "i18n"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "iana-time-zone"
 version = "0.1.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3018,8 +3025,11 @@ dependencies = [
  "dioxus",
  "dioxus-ssr",
  "futures",
+ "i18n",
  "icons",
  "platform",
+ "protocol",
+ "serde_json",
  "transport",
  "tw_merge",
 ]
@@ -4322,6 +4332,7 @@ dependencies = [
  "js-sys",
  "notify-rust",
  "rfd",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

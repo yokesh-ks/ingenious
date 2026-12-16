@@ -9,4 +9,7 @@
 pub mod app;
 pub mod capabilities;
 pub mod host;
+pub mod i18n;
+pub mod pages;
+pub mod shell;
 pub mod views;

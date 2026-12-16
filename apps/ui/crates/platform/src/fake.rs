@@ -9,7 +9,7 @@ use std::{
 
 use crate::{
     Answer, Autostart, Capability, Clipboard, DeepLinks, FolderPicker, Notifier, Platform,
-    PlatformError, TerminalLauncher, Tray, WindowControls, ready,
+    PlatformError, Preferences, TerminalLauncher, Tray, WindowControls, ready,
 };
 
 /// One capability, to make unavailable.
@@ -23,6 +23,7 @@ pub enum Cap {
     Clipboard,
     Terminal,
     Autostart,
+    Preferences,
 }
 
 /// A call a view made.
@@ -40,6 +41,7 @@ pub enum Call {
     OpenTerminal(String),
     IsAutostart,
     SetAutostart(bool),
+    SetPreference(String, String),
 }
 
 /// What the pretend machine holds. Tests set it and read it back.
@@ -57,6 +59,8 @@ pub struct FakePlatform {
     pub autostart: Cell<bool>,
     /// The link the app was opened with.
     pub opened_with: RefCell<Option<String>>,
+    /// The stored preferences.
+    pub preferences: RefCell<BTreeMap<String, String>>,
 }
 
 impl FakePlatform {
@@ -88,6 +92,7 @@ impl FakePlatform {
             clipboard: part(Cap::Clipboard),
             terminal: part(Cap::Terminal),
             autostart: part(Cap::Autostart),
+            preferences: part(Cap::Preferences),
         }
     }
 
@@ -201,6 +206,29 @@ impl Autostart for Part {
             state.autostart.set(enabled);
             Ok(())
         })
+    }
+}
+
+impl Preferences for Part {
+    fn get(&self, key: &str) -> Option<String> {
+        if self.unavailable().is_some() {
+            return None;
+        }
+        self.state.preferences.borrow().get(key).cloned()
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), PlatformError> {
+        if let Some(why) = self.unavailable() {
+            return Err(PlatformError::Unavailable(why));
+        }
+        self.state
+            .calls
+            .borrow_mut()
+            .push(Call::SetPreference(key.into(), value.into()));
+        self.state
+            .preferences
+            .borrow_mut()
+            .insert(key.into(), value.into());
+        Ok(())
     }
 }
 

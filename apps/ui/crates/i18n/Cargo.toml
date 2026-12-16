@@ -1,0 +1,13 @@
+[package]
+name = "i18n"
+description = "The Ingenious UI's string catalogues: lookup with English fallback, placeholders and plural forms (ADR 0026)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = "1"

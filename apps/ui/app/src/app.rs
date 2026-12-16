@@ -1,45 +1,71 @@
 //! The root component and routes.
 
 use dioxus::prelude::*;
-use icons::Sparkles;
-use tw_merge::tw_merge;
 
-use crate::host::{Link, use_host, use_link};
+use crate::pages::{ComingSoon, PageNotFound};
+use crate::shell::Shell;
+use crate::shell::sections::SETTINGS;
 use crate::views::Gallery;
 
 const TAILWIND: Asset = asset!("/assets/tailwind.css");
 
-/// The routes of the app. Each SideRail feature gets its own route as it is
-/// rebuilt in Dioxus (Epic #615).
+/// The routes of the app: every address the React app answers, inside the
+/// shell (Issue #621), and the shared view and component gallery outside it.
 #[derive(Clone, Debug, PartialEq, Routable)]
+#[rustfmt::skip]
 pub enum Route {
-    #[route("/")]
-    Home {},
+    /// A shared session opens without the shell.
+    #[route("/shared/:token")]
+    Shared { token: String },
     /// The component gallery (Issue #620).
     #[route("/gallery")]
     GalleryIndex {},
     #[route("/gallery/:component")]
     Gallery { component: String },
+    #[layout(Shell)]
+        #[route("/")]
+        Home {},
+        #[route("/work")]
+        Work {},
+        #[route("/chat")]
+        ChatHome {},
+        #[route("/chats/:session_id")]
+        Chat { session_id: String },
+        #[route("/projects/:id")]
+        Project { id: String },
+        #[route("/projects/:id/sessions/:session_id")]
+        ProjectSession { id: String, session_id: String },
+        #[route("/scheduled")]
+        Scheduled {},
+        #[route("/bots")]
+        Bots {},
+        #[route("/artifacts")]
+        Artifacts {},
+        #[route("/reviewer")]
+        Reviewer {},
+        #[route("/security")]
+        Security {},
+        #[route("/usage")]
+        Usage {},
+        #[route("/settings")]
+        SettingsIndex {},
+        #[route("/settings/:section")]
+        Settings { section: String },
+        #[route("/:..segments")]
+        NotFound { segments: Vec<String> },
 }
 
 #[component]
 pub fn App() -> Element {
     crate::host::use_host_provider();
     crate::capabilities::use_platform_provider();
+    crate::i18n::use_language_provider();
+    crate::shell::prefs::use_shell_prefs_provider();
     rsx! {
         document::Title { "Ingenious" }
         document::Link { rel: "stylesheet", href: TAILWIND }
         Router::<Route> {}
     }
-}
-
-/// The class list for the home page's heading, merged so a caller's classes
-/// win over the defaults.
-pub fn heading_class(extra: Option<&str>) -> String {
-    tw_merge!(
-        "flex items-center gap-2 text-2xl font-semibold",
-        extra.unwrap_or_default()
-    )
 }
 
 #[component]
@@ -48,23 +74,96 @@ fn GalleryIndex() -> Element {
 }
 
 #[component]
+fn Shared(token: String) -> Element {
+    let _ = token;
+    rsx! { ComingSoon {} }
+}
+
+#[component]
 fn Home() -> Element {
-    let host = use_host();
-    let link = use_link();
-    let status = match link() {
-        Link::Connecting => format!("Connecting to {}", host.base()),
-        Link::Online => format!("Connected to {}", host.base()),
-        Link::Offline => format!("{} is not reachable; retrying", host.base()),
-    };
-    rsx! {
-        main { class: "flex min-h-screen flex-col items-center justify-center gap-2",
-            h1 { class: heading_class(None),
-                Sparkles { class: "size-6" }
-                "Ingenious"
-            }
-            p { class: "text-sm text-neutral-500", {status} }
-        }
-    }
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Work() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn ChatHome() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Chat(session_id: String) -> Element {
+    let _ = session_id;
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Project(id: String) -> Element {
+    let _ = id;
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn ProjectSession(id: String, session_id: String) -> Element {
+    let _ = (id, session_id);
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Scheduled() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Bots() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Artifacts() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Reviewer() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Security() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn Usage() -> Element {
+    rsx! { ComingSoon {} }
+}
+
+/// `/settings` opens the first settings page.
+#[component]
+fn SettingsIndex() -> Element {
+    let nav = navigator();
+    use_effect(move || {
+        nav.replace(Route::Settings {
+            section: SETTINGS[0].slug.to_owned(),
+        });
+    });
+    rsx! {}
+}
+
+#[component]
+fn Settings(section: String) -> Element {
+    let _ = section;
+    rsx! { ComingSoon {} }
+}
+
+#[component]
+fn NotFound(segments: Vec<String>) -> Element {
+    let _ = segments;
+    rsx! { PageNotFound {} }
 }
 
 #[cfg(test)]
@@ -72,14 +171,47 @@ mod tests {
     use super::*;
 
     #[test]
-    fn heading_class_lets_the_caller_override_the_size() {
-        let class = heading_class(Some("text-sm"));
-        assert!(class.contains("text-sm"));
-        assert!(!class.contains("text-2xl"));
-    }
-
-    #[test]
-    fn home_is_the_root_route() {
-        assert_eq!(Route::Home {}.to_string(), "/");
+    fn every_react_address_parses_to_its_route() {
+        let cases = [
+            ("/", Route::Home {}),
+            ("/work", Route::Work {}),
+            ("/chat", Route::ChatHome {}),
+            (
+                "/chats/c1",
+                Route::Chat {
+                    session_id: "c1".into(),
+                },
+            ),
+            ("/projects/p1", Route::Project { id: "p1".into() }),
+            (
+                "/projects/p1/sessions/s1",
+                Route::ProjectSession {
+                    id: "p1".into(),
+                    session_id: "s1".into(),
+                },
+            ),
+            ("/scheduled", Route::Scheduled {}),
+            ("/bots", Route::Bots {}),
+            ("/artifacts", Route::Artifacts {}),
+            ("/reviewer", Route::Reviewer {}),
+            ("/security", Route::Security {}),
+            ("/usage", Route::Usage {}),
+            ("/settings", Route::SettingsIndex {}),
+            (
+                "/settings/github",
+                Route::Settings {
+                    section: "github".into(),
+                },
+            ),
+            ("/shared/t1", Route::Shared { token: "t1".into() }),
+        ];
+        for (path, route) in cases {
+            assert_eq!(path.parse::<Route>().ok(), Some(route.clone()), "{path}");
+            assert_eq!(route.to_string(), path);
+        }
+        assert!(matches!(
+            "/nowhere/at/all".parse::<Route>(),
+            Ok(Route::NotFound { .. })
+        ));
     }
 }

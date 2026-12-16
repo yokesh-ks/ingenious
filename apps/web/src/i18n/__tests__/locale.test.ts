@@ -1,7 +1,7 @@
+import en from "@locales/en.json";
+import es from "@locales/es.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getLocale, isComplete, LOCALES, setLocale, t, tCount } from "@/i18n";
-import en from "@/i18n/locales/en.json";
-import es from "@/i18n/locales/es.json";
 
 afterEach(() => {
   setLocale("en");

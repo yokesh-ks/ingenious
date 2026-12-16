@@ -72,6 +72,18 @@ pub fn use_link() -> Signal<Link> {
     use_context()
 }
 
+/// A host for tests that never connects, so a view that reads the host
+/// renders with nothing loaded.
+#[cfg(test)]
+pub fn offline_host() -> Host {
+    let (host, _, _) = Host::connect(
+        transport::memory::MemoryConnector::default(),
+        "http://h",
+        Backoff::default(),
+    );
+    host
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

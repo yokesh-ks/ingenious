@@ -1,0 +1,253 @@
+//! The UI's string catalogues (PRD §5.2, ADR 0026).
+//!
+//! Every surface reads the same files in `locales/` at the repository root:
+//! a flat JSON object from a dotted key to a message. A message fills
+//! `{name}` placeholders, and a counted message has one key per CLDR plural
+//! form it needs (`.one`, `.other` and so on). A key the chosen language
+//! lacks falls back to English, so a page never shows a bare key.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// The language every other falls back to, and that holds every key.
+pub const SOURCE: &str = "en";
+
+/// A language the UI can be shown in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Locale {
+    /// The BCP 47 code, such as `zh-Hans`.
+    pub id: &'static str,
+    /// The language's own name for itself, so a reader finds their language
+    /// whatever the UI shows now.
+    pub name: &'static str,
+    source: &'static str,
+}
+
+/// Every catalogue in the tree, English first. A language is offered once it
+/// is complete enough; see [`offered`].
+pub const CATALOGUES: &[Locale] = &[
+    Locale {
+        id: "en",
+        name: "English",
+        source: include_str!("../../../../../locales/en.json"),
+    },
+    Locale {
+        id: "es",
+        name: "Español",
+        source: include_str!("../../../../../locales/es.json"),
+    },
+];
+
+/// How much of the English catalogue a language must cover to be offered
+/// (ADR 0026); the rest shows in English.
+pub const OFFER_AT: f64 = 0.9;
+
+type Messages = HashMap<String, String>;
+
+fn parse(source: &str) -> Messages {
+    serde_json::from_str(source).unwrap_or_default()
+}
+
+fn messages(id: &str) -> &'static Messages {
+    static LOADED: OnceLock<Vec<(&'static str, Messages)>> = OnceLock::new();
+    let loaded = LOADED.get_or_init(|| {
+        CATALOGUES
+            .iter()
+            .map(|locale| (locale.id, parse(locale.source)))
+            .collect()
+    });
+    loaded
+        .iter()
+        .find(|(locale, _)| *locale == id)
+        .or_else(|| loaded.first())
+        .map(|(_, messages)| messages)
+        .expect("the English catalogue is compiled in")
+}
+
+/// The share of English keys a language translates, from 0 to 1.
+pub fn coverage(id: &str) -> f64 {
+    let english = messages(SOURCE);
+    if english.is_empty() {
+        return 0.0;
+    }
+    let theirs = messages(id);
+    let covered = english
+        .keys()
+        .filter(|key| theirs.get(*key).is_some_and(|text| !text.is_empty()))
+        .count();
+    covered as f64 / english.len() as f64
+}
+
+/// The languages offered to the reader, English first.
+pub fn offered() -> Vec<Locale> {
+    CATALOGUES
+        .iter()
+        .copied()
+        .filter(|locale| locale.id == SOURCE || coverage(locale.id) >= OFFER_AT)
+        .collect()
+}
+
+/// The offered locale for an id, or English for one that is not offered.
+/// A regional id falls back to its language (`pt-BR` to `pt`).
+pub fn resolve(id: &str) -> Locale {
+    let offered = offered();
+    let language = id.split('-').next().unwrap_or(id);
+    offered
+        .iter()
+        .find(|locale| locale.id == id)
+        .or_else(|| offered.iter().find(|locale| locale.id == language))
+        .copied()
+        .unwrap_or(CATALOGUES[0])
+}
+
+/// Whether the English catalogue holds `key`.
+pub fn has(key: &str) -> bool {
+    messages(SOURCE).contains_key(key)
+}
+
+/// Every English key.
+pub fn keys() -> impl Iterator<Item = &'static str> {
+    messages(SOURCE).keys().map(String::as_str)
+}
+
+/// The message for `key` in `locale`, falling back to English and then to
+/// the key itself, so a missing text shows rather than vanishes.
+pub fn lookup<'a>(locale: &str, key: &'a str) -> &'a str
+where
+    'static: 'a,
+{
+    let pick = |id: &str| {
+        messages(id)
+            .get(key)
+            .map(String::as_str)
+            .filter(|text| !text.is_empty())
+    };
+    pick(locale).or_else(|| pick(SOURCE)).unwrap_or(key)
+}
+
+/// Fills a message's `{name}` placeholders. A placeholder the values do not
+/// name is left as written, so a missing value shows.
+pub fn format(template: &str, vars: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        match after.find('}') {
+            Some(close)
+                if after[..close]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    && close > 0 =>
+            {
+                let name = &after[..close];
+                match vars.iter().find(|(key, _)| *key == name) {
+                    Some((_, value)) => out.push_str(value),
+                    None => out.push_str(&rest[open..open + close + 2]),
+                }
+                rest = &after[close + 1..];
+            }
+            _ => {
+                out.push('{');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The CLDR plural category of `count` in a language. English and Spanish
+/// need `one` and `other` (Spanish's `many` uses `other`); the rest arrive
+/// with full CLDR data (#640).
+pub fn plural(locale: &str, count: i64) -> &'static str {
+    match locale.split('-').next().unwrap_or(locale) {
+        "ja" | "zh" | "ko" => "other",
+        _ if count == 1 => "one",
+        _ => "other",
+    }
+}
+
+/// The text for `key` in `locale` with its placeholders filled.
+pub fn translate(locale: &str, key: &str, vars: &[(&str, &str)]) -> String {
+    format(lookup(locale, key), vars)
+}
+
+/// The form of a counted message that fits `count`, with `{count}` filled.
+/// A form the catalogue lacks uses `.other`.
+pub fn translate_count(locale: &str, base: &str, count: i64, vars: &[(&str, &str)]) -> String {
+    let form = format!("{base}.{}", plural(locale, count));
+    let key = if messages(locale).contains_key(&form) || messages(SOURCE).contains_key(&form) {
+        form
+    } else {
+        format!("{base}.other")
+    };
+    let count = count.to_string();
+    let mut all = vec![("count", count.as_str())];
+    all.extend_from_slice(vars);
+    format(lookup(locale, &key), &all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn english_is_complete_and_spanish_is_offered() {
+        assert!((coverage("en") - 1.0).abs() < f64::EPSILON);
+        let ids: Vec<_> = offered().iter().map(|locale| locale.id).collect();
+        assert_eq!(ids.first(), Some(&"en"));
+        assert!(ids.contains(&"es"), "{ids:?}");
+    }
+
+    #[test]
+    fn a_key_falls_back_to_english_then_to_itself() {
+        assert_eq!(lookup("es", "app.name"), "Ingenious");
+        assert_eq!(
+            lookup("xx", "layout.section.chat"),
+            lookup("en", "layout.section.chat")
+        );
+        assert_eq!(lookup("es", "no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn spanish_translates() {
+        assert_ne!(
+            lookup("es", "common.settings"),
+            lookup("en", "common.settings")
+        );
+    }
+
+    #[test]
+    fn placeholders_fill_and_unknown_ones_stay() {
+        assert_eq!(format("Hi {name}", &[("name", "Ana")]), "Hi Ana");
+        assert_eq!(format("Hi {who}", &[]), "Hi {who}");
+        assert_eq!(format("a { b } {", &[]), "a { b } {");
+        assert_eq!(format("{x}{x}", &[("x", "1")]), "11");
+    }
+
+    #[test]
+    fn counted_messages_pick_their_form() {
+        assert_eq!(
+            translate_count("en", "trajectory.ledger.steps", 1, &[]),
+            format(
+                lookup("en", "trajectory.ledger.steps.one"),
+                &[("count", "1")]
+            )
+        );
+        assert_eq!(
+            translate_count("en", "trajectory.ledger.steps", 3, &[]),
+            format(
+                lookup("en", "trajectory.ledger.steps.other"),
+                &[("count", "3")]
+            )
+        );
+    }
+
+    #[test]
+    fn ids_resolve_to_offered_languages() {
+        assert_eq!(resolve("es").id, "es");
+        assert_eq!(resolve("es-MX").id, "es");
+        assert_eq!(resolve("tlh").id, "en");
+    }
+}

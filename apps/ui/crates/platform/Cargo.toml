@@ -12,7 +12,7 @@ workspace = true
 [features]
 default = []
 # The desktop app's answers: the native window, tray, dialogs and files.
-desktop = ["dep:dioxus", "dep:rfd", "dep:notify-rust"]
+desktop = ["dep:dioxus", "dep:rfd", "dep:notify-rust", "dep:serde_json"]
 # The web app's answers: the browser's APIs.
 web = ["dep:web-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
 
@@ -23,6 +23,7 @@ futures = "0.3"
 dioxus = { workspace = true, features = ["desktop"], optional = true }
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"], optional = true }
 notify-rust = { version = "4", optional = true }
+serde_json = { version = "1", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "0.3", optional = true, features = [
@@ -33,6 +34,7 @@ web-sys = { version = "0.3", optional = true, features = [
 	"Notification",
 	"NotificationOptions",
 	"NotificationPermission",
+	"Storage",
 	"Window",
 ] }
 wasm-bindgen = { version = "0.2", optional = true }

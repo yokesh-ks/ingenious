@@ -16,9 +16,12 @@ icons.workspace = true
 transport = { path = "../crates/transport" }
 platform = { path = "../crates/platform" }
 components = { path = "../crates/components" }
+i18n = { path = "../crates/i18n" }
+protocol = { path = "../crates/protocol" }
 futures = "0.3"
 
 [dev-dependencies]
+serde_json = "1"
 dioxus-ssr = "0.7"
 futures = { version = "0.3", features = ["executor"] }
 

@@ -57,7 +57,7 @@ describe("checkCatalogue", () => {
 describe("the app's catalogue", () => {
   it("holds every key the code asks for, and every translation keeps the placeholders", () => {
     const root = join(import.meta.dirname, "../..");
-    const dir = join(root, "src/i18n/locales");
+    const dir = join(root, "../../locales");
     const read = (name) => JSON.parse(readFileSync(join(dir, name), "utf8"));
     const translations = Object.fromEntries(
       readdirSync(dir)
