@@ -57,8 +57,11 @@ in the browser and on the desktop, and turned into both of those.
   its missing keys show in English. A language below that is offered only
   in the pseudo-localization and QA mode.
 - **Metadata lives beside the strings.** Each catalogue has a sidecar
-  `locales/<code>.meta.json` that records, per key, the version of the
-  English text it translates and its review status (draft, reviewed).
+  `locales/<code>.meta.json` that gives the language's own name for
+  itself and records, per key, the version of the English text it
+  translates and its review status (draft, reviewed). The UI compiles in
+  every catalogue it finds in `locales/`, so adding a language is adding
+  these two files.
   When the English text changes, the translation is marked stale until it
   is updated. A shared `locales/glossary.json` lists terms to keep in
   English and agreed translations of the others.

@@ -83,4 +83,53 @@ mod tests {
             "New chat in Ops"
         );
     }
+
+    use std::cell::RefCell;
+
+    use dioxus::core::NoOpMutations;
+    use platform::fake::FakePlatform;
+
+    thread_local! {
+        static FAKE: RefCell<Option<std::rc::Rc<FakePlatform>>> = const { RefCell::new(None) };
+    }
+
+    fn harness() -> Element {
+        use_hook(|| {
+            let fake = FakePlatform::new();
+            provide_context(fake.platform());
+            FAKE.with(|slot| *slot.borrow_mut() = Some(fake));
+        });
+        use_language_provider();
+        rsx! { Label {} }
+    }
+
+    #[component]
+    fn Label() -> Element {
+        rsx! { span { {t("common.settings")} } }
+    }
+
+    #[test]
+    fn choosing_a_language_re_renders_and_is_remembered() {
+        let mut dom = VirtualDom::new(harness);
+        dom.rebuild_in_place();
+        assert!(dioxus_ssr::render(&dom).contains("Settings"));
+        dom.in_scope(ScopeId::APP, || choose(use_language(), "es"));
+        dom.render_immediate(&mut NoOpMutations);
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            html.contains(i18n::lookup("es", "common.settings")),
+            "{html}"
+        );
+        assert!(!html.contains(">Settings<"), "{html}");
+        let stored = FAKE.with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .unwrap()
+                .preferences
+                .borrow()
+                .get(LANGUAGE)
+                .cloned()
+        });
+        assert_eq!(stored.as_deref(), Some("es"));
+    }
 }

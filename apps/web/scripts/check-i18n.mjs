@@ -85,7 +85,8 @@ function main() {
   const english = read("en.json");
   const translations = {};
   for (const name of readdirSync(localesDir)) {
-    if (name.endsWith(".json") && name !== "en.json") translations[name.slice(0, -5)] = read(name);
+    if (/^[A-Za-z-]+\.json$/.test(name) && name !== "en.json" && name !== "glossary.json")
+      translations[name.slice(0, -5)] = read(name);
   }
   const sources = sourceFiles(join(root, "src")).map((path) => ({
     file: relative(root, path),

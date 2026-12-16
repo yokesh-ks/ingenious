@@ -23,20 +23,10 @@ pub struct Locale {
     source: &'static str,
 }
 
-/// Every catalogue in the tree, English first. A language is offered once it
-/// is complete enough; see [`offered`].
-pub const CATALOGUES: &[Locale] = &[
-    Locale {
-        id: "en",
-        name: "English",
-        source: include_str!("../../../../../locales/en.json"),
-    },
-    Locale {
-        id: "es",
-        name: "Español",
-        source: include_str!("../../../../../locales/es.json"),
-    },
-];
+/// Every catalogue in `locales/`, English first, compiled in by the build
+/// script. A language is offered once it is complete enough; see
+/// [`offered`].
+pub const CATALOGUES: &[Locale] = include!(concat!(env!("OUT_DIR"), "/catalogues.rs"));
 
 /// How much of the English catalogue a language must cover to be offered
 /// (ADR 0026); the rest shows in English.
@@ -157,15 +147,31 @@ pub fn format(template: &str, vars: &[(&str, &str)]) -> String {
     out
 }
 
-/// The CLDR plural category of `count` in a language. English and Spanish
-/// need `one` and `other` (Spanish's `many` uses `other`); the rest arrive
-/// with full CLDR data (#640).
+/// The CLDR plural category of `count` in a language (`zero`, `one`,
+/// `two`, `few`, `many` or `other`), from ICU4X's rules for that language.
 pub fn plural(locale: &str, count: i64) -> &'static str {
-    match locale.split('-').next().unwrap_or(locale) {
-        "ja" | "zh" | "ko" => "other",
-        _ if count == 1 => "one",
-        _ => "other",
+    use icu_plurals::{PluralCategory, PluralRules};
+    thread_local! {
+        static RULES: std::cell::RefCell<HashMap<String, Option<PluralRules>>> =
+            std::cell::RefCell::new(HashMap::new());
     }
+    RULES.with(|rules| {
+        let mut rules = rules.borrow_mut();
+        let rule = rules.entry(locale.to_owned()).or_insert_with(|| {
+            let parsed = icu_locale_core::Locale::try_from_str(locale).ok()?;
+            PluralRules::try_new_cardinal((&parsed).into()).ok()
+        });
+        match rule.as_ref().map(|rule| rule.category_for(count)) {
+            Some(PluralCategory::Zero) => "zero",
+            Some(PluralCategory::One) => "one",
+            Some(PluralCategory::Two) => "two",
+            Some(PluralCategory::Few) => "few",
+            Some(PluralCategory::Many) => "many",
+            Some(PluralCategory::Other) => "other",
+            None if count == 1 => "one",
+            None => "other",
+        }
+    })
 }
 
 /// The text for `key` in `locale` with its placeholders filled.
@@ -249,5 +255,40 @@ mod tests {
         assert_eq!(resolve("es").id, "es");
         assert_eq!(resolve("es-MX").id, "es");
         assert_eq!(resolve("tlh").id, "en");
+    }
+
+    #[test]
+    fn plural_forms_follow_each_languages_rules() {
+        assert_eq!(plural("en", 1), "one");
+        assert_eq!(plural("en", 0), "other");
+        assert_eq!(plural("fr", 0), "one");
+        assert_eq!(plural("ru", 2), "few");
+        assert_eq!(plural("ru", 5), "many");
+        assert_eq!(plural("ar", 0), "zero");
+        assert_eq!(plural("ar", 2), "two");
+        assert_eq!(plural("ja", 1), "other");
+        assert_eq!(plural("zh-Hans", 1), "other");
+        assert_eq!(plural("hi", 0), "one");
+        assert_eq!(plural("not a locale", 1), "one");
+    }
+
+    #[test]
+    fn every_catalogue_file_is_compiled_in_with_its_own_name() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../locales");
+        let mut files: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let id = name.strip_suffix(".json")?;
+                (!id.contains('.') && id != "glossary").then(|| id.to_owned())
+            })
+            .collect();
+        files.sort();
+        let mut ids: Vec<String> = CATALOGUES.iter().map(|l| l.id.to_owned()).collect();
+        assert_eq!(ids.first().map(String::as_str), Some("en"));
+        ids.sort();
+        assert_eq!(ids, files);
+        assert_eq!(resolve("es").name, "Español");
     }
 }
