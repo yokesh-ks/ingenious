@@ -26,11 +26,15 @@ violate principle N?" with yes or no.
 - Development-process tooling (skills, git and agent hooks, CI, `scripts/`
   and `docs/process/`) is not a product feature. It MUST trace to a GitHub
   issue instead, and MUST NOT be added to the PRD.
-- Ingenious MUST ship as one local host whose web UI is launched with
-  `npx ingenious`. The other delivery surfaces are only those that
-  `docs/PRD.md` names: the desktop shell, the Android app, the Chrome
-  extension and the marketing website. Each one MUST talk to the same host
+- Ingenious MUST ship as one local host with one shared Pure-Rust UI
+  that builds as both the desktop app and the web app. The desktop app
+  runs or connects to a local host; the web app is served by a paired
+  host. The other delivery surfaces are only those that `docs/PRD.md`
+  names: the Android app, the Chrome extension and the marketing website.
+  Each one MUST talk to the same host through the same versioned protocol
   and MUST NOT carry product logic the host lacks.
+- The desktop and web apps MUST NOT fork their views per platform.
+  Platform differences MUST go through platform capability traits.
 - Plans MUST NOT add a terminal UI or an editor extension as a delivery
   surface. `ingenious exec` stays only as a headless entry point for automation.
 
@@ -97,11 +101,17 @@ the author of record.
 - A change MUST NOT add a language, service, datastore or runtime
   dependency beyond what `docs/PRD.md` names for its architecture,
   unless its plan records the simpler option considered and why it falls
-  short. The named stacks are Rust (host), TypeScript with React (web UI,
-  desktop shell UI, Chrome extension and shared packages), Kotlin with
-  Jetpack Compose (Android) and Astro (marketing website), each only in
-  its own surface.
-- A new surface's framework or shell (for example the desktop shell) MUST
+  short. The named stacks are Rust (host, CLI and packages), Rust with
+  Dioxus, vendored Rust/UI components and Tailwind CSS (the shared desktop
+  and web UI), Kotlin with Jetpack Compose (Android), a browser-extension
+  stack chosen in an ADR (Chrome extension) and Astro (marketing website),
+  each only in its own surface.
+- The shipped desktop and web apps MUST NOT contain React, TypeScript or
+  other JavaScript application code. Node.js MAY be used only to build
+  Tailwind CSS, for the non-Rust surfaces, and for optional JS/TS SDKs
+  published for external developers. The React app in `apps/web/` stays
+  only until the Dioxus UI replaces it (Epic #615).
+- A new surface's framework (for example the Chrome extension's) MUST
   be chosen in an ADR under `docs/decisions/` before code for it lands.
 - A change SHOULD NOT add code, config or docs that no current PRD
   requirement uses.
@@ -120,7 +130,7 @@ working.
   redefined, MINOR when one is added or materially expanded, PATCH for
   wording. Dates are ISO 8601.
 
-**Version** 2.0.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-16
+**Version** 3.0.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-16
 
 ## Repository layout
 
