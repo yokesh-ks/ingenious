@@ -21,6 +21,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("api_key_missing", "hostError.apiKeyMissing"),
     ("path_not_found", "hostError.pathNotFound"),
     ("file_too_large", "hostError.fileTooLarge"),
+    ("pdf_unreadable", "hostError.pdfUnreadable"),
+    ("table_unreadable", "hostError.tableUnreadable"),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
 ];
 

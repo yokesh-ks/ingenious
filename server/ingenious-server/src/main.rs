@@ -1,5 +1,6 @@
 mod agents;
 mod chat_folders;
+mod documents;
 mod exec;
 mod extensions;
 mod github;

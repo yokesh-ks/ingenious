@@ -22,7 +22,7 @@ new ADR that supersedes the old one. See
 | [0012](0012-record-timing-steps-and-usage-in-the-session-log.md) | Record timing, model steps and token usage in the session log | Accepted | 2026-11-07 |
 | [0013](0013-render-markdown-with-react-markdown-and-shiki.md) | Render Markdown with react-markdown, remark-gfm and Shiki | Proposed | 2026-11-07 |
 | [0014](0014-search-files-with-ignore-globset-and-regex.md) | Search files with ignore, globset and regex; strip HTML in-house | Proposed | 2026-11-07 |
-| [0015](0015-preview-documents-with-pdfjs-fortunesheet-and-a-libreoffice-kit.md) | Preview documents with PDF.js, FortuneSheet and a LibreOffice kit | Accepted | 2026-11-08 |
+| [0015](0015-preview-documents-with-pdfjs-fortunesheet-and-a-libreoffice-kit.md) | Preview documents with PDF.js, FortuneSheet and a LibreOffice kit | Superseded by 0027 | 2026-11-08 |
 | [0016](0016-rename-the-product-to-ingenious.md) | Rename the product to Ingenious | Proposed | 2026-12-02 |
 | [0017](0017-drive-the-browser-over-cdp-with-tokio-tungstenite.md) | Drive the browser over the DevTools Protocol with tokio-tungstenite | Proposed | 2026-12-08 |
 | [0018](0018-ship-a-model-catalog-derived-from-litellm.md) | Ship a model catalog derived from LiteLLM's model list | Proposed | 2026-12-15 |
@@ -34,3 +34,4 @@ new ADR that supersedes the old one. See
 | [0024](0024-reach-the-users-browser-over-cdp-with-a-tab-allow-list.md) | Reach the user's browser over the DevTools Protocol with a tab allow-list | Proposed | 2026-12-16 |
 | [0025](0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md) | Build desktop and web from one Dioxus UI with vendored Rust/UI | Proposed | 2026-12-16 |
 | [0026](0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md) | Localize every surface from one JSON catalogue with English fallback | Proposed | 2026-12-16 |
+| [0027](0027-draw-document-previews-on-the-host-with-hayro-and-calamine.md) | Draw document previews on the host with hayro and calamine | Proposed | 2026-12-16 |

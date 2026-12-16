@@ -2,7 +2,7 @@
 
 Forge is now Ingenious; see ADR 0016.
 
-- **Status:** Accepted
+- **Status:** Superseded by 0027
 - **Date:** 2026-11-08
 - **PRD:** §6.2 Workspace panel (File tab), §8 Architecture
 

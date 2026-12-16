@@ -645,6 +645,37 @@ pub struct FileContent {
     pub content: String,
 }
 
+/// One page's size in PDF points, for laying the page out before its
+/// picture arrives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PdfPageSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Body of `GET /api/projects/{id}/file/pdf?path=`: a PDF, or an office
+/// file turned into one, ready to be shown a page at a time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PdfDocument {
+    pub pages: Vec<PdfPageSize>,
+    /// Fonts an office file asked for that this computer lacks, so the
+    /// pages may not look as their author saw them.
+    pub missing_fonts: Vec<String>,
+}
+
+/// Body of `GET /api/projects/{id}/file/table?path=`: one sheet of a
+/// spreadsheet or CSV file, as text cells.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SheetTable {
+    /// Every sheet's name, in the workbook's order; one for CSV.
+    pub sheets: Vec<String>,
+    /// The sheet shown.
+    pub sheet: String,
+    pub rows: Vec<Vec<String>>,
+    /// True when rows or columns past the limit were left out.
+    pub truncated: bool,
+}
+
 /// Body of `GET /api/projects/{id}/git/status`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GitStatus {
@@ -2131,6 +2162,9 @@ pub fn typescript_bindings() -> String {
         DirectoryEntry::decl(&cfg),
         DirectoryListing::decl(&cfg),
         FileContent::decl(&cfg),
+        PdfPageSize::decl(&cfg),
+        PdfDocument::decl(&cfg),
+        SheetTable::decl(&cfg),
         KeySource::decl(&cfg),
         ProviderKeyStatus::decl(&cfg),
         ApiProtocol::decl(&cfg),

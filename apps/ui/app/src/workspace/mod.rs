@@ -7,6 +7,7 @@ pub mod browser;
 pub mod changes;
 pub mod editor;
 pub mod git;
+pub mod preview;
 pub mod search;
 pub mod tree;
 
@@ -88,14 +89,25 @@ pub fn WorkspacePanel(
 
     let body = match tab() {
         Tab::Files => match open_file() {
-            Some(path) => rsx! {
-                editor::FileEditor {
-                    key: "{path}",
-                    base: base.clone(),
-                    path,
-                    onback: move |_| open_file.set(None),
-                    onsaved: move |_| version += 1,
-                }
+            Some(path) => match preview::preview_of(&path) {
+                Some(kind) => rsx! {
+                    preview::FilePreview {
+                        key: "{path}",
+                        base: base.clone(),
+                        path,
+                        kind,
+                        onback: move |_| open_file.set(None),
+                    }
+                },
+                None => rsx! {
+                    editor::FileEditor {
+                        key: "{path}",
+                        base: base.clone(),
+                        path,
+                        onback: move |_| open_file.set(None),
+                        onsaved: move |_| version += 1,
+                    }
+                },
             },
             None => rsx! {
                 tree::FileTree {

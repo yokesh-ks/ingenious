@@ -453,6 +453,29 @@ truncated: boolean, };
 
 export type FileContent = { path: string, content: string, };
 
+export type PdfPageSize = { width: number, height: number, };
+
+export type PdfDocument = { pages: Array<PdfPageSize>, 
+/**
+ * Fonts an office file asked for that this computer lacks, so the
+ * pages may not look as their author saw them.
+ */
+missing_fonts: Array<string>, };
+
+export type SheetTable = { 
+/**
+ * Every sheet's name, in the workbook's order; one for CSV.
+ */
+sheets: Array<string>, 
+/**
+ * The sheet shown.
+ */
+sheet: string, rows: Array<Array<string>>, 
+/**
+ * True when rows or columns past the limit were left out.
+ */
+truncated: boolean, };
+
 export type KeySource = "settings" | "environment";
 
 export type ProviderKeyStatus = { provider: string, name: string, 

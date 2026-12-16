@@ -57,6 +57,18 @@ pub fn router() -> Router<Arc<AppState>> {
             get(project_file_office_pdf::<PROJECT>),
         )
         .route(
+            "/projects/{id}/file/pdf",
+            get(crate::documents::file_pdf::<PROJECT>),
+        )
+        .route(
+            "/projects/{id}/file/pdf/page",
+            get(crate::documents::file_pdf_page::<PROJECT>),
+        )
+        .route(
+            "/projects/{id}/file/table",
+            get(crate::documents::file_table::<PROJECT>),
+        )
+        .route(
             "/projects/{id}/file/applications",
             get(project_file_applications::<PROJECT>),
         )
@@ -75,6 +87,18 @@ pub fn router() -> Router<Arc<AppState>> {
         .route(
             "/sessions/{id}/file/office-pdf",
             get(project_file_office_pdf::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/pdf",
+            get(crate::documents::file_pdf::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/pdf/page",
+            get(crate::documents::file_pdf_page::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/table",
+            get(crate::documents::file_table::<SESSION>),
         )
         .route(
             "/sessions/{id}/file/applications",
@@ -796,7 +820,7 @@ async fn session_pull_request(
 /// Largest file the viewer shows.
 const MAX_VIEWED_BYTES: usize = 2_000_000;
 /// Images and PDFs are larger than text but still read whole.
-const MAX_RAW_BYTES: u64 = 64_000_000;
+pub(crate) const MAX_RAW_BYTES: u64 = 64_000_000;
 
 #[derive(Deserialize)]
 struct FileQuery {
@@ -1067,7 +1091,7 @@ fn read_raw_file(root: &str, requested: &str) -> Result<(Vec<u8>, &'static str),
 
 /// A requested project file's relative path, full path and metadata; it
 /// must exist and be a regular file.
-fn viewed_path(
+pub(crate) fn viewed_path(
     root: &str,
     requested: &str,
 ) -> Result<(String, std::path::PathBuf, std::fs::Metadata), ApiFailure> {
@@ -2076,6 +2100,51 @@ mod tests {
     async fn get_json(url: &str) -> (StatusCode, Value) {
         let res = reqwest::get(url).await.unwrap();
         (res.status(), res.json().await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn documents_are_previewed_as_pages_and_tables() {
+        let (api, _) = start().await;
+        let repo = folders().join("repo");
+        fs::write(repo.join("a.pdf"), crate::documents::tests::tiny_pdf()).unwrap();
+        fs::write(repo.join("b.csv"), "x,y\n1,2\n").unwrap();
+        fs::write(repo.join("c.txt"), "text").unwrap();
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let id = project["id"].as_str().unwrap();
+        let at = |route: &str| format!("{api}/projects/{id}/file/{route}");
+
+        let info: serde_json::Value = reqwest::get(at("pdf?path=a.pdf"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(info["pages"], json!([{ "width": 200, "height": 100 }]));
+        assert_eq!(info["missing_fonts"], json!([]));
+
+        let page = reqwest::get(at("pdf/page?path=a.pdf&page=1&scale=1"))
+            .await
+            .unwrap();
+        assert_eq!(page.status(), StatusCode::OK);
+        assert_eq!(page.headers()["content-type"], "image/png");
+        let missing = reqwest::get(at("pdf/page?path=a.pdf&page=9"))
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        let not_pdf = reqwest::get(at("pdf?path=c.txt")).await.unwrap();
+        assert_eq!(not_pdf.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        let table: serde_json::Value = reqwest::get(at("table?path=b.csv"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(table["rows"], json!([["x", "y"], ["1", "2"]]));
+        let not_table = reqwest::get(at("table?path=c.txt")).await.unwrap();
+        assert_eq!(not_table.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        let outside = reqwest::get(at("table?path=../x.csv")).await.unwrap();
+        assert_eq!(outside.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -4385,7 +4454,14 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
 
         for escape in ["..%2F..%2Fetc%2Fpasswd", "%2Fetc%2Fpasswd"] {
-            for route in ["file", "file/raw", "file/office-pdf", "file/applications"] {
+            for route in [
+                "file",
+                "file/raw",
+                "file/office-pdf",
+                "file/applications",
+                "file/pdf",
+                "file/table",
+            ] {
                 let (status, _) = get_json(&format!("{session}/{route}?path={escape}")).await;
                 assert_eq!(status, StatusCode::BAD_REQUEST, "{route}?path={escape}");
             }
