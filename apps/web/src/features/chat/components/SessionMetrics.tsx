@@ -93,24 +93,6 @@ export default function SessionMetrics({
         <span title={t("chat.sessionMetrics.useCompactToSummariseThe")}>
           {t("chat.sessionMetrics.contextLimitUnknownNoAuto")}
         </span>
-      ) : (
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" className="flex items-center gap-1 hover:text-foreground">
-                <DatabaseIcon aria-hidden className="size-3.5" />
-                {`${formatTokens(total)} tok`}
-                {hit !== null && ` · Cache hit ${hit}%`}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <UsageBreakdown usage={stats.usage} />
-              {unreported > 0 && (
-                <p className="mt-1">{`Usage not reported for ${unreported} of ${stats.steps} steps`}</p>
-              )}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
       )}
       {context !== null && (
         <span className="flex items-center gap-1">
