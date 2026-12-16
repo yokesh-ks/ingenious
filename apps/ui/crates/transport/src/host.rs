@@ -8,7 +8,7 @@ use protocol::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::connection::{self, Backoff, Client, Connector, Event};
+use crate::connection::{self, Backoff, Client, Connector, Event, LinkError};
 
 /// Why a call to the host failed.
 #[derive(Debug)]
@@ -80,6 +80,11 @@ impl From<Event> for HostEvent {
 /// The socket address for a host at `base` (`http://h:3000` becomes
 /// `ws://h:3000/ws`).
 pub fn socket_url(base: &str) -> String {
+    ws_url(base, SOCKET_PATH)
+}
+
+/// The WebSocket address of `path` on the host at `base`.
+pub fn ws_url(base: &str, path: &str) -> String {
     let base = base.trim_end_matches('/');
     let rest = if let Some(rest) = base.strip_prefix("https://") {
         format!("wss://{rest}")
@@ -88,7 +93,7 @@ pub fn socket_url(base: &str) -> String {
     } else {
         base.to_owned()
     };
-    format!("{rest}{SOCKET_PATH}")
+    format!("{rest}{path}")
 }
 
 /// A connection to one host. Cheap to clone.
@@ -139,6 +144,18 @@ impl Host {
     /// The host's base URL.
     pub fn base(&self) -> &str {
         &self.base
+    }
+
+    /// Opens a socket to `path` on this host that keeps binary frames,
+    /// such as a terminal's (`/api/sessions/{id}/terminal?tab=…`).
+    pub fn open_frames(
+        &self,
+        path: &str,
+    ) -> LocalBoxFuture<
+        'static,
+        Result<(crate::connection::Outgoing, crate::frames::FrameIncoming), LinkError>,
+    > {
+        crate::frames::open(&ws_url(&self.base, path))
     }
 
     /// Ask the host which protocol it speaks and agree on a version.
@@ -294,6 +311,10 @@ mod tests {
             "ws://localhost:3000/ws"
         );
         assert_eq!(socket_url("https://h.example/"), "wss://h.example/ws");
+        assert_eq!(
+            ws_url("http://h:1", "/api/sessions/s/terminal"),
+            "ws://h:1/api/sessions/s/terminal"
+        );
     }
 
     #[test]

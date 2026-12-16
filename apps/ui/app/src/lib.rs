@@ -17,5 +17,6 @@ pub mod messages;
 pub mod pages;
 pub mod session;
 pub mod shell;
+pub mod terminal;
 pub mod views;
 pub mod workspace;

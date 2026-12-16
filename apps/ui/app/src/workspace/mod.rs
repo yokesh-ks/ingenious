@@ -20,16 +20,18 @@ pub enum Tab {
     Files,
     Search,
     Changes,
+    Terminal,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 3] = [Tab::Files, Tab::Search, Tab::Changes];
+    pub const ALL: [Tab; 4] = [Tab::Files, Tab::Search, Tab::Changes, Tab::Terminal];
 
     pub fn label(self) -> String {
         t(match self {
             Tab::Files => "workspace.tab.files",
             Tab::Search => "workspace.tab.search",
             Tab::Changes => "workspace.tab.changes",
+            Tab::Terminal => "workspacePanel.tab.terminal",
         })
     }
 }
@@ -64,6 +66,11 @@ pub fn WorkspacePanel(session_id: ReadSignal<String>, onclose: EventHandler<()>)
     // Bumped after a save or a discard so the other lists read again.
     let mut version = use_signal(|| 0u64);
     let base = base(&session_id.read());
+    // The terminals start the first time their tab is opened.
+    let mut terminal_opened = use_signal(|| false);
+    if tab() == Tab::Terminal && !terminal_opened() {
+        terminal_opened.set(true);
+    }
 
     let body = match tab() {
         Tab::Files => match open_file() {
@@ -96,6 +103,8 @@ pub fn WorkspacePanel(session_id: ReadSignal<String>, onclose: EventHandler<()>)
         Tab::Changes => rsx! {
             changes::ChangesList { base: base.clone(), version }
         },
+        // Drawn below and kept mounted, so its shells stay attached.
+        Tab::Terminal => rsx! {},
     };
 
     rsx! {
@@ -122,7 +131,14 @@ pub fn WorkspacePanel(session_id: ReadSignal<String>, onclose: EventHandler<()>)
                     Icon { icon: IconType::X, class: "size-4" }
                 }
             }
-            div { class: "min-h-0 flex-1 overflow-auto", {body} }
+            if tab() != Tab::Terminal {
+                div { class: "min-h-0 flex-1 overflow-auto", {body} }
+            }
+            if terminal_opened() {
+                div { class: if tab() == Tab::Terminal { "min-h-0 flex-1" } else { "hidden" },
+                    crate::terminal::view::TerminalTabs { base: base.clone() }
+                }
+            }
         }
     }
 }

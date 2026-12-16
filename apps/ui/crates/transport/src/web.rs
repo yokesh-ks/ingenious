@@ -22,6 +22,7 @@ use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{CloseEvent, Event, MessageEvent, WebSocket};
 
 use crate::connection::{Connector, Incoming, LinkError, Outgoing};
+use crate::frames::{Frame, FrameIncoming};
 
 /// Opens WebSockets with the browser's WebSocket API.
 #[derive(Clone, Copy, Debug, Default)]
@@ -79,11 +80,11 @@ impl Sink<String> for Sender {
 
 struct Receiver {
     _socket: Rc<Socket>,
-    messages: mpsc::UnboundedReceiver<String>,
+    messages: mpsc::UnboundedReceiver<Frame>,
 }
 
 impl Stream for Receiver {
-    type Item = Result<String, LinkError>;
+    type Item = Result<Frame, LinkError>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         self.messages.poll_next_unpin(cx).map(|m| m.map(Ok))
@@ -95,62 +96,18 @@ impl Connector for WebConnector {
         &self,
         url: &str,
     ) -> LocalBoxFuture<'static, Result<(Outgoing, Incoming), LinkError>> {
-        let url = url.to_owned();
+        let opening = open(url.to_owned());
         Box::pin(async move {
-            let ws = WebSocket::new(&url).map_err(|e| LinkError(format!("{e:?}")))?;
-            let (opened_tx, opened) = oneshot::channel::<bool>();
-            let opened_tx = Rc::new(RefCell::new(Some(opened_tx)));
-            let (messages_tx, messages) = mpsc::unbounded::<String>();
-
-            let open = opened_tx.clone();
-            let on_open = Closure::<dyn FnMut(Event)>::new(move |_| {
-                if let Some(tx) = open.borrow_mut().take() {
-                    let _ = tx.send(true);
-                }
-            });
-            let tx = messages_tx.clone();
-            let on_message = Closure::<dyn FnMut(MessageEvent)>::new(move |e: MessageEvent| {
-                if let Some(text) = e.data().as_string() {
-                    let _ = tx.unbounded_send(text);
-                }
-            });
-            let close = opened_tx.clone();
-            let tx = messages_tx.clone();
-            let on_close = Closure::<dyn FnMut(CloseEvent)>::new(move |_| {
-                if let Some(open) = close.borrow_mut().take() {
-                    let _ = open.send(false);
-                }
-                tx.close_channel();
-            });
-            let error = opened_tx;
-            let tx = messages_tx;
-            let on_error = Closure::<dyn FnMut(Event)>::new(move |_| {
-                if let Some(open) = error.borrow_mut().take() {
-                    let _ = open.send(false);
-                }
-                tx.close_channel();
-            });
-            ws.set_onopen(Some(on_open.as_ref().unchecked_ref()));
-            ws.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-            ws.set_onclose(Some(on_close.as_ref().unchecked_ref()));
-            ws.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-            let socket = Rc::new(Socket {
-                ws,
-                _on_open: on_open,
-                _on_message: on_message,
-                _on_close: on_close,
-                _on_error: on_error,
-            });
-
-            if opened.await != Ok(true) {
-                return Err(LinkError(format!("could not open {url}")));
-            }
-            let tx: Outgoing = Box::pin(Sender(socket.clone()));
-            let rx: Incoming = Receiver {
-                _socket: socket,
-                messages,
-            }
-            .boxed_local();
+            let (tx, rx) = opening.await?;
+            let rx: Incoming = rx
+                .filter_map(|frame| {
+                    futures::future::ready(match frame {
+                        Ok(Frame::Text(text)) => Some(Ok(text)),
+                        Ok(Frame::Binary(_)) => None,
+                        Err(e) => Some(Err(e)),
+                    })
+                })
+                .boxed_local();
             Ok((tx, rx))
         })
     }
@@ -159,6 +116,80 @@ impl Connector for WebConnector {
         let ms = u32::try_from(delay.as_millis()).unwrap_or(u32::MAX);
         Box::pin(gloo_timers::future::TimeoutFuture::new(ms))
     }
+}
+
+/// Opens a socket that keeps binary frames, such as a terminal's output.
+pub fn open_frames(
+    url: &str,
+) -> LocalBoxFuture<'static, Result<(Outgoing, FrameIncoming), LinkError>> {
+    open(url.to_owned())
+}
+
+fn open(url: String) -> LocalBoxFuture<'static, Result<(Outgoing, FrameIncoming), LinkError>> {
+    Box::pin(async move {
+        let ws = WebSocket::new(&url).map_err(|e| LinkError(format!("{e:?}")))?;
+        ws.set_binary_type(web_sys::BinaryType::Arraybuffer);
+        let (opened_tx, opened) = oneshot::channel::<bool>();
+        let opened_tx = Rc::new(RefCell::new(Some(opened_tx)));
+        let (messages_tx, messages) = mpsc::unbounded::<Frame>();
+
+        let open = opened_tx.clone();
+        let on_open = Closure::<dyn FnMut(Event)>::new(move |_| {
+            if let Some(tx) = open.borrow_mut().take() {
+                let _ = tx.send(true);
+            }
+        });
+        let tx = messages_tx.clone();
+        let on_message = Closure::<dyn FnMut(MessageEvent)>::new(move |e: MessageEvent| {
+            let data = e.data();
+            let frame = if let Some(text) = data.as_string() {
+                Frame::Text(text)
+            } else if data.is_instance_of::<js_sys::ArrayBuffer>() {
+                Frame::Binary(js_sys::Uint8Array::new(&data).to_vec())
+            } else {
+                return;
+            };
+            let _ = tx.unbounded_send(frame);
+        });
+        let close = opened_tx.clone();
+        let tx = messages_tx.clone();
+        let on_close = Closure::<dyn FnMut(CloseEvent)>::new(move |_| {
+            if let Some(open) = close.borrow_mut().take() {
+                let _ = open.send(false);
+            }
+            tx.close_channel();
+        });
+        let error = opened_tx;
+        let tx = messages_tx;
+        let on_error = Closure::<dyn FnMut(Event)>::new(move |_| {
+            if let Some(open) = error.borrow_mut().take() {
+                let _ = open.send(false);
+            }
+            tx.close_channel();
+        });
+        ws.set_onopen(Some(on_open.as_ref().unchecked_ref()));
+        ws.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
+        ws.set_onclose(Some(on_close.as_ref().unchecked_ref()));
+        ws.set_onerror(Some(on_error.as_ref().unchecked_ref()));
+        let socket = Rc::new(Socket {
+            ws,
+            _on_open: on_open,
+            _on_message: on_message,
+            _on_close: on_close,
+            _on_error: on_error,
+        });
+
+        if opened.await != Ok(true) {
+            return Err(LinkError(format!("could not open {url}")));
+        }
+        let tx: Outgoing = Box::pin(Sender(socket.clone()));
+        let rx: FrameIncoming = Receiver {
+            _socket: socket,
+            messages,
+        }
+        .boxed_local();
+        Ok((tx, rx))
+    })
 }
 
 /// The host that served this page: the web app always talks to the host

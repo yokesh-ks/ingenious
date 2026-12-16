@@ -12,6 +12,7 @@
 pub mod connection;
 #[cfg(any(test, feature = "contract"))]
 pub mod contract;
+pub mod frames;
 pub mod host;
 pub mod memory;
 #[cfg(not(target_arch = "wasm32"))]
