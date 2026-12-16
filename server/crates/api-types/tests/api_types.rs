@@ -896,10 +896,25 @@ fn sandbox_info_serializes() {
         writable: vec!["/work/app".into()],
         network: false,
         problem: None,
+        use_my_browser: false,
     };
     assert_eq!(
         serde_json::to_value(&info).unwrap(),
-        json!({ "name": "bubblewrap", "active": true, "writable": ["/work/app"], "network": false, "problem": null })
+        json!({ "name": "bubblewrap", "active": true, "writable": ["/work/app"], "network": false, "problem": null, "use_my_browser": false })
+    );
+    // Logs written before Use my browser read it as off.
+    let old: SandboxInfo = serde_json::from_value(
+        json!({ "name": "none", "active": false, "writable": [], "network": false, "problem": null }),
+    )
+    .unwrap();
+    assert!(!old.use_my_browser);
+    // A sandbox change that leaves Use my browser out keeps it as it is.
+    let request: api_types::SandboxPolicyRequest =
+        serde_json::from_value(json!({ "network": true })).unwrap();
+    assert_eq!(request.use_my_browser, None);
+    assert_eq!(
+        serde_json::to_value(api_types::ApprovalKind::BrowserTab).unwrap(),
+        json!("browser_tab")
     );
     let changed = SessionEvent::SandboxChanged {
         session_id: "s".into(),

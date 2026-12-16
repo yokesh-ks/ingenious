@@ -315,10 +315,13 @@ export const api = {
       { mode } satisfies SetApprovalModeRequest,
       "PUT",
     ),
-  setSandboxPolicy: (sessionId: string, network: boolean) =>
+  /** Sets network access, and Use my browser when given (left out, it stays as it is). */
+  setSandboxPolicy: (sessionId: string, network: boolean, useMyBrowser?: boolean) =>
     post<SandboxInfo>(
       `/api/sessions/${encodeURIComponent(sessionId)}/sandbox`,
-      { network } satisfies SandboxPolicyRequest,
+      (useMyBrowser === undefined
+        ? { network }
+        : { network, use_my_browser: useMyBrowser }) satisfies SandboxPolicyRequest,
       "PATCH",
     ),
   /** The turns of a session whose reply the user rated. */

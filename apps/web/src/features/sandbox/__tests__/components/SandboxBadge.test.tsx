@@ -9,6 +9,7 @@ const info = (over: Partial<SandboxInfo> = {}): SandboxInfo => ({
   writable: ["/Users/me/code/ingenious"],
   network: false,
   problem: null,
+  use_my_browser: false,
   ...over,
 });
 
@@ -24,6 +25,15 @@ describe("SandboxBadge", () => {
   it("says when the network is available", () => {
     render(<SandboxBadge sandbox={info({ network: true })} />);
     expect(screen.getByRole("group", { name: /sandbox/i })).toHaveTextContent(/network on/i);
+  });
+
+  it("says when the agent works in the user's own browser", () => {
+    render(<SandboxBadge sandbox={info()} />);
+    expect(screen.getByRole("group", { name: /sandbox/i })).not.toHaveTextContent(/your browser/i);
+    render(<SandboxBadge sandbox={info({ use_my_browser: true })} />);
+    expect(screen.getAllByRole("group", { name: /sandbox/i })[1]).toHaveTextContent(
+      /your browser/i,
+    );
   });
 
   it("warns when the sandbox is unavailable and says why", () => {

@@ -18,7 +18,12 @@ export type ApprovalMode = "ask" | "auto_edit" | "full_auto";
 
 export type SetApprovalModeRequest = { mode: ApprovalMode, };
 
-export type SandboxPolicyRequest = { network: boolean, };
+export type SandboxPolicyRequest = { network: boolean, 
+/**
+ * Turns Use my browser on or off (PRD §6.1 Browser); left out, it
+ * stays as it is.
+ */
+use_my_browser?: boolean, };
 
 export type SetProjectNetworkRequest = { allow: boolean, };
 
@@ -612,7 +617,7 @@ export type TerminalNotice = { "type": "exit" };
 
 export type ApiError = { error: string, };
 
-export type ApprovalKind = "edit" | "command" | "skill";
+export type ApprovalKind = "edit" | "command" | "skill" | "browser_tab";
 
 export type ApprovalDecision = "approve" | "deny" | "always_allow";
 
@@ -725,7 +730,12 @@ writable: Array<string>, network: boolean,
 /**
  * Why commands cannot run, when the sandbox is unavailable.
  */
-problem: string | null, };
+problem: string | null, 
+/**
+ * True when the agent's browser tools work in tabs of the user's own
+ * browser (PRD §6.1 Browser); off by default.
+ */
+use_my_browser: boolean, };
 
 export type Usage = { input: number, output: number, cache_read: number, cache_write: number, };
 

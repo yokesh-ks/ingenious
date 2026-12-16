@@ -365,6 +365,37 @@ describe("ToolBody", () => {
       expect(onAnswerApproval).toHaveBeenLastCalledWith("t1", "deny");
     });
 
+    it("asks about a tab in the user's browser with no Always allow", async () => {
+      const onAnswerApproval = vi.fn();
+      render(
+        <ToolBody
+          tool={pending({
+            name: "browser_open",
+            args: { url: "https://mail.example" },
+            approval: {
+              kind: "browser_tab",
+              command: "Agent wants to open a tab at https://mail.example in your browser",
+              path: null,
+              diff: null,
+              status: "pending",
+            },
+          })}
+          onAnswerApproval={onAnswerApproval}
+        />,
+      );
+      const card = screen.getByRole("region", { name: /approval needed/i });
+      expect(card).toHaveTextContent("Open a tab in your browser?");
+      expect(card).toHaveTextContent(
+        "Agent wants to open a tab at https://mail.example in your browser",
+      );
+      expect(card).toHaveTextContent(/your sign-ins/i);
+      expect(screen.queryByRole("button", { name: /always allow/i })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+      expect(onAnswerApproval).toHaveBeenCalledWith("t1", "approve");
+      await userEvent.click(screen.getByRole("button", { name: "Deny" }));
+      expect(onAnswerApproval).toHaveBeenLastCalledWith("t1", "deny");
+    });
+
     it("labels a proposed change to an existing skill as an update", async () => {
       const onAnswerApproval = vi.fn();
       render(

@@ -1,4 +1,4 @@
-import type { ApprovalDecision, SkillSource } from "@/api/types";
+import type { ApprovalDecision, ApprovalKind, SkillSource } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import DiffView from "@/features/git/components/DiffView";
@@ -17,10 +17,11 @@ const SAVE_TO: Partial<Record<SkillSource, string>> = {
   project: "Save to this project",
 };
 
-const TITLES = {
+const TITLES: Record<ApprovalKind, string> = {
   command: "Run this command?",
   edit: "Apply this edit?",
   skill: "Save this skill?",
+  browser_tab: "Open a tab in your browser?",
 };
 
 /**
@@ -28,6 +29,8 @@ const TITLES = {
  * drafted skill shows its files as a diff and one save button for each
  * folder it may go to; it has no "Always allow". A proposed change to an
  * existing skill shows "Update skill <name>" and a single update button.
+ * A tab in the user's own browser is asked about each time, so it has no
+ * "Always allow" either.
  */
 export default function ApprovalPanel({
   approval,
@@ -60,7 +63,15 @@ export default function ApprovalPanel({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {approval.command !== null && (
+        {approval.kind === "browser_tab" && approval.command !== null && (
+          <div className="space-y-1 text-xs">
+            <p className="font-medium">{approval.command}.</p>
+            <p className="text-muted-foreground">
+              The agent will act there with your sign-ins. It cannot see your other tabs.
+            </p>
+          </div>
+        )}
+        {approval.kind !== "browser_tab" && approval.command !== null && (
           <pre className="overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs">
             {approval.command}
           </pre>
@@ -96,7 +107,7 @@ export default function ApprovalPanel({
                   ? "Don't save"
                   : "Deny"}
             </Button>
-            {approval.kind !== "skill" && (
+            {approval.kind !== "skill" && approval.kind !== "browser_tab" && (
               <Button size="sm" variant="ghost" onClick={() => onAnswer("always_allow")}>
                 Always allow
               </Button>
