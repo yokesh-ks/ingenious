@@ -1,12 +1,14 @@
 import {
+  BotIcon,
   CalendarClockIcon,
+  GaugeIcon,
   GitPullRequestIcon,
-  GlobeIcon,
   LayersIcon,
   type LucideIcon,
-  PuzzleIcon,
+  MessageSquareIcon,
   SettingsIcon,
   ShapesIcon,
+  ShieldIcon,
 } from "lucide-react";
 import { t } from "@/i18n";
 
@@ -19,23 +21,31 @@ export interface AppSection {
   comingSoon?: boolean;
 }
 
-/** The global icon rail's sections, in order (PRD §6.2 App navigation). */
+/** The SideRail's nine features, in PRD order (PRD Part I §6.1). */
 export const APP_SECTIONS: AppSection[] = [
+  {
+    id: "chat",
+    get label() {
+      return t("layout.section.chat");
+    },
+    to: "/chat",
+    icon: MessageSquareIcon,
+  },
   {
     id: "work",
     get label() {
       return t("layout.section.work");
     },
-    to: "/",
+    to: "/work",
     icon: LayersIcon,
   },
   {
-    id: "artifacts",
+    id: "bots",
     get label() {
-      return t("layout.section.artifacts");
+      return t("layout.section.bots");
     },
-    to: "/artifacts",
-    icon: ShapesIcon,
+    to: "/bots",
+    icon: BotIcon,
     comingSoon: true,
   },
   {
@@ -47,30 +57,39 @@ export const APP_SECTIONS: AppSection[] = [
     icon: CalendarClockIcon,
   },
   {
-    id: "plugins",
+    id: "artifacts",
     get label() {
-      return t("layout.section.plugins");
+      return t("layout.section.artifacts");
     },
-    to: "/plugins",
-    icon: PuzzleIcon,
+    to: "/artifacts",
+    icon: ShapesIcon,
     comingSoon: true,
   },
   {
-    id: "sites",
+    id: "reviewer",
     get label() {
-      return t("layout.section.sites");
+      return t("layout.section.reviewer");
     },
-    to: "/sites",
-    icon: GlobeIcon,
-    comingSoon: true,
-  },
-  {
-    id: "code-review",
-    get label() {
-      return t("layout.section.codeReview");
-    },
-    to: "/code-review",
+    to: "/reviewer",
     icon: GitPullRequestIcon,
+    comingSoon: true,
+  },
+  {
+    id: "security",
+    get label() {
+      return t("layout.section.security");
+    },
+    to: "/security",
+    icon: ShieldIcon,
+    comingSoon: true,
+  },
+  {
+    id: "usage",
+    get label() {
+      return t("layout.section.usage");
+    },
+    to: "/usage",
+    icon: GaugeIcon,
     comingSoon: true,
   },
   {
@@ -83,13 +102,17 @@ export const APP_SECTIONS: AppSection[] = [
   },
 ];
 
+function section(id: string): AppSection {
+  const found = APP_SECTIONS.find((s) => s.id === id);
+  if (!found) throw new Error(`unknown app section ${id}`);
+  return found;
+}
+
 /** The section `path` belongs to; `null` for a path no section owns. */
 export function sectionForPath(path: string): AppSection | null {
-  if (path === "/" || path.startsWith("/projects/") || path.startsWith("/chats/")) {
-    return APP_SECTIONS[0];
-  }
-  if (path.startsWith("/settings/")) {
-    return APP_SECTIONS.find((section) => section.id === "settings") ?? null;
-  }
-  return APP_SECTIONS.find((section) => section.id !== "work" && section.to === path) ?? null;
+  // `/` stays the Work home so links and bookmarks from before the SideRail keep working.
+  if (path === "/" || path === "/work" || path.startsWith("/projects/")) return section("work");
+  if (path === "/chat" || path.startsWith("/chats/")) return section("chat");
+  if (path.startsWith("/settings/")) return section("settings");
+  return APP_SECTIONS.find((s) => s.to === path) ?? null;
 }

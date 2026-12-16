@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { fakeFetch } from "@/test/fake-fetch";
@@ -17,10 +16,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function renderSidebar() {
+function renderSidebar(feature: "work" | "chat") {
   return render(
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar feature={feature} />
     </SidebarProvider>,
   );
 }
@@ -28,43 +27,18 @@ function renderSidebar() {
 describe("AppSidebar", () => {
   it("shows the Work title, its collapse toggle and the projects", async () => {
     fakeFetch({ "GET /api/projects": [] });
-    renderSidebar();
+    renderSidebar("work");
     expect(screen.getByRole("heading", { name: "Work" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /collapse sidebar/i })).toBeInTheDocument();
     expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Code" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
-  it("switches between the projects and the Chat list", async () => {
+  it("shows the Chat title and the Chat list for the Chat feature", async () => {
     fakeFetch({ "GET /api/projects": [], "GET /api/chats": [] });
-    renderSidebar();
-
-    await userEvent.click(screen.getByRole("radio", { name: "Chat" }));
+    renderSidebar("chat");
+    expect(screen.getByRole("heading", { name: "Chat" })).toBeInTheDocument();
     expect(await screen.findByText(/no chats yet/i)).toBeInTheDocument();
     expect(screen.queryByText("Projects")).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("radio", { name: "Code" }));
-    expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument();
-  });
-
-  it("remembers the choice", async () => {
-    fakeFetch({ "GET /api/projects": [], "GET /api/chats": [] });
-    const first = renderSidebar();
-    await userEvent.click(screen.getByRole("radio", { name: "Chat" }));
-    first.unmount();
-
-    renderSidebar();
-    expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
-    expect(await screen.findByText(/no chats yet/i)).toBeInTheDocument();
-  });
-
-  it("falls back to Code when storage cannot be read", async () => {
-    fakeFetch({ "GET /api/projects": [] });
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("denied");
-    });
-    renderSidebar();
-    expect(screen.getByRole("radio", { name: "Code" })).toHaveAttribute("aria-checked", "true");
-    vi.restoreAllMocks();
   });
 });

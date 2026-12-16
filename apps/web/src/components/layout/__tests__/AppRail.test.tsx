@@ -9,35 +9,49 @@ function railLinks(path: string) {
 }
 
 describe("AppRail", () => {
-  it("lists only the real sections in order with their destinations", () => {
+  it("lists the nine SideRail features in PRD order with their destinations", () => {
     const links = railLinks("/");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Work", "/"],
+      ["Chat", "/chat"],
+      ["Work", "/work"],
+      ["Bots", "/bots"],
       ["Scheduled", "/scheduled"],
+      ["Artifacts", "/artifacts"],
+      ["Reviewer", "/reviewer"],
+      ["Security", "/security"],
+      ["Usage", "/usage"],
       ["Settings", "/settings"],
     ]);
   });
 
-  it("hides the coming-soon sections from the rail", () => {
-    // Coming-soon sections never appear as rail links, whatever the active path.
-    for (const path of ["/", "/scheduled", "/plugins", "/code-review"]) {
-      const links = railLinks(path);
-      expect(links.map((link) => link.textContent)).toEqual(["Work", "Scheduled", "Settings"]);
-    }
-  });
-
   it.each([
     ["/", "Work"],
+    ["/work", "Work"],
     ["/projects/p1", "Work"],
     ["/projects/p1/sessions/s1", "Work"],
+    ["/chat", "Chat"],
+    ["/chats/c1", "Chat"],
+    ["/bots", "Bots"],
+    ["/usage", "Usage"],
     ["/settings", "Settings"],
+    ["/settings/general", "Settings"],
     ["/scheduled", "Scheduled"],
-  ])("marks only the active section at %s", (path, label) => {
+  ])("marks only the active feature at %s", (path, label) => {
     const current = railLinks(path).filter((link) => link.hasAttribute("aria-current"));
     expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it.each(["/nowhere", "/projects"])("marks no section at %s, which has no page", (path) => {
-    expect(railLinks(path).some((link) => link.hasAttribute("aria-current"))).toBe(false);
+  it.each(["/nowhere", "/projects", "/plugins"])(
+    "marks no feature at %s, which has no page",
+    (path) => {
+      expect(railLinks(path).some((link) => link.hasAttribute("aria-current"))).toBe(false);
+    },
+  );
+
+  it("keeps every feature reachable from the keyboard", () => {
+    for (const link of railLinks("/")) {
+      expect(link.tabIndex).toBe(0);
+      expect(link.className).toContain("focus-visible:ring-2");
+    }
   });
 });
