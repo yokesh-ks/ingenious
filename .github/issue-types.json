@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Task",
+    "description": "A unit of internal or implementation work without a distinct user-facing outcome.",
+    "color": "Grey"
+  },
+  {
+    "name": "Bug",
+    "description": "Work that fixes unexpected or incorrect behaviour.",
+    "color": "Red"
+  },
+  {
+    "name": "Feature",
+    "description": "A new user-facing capability or enhancement.",
+    "color": "Blue"
+  },
+  {
+    "name": "Epic",
+    "description": "A large body of work that groups related stories toward one outcome.",
+    "color": "Purple"
+  },
+  {
+    "name": "Story",
+    "description": "A deliverable, user-visible increment with clear acceptance criteria.",
+    "color": "Green"
+  }
+]
