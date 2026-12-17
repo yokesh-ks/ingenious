@@ -1,9 +1,19 @@
-# apps/desktop — desktop shell
+# apps/desktop — moved into apps/ui
 
-The native desktop shell for Ingenious (PRD Part I §2 and §5). It wraps the
-web UI served by the local host, keeps the background host daemon running,
-and owns windows, native notifications, the tray usage gauge and updates.
+The desktop app is no longer a separate shell around the web UI. Ingenious
+2.0 builds the desktop and the web app from one Dioxus crate in `apps/ui`
+(PRD 2.0 §2, ADR 0025), and #634 replaced the shell this folder was kept
+for (#575).
 
-Status: placeholder. The shell framework is chosen in an ADR under
-`docs/decisions/` before code lands here (AGENTS.md Principle VIII). Work is
-tracked by Epic #414.
+- Build it with `scripts/build-ui-desktop.sh`, which puts the host binary
+  next to the app.
+- Run it with hot reload beside a development host with
+  `./dev-start.sh --desktop`.
+- On start the app looks for a host on its address (`INGENIOUS_HOST`, or
+  `http://127.0.0.1:3000`). When none answers it starts
+  `ingenious-server --no-ui` from `INGENIOUS_SERVER_BIN`, the app's own
+  folder or `PATH`, with its database in Ingenious's data folder.
+- Window controls, notifications, the tray and the folder picker are the
+  desktop answers in `apps/ui/crates/platform/src/desktop.rs`.
+
+The background host daemon is #573.

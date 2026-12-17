@@ -27,6 +27,10 @@ vt100 = "0.18.1"
 # The pairing link as a QR code, drawn as one SVG path.
 qrcode = { version = "0.14", default-features = false }
 
+# The desktop app starts its host in Ingenious's data folder (issue #634).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+utils = { path = "../../../server/crates/utils" }
+
 [dev-dependencies]
 dioxus-ssr = "0.7"
 futures = { version = "0.3", features = ["executor"] }

@@ -4,8 +4,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    BackupEntry, BackupInfo, BackupSchedule, BackupState, OpenBackup, PickedFolder, RunBackup,
-    S3Settings, SaveBackupSettings, SaveS3Settings,
+    BackupEntry, BackupInfo, BackupSchedule, BackupState, OpenBackup, RunBackup, S3Settings,
+    SaveBackupSettings, SaveS3Settings,
 };
 
 use super::{Failure, INPUT, Load, OUTLINE, PRIMARY, SELECT, Toggle, use_load};
@@ -140,17 +140,22 @@ fn WhereCard(state: BackupState, failure: Signal<Option<String>>, again: Signal<
     let mut saved = use_signal(|| false);
     let chosen_keep = keep(&kept());
     let pick_host = host.clone();
+    let platform = crate::capabilities::use_platform();
     let pick = move |_| {
         let host = pick_host.clone();
+        let platform = platform.clone();
         let mut failure = failure;
         spawn(async move {
-            match host
-                .post::<_, PickedFolder>("/api/fs/pick-folder", &serde_json::json!({}))
-                .await
+            match crate::capabilities::choose_folder(
+                &platform,
+                &host,
+                &t("settings.backup.chooseFolder"),
+            )
+            .await
             {
-                Ok(PickedFolder { path: Some(path) }) => folder.set(path),
-                Ok(_) => {}
-                Err(e) => failure.set(Some(host_error(&e))),
+                Ok(Some(path)) => folder.set(path),
+                Ok(None) => {}
+                Err(e) => failure.set(Some(e)),
             }
         });
     };

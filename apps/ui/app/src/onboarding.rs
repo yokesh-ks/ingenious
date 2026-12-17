@@ -5,7 +5,7 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    OpenProjectRequest, PickedFolder, Prerequisite, PrerequisiteKind, Project, ProviderKeyStatus,
+    OpenProjectRequest, Prerequisite, PrerequisiteKind, Project, ProviderKeyStatus,
 };
 
 use crate::app::Route;
@@ -369,6 +369,7 @@ fn ProviderStep(
 #[component]
 fn ProjectStep(project: Option<Project>, onopened: EventHandler<Project>) -> Element {
     let host = use_host();
+    let platform = use_platform();
     let lists = use_lists();
     let mut path = use_signal(String::new);
     let mut busy = use_signal(|| false);
@@ -376,21 +377,27 @@ fn ProjectStep(project: Option<Project>, onopened: EventHandler<Project>) -> Ele
     // Opens the folder `typed`, or the one the host's picker returns.
     let open = move |typed: Option<String>| {
         let host = host.clone();
+        let platform = platform.clone();
         busy.set(true);
         error.set(None);
         spawn(async move {
             let chosen = match typed {
                 Some(typed) => Ok(Some(typed)),
-                None => host
-                    .post::<_, PickedFolder>("/api/fs/pick-folder", &serde_json::json!({}))
+                None => {
+                    crate::capabilities::choose_folder(
+                        &platform,
+                        &host,
+                        &t("onboarding.projectStep.chooseFolder"),
+                    )
                     .await
-                    .map(|picked| picked.path),
+                }
             };
             let opened = match chosen {
                 Ok(Some(folder)) => host
                     .post::<_, Project>("/api/projects", &OpenProjectRequest { path: folder })
                     .await
-                    .map(Some),
+                    .map(Some)
+                    .map_err(|e| host_error(&e)),
                 Ok(None) => Ok(None),
                 Err(e) => Err(e),
             };
@@ -401,7 +408,7 @@ fn ProjectStep(project: Option<Project>, onopened: EventHandler<Project>) -> Ele
                     path.set(String::new());
                 }
                 Ok(None) => {}
-                Err(e) => error.set(Some(host_error(&e))),
+                Err(e) => error.set(Some(e)),
             }
             busy.set(false);
         });

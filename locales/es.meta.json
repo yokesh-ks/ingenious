@@ -1161,6 +1161,10 @@
       "source": "392a4097b642a1d4",
       "status": "draft"
     },
+    "folders.pickFailed": {
+      "source": "c95289d4de3ec5b4",
+      "status": "draft"
+    },
     "git.changedFilesPanel.changedFiles": {
       "source": "b48d48d9dfa432ae",
       "status": "draft"
@@ -1703,6 +1707,10 @@
     },
     "onboarding.prerequisite.sandbox": {
       "source": "dd3efc31d2a1e621",
+      "status": "draft"
+    },
+    "onboarding.projectStep.chooseFolder": {
+      "source": "cc07a55988718a96",
       "status": "draft"
     },
     "pages.comingSoonPage.comingSoon": {
@@ -3079,6 +3087,10 @@
     },
     "settings.backup.choose": {
       "source": "b7b0f30bf8a9e8fc",
+      "status": "draft"
+    },
+    "settings.backup.chooseFolder": {
+      "source": "61e833a7e6b0f461",
       "status": "draft"
     },
     "settings.backup.fileMeta": {

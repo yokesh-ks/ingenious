@@ -169,8 +169,10 @@ working.
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
   target. `scripts/build-ui-web.sh` builds the web bundle into
   `apps/ui/dist`, which `ingenious-server` serves by default, and
-  `./dev-start.sh` runs the host with `dx serve` for hot reload. It
-  replaces `apps/web/` feature by feature (Epic #615, ADR
+  `./dev-start.sh` runs the host with `dx serve` for hot reload
+  (`--desktop` for the desktop app). `scripts/build-ui-desktop.sh` builds
+  the desktop app with the host beside it; the app starts that host with
+  `--no-ui` when none answers. It replaces `apps/web/` feature by feature (Epic #615, ADR
   [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
   Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
   and never write words in place; the test `app/tests/catalogue.rs`
@@ -185,9 +187,10 @@ working.
   Views write numbers, money, dates and relative times with the app's
   `i18n::number`, `money`, `date`, `relative` and the rest, never with
   `format!`; a test in `apps/ui/app/tests/catalogue.rs` enforces it.
-- `apps/desktop/`, `apps/android/`, `apps/extension/`, `apps/website/`:
-  the Ingenious 2.0 surfaces (PRD Part I §2), placeholders with a README
-  until their epics land. `packages/`: the launcher and the shared
+- `apps/android/`, `apps/extension/`, `apps/website/`: the Ingenious 2.0
+  companion surfaces (PRD Part I §2), placeholders with a README until
+  their epics land. `apps/desktop/` only points to `apps/ui`, which builds
+  the desktop app. `packages/`: the launcher and the shared
   packages listed in `packages/README.md`. Each JavaScript folder is its
   own npm project with its own lockfile; there is no root workspace.
 - `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the

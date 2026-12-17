@@ -74,6 +74,11 @@ struct Args {
     #[arg(long, default_value = "apps/ui/dist")]
     static_dir: PathBuf,
 
+    /// Serve only the API and socket, with no web UI bundle. The desktop
+    /// app starts the host this way, since it draws its own UI.
+    #[arg(long)]
+    no_ui: bool,
+
     /// A git repository to add to the recent projects at startup
     #[arg(long)]
     project_dir: Option<PathBuf>,
@@ -130,7 +135,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
     let index_html = args.static_dir.join("index.html");
-    if !index_html.is_file() {
+    if !args.no_ui && !index_html.is_file() {
         eprintln!(
             "error: no index.html found at {} (--static-dir {})",
             index_html.display(),
@@ -159,7 +164,6 @@ async fn main() -> anyhow::Result<()> {
     let backups = backup::Backups::for_db(&args.db_path);
     backup::spawn(state.clone(), backups.clone());
 
-    let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
     // Other devices reach the host only once the user turns on local
     // network access, and then only with a paired device's token (PRD 2.0
     // §15 Settings → Pairing).
@@ -170,8 +174,13 @@ async fn main() -> anyhow::Result<()> {
         .merge(pairing::router())
         .merge(rules::router())
         .merge(backup::router())
-        .merge(export::router())
-        .fallback_service(serve_dir)
+        .merge(export::router());
+    let app = if args.no_ui {
+        app
+    } else {
+        app.fallback_service(ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html)))
+    };
+    let app = app
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             pairing::guard,

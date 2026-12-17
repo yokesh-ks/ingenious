@@ -10,6 +10,10 @@ use protocol::{
 };
 use transport::{Backoff, DefaultConnector, Host, host::HostEvent};
 
+/// Starts or finds the desktop app's own host (issue #634).
+#[cfg(not(target_arch = "wasm32"))]
+pub mod local;
+
 /// The host the desktop app talks to when `INGENIOUS_HOST` is not set: the
 /// local server on its default port.
 #[cfg(not(target_arch = "wasm32"))]

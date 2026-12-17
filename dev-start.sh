@@ -2,7 +2,17 @@
 # Starts the Ingenious host (Rust) and the Dioxus web dev server with hot
 # reload, waits for both to come up, then opens the UI in the default
 # browser. The dev server hands /api, /ws and /a to the host (Dioxus.toml).
+#
+#   ./dev-start.sh            the host and the web UI in the browser
+#   ./dev-start.sh --desktop  the host and the desktop app, with hot reload
 set -uo pipefail
+
+PLATFORM=web
+case "${1:-}" in
+  --desktop) PLATFORM=desktop ;;
+  "") ;;
+  *) printf 'usage: %s [--desktop]\n' "$0" >&2; exit 2 ;;
+esac
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR="$ROOT_DIR/.dev-logs"
@@ -72,6 +82,19 @@ if ! command -v dx >/dev/null 2>&1; then
   fail "The Dioxus CLI (dx) is not installed. Install the version apps/ui/Cargo.toml pins: cargo install dioxus-cli --version 0.7.9 --locked"
   exit 1
 fi
+if [[ "$PLATFORM" == desktop ]]; then
+  # The desktop app finds the host above on its default address, so it
+  # starts none of its own.
+  info "Starting the desktop app (dx serve --platform desktop)..."
+  (cd "$ROOT_DIR/apps/ui/app" && INGENIOUS_HOST="$BACKEND_URL" dx serve --platform desktop) >"$FRONTEND_LOG" 2>&1 &
+  FRONTEND_PID=$!
+  ok "The desktop app opens once it is built. Logs: $BACKEND_LOG, $FRONTEND_LOG"
+  info "Press Ctrl+C to stop both."
+  trap - EXIT
+  wait "$BACKEND_PID" "$FRONTEND_PID"
+  exit $?
+fi
+
 info "Starting the Dioxus dev server (dx serve)..."
 (cd "$ROOT_DIR/apps/ui/app" && dx serve --platform web --addr 127.0.0.1 --port "$FRONTEND_PORT" --open false) >"$FRONTEND_LOG" 2>&1 &
 FRONTEND_PID=$!
