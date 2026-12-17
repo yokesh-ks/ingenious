@@ -261,6 +261,70 @@
       "source": "f7ba75ebed22afff",
       "status": "draft"
     },
+    "artifacts.folders.all": {
+      "source": "265e82f0c9f862ef",
+      "status": "draft"
+    },
+    "artifacts.folders.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "artifacts.folders.confirm": {
+      "source": "dc673e73b5c13aea",
+      "status": "draft"
+    },
+    "artifacts.folders.confirmDelete": {
+      "source": "2dc010372742c001",
+      "status": "draft"
+    },
+    "artifacts.folders.create": {
+      "source": "382a2aa3984474dd",
+      "status": "draft"
+    },
+    "artifacts.folders.delete": {
+      "source": "e7633606f086078e",
+      "status": "draft"
+    },
+    "artifacts.folders.empty": {
+      "source": "4e99100aa703f6de",
+      "status": "draft"
+    },
+    "artifacts.folders.heading": {
+      "source": "d4d3a1e6f32602ca",
+      "status": "draft"
+    },
+    "artifacts.folders.moveTitle": {
+      "source": "984ae25475838ba6",
+      "status": "draft"
+    },
+    "artifacts.folders.moveTo": {
+      "source": "4e9cfb1fc29f5f15",
+      "status": "draft"
+    },
+    "artifacts.folders.name": {
+      "source": "41e1d3c9e15d4e44",
+      "status": "draft"
+    },
+    "artifacts.folders.nameNeeded": {
+      "source": "1971888b9b8cfa81",
+      "status": "draft"
+    },
+    "artifacts.folders.new": {
+      "source": "71973c77591ace07",
+      "status": "draft"
+    },
+    "artifacts.folders.noFolder": {
+      "source": "e5d4a609fbde257e",
+      "status": "draft"
+    },
+    "artifacts.folders.rename": {
+      "source": "60320a18282b2b33",
+      "status": "draft"
+    },
+    "artifacts.folders.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
     "artifacts.kind.all": {
       "source": "f993bb199fefbe04",
       "status": "draft"

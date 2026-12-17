@@ -184,7 +184,11 @@ owned: boolean,
 /**
  * Whether anyone else can open it by link.
  */
-shared: boolean, };
+shared: boolean, 
+/**
+ * The folder it sits in, if any.
+ */
+folder_id: string | null, };
 
 export type ArtifactVersion = { version: number, 
 /**
@@ -201,6 +205,12 @@ restored_from: number | null,
 url: string, };
 
 export type ArtifactKind = "doc" | "slides" | "sheet" | "design" | "dashboard" | "other";
+
+export type ArtifactFolder = { id: string, name: string, created_at: number, updated_at: number, };
+
+export type ArtifactFolderRequest = { name: string, };
+
+export type MoveArtifactRequest = { folder_id: string | null, };
 
 export type WorkItem = { id: string, 
 /**

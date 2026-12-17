@@ -6,12 +6,15 @@
 
 use std::sync::Arc;
 
-use api_types::{Artifact, ArtifactKind, ArtifactVersion, SessionEvent};
+use api_types::{
+    Artifact, ArtifactFolder, ArtifactFolderRequest, ArtifactKind, ArtifactVersion,
+    MoveArtifactRequest, SessionEvent,
+};
 use axum::{
     extract::{Path, State},
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, patch, post, put},
     Json, Router,
 };
 use services::artifacts::{self, ArtifactError};
@@ -31,6 +34,12 @@ pub fn api_router() -> Router<Arc<AppState>> {
         .route("/artifacts", get(list))
         .route("/artifacts/{id}/versions", get(list_versions))
         .route("/artifacts/{id}/versions/{version}/restore", post(restore))
+        .route("/artifacts/{id}/folder", put(move_artifact))
+        .route("/artifact-folders", get(list_folders).post(create_folder))
+        .route(
+            "/artifact-folders/{id}",
+            patch(rename_folder).delete(delete_folder),
+        )
 }
 
 impl From<ArtifactError> for ApiFailure {
@@ -63,7 +72,145 @@ fn summary(row: db::artifacts::ArtifactRow) -> Artifact {
         // and artifacts shared with the user come with issue #458.
         owned: true,
         shared: false,
+        folder_id: row.folder_id,
     }
+}
+
+fn db_failure(err: db::DbError) -> ApiFailure {
+    ApiFailure::internal(err.to_string())
+}
+
+fn folder(row: db::artifacts::FolderRow) -> ArtifactFolder {
+    ArtifactFolder {
+        id: row.id,
+        name: row.name,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    }
+}
+
+/// The longest folder name kept.
+const NAME_LIMIT: usize = 120;
+
+/// A folder name trimmed, or 400 when it is blank or too long.
+fn folder_name(request: &ArtifactFolderRequest) -> Result<String, ApiFailure> {
+    let name = request.name.trim();
+    if name.is_empty() {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "a folder needs a name",
+        ));
+    }
+    if name.chars().count() > NAME_LIMIT {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            format!("a folder name is at most {NAME_LIMIT} characters"),
+        ));
+    }
+    Ok(name.to_owned())
+}
+
+fn new_folder_id() -> Result<String, ApiFailure> {
+    use ring::rand::SecureRandom;
+    let mut bytes = [0u8; 16];
+    ring::rand::SystemRandom::new()
+        .fill(&mut bytes)
+        .map_err(|_| ApiFailure::internal("cannot make a folder id"))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn no_folder(id: &str) -> ApiFailure {
+    ApiFailure::new(StatusCode::NOT_FOUND, format!("there is no folder {id}"))
+}
+
+/// Every folder, by name.
+async fn list_folders(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<Vec<ArtifactFolder>>, ApiFailure> {
+    let rows = db::artifacts::list_folders(&state.db)
+        .await
+        .map_err(db_failure)?;
+    Ok(Json(rows.into_iter().map(folder).collect()))
+}
+
+/// Adds a folder.
+async fn create_folder(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ArtifactFolderRequest>,
+) -> Result<(StatusCode, Json<ArtifactFolder>), ApiFailure> {
+    let now = services::projects::now_ms() as i64;
+    let row = db::artifacts::FolderRow {
+        id: new_folder_id()?,
+        name: folder_name(&request)?,
+        created_at: now,
+        updated_at: now,
+    };
+    db::artifacts::create_folder(&state.db, &row)
+        .await
+        .map_err(db_failure)?;
+    Ok((StatusCode::CREATED, Json(folder(row))))
+}
+
+/// Renames a folder.
+async fn rename_folder(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(request): Json<ArtifactFolderRequest>,
+) -> Result<Json<ArtifactFolder>, ApiFailure> {
+    let name = folder_name(&request)?;
+    let now = services::projects::now_ms() as i64;
+    if !db::artifacts::rename_folder(&state.db, &id, &name, now)
+        .await
+        .map_err(db_failure)?
+    {
+        return Err(no_folder(&id));
+    }
+    let row = db::artifacts::get_folder(&state.db, &id)
+        .await
+        .map_err(db_failure)?
+        .ok_or_else(|| no_folder(&id))?;
+    Ok(Json(folder(row)))
+}
+
+/// Deletes a folder; its artifacts move back to the top level.
+async fn delete_folder(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    if db::artifacts::delete_folder(&state.db, &id)
+        .await
+        .map_err(db_failure)?
+    {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(no_folder(&id))
+    }
+}
+
+/// Moves an artifact into a folder, or back to the top level.
+async fn move_artifact(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(request): Json<MoveArtifactRequest>,
+) -> Result<Json<Artifact>, ApiFailure> {
+    if let Some(folder_id) = &request.folder_id {
+        db::artifacts::get_folder(&state.db, folder_id)
+            .await
+            .map_err(db_failure)?
+            .ok_or_else(|| no_folder(folder_id))?;
+    }
+    let missing = || ApiFailure::new(StatusCode::NOT_FOUND, format!("there is no artifact {id}"));
+    if !db::artifacts::move_to_folder(&state.db, &id, request.folder_id.as_deref())
+        .await
+        .map_err(db_failure)?
+    {
+        return Err(missing());
+    }
+    let row = db::artifacts::get(&state.db, &id)
+        .await
+        .map_err(db_failure)?
+        .ok_or_else(missing)?;
+    Ok(Json(summary(row)))
 }
 
 async fn blocking<T: Send + 'static>(
@@ -229,6 +376,89 @@ mod tests {
             terminals: Default::default(),
             settings: Default::default(),
         })
+    }
+
+    #[tokio::test]
+    async fn folders_are_made_renamed_filled_and_deleted() {
+        let state = state().await;
+        db::artifacts::upsert(
+            &state.db,
+            db::artifacts::ArtifactRow {
+                id: "a1".into(),
+                title: "Plan".into(),
+                version: 1,
+                session_id: "s1".into(),
+                created_at: 1,
+                updated_at: 1,
+                kind: "doc".into(),
+                opened_at: None,
+                folder_id: None,
+            },
+        )
+        .await
+        .unwrap();
+        let blank = create_folder(
+            State(state.clone()),
+            Json(ArtifactFolderRequest { name: "  ".into() }),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(blank.into_response().status(), StatusCode::BAD_REQUEST);
+
+        let (status, Json(made)) = create_folder(
+            State(state.clone()),
+            Json(ArtifactFolderRequest {
+                name: " Reports ".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(made.name, "Reports");
+
+        let Json(renamed) = rename_folder(
+            State(state.clone()),
+            Path(made.id.clone()),
+            Json(ArtifactFolderRequest {
+                name: "Plans".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(renamed.name, "Plans");
+
+        let Json(moved) = move_artifact(
+            State(state.clone()),
+            Path("a1".into()),
+            Json(MoveArtifactRequest {
+                folder_id: Some(made.id.clone()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(moved.folder_id.as_deref(), Some(made.id.as_str()));
+
+        let nowhere = move_artifact(
+            State(state.clone()),
+            Path("a1".into()),
+            Json(MoveArtifactRequest {
+                folder_id: Some("missing".into()),
+            }),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(nowhere.into_response().status(), StatusCode::NOT_FOUND);
+
+        let status = delete_folder(State(state.clone()), Path(made.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let Json(listed) = list(State(state.clone())).await.unwrap();
+        assert_eq!(listed[0].folder_id, None);
+        let Json(folders) = list_folders(State(state.clone())).await.unwrap();
+        assert!(folders.is_empty());
     }
 
     #[tokio::test]

@@ -50,6 +50,9 @@ fn project(files: &[(&str, &str)]) -> PathBuf {
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
+    // A process id comes round again, so a folder from an earlier run may
+    // still hold its files.
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, body) in files {
         let path = dir.join(name);

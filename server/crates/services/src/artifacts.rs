@@ -331,6 +331,7 @@ pub async fn index(pool: &SqlitePool, stored: &Stored) -> Result<(), db::DbError
             updated_at: stored.updated_at,
             kind: stored.kind.clone(),
             opened_at: None,
+            folder_id: None,
         },
     )
     .await

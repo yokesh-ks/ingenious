@@ -306,6 +306,34 @@ pub struct Artifact {
     pub owned: bool,
     /// Whether anyone else can open it by link.
     pub shared: bool,
+    /// The folder it sits in, if any.
+    pub folder_id: Option<String>,
+}
+
+/// A folder on the Artifacts screen, as `GET /api/artifact-folders` lists
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ArtifactFolder {
+    pub id: String,
+    pub name: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+/// Body of `POST /api/artifact-folders` and
+/// `PATCH /api/artifact-folders/{id}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ArtifactFolderRequest {
+    pub name: String,
+}
+
+/// Body of `PUT /api/artifacts/{id}/folder`: the folder to move it to, or
+/// `null` for the top level.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MoveArtifactRequest {
+    pub folder_id: Option<String>,
 }
 
 /// What kind of page an artifact is, for the Artifacts screen's Type
@@ -2338,6 +2366,9 @@ pub fn typescript_bindings() -> String {
         Artifact::decl(&cfg),
         ArtifactVersion::decl(&cfg),
         ArtifactKind::decl(&cfg),
+        ArtifactFolder::decl(&cfg),
+        ArtifactFolderRequest::decl(&cfg),
+        MoveArtifactRequest::decl(&cfg),
         WorkItem::decl(&cfg),
         WorkItemState::decl(&cfg),
         WorkSessionStatus::decl(&cfg),

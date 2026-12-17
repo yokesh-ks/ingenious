@@ -2,6 +2,7 @@
 //! published, found by search, filtered by type and owner, shown as a grid
 //! or a list in the order the user chose.
 
+pub mod folders;
 pub mod page;
 
 use protocol::types::{Artifact, ArtifactKind};
@@ -124,6 +125,8 @@ pub struct Filters {
     /// `None` for All.
     pub kind: Option<ArtifactKind>,
     pub anyone: Anyone,
+    /// The folder picked, or `None` for every artifact.
+    pub folder: Option<String>,
 }
 
 /// When an artifact was last opened, or published if it never was.
@@ -142,6 +145,12 @@ pub fn visible<'a>(artifacts: &'a [Artifact], filters: &Filters, sort: Sort) -> 
             Anyone::All => true,
             Anyone::Mine => a.owned,
             Anyone::SharedWithMe => !a.owned,
+        })
+        .filter(|a| {
+            filters
+                .folder
+                .as_ref()
+                .is_none_or(|folder| a.folder_id.as_ref() == Some(folder))
         })
         .collect();
     match sort {
@@ -176,6 +185,7 @@ mod tests {
             opened_at: opened,
             owned,
             shared: false,
+            folder_id: None,
         }
     }
 
@@ -194,6 +204,7 @@ mod tests {
             query: String::new(),
             kind: None,
             anyone: Anyone::All,
+            folder: None,
         };
         assert_eq!(ids(visible(&all, &any, Sort::Opened)), ["b", "c", "a"]);
         assert_eq!(ids(visible(&all, &any, Sort::Updated)), ["a", "c", "b"]);
@@ -218,6 +229,33 @@ mod tests {
             ..any
         };
         assert_eq!(ids(visible(&all, &shared, Sort::Title)), ["c"]);
+    }
+
+    #[test]
+    fn a_folder_shows_only_its_own_artifacts() {
+        let mut filed = artifact("a", "Deck", ArtifactKind::Slides, 30, None, true);
+        filed.folder_id = Some("f1".into());
+        let all = vec![
+            filed,
+            artifact("b", "Sheet", ArtifactKind::Sheet, 10, None, true),
+        ];
+        let any = Filters {
+            query: String::new(),
+            kind: None,
+            anyone: Anyone::All,
+            folder: None,
+        };
+        assert_eq!(ids(visible(&all, &any, Sort::Title)), ["a", "b"]);
+        let folder = Filters {
+            folder: Some("f1".into()),
+            ..any.clone()
+        };
+        assert_eq!(ids(visible(&all, &folder, Sort::Title)), ["a"]);
+        let other = Filters {
+            folder: Some("f2".into()),
+            ..any
+        };
+        assert!(visible(&all, &other, Sort::Title).is_empty());
     }
 
     #[test]
