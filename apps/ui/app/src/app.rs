@@ -114,7 +114,7 @@ fn ProjectSession(id: String, session_id: ReadSignal<String>) -> Element {
 
 #[component]
 fn Scheduled() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::scheduled::page::SchedulesPage {} }
 }
 
 #[component]

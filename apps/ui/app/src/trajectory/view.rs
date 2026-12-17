@@ -84,19 +84,15 @@ fn KindTag(kind: Kind) -> Element {
     }
 }
 
-/// The session's trajectory. It loads the whole log, then follows the
-/// session live.
-#[component]
-pub fn TrajectoryView(session_id: ReadSignal<String>) -> Element {
+/// A session's whole log: loaded once, then followed live. The flag says
+/// whether the first load has finished.
+pub fn use_session_log(
+    session_id: ReadSignal<String>,
+) -> (Signal<Vec<SessionEnvelope>>, Signal<bool>) {
     let host = use_host();
     let feed = use_context::<SessionFeed>();
     let mut events = use_signal(Vec::<SessionEnvelope>::new);
     let mut loaded = use_signal(|| false);
-    let mut query = use_signal(String::new);
-    let mut upto = use_signal(|| None::<usize>);
-    let mut selected = use_signal(|| None::<String>);
-    let mut playing = use_signal(|| false);
-
     let _load = use_resource(move || {
         let host = host.clone();
         let feed = feed.clone();
@@ -121,6 +117,18 @@ pub fn TrajectoryView(session_id: ReadSignal<String>) -> Element {
             }
         }
     });
+    (events, loaded)
+}
+
+/// The session's trajectory. It loads the whole log, then follows the
+/// session live.
+#[component]
+pub fn TrajectoryView(session_id: ReadSignal<String>) -> Element {
+    let (events, loaded) = use_session_log(session_id);
+    let mut query = use_signal(String::new);
+    let mut upto = use_signal(|| None::<usize>);
+    let mut selected = use_signal(|| None::<String>);
+    let mut playing = use_signal(|| false);
 
     let records = use_memo(move || build(&events.read()));
     let shown = use_memo(move || visible(&records.read(), upto(), &query.read()));

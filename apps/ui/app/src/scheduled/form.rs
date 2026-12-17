@@ -1,0 +1,222 @@
+//! A schedule's name, prompt, repeat rule, model and chat folder.
+
+use dioxus::prelude::*;
+use protocol::types::{ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule};
+
+use super::{RuleFields, RuleKind, weekdays};
+use crate::i18n::{t, tf};
+use crate::settings::models::ModelFields;
+use crate::settings::{Failure, INPUT, OUTLINE, PRIMARY, SELECT};
+
+const FIELD: &str = "flex flex-col gap-1 text-sm";
+const NARROW: &str = "h-9 w-28 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const MONO: &str = "h-9 w-full rounded-md border border-input bg-transparent px-3 font-mono text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const AREA: &str = "min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const HINT: &str = "text-xs text-muted-foreground";
+
+/// The form for a new schedule, or for `initial` when it edits one. It
+/// hands back the request a create would send; `folder_id` `None` means no
+/// folder, so an edit can take a schedule out of one.
+#[component]
+pub fn ScheduleForm(
+    catalog: ModelCatalog,
+    folders: Vec<ChatFolder>,
+    initial: Option<Schedule>,
+    saving: bool,
+    error: Option<String>,
+    onsubmit: EventHandler<CreateScheduleRequest>,
+    oncancel: EventHandler<()>,
+) -> Element {
+    let start = initial.clone();
+    let mut name = use_signal(|| start.as_ref().map(|s| s.name.clone()).unwrap_or_default());
+    let mut prompt = use_signal(|| start.as_ref().map(|s| s.prompt.clone()).unwrap_or_default());
+    let mut rule = use_signal(|| RuleFields::of(start.as_ref().map(|s| &s.rule)));
+    let default_model = catalog.default.clone();
+    let mut model = use_signal(|| start.as_ref().map(|s| s.model.clone()).or(default_model));
+    let mut folder = use_signal(|| {
+        start
+            .as_ref()
+            .and_then(|s| s.folder_id.clone())
+            .unwrap_or_default()
+    });
+
+    let built = rule.read().rule();
+    let ready = !name.read().trim().is_empty()
+        && !prompt.read().trim().is_empty()
+        && model.read().is_some()
+        && built.is_some();
+    let submit = move |event: FormEvent| {
+        event.prevent_default();
+        let (Some(rule), Some(model)) = (rule.read().rule(), model()) else {
+            return;
+        };
+        if !ready {
+            return;
+        }
+        let chosen = folder();
+        onsubmit.call(CreateScheduleRequest {
+            name: name.read().trim().to_owned(),
+            prompt: prompt.read().trim().to_owned(),
+            rule,
+            model,
+            folder_id: (!chosen.is_empty()).then_some(chosen),
+        });
+    };
+
+    let label = match &initial {
+        Some(s) => tf("scheduled.scheduleForm.edit", &[("name", &s.name)]),
+        None => t("scheduled.scheduleForm.newSchedule"),
+    };
+    let fields = rule();
+    let kind = fields.kind;
+    let current_folder = folder();
+    let folder_gone = !current_folder.is_empty() && !folders.iter().any(|f| f.id == current_folder);
+    let show_folders = !folders.is_empty() || !current_folder.is_empty();
+    let days = weekdays();
+
+    rsx! {
+        form {
+            "aria-label": "{label}",
+            class: "flex flex-col gap-3 rounded-lg border p-4",
+            onsubmit: submit,
+            label { class: FIELD,
+                {t("common.name")}
+                input {
+                    class: INPUT,
+                    value: "{name}",
+                    oninput: move |e| name.set(e.value()),
+                }
+            }
+            label { class: FIELD,
+                {t("scheduled.scheduleForm.prompt")}
+                textarea {
+                    class: AREA,
+                    rows: 4,
+                    value: "{prompt}",
+                    oninput: move |e| prompt.set(e.value()),
+                }
+            }
+            div { class: "flex flex-wrap items-end gap-3",
+                label { class: FIELD,
+                    {t("scheduled.scheduleForm.repeat")}
+                    select {
+                        class: SELECT,
+                        value: kind.value(),
+                        onchange: move |e| {
+                            if let Some(next) = RuleKind::parse(&e.value()) {
+                                rule.write().kind = next;
+                            }
+                        },
+                        for option in RuleKind::ALL {
+                            option { key: "{option.value()}", value: option.value(), {option.label()} }
+                        }
+                    }
+                }
+                if kind == RuleKind::Hourly {
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.minutesPastTheHour")}
+                        input {
+                            class: NARROW,
+                            r#type: "number",
+                            min: 0,
+                            max: 59,
+                            value: "{fields.minute}",
+                            oninput: move |e| {
+                                let minute = e.value().trim().parse::<u8>().unwrap_or(0).min(59);
+                                rule.write().minute = minute;
+                            },
+                        }
+                    }
+                }
+                if kind == RuleKind::Weekly {
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.day")}
+                        select {
+                            class: SELECT,
+                            value: "{fields.weekday}",
+                            onchange: move |e| {
+                                if let Ok(day) = e.value().parse::<u8>() {
+                                    rule.write().weekday = day.min(6);
+                                }
+                            },
+                            for (i , day) in days.iter().enumerate() {
+                                option { key: "{i}", value: "{i}", "{day}" }
+                            }
+                        }
+                    }
+                }
+                if matches!(kind, RuleKind::Daily | RuleKind::Weekly) {
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.time")}
+                        input {
+                            class: NARROW,
+                            r#type: "time",
+                            value: "{fields.time}",
+                            oninput: move |e| rule.write().time = e.value(),
+                        }
+                    }
+                }
+                if kind == RuleKind::Cron {
+                    label { class: "flex min-w-60 flex-1 flex-col gap-1 text-sm",
+                        {t("scheduled.scheduleForm.cronExpression")}
+                        input {
+                            class: MONO,
+                            placeholder: "*/30 * * * *",
+                            value: "{fields.cron}",
+                            oninput: move |e| rule.write().cron = e.value(),
+                        }
+                    }
+                }
+            }
+            if kind == RuleKind::Cron {
+                p { class: HINT, {t("scheduled.scheduleForm.fiveFieldsMinuteHourDay")} }
+            }
+            if let Some(value) = model() {
+                div { class: "flex flex-col gap-1.5 text-sm",
+                    span { {t("common.model")} }
+                    ModelFields {
+                        catalog: catalog.clone(),
+                        value,
+                        onchange: move |m| model.set(Some(m)),
+                    }
+                }
+            }
+            if show_folders {
+                label { class: FIELD,
+                    {t("scheduled.scheduleForm.chatFolder")}
+                    select {
+                        class: SELECT,
+                        value: "{current_folder}",
+                        onchange: move |e| folder.set(e.value()),
+                        option { value: "", {t("scheduled.scheduleForm.noFolder")} }
+                        for f in folders.iter() {
+                            option { key: "{f.id}", value: "{f.id}", "{f.name}" }
+                        }
+                        if folder_gone {
+                            option { value: "{current_folder}", {t("scheduled.scheduleForm.aDeletedFolder")} }
+                        }
+                    }
+                }
+            }
+            Failure { text: error }
+            div { class: "flex gap-2",
+                button {
+                    r#type: "submit",
+                    class: PRIMARY,
+                    disabled: saving || !ready,
+                    if initial.is_some() {
+                        {t("common.save")}
+                    } else {
+                        {t("scheduled.scheduleForm.createSchedule")}
+                    }
+                }
+                button {
+                    r#type: "button",
+                    class: OUTLINE,
+                    onclick: move |_| oncancel.call(()),
+                    {t("common.cancel")}
+                }
+            }
+        }
+    }
+}
