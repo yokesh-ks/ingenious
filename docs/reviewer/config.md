@@ -28,3 +28,16 @@ edit the same settings (`GET` and `PUT /api/reviewer/config`).
 
 Save Configuration checks the fields and tidies the lists (blank lines and
 repeats go); a field that fails a check is named and nothing is saved.
+
+## Repository overrides
+
+Under **Repository overrides**, add a repository by its `owner/name` and
+change only the fields it needs. Each field shows the default it follows;
+**Override** starts from that default, and **Clear** goes back to it. A
+list you override replaces the default list rather than adding to it.
+Remove drops the repository's overrides, and an override that changes
+nothing is dropped when you save.
+
+A review of that repository uses the defaults with its overrides on top.
+`GET /api/reviewer/effective?repo=owner/name` returns that merged
+configuration, and the repository name matches whatever its case.

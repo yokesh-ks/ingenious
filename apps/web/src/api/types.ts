@@ -804,7 +804,17 @@ enabled: boolean, scope: ReviewScope,
  * `owner/name` of each repository reviewed when the scope is
  * `Selected`.
  */
-repos: Array<string>, defaults: ReviewDefaults, };
+repos: Array<string>, defaults: ReviewDefaults, 
+/**
+ * Per-repository changes to the defaults (#537).
+ */
+overrides: Array<ReviewOverride>, };
+
+export type ReviewOverride = { 
+/**
+ * `owner/name`.
+ */
+repo: string, model: SessionModel | null, gate: ReviewGate | null, style: ReviewStyle | null, use_review_md: boolean | null, guideline_repos: Array<string> | null, skip_bot_prs: boolean | null, resolve_fixed_threads: boolean | null, focus_areas: Array<string> | null, skipped_branches: Array<string> | null, };
 
 export type ReviewRepo = { 
 /**

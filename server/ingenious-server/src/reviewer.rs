@@ -3,8 +3,13 @@
 
 use std::sync::Arc;
 
-use api_types::{ReviewRepo, ReviewRepos, ReviewerConfig};
-use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
+use api_types::{ReviewDefaults, ReviewRepo, ReviewRepos, ReviewerConfig};
+use axum::{
+    extract::{Query, State},
+    http::StatusCode,
+    routing::get,
+    Json, Router,
+};
 use serde::Deserialize;
 use services::reviewer;
 
@@ -17,6 +22,7 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/reviewer/config", get(config).put(save))
         .route("/api/reviewer/repos", get(repos))
+        .route("/api/reviewer/effective", get(effective))
 }
 
 /// The saved configuration, or the defaults.
@@ -45,6 +51,27 @@ async fn save(
         .await
         .map_err(|e| ApiFailure::internal(e.to_string()))?;
     Ok(Json(config))
+}
+
+#[derive(Deserialize)]
+struct EffectiveQuery {
+    repo: String,
+}
+
+/// `GET /api/reviewer/effective?repo=owner/name`: what a review of that
+/// repository uses, its override applied to the defaults (#537).
+async fn effective(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<EffectiveQuery>,
+) -> Result<Json<ReviewDefaults>, ApiFailure> {
+    if !reviewer::is_repo_name(query.repo.trim()) {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "repo must be an owner/name repository",
+        ));
+    }
+    let config = load(&state).await;
+    Ok(Json(reviewer::effective(&config, query.repo.trim())))
 }
 
 #[derive(Deserialize)]
@@ -117,7 +144,7 @@ mod tests {
     use super::*;
     use agent::Agent;
     use api_types::{ReviewScope, ReviewStyle};
-    use axum::{extract::Query, http::HeaderMap};
+    use axum::http::HeaderMap;
     use serde_json::{json, Value};
     use services::{secrets::SecretStore, EventService};
     use std::collections::HashMap;
@@ -237,6 +264,48 @@ mod tests {
         assert_eq!(loaded.defaults.style, ReviewStyle::Roast);
         assert!(!loaded.defaults.resolve_fixed_threads);
         assert_eq!(loaded.defaults.model.unwrap().model, "claude");
+    }
+
+    #[tokio::test]
+    async fn a_review_uses_the_repository_s_override_over_the_defaults() {
+        let base = start(None, "http://127.0.0.1:9".into()).await;
+        let client = reqwest::Client::new();
+        let body = json!({
+            "defaults": {"style": "lenient", "focus_areas": ["docs"]},
+            "overrides": [{"repo": "acme/web", "style": "strict"}]
+        });
+        let res = client
+            .put(format!("{base}/config"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 200);
+        let web: ReviewDefaults = client
+            .get(format!("{base}/effective?repo=acme/web"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(web.style, ReviewStyle::Strict);
+        assert_eq!(web.focus_areas, vec!["docs".to_string()]);
+        let api: ReviewDefaults = client
+            .get(format!("{base}/effective?repo=acme/api"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(api.style, ReviewStyle::Lenient);
+        let bad = client
+            .get(format!("{base}/effective?repo=nope"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), 400);
     }
 
     #[tokio::test]

@@ -3052,6 +3052,7 @@ pub fn typescript_bindings() -> String {
         ReviewScope::decl(&cfg),
         ReviewDefaults::decl(&cfg),
         ReviewerConfig::decl(&cfg),
+        ReviewOverride::decl(&cfg),
         ReviewRepo::decl(&cfg),
         ReviewRepos::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),

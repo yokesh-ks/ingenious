@@ -1,8 +1,9 @@
 //! The rail's Reviewer section (PRD 2.0 §12): automated AI reviews of the
 //! developer's pull requests. Config (#536) sets which repositories are
-//! reviewed and how.
+//! reviewed and how, and each repository may override the defaults (#537).
 
 mod config;
+mod overrides;
 
 pub use config::ReviewerConfigSection;
 

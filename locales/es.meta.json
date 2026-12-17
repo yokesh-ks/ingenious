@@ -2505,6 +2505,74 @@
       "source": "8b97ea84af17c029",
       "status": "draft"
     },
+    "reviewer.override.about": {
+      "source": "00cb907b89947925",
+      "status": "draft"
+    },
+    "reviewer.override.add": {
+      "source": "e0de11806f08de24",
+      "status": "draft"
+    },
+    "reviewer.override.already": {
+      "source": "bb7ae302d17b4849",
+      "status": "draft"
+    },
+    "reviewer.override.change": {
+      "source": "749e8ca6ae962ffd",
+      "status": "draft"
+    },
+    "reviewer.override.clear": {
+      "source": "b4f1dffbb6be6302",
+      "status": "draft"
+    },
+    "reviewer.override.count.one": {
+      "source": "79144902727ad50c",
+      "status": "draft"
+    },
+    "reviewer.override.count.other": {
+      "source": "d3756e27ef9bf7ab",
+      "status": "draft"
+    },
+    "reviewer.override.defaultModel": {
+      "source": "26e87540ca88d23a",
+      "status": "draft"
+    },
+    "reviewer.override.inherits": {
+      "source": "42ab36e88b8f095d",
+      "status": "draft"
+    },
+    "reviewer.override.listHint": {
+      "source": "625fac24f0b6f3da",
+      "status": "draft"
+    },
+    "reviewer.override.modelValue": {
+      "source": "b4ce5b69a0c1b30e",
+      "status": "draft"
+    },
+    "reviewer.override.none": {
+      "source": "669b18c6d2d9c95b",
+      "status": "draft"
+    },
+    "reviewer.override.off": {
+      "source": "302cbb19bf9a174a",
+      "status": "draft"
+    },
+    "reviewer.override.on": {
+      "source": "091d5807b5b33550",
+      "status": "draft"
+    },
+    "reviewer.override.remove": {
+      "source": "ea4f08110bb8f15d",
+      "status": "draft"
+    },
+    "reviewer.override.repo": {
+      "source": "634c10718a50b8da",
+      "status": "draft"
+    },
+    "reviewer.override.title": {
+      "source": "964f3e578ce570c4",
+      "status": "draft"
+    },
     "reviewer.page.about": {
       "source": "9beab580b1da9e67",
       "status": "draft"

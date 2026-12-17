@@ -1,7 +1,7 @@
 //! Reviewer's configuration (PRD 2.0 §12, #536): the checks a saved
 //! configuration passes, and how its lists are tidied.
 
-use api_types::{ReviewScope, ReviewerConfig};
+use api_types::{ReviewDefaults, ReviewOverride, ReviewScope, ReviewerConfig};
 
 /// The settings key the configuration is kept under.
 pub const SETTING: &str = "reviewer_config";
@@ -55,9 +55,101 @@ pub fn validate(config: &ReviewerConfig) -> Result<ReviewerConfig, String> {
     if config.enabled && config.scope == ReviewScope::Selected && out.repos.is_empty() {
         return Err("choose at least one repository to review".into());
     }
-    let defaults = &mut out.defaults;
-    defaults.guideline_repos = repos(&config.defaults.guideline_repos, "guideline repository")?;
-    defaults.focus_areas = tidy(&config.defaults.focus_areas);
+    out.defaults = defaults(&config.defaults)?;
+    out.overrides = Vec::new();
+    for change in &config.overrides {
+        let repo = change.repo.trim();
+        if !is_repo_name(repo) {
+            return Err(format!(
+                "override \"{repo}\" is not an owner/name repository"
+            ));
+        }
+        if out
+            .overrides
+            .iter()
+            .any(|o| o.repo.eq_ignore_ascii_case(repo))
+        {
+            return Err(format!("{repo} has two overrides"));
+        }
+        // Each list is checked as the defaults' would be.
+        let checked =
+            defaults(&merged(&out.defaults, change)).map_err(|why| format!("{repo}: {why}"))?;
+        let kept = ReviewOverride {
+            repo: repo.to_string(),
+            guideline_repos: change
+                .guideline_repos
+                .as_ref()
+                .map(|_| checked.guideline_repos),
+            focus_areas: change.focus_areas.as_ref().map(|_| checked.focus_areas),
+            skipped_branches: change
+                .skipped_branches
+                .as_ref()
+                .map(|_| checked.skipped_branches),
+            ..change.clone()
+        };
+        let bare = ReviewOverride {
+            repo: kept.repo.clone(),
+            ..Default::default()
+        };
+        // An override that changes nothing is dropped.
+        if kept != bare {
+            out.overrides.push(kept);
+        }
+    }
+    Ok(out)
+}
+
+/// The defaults with each field that `change` sets replaced.
+pub fn merged(defaults: &ReviewDefaults, change: &ReviewOverride) -> ReviewDefaults {
+    let mut out = defaults.clone();
+    if change.model.is_some() {
+        out.model.clone_from(&change.model);
+    }
+    if let Some(gate) = change.gate {
+        out.gate = gate;
+    }
+    if let Some(style) = change.style {
+        out.style = style;
+    }
+    if let Some(on) = change.use_review_md {
+        out.use_review_md = on;
+    }
+    if let Some(list) = &change.guideline_repos {
+        out.guideline_repos.clone_from(list);
+    }
+    if let Some(on) = change.skip_bot_prs {
+        out.skip_bot_prs = on;
+    }
+    if let Some(on) = change.resolve_fixed_threads {
+        out.resolve_fixed_threads = on;
+    }
+    if let Some(list) = &change.focus_areas {
+        out.focus_areas.clone_from(list);
+    }
+    if let Some(list) = &change.skipped_branches {
+        out.skipped_branches.clone_from(list);
+    }
+    out
+}
+
+/// What a review of `repo` uses: the defaults with its override applied.
+pub fn effective(config: &ReviewerConfig, repo: &str) -> ReviewDefaults {
+    match config
+        .overrides
+        .iter()
+        .find(|o| o.repo.eq_ignore_ascii_case(repo))
+    {
+        Some(change) => merged(&config.defaults, change),
+        None => config.defaults.clone(),
+    }
+}
+
+/// The defaults as they are kept, or why they cannot be.
+fn defaults(given: &ReviewDefaults) -> Result<ReviewDefaults, String> {
+    let mut out = given.clone();
+    let defaults = &mut out;
+    defaults.guideline_repos = repos(&given.guideline_repos, "guideline repository")?;
+    defaults.focus_areas = tidy(&given.focus_areas);
     if defaults.focus_areas.len() > MAX_FOCUS {
         return Err(format!("at most {MAX_FOCUS} focus areas"));
     }
@@ -70,7 +162,7 @@ pub fn validate(config: &ReviewerConfig) -> Result<ReviewerConfig, String> {
             "focus area \"{long}\" is longer than {MAX_FOCUS_LEN} characters"
         ));
     }
-    defaults.skipped_branches = tidy(&config.defaults.skipped_branches);
+    defaults.skipped_branches = tidy(&given.skipped_branches);
     if let Some(bad) = defaults.skipped_branches.iter().find(|b| {
         b.len() > MAX_BRANCH_LEN || b.chars().any(|c| c.is_whitespace() || c.is_control())
     }) {
@@ -118,7 +210,7 @@ pub fn branch_skipped(patterns: &[String], branch: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use api_types::{ReasoningEffort, SessionModel};
+    use api_types::{ReasoningEffort, ReviewGate, ReviewStyle, SessionModel};
 
     fn strings(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
@@ -187,6 +279,66 @@ mod tests {
             effort: ReasoningEffort::High,
         });
         assert!(validate(&no_model).unwrap_err().contains("model"));
+    }
+
+    #[test]
+    fn a_repository_s_override_replaces_only_what_it_sets() {
+        let mut config = ReviewerConfig::default();
+        config.defaults.focus_areas = strings(&["security"]);
+        config.overrides = vec![
+            ReviewOverride {
+                repo: " acme/web ".into(),
+                style: Some(ReviewStyle::Strict),
+                focus_areas: Some(strings(&["tests", " tests "])),
+                ..Default::default()
+            },
+            ReviewOverride {
+                repo: "acme/empty".into(),
+                ..Default::default()
+            },
+        ];
+        let saved = validate(&config).unwrap();
+        assert_eq!(saved.overrides.len(), 1, "an empty override is dropped");
+        assert_eq!(saved.overrides[0].repo, "acme/web");
+        assert_eq!(saved.overrides[0].focus_areas, Some(strings(&["tests"])));
+
+        let web = effective(&saved, "ACME/web");
+        assert_eq!(web.style, ReviewStyle::Strict);
+        assert_eq!(web.focus_areas, strings(&["tests"]));
+        assert_eq!(
+            web.gate, saved.defaults.gate,
+            "unset fields follow the default"
+        );
+        assert_eq!(effective(&saved, "acme/api"), saved.defaults);
+
+        // Clearing an override's field falls back to the default.
+        let mut cleared = saved.clone();
+        cleared.overrides[0].focus_areas = None;
+        assert_eq!(
+            effective(&cleared, "acme/web").focus_areas,
+            strings(&["security"])
+        );
+    }
+
+    #[test]
+    fn a_bad_override_is_refused() {
+        let mut config = ReviewerConfig {
+            overrides: vec![ReviewOverride {
+                repo: "nope".into(),
+                gate: Some(ReviewGate::Low),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert!(validate(&config).unwrap_err().contains("override"));
+        config.overrides[0].repo = "acme/web".into();
+        config.overrides.push(config.overrides[0].clone());
+        assert!(validate(&config).unwrap_err().contains("two overrides"));
+        config.overrides.pop();
+        config.overrides[0].skipped_branches = Some(strings(&["a b"]));
+        assert!(validate(&config)
+            .unwrap_err()
+            .starts_with("acme/web: skipped branch"));
     }
 
     #[test]

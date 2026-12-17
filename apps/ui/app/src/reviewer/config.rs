@@ -6,6 +6,7 @@ use protocol::types::{
     ModelCatalog, ReviewGate, ReviewRepo, ReviewRepos, ReviewScope, ReviewStyle, ReviewerConfig,
 };
 
+use super::overrides::OverridesEditor;
 use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::{t, tf};
@@ -27,7 +28,7 @@ const CHECK: &str = "flex items-center gap-2 text-sm";
 const TEXTAREA: &str = "min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 // i18n: not translatable (form values)
-const GATES: [(ReviewGate, &str, &str); 5] = [
+pub(super) const GATES: [(ReviewGate, &str, &str); 5] = [
     (ReviewGate::Off, "off", "reviewer.gate.off"),
     (ReviewGate::Critical, "critical", "reviewer.gate.critical"),
     (ReviewGate::High, "high", "reviewer.gate.high"),
@@ -36,7 +37,7 @@ const GATES: [(ReviewGate, &str, &str); 5] = [
 ];
 
 // i18n: not translatable (form values)
-const STYLES: [(ReviewStyle, &str, &str); 4] = [
+pub(super) const STYLES: [(ReviewStyle, &str, &str); 4] = [
     (ReviewStyle::Strict, "strict", "reviewer.style.strict"),
     (ReviewStyle::Balanced, "balanced", "reviewer.style.balanced"),
     (ReviewStyle::Lenient, "lenient", "reviewer.style.lenient"),
@@ -95,7 +96,22 @@ pub fn problem(config: &ReviewerConfig, branches: &[String]) -> Option<String> {
     {
         return Some(tf("reviewer.config.badRepo", &[("name", bad)]));
     }
-    if let Some(bad) = branches.iter().find(|b| b.chars().any(char::is_whitespace)) {
+    let override_repos = config
+        .overrides
+        .iter()
+        .flat_map(|o| o.guideline_repos.iter().flatten());
+    if let Some(bad) = override_repos.clone().find(|r| !is_repo_name(r)) {
+        return Some(tf("reviewer.config.badRepo", &[("name", bad)]));
+    }
+    let override_branches = config
+        .overrides
+        .iter()
+        .flat_map(|o| o.skipped_branches.iter().flatten());
+    if let Some(bad) = branches
+        .iter()
+        .chain(override_branches)
+        .find(|b| b.chars().any(char::is_whitespace))
+    {
         return Some(tf("reviewer.config.badBranch", &[("name", bad)]));
     }
     None
@@ -170,6 +186,11 @@ fn ConfigForm(config: ReviewerConfig, catalog: ModelCatalog) -> Element {
         .map_or("balanced", |(_, value, _)| *value);
     let selected = current.scope == ReviewScope::Selected;
     let default_model = catalog.default.clone();
+    // What each override inherits, with the lists as typed so far.
+    let mut inherited = current.defaults.clone();
+    inherited.guideline_repos = lines(&guidelines());
+    inherited.focus_areas = commas(&focus());
+    inherited.skipped_branches = lines(&branches());
     let failure = match note() {
         Some(Err(why)) => Some(why),
         _ => None,
@@ -331,6 +352,7 @@ fn ConfigForm(config: ReviewerConfig, catalog: ModelCatalog) -> Element {
                     }
                 }
             }
+            OverridesEditor { draft, inherited, catalog: catalog.clone() }
             Failure { text: failure }
             div { class: "flex items-center gap-3",
                 button { r#type: "submit", class: PRIMARY, disabled: busy(),
@@ -502,5 +524,11 @@ mod tests {
         config.defaults.guideline_repos.clear();
         assert!(problem(&config, &["a b".into()]).unwrap().contains("a b"));
         assert!(is_repo_name("a-b/c.d") && !is_repo_name("a/b/c"));
+        config.overrides = vec![protocol::types::ReviewOverride {
+            repo: "acme/web".into(),
+            skipped_branches: Some(vec!["x y".into()]),
+            ..Default::default()
+        }];
+        assert!(problem(&config, &[]).unwrap().contains("x y"));
     }
 }

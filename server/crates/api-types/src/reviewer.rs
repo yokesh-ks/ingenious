@@ -113,6 +113,35 @@ pub struct ReviewerConfig {
     pub repos: Vec<String>,
     #[serde(default)]
     pub defaults: ReviewDefaults,
+    /// Per-repository changes to the defaults (#537).
+    #[serde(default)]
+    pub overrides: Vec<ReviewOverride>,
+}
+
+/// One repository's changes to [`ReviewDefaults`]; a field left `None`
+/// follows the default.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewOverride {
+    /// `owner/name`.
+    pub repo: String,
+    #[serde(default)]
+    pub model: Option<SessionModel>,
+    #[serde(default)]
+    pub gate: Option<ReviewGate>,
+    #[serde(default)]
+    pub style: Option<ReviewStyle>,
+    #[serde(default)]
+    pub use_review_md: Option<bool>,
+    #[serde(default)]
+    pub guideline_repos: Option<Vec<String>>,
+    #[serde(default)]
+    pub skip_bot_prs: Option<bool>,
+    #[serde(default)]
+    pub resolve_fixed_threads: Option<bool>,
+    #[serde(default)]
+    pub focus_areas: Option<Vec<String>>,
+    #[serde(default)]
+    pub skipped_branches: Option<Vec<String>>,
 }
 
 /// A repository the GitHub connection can reach.
