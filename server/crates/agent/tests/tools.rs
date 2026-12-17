@@ -86,6 +86,7 @@ fn specs_describe_the_file_tools_and_the_shell() {
             ASK_USER_QUESTION,
             SUBAGENT,
             agent::tools::PREVIEW_OPEN,
+            "publish_artifact",
             agent::skills::SAVE
         ]
     );

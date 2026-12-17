@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use api_types::{ApprovalMode, FoundSession, Project, Session, SessionKind, SessionModel};
+use api_types::{
+    ApprovalMode, FoundSession, Project, Session, SessionKind, SessionModel, WorkMode,
+};
 use db::{DbError, ProjectRow, SessionModelRow, SessionRow};
 use sqlx::SqlitePool;
 
@@ -85,6 +87,10 @@ pub(crate) fn session(row: SessionRow) -> Session {
         model: row.model.and_then(session_model),
         approval_mode: row
             .approval_mode
+            .and_then(|m| m.parse().ok())
+            .unwrap_or_default(),
+        work_mode: row
+            .work_mode
             .and_then(|m| m.parse().ok())
             .unwrap_or_default(),
         pinned: row.pinned,
@@ -293,6 +299,18 @@ pub async fn set_approval_mode(
     mode: ApprovalMode,
 ) -> Result<Session, ProjectError> {
     if !db::set_approval_mode(pool, session_id, mode.as_str()).await? {
+        return Err(ProjectError::NotFound);
+    }
+    get_session(pool, session_id).await
+}
+
+/// Switches a session between Plan and Build.
+pub async fn set_work_mode(
+    pool: &SqlitePool,
+    session_id: &str,
+    mode: WorkMode,
+) -> Result<Session, ProjectError> {
+    if !db::set_work_mode(pool, session_id, mode.as_str()).await? {
         return Err(ProjectError::NotFound);
     }
     get_session(pool, session_id).await

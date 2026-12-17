@@ -77,6 +77,16 @@ pub fn not_allowed(name: &str) -> String {
     )
 }
 
+/// Why Plan mode refuses `name` (PRD 2.0 §8.2).
+pub fn plan_refusal(name: &str) -> String {
+    format!(
+        "{name} is not available: the session is in Plan mode, which reads the project \
+         and plans but changes nothing. Use {} to look at the code and describe the \
+         changes you would make; the user switches to Build mode to let you make them.",
+        READ_ONLY.join(", ")
+    )
+}
+
 /// A tool definition as sent to the model.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ToolSpec {
@@ -111,6 +121,9 @@ pub struct ToolBox {
     instructions: bool,
     /// Offers and runs only the [`READ_ONLY`] tools.
     read_only: bool,
+    /// Read-only because the session is in Plan mode, which the refusal
+    /// says (PRD 2.0 §8.2).
+    plan: bool,
     /// Offers [`PRESENT_FILES`], which only a chat has.
     presents_files: bool,
     /// Offers and runs no tool at all, for a quick answer.
@@ -137,6 +150,7 @@ impl ToolBox {
             root: root.into(),
             instructions: true,
             read_only: false,
+            plan: false,
             presents_files: false,
             none: false,
             skills: false,
@@ -285,6 +299,16 @@ impl ToolBox {
         }
     }
 
+    /// The same tools limited as [`ToolBox::read_only`] is, for a session in
+    /// Plan mode.
+    pub fn plan_mode(&self) -> Self {
+        Self {
+            read_only: true,
+            plan: true,
+            ..self.clone()
+        }
+    }
+
     /// The same folder with no tools, for a turn that answers from the
     /// conversation alone (a quick answer, PRD §6.2 Chats).
     pub fn without_tools(&self) -> Self {
@@ -312,6 +336,8 @@ impl ToolBox {
                 "{name} is not available: this is a quick answer, which offers no tools. \
                  Answer from the conversation."
             )
+        } else if self.plan {
+            plan_refusal(name)
         } else {
             not_allowed(name)
         }

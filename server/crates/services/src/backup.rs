@@ -237,7 +237,7 @@ impl<R: Read> DecryptReader<R> {
         inner
             .read_exact(&mut magic)
             .map_err(|_| BackupError::NotABackup)?;
-        if &magic[..16] != &MAGIC[..16] {
+        if magic[..16] != MAGIC[..16] {
             return Err(BackupError::NotABackup);
         }
         if magic[16] != MAGIC[16] {
@@ -403,7 +403,7 @@ fn skipped(path: &Path, top: bool, skip: &[PathBuf]) -> bool {
         return true;
     }
     let real = canon(path);
-    skip.iter().any(|s| *s == real)
+    skip.contains(&real)
 }
 
 /// Add `dir` under `prefix`, leaving out links and anything `skip` names.

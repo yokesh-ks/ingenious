@@ -172,9 +172,12 @@ pub async fn delete(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
     Ok(done.rows_affected() > 0)
 }
 
+/// An activity row as the query reads it.
+type ActivityTuple = (i64, String, String, Option<String>, Option<String>, i64);
+
 /// What changed in work item `id`, oldest first.
 pub async fn activity(pool: &SqlitePool, id: &str) -> Result<Vec<ActivityRow>, DbError> {
-    let rows: Vec<(i64, String, String, Option<String>, Option<String>, i64)> = sqlx::query_as(
+    let rows: Vec<ActivityTuple> = sqlx::query_as(
         "SELECT id, work_item_id, field, from_value, to_value, at FROM work_item_activity \
          WHERE work_item_id = ?1 ORDER BY id",
     )

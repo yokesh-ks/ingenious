@@ -6,7 +6,7 @@
 use protocol::types::{
     ApprovalDecision, ApprovalKind, ApprovalMode, CompactionTrigger, FileChange, ImageInfo,
     MessageSource, OutputStream, Question, QuestionAnswer, SessionEnvelope, SessionEvent,
-    SkillSource, TodoItem, TurnEndReason, Usage,
+    SkillSource, TodoItem, TurnEndReason, Usage, WorkMode,
 };
 use serde_json::Value;
 
@@ -27,6 +27,7 @@ pub enum Notice {
     Compacted { near_limit: bool },
     TurnInterrupted,
     ApprovalMode(ApprovalMode),
+    WorkMode(WorkMode),
 }
 
 /// Context the model was given apart from the conversation.
@@ -196,6 +197,8 @@ pub struct SessionState {
     pub browser: crate::workspace::browser::BrowserActivity,
     /// How full the model's context is, as of the latest request.
     pub context: ContextUse,
+    /// Plan or Build, once the session switched while open.
+    pub work_mode: Option<WorkMode>,
 }
 
 /// The prompt size of the latest request and the model's context window,
@@ -511,6 +514,10 @@ impl SessionState {
             }
             SessionEvent::ApprovalModeChanged { mode, .. } => {
                 self.push(Body::Notice(Notice::ApprovalMode(*mode)));
+            }
+            SessionEvent::WorkModeChanged { mode, .. } => {
+                self.work_mode = Some(*mode);
+                self.push(Body::Notice(Notice::WorkMode(*mode)));
             }
             SessionEvent::FileChanged {
                 path,
@@ -925,5 +932,15 @@ pub(crate) mod tests {
         let helper = tool.helper.as_ref().unwrap();
         assert_eq!(helper.name, "Helper 1");
         assert_eq!(helper.calls[0].status, ToolStatus::Done);
+    }
+
+    #[test]
+    fn a_work_mode_change_shows_a_notice_and_is_remembered() {
+        let state = state(&[json!({"type":"work_mode_changed","mode":"plan"})]);
+        assert_eq!(state.work_mode, Some(WorkMode::Plan));
+        assert!(matches!(
+            state.items.last().map(|i| &i.body),
+            Some(Body::Notice(Notice::WorkMode(WorkMode::Plan)))
+        ));
     }
 }

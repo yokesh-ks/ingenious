@@ -10,7 +10,8 @@ use api_types::{
     PickedFolder, Project, PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo,
     SandboxPolicyRequest, SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope,
     SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
-    SetSessionModelRequest, StageRequest, TitleSource, UpdateSessionRequest, WorkingChange,
+    SetSessionModelRequest, SetWorkModeRequest, StageRequest, TitleSource, UpdateSessionRequest,
+    WorkingChange,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -153,6 +154,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/undo", post(undo_message))
         .route("/sessions/{id}/transcript", get(session_transcript))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
+        .route("/sessions/{id}/work-mode", put(set_work_mode))
         .route("/sessions/{id}/model", put(set_session_model))
         .route(
             "/sessions/{id}/sandbox",
@@ -1272,6 +1274,7 @@ async fn create_session(
         approval_mode,
     )
     .await?;
+    let session = in_default_work_mode(&state, session).await?;
     if let Some(message) = unreachable {
         state.events.publish(SessionEvent::Error {
             session_id: session.id.clone(),
@@ -1294,9 +1297,8 @@ async fn create_chat(
         services::chats::create_chat_in(&state.db, Some(&choice), body.folder_id.as_deref())
             .await?;
     let tools = crate::chat_folders::chat_tools(&state, &session.id, &folder).await;
-    start_session(&state, session, tools, &choice, approval_mode)
-        .await
-        .map(Json)
+    let session = start_session(&state, session, tools, &choice, approval_mode).await?;
+    Ok(Json(in_default_work_mode(&state, session).await?))
 }
 
 /// Every chat, pinned ones first, with whether each is running.
@@ -1443,6 +1445,44 @@ async fn set_approval_mode(
     session.running = state.agent.is_running(&id);
     session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
+}
+
+/// Switches a session between Plan and Build (PRD 2.0 §8.2); the next
+/// message uses it.
+async fn set_work_mode(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SetWorkModeRequest>,
+) -> ApiResult<Session> {
+    let mut session = projects::set_work_mode(&state.db, &id, body.mode).await?;
+    // The remote server applies it and announces the change.
+    if let Some(row) = crate::remote::remote_row(&state, &id).await {
+        crate::remote::forward_setting(&row, "work-mode", &body).await?;
+        session.running = crate::remote::is_running(&id);
+        return Ok(Json(session));
+    }
+    crate::routes::ensure_open(&state, &id).await;
+    state.agent.set_work_mode(&id, body.mode);
+    state.events.publish(SessionEvent::WorkModeChanged {
+        session_id: id.clone(),
+        mode: body.mode,
+    });
+    session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
+    Ok(Json(session))
+}
+
+/// Puts a session the user just started in the default work mode from
+/// Settings. Automations keep Build, so a schedule or `exec` run can work.
+async fn in_default_work_mode(state: &AppState, session: Session) -> Result<Session, ApiFailure> {
+    let mode = crate::settings::defaults(state).await.work_mode;
+    if mode == session.work_mode {
+        return Ok(session);
+    }
+    let mut changed = projects::set_work_mode(&state.db, &session.id, mode).await?;
+    state.agent.set_work_mode(&changed.id, mode);
+    changed.running = session.running;
+    Ok(changed)
 }
 
 /// Changes a session's model between turns; the next message uses it.
@@ -2522,7 +2562,8 @@ mod tests {
 
         let defaults = json!({
             "model": { "provider": "stub", "model": "smart", "effort": "low" },
-            "approval_mode": "full_auto"
+            "approval_mode": "full_auto",
+            "work_mode": "build"
         });
         let (status, saved) = put_json(&format!("{api}/settings/defaults"), defaults.clone()).await;
         assert_eq!(status, StatusCode::OK);
@@ -2565,7 +2606,10 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let (_, got) = get_json(&format!("{api}/settings/defaults")).await;
-        assert_eq!(got, json!({ "model": null, "approval_mode": "ask" }));
+        assert_eq!(
+            got,
+            json!({ "model": null, "approval_mode": "ask", "work_mode": "build" })
+        );
     }
 
     #[tokio::test]
@@ -2641,6 +2685,59 @@ mod tests {
         ));
         let (_, listed) = get_json(&format!("{api}/projects/{id}/sessions")).await;
         assert_eq!(listed[0]["approval_mode"], "auto_edit");
+    }
+
+    #[tokio::test]
+    async fn a_session_starts_in_the_default_work_mode_and_can_switch() {
+        let (api, state) = start().await;
+        let id = new_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        assert_eq!(session["work_mode"], "build");
+
+        db::set_setting(
+            &state.db,
+            crate::settings::DEFAULTS,
+            r#"{"model":null,"approval_mode":"ask","work_mode":"plan"}"#,
+        )
+        .await
+        .unwrap();
+        let (_, planning) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let sid = planning["id"].as_str().unwrap().to_string();
+        assert_eq!(planning["work_mode"], "plan");
+        assert_eq!(state.agent.work_mode(&sid), Some(api_types::WorkMode::Plan));
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        assert_eq!(chat["work_mode"], "plan");
+
+        let mut rx = state.events.subscribe();
+        let (status, changed) = put_json(
+            &format!("{api}/sessions/{sid}/work-mode"),
+            json!({ "mode": "build" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(changed["work_mode"], "build");
+        assert_eq!(
+            state.agent.work_mode(&sid),
+            Some(api_types::WorkMode::Build)
+        );
+        let event = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+            .await
+            .unwrap()
+            .unwrap()
+            .event;
+        assert!(matches!(
+            event,
+            SessionEvent::WorkModeChanged {
+                mode: api_types::WorkMode::Build,
+                ..
+            }
+        ));
+        let (status, _) = put_json(
+            &format!("{api}/sessions/nope/work-mode"),
+            json!({ "mode": "plan" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

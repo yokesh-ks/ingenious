@@ -693,11 +693,13 @@ mod tests {
         std::fs::create_dir_all(&data_dir).unwrap();
         let db_path = data_dir.join("ingenious.db");
         let pool = db::connect(db_path.to_str().unwrap()).await.unwrap();
-        let mut settings = crate::settings::Settings::default();
-        settings.secrets = Some(
-            services::secrets::SecretStore::open(pool.clone(), &data_dir.join("secret.key"))
-                .unwrap(),
-        );
+        let settings = crate::settings::Settings {
+            secrets: Some(
+                services::secrets::SecretStore::open(pool.clone(), &data_dir.join("secret.key"))
+                    .unwrap(),
+            ),
+            ..Default::default()
+        };
         let state = Arc::new(AppState {
             db: pool,
             agent: Agent::new(Arc::new(Done), events.clone()),

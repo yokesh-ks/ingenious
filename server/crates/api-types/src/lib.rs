@@ -119,6 +119,45 @@ impl std::str::FromStr for ApprovalMode {
     }
 }
 
+/// Whether the agent may change the project (PRD 2.0 §8.2). In Plan mode
+/// it only reads and plans: write and shell tools are refused until the
+/// user switches the session to Build.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkMode {
+    /// Reads the project and plans; changes nothing.
+    Plan,
+    /// Reads and changes the project as the approval mode allows.
+    #[default]
+    Build,
+}
+
+impl WorkMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Plan => "plan",
+            Self::Build => "build",
+        }
+    }
+}
+
+impl std::str::FromStr for WorkMode {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        [Self::Plan, Self::Build]
+            .into_iter()
+            .find(|m| m.as_str() == s)
+            .ok_or_else(|| format!("unknown work mode: {s}"))
+    }
+}
+
+/// Body of `PUT /api/sessions/{id}/work-mode`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetWorkModeRequest {
+    pub mode: WorkMode,
+}
+
 /// Body of `PUT /api/sessions/{id}/approval-mode`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetApprovalModeRequest {
@@ -418,6 +457,9 @@ pub struct SessionDefaults {
     /// `None` uses the first provider's first model.
     pub model: Option<SessionModel>,
     pub approval_mode: ApprovalMode,
+    /// Whether new sessions start in Plan or Build mode.
+    #[serde(default)]
+    pub work_mode: WorkMode,
 }
 
 /// The server the web UI talks to (`GET /api/server`, PRD §6.2 Settings).
@@ -465,6 +507,9 @@ pub struct Session {
     /// before models could be picked.
     pub model: Option<SessionModel>,
     pub approval_mode: ApprovalMode,
+    /// Plan or Build; Build for sessions from before the choice existed.
+    #[serde(default)]
+    pub work_mode: WorkMode,
     /// Pinned sessions stay at the top of the project's list.
     pub pinned: bool,
     /// Archived sessions are hidden from the list until restored.
@@ -1746,6 +1791,12 @@ pub enum SessionEvent {
         session_id: String,
         mode: ApprovalMode,
     },
+    /// The session switched between Plan and Build; it applies from the
+    /// next message.
+    WorkModeChanged {
+        session_id: String,
+        mode: WorkMode,
+    },
     /// The agent waits for the user to approve tool call `call_id`: the
     /// exact command, or the file and the diff the edit would make. For a
     /// skill, `path` is its name and `diff` holds its files.
@@ -2173,6 +2224,7 @@ impl SessionEvent {
             | Self::Done { session_id }
             | Self::Interrupted { session_id }
             | Self::ApprovalModeChanged { session_id, .. }
+            | Self::WorkModeChanged { session_id, .. }
             | Self::ApprovalRequested { session_id, .. }
             | Self::ApprovalResolved { session_id, .. }
             | Self::SandboxChanged { session_id, .. }
@@ -2197,6 +2249,8 @@ pub fn typescript_bindings() -> String {
         Project::decl(&cfg),
         ApprovalMode::decl(&cfg),
         SetApprovalModeRequest::decl(&cfg),
+        WorkMode::decl(&cfg),
+        SetWorkModeRequest::decl(&cfg),
         SandboxPolicyRequest::decl(&cfg),
         SetProjectNetworkRequest::decl(&cfg),
         ProjectRemote::decl(&cfg),

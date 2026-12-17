@@ -170,14 +170,16 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         crate::remote::reconnect_in_background(state, row);
         return;
     }
-    let (mode, chat, agent) = match services::projects::get_session(&state.db, session_id).await {
-        Ok(session) => (
-            session.approval_mode,
-            session.kind == api_types::SessionKind::Chat,
-            session.agent,
-        ),
-        Err(_) => return,
-    };
+    let (mode, work_mode, chat, agent) =
+        match services::projects::get_session(&state.db, session_id).await {
+            Ok(session) => (
+                session.approval_mode,
+                session.work_mode,
+                session.kind == api_types::SessionKind::Chat,
+                session.agent,
+            ),
+            Err(_) => return,
+        };
     let tools_in = |folder: &std::path::Path| {
         let folder = folder.to_path_buf();
         async move {
@@ -218,6 +220,7 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         Err(err) => tracing::warn!(%err, %session_id, "cannot look up session"),
     }
     state.agent.set_approval_mode(session_id, mode);
+    state.agent.set_work_mode(session_id, work_mode);
 }
 
 fn parse_client_message(text: &str) -> Option<ClientMessage> {

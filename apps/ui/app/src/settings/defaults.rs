@@ -2,7 +2,7 @@
 //! with.
 
 use dioxus::prelude::*;
-use protocol::types::{ApprovalMode, ModelCatalog, SessionDefaults, SessionModel};
+use protocol::types::{ApprovalMode, ModelCatalog, SessionDefaults, SessionModel, WorkMode};
 
 use super::models::ModelFields;
 use super::{Failure, Load, PRIMARY, SELECT, use_load};
@@ -63,6 +63,7 @@ fn DefaultsEditor(catalog: ModelCatalog, saved: SessionDefaults) -> Element {
     let start = starting_model(&catalog, saved.model.as_ref());
     let mut model = use_signal(|| start);
     let mut approval = use_signal(|| saved.approval_mode);
+    let mut work = use_signal(|| saved.work_mode);
     let mut busy = use_signal(|| false);
     let mut done = use_signal(|| false);
     let mut failure = use_signal(|| None::<String>);
@@ -71,6 +72,7 @@ fn DefaultsEditor(catalog: ModelCatalog, saved: SessionDefaults) -> Element {
         let body = SessionDefaults {
             model: model(),
             approval_mode: approval(),
+            work_mode: work(),
         };
         busy.set(true);
         done.set(false);
@@ -126,6 +128,19 @@ fn DefaultsEditor(catalog: ModelCatalog, saved: SessionDefaults) -> Element {
                         option { value, selected: value == current, {t(key)} }
                     }
                 }
+            }
+            label { class: "flex flex-col gap-1.5",
+                span { class: "text-sm font-medium", {t("settings.sessionDefaultsForm.workMode")} }
+                select {
+                    class: SELECT,
+                    onchange: move |e| {
+                        work.set(if e.value() == "plan" { WorkMode::Plan } else { WorkMode::Build });
+                        done.set(false);
+                    },
+                    option { value: "build", selected: work() == WorkMode::Build, {t("session.workMode.build")} }
+                    option { value: "plan", selected: work() == WorkMode::Plan, {t("session.workMode.plan")} }
+                }
+                span { class: "text-xs text-muted-foreground", {t("settings.sessionDefaultsForm.workModeHint")} }
             }
             div { class: "flex items-center gap-3",
                 button { class: PRIMARY, disabled: busy(), onclick: save,

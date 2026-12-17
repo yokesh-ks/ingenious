@@ -2797,6 +2797,10 @@
       "source": "ca047e4ab23ad052",
       "status": "draft"
     },
+    "session.reducer.buildMode": {
+      "source": "5c8fde5569f3cdb2",
+      "status": "draft"
+    },
     "session.reducer.compacted": {
       "source": "77eec277e97af497",
       "status": "draft"
@@ -2811,6 +2815,10 @@
     },
     "session.reducer.interrupted": {
       "source": "25eaa8c98bbc9e31",
+      "status": "draft"
+    },
+    "session.reducer.planMode": {
+      "source": "93b78d1ec03154ec",
       "status": "draft"
     },
     "session.reducer.revertedFiles": {
@@ -3043,6 +3051,26 @@
     },
     "session.useSession.notConnected": {
       "source": "60cd6e3c632afc29",
+      "status": "draft"
+    },
+    "session.workMode.build": {
+      "source": "3fe3ff490adaaa63",
+      "status": "draft"
+    },
+    "session.workMode.buildHint": {
+      "source": "20d84734e015f3fa",
+      "status": "draft"
+    },
+    "session.workMode.label": {
+      "source": "506fcb422a33b7cf",
+      "status": "draft"
+    },
+    "session.workMode.plan": {
+      "source": "cd104d19b5a0ef92",
+      "status": "draft"
+    },
+    "session.workMode.planHint": {
+      "source": "7adfaf93a0ba407c",
       "status": "draft"
     },
     "settings.appearanceSection.language": {
@@ -4811,6 +4839,14 @@
     },
     "settings.sessionDefaultsForm.saved": {
       "source": "44fa1773e1e78784",
+      "status": "draft"
+    },
+    "settings.sessionDefaultsForm.workMode": {
+      "source": "37cbecaec58e2192",
+      "status": "draft"
+    },
+    "settings.sessionDefaultsForm.workModeHint": {
+      "source": "f5869ac99867e942",
       "status": "draft"
     },
     "settings.settingsSidebar.collapseSidebar": {

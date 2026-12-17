@@ -282,7 +282,7 @@ async fn set_interface(
         })
 }
 
-const DEFAULTS: &str = "session-defaults";
+pub(crate) const DEFAULTS: &str = "session-defaults";
 
 /// The saved new-session defaults; the built-in ones when none are saved
 /// or they cannot be read.

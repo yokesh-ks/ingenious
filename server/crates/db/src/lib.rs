@@ -60,6 +60,8 @@ pub struct SessionRow {
     /// The session's current model, if one was recorded.
     pub model: Option<SessionModelRow>,
     pub approval_mode: Option<String>,
+    /// `plan` or `build`; `None` for sessions from before the choice.
+    pub work_mode: Option<String>,
     pub pinned: bool,
     pub archived: bool,
     /// `project` or `chat`.
@@ -142,6 +144,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for SessionTuple {
             updated_at: row.try_get(4)?,
             model,
             approval_mode: row.try_get(8)?,
+            work_mode: row.try_get(17)?,
             pinned: pinned_at.is_some(),
             archived: archived_at.is_some(),
             kind: row.try_get(11)?,
@@ -157,7 +160,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for SessionTuple {
 
 const SESSION_COLUMNS: &str = "id, project_id, title, created_at, updated_at, provider, model, \
      effort, approval_mode, pinned_at, archived_at, kind, folder, chat_folder_id, agent, \
-     worktree, worktree_branch";
+     worktree, worktree_branch, work_mode";
 
 fn session(row: SessionTuple) -> SessionRow {
     row.0
@@ -319,6 +322,16 @@ pub async fn session_pull_request(
             opened_at,
         }),
     )
+}
+
+/// Sets a session's work mode; false when the session does not exist.
+pub async fn set_work_mode(pool: &SqlitePool, id: &str, mode: &str) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE sessions SET work_mode = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(mode)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// Sets a session's approval mode; false when the session does not exist.
@@ -526,7 +539,7 @@ pub async fn create_chat_session_as(
     model: Option<&SessionModelRow>,
     chat_folder: Option<&str>,
 ) -> Result<SessionRow, DbError> {
-    let folder = chats_root.join(&id);
+    let folder = chats_root.join(id);
     let row: SessionTuple = sqlx::query_as(&format!(
         "INSERT INTO sessions (id, project_id, kind, folder, title, created_at, updated_at,
                                provider, model, effort, chat_folder_id, instruction_snapshot)

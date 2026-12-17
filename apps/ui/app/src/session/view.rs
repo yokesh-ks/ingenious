@@ -42,6 +42,8 @@ pub fn notice_text(notice: &Notice) -> String {
             });
             tf("session.reducer.approvalMode", &[("mode", &mode)])
         }
+        Notice::WorkMode(protocol::types::WorkMode::Plan) => t("session.reducer.planMode"),
+        Notice::WorkMode(protocol::types::WorkMode::Build) => t("session.reducer.buildMode"),
     }
 }
 

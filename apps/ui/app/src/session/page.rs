@@ -3,7 +3,9 @@
 
 use dioxus::prelude::*;
 
-use protocol::types::{ModelCatalog, Session, SessionModel, SetSessionModelRequest};
+use protocol::types::{
+    ModelCatalog, Session, SessionModel, SetSessionModelRequest, SetWorkModeRequest, WorkMode,
+};
 
 use super::composer::{Composer, ModelControl, Outgoing};
 use super::live::use_live_session;
@@ -59,6 +61,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                         }
                     }
                     div { class: "ml-auto flex min-w-0 items-center gap-2",
+                        WorkModeToggle { key: "{session_id}", session_id, live: live.state.read().work_mode }
                         RemoteSessionBadge { key: "{session_id}", session_id, running: busy }
                         ShareSessionButton { key: "{session_id}", session_id }
                     }
@@ -95,6 +98,85 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                     }
                 }
             }
+        }
+    }
+}
+
+/// Plan or Build for the session (PRD 2.0 §8.2). Plan keeps the agent to
+/// reading and planning; Build lets it change the project.
+#[component]
+fn WorkModeToggle(session_id: ReadSignal<String>, live: Option<WorkMode>) -> Element {
+    let host = use_host();
+    let mut mode = use_signal(|| None::<WorkMode>);
+    let mut error = use_signal(|| None::<String>);
+    let loader = host.clone();
+    let _load = use_resource(move || {
+        let id = session_id();
+        let host = loader.clone();
+        async move {
+            if let Ok(session) = host
+                .get::<Session>(&format!("/api/sessions/{}", encode(&id)))
+                .await
+            {
+                mode.set(Some(session.work_mode));
+            }
+        }
+    });
+    let Some(current) = live.or(mode()) else {
+        return rsx! {};
+    };
+    let switch = move |next: WorkMode| {
+        let host = host.clone();
+        let path = format!("/api/sessions/{}/work-mode", encode(&session_id.peek()));
+        error.set(None);
+        spawn(async move {
+            match host
+                .put::<_, Session>(&path, &SetWorkModeRequest { mode: next })
+                .await
+            {
+                Ok(session) => mode.set(Some(session.work_mode)),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    };
+    rsx! {
+        WorkModeButtons { current, onswitch: switch, error: error() }
+    }
+}
+
+/// The two buttons, with the current mode pressed.
+#[component]
+pub fn WorkModeButtons(
+    current: WorkMode,
+    onswitch: EventHandler<WorkMode>,
+    error: Option<String>,
+) -> Element {
+    let option = |on: WorkMode, key: &'static str, hint: &'static str| {
+        rsx! {
+            button {
+                r#type: "button",
+                class: if current == on { "inline-flex h-7 items-center rounded-md bg-background px-2.5 text-xs font-medium shadow-xs" } else { "inline-flex h-7 items-center rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground" },
+                "aria-pressed": current == on,
+                title: t(hint),
+                onclick: move |_| {
+                    if current != on {
+                        onswitch.call(on);
+                    }
+                },
+                {t(key)}
+            }
+        }
+    };
+    rsx! {
+        div {
+            class: "flex items-center gap-0.5 rounded-lg bg-muted p-0.5",
+            role: "group",
+            "aria-label": t("session.workMode.label"),
+            {option(WorkMode::Plan, "session.workMode.plan", "session.workMode.planHint")}
+            {option(WorkMode::Build, "session.workMode.build", "session.workMode.buildHint")}
+        }
+        if let Some(why) = error {
+            span { role: "alert", class: "text-xs text-destructive", "{why}" }
         }
     }
 }
@@ -186,5 +268,27 @@ pub fn ChatHome() -> Element {
         div { class: "flex h-full flex-1 items-center justify-center px-4 py-6",
             p { class: "text-sm text-muted-foreground", {t("pages.emptyMainView.selectAChat")} }
         }
+    }
+}
+
+#[cfg(test)]
+mod work_mode_tests {
+    use super::*;
+
+    #[test]
+    fn the_toggle_marks_the_current_mode_as_pressed() {
+        fn app() -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            rsx! { WorkModeButtons { current: WorkMode::Plan, onswitch: |_| {}, error: None } }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("aria-pressed=true"), "{html}");
+        let plan = html.find(">Plan<").unwrap();
+        let pressed = html.find("aria-pressed=true").unwrap();
+        let build = html.find(">Build<").unwrap();
+        assert!(pressed < plan && plan < build, "{html}");
     }
 }

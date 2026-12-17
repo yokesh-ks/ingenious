@@ -121,6 +121,8 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             } => format!("result:{call_id}:{is_error}:{output}"),
             SessionEvent::ToolOutput { text, .. } => format!("line:{text}"),
             SessionEvent::ApprovalModeChanged { mode, .. } => format!("mode:{mode:?}"),
+            SessionEvent::WorkModeChanged { mode, .. } => format!("work:{mode:?}"),
+            SessionEvent::ArtifactPublished { title, .. } => format!("artifact:{title}"),
             SessionEvent::ApprovalRequested { call_id, .. } => format!("ask:{call_id}"),
             SessionEvent::ApprovalResolved { call_id, .. } => format!("answered:{call_id}"),
             SessionEvent::SandboxChanged { .. } => "sandbox".to_string(),
@@ -1639,4 +1641,52 @@ async fn a_tool_call_in_a_quick_answer_is_refused() {
     let (is_error, output) = refused.unwrap();
     assert!(is_error);
     assert!(output.contains("quick answer"), "{output}");
+}
+
+#[tokio::test]
+async fn plan_mode_refuses_changes_until_the_session_switches_to_build() {
+    let root = project(&[("a.txt", "old")]);
+    let (agent, model, mut rx) = setup_in(
+        FakeModel::replying(vec![
+            vec![edit("e1", "a.txt", "old", "new")],
+            vec![text("Here is the plan.")],
+            vec![edit("e2", "a.txt", "old", "new")],
+            vec![text("Done.")],
+        ]),
+        root.clone(),
+    );
+    assert!(agent.set_work_mode("s1", api_types::WorkMode::Plan));
+    assert_eq!(agent.work_mode("s1"), Some(api_types::WorkMode::Plan));
+
+    agent.send_message("s1", "plan the change").unwrap();
+    let events = describe(&turn_events(&mut rx, "s1").await);
+    assert!(
+        events
+            .iter()
+            .any(|e| e
+                .starts_with("result:e1:true:edit is not available: the session is in Plan mode")),
+        "{events:?}"
+    );
+    assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "old");
+    let offered: Vec<_> = model.requests.lock().unwrap()[0]
+        .tools
+        .iter()
+        .map(|t| t.name)
+        .collect();
+    assert!(
+        !offered.contains(&"edit") && !offered.contains(&"bash"),
+        "{offered:?}"
+    );
+    assert!(offered.contains(&"read"), "{offered:?}");
+
+    assert!(agent.set_work_mode("s1", api_types::WorkMode::Build));
+    agent.send_message("s1", "go ahead").unwrap();
+    let events = describe(&turn_events(&mut rx, "s1").await);
+    assert!(
+        events
+            .iter()
+            .any(|e| e.starts_with("result:e2:false:Edited a.txt")),
+        "{events:?}"
+    );
+    assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "new");
 }

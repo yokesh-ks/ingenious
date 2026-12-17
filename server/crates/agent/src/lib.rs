@@ -160,6 +160,9 @@ struct SessionState {
     /// `None` until set: a session opened without a mode runs without
     /// approvals.
     approval_mode: Option<api_types::ApprovalMode>,
+    /// Plan or Build (PRD 2.0 §8.2): a turn started in Plan mode offers and
+    /// runs only tools that change nothing.
+    work_mode: api_types::WorkMode,
     /// Approval cards waiting for an answer, by tool call id.
     approvals: HashMap<String, tokio::sync::oneshot::Sender<ApprovalDecision>>,
     /// The folder the user chose for a drafted skill, by tool call id.
@@ -978,8 +981,28 @@ impl Agent {
         }
     }
 
-    /// Moves an open session to the model in `choice`, from its next model
-    /// call. False when the session is not open.
+    /// The work mode of an open session.
+    pub fn work_mode(&self, session_id: &str) -> Option<api_types::WorkMode> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .filter(|s| s.tools.is_some())
+            .map(|s| s.work_mode)
+    }
+
+    /// Switches an open session between Plan and Build; it applies from the
+    /// next turn. False when the session is not open.
+    pub fn set_work_mode(&self, session_id: &str, mode: api_types::WorkMode) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+            Some(session) => {
+                session.work_mode = mode;
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Makes `session_id` act as the project agent `agent` from its next
     /// request, or as the default agent for `None` (PRD §6.2 Composer): the
     /// agent's instructions join the system prompt and only the tools it
@@ -1803,6 +1826,11 @@ impl Agent {
         conversation: Vec<ChatMessage>,
         tools: ToolBox,
     ) {
+        // Plan mode holds for the whole turn, whichever way it started.
+        let tools = match session.work_mode {
+            api_types::WorkMode::Plan if tools.offers_tools() => tools.plan_mode(),
+            _ => tools,
+        };
         let (cancel, cancelled) = watch::channel(false);
         session.running = true;
         session.cancel = Some(cancel);
