@@ -4,7 +4,8 @@
 
 use futures::{channel::mpsc, future::LocalBoxFuture, stream::StreamExt};
 use protocol::{
-    HostInfo, Mismatch, Negotiated, PROTOCOL_PATH, SOCKET_PATH, SocketMessage, types::ClientMessage,
+    HANDSHAKE_PATH, Handshake, HandshakeReply, HostInfo, Mismatch, Negotiated, PROTOCOL_PATH,
+    SOCKET_PATH, SocketMessage, types::ClientMessage,
 };
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -102,6 +103,9 @@ pub struct Host {
     base: String,
     http: reqwest::Client,
     socket: Client,
+    /// A paired device's token, sent with every request as
+    /// `Authorization: Bearer`; none on this machine.
+    token: Option<String>,
 }
 
 impl Host {
@@ -135,10 +139,25 @@ impl Host {
                 base,
                 http: reqwest::Client::new(),
                 socket,
+                token: None,
             },
             rx,
             driver,
         )
+    }
+
+    /// The same host, sending a paired device's `token` with every request.
+    pub fn with_token(mut self, token: impl Into<String>) -> Self {
+        self.token = Some(token.into());
+        self
+    }
+
+    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        let request = self.http.request(method, format!("{}{path}", self.base));
+        match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        }
     }
 
     /// The host's base URL.
@@ -158,15 +177,30 @@ impl Host {
         crate::frames::open(&ws_url(&self.base, path))
     }
 
-    /// Ask the host which protocol it speaks and agree on a version.
+    /// Shake hands with the host: agree on a version and learn which remote
+    /// capabilities it grants. A host from before the handshake is asked
+    /// only for its protocol, and grants nothing.
     pub async fn negotiate(&self) -> Result<Negotiated, HostError> {
-        let info: HostInfo = self.get(PROTOCOL_PATH).await?;
-        protocol::negotiate(&info).map_err(HostError::Mismatch)
+        match self
+            .post::<_, HandshakeReply>(HANDSHAKE_PATH, &Handshake::current())
+            .await
+        {
+            Ok(reply) => {
+                let mut agreed = protocol::negotiate(&reply.host).map_err(HostError::Mismatch)?;
+                agreed.granted = reply.granted;
+                Ok(agreed)
+            }
+            Err(HostError::Status(404 | 405, _)) => {
+                let info: HostInfo = self.get(PROTOCOL_PATH).await?;
+                protocol::negotiate(&info).map_err(HostError::Mismatch)
+            }
+            Err(e) => Err(e),
+        }
     }
 
     /// `GET` a JSON resource at `path` (for example `/api/sessions`).
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
-        let response = self.http.get(format!("{}{path}", self.base)).send().await?;
+        let response = self.request(reqwest::Method::GET, path).send().await?;
         Self::decode(response).await
     }
 
@@ -177,8 +211,7 @@ impl Host {
         body: &B,
     ) -> Result<T, HostError> {
         let response = self
-            .http
-            .post(format!("{}{path}", self.base))
+            .request(reqwest::Method::POST, path)
             .json(body)
             .send()
             .await?;
@@ -192,8 +225,7 @@ impl Host {
         body: &B,
     ) -> Result<T, HostError> {
         let response = self
-            .http
-            .put(format!("{}{path}", self.base))
+            .request(reqwest::Method::PUT, path)
             .json(body)
             .send()
             .await?;
@@ -207,8 +239,7 @@ impl Host {
         body: &B,
     ) -> Result<T, HostError> {
         let response = self
-            .http
-            .patch(format!("{}{path}", self.base))
+            .request(reqwest::Method::PATCH, path)
             .json(body)
             .send()
             .await?;
@@ -218,11 +249,7 @@ impl Host {
     /// POSTs with no body to an action that answers with none, such as
     /// marking an inbox event read.
     pub async fn post_empty(&self, path: &str) -> Result<(), HostError> {
-        let response = self
-            .http
-            .post(format!("{}{path}", self.base))
-            .send()
-            .await?;
+        let response = self.request(reqwest::Method::POST, path).send().await?;
         let status = response.status();
         if !status.is_success() {
             let body = response.text().await.unwrap_or_default();
@@ -234,31 +261,19 @@ impl Host {
     /// POSTs with no body to an action that answers with JSON, such as
     /// testing a provider's key.
     pub async fn post_for<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
-        let response = self
-            .http
-            .post(format!("{}{path}", self.base))
-            .send()
-            .await?;
+        let response = self.request(reqwest::Method::POST, path).send().await?;
         Self::decode(response).await
     }
 
     /// `DELETE` the resource at `path`, reading the JSON it answers with.
     pub async fn delete_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
-        let response = self
-            .http
-            .delete(format!("{}{path}", self.base))
-            .send()
-            .await?;
+        let response = self.request(reqwest::Method::DELETE, path).send().await?;
         Self::decode(response).await
     }
 
     /// `DELETE` the resource at `path`, ignoring any answer body.
     pub async fn delete(&self, path: &str) -> Result<(), HostError> {
-        let response = self
-            .http
-            .delete(format!("{}{path}", self.base))
-            .send()
-            .await?;
+        let response = self.request(reqwest::Method::DELETE, path).send().await?;
         let status = response.status();
         if !status.is_success() {
             let body = response.text().await.unwrap_or_default();

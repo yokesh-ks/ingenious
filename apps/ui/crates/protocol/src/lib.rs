@@ -2,9 +2,14 @@
 //! §5.1). The host and every UI build against this crate, so a message
 //! the host sends is a type the UI already knows.
 //!
-//! A UI asks the host for its [`HostInfo`] (`GET /api/protocol`), then
-//! [`negotiate`]s: the versions must overlap, and the session uses only the
-//! capabilities both sides have. The request, response and event types
+//! A UI shakes hands with the host (`POST /api/protocol/handshake`),
+//! stating its versions, its protocol capabilities, its device token (as
+//! `Authorization: Bearer`) and the remote capabilities it would like. The
+//! host answers with its [`HostInfo`] and the remote capabilities it grants:
+//! everything to this machine, and to a paired device only what the user
+//! turned on for it. The UI then [`negotiate`]s: the versions must overlap,
+//! and the session uses only the capabilities both sides have. An older
+//! host serves only `GET /api/protocol`. The request, response and event types
 //! themselves live in `api-types` and are re-exported as [`types`].
 
 use std::collections::BTreeSet;
@@ -21,6 +26,9 @@ pub const MIN_PROTOCOL_VERSION: u32 = 1;
 
 /// The path the host serves [`HostInfo`] at.
 pub const PROTOCOL_PATH: &str = "/api/protocol";
+
+/// The path a UI shakes hands at.
+pub const HANDSHAKE_PATH: &str = "/api/protocol/handshake";
 
 /// The path where the host colours a code block.
 pub const HIGHLIGHT_PATH: &str = "/api/highlight";
@@ -129,6 +137,43 @@ impl HostInfo {
     }
 }
 
+/// What a UI says when it shakes hands at [`HANDSHAKE_PATH`]. The device
+/// token goes in the `Authorization` header, not here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Handshake {
+    /// The newest protocol version the UI speaks.
+    pub version: u32,
+    /// The oldest protocol version the UI still speaks.
+    pub min_version: u32,
+    /// The protocol capabilities the UI knows.
+    pub capabilities: BTreeSet<Capability>,
+    /// The remote capabilities the UI would like to use.
+    pub requested: BTreeSet<types::RemoteCapability>,
+}
+
+impl Handshake {
+    /// The handshake of a UI built from this crate that asks for every
+    /// remote capability.
+    pub fn current() -> Self {
+        Self {
+            version: PROTOCOL_VERSION,
+            min_version: MIN_PROTOCOL_VERSION,
+            capabilities: known_capabilities(),
+            requested: types::RemoteCapability::ALL.into_iter().collect(),
+        }
+    }
+}
+
+/// The host's answer to a [`Handshake`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HandshakeReply {
+    pub host: HostInfo,
+    /// The requested remote capabilities the host grants.
+    pub granted: BTreeSet<types::RemoteCapability>,
+    /// The paired device the token belongs to; none for this machine.
+    pub device_id: Option<String>,
+}
+
 /// The outcome of a successful negotiation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Negotiated {
@@ -136,12 +181,19 @@ pub struct Negotiated {
     pub version: u32,
     /// The capabilities both sides have and this build knows.
     pub capabilities: BTreeSet<Capability>,
+    /// The remote capabilities the host granted in the handshake.
+    pub granted: BTreeSet<types::RemoteCapability>,
 }
 
 impl Negotiated {
     /// Whether the session may use `capability`.
     pub fn has(&self, capability: &Capability) -> bool {
         self.capabilities.contains(capability)
+    }
+
+    /// Whether the host lets this UI do what `capability` covers.
+    pub fn granted(&self, capability: types::RemoteCapability) -> bool {
+        self.granted.contains(&capability)
     }
 }
 
@@ -217,6 +269,7 @@ pub fn negotiate_between(
     Ok(Negotiated {
         version: host.version.min(ui_version),
         capabilities,
+        granted: BTreeSet::new(),
     })
 }
 
@@ -313,5 +366,21 @@ mod tests {
             back["capabilities"],
             serde_json::json!(["events", "future_thing"])
         );
+    }
+
+    #[test]
+    fn a_handshake_asks_for_every_remote_capability_and_round_trips() {
+        let hello = Handshake::current();
+        assert_eq!(hello.requested.len(), types::RemoteCapability::ALL.len());
+        let wire = serde_json::to_value(&hello).unwrap();
+        assert!(
+            wire["requested"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c == "workbench_view")
+        );
+        let back: Handshake = serde_json::from_value(wire).unwrap();
+        assert_eq!(back, hello);
     }
 }

@@ -5,7 +5,7 @@
 use dioxus::prelude::*;
 use futures::StreamExt;
 use protocol::{
-    SocketMessage,
+    Negotiated, SocketMessage,
     types::{InterfacePreferences, ServerMessage},
 };
 use transport::{Backoff, DefaultConnector, Host, host::HostEvent};
@@ -61,6 +61,9 @@ pub fn interface_change(event: &HostEvent) -> Option<&InterfacePreferences> {
 /// Connect to the host once, at the root, and share it with every view.
 pub fn use_host_provider() -> Host {
     let mut link = use_context_provider(|| Signal::new(Link::Connecting));
+    // What the host agreed to in the handshake, read again on every
+    // reconnect (PRD 2.0 §17).
+    let mut agreed = use_context_provider(|| Signal::new(None::<Negotiated>));
     let feed = use_context_provider(crate::session::feed::SessionFeed::default);
     let lists = crate::session::lists::use_lists_provider();
     let inbox = crate::inbox::use_inbox_provider();
@@ -70,6 +73,7 @@ pub fn use_host_provider() -> Host {
         // A server-side render has no socket to keep open.
         if !cfg!(feature = "server") {
             spawn(driver);
+            let shaker = host.clone();
             spawn(async move {
                 while let Some(event) = events.next().await {
                     if let Some(state) = next_link(&event) {
@@ -77,6 +81,14 @@ pub fn use_host_provider() -> Host {
                     }
                     match &event {
                         HostEvent::Connected { .. } => {
+                            let shaker = shaker.clone();
+                            spawn(async move {
+                                // Without an answer the views go on as before;
+                                // the next reconnect asks again.
+                                if let Ok(found) = shaker.negotiate().await {
+                                    agreed.set(Some(found));
+                                }
+                            });
                             feed.connected();
                             lists.bump();
                             inbox.refresh();
@@ -113,6 +125,12 @@ pub fn use_host_provider() -> Host {
 
 /// The host, for a view that reads from it or sends to it.
 pub fn use_host() -> Host {
+    use_context()
+}
+
+/// What the host agreed to in the handshake, once it answered: the
+/// protocol version and the remote capabilities it grants.
+pub fn use_negotiated() -> Signal<Option<Negotiated>> {
     use_context()
 }
 

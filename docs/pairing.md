@@ -36,6 +36,41 @@ Ingenious host on this machine (PRD 2.0 §15).
   app's own files, the protocol handshake, shared sessions and the claim
   itself are open.
 
+## The handshake and remote capabilities
+
+Every UI shakes hands before it uses the host (PRD 2.0 §5, §17):
+
+1. The UI sends `POST /api/protocol/handshake` with its protocol versions,
+   the protocol capabilities it knows and the remote capabilities it would
+   like (`requested`). A paired device sends its token as
+   `Authorization: Bearer <token>`.
+2. The host answers with its own protocol info (`host`), the remote
+   capabilities it grants (`granted`) and the device's id. This machine is
+   granted everything it asks for. A paired device is granted only what it
+   asked for of what the user turned on for it, which is nothing until the
+   user does. A request from another machine without a valid token gets
+   401.
+3. The UI agrees on a version from `host`, as before. A host from before
+   the handshake answers 404, and the UI falls back to `GET /api/protocol`
+   with nothing granted.
+
+The remote capabilities are `chat`, `workbench_view`, `workbench_control`,
+`terminal`, `file_operations`, `bot_approvals` and `usage`. The host checks
+every request from another device against them, not only the handshake:
+
+| Request | Needs |
+| :--- | :--- |
+| Settings, packages, pairing, devices, skills, folder picker | This machine only |
+| Any path with `terminal` | `terminal` |
+| Any path with `file`, `files`, `directory` or `search` | `file_operations` |
+| `/api/usage`, session stats | `usage` |
+| `/api/inbox`, approvals | `bot_approvals` |
+| `/ws`, chats, chat folders, sessions (not their git, changes or worktree) | `chat` |
+| Any other read (`GET`), previews | `workbench_view` |
+| Any other change | `workbench_control` |
+
+A request without the capability gets 403.
+
 | Endpoint | What it does |
 | :--- | :--- |
 | `GET /api/pairing` | The link, when its code expires, the network setting, the addresses and the number of paired devices. Makes a new code when the old one expired. |

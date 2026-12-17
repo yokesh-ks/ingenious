@@ -1,9 +1,11 @@
 //! Pairing another device with this host (PRD 2.0 §15 Settings → Pairing,
 //! §5 Security): a one-time code shown as a link and a QR code, the switch
 //! that lets other devices on the local network reach the host, and the
-//! guard that asks those devices for a paired device's token.
+//! guard that asks those devices for a paired device's token and lets each
+//! one do only what the user turned on for it (PRD 2.0 §17).
 
 use std::{
+    collections::BTreeSet,
     io,
     net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
     pin::Pin,
@@ -16,7 +18,7 @@ use std::{
 
 use api_types::{
     DeviceInfo, DeviceList, NetworkAccess, NetworkRequest, PairRequest, PairedDevice,
-    PairingStatus, RenameDevice,
+    PairingStatus, RemoteCapability, RenameDevice,
 };
 use axum::{
     extract::{connect_info::Connected, ConnectInfo, Path, Request, State},
@@ -349,6 +351,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/pairing/refresh", post(refresh))
         .route("/api/pairing/network", put(network))
         .route(CLAIM_PATH, post(claim))
+        .route(protocol::HANDSHAKE_PATH, post(handshake))
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}/name", put(rename))
         .route("/api/devices/{id}/revoke", post(revoke))
@@ -524,6 +527,102 @@ async fn revoke(
     device_list(&state).await
 }
 
+/// The capabilities stored for a device, as a set.
+pub fn capabilities_of(stored: &str) -> BTreeSet<RemoteCapability> {
+    stored
+        .split(',')
+        .filter_map(|name| RemoteCapability::from_name(name.trim()))
+        .collect()
+}
+
+/// `POST /api/protocol/handshake`: the host's protocol and the remote
+/// capabilities it grants. This machine gets all it asks for; a paired
+/// device gets what it asks for of what the user turned on for it.
+async fn handshake(
+    State(state): State<Arc<AppState>>,
+    req: Request,
+) -> Result<Json<protocol::HandshakeReply>, StatusCode> {
+    let local = peer_of(&req).is_none_or(|addr| addr.ip().is_loopback());
+    let token = bearer(&req);
+    let body = axum::body::to_bytes(req.into_body(), 64 * 1024)
+        .await
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let hello: protocol::Handshake =
+        serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let device = match token {
+        Some(token) => db::devices::device_by_token(&state.db, &token_hash(&token))
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        None => None,
+    };
+    let granted = match (&device, local) {
+        (Some(device), _) => capabilities_of(&device.capabilities)
+            .intersection(&hello.requested)
+            .copied()
+            .collect(),
+        (None, true) => hello.requested.clone(),
+        (None, false) => return Err(StatusCode::UNAUTHORIZED),
+    };
+    Ok(Json(protocol::HandshakeReply {
+        host: protocol::HostInfo::current(),
+        granted,
+        device_id: device.map(|d| d.id),
+    }))
+}
+
+/// What a request from another device needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Needs {
+    /// Anyone may make it.
+    Nothing,
+    /// Only this machine may: settings, packages, pairing and devices.
+    ThisMachine,
+    /// A paired device with this capability turned on.
+    Capability(RemoteCapability),
+}
+
+/// What a request needs, by its method and path (PRD 2.0 §17).
+fn needs(method: &Method, path: &str) -> Needs {
+    use RemoteCapability::*;
+    if open(method, path) {
+        return Needs::Nothing;
+    }
+    let api = path.strip_prefix("/api").unwrap_or(path);
+    let segments: Vec<&str> = api.split('/').filter(|s| !s.is_empty()).collect();
+    let first = segments.first().copied().unwrap_or("");
+    let has = |names: &[&str]| segments.iter().any(|s| names.contains(s));
+    if matches!(
+        first,
+        "settings" | "packages" | "pairing" | "devices" | "fs" | "prerequisites" | "skills"
+    ) {
+        return Needs::ThisMachine;
+    }
+    if has(&["terminal"]) {
+        return Needs::Capability(Terminal);
+    }
+    if has(&["file", "files", "directory", "search"]) {
+        return Needs::Capability(FileOperations);
+    }
+    if first == "usage" || has(&["stats"]) {
+        return Needs::Capability(Usage);
+    }
+    if matches!(first, "inbox" | "approvals") {
+        return Needs::Capability(BotApprovals);
+    }
+    let reading = method == Method::GET || method == Method::HEAD;
+    if path == "/ws" || matches!(first, "chats" | "chat-folders") {
+        return Needs::Capability(Chat);
+    }
+    if first == "sessions" && !has(&["git", "changes", "worktree", "open-in", "preview"]) {
+        return Needs::Capability(Chat);
+    }
+    if reading {
+        Needs::Capability(WorkbenchView)
+    } else {
+        Needs::Capability(WorkbenchControl)
+    }
+}
+
 /// Opens the local network listener at startup when the user left it on.
 pub async fn restore(state: &AppState, pairing: &Pairing) {
     if let Ok(Some(saved)) = db::get_setting(&state.db, NETWORK_SETTING).await {
@@ -543,6 +642,7 @@ fn open(method: &Method, path: &str) -> bool {
     !guarded
         || (method == Method::POST && path == CLAIM_PATH)
         || path == protocol::PROTOCOL_PATH
+        || path == protocol::HANDSHAKE_PATH
         || path.starts_with("/api/shared/")
 }
 
@@ -561,8 +661,18 @@ fn bearer(req: &Request) -> Option<String> {
         .find_map(|pair| pair.strip_prefix("access_token=").map(str::to_owned))
 }
 
-/// Lets this machine through, and asks every other device for a paired
-/// device's token.
+/// The address of whoever sent `req`, on either listener.
+fn peer_of(req: &Request) -> Option<SocketAddr> {
+    if let Some(ConnectInfo(peer)) = req.extensions().get::<ConnectInfo<Peer>>() {
+        return Some(peer.addr);
+    }
+    req.extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ConnectInfo(addr)| *addr)
+}
+
+/// Lets this machine through, asks every other device for a paired
+/// device's token, and lets it do only what the user turned on for it.
 pub async fn guard(
     State(state): State<Arc<AppState>>,
     req: Request,
@@ -572,13 +682,7 @@ pub async fn guard(
         .extensions()
         .get::<ConnectInfo<Peer>>()
         .map(|ConnectInfo(peer)| peer.clone());
-    let peer = match &lan {
-        Some(peer) => Some(peer.addr),
-        None => req
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|ConnectInfo(addr)| *addr),
-    };
+    let peer = peer_of(&req);
     let device = allowed(&state, peer, req.method(), req.uri().path(), bearer(&req)).await?;
     if let (Some(peer), Some(device)) = (lan, device) {
         *peer.handle.device.lock().unwrap_or_else(|e| e.into_inner()) = Some(device);
@@ -594,7 +698,8 @@ async fn allowed(
     token: Option<String>,
 ) -> Result<Option<String>, StatusCode> {
     let local = peer.is_none_or(|addr| addr.ip().is_loopback());
-    if local || open(method, path) {
+    let needed = needs(method, path);
+    if local || needed == Needs::Nothing {
         return Ok(None);
     }
     let token = token.ok_or(StatusCode::UNAUTHORIZED)?;
@@ -603,7 +708,12 @@ async fn allowed(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let _ = db::devices::touch_device(&state.db, &device.id, services::projects::now_ms()).await;
-    Ok(Some(device.id))
+    match needed {
+        Needs::Capability(c) if capabilities_of(&device.capabilities).contains(&c) => {
+            Ok(Some(device.id))
+        }
+        _ => Err(StatusCode::FORBIDDEN),
+    }
 }
 
 #[cfg(test)]
@@ -796,7 +906,34 @@ mod tests {
             .unwrap();
         assert_eq!(
             allowed(&state, remote, &get, path, Some(token.clone())).await,
+            Err(StatusCode::FORBIDDEN),
+            "a new device may do nothing"
+        );
+        db::devices::set_capabilities(&state.db, "d1", "workbench_view")
+            .await
+            .unwrap();
+        assert_eq!(
+            allowed(&state, remote, &get, path, Some(token.clone())).await,
             Ok(Some("d1".to_owned()))
+        );
+        let post = Method::POST;
+        assert_eq!(
+            allowed(&state, remote, &post, path, Some(token.clone())).await,
+            Err(StatusCode::FORBIDDEN),
+            "viewing is not controlling"
+        );
+        let settings = "/api/settings/providers";
+        db::devices::set_capabilities(
+            &state.db,
+            "d1",
+            "chat,workbench_view,workbench_control,terminal,file_operations,bot_approvals,usage",
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            allowed(&state, remote, &get, settings, Some(token.clone())).await,
+            Err(StatusCode::FORBIDDEN),
+            "settings stay on this machine"
         );
         let seen = db::devices::list_devices(&state.db).await.unwrap();
         assert!(seen[0].last_seen.is_some());
@@ -903,5 +1040,94 @@ mod tests {
             .expect("the host closes the connection");
         assert!(matches!(after, Ok(0) | Err(_)), "{after:?}");
         pairing.set_network(NetworkAccess::Loopback).await.unwrap();
+    }
+
+    #[test]
+    fn each_request_needs_the_capability_that_covers_it() {
+        use RemoteCapability::*;
+        let get = Method::GET;
+        let post = Method::POST;
+        let cases = [
+            (&get, "/", Needs::Nothing),
+            (&post, protocol::HANDSHAKE_PATH, Needs::Nothing),
+            (&get, "/ws", Needs::Capability(Chat)),
+            (&get, "/api/chats", Needs::Capability(Chat)),
+            (&post, "/api/sessions/s1/compact", Needs::Capability(Chat)),
+            (
+                &get,
+                "/api/sessions/s1/git/status",
+                Needs::Capability(WorkbenchView),
+            ),
+            (
+                &post,
+                "/api/sessions/s1/git/commit",
+                Needs::Capability(WorkbenchControl),
+            ),
+            (&get, "/api/projects", Needs::Capability(WorkbenchView)),
+            (
+                &post,
+                "/api/schedules/x/run",
+                Needs::Capability(WorkbenchControl),
+            ),
+            (&get, "/preview/s1/3000/", Needs::Capability(WorkbenchView)),
+            (
+                &get,
+                "/api/sessions/s1/terminal",
+                Needs::Capability(Terminal),
+            ),
+            (
+                &get,
+                "/api/projects/p/files",
+                Needs::Capability(FileOperations),
+            ),
+            (&get, "/api/sessions/s1/stats", Needs::Capability(Usage)),
+            (&post, "/api/inbox/e1/read", Needs::Capability(BotApprovals)),
+            (&get, "/api/settings/providers", Needs::ThisMachine),
+            (&post, "/api/devices/d1/revoke", Needs::ThisMachine),
+            (&get, "/api/pairing", Needs::ThisMachine),
+        ];
+        for (method, path, expected) in cases {
+            assert_eq!(needs(method, path), expected, "{method} {path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_handshake_grants_what_the_device_may_do() {
+        let state = state_with(Arc::new(Done)).await;
+        let pairing = Pairing::with(0, CODE_TTL_MS, || None);
+        let base = serve(app(state.clone(), pairing)).await;
+        let url = format!("{base}{}", protocol::HANDSHAKE_PATH);
+        let hello = serde_json::to_value(protocol::Handshake::current()).unwrap();
+
+        // This machine gets everything it asks for.
+        let (ok, reply) = json(reqwest::Method::POST, &url, hello.clone()).await;
+        assert_eq!(ok, StatusCode::OK);
+        let reply: protocol::HandshakeReply = serde_json::from_value(reply).unwrap();
+        assert_eq!(reply.granted.len(), RemoteCapability::ALL.len());
+        assert_eq!(reply.device_id, None);
+        assert!(protocol::negotiate(&reply.host).is_ok());
+
+        // A device gets only what was turned on for it.
+        let token = random_hex(32);
+        db::devices::add_device(&state.db, "d1", "Phone", "android", &token_hash(&token), 1)
+            .await
+            .unwrap();
+        db::devices::set_capabilities(&state.db, "d1", "chat,usage")
+            .await
+            .unwrap();
+        let mut asked = protocol::Handshake::current();
+        asked.requested = [RemoteCapability::Chat, RemoteCapability::Terminal].into();
+        let reply: protocol::HandshakeReply = reqwest::Client::new()
+            .post(&url)
+            .bearer_auth(&token)
+            .json(&asked)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(reply.granted, [RemoteCapability::Chat].into());
+        assert_eq!(reply.device_id.as_deref(), Some("d1"));
     }
 }

@@ -4,6 +4,58 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// What a paired device may do on this host (PRD 2.0 §15 Settings → Remote
+/// Control, §17). Every one is off for a new device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteCapability {
+    /// Read and send chat messages, and follow sessions as they run.
+    Chat,
+    /// See projects, changes, schedules and previews.
+    WorkbenchView,
+    /// Act on the workbench: commit, push, run and change things.
+    WorkbenchControl,
+    /// Open and type in terminals.
+    Terminal,
+    /// Read, write and search files.
+    FileOperations,
+    /// Answer approvals that bots and agents ask for.
+    BotApprovals,
+    /// See usage and costs.
+    Usage,
+}
+
+impl RemoteCapability {
+    /// Every capability, in the order Settings lists them.
+    pub const ALL: [RemoteCapability; 7] = [
+        RemoteCapability::Chat,
+        RemoteCapability::WorkbenchView,
+        RemoteCapability::WorkbenchControl,
+        RemoteCapability::Terminal,
+        RemoteCapability::FileOperations,
+        RemoteCapability::BotApprovals,
+        RemoteCapability::Usage,
+    ];
+
+    /// The name stored and sent on the wire, such as `workbench_view`.
+    pub fn name(self) -> &'static str {
+        match self {
+            RemoteCapability::Chat => "chat",
+            RemoteCapability::WorkbenchView => "workbench_view",
+            RemoteCapability::WorkbenchControl => "workbench_control",
+            RemoteCapability::Terminal => "terminal",
+            RemoteCapability::FileOperations => "file_operations",
+            RemoteCapability::BotApprovals => "bot_approvals",
+            RemoteCapability::Usage => "usage",
+        }
+    }
+
+    /// The capability called `name`, if this build knows it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.name() == name)
+    }
+}
+
 /// Who can reach the host over the network.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]

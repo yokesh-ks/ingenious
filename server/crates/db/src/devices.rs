@@ -15,13 +15,23 @@ pub struct DeviceRow {
     pub created_at: i64,
     pub last_seen: Option<i64>,
     pub revoked_at: Option<i64>,
+    /// What the device may do, comma-separated, such as `chat,usage`.
+    pub capabilities: String,
 }
 
-type Row = (String, String, String, i64, Option<i64>, Option<i64>);
+type Row = (
+    String,
+    String,
+    String,
+    i64,
+    Option<i64>,
+    Option<i64>,
+    String,
+);
 
-const COLUMNS: &str = "id, name, platform, created_at, last_seen, revoked_at";
+const COLUMNS: &str = "id, name, platform, created_at, last_seen, revoked_at, capabilities";
 
-fn device((id, name, platform, created_at, last_seen, revoked_at): Row) -> DeviceRow {
+fn device((id, name, platform, created_at, last_seen, revoked_at, capabilities): Row) -> DeviceRow {
     DeviceRow {
         id,
         name,
@@ -29,6 +39,7 @@ fn device((id, name, platform, created_at, last_seen, revoked_at): Row) -> Devic
         created_at,
         last_seen,
         revoked_at,
+        capabilities,
     }
 }
 
@@ -112,6 +123,20 @@ pub async fn revoke_device(pool: &SqlitePool, id: &str, now: i64) -> Result<bool
     Ok(done.rows_affected() > 0)
 }
 
+/// Sets what a device may do. False when there is no such device.
+pub async fn set_capabilities(
+    pool: &SqlitePool,
+    id: &str,
+    capabilities: &str,
+) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE paired_devices SET capabilities = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(capabilities)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,6 +150,16 @@ mod tests {
         let found = device_by_token(&pool, "hash-1").await.unwrap().unwrap();
         assert_eq!(found.name, "Phone");
         assert_eq!(found.last_seen, None);
+        assert_eq!(found.capabilities, "", "a new device may do nothing");
+        assert!(set_capabilities(&pool, "d1", "chat,usage").await.unwrap());
+        assert_eq!(
+            device_by_token(&pool, "hash-1")
+                .await
+                .unwrap()
+                .unwrap()
+                .capabilities,
+            "chat,usage"
+        );
         touch_device(&pool, "d1", 9).await.unwrap();
         assert_eq!(list_devices(&pool).await.unwrap()[0].last_seen, Some(9));
         assert!(device_by_token(&pool, "hash-2").await.unwrap().is_none());

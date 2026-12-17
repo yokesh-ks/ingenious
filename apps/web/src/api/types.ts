@@ -1095,6 +1095,8 @@ export type DeviceList = { devices: Array<DeviceInfo>, };
 
 export type RenameDevice = { name: string, };
 
+export type RemoteCapability = "chat" | "workbench_view" | "workbench_control" | "terminal" | "file_operations" | "bot_approvals" | "usage";
+
 export type GrantRequest = { granted: boolean, };
 
 export type ReloadedExtensions = { mcp_servers: Array<McpServer>, plugins: PluginList, };

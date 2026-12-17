@@ -2259,6 +2259,7 @@ pub fn typescript_bindings() -> String {
         DeviceInfo::decl(&cfg),
         DeviceList::decl(&cfg),
         RenameDevice::decl(&cfg),
+        RemoteCapability::decl(&cfg),
         GrantRequest::decl(&cfg),
         ReloadedExtensions::decl(&cfg),
         SkillVersion::decl(&cfg),
