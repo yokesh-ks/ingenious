@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use protocol::types::{Artifact, ArtifactFolder, ArtifactKind, MoveArtifactRequest};
 
+use super::create::{NewArtifactForm, NewMenu, StartFromTemplate};
 use super::folders::{FolderBar, MoveTo, move_path};
 use super::{Anyone, Filters, KINDS, Layout, SORT, Sort, VIEW, kind_value, seen_at, visible};
 use crate::capabilities::use_platform;
@@ -35,17 +36,20 @@ pub fn kind_label(kind: ArtifactKind) -> String {
         ArtifactKind::Sheet => "artifacts.kind.sheet",
         ArtifactKind::Design => "artifacts.kind.design",
         ArtifactKind::Dashboard => "artifacts.kind.dashboard",
+        ArtifactKind::Whiteboard => "artifacts.kind.whiteboard",
         ArtifactKind::Other => "artifacts.kind.other",
     })
 }
 
-fn kind_icon(kind: ArtifactKind) -> IconType {
+/// The icon of a kind.
+pub fn kind_icon(kind: ArtifactKind) -> IconType {
     match kind {
         ArtifactKind::Doc => IconType::FileText,
         ArtifactKind::Slides => IconType::Presentation,
         ArtifactKind::Sheet => IconType::Sheet,
         ArtifactKind::Design => IconType::Palette,
         ArtifactKind::Dashboard => IconType::LayoutDashboard,
+        ArtifactKind::Whiteboard => IconType::StickyNote,
         ArtifactKind::Other => IconType::File,
     }
 }
@@ -107,6 +111,8 @@ pub fn ArtifactsView(
     let mut moved = use_signal(HashMap::<String, Option<String>>::new);
     let mut folder = use_signal(move || open_folder.clone());
     let mut move_error = use_signal(|| None::<String>);
+    let mut creating = use_signal(|| None::<ArtifactKind>);
+    let ask_new_folder = use_signal(|| false);
     let folders = changed_folders().unwrap_or(folders);
     let platform = use_platform();
     let prefs = platform.clone();
@@ -174,9 +180,27 @@ pub fn ArtifactsView(
 
     rsx! {
         main { class: "mx-auto flex w-full max-w-6xl flex-col gap-4 overflow-y-auto px-4 py-6",
-            h2 { class: "text-xl font-semibold", {t("artifacts.page.title")} }
+            div { class: "flex items-center justify-between gap-2",
+                h2 { class: "text-xl font-semibold", {t("artifacts.page.title")} }
+                NewMenu {
+                    onpick: move |kind| creating.set(Some(kind)),
+                    onfolder: {
+                        let mut ask_new_folder = ask_new_folder;
+                        move |_| ask_new_folder.set(true)
+                    },
+                }
+            }
+            if let Some(kind) = creating() {
+                NewArtifactForm {
+                    key: "{kind_value(kind)}",
+                    kind,
+                    folder_id: folder(),
+                    oncancel: move |_| creating.set(None),
+                }
+            }
             FolderBar {
                 folders: folders.clone(),
+                ask_new: ask_new_folder,
                 selected: folder(),
                 onselect: move |picked| folder.set(picked),
                 onchange: move |next| changed_folders.set(Some(next)),
@@ -266,7 +290,7 @@ pub fn ArtifactsView(
             match all {
                 None => rsx! {},
                 Some(all) if all.is_empty() => rsx! {
-                    p { class: NOTE, {t("artifacts.page.none")} }
+                    StartFromTemplate { onpick: move |kind| creating.set(Some(kind)) }
                 },
                 Some(all) if in_folder
                     && !all.iter().any(|a| a.folder_id == filters.folder) => rsx! {
@@ -517,8 +541,26 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_list_says_so() {
+    fn an_empty_list_says_so_and_offers_each_template() {
         let html = render(Load::Ready(Vec::new()));
         assert!(html.contains("No artifacts yet"), "{html}");
+        for kind in [
+            "doc",
+            "slides",
+            "sheet",
+            "design",
+            "dashboard",
+            "whiteboard",
+        ] {
+            assert!(
+                html.contains(&format!(r#"data-start="{kind}""#)),
+                "{kind}: {html}"
+            );
+        }
+        assert!(html.contains(r#"data-action="new-artifact""#), "{html}");
+        assert!(
+            html.contains("aria-expanded=false"),
+            "the menu starts closed"
+        );
     }
 }

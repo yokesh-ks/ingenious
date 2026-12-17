@@ -261,6 +261,10 @@
       "source": "f7ba75ebed22afff",
       "status": "draft"
     },
+    "artifacts.empty.body": {
+      "source": "60fb6a5794b73147",
+      "status": "draft"
+    },
     "artifacts.folders.all": {
       "source": "265e82f0c9f862ef",
       "status": "draft"
@@ -353,6 +357,78 @@
       "source": "0043ccab8a7a7eaf",
       "status": "draft"
     },
+    "artifacts.kind.whiteboard": {
+      "source": "8223d8557a2d0a9e",
+      "status": "draft"
+    },
+    "artifacts.new.beta": {
+      "source": "a0b562a796b69487",
+      "status": "draft"
+    },
+    "artifacts.new.brief": {
+      "source": "52460d21e06bdbe9",
+      "status": "draft"
+    },
+    "artifacts.new.briefHint": {
+      "source": "0ebc6e336de2bead",
+      "status": "draft"
+    },
+    "artifacts.new.button": {
+      "source": "3741f519c32ac391",
+      "status": "draft"
+    },
+    "artifacts.new.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "artifacts.new.create": {
+      "source": "83025d039543f02e",
+      "status": "draft"
+    },
+    "artifacts.new.creating": {
+      "source": "4a58e62083970a56",
+      "status": "draft"
+    },
+    "artifacts.new.heading": {
+      "source": "273ad4aea231c785",
+      "status": "draft"
+    },
+    "artifacts.new.more": {
+      "source": "37a9e8aec5713460",
+      "status": "draft"
+    },
+    "artifacts.new.title": {
+      "source": "99f110d27e30b289",
+      "status": "draft"
+    },
+    "artifacts.new.titleNeeded": {
+      "source": "b1cf199362a70206",
+      "status": "draft"
+    },
+    "artifacts.new.untitled.dashboard": {
+      "source": "a58e84810017ba6c",
+      "status": "draft"
+    },
+    "artifacts.new.untitled.design": {
+      "source": "5fe5e55a3a324e5e",
+      "status": "draft"
+    },
+    "artifacts.new.untitled.doc": {
+      "source": "276a89251faf1b76",
+      "status": "draft"
+    },
+    "artifacts.new.untitled.sheet": {
+      "source": "361b60ed0cb0052b",
+      "status": "draft"
+    },
+    "artifacts.new.untitled.slides": {
+      "source": "52768514a570e001",
+      "status": "draft"
+    },
+    "artifacts.new.untitled.whiteboard": {
+      "source": "110a0c4aba696aab",
+      "status": "draft"
+    },
     "artifacts.page.anyone": {
       "source": "3852679b53bdc1a7",
       "status": "draft"
@@ -382,7 +458,7 @@
       "status": "draft"
     },
     "artifacts.page.none": {
-      "source": "a6d3ad2b17aef907",
+      "source": "bf0063aca22f3b0b",
       "status": "draft"
     },
     "artifacts.page.search": {

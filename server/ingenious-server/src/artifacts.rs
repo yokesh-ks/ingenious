@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use api_types::{
-    Artifact, ArtifactFolder, ArtifactFolderRequest, ArtifactKind, ArtifactVersion,
-    MoveArtifactRequest, SessionEvent,
+    Artifact, ArtifactFolder, ArtifactFolderRequest, ArtifactFromTemplate, ArtifactKind,
+    ArtifactVersion, CreateArtifactFromTemplateRequest, MoveArtifactRequest, SessionEvent,
 };
 use axum::{
     extract::{Path, State},
@@ -35,6 +35,7 @@ pub fn api_router() -> Router<Arc<AppState>> {
         .route("/artifacts/{id}/versions", get(list_versions))
         .route("/artifacts/{id}/versions/{version}/restore", post(restore))
         .route("/artifacts/{id}/folder", put(move_artifact))
+        .route("/artifacts/from-template", post(from_template))
         .route("/artifact-folders", get(list_folders).post(create_folder))
         .route(
             "/artifact-folders/{id}",
@@ -185,6 +186,100 @@ async fn delete_folder(
     } else {
         Err(no_folder(&id))
     }
+}
+
+/// The name a kind is stored and published under.
+fn kind_name(kind: ArtifactKind) -> &'static str {
+    match kind {
+        ArtifactKind::Doc => "doc",
+        ArtifactKind::Slides => "slides",
+        ArtifactKind::Sheet => "sheet",
+        ArtifactKind::Design => "design",
+        ArtifactKind::Dashboard => "dashboard",
+        ArtifactKind::Whiteboard => "whiteboard",
+        ArtifactKind::Other => "other",
+    }
+}
+
+/// Starts a new artifact from its kind's template, in a new chat whose
+/// agent is asked to fill it in (issue #456).
+async fn from_template(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateArtifactFromTemplateRequest>,
+) -> Result<(StatusCode, Json<ArtifactFromTemplate>), ApiFailure> {
+    let kind = kind_name(request.kind);
+    let title = request.title.trim().to_owned();
+    if title.is_empty() {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "a new artifact needs a title",
+        ));
+    }
+    let html = artifacts::template(kind, &title).ok_or_else(|| {
+        ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            format!("there is no template for {kind}"),
+        )
+    })?;
+    if let Some(folder_id) = &request.folder_id {
+        db::artifacts::get_folder(&state.db, folder_id)
+            .await
+            .map_err(db_failure)?
+            .ok_or_else(|| no_folder(folder_id))?;
+    }
+    let Json(mut session) = crate::projects::create_chat(State(state.clone()), None).await?;
+    let now = services::projects::now_ms() as i64;
+    let session_id = session.id.clone();
+    let page_title = title.clone();
+    let stored = blocking(move || {
+        artifacts::publish(
+            &artifacts::default_root(),
+            artifacts::Publish {
+                session_id: &session_id,
+                id: None,
+                base: None,
+                title: &page_title,
+                html: &html,
+                kind: Some(kind),
+            },
+            now,
+        )
+    })
+    .await??;
+    artifacts::index(&state.db, &stored)
+        .await
+        .map_err(db_failure)?;
+    if let Some(folder_id) = &request.folder_id {
+        db::artifacts::move_to_folder(&state.db, &stored.id, Some(folder_id))
+            .await
+            .map_err(db_failure)?;
+    }
+    // The chat is named after the page it fills in.
+    db::touch_session(&state.db, &session.id, Some(&title), now)
+        .await
+        .map_err(db_failure)?;
+    session.title = title.clone();
+    let message = artifacts::template_message(&stored, request.brief.as_deref());
+    if let Err(err) = services::projects::record_message(&state.db, &session.id, &message).await {
+        tracing::warn!(%err, session = %session.id, "cannot record a template session's message");
+    }
+    if let Err(err) = state.agent.send_message(&session.id, &message) {
+        state.events.publish(SessionEvent::Error {
+            session_id: session.id.clone(),
+            message: format!("The session could not start: {err}"),
+        });
+    }
+    let row = db::artifacts::get(&state.db, &stored.id)
+        .await
+        .map_err(db_failure)?
+        .ok_or_else(|| ApiFailure::internal("the new artifact is not indexed"))?;
+    Ok((
+        StatusCode::CREATED,
+        Json(ArtifactFromTemplate {
+            artifact: summary(row),
+            session,
+        }),
+    ))
 }
 
 /// Moves an artifact into a folder, or back to the top level.
@@ -376,6 +471,80 @@ mod tests {
             terminals: Default::default(),
             settings: Default::default(),
         })
+    }
+
+    struct NoModel;
+    impl agent::model::ModelClient for NoModel {
+        fn stream(
+            &self,
+            _: agent::model::ModelRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<agent::model::ModelEvent, agent::model::ModelError>>
+        {
+            tokio::sync::mpsc::channel(1).1
+        }
+    }
+
+    #[tokio::test]
+    async fn a_template_starts_an_artifact_in_a_chat_that_fills_it() {
+        crate::test_support::chat_data_dir();
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::new(Arc::new(NoModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let none = from_template(
+            State(state.clone()),
+            Json(CreateArtifactFromTemplateRequest {
+                kind: ArtifactKind::Other,
+                title: "Page".into(),
+                folder_id: None,
+                brief: None,
+            }),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(none.into_response().status(), StatusCode::BAD_REQUEST);
+
+        let (_, Json(folder)) = create_folder(
+            State(state.clone()),
+            Json(ArtifactFolderRequest {
+                name: "Plans".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        let (status, Json(made)) = from_template(
+            State(state.clone()),
+            Json(CreateArtifactFromTemplateRequest {
+                kind: ArtifactKind::Whiteboard,
+                title: "Launch ideas".into(),
+                folder_id: Some(folder.id.clone()),
+                brief: Some("Ideas for the launch".into()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(made.artifact.kind, ArtifactKind::Whiteboard);
+        assert_eq!(made.artifact.title, "Launch ideas");
+        assert_eq!(made.artifact.session_id, made.session.id);
+        assert_eq!(made.artifact.folder_id.as_deref(), Some(folder.id.as_str()));
+
+        let (_, html) = artifacts::read(&artifacts::default_root(), &made.artifact.id).unwrap();
+        assert!(html.contains("<h1>Launch ideas</h1>"), "{html}");
+        assert_eq!(made.session.title, "Launch ideas");
+        let chat = db::get_session(&state.db, &made.session.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            chat.title, "Launch ideas",
+            "the chat is named after the page"
+        );
     }
 
     #[tokio::test]

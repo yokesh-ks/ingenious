@@ -329,6 +329,29 @@ pub struct ArtifactFolderRequest {
     pub name: String,
 }
 
+/// Body of `POST /api/artifacts/from-template`: a new artifact of `kind`
+/// from its template, with a chat to fill it in (issue #456).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateArtifactFromTemplateRequest {
+    pub kind: ArtifactKind,
+    /// The page's title until the agent names it.
+    pub title: String,
+    /// The folder to put it in, if any.
+    #[serde(default)]
+    pub folder_id: Option<String>,
+    /// What it should hold, for the agent to start from.
+    #[serde(default)]
+    pub brief: Option<String>,
+}
+
+/// What `POST /api/artifacts/from-template` made: the artifact and the chat
+/// that fills it in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ArtifactFromTemplate {
+    pub artifact: Artifact,
+    pub session: Session,
+}
+
 /// Body of `PUT /api/artifacts/{id}/folder`: the folder to move it to, or
 /// `null` for the top level.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -346,6 +369,7 @@ pub enum ArtifactKind {
     Sheet,
     Design,
     Dashboard,
+    Whiteboard,
     Other,
 }
 
@@ -358,6 +382,7 @@ impl ArtifactKind {
             "sheet" => Self::Sheet,
             "design" => Self::Design,
             "dashboard" => Self::Dashboard,
+            "whiteboard" => Self::Whiteboard,
             _ => Self::Other,
         }
     }
@@ -2369,6 +2394,8 @@ pub fn typescript_bindings() -> String {
         ArtifactFolder::decl(&cfg),
         ArtifactFolderRequest::decl(&cfg),
         MoveArtifactRequest::decl(&cfg),
+        CreateArtifactFromTemplateRequest::decl(&cfg),
+        ArtifactFromTemplate::decl(&cfg),
         WorkItem::decl(&cfg),
         WorkItemState::decl(&cfg),
         WorkSessionStatus::decl(&cfg),

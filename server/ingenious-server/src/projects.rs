@@ -1300,7 +1300,7 @@ pub(crate) async fn create_session(
 /// Starts a chat: a session with no project whose agent works in a new
 /// scratch folder (PRD §6.2 Chats), in a chat folder when the body names
 /// one, starting with that folder's instruction.
-async fn create_chat(
+pub(crate) async fn create_chat(
     State(state): State<Arc<AppState>>,
     body: Option<Json<CreateSessionRequest>>,
 ) -> ApiResult<Session> {

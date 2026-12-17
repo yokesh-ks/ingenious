@@ -2,6 +2,7 @@
 //! published, found by search, filtered by type and owner, shown as a grid
 //! or a list in the order the user chose.
 
+pub mod create;
 pub mod folders;
 pub mod page;
 
@@ -97,12 +98,13 @@ impl Anyone {
 }
 
 /// The kinds the Type filter offers, after All.
-pub const KINDS: [ArtifactKind; 6] = [
+pub const KINDS: [ArtifactKind; 7] = [
     ArtifactKind::Doc,
     ArtifactKind::Slides,
     ArtifactKind::Sheet,
     ArtifactKind::Design,
     ArtifactKind::Dashboard,
+    ArtifactKind::Whiteboard,
     ArtifactKind::Other,
 ];
 
@@ -114,6 +116,7 @@ pub fn kind_value(kind: ArtifactKind) -> &'static str {
         ArtifactKind::Sheet => "sheet",
         ArtifactKind::Design => "design",
         ArtifactKind::Dashboard => "dashboard",
+        ArtifactKind::Whiteboard => "whiteboard",
         ArtifactKind::Other => "other",
     }
 }

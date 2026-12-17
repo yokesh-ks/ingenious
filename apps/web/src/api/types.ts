@@ -204,13 +204,29 @@ restored_from: number | null,
  */
 url: string, };
 
-export type ArtifactKind = "doc" | "slides" | "sheet" | "design" | "dashboard" | "other";
+export type ArtifactKind = "doc" | "slides" | "sheet" | "design" | "dashboard" | "whiteboard" | "other";
 
 export type ArtifactFolder = { id: string, name: string, created_at: number, updated_at: number, };
 
 export type ArtifactFolderRequest = { name: string, };
 
 export type MoveArtifactRequest = { folder_id: string | null, };
+
+export type CreateArtifactFromTemplateRequest = { kind: ArtifactKind, 
+/**
+ * The page's title until the agent names it.
+ */
+title: string, 
+/**
+ * The folder to put it in, if any.
+ */
+folder_id: string | null, 
+/**
+ * What it should hold, for the agent to start from.
+ */
+brief: string | null, };
+
+export type ArtifactFromTemplate = { artifact: Artifact, session: Session, };
 
 export type WorkItem = { id: string, 
 /**

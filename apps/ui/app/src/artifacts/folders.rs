@@ -51,6 +51,9 @@ enum Edit {
 #[component]
 pub fn FolderBar(
     folders: Vec<ArtifactFolder>,
+    /// Set by the New menu's New folder entry; the bar opens its form and
+    /// clears it.
+    mut ask_new: Signal<bool>,
     selected: Option<String>,
     onselect: EventHandler<Option<String>>,
     onchange: EventHandler<Vec<ArtifactFolder>>,
@@ -59,6 +62,14 @@ pub fn FolderBar(
     let mut edit = use_signal(|| Edit::Idle);
     let mut name = use_signal(String::new);
     let mut error = use_signal(|| None::<String>);
+    use_effect(move || {
+        if ask_new() {
+            name.set(String::new());
+            error.set(None);
+            edit.set(Edit::New);
+            ask_new.set(false);
+        }
+    });
     let picked = selected
         .as_ref()
         .and_then(|id| folders.iter().find(|f| &f.id == id))

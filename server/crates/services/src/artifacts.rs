@@ -33,7 +33,15 @@ pub struct Stored {
 
 /// The kinds of page an artifact can be, for the Artifacts screen's Type
 /// filter. `other` is the default.
-pub const KINDS: [&str; 6] = ["doc", "slides", "sheet", "design", "dashboard", "other"];
+pub const KINDS: [&str; 7] = [
+    "doc",
+    "slides",
+    "sheet",
+    "design",
+    "dashboard",
+    "whiteboard",
+    "other",
+];
 
 fn other() -> String {
     "other".into()
@@ -337,6 +345,86 @@ pub async fn index(pool: &SqlitePool, stored: &Stored) -> Result<(), db::DbError
     .await
 }
 
+/// The starting page of each kind the New menu offers (issue #456), with
+/// the title each page carries until it is named.
+const TEMPLATES: [(&str, &str, &str); 6] = [
+    (
+        "doc",
+        "Untitled doc",
+        include_str!("../templates/artifacts/doc.html"),
+    ),
+    (
+        "slides",
+        "Untitled deck",
+        include_str!("../templates/artifacts/slides.html"),
+    ),
+    (
+        "sheet",
+        "Untitled sheet",
+        include_str!("../templates/artifacts/sheet.html"),
+    ),
+    (
+        "design",
+        "Untitled design",
+        include_str!("../templates/artifacts/design.html"),
+    ),
+    (
+        "dashboard",
+        "Untitled dashboard",
+        include_str!("../templates/artifacts/dashboard.html"),
+    ),
+    (
+        "whiteboard",
+        "Untitled whiteboard",
+        include_str!("../templates/artifacts/whiteboard.html"),
+    ),
+];
+
+/// `text` made safe to put in HTML.
+fn escape_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// The starting page for a new artifact of `kind`, titled `title`; none
+/// for a kind with no template.
+pub fn template(kind: &str, title: &str) -> Option<String> {
+    let (_, untitled, html) = TEMPLATES.iter().find(|(k, _, _)| *k == kind)?;
+    Some(html.replace(untitled, &escape_html(title)))
+}
+
+/// What the agent is asked when a new artifact starts from a template:
+/// to fill it in, from `brief` when the user gave one, by republishing the
+/// same artifact.
+pub fn template_message(stored: &Stored, brief: Option<&str>) -> String {
+    let opening = format!(
+        "I started a new {kind} artifact, \"{title}\", from a template (artifact_id {id}, version {version}).",
+        kind = stored.kind,
+        title = stored.title,
+        id = stored.id,
+        version = stored.version,
+    );
+    let ask = match brief.map(str::trim).filter(|b| !b.is_empty()) {
+        Some(brief) => format!("Fill it in: {brief}"),
+        None => "Ask me what it should hold, then fill it in.".to_owned(),
+    };
+    format!(
+        "{opening}\n\n{ask}\n\nKeep its layout and publish each change with publish_artifact, using artifact_id {id} and base_version {version}.",
+        id = stored.id,
+        version = stored.version,
+    )
+}
+
 /// The policy an artifact page is served with. `sandbox` gives the page an
 /// origin of its own, so it cannot read the app's cookies or call its API;
 /// it may run its own inline scripts and styles and show inline images,
@@ -349,6 +437,38 @@ pub const CONTENT_SECURITY_POLICY: &str = "sandbox allow-scripts allow-popups al
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_but_other_has_a_titled_template() {
+        for kind in KINDS {
+            let page = template(kind, "Q3 <plan>");
+            if kind == "other" {
+                assert!(page.is_none());
+                continue;
+            }
+            let page = page.unwrap();
+            assert!(page.contains("<title>Q3 &lt;plan&gt;</title>"), "{kind}");
+            assert!(!page.contains("Untitled"), "{kind}");
+        }
+    }
+
+    #[test]
+    fn the_template_message_names_the_artifact_and_the_brief() {
+        let stored = Stored {
+            id: "a1".into(),
+            title: "Plan".into(),
+            version: 1,
+            session_id: "s1".into(),
+            created_at: 0,
+            updated_at: 0,
+            kind: "doc".into(),
+        };
+        let asked = template_message(&stored, Some(" A launch plan "));
+        assert!(asked.contains("artifact_id a1"));
+        assert!(asked.contains("base_version 1"));
+        assert!(asked.contains("Fill it in: A launch plan"));
+        assert!(template_message(&stored, None).contains("Ask me what it should hold"));
+    }
 
     fn page<'a>(
         session_id: &'a str,
