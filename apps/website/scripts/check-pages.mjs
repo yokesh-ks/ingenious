@@ -6,6 +6,8 @@
 // - every image has alt text (empty for decoration);
 // - every link and button has a name a screen reader can say;
 // - ids are unique;
+// - every link inside the site leads to a built page, and every page is
+//   linked from another one;
 // - the text colours the site uses contrast with their grounds at 4.5:1
 //   or more, in the light and the dark theme.
 
@@ -57,6 +59,33 @@ export function checkPage(html) {
   const ids = [...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) {
     problems.push(`id "${id}" is used more than once`);
+  }
+  return problems;
+}
+
+// Links inside the site: `pages` maps each page's URL path (under
+// `base`) to its HTML. Returns the problems found.
+export function checkLinks(pages, base = "/") {
+  const problems = [];
+  const linked = new Set();
+  for (const [from, html] of Object.entries(pages)) {
+    for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)) {
+      if (/^[a-z]+:|^\/\//i.test(href) || href.startsWith("#")) continue;
+      const path = new URL(href, `https://site${from}`).pathname;
+      const target = path.endsWith("/") ? path : `${path}/`;
+      if (!target.startsWith(base)) {
+        problems.push(`${from}: link to ${href} is outside the base path ${base}`);
+      } else if (!(target in pages)) {
+        problems.push(`${from}: link to ${href} leads to no page`);
+      } else if (target !== from) {
+        linked.add(target);
+      }
+    }
+  }
+  for (const path of Object.keys(pages)) {
+    if (path !== base && path !== `${base}404/` && !linked.has(path)) {
+      problems.push(`${path}: no other page links here`);
+    }
   }
   return problems;
 }
@@ -121,9 +150,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = [];
   const found = pages(dist);
   if (found.length === 0) problems.push("dist/ has no pages; run npm run build first");
+  const base = (process.env.SITE_BASE ?? "/").replace(/\/?$/, "/");
+  const byUrl = {};
   for (const path of found) {
-    for (const p of checkPage(readFileSync(path, "utf8"))) problems.push(`${relative(root, path)}: ${p}`);
+    const html = readFileSync(path, "utf8");
+    for (const p of checkPage(html)) problems.push(`${relative(root, path)}: ${p}`);
+    const page = relative(dist, path).replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "/");
+    byUrl[`${base}${page}`] = html;
   }
+  problems.push(...checkLinks(byUrl, base));
   const tokens = readFileSync(join(root, "..", "..", "docs", "design", "tokens.css"), "utf8");
   for (const p of checkContrast(tokens)) problems.push(`docs/design/tokens.css: ${p}`);
   if (problems.length) {

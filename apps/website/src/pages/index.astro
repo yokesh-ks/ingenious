@@ -3,7 +3,7 @@ import Base from "../layouts/Base.astro";
 import CopyCommand from "../components/CopyCommand.astro";
 import { areas } from "../data/areas";
 import { everywhere, surfaces } from "../data/surfaces";
-import { installCommand, repository } from "../data/site";
+import { installCommand, repository, withBase } from "../data/site";
 ---
 
 <Base
@@ -48,8 +48,10 @@ import { installCommand, repository } from "../data/site";
     <ul class="grid areas">
       {
         areas.map((area) => (
-          <li class="card">
-            <h3>{area.name}</h3>
+          <li class="card linked">
+            <h3>
+              <a href={withBase(`/features/${area.slug}/`)}>{area.name}</a>
+            </h3>
             <p>{area.summary}</p>
           </li>
         ))
@@ -178,6 +180,30 @@ import { installCommand, repository } from "../data/site";
   }
   .card h3 {
     margin-bottom: var(--space-2);
+  }
+  .linked {
+    position: relative;
+  }
+  .linked a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  /* The whole card opens the area's page; the link stays the h3's text. */
+  .linked a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+  }
+  .linked:hover {
+    border-color: var(--line-strong);
+  }
+  .linked:hover a {
+    text-decoration: underline;
+  }
+  .linked:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .card p {
     margin: 0;

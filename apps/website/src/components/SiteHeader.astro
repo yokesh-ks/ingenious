@@ -2,14 +2,12 @@
 // The bar at the top of every page: the mark, the name and the sections.
 import mark from "../../../../docs/design/assets/Logos/clan-mark.svg?url";
 import markReversed from "../../../../docs/design/assets/Logos/clan-mark-reversed.svg?url";
-import { repository } from "../data/site";
-
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+import { repository, withBase } from "../data/site";
 ---
 
 <header class="site-header">
   <div class="wrap bar">
-    <a class="brand" href={base}>
+    <a class="brand" href={withBase("/")}>
       <picture>
         <source srcset={markReversed} media="(prefers-color-scheme: dark)" />
         <img src={mark} alt="" width="28" height="28" />
@@ -18,8 +16,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     </a>
     <nav aria-label="Main">
       <ul>
-        <li><a href={`${base}#features`}>Features</a></li>
-        <li><a href={`${base}#surfaces`}>Surfaces</a></li>
+        <li><a href={withBase("/#features")}>Features</a></li>
+        <li><a href={withBase("/#surfaces")}>Surfaces</a></li>
         <li><a href={repository}>GitHub</a></li>
       </ul>
     </nav>

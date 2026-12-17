@@ -1,0 +1,86 @@
+---
+// One page per SideRail area (#599), built from src/data/areas.ts.
+import type { GetStaticPaths } from "astro";
+import Base from "../../layouts/Base.astro";
+import { areas, type Area } from "../../data/areas";
+import { withBase } from "../../data/site";
+
+export const getStaticPaths = (() =>
+  areas.map((area, i) => ({
+    params: { slug: area.slug },
+    props: { area, previous: areas[i - 1], next: areas[i + 1] },
+  }))) satisfies GetStaticPaths;
+
+interface Props {
+  area: Area;
+  previous?: Area;
+  next?: Area;
+}
+
+const { area, previous, next } = Astro.props;
+---
+
+<Base title={area.name} description={area.summary}>
+  <article class="wrap feature">
+    <nav aria-label="Breadcrumb" class="crumbs">
+      <a href={withBase("/#features")}>Features</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{area.name}</span>
+    </nav>
+    <h1>{area.name}</h1>
+    <p class="lead">{area.lead}</p>
+    <div class="points">
+      {
+        area.points.map((point) => (
+          <section>
+            <h2>{point.title}</h2>
+            <p>{point.text}</p>
+          </section>
+        ))
+      }
+    </div>
+    <nav aria-label="Other areas" class="pager">
+      {previous ? <a href={withBase(`/features/${previous.slug}/`)}>Previous: {previous.name}</a> : <span />}
+      {next ? <a href={withBase(`/features/${next.slug}/`)}>Next: {next.name}</a> : <span />}
+    </nav>
+  </article>
+</Base>
+
+<style>
+  .feature {
+    padding-block: var(--space-6);
+  }
+  .crumbs {
+    display: flex;
+    gap: var(--space-2);
+    color: var(--ink-muted);
+    margin-bottom: var(--space-5);
+  }
+  .lead {
+    max-width: 62ch;
+    font-size: 1.1875rem;
+    color: var(--ink-muted);
+    margin-bottom: var(--space-6);
+  }
+  .points {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-5) var(--space-6);
+  }
+  .points h2 {
+    font-size: 1.375rem;
+    margin-bottom: var(--space-2);
+  }
+  .points p {
+    color: var(--ink-muted);
+    margin: 0;
+  }
+  .pager {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-7);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--line);
+  }
+</style>

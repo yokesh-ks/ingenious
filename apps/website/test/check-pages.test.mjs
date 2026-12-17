@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkContrast, checkPage, contrast } from "../scripts/check-pages.mjs";
+import { checkContrast, checkLinks, checkPage, contrast } from "../scripts/check-pages.mjs";
 
 const page = (body) => `<!doctype html><html lang="en"><body><main>${body}</main></body></html>`;
 
@@ -35,4 +35,19 @@ test("contrast follows WCAG", () => {
   assert.equal(contrast("#000000", "#ffffff").toFixed(0), "21");
   const css = `[data-theme="light"] { --ink: #777777; --ground: #ffffff; }`;
   assert.ok(checkContrast(css).some((p) => p.includes("--ink on --ground")));
+});
+
+test("links inside the site lead to pages, and every page is linked", () => {
+  const pages = {
+    "/": `<a href="/a/">A</a><a href="https://example.org">out</a><a href="#top">top</a>`,
+    "/a/": `<a href="/">home</a><a href="../missing/">gone</a>`,
+    "/orphan/": "",
+  };
+  const problems = checkLinks(pages);
+  assert.deepEqual(problems, ["/a/: link to ../missing/ leads to no page", "/orphan/: no other page links here"]);
+});
+
+test("links respect the base path", () => {
+  const pages = { "/docs/": `<a href="/docs/a/">A</a><a href="/a/">wrong</a>`, "/docs/a/": "" };
+  assert.deepEqual(checkLinks(pages, "/docs/"), ["/docs/: link to /a/ is outside the base path /docs/"]);
 });

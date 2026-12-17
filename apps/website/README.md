@@ -20,7 +20,8 @@ npm run check-pages  # accessibility checks on the built pages in dist/
 `scripts/check-website.sh` runs all of these, as the `website` job in the
 build workflow does. The page checks look for a page language, one main
 landmark and one h1, headings that don't skip a level, alt text, named
-links and buttons, unique ids, and text colours that contrast with their
+links and buttons, unique ids, links inside the site that lead to a built
+page, pages that some other page links to, and text colours that contrast with their
 grounds at 4.5:1 in both themes.
 
 ## Design
@@ -36,7 +37,8 @@ reader's light or dark setting.
 - `src/layouts/` — the page layout.
 - `src/components/` — the header, footer and copyable command.
 - `src/data/` — the areas, surfaces and links the pages share.
-- `src/pages/` — one file per page.
+- `src/pages/` — one file per page; `features/[slug].astro` builds one
+  page per SideRail area from `src/data/areas.ts`.
 - `src/styles/` — the site's base styles, built on the tokens.
 - `scripts/lint.mjs` — the token and layout checks.
 - `scripts/check-pages.mjs` — the accessibility checks, tested in `test/`.
