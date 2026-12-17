@@ -24,6 +24,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let busy = live.state.read().running;
     let send_host = host.clone();
     let mut panel = use_signal(|| false);
+    let focus = crate::shell::prefs::use_shell_prefs().focus;
     let browser = use_memo(move || live.state.read().browser.clone());
     let mut tab = use_signal(|| 0u8);
     rsx! {
@@ -73,7 +74,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                     }
                 }
             }
-            if panel() {
+            if panel() && !focus() {
                 div { class: "fixed inset-0 z-30 flex md:static md:inset-auto md:z-auto",
                     WorkspacePanel {
                         key: "{session_id}",

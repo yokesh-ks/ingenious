@@ -3,6 +3,7 @@
 //! theme switch. Mirrors the React shell it replaces, with the same
 //! catalogue keys and the same stored preferences.
 
+pub mod keys;
 pub mod prefs;
 pub mod sections;
 
@@ -13,7 +14,8 @@ use protocol::types::Project;
 use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::t;
-use prefs::{Theme, set_sidebar, set_theme, use_shell_prefs};
+use keys::{Command, use_shortcuts};
+use prefs::{Theme, set_focus, set_sidebar, set_theme, use_shell_prefs};
 use sections::{SETTINGS, Section, section_for_path, settings_page};
 
 /// The sidebar's width, as the React shell had it.
@@ -25,12 +27,20 @@ pub fn Shell() -> Element {
     let route = use_route::<Route>();
     let section = section_for_path(&route.to_string());
     let prefs = use_shell_prefs();
-    let sidebar = section.filter(|s| s.has_sidebar() && (prefs.sidebar)());
+    use_shortcuts(move |command| match command {
+        Command::ToggleSidebar => set_sidebar(prefs, !(prefs.sidebar)()),
+        Command::ToggleFocusMode => set_focus(prefs, !(prefs.focus)()),
+    });
+    let focus = (prefs.focus)();
+    let sidebar = section.filter(|s| s.has_sidebar() && (prefs.sidebar)() && !focus);
     rsx! {
         div {
             "data-theme": prefs.drawn(),
+            "data-focus": if focus { "on" } else { "off" },
             class: "flex h-screen overflow-hidden bg-background text-foreground",
-            SideRail { active: section }
+            if !focus {
+                SideRail { active: section }
+            }
             if let Some(section) = sidebar {
                 aside {
                     class: "flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
@@ -248,7 +258,13 @@ fn Header(route: Route, section: Option<Section>) -> Element {
     }));
     let trail = crumbs(&route, section, project.read().clone().flatten());
     let last = trail.len().saturating_sub(1);
-    let can_open = section.is_some_and(Section::has_sidebar) && !(prefs.sidebar)();
+    let focus = (prefs.focus)();
+    let can_open = section.is_some_and(Section::has_sidebar) && !(prefs.sidebar)() && !focus;
+    let focus_label = if focus {
+        t("layout.focusMode.leave")
+    } else {
+        t("layout.focusMode.enter")
+    };
     let dark = prefs.drawn() == "dark";
     let switch = if dark {
         t("themeToggle.themeToggle.switchToLightTheme")
@@ -283,6 +299,18 @@ fn Header(route: Route, section: Option<Section>) -> Element {
                             }
                         }
                     }
+                }
+            }
+            button {
+                r#type: "button",
+                title: focus_label.clone(),
+                "aria-label": focus_label,
+                "aria-pressed": if focus { "true" } else { "false" },
+                class: if focus { "rounded-md bg-accent p-1" } else { "rounded-md p-1 hover:bg-accent" },
+                onclick: move |_| set_focus(prefs, !focus),
+                Icon {
+                    icon: if focus { IconType::Minimize2 } else { IconType::Maximize2 },
+                    class: "size-4",
                 }
             }
             crate::settings::remote_control::RemoteIndicator {}
@@ -324,12 +352,14 @@ mod tests {
         theme: Option<String>,
         sidebar: Option<String>,
         language: Option<String>,
+        #[props(default)] focus: Option<String>,
     ) -> Element {
         use_hook(|| {
             let fake = FakePlatform::new();
             for (key, value) in [
                 (prefs::THEME, &theme),
                 (prefs::SIDEBAR, &sidebar),
+                (prefs::FOCUS, &focus),
                 (crate::i18n::LANGUAGE, &language),
             ] {
                 if let Some(value) = value {
@@ -361,6 +391,7 @@ mod tests {
                 theme: theme.map(Into::into),
                 sidebar: sidebar.map(Into::into),
                 language: None,
+                focus: None,
             },
         );
         dom.rebuild_in_place();
@@ -406,6 +437,7 @@ mod tests {
                     theme: None,
                     sidebar: None,
                     language: Some(i18n::PSEUDO.id.into()),
+                    focus: None,
                 },
             );
             dom.rebuild_in_place();
@@ -418,6 +450,30 @@ mod tests {
             assert!(english.is_empty(), "{path}: untranslated {english:?}");
             assert!(html.contains('⟦'), "{path}: {html}");
         }
+    }
+
+    #[test]
+    fn focus_mode_hides_the_rail_and_sidebar_but_keeps_the_page() {
+        let mut dom = VirtualDom::new_with_props(
+            At,
+            AtProps {
+                path: "/settings/general".into(),
+                theme: None,
+                sidebar: None,
+                language: None,
+                focus: Some("on".into()),
+            },
+        );
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("data-focus=\"on\""), "{html}");
+        assert!(!html.contains("aria-label=\"Sections\""), "{html}");
+        assert!(html.contains("Turn off Focus Mode"), "{html}");
+        assert!(html.contains("aria-pressed=\"true\""), "{html}");
+
+        let normal = render("/settings/general", None, None);
+        assert!(normal.contains("data-focus=\"off\""));
+        assert!(normal.contains("Turn on Focus Mode"));
     }
 
     #[test]
@@ -483,6 +539,7 @@ mod tests {
                 theme: None,
                 sidebar: None,
                 language: Some("es".into()),
+                focus: None,
             },
         );
         dom.rebuild_in_place();

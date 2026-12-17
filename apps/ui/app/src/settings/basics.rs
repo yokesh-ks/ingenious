@@ -136,8 +136,9 @@ pub fn shortcut_label(keys: Keys, apple: bool) -> String {
 }
 
 /// Every keyboard shortcut, in the order the app binds them.
-pub const SHORTCUTS: [(&str, Keys); 10] = [
+pub const SHORTCUTS: [(&str, Keys); 11] = [
     ("settings.shortcut.toggleSidebar", Keys::Primary("B")),
+    ("settings.shortcut.toggleFocusMode", Keys::Shift(".")),
     ("settings.shortcut.toggleWorkspacePanel", Keys::Shift("B")),
     ("settings.shortcut.openWorkspaceFiles", Keys::Alt("P")),
     ("settings.shortcut.openANewTerminal", Keys::Control("`")),

@@ -1109,6 +1109,14 @@
       "source": "8f10b4e57121e256",
       "status": "draft"
     },
+    "layout.focusMode.enter": {
+      "source": "17fc62fbd1b4e006",
+      "status": "draft"
+    },
+    "layout.focusMode.leave": {
+      "source": "d995cb972d62f0ea",
+      "status": "draft"
+    },
     "layout.resizeHandle.dragToResizeDoubleClick": {
       "source": "44145690b3bd997e",
       "status": "draft"
@@ -4455,6 +4463,10 @@
     },
     "settings.shortcut.splitThePane": {
       "source": "03a459f0f2c97eee",
+      "status": "draft"
+    },
+    "settings.shortcut.toggleFocusMode": {
+      "source": "76fff75ef3799fdc",
       "status": "draft"
     },
     "settings.shortcut.toggleFullscreen": {

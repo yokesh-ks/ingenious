@@ -1,5 +1,6 @@
-//! The theme and the sidebar's state, kept in the stored preferences so
-//! they survive a reload on the web and a restart on the desktop.
+//! The theme, the sidebar's state and Focus Mode, kept in the stored
+//! preferences so they survive a reload on the web and a restart on the
+//! desktop.
 
 use dioxus::prelude::*;
 
@@ -9,6 +10,8 @@ use crate::capabilities::use_platform;
 pub const THEME: &str = "theme";
 /// The preference that holds whether the sidebar is open.
 pub const SIDEBAR: &str = "sidebar";
+/// The preference that holds whether Focus Mode is on (Issue #436).
+pub const FOCUS: &str = "focus";
 
 /// The theme a person chose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,12 +57,19 @@ pub fn sidebar_open(stored: Option<&str>) -> bool {
     stored != Some("closed")
 }
 
-/// The theme and sidebar state the shell reads and changes.
+/// Whether the stored Focus Mode is on; it starts off.
+pub fn focus_on(stored: Option<&str>) -> bool {
+    stored == Some("on")
+}
+
+/// The theme, sidebar state and Focus Mode the shell reads and changes.
 #[derive(Clone, Copy)]
 pub struct ShellPrefs {
     pub theme: Signal<Theme>,
     pub system_dark: Signal<bool>,
     pub sidebar: Signal<bool>,
+    /// Focus Mode hides the SideRail and side panels, leaving the work.
+    pub focus: Signal<bool>,
 }
 
 impl ShellPrefs {
@@ -77,6 +87,7 @@ pub fn use_shell_prefs_provider() -> ShellPrefs {
         theme: Signal::new(Theme::parse(platform.preferences.get(THEME).as_deref())),
         system_dark: Signal::new(false),
         sidebar: Signal::new(sidebar_open(platform.preferences.get(SIDEBAR).as_deref())),
+        focus: Signal::new(focus_on(platform.preferences.get(FOCUS).as_deref())),
     });
     let mut system_dark = prefs.system_dark;
     use_effect(move || {
@@ -113,6 +124,14 @@ pub fn set_sidebar(mut prefs: ShellPrefs, open: bool) {
         .set(SIDEBAR, if open { "open" } else { "closed" });
 }
 
+/// Turn Focus Mode on or off and remember it.
+pub fn set_focus(mut prefs: ShellPrefs, on: bool) {
+    prefs.focus.set(on);
+    let _ = consume_context::<platform::Platform>()
+        .preferences
+        .set(FOCUS, if on { "on" } else { "off" });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +152,12 @@ mod tests {
         assert!(sidebar_open(None));
         assert!(sidebar_open(Some("open")));
         assert!(!sidebar_open(Some("closed")));
+    }
+
+    #[test]
+    fn focus_mode_starts_off_until_turned_on() {
+        assert!(!focus_on(None));
+        assert!(!focus_on(Some("off")));
+        assert!(focus_on(Some("on")));
     }
 }
