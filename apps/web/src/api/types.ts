@@ -1028,7 +1028,7 @@ export type ReviewMetrics = { weeks: Array<ReviewMetricsWeek>,
  */
 first_review_ms: bigint | null, merge_ms: bigint | null, first_reviews: number, merged: number, findings_raised: number, findings_fixed: number, };
 
-export type SeverityCounts = { critical: bigint, high: bigint, medium: bigint, low: bigint, info: bigint, };
+export type SeverityCounts = { critical: number, high: number, medium: number, low: number, info: number, };
 
 export type SecurityOverview = { 
 /**
@@ -1042,15 +1042,69 @@ threats: SeverityCounts,
 /**
  * Scans run so far.
  */
-scans: bigint, 
+scans: number, 
 /**
  * Scans queued or running.
  */
-running: bigint, 
+running: number, 
 /**
  * When the latest scan started, in milliseconds.
  */
-last_scan_at: bigint | null, };
+last_scan_at: number | null, };
+
+export type StartSecurityScan = { 
+/**
+ * The repository (project) to scan.
+ */
+project_id: string, 
+/**
+ * The branch to scan; the working copy as it stands when empty.
+ */
+branch: string | null, 
+/**
+ * The scan type, e.g. `dependencies`.
+ */
+kind: string, };
+
+export type SecurityScan = { id: string, 
+/**
+ * The repository's folder.
+ */
+repo: string, branch: string | null, kind: string, 
+/**
+ * `queued`, `running`, `done` or `failed`.
+ */
+state: string, 
+/**
+ * The session the scan made in its repository.
+ */
+session_id: string | null, 
+/**
+ * Findings it reported.
+ */
+findings: number, 
+/**
+ * Why it failed, or what it skipped.
+ */
+error: string | null, created_at: number, started_at: number | null, finished_at: number | null, };
+
+export type SecurityFinding = { id: string, 
+/**
+ * `finding` or `threat`.
+ */
+kind: string, scan_id: string | null, repo: string, scanner: string, 
+/**
+ * `critical`, `high`, `medium`, `low` or `info`.
+ */
+severity: string, title: string, detail: string, package: string | null, version: string | null, advisory: string | null, 
+/**
+ * What to upgrade to, when a fix is known.
+ */
+fix: string | null, path: string | null, line: number | null, 
+/**
+ * `open`, `dismissed`, `false_positive` or `fixed`.
+ */
+status: string, status_reason: string | null, created_at: number, updated_at: number, };
 
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 

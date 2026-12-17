@@ -28,6 +28,7 @@ pub mod schedules;
 pub mod search;
 pub mod search_settings;
 pub mod secrets;
+pub mod security;
 pub mod session_search;
 pub mod stats;
 pub mod terminal;

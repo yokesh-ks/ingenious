@@ -103,6 +103,130 @@ pub async fn add_scan(
     Ok(id)
 }
 
+/// A scan as the Scans list shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct ScanRow {
+    pub id: String,
+    pub repo: String,
+    pub branch: Option<String>,
+    pub kind: String,
+    pub state: String,
+    pub session_id: Option<String>,
+    pub findings: i64,
+    pub error: Option<String>,
+    pub created_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
+}
+
+const SCAN_COLUMNS: &str = "id, repo, branch, kind, state, session_id, findings, error, \
+     created_at, started_at, finished_at";
+
+/// The scan `id`, if there is one.
+pub async fn scan(pool: &SqlitePool, id: &str) -> Result<Option<ScanRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SCAN_COLUMNS} FROM security_scans WHERE id = ?1"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// The latest scans, newest first.
+pub async fn scans(pool: &SqlitePool, limit: i64) -> Result<Vec<ScanRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SCAN_COLUMNS} FROM security_scans ORDER BY created_at DESC, rowid DESC LIMIT ?1"
+    ))
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Notes the session a scan works in.
+pub async fn set_scan_session(
+    pool: &SqlitePool,
+    id: &str,
+    session_id: &str,
+) -> Result<(), DbError> {
+    sqlx::query("UPDATE security_scans SET session_id = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(session_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Marks a scan as running.
+pub async fn start_scan(pool: &SqlitePool, id: &str, now: i64) -> Result<(), DbError> {
+    sqlx::query("UPDATE security_scans SET state = 'running', started_at = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Ends a scan: `done` or `failed`, with the findings it reported and a
+/// note on anything it could not do.
+pub async fn finish_scan(
+    pool: &SqlitePool,
+    id: &str,
+    state: &str,
+    findings: i64,
+    error: Option<&str>,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE security_scans SET state = ?2, findings = ?3, error = ?4, finished_at = ?5 \
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(state)
+    .bind(findings)
+    .bind(error)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// A finding as the Findings list shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct FindingRow {
+    pub id: String,
+    pub kind: String,
+    pub scan_id: Option<String>,
+    pub repo: String,
+    pub scanner: String,
+    pub severity: String,
+    pub title: String,
+    pub detail: String,
+    pub package: Option<String>,
+    pub version: Option<String>,
+    pub advisory: Option<String>,
+    pub fix: Option<String>,
+    pub path: Option<String>,
+    pub line: Option<i64>,
+    pub status: String,
+    pub status_reason: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// Findings (not threats), worst first, then newest.
+pub async fn findings(pool: &SqlitePool, limit: i64) -> Result<Vec<FindingRow>, DbError> {
+    Ok(sqlx::query_as(
+        "SELECT id, kind, scan_id, repo, scanner, severity, title, detail, package, version, \
+         advisory, fix, path, line, status, status_reason, created_at, updated_at \
+         FROM security_findings WHERE kind = 'finding' \
+         ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 \
+           WHEN 'low' THEN 3 ELSE 4 END, updated_at DESC, rowid DESC LIMIT ?1",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Open findings and threats by severity, in [`SEVERITIES`] order, and
 /// the scans.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -199,5 +323,48 @@ mod tests {
             (seen.scans, seen.running, seen.last_scan_at),
             (1, 1, Some(5))
         );
+    }
+
+    #[tokio::test]
+    async fn scans_move_from_queued_to_done_and_findings_list_worst_first() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        let id = add_scan(&pool, "/src/web", Some("main"), "dependencies", 1)
+            .await
+            .unwrap();
+        set_scan_session(&pool, &id, "s1").await.unwrap();
+        start_scan(&pool, &id, 2).await.unwrap();
+        assert_eq!(scan(&pool, &id).await.unwrap().unwrap().state, "running");
+        finish_scan(&pool, &id, "done", 2, Some("skipped pip-audit"), 3)
+            .await
+            .unwrap();
+        let seen = scans(&pool, 10).await.unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(
+            (
+                seen[0].state.as_str(),
+                seen[0].session_id.as_deref(),
+                seen[0].findings,
+                seen[0].finished_at
+            ),
+            ("done", Some("s1"), 2, Some(3))
+        );
+        assert!(scan(&pool, "nope").await.unwrap().is_none());
+
+        record_finding(&pool, &finding("a", "low", ""), 1)
+            .await
+            .unwrap();
+        record_finding(&pool, &finding("b", "critical", ""), 1)
+            .await
+            .unwrap();
+        record_finding(&pool, &finding("c", "high", "threat"), 1)
+            .await
+            .unwrap();
+        let listed: Vec<String> = findings(&pool, 10)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|f| f.severity)
+            .collect();
+        assert_eq!(listed, ["critical", "low"]);
     }
 }

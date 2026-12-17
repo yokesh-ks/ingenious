@@ -34,3 +34,33 @@ the next scan, its kind (`finding` or `threat`), severity, title and
 detail, and where they apply the package, version, advisory, fix, path and
 line. A finding reported again is updated and keeps its status, so one you
 dismissed stays dismissed.
+
+## Scans (#546)
+
+`POST /api/security/scans` with `{ project_id, branch?, kind }` starts a
+scan of a repository and answers it queued (202). It also makes a session
+in that repository, titled `Security scan: <type>`, which the Scans list
+links to. `GET /api/security/scans` lists the latest scans and
+`GET /api/security/findings` the findings, worst first.
+
+A scan copies the files each scanner reads into a folder of its own, from
+the branch when one is named (`git show <branch>:<file>`) or from the
+working copy, so the repository is never changed. Only files at the
+repository's root are read for now.
+
+| Scan type | Scanner | Reads | Runs |
+| --- | --- | --- | --- |
+| `dependencies` | `npm-audit` | `package-lock.json` | `npm audit --json --package-lock-only` |
+| `dependencies` | `cargo-audit` | `Cargo.lock` | `cargo audit --json --file Cargo.lock` |
+| `dependencies` | `pip-audit` | `requirements.txt` | `pip-audit -r requirements.txt -f json` |
+
+The tools are not bundled: a scanner whose tool is not installed is
+skipped and named in the scan's note. A scan ends `done` when at least
+one scanner ran, and `failed` when none did.
+
+Each report is read into the same finding: severity, title, package,
+installed version, advisory id and fix. `pip-audit` reports no severity
+and RustSec advisories often have none, so those count as medium unless a
+CVSS 3 vector rates them. A finding's fingerprint is
+`package@version:advisory`, so scanning again updates it and keeps its
+status.

@@ -7,10 +7,15 @@ use ts_rs::TS;
 /// Open findings or threats by severity.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SeverityCounts {
+    #[ts(type = "number")]
     pub critical: i64,
+    #[ts(type = "number")]
     pub high: i64,
+    #[ts(type = "number")]
     pub medium: i64,
+    #[ts(type = "number")]
     pub low: i64,
+    #[ts(type = "number")]
     pub info: i64,
 }
 
@@ -28,9 +33,79 @@ pub struct SecurityOverview {
     /// Open threats.
     pub threats: SeverityCounts,
     /// Scans run so far.
+    #[ts(type = "number")]
     pub scans: i64,
     /// Scans queued or running.
+    #[ts(type = "number")]
     pub running: i64,
     /// When the latest scan started, in milliseconds.
+    #[ts(type = "number | null")]
     pub last_scan_at: Option<i64>,
+}
+
+/// `POST /api/security/scans`: what to scan.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct StartSecurityScan {
+    /// The repository (project) to scan.
+    pub project_id: String,
+    /// The branch to scan; the working copy as it stands when empty.
+    #[serde(default)]
+    pub branch: Option<String>,
+    /// The scan type, e.g. `dependencies`.
+    pub kind: String,
+}
+
+/// A scan, as the Scans list shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityScan {
+    pub id: String,
+    /// The repository's folder.
+    pub repo: String,
+    pub branch: Option<String>,
+    pub kind: String,
+    /// `queued`, `running`, `done` or `failed`.
+    pub state: String,
+    /// The session the scan made in its repository.
+    pub session_id: Option<String>,
+    /// Findings it reported.
+    #[ts(type = "number")]
+    pub findings: i64,
+    /// Why it failed, or what it skipped.
+    pub error: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number | null")]
+    pub started_at: Option<i64>,
+    #[ts(type = "number | null")]
+    pub finished_at: Option<i64>,
+}
+
+/// A finding in the one model every scanner reports into.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityFinding {
+    pub id: String,
+    /// `finding` or `threat`.
+    pub kind: String,
+    pub scan_id: Option<String>,
+    pub repo: String,
+    pub scanner: String,
+    /// `critical`, `high`, `medium`, `low` or `info`.
+    pub severity: String,
+    pub title: String,
+    pub detail: String,
+    pub package: Option<String>,
+    pub version: Option<String>,
+    pub advisory: Option<String>,
+    /// What to upgrade to, when a fix is known.
+    pub fix: Option<String>,
+    pub path: Option<String>,
+    #[ts(type = "number | null")]
+    pub line: Option<i64>,
+    /// `open`, `dismissed`, `false_positive` or `fixed`.
+    pub status: String,
+    pub status_reason: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
 }

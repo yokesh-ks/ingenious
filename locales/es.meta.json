@@ -4093,6 +4093,26 @@
       "source": "a4c7df753bca9cff",
       "status": "draft"
     },
+    "security.finding.count.one": {
+      "source": "f50f38130030f73a",
+      "status": "draft"
+    },
+    "security.finding.count.other": {
+      "source": "1285c9e05be1d557",
+      "status": "draft"
+    },
+    "security.finding.fix": {
+      "source": "b0804973adb59e41",
+      "status": "draft"
+    },
+    "security.finding.package": {
+      "source": "6be6fe5b192310cf",
+      "status": "draft"
+    },
+    "security.finding.seen": {
+      "source": "f8a36d151cb5670a",
+      "status": "draft"
+    },
     "security.overview.criticalThreats.one": {
       "source": "860f5e1e7dbcaa52",
       "status": "draft"
@@ -4131,6 +4151,66 @@
     },
     "security.page.sections": {
       "source": "f7e1e304bfe99949",
+      "status": "draft"
+    },
+    "security.scan.branch": {
+      "source": "7a07940a2b62f185",
+      "status": "draft"
+    },
+    "security.scan.findings.one": {
+      "source": "a22afad77339a339",
+      "status": "draft"
+    },
+    "security.scan.findings.other": {
+      "source": "c8ab8618caf076be",
+      "status": "draft"
+    },
+    "security.scan.kind.dependencies": {
+      "source": "cbd13dc939a8ace0",
+      "status": "draft"
+    },
+    "security.scan.noRepositories": {
+      "source": "e87f355a1db0416e",
+      "status": "draft"
+    },
+    "security.scan.openSession": {
+      "source": "9c7682067a31dd35",
+      "status": "draft"
+    },
+    "security.scan.repository": {
+      "source": "2ad009915a807c75",
+      "status": "draft"
+    },
+    "security.scan.start": {
+      "source": "51e852166597a340",
+      "status": "draft"
+    },
+    "security.scan.starting": {
+      "source": "71a15a65889caeaf",
+      "status": "draft"
+    },
+    "security.scan.state.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "security.scan.state.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "security.scan.state.queued": {
+      "source": "3ec4da71c1a62754",
+      "status": "draft"
+    },
+    "security.scan.state.running": {
+      "source": "85994a70cd39166c",
+      "status": "draft"
+    },
+    "security.scan.type": {
+      "source": "9f899da0cc5adc70",
+      "status": "draft"
+    },
+    "security.scan.workingCopy": {
+      "source": "baa3bdcbeedb6c15",
       "status": "draft"
     },
     "security.section.connections": {

@@ -6,6 +6,8 @@
 use dioxus::prelude::*;
 use protocol::types::{SecurityOverview, SeverityCounts};
 
+mod scans;
+
 use crate::app::Route;
 use crate::i18n::{count, t, tf, tn};
 use crate::settings::{Failure, Load, use_load};
@@ -118,6 +120,10 @@ pub fn SecurityPage(section: String) -> Element {
                 }
                 if on == SECTIONS[0] {
                     Overview {}
+                } else if on == SECTIONS[1] {
+                    scans::Findings {}
+                } else if on == SECTIONS[6] {
+                    scans::Scans {}
                 } else {
                     Empty { text: t(on.empty) }
                 }
