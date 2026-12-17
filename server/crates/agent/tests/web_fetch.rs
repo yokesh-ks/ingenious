@@ -60,6 +60,7 @@ const ARTICLE: &str = r#"<html><head><title>Release notes</title>
 /// slow one.
 async fn serve() -> String {
     let flaky = Arc::new(AtomicUsize::new(0));
+    let count = Arc::new(AtomicUsize::new(0));
     let app = Router::new()
         .route("/article", get(|| async { Html(ARTICLE) }))
         .route("/moved", get(|| async { Redirect::permanent("/article") }))
@@ -92,6 +93,18 @@ async fn serve() -> String {
             }),
         )
         .route("/plain", get(|| async { "just text" }))
+        .route("/to-private", get(|| async { Redirect::temporary("http://[::1]/article") }))
+        .route(
+            "/image",
+            get(|| async { ([(axum::http::header::CONTENT_TYPE, "image/png")], "\u{89}PNG") }),
+        )
+        .route(
+            "/count",
+            get(move || {
+                let count = count.clone();
+                async move { (count.fetch_add(1, Ordering::SeqCst) + 1).to_string() }
+            }),
+        )
         .route("/gone", get(|| async { (StatusCode::NOT_FOUND, "no such page") }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -118,7 +131,7 @@ async fn fetch(url: &str, network: bool) -> (String, bool, Option<Value>) {
     });
     let events = EventService::new();
     let mut rx = events.subscribe();
-    let agent = Agent::new(model, events);
+    let agent = Agent::new(model, events).with_web_limits(local());
     agent.open_session("s1", ToolBox::new(&root));
     let mut policy = Policy::project(&root);
     policy.network = network;
@@ -227,14 +240,24 @@ async fn an_article_comes_back_as_markdown_with_its_title_and_links() {
     );
 }
 
+/// The default limits, with the test server's loopback address allowed.
+fn local() -> web::Limits {
+    web::Limits {
+        allowed: vec![std::net::Ipv4Addr::LOCALHOST.into()],
+        ..Default::default()
+    }
+}
+
 fn quick() -> web::Limits {
     web::Limits {
+        allowed: vec![std::net::Ipv4Addr::LOCALHOST.into()],
         timeout: Duration::from_secs(1),
         max_bytes: 1_000,
         max_chars: 500,
         retries: 2,
         backoff: Duration::from_millis(10),
         redirects: 3,
+        ..Default::default()
     }
 }
 
@@ -281,4 +304,116 @@ async fn size_and_time_limits_stop_large_and_slow_pages() {
         "{}",
         outcome.output
     );
+}
+
+#[tokio::test]
+async fn private_loopback_and_link_local_addresses_are_refused() {
+    let base = serve().await;
+    let port = base.rsplit(':').next().unwrap();
+    for url in [
+        format!("{base}/article"),
+        format!("http://localhost:{port}/article"),
+        format!("http://[::1]:{port}/article"),
+        "http://169.254.169.254/latest/meta-data".to_string(),
+        "http://10.0.0.1/".to_string(),
+        "http://[fd00::1]/".to_string(),
+        "http://[::ffff:192.168.1.1]/".to_string(),
+    ] {
+        let (outcome, meta) = web::fetch(&url, &web::Limits::default()).await;
+        assert!(outcome.is_error, "{url}");
+        assert!(
+            outcome.output.contains("refused to fetch"),
+            "{url}: {}",
+            outcome.output
+        );
+        assert!(meta.is_none());
+    }
+
+    // A redirect cannot lead into the user's own network either.
+    let (outcome, _) = web::fetch(&format!("{base}/to-private"), &quick()).await;
+    assert!(outcome.is_error);
+    assert!(
+        outcome
+            .output
+            .contains("refused to fetch http://[::1]/article"),
+        "{}",
+        outcome.output
+    );
+}
+
+#[test]
+fn only_public_addresses_count_as_public() {
+    for private in [
+        "127.0.0.1",
+        "10.1.2.3",
+        "172.16.0.1",
+        "192.168.0.1",
+        "169.254.1.1",
+        "100.64.0.1",
+        "0.0.0.0",
+        "255.255.255.255",
+        "224.0.0.1",
+        "::1",
+        "::",
+        "fe80::1",
+        "fc00::1",
+        "::ffff:127.0.0.1",
+        "64:ff9b::a00:1",
+        "2001:db8::1",
+    ] {
+        assert!(web::is_private(private.parse().unwrap()), "{private}");
+    }
+    for public in [
+        "1.1.1.1",
+        "93.184.216.34",
+        "2606:4700::1111",
+        "64:ff9b::101:101",
+    ] {
+        assert!(!web::is_private(public.parse().unwrap()), "{public}");
+    }
+}
+
+#[tokio::test]
+async fn only_text_like_content_is_read() {
+    let base = serve().await;
+    let (outcome, meta) = web::fetch(&format!("{base}/image"), &quick()).await;
+    assert!(outcome.is_error);
+    assert!(outcome.output.contains("image/png"), "{}", outcome.output);
+    assert!(
+        outcome.output.contains("reads only text"),
+        "{}",
+        outcome.output
+    );
+    assert_eq!(meta.unwrap()["content_type"], "image/png");
+}
+
+#[tokio::test]
+async fn a_fetched_page_is_kept_with_its_time_and_source_until_it_expires() {
+    let base = serve().await;
+    let fetcher = web::Fetcher::new(local());
+    let url = format!("{base}/count");
+    let (first, meta) = fetcher.fetch(&url).await;
+    assert_eq!(first.output, "1");
+    let meta = meta.unwrap();
+    assert_eq!(meta["cached"], false);
+    assert_eq!(meta["url"], url);
+    let fetched_at = meta["fetched_at"].as_u64().unwrap();
+    assert!(meta["expires_at"].as_u64().unwrap() > fetched_at);
+
+    let (again, meta) = fetcher.fetch(&url).await;
+    assert_eq!(again.output, "1");
+    let meta = meta.unwrap();
+    assert_eq!(meta["cached"], true);
+    assert_eq!(meta["fetched_at"].as_u64(), Some(fetched_at));
+    assert_eq!(meta["url"], url);
+
+    let short = web::Fetcher::new(web::Limits {
+        cache_ttl: Duration::from_millis(50),
+        ..local()
+    });
+    assert_eq!(short.fetch(&url).await.0.output, "2");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (fresh, meta) = short.fetch(&url).await;
+    assert_eq!(fresh.output, "3");
+    assert_eq!(meta.unwrap()["cached"], false);
 }

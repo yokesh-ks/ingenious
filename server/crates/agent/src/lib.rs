@@ -339,6 +339,9 @@ pub struct Agent {
     /// The user's global rules, preferences and switches (PRD 2.0 §15
     /// Rules & Memory); `None` adds nothing to the prompt.
     user_rules: Option<user_rules::UserRules>,
+    /// Fetches pages for web_fetch and keeps them for a while (PRD 2.0
+    /// §8.5).
+    web: Arc<web::Fetcher>,
 }
 
 impl Agent {
@@ -371,7 +374,14 @@ impl Agent {
             hooks: None,
             user_rules: None,
             user_browser: browser::user_tab::Locator::default(),
+            web: Arc::default(),
         }
+    }
+
+    /// Fetches pages for web_fetch within `limits` instead of the defaults.
+    pub fn with_web_limits(mut self, limits: web::Limits) -> Self {
+        self.web = Arc::new(web::Fetcher::new(limits));
+        self
     }
 
     /// Finds the user's own browser through `locator` instead of the
@@ -3628,7 +3638,7 @@ impl Agent {
                 ),
                 None,
             ),
-            Some(url) => fetch_text(url).await,
+            Some(url) => self.web.fetch(url).await,
         };
         let outcome = hooks.finish(outcome).await;
         let ended_at = services::log::now_ms();
@@ -4307,12 +4317,6 @@ async fn run_subagent_tool(
         None,
         started_at,
     )
-}
-
-/// Fetches `url` within the default limits and returns its text and
-/// details, or why it failed.
-async fn fetch_text(url: &str) -> (tools::ToolOutcome, Option<serde_json::Value>) {
-    web::fetch(url, &web::Limits::default()).await
 }
 
 /// The path a tool call works on, and whether it is a folder, for tools

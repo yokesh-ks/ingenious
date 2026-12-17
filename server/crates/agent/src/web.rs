@@ -3,10 +3,23 @@
 //! and turns an HTML page into readable Markdown: its title and
 //! description, then the main content with headings, links, images,
 //! lists, code and tables. Menus, headers, footers and forms are left out.
+//!
+//! It refuses private, loopback and link-local addresses, after DNS and on
+//! every redirect, so a page cannot steer it into the user's own network.
+//! It reads only text-like content types, and keeps each page for a while
+//! with the time and address it came from.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
-use reqwest::Url;
+use reqwest::{
+    dns::{Addrs, Name, Resolve, Resolving},
+    Url,
+};
 use serde_json::json;
 
 use crate::tools::ToolOutcome;
@@ -26,6 +39,11 @@ pub struct Limits {
     pub backoff: Duration,
     /// The most redirects followed.
     pub redirects: usize,
+    /// Private or local addresses that may still be fetched, for tests;
+    /// every other private, loopback or link-local address is refused.
+    pub allowed: Vec<IpAddr>,
+    /// How long a fetched page is kept; zero keeps nothing.
+    pub cache_ttl: Duration,
 }
 
 impl Default for Limits {
@@ -37,8 +55,259 @@ impl Default for Limits {
             retries: 2,
             backoff: Duration::from_millis(500),
             redirects: 5,
+            allowed: Vec::new(),
+            cache_ttl: Duration::from_secs(15 * 60),
         }
     }
+}
+
+/// The most pages a [`Fetcher`] keeps.
+const CACHE_SIZE: usize = 100;
+
+/// Fetches pages within its limits and keeps each successful one for
+/// `cache_ttl`, so asking again soon reads the kept copy.
+pub struct Fetcher {
+    limits: Limits,
+    cache: Mutex<HashMap<String, Cached>>,
+}
+
+struct Cached {
+    expires: Instant,
+    outcome: ToolOutcome,
+}
+
+impl Default for Fetcher {
+    fn default() -> Self {
+        Self::new(Limits::default())
+    }
+}
+
+impl Fetcher {
+    pub fn new(limits: Limits) -> Self {
+        Self {
+            limits,
+            cache: Mutex::default(),
+        }
+    }
+
+    /// Fetches `url`, or reads it from the cache while its copy is fresh.
+    /// The details say when it was fetched, whether it came from the cache
+    /// and when the copy expires.
+    pub async fn fetch(&self, url: &str) -> (ToolOutcome, Option<serde_json::Value>) {
+        let now = Instant::now();
+        if let Some(outcome) = self.cached(url, now) {
+            let meta = outcome.meta.clone();
+            return (outcome, meta);
+        }
+        let (mut outcome, mut meta) = fetch(url, &self.limits).await;
+        if outcome.is_error || self.limits.cache_ttl.is_zero() {
+            return (outcome, meta);
+        }
+        let expires_at = services::log::now_ms()
+            .saturating_add(u64::try_from(self.limits.cache_ttl.as_millis()).unwrap_or(u64::MAX));
+        if let Some(meta) = meta.as_mut() {
+            meta["cached"] = json!(false);
+            meta["expires_at"] = json!(expires_at);
+        }
+        outcome.meta.clone_from(&meta);
+        let mut cache = self.cache.lock().unwrap();
+        cache.retain(|_, kept| kept.expires > now);
+        if cache.len() >= CACHE_SIZE {
+            if let Some(oldest) = cache
+                .iter()
+                .min_by_key(|(_, kept)| kept.expires)
+                .map(|(key, _)| key.clone())
+            {
+                cache.remove(&oldest);
+            }
+        }
+        cache.insert(
+            url.to_string(),
+            Cached {
+                expires: now + self.limits.cache_ttl,
+                outcome: outcome.clone(),
+            },
+        );
+        (outcome, meta)
+    }
+
+    fn cached(&self, url: &str, now: Instant) -> Option<ToolOutcome> {
+        let mut cache = self.cache.lock().unwrap();
+        match cache.get(url) {
+            Some(kept) if kept.expires > now => {
+                let mut outcome = kept.outcome.clone();
+                if let Some(meta) = outcome.meta.as_mut() {
+                    meta["cached"] = json!(true);
+                }
+                Some(outcome)
+            }
+            Some(_) => {
+                cache.remove(url);
+                None
+            }
+            None => None,
+        }
+    }
+}
+
+/// Why an address was not fetched.
+#[derive(Debug)]
+struct Refused(String);
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// Whether `ip` is private, loopback, link-local or otherwise not on the
+/// public internet.
+pub fn is_private(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => private_v4(ip),
+        IpAddr::V6(ip) => private_v6(ip),
+    }
+}
+
+fn private_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, c, _] = ip.octets();
+    ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_multicast()
+        || ip.is_documentation()
+        || a == 0
+        // Shared address space for carrier-grade NAT.
+        || (a == 100 && (64..128).contains(&b))
+        // IETF protocol assignments.
+        || (a == 192 && b == 0 && c == 0)
+        // Benchmarking.
+        || (a == 198 && (18..20).contains(&b))
+        // Reserved.
+        || a >= 240
+}
+
+fn private_v6(ip: Ipv6Addr) -> bool {
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return private_v4(v4);
+    }
+    let segments = ip.segments();
+    // NAT64 carries an IPv4 address in its last 32 bits.
+    if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+        let [.., hi, lo] = segments;
+        return private_v4(Ipv4Addr::from((u32::from(hi) << 16) | u32::from(lo)));
+    }
+    ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        // Unique local addresses.
+        || (segments[0] & 0xfe00) == 0xfc00
+        // Link-local addresses.
+        || (segments[0] & 0xffc0) == 0xfe80
+        // Documentation.
+        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+        // IPv4-compatible addresses, long deprecated.
+        || segments[..6] == [0; 6]
+}
+
+/// Keeps the public addresses of `addrs`, and those in `allowed`, or says
+/// why `host` may not be fetched.
+fn public(
+    host: &str,
+    addrs: Vec<SocketAddr>,
+    allowed: &[IpAddr],
+) -> Result<Vec<SocketAddr>, Refused> {
+    if addrs.is_empty() {
+        return Err(Refused(format!("{host} has no address")));
+    }
+    let kept: Vec<SocketAddr> = addrs
+        .into_iter()
+        .filter(|addr| allowed.contains(&addr.ip()) || !is_private(addr.ip()))
+        .collect();
+    if kept.is_empty() {
+        return Err(Refused(format!(
+            "{host} is a private, loopback or link-local address, which web_fetch does not reach"
+        )));
+    }
+    Ok(kept)
+}
+
+/// Checks the host of `url` before a request: an address must be public,
+/// and a name must resolve to at least one public address.
+async fn guard(url: &Url, allowed: &[IpAddr]) -> Result<(), Refused> {
+    let Some(host) = url.host_str() else {
+        return Err(Refused("the URL has no host".into()));
+    };
+    let host = match host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .parse::<IpAddr>()
+    {
+        Ok(ip) => ip,
+        Err(_) => {
+            let name = host.trim_end_matches('.').to_ascii_lowercase();
+            if name == "localhost" || name.ends_with(".localhost") {
+                return Err(Refused(format!(
+                    "{name} is a loopback address, which web_fetch does not reach"
+                )));
+            }
+            let port = url.port_or_known_default().unwrap_or(80);
+            let addrs = tokio::net::lookup_host((name.as_str(), port))
+                .await
+                .map_err(|err| Refused(format!("cannot find {name}: {err}")))?
+                .collect();
+            return public(&name, addrs, allowed).map(drop);
+        }
+    };
+    public(&host.to_string(), vec![SocketAddr::new(host, 0)], allowed).map(drop)
+}
+
+/// Resolves names for the client and drops private addresses, so a name
+/// cannot change to a private address between the check and the request.
+struct PublicResolver {
+    allowed: Arc<Vec<IpAddr>>,
+}
+
+impl Resolve for PublicResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let allowed = self.allowed.clone();
+        Box::pin(async move {
+            let host = name.as_str().to_string();
+            let addrs: Vec<SocketAddr> =
+                tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            let kept = public(&host, addrs, &allowed)?;
+            Ok(Box::new(kept.into_iter()) as Addrs)
+        })
+    }
+}
+
+/// Whether a page of `content_type` is text the tool can read.
+fn readable_type(content_type: &str) -> bool {
+    let kind = content_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    kind.is_empty()
+        || kind.starts_with("text/")
+        || [
+            "html",
+            "xml",
+            "json",
+            "javascript",
+            "ecmascript",
+            "markdown",
+            "yaml",
+            "toml",
+            "csv",
+        ]
+        .iter()
+        .any(|word| kind.contains(word))
 }
 
 /// A page read as Markdown.
@@ -68,16 +337,55 @@ pub async fn fetch(url: &str, limits: &Limits) -> (ToolOutcome, Option<serde_jso
     let client = match reqwest::Client::builder()
         .timeout(limits.timeout)
         .connect_timeout(limits.timeout.min(Duration::from_secs(10)))
-        .redirect(reqwest::redirect::Policy::limited(limits.redirects))
+        .redirect(reqwest::redirect::Policy::none())
+        .dns_resolver(PublicResolver {
+            allowed: Arc::new(limits.allowed.clone()),
+        })
         .user_agent("ingenious")
         .build()
     {
         Ok(client) => client,
         Err(err) => return (ToolOutcome::error(format!("cannot fetch: {err}")), None),
     };
+    let mut target = parsed.clone();
+    let mut hops = 0;
     let mut attempt = 0;
     let mut response = loop {
-        let failure = match client.get(parsed.clone()).send().await {
+        if let Err(refused) = guard(&target, &limits.allowed).await {
+            return (
+                ToolOutcome::error(format!("refused to fetch {target}: {refused}")),
+                None,
+            );
+        }
+        let failure = match client.get(target.clone()).send().await {
+            Ok(response) if response.status().is_redirection() => {
+                let next = response
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|location| target.join(location).ok());
+                let Some(next) = next else { break response };
+                if hops >= limits.redirects {
+                    return (
+                        ToolOutcome::error(format!(
+                            "cannot fetch {url}: more than {} redirects",
+                            limits.redirects
+                        )),
+                        None,
+                    );
+                }
+                if !matches!(next.scheme(), "http" | "https") {
+                    return (
+                        ToolOutcome::error(format!(
+                            "cannot fetch {url}: it redirects to {next}, which is not http or https"
+                        )),
+                        None,
+                    );
+                }
+                hops += 1;
+                target = next;
+                continue;
+            }
             Ok(response) if !passing(response.status()) || attempt >= limits.retries => {
                 break response
             }
@@ -86,13 +394,16 @@ pub async fn fetch(url: &str, limits: &Limits) -> (ToolOutcome, Option<serde_jso
                 err.to_string()
             }
             Err(err) => {
-                let why = if err.is_timeout() {
+                let why = if let Some(refused) = refusal(&err) {
+                    return (
+                        ToolOutcome::error(format!("refused to fetch {target}: {refused}")),
+                        None,
+                    );
+                } else if err.is_timeout() {
                     format!(
                         "the page did not answer within {} seconds",
                         limits.timeout.as_secs_f32()
                     )
-                } else if err.is_redirect() {
-                    format!("more than {} redirects", limits.redirects)
                 } else {
                     err.to_string()
                 };
@@ -114,6 +425,18 @@ pub async fn fetch(url: &str, limits: &Limits) -> (ToolOutcome, Option<serde_jso
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
         .to_string();
+    if !readable_type(&content_type) {
+        return (
+            ToolOutcome::error(format!(
+                "refused to read {final_url}: it is {content_type}, and web_fetch reads only text, HTML, JSON and XML"
+            )),
+            Some(json!({
+                "url": final_url.as_str(),
+                "status": status.as_u16(),
+                "content_type": content_type,
+            })),
+        );
+    }
     let mut body = Vec::new();
     let mut cut = false;
     loop {
@@ -152,6 +475,7 @@ pub async fn fetch(url: &str, limits: &Limits) -> (ToolOutcome, Option<serde_jso
         "bytes": body.len(),
         "content_type": content_type,
         "attempts": attempt + 1,
+        "fetched_at": services::log::now_ms(),
     });
     if final_url != parsed {
         meta["requested_url"] = json!(parsed.as_str());
@@ -199,6 +523,18 @@ pub async fn fetch(url: &str, limits: &Limits) -> (ToolOutcome, Option<serde_jso
 }
 
 /// Whether a status may pass on its own, so another try is worth it.
+/// The [`Refused`] reason inside a request error, if that is why it failed.
+fn refusal(err: &reqwest::Error) -> Option<String> {
+    let mut source = std::error::Error::source(err);
+    while let Some(cause) = source {
+        if let Some(refused) = cause.downcast_ref::<Refused>() {
+            return Some(refused.0.clone());
+        }
+        source = cause.source();
+    }
+    None
+}
+
 fn passing(status: reqwest::StatusCode) -> bool {
     matches!(status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504)
 }
@@ -981,6 +1317,26 @@ mod tests {
 
     fn md(html: &str) -> Page {
         to_markdown(html, &Url::parse("https://example.com/docs/page").unwrap())
+    }
+
+    #[test]
+    fn a_name_keeps_only_its_public_addresses() {
+        let local: SocketAddr = "127.0.0.1:443".parse().unwrap();
+        let outside: SocketAddr = "1.1.1.1:443".parse().unwrap();
+        assert_eq!(
+            public("example.com", vec![local, outside], &[]).unwrap(),
+            vec![outside]
+        );
+        let refused = public("intranet", vec![local], &[]).unwrap_err();
+        assert!(refused.0.contains("private, loopback or link-local"));
+        assert_eq!(
+            public("dev", vec![local], &[local.ip()]).unwrap(),
+            vec![local]
+        );
+        assert!(readable_type("text/html; charset=utf-8"));
+        assert!(readable_type("application/json"));
+        assert!(!readable_type("application/pdf"));
+        assert!(!readable_type("image/png"));
     }
 
     #[test]
