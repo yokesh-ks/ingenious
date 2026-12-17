@@ -148,6 +148,13 @@ pub fn ChatsNav() -> Element {
                 Icon { icon: IconType::Compass, class: "size-4" }
                 {t("session.waypoints.new")}
             }
+            Link {
+                to: Route::Scratchpads {},
+                class: NEW_ROW,
+                "data-action": "scratchpads",
+                Icon { icon: IconType::NotebookPen, class: "size-4" }
+                {t("scratchpad.heading")}
+            }
         }
         if let Some(message) = shown_error {
             p { role: "alert", class: "px-2 py-1 text-xs text-destructive", "{message}" }

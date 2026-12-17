@@ -1091,6 +1091,96 @@ pub struct UpdateChatFolderRequest {
     pub context: Option<String>,
 }
 
+/// A scratchpad: notes the user writes, saved as versions, with a chat
+/// beside it that can add to it (PRD 2.0 §7, issue #474).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Scratchpad {
+    pub id: String,
+    pub title: String,
+    pub body: String,
+    /// The template it was started from; `blank` when none.
+    pub template: String,
+    /// The chat beside it, once opened.
+    #[ts(optional)]
+    pub chat_id: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    /// When it last changed, by the user or by its chat; a save names it
+    /// to find out whether the chat added text meanwhile.
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+/// What made a [`ScratchpadVersion`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ScratchpadVersionSource {
+    Create,
+    Edit,
+    Chat,
+    Restore,
+}
+
+impl ScratchpadVersionSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Edit => "edit",
+            Self::Chat => "chat",
+            Self::Restore => "restore",
+        }
+    }
+
+    /// The source stored as `text`; anything unknown reads as an edit.
+    pub fn parse(text: &str) -> Self {
+        match text {
+            "create" => Self::Create,
+            "chat" => Self::Chat,
+            "restore" => Self::Restore,
+            _ => Self::Edit,
+        }
+    }
+}
+
+/// One saved version of a [`Scratchpad`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ScratchpadVersion {
+    #[ts(type = "number")]
+    pub seq: i64,
+    pub title: String,
+    pub body: String,
+    #[ts(type = "number")]
+    pub saved_at: i64,
+    pub source: ScratchpadVersionSource,
+}
+
+/// Body of `POST /api/scratchpads`: a blank scratchpad, or one started
+/// from a template whose text the UI fills in in the user's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateScratchpadRequest {
+    #[serde(default)]
+    #[ts(optional)]
+    pub title: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub body: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub template: Option<String>,
+}
+
+/// Body of `PUT /api/scratchpads/{id}`: the text to save.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UpdateScratchpadRequest {
+    pub title: String,
+    pub body: String,
+    /// The `updated_at` the editor last read. When the scratchpad changed
+    /// since, the save is refused with `scratchpad_changed`.
+    #[serde(default)]
+    #[ts(type = "number", optional)]
+    pub base: Option<i64>,
+}
+
 /// A session found by `GET /api/sessions/search`, with the name of its
 /// project (`None` for a chat), for the composer's search (PRD §6.2
 /// Projects and session list).
@@ -3220,6 +3310,11 @@ pub fn typescript_bindings() -> String {
         ChatFolderKind::decl(&cfg),
         CreateChatFolderRequest::decl(&cfg),
         UpdateChatFolderRequest::decl(&cfg),
+        Scratchpad::decl(&cfg),
+        ScratchpadVersionSource::decl(&cfg),
+        ScratchpadVersion::decl(&cfg),
+        CreateScratchpadRequest::decl(&cfg),
+        UpdateScratchpadRequest::decl(&cfg),
         FoundSession::decl(&cfg),
         OpenProjectRequest::decl(&cfg),
         RenameProjectRequest::decl(&cfg),

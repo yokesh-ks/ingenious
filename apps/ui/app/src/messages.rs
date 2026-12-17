@@ -31,6 +31,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("document_type", "hostError.documentType"),
     ("no_text", "hostError.noText"),
     ("waypoint_owns_tasks", "hostError.waypointOwnsTasks"),
+    ("scratchpad_changed", "hostError.scratchpadChanged"),
+    ("scratchpad_too_long", "hostError.scratchpadTooLong"),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
     ("share_role_forbids", "hostError.shareRoleForbids"),
     ("ollama_bad_url", "hostError.ollamaBadUrl"),

@@ -45,6 +45,10 @@ pub enum Route {
         ChatHome {},
         #[route("/chats/:session_id")]
         Chat { session_id: String },
+        #[route("/chat/scratchpads")]
+        Scratchpads {},
+        #[route("/chat/scratchpads/:id")]
+        Scratchpad { id: String },
         #[route("/repositories/:id")]
         Project { id: String },
         #[route("/repositories/:id/sessions/:session_id")]
@@ -137,6 +141,16 @@ fn Chat(session_id: ReadSignal<String>) -> Element {
 }
 
 #[component]
+fn Scratchpads() -> Element {
+    rsx! { crate::scratchpad::ScratchpadsPage {} }
+}
+
+#[component]
+fn Scratchpad(id: ReadSignal<String>) -> Element {
+    rsx! { crate::scratchpad::ScratchpadPage { id } }
+}
+
+#[component]
 fn Project(id: String) -> Element {
     rsx! { crate::workspace::workbench::Workbench { key: "{id}", project_id: id.clone() } }
 }
@@ -220,6 +234,11 @@ mod tests {
                 Route::Chat {
                     session_id: "c1".into(),
                 },
+            ),
+            ("/chat/scratchpads", Route::Scratchpads {}),
+            (
+                "/chat/scratchpads/s1",
+                Route::Scratchpad { id: "s1".into() },
             ),
             ("/repositories/p1", Route::Project { id: "p1".into() }),
             (

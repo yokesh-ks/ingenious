@@ -42,6 +42,10 @@ pub const PUBLISH_ARTIFACT: &str = "publish_artifact";
 pub const SESSION_SEARCH: &str = "session_search";
 /// Searches the documents attached to a chat (#472).
 pub const DOCUMENT_SEARCH: &str = "document_search";
+/// Reads the scratchpad a side chat sits beside (#474).
+pub const SCRATCHPAD_READ: &str = "scratchpad_read";
+/// Adds text to the end of the scratchpad a side chat sits beside (#474).
+pub const SCRATCHPAD_INSERT: &str = "scratchpad_insert";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -58,6 +62,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     PREVIEW_OPEN,
     SESSION_SEARCH,
     DOCUMENT_SEARCH,
+    SCRATCHPAD_READ,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -133,6 +138,8 @@ pub struct ToolBox {
     plan: bool,
     /// Offers [`PRESENT_FILES`], which only a chat has.
     presents_files: bool,
+    /// Offers the scratchpad tools, in the chat beside a scratchpad.
+    scratchpad: bool,
     /// Offers and runs no tool at all, for a quick answer.
     none: bool,
     /// Offers [`skills::LOAD`], when the session has skills to load.
@@ -169,6 +176,7 @@ impl ToolBox {
             read_only: false,
             plan: false,
             presents_files: false,
+            scratchpad: false,
             none: false,
             skills: false,
             extensions: extensions::ExtensionTools::default(),
@@ -301,6 +309,15 @@ impl ToolBox {
 
     /// Tools for a chat's scratch folder: no `AGENTS.md` is loaded from it,
     /// and the agent can present its result files.
+    /// The same tools with the scratchpad tools, for the chat beside a
+    /// scratchpad (#474).
+    pub fn with_scratchpad(self) -> Self {
+        Self {
+            scratchpad: true,
+            ..self
+        }
+    }
+
     pub fn for_chat(root: impl Into<PathBuf>) -> Self {
         Self {
             instructions: false,
@@ -383,6 +400,7 @@ impl ToolBox {
             && (!self.read_only || READ_ONLY.contains(&name) || name == skills::LOAD)
             && (name != PRESENT_FILES || self.presents_files)
             && (name != DOCUMENT_SEARCH || self.presents_files)
+            && (!matches!(name, SCRATCHPAD_READ | SCRATCHPAD_INSERT) || self.scratchpad)
             && (name != skills::LOAD || self.skills)
             && self.agent_allows(name)
     }
@@ -730,6 +748,27 @@ impl ToolBox {
                         "max_tokens": { "type": "integer", "minimum": 500, "maximum": 12000, "description": "Most tokens of passages to return. Defaults to 4000." }
                     },
                     "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SCRATCHPAD_READ,
+                description: "Read the scratchpad this chat sits beside: the user's notes, as they are now. Read it before you add to it or answer about it, since the user may have changed it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SCRATCHPAD_INSERT,
+                description: "Add text to the end of the scratchpad this chat sits beside, when the user asks you to put something in it. The text goes after a blank line and is kept as a version the user can undo. Write it as notes in Markdown, without saying that you added it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string", "description": "The text to add." }
+                    },
+                    "required": ["text"],
                     "additionalProperties": false
                 }),
             },

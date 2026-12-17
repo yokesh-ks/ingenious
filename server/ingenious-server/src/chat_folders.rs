@@ -45,7 +45,8 @@ const MAX_FILE_BYTES: usize = 25 * 1024 * 1024;
 
 /// The tools of chat `id`, working in its scratch folder `folder`: a chat
 /// started in a chat folder has that folder's instruction in its system
-/// prompt and its `reference/` copies kept read-only.
+/// prompt and its `reference/` copies kept read-only. The chat beside a
+/// scratchpad can read and add to it (#474).
 pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::Path) -> ToolBox {
     let snapshot = services::chats::instruction_snapshot(&state.db, id)
         .await
@@ -53,7 +54,15 @@ pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::P
             tracing::warn!(%err, session_id = %id, "cannot read the chat's folder instruction");
             None
         });
+    let beside_pad = services::scratchpads::for_chat(&state.db, id)
+        .await
+        .is_ok_and(|pad| pad.is_some());
     let tools = ToolBox::for_chat(folder);
+    let tools = if beside_pad {
+        tools.with_scratchpad()
+    } else {
+        tools
+    };
     match snapshot {
         Some(text) => tools
             .with_chat_instructions(Some(text))

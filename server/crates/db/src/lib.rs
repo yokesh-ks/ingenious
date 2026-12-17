@@ -13,6 +13,7 @@ pub mod review_jobs;
 pub mod review_memory;
 pub mod review_pulls;
 pub mod schedules;
+pub mod scratchpads;
 pub mod search_settings;
 pub mod security;
 pub mod session_text;

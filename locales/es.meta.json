@@ -1985,6 +1985,14 @@
       "source": "48452b85b2a94e88",
       "status": "draft"
     },
+    "hostError.scratchpadChanged": {
+      "source": "ea374c80d5c4ed17",
+      "status": "draft"
+    },
+    "hostError.scratchpadTooLong": {
+      "source": "59246ac6a74e6cea",
+      "status": "draft"
+    },
     "hostError.sessionNotFound": {
       "source": "43cc4194450f28e3",
       "status": "draft"
@@ -4027,6 +4035,138 @@
     },
     "scheduled.unit.minutes.other": {
       "source": "8be02596743311ed",
+      "status": "draft"
+    },
+    "scratchpad.back": {
+      "source": "7d0467bd54c52dbc",
+      "status": "draft"
+    },
+    "scratchpad.body": {
+      "source": "005053d82b712e0a",
+      "status": "draft"
+    },
+    "scratchpad.bodyPlaceholder": {
+      "source": "9da89ead4216e982",
+      "status": "draft"
+    },
+    "scratchpad.changedByChat": {
+      "source": "f7a6499241a0de72",
+      "status": "draft"
+    },
+    "scratchpad.chat": {
+      "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "scratchpad.chatOpening": {
+      "source": "01f3b4e0140d5642",
+      "status": "draft"
+    },
+    "scratchpad.deleteNote": {
+      "source": "8673888694d20b3c",
+      "status": "draft"
+    },
+    "scratchpad.deleteQuestion": {
+      "source": "664c60adf8fa59f6",
+      "status": "draft"
+    },
+    "scratchpad.description": {
+      "source": "bfad6d55695ce586",
+      "status": "draft"
+    },
+    "scratchpad.heading": {
+      "source": "1600ffd1de979f2b",
+      "status": "draft"
+    },
+    "scratchpad.none": {
+      "source": "f2c993b1c422ec8a",
+      "status": "draft"
+    },
+    "scratchpad.restore": {
+      "source": "26f91b6796e33111",
+      "status": "draft"
+    },
+    "scratchpad.restoreLabel": {
+      "source": "6a0455921efd0f95",
+      "status": "draft"
+    },
+    "scratchpad.saved": {
+      "source": "44fa1773e1e78784",
+      "status": "draft"
+    },
+    "scratchpad.saving": {
+      "source": "f8ce38e8c7e9d543",
+      "status": "draft"
+    },
+    "scratchpad.source.chat": {
+      "source": "74b2f3d87a92efb1",
+      "status": "draft"
+    },
+    "scratchpad.source.create": {
+      "source": "b41b2cfbbc52565b",
+      "status": "draft"
+    },
+    "scratchpad.source.edit": {
+      "source": "a739a7980cbb46a8",
+      "status": "draft"
+    },
+    "scratchpad.source.restore": {
+      "source": "1c7b0605640d09cf",
+      "status": "draft"
+    },
+    "scratchpad.templates.blank": {
+      "source": "5e10d00d437e2e21",
+      "status": "draft"
+    },
+    "scratchpad.templates.daily": {
+      "source": "affcf09cf00981e1",
+      "status": "draft"
+    },
+    "scratchpad.templates.dailyBody": {
+      "source": "b2a7a5507fac1f9a",
+      "status": "draft"
+    },
+    "scratchpad.templates.decision": {
+      "source": "cb861142118ce1c8",
+      "status": "draft"
+    },
+    "scratchpad.templates.decisionBody": {
+      "source": "169585aed1b7dc62",
+      "status": "draft"
+    },
+    "scratchpad.templates.heading": {
+      "source": "57425d7a3484d05d",
+      "status": "draft"
+    },
+    "scratchpad.templates.meeting": {
+      "source": "5fe750d03223dafb",
+      "status": "draft"
+    },
+    "scratchpad.templates.meetingBody": {
+      "source": "2b50412bc7a6ff14",
+      "status": "draft"
+    },
+    "scratchpad.templates.research": {
+      "source": "961187c7bc018cd9",
+      "status": "draft"
+    },
+    "scratchpad.templates.researchBody": {
+      "source": "f7dc70caf75c9c84",
+      "status": "draft"
+    },
+    "scratchpad.title": {
+      "source": "99f110d27e30b289",
+      "status": "draft"
+    },
+    "scratchpad.unsaved": {
+      "source": "5ac685dcf0a02ceb",
+      "status": "draft"
+    },
+    "scratchpad.untitled": {
+      "source": "927497135cdabe78",
+      "status": "draft"
+    },
+    "scratchpad.versions": {
+      "source": "e19e2ed58cd65d6c",
       "status": "draft"
     },
     "security.about.connections": {

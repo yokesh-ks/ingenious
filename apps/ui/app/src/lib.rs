@@ -21,6 +21,7 @@ pub mod pairing;
 pub mod remote;
 pub mod reviewer;
 pub mod scheduled;
+pub mod scratchpad;
 pub mod security;
 pub mod session;
 pub mod settings;

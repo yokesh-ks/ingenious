@@ -1543,6 +1543,34 @@ clear_model?: boolean,
  */
 context?: string, };
 
+export type Scratchpad = { id: string, title: string, body: string, 
+/**
+ * The template it was started from; `blank` when none.
+ */
+template: string, 
+/**
+ * The chat beside it, once opened.
+ */
+chat_id?: string, created_at: number, 
+/**
+ * When it last changed, by the user or by its chat; a save names it
+ * to find out whether the chat added text meanwhile.
+ */
+updated_at: number, };
+
+export type ScratchpadVersionSource = "create" | "edit" | "chat" | "restore";
+
+export type ScratchpadVersion = { seq: number, title: string, body: string, saved_at: number, source: ScratchpadVersionSource, };
+
+export type CreateScratchpadRequest = { title?: string, body?: string, template?: string, };
+
+export type UpdateScratchpadRequest = { title: string, body: string, 
+/**
+ * The `updated_at` the editor last read. When the scratchpad changed
+ * since, the save is refused with `scratchpad_changed`.
+ */
+base?: number, };
+
 export type FoundSession = { project_name: string | null, id: string, 
 /**
  * `None` for a chat.

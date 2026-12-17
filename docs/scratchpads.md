@@ -1,0 +1,58 @@
+# Scratchpads
+
+A scratchpad is a page of notes (PRD 2.0 §7, issue #474). Open **Chat →
+Scratchpads** in the sidebar to see them all and start one.
+
+## Starting one
+
+Start a scratchpad blank or from a template: meeting notes, research notes,
+a decision record or a daily plan. A template's headings come in the
+language Ingenious is set to; after that the text is yours to change.
+
+## Saving and versions
+
+The scratchpad saves a moment after you stop typing. Each save is kept as a
+version, except that saves less than a minute apart share one, so a burst
+of typing makes one version rather than many. The newest 200 versions are
+kept.
+
+**Versions** lists them, newest first, with what made each: created,
+edited, added by the chat, or restored. **Restore** puts an older version
+back as a new version, so the text it replaces can be restored in turn.
+
+## The chat beside it
+
+**Chat** opens a chat beside the scratchpad. The first time, Ingenious
+starts a chat with your default model, named after the scratchpad; after
+that the same chat opens. It also appears among your chats.
+
+That chat has two tools no other chat has:
+
+| Tool | What it does |
+| --- | --- |
+| `scratchpad_read` | Reads the scratchpad as it is now (up to 20,000 characters). |
+| `scratchpad_insert` | Adds text to the end of the scratchpad, after a blank line, as a version of its own. |
+
+Ask it, for example, to "add a summary of the action items to my notes".
+The editor shows the new text within a few seconds. If you were typing when
+the chat added text, your text is saved and the chat's addition follows it;
+if the chat's change can't be placed after your text, your text is saved and
+the chat's version stays in **Versions**.
+
+Deleting a scratchpad deletes its versions. Its chat stays in your chats.
+
+## API
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/scratchpads` | Every scratchpad, most recently changed first. |
+| `POST /api/scratchpads` | Starts one: `title`, `body` and `template`, all optional. |
+| `GET /api/scratchpads/{id}` | One scratchpad. |
+| `PUT /api/scratchpads/{id}` | Saves `title` and `body`. With `base` (the `updated_at` the editor read), a scratchpad changed since is refused with 409 `scratchpad_changed`. |
+| `DELETE /api/scratchpads/{id}` | Deletes it and its versions. |
+| `GET /api/scratchpads/{id}/versions` | Its kept versions, newest first. |
+| `POST /api/scratchpads/{id}/versions/{seq}/restore` | Restores version `seq` as a new version. |
+| `POST /api/scratchpads/{id}/chat` | Opens the chat beside it, starting one the first time. |
+
+A scratchpad holds at most 1 MiB of text; a longer save is refused with 413
+`scratchpad_too_long`.

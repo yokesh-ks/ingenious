@@ -1735,7 +1735,10 @@ async fn set_work_mode(
 
 /// Puts a session the user just started in the default work mode from
 /// Settings. Automations keep Build, so a schedule or `exec` run can work.
-async fn in_default_work_mode(state: &AppState, session: Session) -> Result<Session, ApiFailure> {
+pub(crate) async fn in_default_work_mode(
+    state: &AppState,
+    session: Session,
+) -> Result<Session, ApiFailure> {
     let mode = crate::settings::defaults(state).await.work_mode;
     if mode == session.work_mode {
         return Ok(session);

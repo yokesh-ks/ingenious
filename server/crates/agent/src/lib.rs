@@ -373,6 +373,8 @@ pub struct Agent {
     recall: Option<services::session_search::Recall>,
     /// What `document_search` searches: the chats' attached documents.
     documents: Option<services::chat_documents::Library>,
+    /// What the scratchpad tools read and write (#474).
+    scratchpads: Option<services::scratchpads::Pads>,
     /// Checked in order before each new turn a message starts; the first
     /// to refuse stops it.
     turn_gates: Arc<Mutex<Vec<TurnGate>>>,
@@ -411,6 +413,7 @@ impl Agent {
             web: Arc::default(),
             recall: None,
             documents: None,
+            scratchpads: None,
             turn_gates: Arc::default(),
         }
     }
@@ -514,6 +517,12 @@ impl Agent {
     /// Lets chats search their attached documents with `document_search`.
     pub fn with_documents(mut self, documents: services::chat_documents::Library) -> Self {
         self.documents = Some(documents);
+        self
+    }
+
+    /// Lets the chat beside a scratchpad read and add to it.
+    pub fn with_scratchpads(mut self, pads: services::scratchpads::Pads) -> Self {
+        self.scratchpads = Some(pads);
         self
     }
 
@@ -2676,6 +2685,11 @@ impl Agent {
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
+        if name == tools::SCRATCHPAD_READ || name == tools::SCRATCHPAD_INSERT {
+            let outcome = self.use_scratchpad(session_id, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if name == tools::SESSION_SEARCH {
             let outcome = self.search_sessions(session_id, &input).await;
             let outcome = hooks.finish(outcome).await;
@@ -3319,6 +3333,34 @@ impl Agent {
                 meta: None,
             },
             Err(err) => tools::ToolOutcome::error(format!("cannot search the documents: {err}")),
+        }
+    }
+
+    /// Reads or adds to the scratchpad beside the chat (#474).
+    async fn use_scratchpad(
+        &self,
+        session_id: &str,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(pads) = &self.scratchpads else {
+            return tools::ToolOutcome::error("scratchpads are not available here");
+        };
+        let done = if name == tools::SCRATCHPAD_READ {
+            pads.read(session_id).await
+        } else {
+            let Some(text) = input["text"].as_str().filter(|t| !t.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: text");
+            };
+            pads.insert(session_id, text).await
+        };
+        match done {
+            Ok(output) => tools::ToolOutcome {
+                output,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(err),
         }
     }
 
@@ -4556,6 +4598,8 @@ async fn run_subagent_tool(
             | tools::PUBLISH_ARTIFACT
             | tools::SESSION_SEARCH
             | tools::DOCUMENT_SEARCH
+            | tools::SCRATCHPAD_READ
+            | tools::SCRATCHPAD_INSERT
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);
