@@ -772,4 +772,19 @@ pub const DEMOS: &[Demo] = &[
         name: "chain_of_thought",
         render: gallery_agent::ChainOfThoughtDemo,
     },
+    Demo {
+        component: "sources",
+        name: "sources",
+        render: gallery_agent::SourcesDemo,
+    },
+    Demo {
+        component: "file_tree",
+        name: "file_tree",
+        render: gallery_agent::FileTreeDemo,
+    },
+    Demo {
+        component: "code_block",
+        name: "code_block",
+        render: gallery_agent::CodeBlockDemo,
+    },
 ];

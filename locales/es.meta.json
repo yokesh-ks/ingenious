@@ -93,6 +93,10 @@
       "source": "34be76c6b1eadbef",
       "status": "draft"
     },
+    "aiElements.fileTree.title": {
+      "source": "803ce7e1a2294d50",
+      "status": "draft"
+    },
     "aiElements.messageScroller.scrollToEnd": {
       "source": "d22b903275830404",
       "status": "draft"
@@ -111,6 +115,18 @@
     },
     "aiElements.queue.waiting.other": {
       "source": "e73f2ffb6eb873d3",
+      "status": "draft"
+    },
+    "aiElements.sources.title": {
+      "source": "91e3a47599412f51",
+      "status": "draft"
+    },
+    "aiElements.sources.used.one": {
+      "source": "f38eed29fef63ac0",
+      "status": "draft"
+    },
+    "aiElements.sources.used.other": {
+      "source": "d217b15c3c65be29",
       "status": "draft"
     },
     "aiElements.stackTrace.hideFrames": {

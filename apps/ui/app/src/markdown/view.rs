@@ -8,6 +8,8 @@ use transport::Host;
 use tw_merge::tw_merge;
 
 use super::{Align, Block, FileTarget, Inline, Item, file_link, is_web, parse};
+use crate::ai_elements::file_tree::{self, FileTree};
+use crate::ai_elements::sources::{InlineCitation, Source, split_citations};
 use crate::i18n::t;
 
 const LINK: &str = "text-primary underline underline-offset-2";
@@ -18,6 +20,8 @@ const LINK: &str = "text-primary underline underline-offset-2";
 struct Links {
     base_dir: String,
     open_file: Option<EventHandler<FileTarget>>,
+    /// The pages a `[n]` in the text cites, first as 1.
+    citations: Vec<Source>,
 }
 
 /// Renders untrusted Markdown: GitHub-flavoured, raw HTML shown as text,
@@ -31,11 +35,15 @@ pub fn Markdown(
     #[props(default)]
     base_dir: String,
     open_file: Option<EventHandler<FileTarget>>,
+    /// The sources the answer cites; `[n]` in its text links to the nth.
+    #[props(default)]
+    citations: Vec<Source>,
 ) -> Element {
     let blocks = use_memo(move || parse(&text.read()));
     let links = Links {
         base_dir,
         open_file,
+        citations,
     };
     let body = blocks.read();
     let nodes = body.iter().map(|block| render_block(block, &links));
@@ -83,6 +91,9 @@ fn render_block(block: &Block, links: &Links) -> Element {
                 }
             }
         }
+        Block::Code { lang, code } if matches!(lang.as_str(), "tree" | "filetree") => rsx! {
+            FileTree { nodes: file_tree::parse(code) }
+        },
         Block::Code { lang, code } => rsx! {
             CodeCard { code: code.clone(), lang: lang.clone() }
         },
@@ -148,6 +159,19 @@ fn render_inlines(runs: &[Inline], links: &Links) -> Element {
 
 fn render_inline(run: &Inline, links: &Links) -> Element {
     match run {
+        Inline::Text(text) if !links.citations.is_empty() => {
+            let parts = split_citations(text, links.citations.len());
+            rsx! {
+                for (i, part) in parts.into_iter().enumerate() {
+                    match part {
+                        Ok(text) => rsx! { "{text}" },
+                        Err(n) => rsx! {
+                            InlineCitation { key: "{i}", number: n, source: links.citations[n - 1].clone() }
+                        },
+                    }
+                }
+            }
+        }
         Inline::Text(text) => rsx! { "{text}" },
         Inline::Code(code) => rsx! {
             code { class: "rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]", "{code}" }
@@ -349,6 +373,29 @@ mod tests {
         );
         assert!(html.contains("<strong>bold</strong>"), "{html}");
         assert!(!html.contains("<img"), "{html}");
+    }
+
+    #[test]
+    fn numbered_citations_link_to_their_source_and_tree_fences_draw_a_tree() {
+        let cited = vec![Source {
+            url: "https://docs.rs/serde".into(),
+            title: "serde".into(),
+        }];
+        let mut dom = VirtualDom::new_with_props(
+            move |cited: Vec<Source>| {
+                rsx! { Markdown { text: "Use derive [1], not [7].".to_string(), citations: cited } }
+            },
+            cited,
+        );
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains(r#"data-slot="inline-citation""#), "{html}");
+        assert!(html.contains("https://docs.rs/serde"), "{html}");
+        assert!(html.contains("[7]"), "{html}");
+
+        let html = render("```tree\nsrc/main.rs\nsrc/lib.rs\n```");
+        assert!(html.contains(r#"data-slot="file-tree""#), "{html}");
+        assert!(html.contains("main.rs"), "{html}");
     }
 
     #[test]

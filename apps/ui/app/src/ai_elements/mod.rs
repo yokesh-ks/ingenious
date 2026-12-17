@@ -5,8 +5,10 @@
 
 pub mod chain_of_thought;
 pub mod dot_matrix;
+pub mod file_tree;
 pub mod queue;
 pub mod session_indicator;
+pub mod sources;
 pub mod stack_trace;
 pub mod terminal;
 pub mod test_results;
@@ -14,8 +16,10 @@ pub mod trace;
 
 pub use chain_of_thought::{ChainOfThought, Thought, ThoughtState};
 pub use dot_matrix::{DotMatrix, DotMatrixState};
+pub use file_tree::{FileTree, TreeNode};
 pub use queue::{Queue, QueueItem, QueueState};
 pub use session_indicator::{SessionActivity, SessionIndicator};
+pub use sources::{InlineCitation, Source, Sources};
 pub use stack_trace::{StackTrace, StackTraceView};
 pub use terminal::{RunState, Terminal, TerminalLine};
 pub use test_results::{TestResults, TestSummary};

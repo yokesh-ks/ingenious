@@ -259,3 +259,54 @@ pub fn ChainOfThoughtDemo() -> Element {
         }
     }
 }
+
+/// An answer that cites the pages it read.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn SourcesDemo() -> Element {
+    use crate::ai_elements::{Source, Sources};
+    use crate::markdown::Markdown;
+    let sources = vec![
+        Source {
+            url: "https://dioxuslabs.com/learn/0.7/".into(),
+            title: "Dioxus 0.7 guide".into(),
+        },
+        Source {
+            url: "https://tailwindcss.com/docs".into(),
+            title: "Tailwind CSS docs".into(),
+        },
+    ];
+    let text = use_signal(|| {
+        "Dioxus renders the same views on web and desktop [1], and Tailwind v4 needs no config file [2].".to_string()
+    });
+    rsx! {
+        div { class: "flex flex-col gap-2",
+            Markdown { text, citations: sources.clone() }
+            Sources { sources, open: true }
+        }
+    }
+}
+
+/// Paths drawn as a folder tree.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn FileTreeDemo() -> Element {
+    use crate::ai_elements::FileTree;
+    use crate::ai_elements::file_tree::parse;
+    let nodes = parse(
+        "apps/ui/app/src/main.rs\napps/ui/app/src/shell/mod.rs\napps/ui/app/Cargo.toml\nlocales/en.json",
+    );
+    rsx! {
+        FileTree { nodes }
+    }
+}
+
+/// A fenced code block with its copy button.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn CodeBlockDemo() -> Element {
+    use crate::markdown::CodeCard;
+    rsx! {
+        CodeCard {
+            lang: "rust".to_string(),
+            code: "fn main() {\n    println!(\"hello\");\n}".to_string(),
+        }
+    }
+}

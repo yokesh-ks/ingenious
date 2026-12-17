@@ -15,7 +15,7 @@ use super::chat::{
     format_duration, row_detail, tool_display_name,
 };
 use super::live::LiveSession;
-use super::state::{Body, Notice, SessionState, ToolStatus, Turn, TurnStatus};
+use super::state::{Body, Notice, Role, SessionState, ToolStatus, Turn, TurnStatus};
 use crate::ai_elements::trace::{self, StepKind, StepState, Trace, TraceStep};
 use crate::host::use_host;
 use crate::i18n::{t, tf, time};
@@ -227,11 +227,40 @@ fn Reply(index: usize, state: Signal<SessionState>) -> Element {
             _ => String::new(),
         },
     );
+    let sources = use_memo(move || {
+        let read = state.read();
+        crate::ai_elements::sources::collect(&text.read(), &fetched_before(&read.items, index))
+    });
+    let citations = sources();
     rsx! {
         div { "data-testid": "message-text",
-            Markdown { text }
+            Markdown { text, citations: citations.clone() }
+            if !citations.is_empty() {
+                crate::ai_elements::Sources { sources: citations }
+            }
         }
     }
+}
+
+/// The pages the agent fetched in the turn that ends with the reply at
+/// `index`: back to the user's message before it.
+fn fetched_before(items: &[super::state::Item], index: usize) -> Vec<String> {
+    let mut urls = Vec::new();
+    for item in items[..index.min(items.len())].iter().rev() {
+        match &item.body {
+            Body::Message {
+                role: Role::User, ..
+            } => break,
+            Body::Tool(tool) if tool.name == "web_fetch" && tool.status == ToolStatus::Done => {
+                if let Some(url) = tool.args.get("url").and_then(|u| u.as_str()) {
+                    urls.push(url.to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    urls.reverse();
+    urls
 }
 
 #[component]
