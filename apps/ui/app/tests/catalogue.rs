@@ -2,7 +2,8 @@
 //! key the Dioxus app looks up is in `locales/en.json`, and every key in
 //! the catalogue is used by the Dioxus app or the React app it replaces.
 //! Every translation keeps the English placeholders, and no view writes
-//! words in place of a key (Issue #643). The same rules as
+//! words in place of a key (Issue #643). The Chrome extension's keys are
+//! checked here too (Issue #654). The same rules as
 //! `apps/web/scripts/check-i18n.mjs`, plus the hard-coded text check.
 //!
 //! A view literal that must stay as written (a product name, a tool for
@@ -304,6 +305,18 @@ fn every_key_the_app_looks_up_is_in_the_catalogue() {
         &[".rs"],
         &mut files,
     );
+    // The Chrome extension's strings come from the same catalogue (#654).
+    sources(
+        &root().join("apps/extension/src"),
+        &[".ts", ".html"],
+        &mut files,
+    );
+    // The manifest's strings, which it names as __MSG_…__.
+    let manifest_keys = root().join("apps/extension/tools/locales.ts");
+    files.push((
+        manifest_keys.clone(),
+        fs::read_to_string(&manifest_keys).unwrap(),
+    ));
     let mut missing = Vec::new();
     for (path, text) in &files {
         let keys = lookups(text).into_iter().chain(
@@ -340,6 +353,18 @@ fn every_key_in_the_catalogue_is_used() {
         &[".rs"],
         &mut files,
     );
+    // The Chrome extension's strings come from the same catalogue (#654).
+    sources(
+        &root().join("apps/extension/src"),
+        &[".ts", ".html"],
+        &mut files,
+    );
+    // The manifest's strings, which it names as __MSG_…__.
+    let manifest_keys = root().join("apps/extension/tools/locales.ts");
+    files.push((
+        manifest_keys.clone(),
+        fs::read_to_string(&manifest_keys).unwrap(),
+    ));
     sources(&root().join("apps/web/src"), &[".ts", ".tsx"], &mut files);
     let used: BTreeSet<String> = files
         .iter()

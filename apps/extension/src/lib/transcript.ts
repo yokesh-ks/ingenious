@@ -1,6 +1,8 @@
 // The chat the side panel shows, built from the host's agent events.
 
 import type { AgentEvent } from "./chat.js";
+// The transcript is `t` here, so the lookup goes by its other name.
+import { t as translate } from "./i18n.js";
 
 export interface Bubble {
   role: "user" | "assistant" | "note";
@@ -72,22 +74,22 @@ export function apply(transcript: Transcript, event: AgentEvent): Transcript {
     case "approval_requested":
       return {
         ...t,
-        bubbles: [...t.bubbles, { role: "note", text: "Ingenious is waiting for your approval on the host." }],
+        bubbles: [...t.bubbles, { role: "note", text: translate("extension.transcript.waiting") }],
       };
     case "run_finished": {
       const why = event.reason as { kind?: string; message?: string } | undefined;
       const bubbles =
         why?.kind === "error"
-          ? [...t.bubbles, { role: "note" as const, text: why.message ? `The run failed: ${why.message}` : "The run failed." }]
+          ? [...t.bubbles, { role: "note" as const, text: why.message ? translate("extension.transcript.runFailedBecause", { reason: why.message }) : translate("extension.transcript.runFailed") }]
           : why?.kind === "interrupted"
-            ? [...t.bubbles, { role: "note" as const, text: "Stopped." }]
+            ? [...t.bubbles, { role: "note" as const, text: translate("extension.transcript.stopped") }]
             : t.bubbles;
       return { ...t, bubbles, running: false, streamed: false };
     }
     case "error":
       return {
         ...t,
-        bubbles: [...t.bubbles, { role: "note", text: typeof event.message === "string" ? event.message : "Something went wrong." }],
+        bubbles: [...t.bubbles, { role: "note", text: typeof event.message === "string" ? event.message : translate("extension.transcript.wentWrong") }],
         running: false,
       };
     default:

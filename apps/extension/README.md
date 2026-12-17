@@ -99,6 +99,29 @@ tab through `activeTab` for that click only. The capture waits in
 send or discard it. Saving uses `POST /api/captures` on the host with the
 device token, so it needs Chat turned on too.
 
+## Language
+
+The extension's words come from the shared catalogue in `locales/`
+(ADR 0026): every key that starts with `extension.` is the extension's.
+`npm run build` writes them to `dist/i18n/<code>.json` for each language,
+and the manifest's name, description and toolbar title to
+`dist/_locales/` in Chrome's format. Never edit those; change
+`locales/en.json` and its translations.
+
+The panel and the right-click menu show the language chosen on the host
+(Settings, any paired surface), which the panel reads from
+`GET /api/settings/interface` each time it checks the host. With no
+choice made, they use the browser's language when at least 90% of the
+extension's keys are translated into it, and English otherwise. A key a
+language lacks shows in English.
+
+Code shows words only through `t("extension.…")` from `src/lib/i18n.ts`,
+and the page through `data-i18n` attributes. `npm run lint` fails on
+words written in place (mark a literal that must stay, such as a version
+number, with `// i18n: not translatable` above it, or `translate="no"` in
+the page), and `npm test` and the UI's catalogue test fail on a key
+`locales/en.json` doesn't have.
+
 ## Install a release
 
 Each release has a zip of the extension, `ingenious-extension-<version>.zip`,
@@ -156,6 +179,7 @@ files, and it may ask only for the permissions on the allow-list in
 | `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream, page context and captures |
 | `src/chrome.d.ts` | The Chrome API calls the extension makes |
 | `tools/manifest-check.ts` | The build's manifest check and permission allow-list |
+| `tools/locales.ts` | Turns the shared catalogue into the extension's strings at build time |
 | `tools/release.ts` | The release version and the zip writer used by `npm run package` |
 | `scripts/` | The build, lint and package scripts |
 | `test/` | Tests run by `npm test` |

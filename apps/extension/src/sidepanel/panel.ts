@@ -5,6 +5,9 @@ import { CAPTURE_KEY, type Target } from "../lib/capture.js";
 import { CaptureState, type CaptureView } from "../lib/capture-state.js";
 import { ChatState, type ChatView } from "../lib/chat-state.js";
 import { PanelState, type View } from "../lib/controller.js";
+import { applyStrings } from "../lib/dom-strings.js";
+import { LANGUAGE_KEY, loadStrings, t } from "../lib/i18n.js";
+import { storedLanguage, syncLanguage } from "../lib/language.js";
 import { readPage, readable, splitPage, type PageContext } from "../lib/page.js";
 import { PAIRING_KEY } from "../lib/store.js";
 import { statusText } from "../lib/status.js";
@@ -47,17 +50,15 @@ const captureSend = element<HTMLButtonElement>("capture-send");
 
 async function readCurrentPage(): Promise<PageContext | { error: string }> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (tab?.id === undefined) return { error: "There's no page to attach." };
-  if (!readable(tab.url)) return { error: "Chrome doesn't let extensions read this page." };
+  if (tab?.id === undefined) return { error: t("extension.page.noPage") };
+  if (!readable(tab.url)) return { error: t("extension.page.notReadable") };
   try {
     const [injected] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage });
     if (injected?.result) return injected.result;
   } catch {
     // No access to this tab yet.
   }
-  return {
-    error: "Ingenious can't read this page yet. Click the Ingenious button in the toolbar while on the page, then send again.",
-  };
+  return { error: t("extension.page.noAccess") };
 }
 
 function bubble(role: string, text: string, extra?: string): HTMLLIElement {
@@ -77,12 +78,12 @@ function renderChat(view: ChatView): void {
     if (page) {
       const note = document.createElement("span");
       note.className = "page";
-      note.textContent = `Page attached: ${page}`;
+      note.textContent = t("extension.chat.pageAttached", { page });
       item.append(note);
     }
     return item;
   });
-  if (view.transcript.running) items.push(bubble("working", "Working…"));
+  if (view.transcript.running) items.push(bubble("working", t("extension.chat.working")));
   messages.replaceChildren(...items);
   if (atBottom) chatSection.scrollIntoView({ block: "end" });
   chatError.hidden = !view.error;
@@ -101,7 +102,11 @@ const chat = new ChatState(
   renderChat,
 );
 
-const KIND_TITLES = { page: "Page", selection: "Selection", screenshot: "Screenshot" } as const;
+const KIND_TITLES = {
+  page: "extension.capture.kindPage",
+  selection: "extension.capture.kindSelection",
+  screenshot: "extension.capture.kindScreenshot",
+} as const;
 
 function chosenTarget(): Target {
   const checked = captureTargets.querySelector<HTMLInputElement>("input[name=capture-target]:checked");
@@ -117,13 +122,15 @@ function pairedPairing() {
 function renderCapture(view: CaptureView): void {
   const capture = view.capture;
   captureSection.hidden = !capture && !view.error && !view.saved;
-  captureTitle.textContent = capture ? `${KIND_TITLES[capture.kind]}: ${capture.title || capture.url}` : "";
+  captureTitle.textContent = capture
+    ? t("extension.capture.heading", { kind: t(KIND_TITLES[capture.kind]), title: capture.title || capture.url })
+    : "";
   captureSource.textContent = capture ? capture.url : "";
   captureSource.hidden = !capture;
   captureImage.hidden = !capture?.image;
   if (capture?.image) {
     captureImage.src = `data:${capture.image.media_type};base64,${capture.image.data}`;
-    captureImage.alt = `Screenshot of ${capture.title || capture.url}`;
+    captureImage.alt = t("extension.capture.screenshotAlt", { title: capture.title || capture.url });
   } else {
     captureImage.removeAttribute("src");
   }
@@ -138,14 +145,14 @@ function renderCapture(view: CaptureView): void {
   captureSaved.hidden = !view.saved;
   captureSaved.textContent = view.saved
     ? view.saved.inbox
-      ? "Saved in Ingenious and added to the inbox."
-      : "Saved in Ingenious as an artifact."
+      ? t("extension.capture.savedInbox")
+      : t("extension.capture.savedArtifact")
     : "";
   captureOpen.hidden = !view.saved;
   captureSend.hidden = !capture;
   captureSend.disabled = view.busy || !linked;
   captureDiscard.disabled = view.busy;
-  captureDiscard.textContent = capture ? "Discard" : "Close";
+  captureDiscard.textContent = capture ? t("extension.capture.discard") : t("extension.capture.close");
 }
 
 const captures = new CaptureState(
@@ -193,7 +200,7 @@ form.addEventListener("submit", (event) => {
     if (state.view.link.kind === "paired") input.value = "";
   });
 });
-retry.addEventListener("click", () => void state.refresh());
+retry.addEventListener("click", () => void refresh());
 unpair.addEventListener("click", () => void state.unpair());
 
 composer.addEventListener("submit", (event) => {
@@ -224,13 +231,37 @@ captureOpen.addEventListener("click", () => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && PAIRING_KEY in changes) void state.refresh();
+  if (area === "local" && PAIRING_KEY in changes) void refresh();
+  if (area === "local" && LANGUAGE_KEY in changes) void showStrings().then(redraw);
   if (area === "session" && CAPTURE_KEY in changes) captures.show(changes[CAPTURE_KEY]!.newValue);
 });
 
+/** Checks the link, then follows the language chosen on the host. */
+async function refresh(): Promise<void> {
+  await state.refresh();
+  const link = state.view.link;
+  if (link.kind === "paired") await syncLanguage((url, init) => fetch(url, init), chrome.storage.local, link.pairing);
+}
+
+/** Loads the language to show and fills the page's own words. */
+async function showStrings(): Promise<void> {
+  await loadStrings({
+    readJson: async (path) => (await fetch(chrome.runtime.getURL(path))).json(),
+    hostChoice: () => storedLanguage(chrome.storage.local),
+    browser: chrome.i18n.getUILanguage(),
+  });
+  applyStrings(document);
+}
+
+function redraw(): void {
+  render(state.view);
+  renderChat(chat.view);
+}
+
+// i18n: not translatable
 element("version").textContent = `v${chrome.runtime.getManifest().version}`;
-render(state.view);
-renderChat(chat.view);
+await showStrings();
+redraw();
 void captures.load();
-void state.refresh();
-setInterval(() => void state.refresh(), CHECK_EVERY_MS);
+void refresh();
+setInterval(() => void refresh(), CHECK_EVERY_MS);

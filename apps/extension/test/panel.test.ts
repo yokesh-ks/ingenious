@@ -1,3 +1,4 @@
+import "./english.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openPanelFromToolbar, PANEL_BEHAVIOR } from "../src/lib/panel-behavior.js";

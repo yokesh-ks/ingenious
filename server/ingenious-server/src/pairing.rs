@@ -599,6 +599,9 @@ enum Needs {
     Nothing,
     /// Only this machine may: settings, packages, pairing and devices.
     ThisMachine,
+    /// Any paired device, whatever its capabilities: reading the shared
+    /// interface language, which every surface follows (#641, #654).
+    Paired,
     /// A paired device with this capability turned on.
     Capability(RemoteCapability),
 }
@@ -613,6 +616,9 @@ fn needs(method: &Method, path: &str) -> Needs {
     let segments: Vec<&str> = api.split('/').filter(|s| !s.is_empty()).collect();
     let first = segments.first().copied().unwrap_or("");
     let has = |names: &[&str]| segments.iter().any(|s| names.contains(s));
+    if (method == Method::GET || method == Method::HEAD) && api == "/settings/interface" {
+        return Needs::Paired;
+    }
     if matches!(
         first,
         "settings"
@@ -785,6 +791,7 @@ async fn allowed(
         Needs::Capability(c) if capabilities_of(&device.capabilities).contains(&c) => {
             Ok(Verdict::Device(device))
         }
+        Needs::Paired => Ok(Verdict::Device(device)),
         _ => Ok(Verdict::Refused(device)),
     }
 }
@@ -997,6 +1004,38 @@ mod tests {
             "refused",
             "a new device may do nothing"
         );
+        assert_eq!(
+            kind(
+                allowed(
+                    &state,
+                    remote,
+                    &get,
+                    "/api/settings/interface",
+                    Some(token.clone())
+                )
+                .await
+            ),
+            "device",
+            "but it may read the shared language"
+        );
+        assert_eq!(
+            allowed(&state, remote, &get, "/api/settings/interface", None).await,
+            Err(StatusCode::UNAUTHORIZED)
+        );
+        assert_eq!(
+            kind(
+                allowed(
+                    &state,
+                    remote,
+                    &Method::PUT,
+                    "/api/settings/interface",
+                    Some(token.clone())
+                )
+                .await
+            ),
+            "refused",
+            "only this machine changes it"
+        );
         db::devices::set_capabilities(&state.db, "d1", "workbench_view")
             .await
             .unwrap();
@@ -1149,6 +1188,7 @@ mod tests {
         use RemoteCapability::*;
         let get = Method::GET;
         let post = Method::POST;
+        let put = Method::PUT;
         let cases = [
             (&get, "/", Needs::Nothing),
             (&post, protocol::HANDSHAKE_PATH, Needs::Nothing),
@@ -1185,6 +1225,8 @@ mod tests {
             (&get, "/api/sessions/s1/stats", Needs::Capability(Usage)),
             (&post, "/api/inbox/e1/read", Needs::Capability(BotApprovals)),
             (&get, "/api/settings/providers", Needs::ThisMachine),
+            (&get, "/api/settings/interface", Needs::Paired),
+            (&put, "/api/settings/interface", Needs::ThisMachine),
             (&post, "/api/devices/d1/revoke", Needs::ThisMachine),
             (&get, "/api/pairing", Needs::ThisMachine),
             (&get, "/api/logs", Needs::ThisMachine),

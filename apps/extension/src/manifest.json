@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Ingenious",
+  "name": "__MSG_extension_manifest_name__",
   "version": "0.1.0",
-  "description": "Use Ingenious beside the page you are on.",
+  "default_locale": "en",
+  "description": "__MSG_extension_manifest_description__",
   "minimum_chrome_version": "116",
   "action": {
-    "default_title": "Open Ingenious"
+    "default_title": "__MSG_extension_manifest_actionTitle__"
   },
   "side_panel": {
     "default_path": "sidepanel/index.html"

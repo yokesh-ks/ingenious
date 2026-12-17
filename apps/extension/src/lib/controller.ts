@@ -13,6 +13,7 @@ import {
   type Link,
 } from "./pairing.js";
 import { forgetPairing, loadPairing, savePairing, type Storage } from "./store.js";
+import { t } from "./i18n.js";
 
 export interface Deps {
   storage: Storage;
@@ -69,7 +70,7 @@ export class PanelState {
     // Chrome asks the user here, so this must be the first thing awaited.
     const allowed = isThisComputer(parsed.host) || (await this.deps.requestOrigin(originPattern(parsed.host)));
     if (!allowed) {
-      this.set({ busy: false, error: `Chrome needs your permission to reach ${parsed.host}.` });
+      this.set({ busy: false, error: t("extension.pair.needPermission", { host: parsed.host }) });
       return;
     }
     const result = await claim(this.deps.fetch, parsed.host, parsed.code, deviceName(this.deps.platform), this.deps.now());

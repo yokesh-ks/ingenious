@@ -11,6 +11,11 @@ const built: Record<string, string> = {
   "sidepanel/index.html": source("src/sidepanel/index.html"),
   "sidepanel/panel.js": "",
   "sidepanel/panel.css": "",
+  "_locales/en/messages.json": JSON.stringify({
+    extension_manifest_name: { message: "Ingenious" },
+    extension_manifest_description: { message: "Use Ingenious beside the page you are on." },
+    extension_manifest_actionTitle: { message: "Open Ingenious" },
+  }),
 };
 const files = (contents: Record<string, string> = built): Files => ({
   exists: (path) => path in contents,
@@ -62,4 +67,16 @@ test("a page that loads a remote script or a missing file fails the build", () =
     "sidepanel/index.html loads https://cdn.example/x.js from outside the extension",
     "sidepanel/index.html loads gone.css, which is not in the build",
   ]);
+});
+
+test("each __MSG_ name needs a message in the default locale", () => {
+  const { ["_locales/en/messages.json"]: _messages, ...rest } = built;
+  assert.deepEqual(checkManifest(manifest(), files(rest)), ["_locales/en/messages.json is not in the build"]);
+  const partial = { ...built, "_locales/en/messages.json": JSON.stringify({ extension_manifest_name: { message: "Ingenious" } }) };
+  assert.deepEqual(checkManifest(manifest(), files(partial)), [
+    "__MSG_extension_manifest_description__ has no message in _locales/en/messages.json",
+    "__MSG_extension_manifest_actionTitle__ has no message in _locales/en/messages.json",
+  ]);
+  const { default_locale: _locale, ...noLocale } = manifest();
+  assert.deepEqual(checkManifest(noLocale, files()), ["default_locale is missing, which __MSG_ names need"]);
 });

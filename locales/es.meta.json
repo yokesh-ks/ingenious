@@ -1457,6 +1457,322 @@
       "source": "cb489a1a173ac3f0",
       "status": "draft"
     },
+    "extension.capture.answered": {
+      "source": "85b0cae14cb9a4e7",
+      "status": "draft"
+    },
+    "extension.capture.chatOff": {
+      "source": "3fea9ec754a62016",
+      "status": "draft"
+    },
+    "extension.capture.close": {
+      "source": "5e8250fb85d64c23",
+      "status": "draft"
+    },
+    "extension.capture.discard": {
+      "source": "c00a88b90cd60661",
+      "status": "draft"
+    },
+    "extension.capture.heading": {
+      "source": "8fd472c9bede8d1f",
+      "status": "draft"
+    },
+    "extension.capture.kindPage": {
+      "source": "2e192b19ed15fcf6",
+      "status": "draft"
+    },
+    "extension.capture.kindScreenshot": {
+      "source": "12e9c9d9d9b94cf1",
+      "status": "draft"
+    },
+    "extension.capture.kindSelection": {
+      "source": "0380652457f8ba15",
+      "status": "draft"
+    },
+    "extension.capture.messagePage": {
+      "source": "e14ae9dd6e21c974",
+      "status": "draft"
+    },
+    "extension.capture.messageScreenshot": {
+      "source": "8e4fa330c53f4377",
+      "status": "draft"
+    },
+    "extension.capture.messageSelection": {
+      "source": "062a782e749dda27",
+      "status": "draft"
+    },
+    "extension.capture.noAddress": {
+      "source": "c7f431771ed647c9",
+      "status": "draft"
+    },
+    "extension.capture.noScreenshot": {
+      "source": "2e6ae02f39feffb6",
+      "status": "draft"
+    },
+    "extension.capture.nothingSelected": {
+      "source": "0f4efad86a723c1e",
+      "status": "draft"
+    },
+    "extension.capture.open": {
+      "source": "e999f0b97e826716",
+      "status": "draft"
+    },
+    "extension.capture.refused": {
+      "source": "daf2699500d1504c",
+      "status": "draft"
+    },
+    "extension.capture.savedArtifact": {
+      "source": "bf5e931d7d8ce147",
+      "status": "draft"
+    },
+    "extension.capture.savedInbox": {
+      "source": "3b2645d56fb445ef",
+      "status": "draft"
+    },
+    "extension.capture.screenshotAlt": {
+      "source": "b853d3cd6d7eea42",
+      "status": "draft"
+    },
+    "extension.capture.send": {
+      "source": "57adf424d57c8a0f",
+      "status": "draft"
+    },
+    "extension.capture.sendTo": {
+      "source": "1a26242b448722a1",
+      "status": "draft"
+    },
+    "extension.capture.source": {
+      "source": "97256a7cda72f413",
+      "status": "draft"
+    },
+    "extension.capture.targetArtifact": {
+      "source": "825deb09f2f101b4",
+      "status": "draft"
+    },
+    "extension.capture.targetChat": {
+      "source": "7b3c44f28752966d",
+      "status": "draft"
+    },
+    "extension.capture.targetInbox": {
+      "source": "6c7e025e5e0b9dbc",
+      "status": "draft"
+    },
+    "extension.capture.unreadablePage": {
+      "source": "9592b463a551807d",
+      "status": "draft"
+    },
+    "extension.chat.answered": {
+      "source": "7170dff0a7d989b7",
+      "status": "draft"
+    },
+    "extension.chat.attachPage": {
+      "source": "ff73e03ca8da70a3",
+      "status": "draft"
+    },
+    "extension.chat.chatOff": {
+      "source": "b876d75001c0d77a",
+      "status": "draft"
+    },
+    "extension.chat.gone": {
+      "source": "aecaf6c73e5936ae",
+      "status": "draft"
+    },
+    "extension.chat.messageLabel": {
+      "source": "79e8cc71a5975b04",
+      "status": "draft"
+    },
+    "extension.chat.newChat": {
+      "source": "4bd7ca6a8730461d",
+      "status": "draft"
+    },
+    "extension.chat.noSession": {
+      "source": "f76f4f5b485e69c6",
+      "status": "draft"
+    },
+    "extension.chat.pageAttached": {
+      "source": "39dff0a416f30fed",
+      "status": "draft"
+    },
+    "extension.chat.placeholder": {
+      "source": "3f63d342fd4b5e67",
+      "status": "draft"
+    },
+    "extension.chat.refused": {
+      "source": "eda394e5f5df57e3",
+      "status": "draft"
+    },
+    "extension.chat.send": {
+      "source": "57adf424d57c8a0f",
+      "status": "draft"
+    },
+    "extension.chat.working": {
+      "source": "142e390b955f4f74",
+      "status": "draft"
+    },
+    "extension.host.unreachable": {
+      "source": "8d352cee45e00293",
+      "status": "draft"
+    },
+    "extension.manifest.actionTitle": {
+      "source": "47ddf7ec5b518dea",
+      "status": "draft"
+    },
+    "extension.manifest.description": {
+      "source": "9a9b63ce903dd15b",
+      "status": "draft"
+    },
+    "extension.manifest.name": {
+      "source": "0e6d887af0d78154",
+      "status": "draft"
+    },
+    "extension.menu.page": {
+      "source": "3707d09fbed6666c",
+      "status": "draft"
+    },
+    "extension.menu.screenshot": {
+      "source": "c5e380ce3be8da65",
+      "status": "draft"
+    },
+    "extension.menu.selection": {
+      "source": "a93f0834ec3e8481",
+      "status": "draft"
+    },
+    "extension.page.noAccess": {
+      "source": "99d67e264742df74",
+      "status": "draft"
+    },
+    "extension.page.noPage": {
+      "source": "623c8303c121d60b",
+      "status": "draft"
+    },
+    "extension.page.notReadable": {
+      "source": "90efd8dd19a17789",
+      "status": "draft"
+    },
+    "extension.pair.badAnswer": {
+      "source": "fb91c9722e2102ea",
+      "status": "draft"
+    },
+    "extension.pair.button": {
+      "source": "2df72619ecf90e11",
+      "status": "draft"
+    },
+    "extension.pair.device": {
+      "source": "83bb9b20870e7736",
+      "status": "draft"
+    },
+    "extension.pair.deviceOn": {
+      "source": "6a07b7dac0d09e5d",
+      "status": "draft"
+    },
+    "extension.pair.empty": {
+      "source": "e8d4da9ce79cc8da",
+      "status": "draft"
+    },
+    "extension.pair.invalid": {
+      "source": "d7e0d85a1523437e",
+      "status": "draft"
+    },
+    "extension.pair.label": {
+      "source": "e821f9e07a53544b",
+      "status": "draft"
+    },
+    "extension.pair.needPermission": {
+      "source": "8fa2cfddd12e0a3e",
+      "status": "draft"
+    },
+    "extension.pair.noCode": {
+      "source": "5869b28c5fe31296",
+      "status": "draft"
+    },
+    "extension.pair.refused": {
+      "source": "4d5893b5b56d118f",
+      "status": "draft"
+    },
+    "extension.pair.scheme": {
+      "source": "6b926c0010569c9f",
+      "status": "draft"
+    },
+    "extension.pair.unreachable": {
+      "source": "ad728030ae613a7e",
+      "status": "draft"
+    },
+    "extension.pair.wrongCode": {
+      "source": "1d3aea0daf04bf5c",
+      "status": "draft"
+    },
+    "extension.panel.retry": {
+      "source": "cd1dd6ff53d0d01a",
+      "status": "draft"
+    },
+    "extension.panel.unpair": {
+      "source": "894994584eac857a",
+      "status": "draft"
+    },
+    "extension.status.checkingDetail": {
+      "source": "c31adec16978ba30",
+      "status": "draft"
+    },
+    "extension.status.checkingTitle": {
+      "source": "ce7e22c4c9415517",
+      "status": "draft"
+    },
+    "extension.status.pairedDetail": {
+      "source": "cc90ef2e00bc43d3",
+      "status": "draft"
+    },
+    "extension.status.pairedNoChat": {
+      "source": "7bde575616c8c35a",
+      "status": "draft"
+    },
+    "extension.status.pairedTitle": {
+      "source": "36b08539e89cc8e8",
+      "status": "draft"
+    },
+    "extension.status.revokedDetail": {
+      "source": "e3f7363964201d09",
+      "status": "draft"
+    },
+    "extension.status.revokedTitle": {
+      "source": "73cd627ab6d9a30f",
+      "status": "draft"
+    },
+    "extension.status.unpairedDetail": {
+      "source": "2371847fb3b0f130",
+      "status": "draft"
+    },
+    "extension.status.unpairedTitle": {
+      "source": "1139f315a5f14ced",
+      "status": "draft"
+    },
+    "extension.status.unreachableDetail": {
+      "source": "2d27ad95b0163fff",
+      "status": "draft"
+    },
+    "extension.status.unreachableTitle": {
+      "source": "1fc7040c976a811a",
+      "status": "draft"
+    },
+    "extension.transcript.runFailed": {
+      "source": "ba13a58709800110",
+      "status": "draft"
+    },
+    "extension.transcript.runFailedBecause": {
+      "source": "76b787d0078fd8f4",
+      "status": "draft"
+    },
+    "extension.transcript.stopped": {
+      "source": "7019b53b343b9100",
+      "status": "draft"
+    },
+    "extension.transcript.waiting": {
+      "source": "f0cd940fd02a856c",
+      "status": "draft"
+    },
+    "extension.transcript.wentWrong": {
+      "source": "ad65264d44677cf0",
+      "status": "draft"
+    },
     "focus.pomodoro.about": {
       "source": "373e2b37a03c433b",
       "status": "draft"

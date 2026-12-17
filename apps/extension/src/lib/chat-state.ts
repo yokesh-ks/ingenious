@@ -8,6 +8,7 @@ import type { Image } from "./capture.js";
 import { withPage, type PageContext } from "./page.js";
 import type { Storage } from "./store.js";
 import { EMPTY, apply, sent, unsent, type Transcript } from "./transcript.js";
+import { t } from "./i18n.js";
 
 export const CHAT_KEY = "chat";
 
@@ -151,7 +152,7 @@ export class ChatState {
         if (stream.signal.aborted || end.kind === "closed") return;
         if (end.kind === "refused") {
           if (end.status === 404) await this.newChat();
-          else this.set({ error: "Ingenious didn't let this browser chat. Turn on Chat for it in Settings → Remote Control." });
+          else this.set({ error: t("extension.chat.chatOff") });
           return;
         }
         await this.deps.sleep(backoff(drops++));

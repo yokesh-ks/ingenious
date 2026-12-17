@@ -14,6 +14,13 @@ declare namespace chrome {
       addListener(callback: () => void): void;
     };
     function getManifest(): { version: string; name: string };
+    /** The address of a file inside the extension. */
+    function getURL(path: string): string;
+  }
+
+  namespace i18n {
+    /** The browser's interface language, such as en-US. */
+    function getUILanguage(): string;
   }
 
   namespace sidePanel {

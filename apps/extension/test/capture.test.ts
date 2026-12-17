@@ -1,3 +1,4 @@
+import "./english.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MENUS, asMessage, imageFromDataUrl, kindOfMenu, save, take, type CaptureDeps } from "../src/lib/capture.js";

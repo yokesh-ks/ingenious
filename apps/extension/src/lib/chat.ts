@@ -5,6 +5,7 @@
 
 import type { Fetch, Pairing } from "./pairing.js";
 import { SseParser } from "./sse.js";
+import { t } from "./i18n.js";
 
 /** The part of an agent event the panel reads. */
 export interface AgentEvent {
@@ -22,19 +23,19 @@ function auth(pairing: Pairing): Record<string, string> {
 async function refusal(response: Response): Promise<Failure> {
   const status = response.status;
   if (status === 401 || status === 403) {
-    return { ok: false, status, error: "Ingenious didn't let this browser chat. Turn on Chat for it in Settings → Remote Control." };
+    return { ok: false, status, error: t("extension.chat.chatOff") };
   }
-  if (status === 404) return { ok: false, status, error: "That chat is gone from Ingenious." };
+  if (status === 404) return { ok: false, status, error: t("extension.chat.gone") };
   // The host says why in its error body, such as no model being set up.
   try {
     const body = (await response.json()) as { error?: unknown };
     if (typeof body.error === "string" && body.error !== "") {
-      return { ok: false, status, error: `Ingenious couldn't take the message: ${body.error}` };
+      return { ok: false, status, error: t("extension.chat.refused", { reason: body.error }) };
     }
   } catch {
     // No error body.
   }
-  return { ok: false, status, error: `Ingenious answered ${status}.` };
+  return { ok: false, status, error: t("extension.chat.answered", { status }) };
 }
 
 export async function createChat(fetcher: Fetch, pairing: Pairing): Promise<{ ok: true; id: string } | Failure> {
@@ -46,10 +47,10 @@ export async function createChat(fetcher: Fetch, pairing: Pairing): Promise<{ ok
     });
     if (!response.ok) return refusal(response);
     const session = (await response.json()) as { id?: unknown };
-    if (typeof session.id !== "string") return { ok: false, error: "Ingenious didn't say which chat it made." };
+    if (typeof session.id !== "string") return { ok: false, error: t("extension.chat.noSession") };
     return { ok: true, id: session.id };
   } catch {
-    return { ok: false, error: `Can't reach Ingenious at ${pairing.host}.` };
+    return { ok: false, error: t("extension.host.unreachable", { host: pairing.host }) };
   }
 }
 
@@ -72,7 +73,7 @@ export async function sendMessage(
     if (!response.ok) return refusal(response);
     return { ok: true };
   } catch {
-    return { ok: false, error: `Can't reach Ingenious at ${pairing.host}.` };
+    return { ok: false, error: t("extension.host.unreachable", { host: pairing.host }) };
   }
 }
 

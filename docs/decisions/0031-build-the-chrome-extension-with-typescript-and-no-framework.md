@@ -63,6 +63,8 @@ with Node's own test runner.
   installs `typescript` there.
 - Every Chrome API the extension calls is declared by hand in
   `src/chrome.d.ts`; a new call means adding its declaration.
-- The extension's strings come from the shared catalogue through
-  generated `_locales/` files (ADR 0026, #654); until then its few labels
-  are English.
+- The extension's strings come from the shared catalogue (ADR 0026,
+  #654). The build writes each language's `extension.*` keys to
+  `dist/i18n/`, and the manifest's own strings to `_locales/` in Chrome's
+  format; the pages load the language chosen on the host at run time,
+  since Chrome's own `chrome.i18n` only follows the browser's language.

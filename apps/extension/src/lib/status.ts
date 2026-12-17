@@ -1,5 +1,6 @@
 // What the side panel says about its link to the host.
 
+import { t } from "./i18n.js";
 import type { Link } from "./pairing.js";
 
 export interface StatusText {
@@ -10,29 +11,28 @@ export interface StatusText {
 export function statusText(link: Link): StatusText {
   switch (link.kind) {
     case "unpaired":
-      return {
-        title: "Not paired yet",
-        detail: "Open Settings → Pairing in Ingenious, then paste its link or code here.",
-      };
+      return { title: t("extension.status.unpairedTitle"), detail: t("extension.status.unpairedDetail") };
     case "checking":
-      return { title: "Checking…", detail: `Reaching Ingenious at ${link.pairing.host}.` };
+      return {
+        title: t("extension.status.checkingTitle"),
+        detail: t("extension.status.checkingDetail", { host: link.pairing.host }),
+      };
     case "paired":
       return {
-        title: "Paired",
-        detail:
-          link.granted.includes("chat")
-            ? `Connected to Ingenious at ${link.pairing.host}.`
-            : `Connected to Ingenious at ${link.pairing.host}. To chat from here, turn on Chat for this browser in Settings → Remote Control.`,
+        title: t("extension.status.pairedTitle"),
+        detail: link.granted.includes("chat")
+          ? t("extension.status.pairedDetail", { host: link.pairing.host })
+          : t("extension.status.pairedNoChat", { host: link.pairing.host }),
       };
     case "unreachable":
       return {
-        title: "Can't reach Ingenious",
-        detail: `Ingenious at ${link.pairing.host} isn't answering. Check that it's running.`,
+        title: t("extension.status.unreachableTitle"),
+        detail: t("extension.status.unreachableDetail", { host: link.pairing.host }),
       };
     case "revoked":
       return {
-        title: "Unpaired on the host",
-        detail: `Ingenious at ${link.host} revoked this browser. Pair again to reconnect.`,
+        title: t("extension.status.revokedTitle"),
+        detail: t("extension.status.revokedDetail", { host: link.host }),
       };
   }
 }

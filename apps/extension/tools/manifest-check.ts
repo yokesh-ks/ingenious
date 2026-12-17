@@ -103,6 +103,34 @@ export function checkManifest(manifest: unknown, files: Files): string[] {
     problems.push("content_security_policy must not allow eval, inline scripts or remote sources");
   }
 
+  // __MSG_name__ strings come from _locales, written from the catalogue
+  // by the build (#654); each needs a message in the default locale.
+  const named = JSON.stringify(manifest).match(/__MSG_[A-Za-z0-9_@]+__/g) ?? [];
+  if (named.length > 0 || manifest.default_locale !== undefined) {
+    const locale = manifest.default_locale;
+    const path = `_locales/${String(locale)}/messages.json`;
+    const text = typeof locale === "string" ? files.read(path) : undefined;
+    if (typeof locale !== "string") {
+      problems.push("default_locale is missing, which __MSG_ names need");
+    } else if (text === undefined) {
+      problems.push(`${path} is not in the build`);
+    } else {
+      let messages: unknown;
+      try {
+        messages = JSON.parse(text);
+      } catch {
+        messages = undefined;
+      }
+      for (const name of new Set(named)) {
+        const key = name.slice("__MSG_".length, -2);
+        const message = isObject(messages) ? messages[key] : undefined;
+        if (!isObject(message) || typeof message.message !== "string" || message.message === "") {
+          problems.push(`${name} has no message in ${path}`);
+        }
+      }
+    }
+  }
+
   for (const page of pages) {
     const html = files.read(page) ?? "";
     for (const reference of pageReferences(html)) {

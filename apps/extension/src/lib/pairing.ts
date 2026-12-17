@@ -3,6 +3,8 @@
 // device token, and every later check shakes hands with that token so a
 // revoked token is noticed.
 
+import { t } from "./i18n.js";
+
 export const DEFAULT_HOST = "http://127.0.0.1:3000";
 export const PLATFORM = "extension";
 const PROTOCOL_VERSION = 1;
@@ -24,22 +26,22 @@ export type Parsed = { host: string; code: string } | { error: string };
  */
 export function parsePairing(input: string, fallbackHost: string = DEFAULT_HOST): Parsed {
   const text = input.trim();
-  if (text === "") return { error: "Paste the pairing link or code from Settings → Pairing." };
+  if (text === "") return { error: t("extension.pair.empty") };
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
-    if (!/^[A-Za-z0-9-]+$/.test(text)) return { error: "That isn't a pairing link or code." };
+    if (!/^[A-Za-z0-9-]+$/.test(text)) return { error: t("extension.pair.invalid") };
     return { host: fallbackHost, code: text };
   }
   let url: URL;
   try {
     url = new URL(text);
   } catch {
-    return { error: "That isn't a pairing link or code." };
+    return { error: t("extension.pair.invalid") };
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { error: "The pairing link must start with http:// or https://." };
+    return { error: t("extension.pair.scheme") };
   }
   const code = url.searchParams.get("code")?.trim();
-  if (!code) return { error: "The pairing link has no code in it." };
+  if (!code) return { error: t("extension.pair.noCode") };
   return { host: url.origin, code };
 }
 
@@ -74,17 +76,17 @@ export async function claim(
       body: JSON.stringify({ code, name, platform: PLATFORM }),
     });
   } catch {
-    return { ok: false, error: `Can't reach Ingenious at ${host}. Check that it's running.` };
+    return { ok: false, error: t("extension.pair.unreachable", { host }) };
   }
   if (response.status === 403) {
-    return { ok: false, error: "That code is wrong or has expired. Refresh it in Settings → Pairing and try again." };
+    return { ok: false, error: t("extension.pair.wrongCode") };
   }
   if (!response.ok) {
-    return { ok: false, error: `Ingenious at ${host} refused the pairing (${response.status}).` };
+    return { ok: false, error: t("extension.pair.refused", { host, status: response.status }) };
   }
   const body = (await response.json().catch(() => null)) as { device_id?: unknown; token?: unknown } | null;
   if (typeof body?.device_id !== "string" || typeof body.token !== "string") {
-    return { ok: false, error: `Ingenious at ${host} sent an answer the extension doesn't understand.` };
+    return { ok: false, error: t("extension.pair.badAnswer", { host }) };
   }
   return { ok: true, pairing: { host, deviceId: body.device_id, token: body.token, pairedAt: now } };
 }
@@ -143,7 +145,7 @@ export function storedPairing(value: unknown): Pairing | undefined {
 
 /** The name the host lists the extension under. */
 export function deviceName(platform: string | undefined): string {
-  return platform ? `Chrome on ${platform}` : "Chrome extension";
+  return platform ? t("extension.pair.deviceOn", { platform }) : t("extension.pair.device");
 }
 
 /**

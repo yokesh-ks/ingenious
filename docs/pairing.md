@@ -49,6 +49,10 @@ reach the host on its own computer, and forgets it either way.
   `access_token` query parameter for a WebSocket or an event stream. The
   app's own files, the protocol handshake, shared sessions and the claim
   itself are open.
+- Any paired device may read the shared interface preferences,
+  `GET /api/settings/interface`, whatever it has been granted, so every
+  surface shows the language chosen on the host (#641, #654). Only this
+  machine may change them.
 
 ## The handshake and remote capabilities
 

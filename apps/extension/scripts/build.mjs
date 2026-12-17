@@ -3,7 +3,7 @@
 // scripts and the other files from src/, then checks the manifest.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,6 +29,24 @@ for (const file of walk(src)) {
   if (file.endsWith(".ts")) continue;
   cpSync(file, join(dist, relative(src, file)));
 }
+
+// The extension's strings, from the shared catalogue in locales/ (#654).
+const locales = join(root, "..", "..", "locales");
+const catalogues = {};
+for (const name of readdirSync(locales)) {
+  const code = name.endsWith(".json") ? name.slice(0, -".json".length) : "";
+  if (code === "" || code.includes(".") || code === "glossary") continue;
+  catalogues[code] = JSON.parse(readFileSync(join(locales, name), "utf8"));
+}
+const { build } = await import(join(compiled, "tools", "locales.js"));
+const strings = build(catalogues);
+const write = (path, value) => {
+  mkdirSync(dirname(join(dist, path)), { recursive: true });
+  writeFileSync(join(dist, path), `${JSON.stringify(value, null, 2)}\n`);
+};
+for (const [code, values] of Object.entries(strings.strings)) write(`i18n/${code}.json`, values);
+write("i18n/languages.json", strings.languages);
+for (const [folder, messages] of Object.entries(strings.chrome)) write(`_locales/${folder}/messages.json`, messages);
 
 const { checkManifest } = await import(join(compiled, "tools", "manifest-check.js"));
 const files = {
