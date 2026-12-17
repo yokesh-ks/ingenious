@@ -1,6 +1,7 @@
-//! `ingenious search`, `info`, `list`, `install`, `update` and `remove`
-//! (PRD 2.0 §4.1): read a package registry and manage the installed
-//! packages from the command line.
+//! The package commands (PRD 2.0 §4.1): `search`, `info` and `list` read a
+//! registry and the installed packages; `install`, `update`, `remove`,
+//! `verify` and `trust` manage them; `init`, `lint`, `publish` and `keygen`
+//! write and publish packages.
 //!
 //! The registry is `--registry <folder or git URL>`, or the
 //! `INGENIOUS_REGISTRY` environment variable. A git URL is cloned once into
@@ -76,6 +77,48 @@ pub enum PackageCommand {
     Verify {
         /// The package's id
         package: String,
+    },
+    /// Start a new package in a new folder
+    Init {
+        /// The package's name, such as `@scope/name`
+        name: String,
+        /// The package type
+        #[arg(long = "type", default_value = "tool")]
+        kind: String,
+        /// The reverse-domain id; `local.<name>` when left out
+        #[arg(long)]
+        id: Option<String>,
+        /// The author; your git user name when left out
+        #[arg(long)]
+        author: Option<String>,
+        /// The folder to write; `./<name>` when left out
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
+    /// Report what would stop a package being published
+    Lint {
+        /// The package folder
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+    },
+    /// Pack a package into a registry folder, with its integrity and signature
+    Publish {
+        /// The package folder
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+        /// The registry folder to publish into (a git checkout is fine; it is
+        /// not pushed)
+        #[arg(long)]
+        registry: PathBuf,
+        /// The Ed25519 signing key made by `ingenious keygen`; unsigned when
+        /// left out
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Make an Ed25519 signing key for publishing, and print its public key
+    Keygen {
+        /// Where to write the private key
+        path: PathBuf,
     },
     /// Trust a publisher's signing key, or list the trusted keys
     Trust {
@@ -155,6 +198,78 @@ pub fn run(command: &PackageCommand, data_dir: &Path) -> Result<String, String> 
                 .map_err(|e| e.to_string())?;
             Ok(render_verified(&verified))
         }
+        PackageCommand::Init {
+            name,
+            kind,
+            id,
+            author,
+            dir,
+        } => {
+            let author = match author {
+                Some(author) => author.clone(),
+                None => git_user()
+                    .ok_or("say who the author is with --author (git has no user.name)")?,
+            };
+            let slug = name.rsplit('/').next().unwrap_or(name);
+            let dir = dir.clone().unwrap_or_else(|| PathBuf::from(slug));
+            packages::init(&dir, name, kind, id.as_deref(), &author).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "Started {name} in {}. Edit its description, then run `ingenious lint`.",
+                dir.display()
+            ))
+        }
+        PackageCommand::Lint { dir } => {
+            let problems = packages::lint(dir);
+            if problems.is_empty() {
+                Ok("No problems found.".to_owned())
+            } else {
+                let count = match problems.len() {
+                    1 => "1 problem".to_owned(),
+                    n => format!("{n} problems"),
+                };
+                Err(format!("{count}:\n{}", problems.join("\n")))
+            }
+        }
+        PackageCommand::Publish { dir, registry, key } => {
+            if is_git_url(&registry.to_string_lossy()) {
+                return Err("publish into a registry folder; clone a git registry first".into());
+            }
+            let key = match key {
+                Some(path) => Some(
+                    std::fs::read(path)
+                        .map_err(|e| format!("cannot read {}: {e}", path.display()))?,
+                ),
+                None => None,
+            };
+            let published =
+                packages::publish(dir, registry, key.as_deref()).map_err(|e| e.to_string())?;
+            let signed = if published.signed {
+                "signed"
+            } else {
+                "unsigned; installs will need --allow-unsigned"
+            };
+            Ok(format!(
+                "Published {} {} ({} files, {}, {signed}) to {}.",
+                published.id,
+                published.version,
+                published.files,
+                published.integrity,
+                registry.display()
+            ))
+        }
+        PackageCommand::Keygen { path } => {
+            if path.exists() {
+                return Err(format!("{} already exists", path.display()));
+            }
+            let key = packages::generate_key();
+            write_private(path, &key)
+                .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+            let public = packages::public_key(&key).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "Wrote a signing key to {}. Keep it private.\nPublic key: {public}",
+                path.display()
+            ))
+        }
         PackageCommand::Trust { key: None, .. } => {
             let keys = load_trusted(data_dir).map_err(|e| e.to_string())?;
             Ok(render_trusted(&keys))
@@ -171,6 +286,29 @@ pub fn run(command: &PackageCommand, data_dir: &Path) -> Result<String, String> 
             Ok(format!("Trusted {} as {name}.", key.trim()))
         }
     }
+}
+
+/// git's `user.name`, if set.
+fn git_user() -> Option<String> {
+    let out = Command::new("git")
+        .args(["config", "user.name"])
+        .output()
+        .ok()?;
+    let name = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    (out.status.success() && !name.is_empty()).then_some(name)
+}
+
+/// Writes a private key readable only by its owner.
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    use std::io::Write;
+    options.open(path)?.write_all(bytes)
 }
 
 /// The installed packages' store, trusting the keys in the data folder.
@@ -618,6 +756,55 @@ mod tests {
         assert!(run(&remove, &data)
             .unwrap_err()
             .contains("is not installed"));
+    }
+
+    #[test]
+    fn init_lint_keygen_and_publish_from_the_command_line() {
+        let work = folder("author-work");
+        let dir = work.join("hello");
+        let init = PackageCommand::Init {
+            name: "@me/hello".into(),
+            kind: "skill".into(),
+            id: Some("dev.me.hello".into()),
+            author: Some("Ana".into()),
+            dir: Some(dir.clone()),
+        };
+        assert!(run(&init, &work).unwrap().starts_with("Started @me/hello"));
+        let lint = PackageCommand::Lint { dir: dir.clone() };
+        assert_eq!(run(&lint, &work).unwrap(), "No problems found.");
+
+        let key = work.join("signing.key");
+        let made = run(&PackageCommand::Keygen { path: key.clone() }, &work).unwrap();
+        assert!(made.contains("Public key: "));
+        assert!(run(&PackageCommand::Keygen { path: key.clone() }, &work)
+            .unwrap_err()
+            .contains("already exists"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+
+        let registry = work.join("registry");
+        let publish = PackageCommand::Publish {
+            dir: dir.clone(),
+            registry: registry.clone(),
+            key: Some(key),
+        };
+        let out = run(&publish, &work).unwrap();
+        assert!(
+            out.starts_with("Published dev.me.hello 0.1.0 (2 files, sha256-"),
+            "{out}"
+        );
+        assert!(out.contains(", signed)"), "{out}");
+        assert!(run(&publish, &work)
+            .unwrap_err()
+            .contains("already published"));
+
+        std::fs::remove_file(dir.join("SKILL.md")).unwrap();
+        let err = run(&lint, &work).unwrap_err();
+        assert!(err.starts_with("1 problem:\nentrypoints.main"), "{err}");
     }
 
     #[test]

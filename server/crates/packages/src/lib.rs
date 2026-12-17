@@ -13,12 +13,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod author;
 pub mod install;
 pub mod lock;
 pub mod registry;
 pub mod resolve;
 pub mod sign;
 
+pub use author::{init, lint, publish, AuthorError, Published, PLACEHOLDER_INTEGRITY};
 pub use install::{digest, Change, InstallError, Store, Verified, ARCHIVE_FILE, META_DIR};
 pub use lock::{LockError, LockedPackage, Lockfile, LOCK_FILE};
 pub use registry::{installed, PackageInfo, Registry, RegistryError, Summary};

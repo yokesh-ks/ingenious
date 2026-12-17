@@ -76,6 +76,26 @@ Each installed folder keeps its archive and signature in `.ingenious/`, so
 A refused archive leaves the installed packages and the lockfile as they
 were.
 
+## Publishing
+
+`ingenious init <name> --type <type>` starts a package in a new folder: a
+valid manifest and an entry file for its type (`SKILL.md` for a skill,
+`PLAYBOOK.md` for a playbook, `template/` for a template, and a Rust crate
+for the other types). `ingenious lint` reports every manifest problem and
+every entry file that is missing.
+
+`ingenious publish --registry <folder> [--key <file>]` lints the package,
+packs every file except the manifest, `.git` and `.ingenious` into a
+gzipped tar that is the same bytes for the same files, writes the archive
+and the manifest with the archive's integrity into
+`packages/<id>/<version>/`, signs the manifest when a key is given, and
+adds the version to `index.json`. It refuses a version the registry
+already has. A git registry is published into its checked-out folder;
+committing and pushing it stays with the publisher.
+
+`ingenious keygen <file>` makes an Ed25519 signing key, readable only by
+its owner, and prints the public key that users pass to `ingenious trust`.
+
 ## Commands
 
 | Command | What it shows |
@@ -87,4 +107,8 @@ were.
 | `ingenious update [id or name]` | Moves one package, or all, to the newest version compatible with the installed one (`^installed`). |
 | `ingenious verify <id>` | Checks that every installed file matches the kept archive, the archive matches the integrity, and the signer is trusted. |
 | `ingenious trust [key] --name <who>` | Trusts a publisher's key; with no key, lists the trusted keys. |
+| `ingenious init <name> [--type] [--id] [--author] [--dir]` | Starts a package in a new folder. |
+| `ingenious lint [folder]` | Lists what would stop the package being published. |
+| `ingenious publish [folder] --registry <folder> [--key <file>]` | Packs and publishes the package into a registry folder. |
+| `ingenious keygen <file>` | Makes a signing key and prints its public key. |
 | `ingenious remove <id>` | Removes a package and its lockfile entry, unless another installed package needs it. |
