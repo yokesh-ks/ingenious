@@ -226,6 +226,41 @@ pub async fn prune(
     Ok(gone)
 }
 
+/// Deletes the entries from `source` whose reference starts with
+/// `prefix`, as before a file is imported again. Returns how many.
+pub async fn clear_imported(pool: &SqlitePool, source: &str, prefix: &str) -> Result<u64, DbError> {
+    let done = sqlx::query(
+        "DELETE FROM review_memory WHERE source = ?1 AND substr(source_ref, 1, length(?2)) = ?2",
+    )
+    .bind(source)
+    .bind(prefix)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected())
+}
+
+/// Notes that `source_ref` was read. False when it already was.
+pub async fn mark_seen(pool: &SqlitePool, source_ref: &str, now: i64) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "INSERT OR IGNORE INTO review_memory_seen (source_ref, seen_at) VALUES (?1, ?2)",
+    )
+    .bind(source_ref)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// True when `source_ref` was read before.
+pub async fn seen(pool: &SqlitePool, source_ref: &str) -> Result<bool, DbError> {
+    let found: Option<(i64,)> =
+        sqlx::query_as("SELECT 1 FROM review_memory_seen WHERE source_ref = ?1")
+            .bind(source_ref)
+            .fetch_optional(pool)
+            .await?;
+    Ok(found.is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,5 +393,39 @@ mod tests {
             left.iter().map(|e| e.updated_at).collect::<Vec<_>>(),
             vec![13, 12]
         );
+    }
+
+    #[tokio::test]
+    async fn an_import_is_cleared_by_its_prefix_and_threads_are_seen_once() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        for (n, source_ref) in [
+            "acme/web/REVIEW.md#1",
+            "acme/web/REVIEW.md#2",
+            "acme/webapp/REVIEW.md#1",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let entry = NewEntry {
+                repo: Some("acme/web"),
+                kind: "convention",
+                source: "review_md",
+                content: "rule",
+                source_ref: Some(source_ref),
+            };
+            add(&pool, entry, n as i64).await.unwrap();
+        }
+        assert_eq!(
+            clear_imported(&pool, "review_md", "acme/web/REVIEW.md#")
+                .await
+                .unwrap(),
+            2
+        );
+        assert_eq!(clear_imported(&pool, "thread", "acme/").await.unwrap(), 0);
+
+        assert!(!seen(&pool, "t1").await.unwrap());
+        assert!(mark_seen(&pool, "t1", 1).await.unwrap());
+        assert!(!mark_seen(&pool, "t1", 2).await.unwrap());
+        assert!(seen(&pool, "t1").await.unwrap());
     }
 }

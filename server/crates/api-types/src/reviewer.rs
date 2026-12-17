@@ -1,6 +1,6 @@
 //! Reviewer (PRD 2.0 §12): automated AI reviews of the developer's pull
 //! requests: its configuration (#536, #537), its review jobs (#539, #540)
-//! and its memory (#541).
+//! and its memory (#541, #542).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -407,6 +407,13 @@ pub struct ReviewMemorySettings {
     /// At most this many entries are kept, the most recently changed;
     /// 0 keeps them all.
     pub max_entries: u32,
+    /// Resolved review threads with a reply become feedback entries (#542).
+    #[serde(default = "yes")]
+    pub capture_threads: bool,
+    /// Each reviewed repository's REVIEW.md becomes convention entries
+    /// (#542).
+    #[serde(default = "yes")]
+    pub import_review_md: bool,
 }
 
 impl Default for ReviewMemorySettings {
@@ -415,6 +422,60 @@ impl Default for ReviewMemorySettings {
             use_in_reviews: true,
             retention_days: 0,
             max_entries: 1000,
+            capture_threads: true,
+            import_review_md: true,
         }
     }
+}
+
+/// How one repository's REVIEW.md import went (#542).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewImportState {
+    /// Read and turned into entries.
+    #[default]
+    Imported,
+    /// The same as last time, so left as it was.
+    Unchanged,
+    /// The repository has no REVIEW.md.
+    Missing,
+    /// It could not be read.
+    Failed,
+}
+
+/// One repository's REVIEW.md import (#542).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewImport {
+    /// `owner/name`.
+    pub repo: String,
+    pub state: ReviewImportState,
+    /// Entries the file became.
+    pub entries: u32,
+    /// When it was last checked, in milliseconds.
+    pub checked_at: i64,
+    /// When its entries last changed.
+    pub changed_at: Option<i64>,
+    pub error: Option<String>,
+}
+
+/// Where feeding memory stands (#542): each repository's REVIEW.md import
+/// and the last look at resolved review threads.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMemorySync {
+    #[serde(default)]
+    pub imports: Vec<ReviewImport>,
+    /// When resolved threads were last read, in milliseconds.
+    #[serde(default)]
+    pub threads_checked_at: Option<i64>,
+    /// Pull requests whose threads were read then.
+    #[serde(default)]
+    pub threads_pulls: u32,
+    /// Feedback entries added then.
+    #[serde(default)]
+    pub threads_captured: u32,
+    #[serde(default)]
+    pub threads_error: Option<String>,
+    /// Why nothing could be read, such as GitHub not being connected.
+    #[serde(default)]
+    pub error: Option<String>,
 }

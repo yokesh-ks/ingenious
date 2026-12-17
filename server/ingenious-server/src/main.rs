@@ -24,6 +24,7 @@ mod inbox;
 mod local_api;
 mod local_memory;
 mod logs;
+mod memory_feed;
 mod onboarding;
 mod package_grants;
 mod packages_cli;

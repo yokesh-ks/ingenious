@@ -42,6 +42,7 @@ pub fn router() -> Router<Arc<AppState>> {
             get(settings_route).put(save_settings),
         )
         .route("/api/reviewer/memory/{id}", put(change).delete(remove))
+        .merge(crate::memory_feed::router())
 }
 
 /// A stored entry as the API shows it.
@@ -79,14 +80,23 @@ pub async fn prune(state: &AppState, now: i64) {
 
 /// What a review of `repo` keeps in mind: the entries for every repository
 /// and its own, the most recently changed first. Empty when memory is off
-/// for reviews.
-pub async fn notes(state: &AppState, repo: &str) -> Vec<MemoryNote> {
+/// for reviews. With `has_review_md`, the review already follows `repo`'s
+/// REVIEW.md, so the entries imported from it are left out.
+pub async fn notes(state: &AppState, repo: &str, has_review_md: bool) -> Vec<MemoryNote> {
     if !settings(state).await.use_in_reviews {
         return Vec::new();
     }
     match review_memory::for_repo(&state.db, repo, MAX_FOR_REVIEW).await {
         Ok(rows) => rows
             .into_iter()
+            .filter(|row| {
+                !(has_review_md
+                    && row.source == ReviewMemorySource::ReviewMd.as_str()
+                    && row
+                        .repo
+                        .as_deref()
+                        .is_some_and(|r| r.eq_ignore_ascii_case(repo)))
+            })
             .map(|row| MemoryNote {
                 kind: ReviewMemoryKind::parse(&row.kind).unwrap_or_default(),
                 text: row.content,
@@ -390,10 +400,10 @@ mod tests {
         assert_eq!(changed.repo.as_deref(), Some("acme/web"));
         assert_eq!(changed.kind, ReviewMemoryKind::Feedback);
 
-        let kept = notes(&state, "ACME/web").await;
+        let kept = notes(&state, "ACME/web", false).await;
         assert_eq!(kept.len(), 3);
         assert_eq!(kept[0].text, "Prefer early returns");
-        assert!(notes(&state, "acme/api").await.is_empty());
+        assert!(notes(&state, "acme/api", false).await.is_empty());
 
         let gone = client
             .delete(format!("{base}/{}", ids[1]))
@@ -459,7 +469,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(left.len(), 2, "the oldest entry is pruned");
-        assert!(notes(&state, "acme/web").await.is_empty());
+        assert!(notes(&state, "acme/web", false).await.is_empty());
 
         let refused = client
             .put(format!("{base}/settings"))

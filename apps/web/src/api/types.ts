@@ -927,7 +927,54 @@ retention_days: number,
  * At most this many entries are kept, the most recently changed;
  * 0 keeps them all.
  */
-max_entries: number, };
+max_entries: number, 
+/**
+ * Resolved review threads with a reply become feedback entries (#542).
+ */
+capture_threads: boolean, 
+/**
+ * Each reviewed repository's REVIEW.md becomes convention entries
+ * (#542).
+ */
+import_review_md: boolean, };
+
+export type ReviewImportState = "imported" | "unchanged" | "missing" | "failed";
+
+export type ReviewImport = { 
+/**
+ * `owner/name`.
+ */
+repo: string, state: ReviewImportState, 
+/**
+ * Entries the file became.
+ */
+entries: number, 
+/**
+ * When it was last checked, in milliseconds.
+ */
+checked_at: bigint, 
+/**
+ * When its entries last changed.
+ */
+changed_at: bigint | null, error: string | null, };
+
+export type ReviewMemorySync = { imports: Array<ReviewImport>, 
+/**
+ * When resolved threads were last read, in milliseconds.
+ */
+threads_checked_at: bigint | null, 
+/**
+ * Pull requests whose threads were read then.
+ */
+threads_pulls: number, 
+/**
+ * Feedback entries added then.
+ */
+threads_captured: number, threads_error: string | null, 
+/**
+ * Why nothing could be read, such as GitHub not being connected.
+ */
+error: string | null, };
 
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 

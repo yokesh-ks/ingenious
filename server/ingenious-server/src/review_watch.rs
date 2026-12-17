@@ -40,6 +40,7 @@ pub fn spawn(state: Arc<AppState>) {
         loop {
             tick.tick().await;
             crate::reviewer_memory::prune(&state, services::projects::now_ms()).await;
+            crate::memory_feed::sync_once(&state, services::projects::now_ms(), false).await;
             if let Err(err) = watch_once(&state, services::projects::now_ms()).await {
                 tracing::warn!(%err, "Reviewer could not read pull requests");
             }
@@ -408,9 +409,11 @@ async fn review(
     ));
 
     let mut guides = Vec::new();
+    let mut has_review_md = false;
     if settings.use_review_md {
         match review_md(api, token, repo, Some(&job.head_sha)).await {
             Some(text) => {
+                has_review_md = true;
                 steps.add(format!("Following {repo}/REVIEW.md"));
                 guides.push(Guide {
                     source: format!("{repo}/REVIEW.md"),
@@ -432,7 +435,7 @@ async fn review(
             None => steps.add(format!("No REVIEW.md in {other}")),
         }
     }
-    let memory = crate::reviewer_memory::notes(state, repo).await;
+    let memory = crate::reviewer_memory::notes(state, repo, has_review_md).await;
     if !memory.is_empty() {
         steps.add(format!("Keeping {} memory entries in mind", memory.len()));
     }

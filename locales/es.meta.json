@@ -2725,6 +2725,14 @@
       "source": "a3dc4615bf71a27e",
       "status": "draft"
     },
+    "reviewer.memory.captureThreads": {
+      "source": "b07c94c150cb5f10",
+      "status": "draft"
+    },
+    "reviewer.memory.captureThreadsAbout": {
+      "source": "1014885f9c39e7ea",
+      "status": "draft"
+    },
     "reviewer.memory.clearAll.one": {
       "source": "95b1393f8f32cb25",
       "status": "draft"
@@ -2767,6 +2775,14 @@
     },
     "reviewer.memory.everyRepo": {
       "source": "21c20e02406fd390",
+      "status": "draft"
+    },
+    "reviewer.memory.importReviewMd": {
+      "source": "2888f8c745f2cb33",
+      "status": "draft"
+    },
+    "reviewer.memory.importReviewMdAbout": {
+      "source": "330f5231f73479ea",
       "status": "draft"
     },
     "reviewer.memory.kind": {
@@ -2843,6 +2859,62 @@
     },
     "reviewer.memory.source.thread": {
       "source": "4f8a4e58e133444f",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.checked": {
+      "source": "ceb1efce4152e31e",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.entries.one": {
+      "source": "ea8584f775ef9b40",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.entries.other": {
+      "source": "d136c014de0314d4",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.imported": {
+      "source": "9082c8006bafc3c5",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.missing": {
+      "source": "6faac24d6989e0f1",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.noImports": {
+      "source": "79d86da3760dbe60",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.now": {
+      "source": "173f25775d78c33e",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.running": {
+      "source": "476b48a2b24452e6",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.threads": {
+      "source": "65662958dd006b95",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.threadsNever": {
+      "source": "dcbcd5f002f9cf36",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.title": {
+      "source": "57e12d33845dbd81",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.unchanged": {
+      "source": "4f9a494159d6a89e",
+      "status": "draft"
+    },
+    "reviewer.memory.sync.withEntries": {
+      "source": "1f03636a875210db",
       "status": "draft"
     },
     "reviewer.memory.title": {

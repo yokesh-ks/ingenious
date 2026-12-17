@@ -4,8 +4,9 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    ReviewMemory, ReviewMemoryClear, ReviewMemoryCleared, ReviewMemoryInput, ReviewMemoryKind,
-    ReviewMemorySettings, ReviewMemorySource, ReviewRepos,
+    ReviewImport, ReviewImportState, ReviewMemory, ReviewMemoryClear, ReviewMemoryCleared,
+    ReviewMemoryInput, ReviewMemoryKind, ReviewMemorySettings, ReviewMemorySource,
+    ReviewMemorySync, ReviewRepos,
 };
 
 use crate::host::use_host;
@@ -21,6 +22,7 @@ const SMALL: &str = "text-xs text-muted-foreground";
 const AREA: &str = "min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const MEMORY: &str = "/api/reviewer/memory";
 const SETTINGS: &str = "/api/reviewer/memory/settings";
+const SYNC: &str = "/api/reviewer/memory/sync";
 /// The scope value for entries that apply to every repository.
 pub const GLOBAL: &str = "global";
 
@@ -147,6 +149,37 @@ pub fn scope_choices(listed: &[String], entries: &[ReviewMemory]) -> Vec<String>
     all
 }
 
+pub fn import_key(state: ReviewImportState) -> &'static str {
+    match state {
+        ReviewImportState::Imported => "reviewer.memory.sync.imported",
+        ReviewImportState::Unchanged => "reviewer.memory.sync.unchanged",
+        ReviewImportState::Missing => "reviewer.memory.sync.missing",
+        ReviewImportState::Failed => "reviewer.memory.sync.failed",
+    }
+}
+
+/// One import as its row reads: its state, then how many entries it made.
+pub fn import_text(import: &ReviewImport) -> String {
+    let state = t(import_key(import.state));
+    match import.state {
+        ReviewImportState::Imported | ReviewImportState::Unchanged => tf(
+            "reviewer.memory.sync.withEntries",
+            &[
+                ("state", &state),
+                (
+                    "entries",
+                    &tn(
+                        "reviewer.memory.sync.entries",
+                        i64::from(import.entries),
+                        &[("count", &count(u64::from(import.entries)))],
+                    ),
+                ),
+            ],
+        ),
+        _ => state,
+    }
+}
+
 fn scope_text(repo: &Option<String>) -> String {
     repo.clone()
         .unwrap_or_else(|| t("reviewer.memory.everyRepo"))
@@ -207,6 +240,7 @@ pub fn MemorySection() -> Element {
     rsx! {
         section { "aria-label": t("reviewer.memory.title"), class: "flex flex-col gap-4",
             MemorySettingsForm {}
+            SyncPanel { onsynced: changed }
             div { class: "flex flex-col gap-2 rounded-md border p-3",
                 h3 { class: "text-sm font-medium", {t("reviewer.memory.add")} }
                 EntryForm {
@@ -396,6 +430,28 @@ fn MemorySettingsForm() -> Element {
                     onchange: move |on| set(&move |s| s.use_in_reviews = on),
                 }
             }
+            div { class: "flex items-center justify-between gap-3",
+                div {
+                    p { class: "text-sm font-medium", {t("reviewer.memory.captureThreads")} }
+                    p { class: SMALL, {t("reviewer.memory.captureThreadsAbout")} }
+                }
+                Toggle {
+                    checked: value.capture_threads,
+                    label: t("reviewer.memory.captureThreads"),
+                    onchange: move |on| set(&move |s| s.capture_threads = on),
+                }
+            }
+            div { class: "flex items-center justify-between gap-3",
+                div {
+                    p { class: "text-sm font-medium", {t("reviewer.memory.importReviewMd")} }
+                    p { class: SMALL, {t("reviewer.memory.importReviewMdAbout")} }
+                }
+                Toggle {
+                    checked: value.import_review_md,
+                    label: t("reviewer.memory.importReviewMd"),
+                    onchange: move |on| set(&move |s| s.import_review_md = on),
+                }
+            }
             div { class: "flex flex-wrap items-end gap-3",
                 label { class: "flex flex-col gap-1",
                     span { class: SMALL, {t("reviewer.memory.retentionDays")} }
@@ -448,6 +504,101 @@ fn MemorySettingsForm() -> Element {
             p { class: SMALL, {t("reviewer.memory.retentionAbout")} }
             if let Some(text) = note() {
                 p { class: NOTE, {text} }
+            }
+            Failure { text: failure() }
+        }
+    }
+}
+
+/// Where feeding memory stands: each REVIEW.md import and the last look
+/// at resolved threads, with Sync now.
+#[component]
+fn SyncPanel(onsynced: EventHandler<()>) -> Element {
+    let host = use_host();
+    let (read, _) = use_load::<ReviewMemorySync>(SYNC);
+    let mut fresh = use_signal(|| None::<ReviewMemorySync>);
+    let mut busy = use_signal(|| false);
+    let mut failure = use_signal(|| None::<String>);
+    let status = match (fresh(), read()) {
+        (Some(s), _) => s,
+        (None, Load::Ready(s)) => s,
+        (None, Load::Failed(why)) => return rsx! { Failure { text: Some(why) } },
+        (None, Load::Reading) => return rsx! {},
+    };
+    let threads = match status.threads_checked_at {
+        Some(at) => tf(
+            "reviewer.memory.sync.threads",
+            &[
+                ("when", &relative(at)),
+                ("pulls", &count(u64::from(status.threads_pulls))),
+                (
+                    "entries",
+                    &tn(
+                        "reviewer.memory.sync.entries",
+                        i64::from(status.threads_captured),
+                        &[("count", &count(u64::from(status.threads_captured)))],
+                    ),
+                ),
+            ],
+        ),
+        None => t("reviewer.memory.sync.threadsNever"),
+    };
+    rsx! {
+        div { class: "flex flex-col gap-2 rounded-md border p-3",
+            div { class: "flex items-center justify-between gap-3",
+                h3 { class: "text-sm font-medium", {t("reviewer.memory.sync.title")} }
+                button {
+                    r#type: "button",
+                    class: OUTLINE,
+                    disabled: busy(),
+                    onclick: move |_| {
+                        let host = host.clone();
+                        async move {
+                            busy.set(true);
+                            match host.post::<_, ReviewMemorySync>(SYNC, &serde_json::json!({})).await {
+                                Ok(done) => {
+                                    failure.set(None);
+                                    fresh.set(Some(done));
+                                    onsynced.call(());
+                                }
+                                Err(e) => failure.set(Some(host_error(&e))),
+                            }
+                            busy.set(false);
+                        }
+                    },
+                    if busy() {
+                        {t("reviewer.memory.sync.running")}
+                    } else {
+                        {t("reviewer.memory.sync.now")}
+                    }
+                }
+            }
+            if let Some(why) = status.error.clone() {
+                p { class: "text-sm text-destructive", {why} }
+            }
+            if status.imports.is_empty() {
+                p { class: NOTE, {t("reviewer.memory.sync.noImports")} }
+            }
+            ul { class: "flex flex-col divide-y text-sm",
+                for import in status.imports.clone() {
+                    li { key: "{import.repo}", class: "flex flex-wrap items-center gap-2 py-1.5",
+                        span { class: "font-mono text-xs", {import.repo.clone()} }
+                        span {
+                            class: if import.state == ReviewImportState::Failed { "text-xs text-destructive" } else { SMALL },
+                            {import_text(&import)}
+                        }
+                        span { class: "{SMALL} ms-auto",
+                            {tf("reviewer.memory.sync.checked", &[("when", &relative(import.checked_at))])}
+                        }
+                        if let Some(why) = import.error.clone() {
+                            p { class: "w-full text-xs text-destructive", {why} }
+                        }
+                    }
+                }
+            }
+            p { class: SMALL, {threads} }
+            if let Some(why) = status.threads_error.clone() {
+                p { class: "text-xs text-destructive", {why} }
             }
             Failure { text: failure() }
         }
@@ -657,6 +808,21 @@ mod tests {
         assert_eq!(
             choices,
             vec!["acme/api".to_string(), "acme/web".to_string()]
+        );
+    }
+
+    #[test]
+    fn an_import_row_says_how_many_entries_it_made() {
+        let import = ReviewImport {
+            repo: "acme/web".into(),
+            state: ReviewImportState::Missing,
+            entries: 3,
+            ..Default::default()
+        };
+        assert_eq!(import_text(&import), t("reviewer.memory.sync.missing"));
+        assert_ne!(
+            import_key(ReviewImportState::Imported),
+            import_key(ReviewImportState::Unchanged)
         );
     }
 

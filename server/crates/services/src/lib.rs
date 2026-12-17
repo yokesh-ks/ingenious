@@ -19,6 +19,7 @@ pub mod office;
 pub mod packages;
 pub mod projects;
 pub mod review;
+pub mod review_memory;
 pub mod reviewer;
 pub mod rrule;
 pub mod schedules;

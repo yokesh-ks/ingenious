@@ -175,6 +175,57 @@ pub async fn queued(pool: &SqlitePool) -> Result<Vec<ReviewJobRow>, DbError> {
     Ok(read.into_iter().map(|r| r.0).collect())
 }
 
+/// A pull request Reviewer posted reviews on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReviewedPull {
+    pub repo: String,
+    pub number: i64,
+    /// The addresses of the reviews posted on it.
+    pub review_urls: Vec<String>,
+}
+
+/// The pull requests with a review posted since `since`, the most recently
+/// reviewed first, at most `limit` (#542).
+pub async fn reviewed_pulls(
+    pool: &SqlitePool,
+    since: i64,
+    limit: i64,
+) -> Result<Vec<ReviewedPull>, DbError> {
+    let rows: Vec<(String, i64, String)> = sqlx::query_as(
+        "SELECT repo, number, review_url FROM review_jobs \
+         WHERE state = 'done' AND review_url IS NOT NULL AND finished_at >= ?1 \
+         ORDER BY finished_at DESC, rowid DESC",
+    )
+    .bind(since)
+    .fetch_all(pool)
+    .await?;
+    let mut pulls: Vec<ReviewedPull> = Vec::new();
+    for (repo, number, url) in rows {
+        match pulls
+            .iter_mut()
+            .find(|p| p.repo == repo && p.number == number)
+        {
+            Some(pull) => pull.review_urls.push(url),
+            None => pulls.push(ReviewedPull {
+                repo,
+                number,
+                review_urls: vec![url],
+            }),
+        }
+    }
+    pulls.truncate(limit.max(0) as usize);
+    Ok(pulls)
+}
+
+/// Every repository with a job, sorted (#542).
+pub async fn repos(pool: &SqlitePool) -> Result<Vec<String>, DbError> {
+    let rows: Vec<(String,)> =
+        sqlx::query_as("SELECT DISTINCT repo FROM review_jobs ORDER BY repo")
+            .fetch_all(pool)
+            .await?;
+    Ok(rows.into_iter().map(|r| r.0).collect())
+}
+
 /// Queues `id`'s commit again: a retry of a failed job or a re-run of a
 /// finished one. `None` when `id` is unknown, queued or running.
 pub async fn again(pool: &SqlitePool, id: &str, now: i64) -> Result<Option<ReviewJobRow>, DbError> {
@@ -335,6 +386,14 @@ mod tests {
             findings_json: "[]",
         };
         finish(&pool, &first.id, posted, 5).await.unwrap();
+        let reviewed = reviewed_pulls(&pool, 0, 10).await.unwrap();
+        assert_eq!(reviewed.len(), 1);
+        assert_eq!(
+            reviewed[0].review_urls,
+            vec!["https://github.com/acme/web/pull/7#r1"]
+        );
+        assert!(reviewed_pulls(&pool, 6, 10).await.unwrap().is_empty());
+        assert_eq!(repos(&pool).await.unwrap(), vec!["acme/web".to_string()]);
         start(&pool, &second.id, Some("anthropic"), Some("claude"), 6)
             .await
             .unwrap();

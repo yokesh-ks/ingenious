@@ -25,6 +25,31 @@ changed first, up to about 8 KB, and follows them where they apply. The
 job's log says how many entries it kept in mind. Turning it off keeps the
 entries but leaves them out of reviews.
 
+## Where entries come from
+
+Besides entries you add by hand, two sources feed memory. Each has its own
+switch in the settings, and both are on by default.
+
+- **Import REVIEW.md** turns each list item or paragraph of a repository's
+  `REVIEW.md` into a convention entry for that repository, prefixed with the
+  heading it sits under. The repositories are the ones Reviewer watches and
+  any it has reviewed. When the file changes, its entries are rewritten from
+  the new file, so an edit to an imported entry lasts only until then; when
+  the file is gone, its entries are removed. A review that already follows
+  the repository's `REVIEW.md` leaves these entries out, so the guide isn't
+  read twice.
+- **Learn from resolved threads** looks at pull requests Reviewer reviewed
+  in the last 14 days. When a thread that started on one of its reviews is
+  resolved after someone replied, the last reply becomes a feedback entry
+  for that repository. Each thread is captured once, so deleting its entry
+  keeps it deleted.
+
+Both run every 30 minutes while Reviewer is on, and **Sync now** runs them
+straight away. The **Memory sync** panel shows each repository's import
+(imported, unchanged, no REVIEW.md or failed, with its entry count and when
+it was checked) and the last look at threads: when, how many pull requests,
+and how many entries it captured. Both need a GitHub token.
+
 ## Retention
 
 **Delete after days unchanged** removes entries not changed for that many
@@ -41,4 +66,6 @@ the host runs.
 - `POST /api/reviewer/memory/clear` with `{ "scope", "kind", "source", "query" }`
   (any may be left out) answers `{ "removed": n }`
 - `GET` and `PUT /api/reviewer/memory/settings` with
-  `{ "use_in_reviews", "retention_days", "max_entries" }`
+  `{ "use_in_reviews", "retention_days", "max_entries", "capture_threads", "import_review_md" }`
+- `GET /api/reviewer/memory/sync` answers the last sync's status, and
+  `POST /api/reviewer/memory/sync` runs one now and answers the new status
