@@ -35,6 +35,12 @@ pub enum Notice {
         number: u32,
         label: String,
     },
+    /// The files went back to checkpoint `number`; `saved` holds them as
+    /// they were just before.
+    CheckpointRestored {
+        number: u32,
+        saved: u32,
+    },
 }
 
 /// Context the model was given apart from the conversation.
@@ -526,6 +532,12 @@ impl SessionState {
                 self.work_mode = Some(*mode);
                 self.push(Body::Notice(Notice::WorkMode(*mode)));
             }
+            SessionEvent::CheckpointRestored { number, saved, .. } => {
+                self.push(Body::Notice(Notice::CheckpointRestored {
+                    number: *number,
+                    saved: *saved,
+                }));
+            }
             SessionEvent::CheckpointCreated { checkpoint, .. } => {
                 self.push(Body::Notice(Notice::Checkpoint {
                     number: checkpoint.number,
@@ -967,6 +979,18 @@ pub(crate) mod tests {
             Some(&Body::Notice(Notice::Checkpoint {
                 number: 2,
                 label: "Before refactor".into()
+            }))
+        );
+    }
+
+    #[test]
+    fn a_restore_shows_which_checkpoint_keeps_the_files_before_it() {
+        let state = state(&[json!({"type":"checkpoint_restored","number":1,"saved":4})]);
+        assert_eq!(
+            state.items.last().map(|i| &i.body),
+            Some(&Body::Notice(Notice::CheckpointRestored {
+                number: 1,
+                saved: 4
             }))
         );
     }

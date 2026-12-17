@@ -183,6 +183,29 @@ pub struct CreateCheckpointRequest {
     pub label: Option<String>,
 }
 
+/// One file that differs between a checkpoint and the working tree now
+/// (`GET /api/sessions/{id}/checkpoints/{number}/changes`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CheckpointChange {
+    /// `/`-separated, relative to the folder.
+    pub path: String,
+    /// `added`, `modified` or `deleted` since the checkpoint.
+    pub change: String,
+    /// Unified diff from the checkpoint to now; empty for a file git cannot
+    /// show as text.
+    pub diff: String,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+/// Body of `POST /api/sessions/{id}/checkpoints/{number}/restore`. A
+/// restore rewrites files, so the request has to say it was confirmed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RestoreCheckpointRequest {
+    #[serde(default)]
+    pub confirm: bool,
+}
+
 /// Body of `PUT /api/sessions/{id}/approval-mode`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetApprovalModeRequest {
@@ -1827,6 +1850,13 @@ pub enum SessionEvent {
         session_id: String,
         checkpoint: Checkpoint,
     },
+    /// The user put the working tree back as it was at checkpoint
+    /// `number`; `saved` is the checkpoint taken just before, which undoes it.
+    CheckpointRestored {
+        session_id: String,
+        number: u32,
+        saved: u32,
+    },
     /// The agent waits for the user to approve tool call `call_id`: the
     /// exact command, or the file and the diff the edit would make. For a
     /// skill, `path` is its name and `diff` holds its files.
@@ -2256,6 +2286,7 @@ impl SessionEvent {
             | Self::ApprovalModeChanged { session_id, .. }
             | Self::WorkModeChanged { session_id, .. }
             | Self::CheckpointCreated { session_id, .. }
+            | Self::CheckpointRestored { session_id, .. }
             | Self::ApprovalRequested { session_id, .. }
             | Self::ApprovalResolved { session_id, .. }
             | Self::SandboxChanged { session_id, .. }
@@ -2284,6 +2315,8 @@ pub fn typescript_bindings() -> String {
         SetWorkModeRequest::decl(&cfg),
         Checkpoint::decl(&cfg),
         CreateCheckpointRequest::decl(&cfg),
+        CheckpointChange::decl(&cfg),
+        RestoreCheckpointRequest::decl(&cfg),
         SandboxPolicyRequest::decl(&cfg),
         SetProjectNetworkRequest::decl(&cfg),
         ProjectRemote::decl(&cfg),

@@ -1,5 +1,6 @@
 pub mod cards;
 pub mod chat;
+pub mod checkpoints;
 pub mod composer;
 pub mod feed;
 pub mod lists;

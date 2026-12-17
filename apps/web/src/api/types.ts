@@ -50,6 +50,23 @@ export type CreateCheckpointRequest = {
  */
 label: string | null, };
 
+export type CheckpointChange = { 
+/**
+ * `/`-separated, relative to the folder.
+ */
+path: string, 
+/**
+ * `added`, `modified` or `deleted` since the checkpoint.
+ */
+change: string, 
+/**
+ * Unified diff from the checkpoint to now; empty for a file git cannot
+ * show as text.
+ */
+diff: string, additions: number, deletions: number, };
+
+export type RestoreCheckpointRequest = { confirm: boolean, };
+
 export type SandboxPolicyRequest = { network: boolean, 
 /**
  * Turns Use my browser on or off (PRD §6.1 Browser); left out, it
@@ -1562,7 +1579,7 @@ helper: string, call_id: string, name: string, args: JsonValue, turn: number, st
 /**
  * The helper's own step that made the call.
  */
-helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "work_mode_changed", session_id: string, mode: WorkMode, } | { "type": "checkpoint_created", session_id: string, checkpoint: Checkpoint, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, 
+helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "work_mode_changed", session_id: string, mode: WorkMode, } | { "type": "checkpoint_created", session_id: string, checkpoint: Checkpoint, } | { "type": "checkpoint_restored", session_id: string, number: number, saved: number, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, 
 /**
  * The skills folders a drafted skill may be saved to, the default
  * first; empty for any other approval.
@@ -1649,7 +1666,7 @@ helper: string, call_id: string, name: string, args: JsonValue, turn: number, st
 /**
  * The helper's own step that made the call.
  */
-helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "work_mode_changed", session_id: string, mode: WorkMode, } | { "type": "checkpoint_created", session_id: string, checkpoint: Checkpoint, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, 
+helper_step: number, } | { "type": "helper_tool_result", session_id: string, helper_call_id: string, helper: string, call_id: string, output: string, is_error: boolean, exit_code: number | null, started_at: number, ended_at: number, } | { "type": "file_changed", session_id: string, path: string, diff: string, additions: number, deletions: number, } | { "type": "changes_reverted", session_id: string, paths: Array<string>, } | { "type": "error", session_id: string, message: string, } | { "type": "done", session_id: string, } | { "type": "interrupted", session_id: string, } | { "type": "approval_mode_changed", session_id: string, mode: ApprovalMode, } | { "type": "work_mode_changed", session_id: string, mode: WorkMode, } | { "type": "checkpoint_created", session_id: string, checkpoint: Checkpoint, } | { "type": "checkpoint_restored", session_id: string, number: number, saved: number, } | { "type": "approval_requested", session_id: string, call_id: string, kind: ApprovalKind, command: string | null, path: string | null, diff: string | null, 
 /**
  * The skills folders a drafted skill may be saved to, the default
  * first; empty for any other approval.

@@ -1257,6 +1257,10 @@
       "source": "5c3e9ce34de39a8f",
       "status": "draft"
     },
+    "hostError.confirmRestore": {
+      "source": "d905ae22a438f204",
+      "status": "draft"
+    },
     "hostError.fileTooLarge": {
       "source": "bbd82525d060a61f",
       "status": "draft"
@@ -2581,8 +2585,56 @@
       "source": "5a47ae8f0f599e9d",
       "status": "draft"
     },
+    "session.checkpoint.added": {
+      "source": "3741f519c32ac391",
+      "status": "draft"
+    },
+    "session.checkpoint.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "session.checkpoint.changes": {
+      "source": "88b8320f70cf3d13",
+      "status": "draft"
+    },
+    "session.checkpoint.compare": {
+      "source": "7c54f95c59141594",
+      "status": "draft"
+    },
+    "session.checkpoint.confirm": {
+      "source": "0e152627417e26bc",
+      "status": "draft"
+    },
+    "session.checkpoint.deleted": {
+      "source": "44a9ac9dd7567f4a",
+      "status": "draft"
+    },
     "session.checkpoint.hint": {
       "source": "899f949a72e8027a",
+      "status": "draft"
+    },
+    "session.checkpoint.loading": {
+      "source": "fd9069ff2e65c0b1",
+      "status": "draft"
+    },
+    "session.checkpoint.modified": {
+      "source": "5b425251e1044ddb",
+      "status": "draft"
+    },
+    "session.checkpoint.noChanges": {
+      "source": "6760d282ea5e6cf9",
+      "status": "draft"
+    },
+    "session.checkpoint.restore": {
+      "source": "26f91b6796e33111",
+      "status": "draft"
+    },
+    "session.checkpoint.restoreFiles": {
+      "source": "69c75f711d243b8a",
+      "status": "draft"
+    },
+    "session.checkpoint.restoring": {
+      "source": "d9a26891c9683df2",
       "status": "draft"
     },
     "session.checkpoint.save": {
@@ -2815,6 +2867,10 @@
     },
     "session.reducer.checkpoint": {
       "source": "897ec113edde1249",
+      "status": "draft"
+    },
+    "session.reducer.checkpointRestored": {
+      "source": "85d4b7e735a9bef7",
       "status": "draft"
     },
     "session.reducer.compacted": {

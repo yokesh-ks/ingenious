@@ -650,47 +650,14 @@ pub fn checkpoint(dir: &Path, session_id: &str, label: &str) -> Result<Checkpoin
     let folder = checkpoint_folder(session_id);
     git(dir, &["check-ref-format", &format!("{folder}/1")])
         .map_err(|_| format!("{folder} is not a valid ref folder"))?;
-    let index = String::from_utf8_lossy(&git(
-        dir,
-        &[
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-path",
-            &format!("ingenious-checkpoint-{}.index", std::process::id()),
-        ],
-    )?)
-    .trim()
-    .to_string();
-    let _ = std::fs::remove_file(&index);
-    let who = [
-        ("GIT_AUTHOR_NAME", "Ingenious"),
-        ("GIT_AUTHOR_EMAIL", "checkpoints@ingenious.invalid"),
-        ("GIT_COMMITTER_NAME", "Ingenious"),
-        ("GIT_COMMITTER_EMAIL", "checkpoints@ingenious.invalid"),
-    ];
-    let mut env = vec![("GIT_INDEX_FILE".to_string(), index.clone())];
-    env.extend(who.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-    let head = has_head(dir);
-    let commit = (|| {
-        if head {
-            git_with(dir, &["read-tree", "HEAD"], &env)?;
-        }
-        git_with(dir, &["add", "--all", "--", "."], &env)?;
-        let tree = String::from_utf8_lossy(&git_with(dir, &["write-tree"], &env)?)
-            .trim()
-            .to_string();
-        let mut args = vec!["commit-tree", tree.as_str(), "-m", label];
-        if head {
-            args.extend(["-p", "HEAD"]);
-        }
-        Ok::<_, String>(
-            String::from_utf8_lossy(&git_with(dir, &args, &env)?)
-                .trim()
-                .to_string(),
-        )
-    })();
-    let _ = std::fs::remove_file(&index);
-    let commit = commit?;
+    let tree = snapshot_tree(dir)?;
+    let mut args = vec!["commit-tree", tree.as_str(), "-m", label];
+    if has_head(dir) {
+        args.extend(["-p", "HEAD"]);
+    }
+    let commit = String::from_utf8_lossy(&git_with(dir, &args, &checkpoint_author())?)
+        .trim()
+        .to_string();
     // The empty old value makes the ref only if it is new, so two
     // checkpoints taken at once cannot take the same number.
     for _ in 0..5 {
@@ -714,6 +681,177 @@ pub fn checkpoint(dir: &Path, session_id: &str, label: &str) -> Result<Checkpoin
         }
     }
     Err("another checkpoint kept taking the same number; try again".into())
+}
+
+/// Who checkpoint commits are by, so they never take the user's name.
+fn checkpoint_author() -> Vec<(String, String)> {
+    [
+        ("GIT_AUTHOR_NAME", "Ingenious"),
+        ("GIT_AUTHOR_EMAIL", "checkpoints@ingenious.invalid"),
+        ("GIT_COMMITTER_NAME", "Ingenious"),
+        ("GIT_COMMITTER_EMAIL", "checkpoints@ingenious.invalid"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect()
+}
+
+/// Runs `op` with a temporary index of its own, removed afterwards, so the
+/// repository's index is never touched.
+fn with_temp_index<T>(
+    dir: &Path,
+    op: impl FnOnce(&[(String, String)]) -> Result<T, String>,
+) -> Result<T, String> {
+    let index = String::from_utf8_lossy(&git(
+        dir,
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            &format!(
+                "ingenious-checkpoint-{}-{:?}.index",
+                std::process::id(),
+                std::thread::current().id()
+            )
+            .replace(['(', ')'], ""),
+        ],
+    )?)
+    .trim()
+    .to_string();
+    let _ = std::fs::remove_file(&index);
+    let mut env = checkpoint_author();
+    env.push(("GIT_INDEX_FILE".to_string(), index.clone()));
+    let result = op(&env);
+    let _ = std::fs::remove_file(&index);
+    result
+}
+
+/// The tree of every file in the working tree, tracked or new but not
+/// ignored, written without touching the index.
+fn snapshot_tree(dir: &Path) -> Result<String, String> {
+    let head = has_head(dir);
+    with_temp_index(dir, |env| {
+        if head {
+            git_with(dir, &["read-tree", "HEAD"], env)?;
+        }
+        git_with(dir, &["add", "--all", "--", "."], env)?;
+        Ok(
+            String::from_utf8_lossy(&git_with(dir, &["write-tree"], env)?)
+                .trim()
+                .to_string(),
+        )
+    })
+}
+
+/// One file that differs between a checkpoint and the working tree now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckpointChange {
+    /// `/`-separated, relative to the folder.
+    pub path: String,
+    /// `added`, `modified` or `deleted` since the checkpoint.
+    pub change: String,
+    /// Unified diff from the checkpoint to now; empty for a file git cannot
+    /// show as text.
+    pub diff: String,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+/// Checkpoint `number` of `session_id`.
+fn find_checkpoint(dir: &Path, session_id: &str, number: u32) -> Result<Checkpoint, String> {
+    checkpoints(dir, session_id)?
+        .into_iter()
+        .find(|c| c.number == number)
+        .ok_or_else(|| format!("this session has no checkpoint {number}"))
+}
+
+/// What changed in the working tree since checkpoint `number`, file by
+/// file, at most [`MAX_CHANGES`] files.
+pub fn checkpoint_changes(
+    dir: &Path,
+    session_id: &str,
+    number: u32,
+) -> Result<Vec<CheckpointChange>, String> {
+    let point = find_checkpoint(dir, session_id, number)?;
+    let now = snapshot_tree(dir)?;
+    let out = git(
+        dir,
+        &[
+            "diff",
+            "--no-renames",
+            "--name-status",
+            "-z",
+            &point.commit,
+            &now,
+        ],
+    )?;
+    let mut fields = out.split(|b| *b == 0).filter(|r| !r.is_empty());
+    let mut files = Vec::new();
+    while let (Some(status), Some(path)) = (fields.next(), fields.next()) {
+        if files.len() == MAX_CHANGES {
+            break;
+        }
+        let path = String::from_utf8_lossy(path).into_owned();
+        let change = match status.first() {
+            Some(b'A') => "added",
+            Some(b'D') => "deleted",
+            _ => "modified",
+        };
+        let diff = git(
+            dir,
+            &["diff", "--no-color", &point.commit, &now, "--", &path],
+        )
+        .map(|d| String::from_utf8_lossy(&d).into_owned())
+        .unwrap_or_default();
+        let (additions, deletions) = count_lines(&diff);
+        files.push(CheckpointChange {
+            path,
+            change: change.to_string(),
+            diff,
+            additions,
+            deletions,
+        });
+    }
+    Ok(files)
+}
+
+/// Puts the working tree back as it was at checkpoint `number`: its files
+/// are written back and files made since, that git does not ignore, are
+/// removed. A checkpoint of the files as they are now is taken first, so
+/// the restore can itself be undone; it is returned. HEAD, the branch and
+/// the index stay as they are.
+pub fn restore_checkpoint(dir: &Path, session_id: &str, number: u32) -> Result<Checkpoint, String> {
+    let point = find_checkpoint(dir, session_id, number)?;
+    let safety = checkpoint(
+        dir,
+        session_id,
+        &format!("Before restoring checkpoint {number}"),
+    )?;
+    let made_since = git(
+        dir,
+        &[
+            "diff",
+            "--no-renames",
+            "--name-only",
+            "--diff-filter=A",
+            "-z",
+            &point.commit,
+            &safety.commit,
+        ],
+    )?;
+    with_temp_index(dir, |env| {
+        git_with(dir, &["read-tree", &point.commit], env)?;
+        git_with(dir, &["checkout-index", "--all", "--force"], env)?;
+        Ok(())
+    })?;
+    for path in made_since.split(|b| *b == 0).filter(|r| !r.is_empty()) {
+        let path = String::from_utf8_lossy(path);
+        let file = dir.join(path.as_ref());
+        if file.starts_with(dir) {
+            let _ = std::fs::remove_file(&file);
+        }
+    }
+    Ok(safety)
 }
 
 /// The checkpoints of `session_id`, oldest first.

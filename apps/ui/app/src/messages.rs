@@ -14,6 +14,7 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("session_not_found", "hostError.sessionNotFound"),
     ("session_running", "hostError.sessionRunning"),
     ("turn_running", "hostError.turnRunning"),
+    ("confirm_restore", "hostError.confirmRestore"),
     ("github_unreachable", "hostError.githubUnreachable"),
     ("mcp_server_not_found", "hostError.mcpServerNotFound"),
     ("skill_not_found", "hostError.skillNotFound"),

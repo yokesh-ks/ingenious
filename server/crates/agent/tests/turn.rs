@@ -125,6 +125,7 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             SessionEvent::CheckpointCreated { checkpoint, .. } => {
                 format!("checkpoint:{}", checkpoint.label)
             }
+            SessionEvent::CheckpointRestored { number, .. } => format!("restored:{number}"),
             SessionEvent::ArtifactPublished { title, .. } => format!("artifact:{title}"),
             SessionEvent::ApprovalRequested { call_id, .. } => format!("ask:{call_id}"),
             SessionEvent::ApprovalResolved { call_id, .. } => format!("answered:{call_id}"),

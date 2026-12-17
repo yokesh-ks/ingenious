@@ -48,6 +48,13 @@ pub fn notice_text(notice: &Notice) -> String {
             "session.reducer.checkpoint",
             &[("number", &number.to_string()), ("label", label)],
         ),
+        Notice::CheckpointRestored { number, saved } => tf(
+            "session.reducer.checkpointRestored",
+            &[
+                ("number", &number.to_string()),
+                ("saved", &saved.to_string()),
+            ],
+        ),
     }
 }
 
@@ -278,12 +285,23 @@ fn fetched_before(items: &[super::state::Item], index: usize) -> Vec<(String, St
 
 #[component]
 fn NoticeLine(index: usize, state: Signal<SessionState>) -> Element {
-    let text = match state.read().items.get(index).map(|i| &i.body) {
-        Some(Body::Notice(notice)) => notice_text(notice),
-        _ => String::new(),
+    let (text, checkpoint) = match state.read().items.get(index).map(|i| &i.body) {
+        Some(Body::Notice(notice)) => (
+            notice_text(notice),
+            match notice {
+                Notice::Checkpoint { number, .. } => Some(*number),
+                _ => None,
+            },
+        ),
+        _ => (String::new(), None),
     };
+    // A shared link only reads, so it gets no checkpoint controls.
+    let live = try_use_context::<LiveSession>().filter(|live| !live.shared);
     rsx! {
         p { class: "text-center text-xs text-muted-foreground", "{text}" }
+        if let (Some(number), Some(live)) = (checkpoint, live) {
+            super::checkpoints::CheckpointActions { session_id: live.id, number }
+        }
     }
 }
 

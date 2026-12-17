@@ -119,3 +119,72 @@ fn a_repository_without_commits_gets_a_root_checkpoint_and_a_plain_folder_is_ref
     fs::create_dir_all(&outside).unwrap();
     assert!(git::checkpoint(&outside, "s1", "x").is_err());
 }
+
+#[test]
+fn changes_since_a_checkpoint_are_listed_file_by_file() {
+    let repo = repo(true);
+    git::checkpoint(&repo, "s1", "Session start").unwrap();
+    fs::write(repo.join("a.txt"), "one\nmore\n").unwrap();
+    fs::write(repo.join("b.txt"), "new\n").unwrap();
+    fs::remove_file(repo.join(".gitignore")).unwrap();
+    fs::write(repo.join("secret.txt"), "now visible\n").unwrap();
+
+    let changes = git::checkpoint_changes(&repo, "s1", 1).unwrap();
+
+    let summary: Vec<_> = changes
+        .iter()
+        .map(|c| (c.path.as_str(), c.change.as_str(), c.additions, c.deletions))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            (".gitignore", "deleted", 0, 1),
+            ("a.txt", "modified", 1, 0),
+            ("b.txt", "added", 1, 0),
+            ("secret.txt", "added", 1, 0),
+        ]
+    );
+    assert!(changes[1].diff.contains("+more"), "{}", changes[1].diff);
+    assert_eq!(run(&repo, &["ls-files"]), ".gitignore\na.txt");
+    assert!(git::checkpoint_changes(&repo, "s1", 9)
+        .unwrap_err()
+        .contains("no checkpoint 9"));
+}
+
+#[test]
+fn restoring_puts_the_files_back_after_saving_them_and_can_be_undone() {
+    let repo = repo(true);
+    fs::write(repo.join("kept.txt"), "kept\n").unwrap();
+    git::checkpoint(&repo, "s1", "Session start").unwrap();
+    let head = run(&repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("a.txt"), "broken\n").unwrap();
+    fs::remove_file(repo.join("kept.txt")).unwrap();
+    fs::create_dir_all(repo.join("src")).unwrap();
+    fs::write(repo.join("src/new.rs"), "fn x() {}\n").unwrap();
+    fs::write(repo.join("secret.txt"), "ignored stays\n").unwrap();
+    run(&repo, &["add", "a.txt"]);
+    let index = run(&repo, &["ls-files", "--stage"]);
+
+    let safety = git::restore_checkpoint(&repo, "s1", 1).unwrap();
+
+    assert_eq!(safety.number, 2);
+    assert_eq!(safety.label, "Before restoring checkpoint 1");
+    assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "one\n");
+    assert_eq!(fs::read_to_string(repo.join("kept.txt")).unwrap(), "kept\n");
+    assert!(!repo.join("src/new.rs").exists());
+    assert_eq!(
+        fs::read_to_string(repo.join("secret.txt")).unwrap(),
+        "ignored stays\n"
+    );
+    assert_eq!(run(&repo, &["rev-parse", "HEAD"]), head);
+    assert_eq!(run(&repo, &["ls-files", "--stage"]), index);
+    assert!(git::checkpoint_changes(&repo, "s1", 1).unwrap().is_empty());
+
+    git::restore_checkpoint(&repo, "s1", 2).unwrap();
+    assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "broken\n");
+    assert_eq!(
+        fs::read_to_string(repo.join("src/new.rs")).unwrap(),
+        "fn x() {}\n"
+    );
+    assert!(!repo.join("kept.txt").exists());
+}

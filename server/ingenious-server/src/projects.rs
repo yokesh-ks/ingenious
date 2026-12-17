@@ -4,14 +4,15 @@ use std::sync::Arc;
 
 use agent::{model::ModelError, sandbox, tools::ToolBox, AgentError};
 use api_types::{
-    ApiError, ApprovalMode, Checkpoint, CommitMessageDraft, CommitRequest, CommitResult,
-    CreateBranchRequest, CreateCheckpointRequest, CreateSessionRequest, DirectoryListing,
-    DiscardRequest, FileApplications, FileContent, FileList, GitStatus, ModelCatalog,
-    MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
-    PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest,
-    SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope, SessionEvent,
-    SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest, SetSessionModelRequest,
-    SetWorkModeRequest, StageRequest, TitleSource, UpdateSessionRequest, WorkingChange,
+    ApiError, ApprovalMode, Checkpoint, CheckpointChange, CommitMessageDraft, CommitRequest,
+    CommitResult, CreateBranchRequest, CreateCheckpointRequest, CreateSessionRequest,
+    DirectoryListing, DiscardRequest, FileApplications, FileContent, FileList, GitStatus,
+    ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
+    PullRequestResult, PushResult, RenameProjectRequest, RestoreCheckpointRequest, SandboxInfo,
+    SandboxPolicyRequest, SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope,
+    SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
+    SetSessionModelRequest, SetWorkModeRequest, StageRequest, TitleSource, UpdateSessionRequest,
+    WorkingChange,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -158,6 +159,14 @@ pub fn router() -> Router<Arc<AppState>> {
         .route(
             "/sessions/{id}/checkpoints",
             get(list_checkpoints).post(create_checkpoint),
+        )
+        .route(
+            "/sessions/{id}/checkpoints/{number}/changes",
+            get(checkpoint_changes),
+        )
+        .route(
+            "/sessions/{id}/checkpoints/{number}/restore",
+            post(restore_checkpoint),
         )
         .route("/sessions/{id}/model", put(set_session_model))
         .route(
@@ -1426,6 +1435,68 @@ async fn list_checkpoints(
     })
     .await?;
     Ok(Json(points.into_iter().map(api_checkpoint).collect()))
+}
+
+/// What changed in the session's working tree since checkpoint `number`.
+async fn checkpoint_changes(
+    State(state): State<Arc<AppState>>,
+    Path((id, number)): Path<(String, u32)>,
+) -> ApiResult<Vec<CheckpointChange>> {
+    let session = id.clone();
+    let changes = in_folder::<true, _>(&state, &id, move |root| {
+        git::checkpoint_changes(root, &session, number)
+    })
+    .await?;
+    Ok(Json(
+        changes
+            .into_iter()
+            .map(|c| CheckpointChange {
+                path: c.path,
+                change: c.change,
+                diff: c.diff,
+                additions: c.additions,
+                deletions: c.deletions,
+            })
+            .collect(),
+    ))
+}
+
+/// Puts the session's files back as they were at checkpoint `number`, once
+/// the user has confirmed, after saving them as they are now. Refused while
+/// the agent works, so it cannot write over what the agent is changing. The
+/// restore is kept in the session's log, which is its audit record.
+async fn restore_checkpoint(
+    State(state): State<Arc<AppState>>,
+    Path((id, number)): Path<(String, u32)>,
+    Json(body): Json<RestoreCheckpointRequest>,
+) -> ApiResult<Checkpoint> {
+    if !body.confirm {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "confirm the restore: it rewrites the session's files",
+        )
+        .code("confirm_restore"));
+    }
+    if state.agent.is_running(&id) {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "the session is working; stop it or wait before restoring a checkpoint",
+        )
+        .code("turn_running"));
+    }
+    let session = id.clone();
+    let saved = in_folder::<true, _>(&state, &id, move |root| {
+        git::restore_checkpoint(root, &session, number)
+    })
+    .await?;
+    let saved = announce_checkpoint(&state, &id, saved);
+    tracing::info!(session_id = %id, number, saved = saved.number, "checkpoint restored");
+    state.events.publish(SessionEvent::CheckpointRestored {
+        session_id: id.clone(),
+        number,
+        saved: saved.number,
+    });
+    Ok(Json(saved))
 }
 
 /// Takes a checkpoint of the session's working tree now, on the user's word.
@@ -3145,6 +3216,52 @@ mod tests {
         assert_eq!(git_out(&["status", "--porcelain"]), "M a.txt");
         let (_, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
         assert_eq!(list.as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_checkpoint_is_compared_and_restored_only_once_confirmed() {
+        let (api, state) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap().to_string();
+        fs::write(repo.join("a.txt"), "changed\n").unwrap();
+        fs::write(repo.join("b.txt"), "new\n").unwrap();
+
+        let (status, changes) =
+            get_json(&format!("{api}/sessions/{sid}/checkpoints/1/changes")).await;
+        assert_eq!(status, StatusCode::OK, "{changes}");
+        assert_eq!(changes[0]["path"], "a.txt");
+        assert_eq!(changes[0]["change"], "modified");
+        assert!(changes[0]["diff"].as_str().unwrap().contains("+changed"));
+        assert_eq!(changes[1]["change"], "added");
+
+        let restore = format!("{api}/sessions/{sid}/checkpoints/1/restore");
+        let (status, body) = post_json(&restore, json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["code"], "confirm_restore");
+        assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "changed\n");
+
+        let mut rx = state.events.subscribe();
+        let (status, saved) = post_json(&restore, json!({ "confirm": true })).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["number"], 2);
+        assert_eq!(saved["label"], "Before restoring checkpoint 1");
+        assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "a\n");
+        assert!(!repo.join("b.txt").exists());
+        let mut restored = None;
+        while let Ok(Ok(item)) =
+            tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv()).await
+        {
+            if let SessionEvent::CheckpointRestored { number, saved, .. } = item.event {
+                restored = Some((number, saved));
+                break;
+            }
+        }
+        assert_eq!(restored, Some((1, 2)));
+
+        let (status, body) = get_json(&format!("{api}/sessions/{sid}/checkpoints/7/changes")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"].as_str().unwrap().contains("no checkpoint 7"));
     }
 
     #[tokio::test]
