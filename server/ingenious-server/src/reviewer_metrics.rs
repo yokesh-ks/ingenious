@@ -15,7 +15,7 @@ use db::review_pulls::{self, PullTimes};
 use serde::Deserialize;
 use services::review_metrics::{compute, week_starts, MAX_WEEKS};
 
-use crate::{github, projects::ApiFailure, state::AppState};
+use crate::{github, gitlab, projects::ApiFailure, state::AppState};
 
 /// An open pull request is read again after this long.
 const STALE_MS: i64 = 60 * 60 * 1000;
@@ -34,10 +34,12 @@ fn millis(stamp: Option<&str>) -> Option<i64> {
         .map(|t| t.as_millisecond())
 }
 
-/// A pull request's times from GitHub's answer for it.
-pub fn times(repo: &str, number: i64, pull: &serde_json::Value) -> PullTimes {
+/// A pull or merge request's times from its forge's answer for it.
+/// GitHub and GitLab name them alike.
+pub fn times(forge: &str, repo: &str, number: i64, pull: &serde_json::Value) -> PullTimes {
     let text = |key: &str| pull.get(key).and_then(|v| v.as_str());
     PullTimes {
+        forge: forge.to_owned(),
         repo: repo.to_owned(),
         number,
         opened_at: millis(text("created_at")),
@@ -46,53 +48,73 @@ pub fn times(repo: &str, number: i64, pull: &serde_json::Value) -> PullTimes {
     }
 }
 
-/// Reads the times of reviewed pull requests not yet read, and of open
-/// ones not read for an hour. Only while Reviewer is on and GitHub is
-/// connected.
+/// Reads the times of reviewed pull and merge requests not yet read, and
+/// of open ones not read for an hour. Only while Reviewer is on, for each
+/// forge that is connected.
 pub async fn refresh(state: &AppState, now: i64) {
     if !crate::reviewer::load(state).await.enabled {
         return;
     }
-    let Some(token) = github::token(state).await else {
-        return;
-    };
-    let api = state
-        .settings
-        .github_api
-        .clone()
-        .unwrap_or_else(|| github::DEFAULT_API.to_string());
-    let stale = match review_pulls::stale(&state.db, now - STALE_MS, PER_PASS).await {
+    if let Some(token) = github::token(state).await {
+        let api = state
+            .settings
+            .github_api
+            .clone()
+            .unwrap_or_else(|| github::DEFAULT_API.to_string());
+        refresh_on(state, now, "github", |repo, number| {
+            reqwest::Client::new()
+                .get(format!("{api}/repos/{repo}/pulls/{number}"))
+                .header("user-agent", "ingenious")
+                .header("accept", "application/vnd.github+json")
+                .bearer_auth(&token)
+        })
+        .await;
+    }
+    if let Some(token) = gitlab::token(state).await {
+        let api = gitlab::api(&gitlab::base(state).await);
+        refresh_on(state, now, "gitlab", |repo, number| {
+            reqwest::Client::new()
+                .get(format!(
+                    "{api}/projects/{}/merge_requests/{number}",
+                    gitlab::project_id(repo)
+                ))
+                .header("user-agent", "ingenious")
+                .header("PRIVATE-TOKEN", &token)
+        })
+        .await;
+    }
+}
+
+async fn refresh_on(
+    state: &AppState,
+    now: i64,
+    forge: &str,
+    ask: impl Fn(&str, i64) -> reqwest::RequestBuilder,
+) {
+    let stale = match review_pulls::stale(&state.db, forge, now - STALE_MS, PER_PASS).await {
         Ok(stale) => stale,
         Err(err) => {
             tracing::warn!(%err, "could not list reviewed pull requests");
             return;
         }
     };
-    let client = reqwest::Client::new();
     for (repo, number) in stale {
-        let res = client
-            .get(format!("{api}/repos/{repo}/pulls/{number}"))
-            .header("user-agent", "ingenious")
-            .header("accept", "application/vnd.github+json")
-            .bearer_auth(&token)
-            .send()
-            .await;
-        let pull = match res {
+        let pull = match ask(&repo, number).send().await {
             Ok(res) if res.status().is_success() => {
                 res.json::<serde_json::Value>().await.unwrap_or_default()
             }
             Ok(res) => {
-                tracing::debug!(status = %res.status(), %repo, number, "no pull request times");
-                // Noted as read, so a gone pull request is not asked for
-                // on every pass.
+                tracing::debug!(status = %res.status(), %repo, number, forge, "no times");
+                // Noted as read, so a gone request is not asked for on
+                // every pass.
                 serde_json::Value::Null
             }
             Err(err) => {
-                tracing::warn!(err = %err.without_url(), "cannot reach GitHub");
+                tracing::warn!(err = %err.without_url(), forge, "cannot reach the forge");
                 return;
             }
         };
-        let found = times(&repo, number, &pull);
+        let found = times(forge, &repo, number, &pull);
         if let Err(err) = review_pulls::record(&state.db, &found, now).await {
             tracing::warn!(%err, "could not keep a pull request's times");
         }
@@ -231,7 +253,7 @@ mod tests {
     #[test]
     fn github_times_are_read_from_a_pull_request() {
         let pull = json!({"created_at": "2027-01-04T00:00:00Z", "merged_at": null});
-        let found = times("acme/web", 3, &pull);
+        let found = times("github", "acme/web", 3, &pull);
         assert_eq!((found.opened_at, found.merged_at), (Some(MONDAY), None));
     }
 
@@ -244,7 +266,7 @@ mod tests {
         refresh(&state, now).await;
         // Both were read, the missing one too, so neither is asked for
         // again straight away.
-        assert!(review_pulls::stale(&state.db, now - STALE_MS, 10)
+        assert!(review_pulls::stale(&state.db, "github", now - STALE_MS, 10)
             .await
             .unwrap()
             .is_empty());

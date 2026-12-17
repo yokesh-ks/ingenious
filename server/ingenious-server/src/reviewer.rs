@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use api_types::{
-    ReviewDefaults, ReviewFinding, ReviewJob, ReviewJobDetail, ReviewJobState, ReviewRepo,
-    ReviewRepos, ReviewTrigger, ReviewVerdict, ReviewerConfig,
+    ReviewDefaults, ReviewFinding, ReviewJob, ReviewJobDetail, ReviewJobState, ReviewProvider,
+    ReviewRepo, ReviewRepos, ReviewTrigger, ReviewVerdict, ReviewerConfig,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -70,6 +70,10 @@ pub fn job_from_row(row: ReviewJobRow) -> ReviewJob {
         created_at: row.created_at,
         started_at: row.started_at,
         finished_at: row.finished_at,
+        forge: match row.forge.as_str() {
+            "gitlab" => ReviewProvider::Gitlab,
+            _ => ReviewProvider::Github,
+        },
     }
 }
 
@@ -226,13 +230,13 @@ async fn effective(
     State(state): State<Arc<AppState>>,
     Query(query): Query<EffectiveQuery>,
 ) -> Result<Json<ReviewDefaults>, ApiFailure> {
-    if !reviewer::is_repo_name(query.repo.trim()) {
+    let config = load(&state).await;
+    if !reviewer::is_name_for(config.provider, query.repo.trim()) {
         return Err(ApiFailure::new(
             StatusCode::BAD_REQUEST,
-            "repo must be an owner/name repository",
+            format!("repo must be {}", reviewer::shape(config.provider)),
         ));
     }
-    let config = load(&state).await;
     Ok(Json(reviewer::effective(&config, query.repo.trim())))
 }
 
@@ -278,16 +282,39 @@ pub(crate) async fn reachable(api: &str, token: &str) -> Result<Vec<ReviewRepo>,
     Ok(found)
 }
 
-async fn repos(State(state): State<Arc<AppState>>) -> Json<ReviewRepos> {
-    let Some(token) = github::token(&state).await else {
-        return Json(ReviewRepos::default());
+#[derive(Deserialize)]
+struct ReposQuery {
+    provider: Option<ReviewProvider>,
+}
+
+/// `GET /api/reviewer/repos?provider=gitlab`: the repositories, or GitLab
+/// projects, of that provider, or of the one Reviewer uses.
+async fn repos(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<ReposQuery>,
+) -> Json<ReviewRepos> {
+    let provider = match query.provider {
+        Some(provider) => provider,
+        None => load(&state).await.provider,
     };
-    let api = state
-        .settings
-        .github_api
-        .as_deref()
-        .unwrap_or(github::DEFAULT_API);
-    Json(match reachable(api, &token).await {
+    let found = if provider == ReviewProvider::Gitlab {
+        let Some(token) = crate::gitlab::token(&state).await else {
+            return Json(ReviewRepos::default());
+        };
+        let api = crate::gitlab::api(&crate::gitlab::base(&state).await);
+        crate::gitlab::projects(&api, &token).await
+    } else {
+        let Some(token) = github::token(&state).await else {
+            return Json(ReviewRepos::default());
+        };
+        let api = state
+            .settings
+            .github_api
+            .as_deref()
+            .unwrap_or(github::DEFAULT_API);
+        reachable(api, &token).await
+    };
+    Json(match found {
         Ok(repos) => ReviewRepos {
             connected: true,
             repos,

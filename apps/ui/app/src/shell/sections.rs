@@ -120,7 +120,7 @@ pub const DEFAULT_SETTINGS: &str = "appearance";
 /// The settings pages, in sidebar order: the sections of PRD 2.0 §15, with
 /// the pages that predate it (skills, plugins, GitHub, archived sessions)
 /// beside the section they belong to.
-pub const SETTINGS: [SettingsPage; 34] = [
+pub const SETTINGS: [SettingsPage; 35] = [
     SettingsPage {
         slug: "preferences",
         label: "settings.section.preferences",
@@ -239,6 +239,11 @@ pub const SETTINGS: [SettingsPage; 34] = [
     SettingsPage {
         slug: "github",
         label: "settings.section.github",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "gitlab",
+        label: "settings.section.gitlab",
         coming: None,
     },
     SettingsPage {

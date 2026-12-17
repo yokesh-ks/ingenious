@@ -13,6 +13,8 @@ use crate::SessionModel;
 pub enum ReviewProvider {
     #[default]
     Github,
+    /// GitLab.com or a self-managed GitLab (#544).
+    Gitlab,
 }
 
 /// How hard a review judges the change.
@@ -156,7 +158,8 @@ pub struct ReviewRepo {
 /// Answer of `GET /api/reviewer/repos`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ReviewRepos {
-    /// False when GitHub is not connected; then `repos` is empty.
+    /// False when the configured provider, GitHub or GitLab, is not
+    /// connected; then `repos` is empty.
     pub connected: bool,
     pub repos: Vec<ReviewRepo>,
     /// Why the list could not be read, when it could not.
@@ -240,6 +243,9 @@ pub struct ReviewJob {
     pub created_at: i64,
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
+    /// Where the pull or merge request lives (#544).
+    #[serde(default)]
+    pub forge: ReviewProvider,
 }
 
 /// How serious a review finding is (#540).

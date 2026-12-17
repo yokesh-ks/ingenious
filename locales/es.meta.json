@@ -2693,6 +2693,14 @@
       "source": "bc9bf3bd97940d92",
       "status": "draft"
     },
+    "reviewer.config.connectGitlab": {
+      "source": "a1f4c712fef40664",
+      "status": "draft"
+    },
+    "reviewer.config.connectGitlabLink": {
+      "source": "88c03ad3a313ec55",
+      "status": "draft"
+    },
     "reviewer.config.connectLink": {
       "source": "9c6bfa5211a6d14d",
       "status": "draft"
@@ -2727,6 +2735,10 @@
     },
     "reviewer.config.github": {
       "source": "a8c3b80277455232",
+      "status": "draft"
+    },
+    "reviewer.config.gitlab": {
+      "source": "cc6c6c028bc1968a",
       "status": "draft"
     },
     "reviewer.config.guidelines": {
@@ -5541,6 +5553,38 @@
       "source": "cb165969d5508df1",
       "status": "draft"
     },
+    "settings.gitLabSection.address": {
+      "source": "bb8803a21fe98984",
+      "status": "draft"
+    },
+    "settings.gitLabSection.connect": {
+      "source": "51f0e1a27bf7bc48",
+      "status": "draft"
+    },
+    "settings.gitLabSection.connected": {
+      "source": "004c7383a4cd7b57",
+      "status": "draft"
+    },
+    "settings.gitLabSection.connectedAs": {
+      "source": "5c7e4238058bc62f",
+      "status": "draft"
+    },
+    "settings.gitLabSection.connection": {
+      "source": "d51af892f21e2f7a",
+      "status": "draft"
+    },
+    "settings.gitLabSection.disconnect": {
+      "source": "d2208cd1a767644b",
+      "status": "draft"
+    },
+    "settings.gitLabSection.pasteAToken": {
+      "source": "619106830b414794",
+      "status": "draft"
+    },
+    "settings.gitLabSection.token": {
+      "source": "160fe87def9977ab",
+      "status": "draft"
+    },
     "settings.language.partial": {
       "source": "07a21d5c3f8c5510",
       "status": "draft"
@@ -6683,6 +6727,10 @@
     },
     "settings.section.github": {
       "source": "a8c3b80277455232",
+      "status": "draft"
+    },
+    "settings.section.gitlab": {
+      "source": "cc6c6c028bc1968a",
       "status": "draft"
     },
     "settings.section.localApi": {

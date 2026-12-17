@@ -3,7 +3,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    ModelCatalog, ReviewGate, ReviewRepo, ReviewRepos, ReviewScope, ReviewStyle, ReviewerConfig,
+    ModelCatalog, ReviewGate, ReviewProvider, ReviewRepo, ReviewRepos, ReviewScope, ReviewStyle,
+    ReviewerConfig,
 };
 
 use super::overrides::OverridesEditor;
@@ -22,6 +23,8 @@ const REPOS: &str = "/api/reviewer/repos";
 const MODELS: &str = "/api/models";
 // i18n: not translatable (a settings page's address).
 const GITHUB_SETTINGS: &str = "github";
+// i18n: not translatable (a settings page's address).
+const GITLAB_SETTINGS: &str = "gitlab";
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 const CHECK: &str = "flex items-center gap-2 text-sm";
@@ -74,6 +77,36 @@ pub fn is_repo_name(text: &str) -> bool {
     matches!(text.split_once('/'), Some((owner, name)) if part(owner) && part(name))
 }
 
+/// True for a GitLab project path: a group, any subgroups and the project.
+pub fn is_project_path(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('/').collect();
+    (2..=20).contains(&parts.len())
+        && text.len() <= 255
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && *p != "."
+                && *p != ".."
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        })
+}
+
+/// True when `text` names a repository on `provider`.
+pub fn is_name_for(provider: ReviewProvider, text: &str) -> bool {
+    match provider {
+        ReviewProvider::Github => is_repo_name(text),
+        ReviewProvider::Gitlab => is_project_path(text),
+    }
+}
+
+/// A provider as the host's query names it.
+fn provider_key(provider: ReviewProvider) -> &'static str {
+    match provider {
+        ReviewProvider::Github => "github",
+        ReviewProvider::Gitlab => "gitlab",
+    }
+}
+
 /// The repositories whose names contain `query`, ignoring case.
 pub fn matching<'a>(repos: &'a [ReviewRepo], query: &str) -> Vec<&'a ReviewRepo> {
     let query = query.trim().to_lowercase();
@@ -92,7 +125,7 @@ pub fn problem(config: &ReviewerConfig, branches: &[String]) -> Option<String> {
         .defaults
         .guideline_repos
         .iter()
-        .find(|r| !is_repo_name(r))
+        .find(|r| !is_name_for(config.provider, r))
     {
         return Some(tf("reviewer.config.badRepo", &[("name", bad)]));
     }
@@ -100,7 +133,10 @@ pub fn problem(config: &ReviewerConfig, branches: &[String]) -> Option<String> {
         .overrides
         .iter()
         .flat_map(|o| o.guideline_repos.iter().flatten());
-    if let Some(bad) = override_repos.clone().find(|r| !is_repo_name(r)) {
+    if let Some(bad) = override_repos
+        .clone()
+        .find(|r| !is_name_for(config.provider, r))
+    {
         return Some(tf("reviewer.config.badRepo", &[("name", bad)]));
     }
     let override_branches = config
@@ -204,8 +240,25 @@ fn ConfigForm(config: ReviewerConfig, catalog: ModelCatalog) -> Element {
             }
             label { class: "flex flex-col gap-1.5",
                 span { class: "text-sm font-medium", {t("reviewer.config.provider")} }
-                select { class: "{SELECT} w-48", disabled: true,
-                    option { selected: true, {t("reviewer.config.github")} }
+                select {
+                    class: "{SELECT} w-48",
+                    onchange: move |e| {
+                        let provider = if e.value() == "gitlab" {
+                            ReviewProvider::Gitlab
+                        } else {
+                            ReviewProvider::Github
+                        };
+                        let mut config = draft.write();
+                        if config.provider != provider {
+                            // Repository names belong to one provider.
+                            config.provider = provider;
+                            config.repos.clear();
+                        }
+                    },
+                    // i18n: not translatable (form values)
+                    option { value: "github", selected: current.provider == ReviewProvider::Github, {t("reviewer.config.github")} }
+                    // i18n: not translatable (form values)
+                    option { value: "gitlab", selected: current.provider == ReviewProvider::Gitlab, {t("reviewer.config.gitlab")} }
                 }
             }
             label { class: CHECK,
@@ -236,7 +289,7 @@ fn ConfigForm(config: ReviewerConfig, catalog: ModelCatalog) -> Element {
                     }
                     {t("reviewer.config.selected")}
                 }
-                RepoPicker { draft }
+                RepoPicker { key: "{provider_key(current.provider)}", draft }
             }
             fieldset { class: "flex flex-col gap-4",
                 legend { class: "mb-1 font-medium", {t("reviewer.config.defaults")} }
@@ -375,7 +428,10 @@ fn ConfigForm(config: ReviewerConfig, catalog: ModelCatalog) -> Element {
 #[component]
 fn RepoPicker(draft: Signal<ReviewerConfig>) -> Element {
     let mut draft = draft;
-    let (found, _) = use_load::<ReviewRepos>(REPOS);
+    let provider = draft.peek().provider;
+    let gitlab = provider == ReviewProvider::Gitlab;
+    let (found, _) =
+        use_load::<ReviewRepos>(format!("{REPOS}?provider={}", provider_key(provider)));
     let mut query = use_signal(String::new);
     let current = draft();
     let selected = current.scope == ReviewScope::Selected;
@@ -403,11 +459,20 @@ fn RepoPicker(draft: Signal<ReviewerConfig>) -> Element {
     rsx! {
         if connect {
             div { class: "flex flex-wrap items-center gap-2 rounded-md border border-dashed p-3",
-                p { class: NOTE, {t("reviewer.config.connect")} }
-                Link {
-                    class: OUTLINE,
-                    to: Route::Settings { section: GITHUB_SETTINGS.into() },
-                    {t("reviewer.config.connectLink")}
+                if gitlab {
+                    p { class: NOTE, {t("reviewer.config.connectGitlab")} }
+                    Link {
+                        class: OUTLINE,
+                        to: Route::Settings { section: GITLAB_SETTINGS.into() },
+                        {t("reviewer.config.connectGitlabLink")}
+                    }
+                } else {
+                    p { class: NOTE, {t("reviewer.config.connect")} }
+                    Link {
+                        class: OUTLINE,
+                        to: Route::Settings { section: GITHUB_SETTINGS.into() },
+                        {t("reviewer.config.connectLink")}
+                    }
                 }
             }
         }
@@ -524,6 +589,9 @@ mod tests {
         config.defaults.guideline_repos.clear();
         assert!(problem(&config, &["a b".into()]).unwrap().contains("a b"));
         assert!(is_repo_name("a-b/c.d") && !is_repo_name("a/b/c"));
+        assert!(is_name_for(ReviewProvider::Gitlab, "acme/team/web"));
+        assert!(!is_name_for(ReviewProvider::Github, "acme/team/web"));
+        assert!(!is_name_for(ReviewProvider::Gitlab, "acme//web"));
         config.overrides = vec![protocol::types::ReviewOverride {
             repo: "acme/web".into(),
             skipped_branches: Some(vec!["x y".into()]),

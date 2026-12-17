@@ -8,7 +8,7 @@ use protocol::types::{
     SessionModel,
 };
 
-use super::config::{GATES, STYLES, commas, is_repo_name};
+use super::config::{GATES, STYLES, commas, is_name_for};
 use crate::i18n::{count, t, tf, tn};
 use crate::settings::models::{ModelFields, effort_label};
 use crate::settings::{GHOST, INPUT, OUTLINE, SELECT};
@@ -89,7 +89,7 @@ pub fn OverridesEditor(
     let count = draft().overrides.len();
     let add = move |_| {
         let repo = adding().trim().to_string();
-        if !is_repo_name(&repo) {
+        if !is_name_for(draft().provider, &repo) {
             problem.set(Some(tf("reviewer.config.badRepo", &[("name", &repo)])));
             return;
         }

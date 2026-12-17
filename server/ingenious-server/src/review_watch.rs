@@ -8,13 +8,13 @@ use std::{sync::Arc, time::Duration};
 
 use agent::model::{ChatMessage, ContentBlock, ModelEvent, ModelRequest};
 use agent::providers::ModelChoice;
-use api_types::{ReviewDefaults, ReviewScope, ReviewerConfig};
+use api_types::{ReviewDefaults, ReviewProvider, ReviewScope, ReviewerConfig};
 use db::review_jobs::{self, NewJob, Posted, ReviewJobRow};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use services::review::{self, Guide, PullRequest};
 
-use crate::{github, state::AppState};
+use crate::{github, gitlab, state::AppState};
 
 /// How often the open pull requests are read.
 const TICK: Duration = Duration::from_secs(120);
@@ -58,6 +58,36 @@ fn api(state: &AppState) -> String {
 }
 
 const JSON: &str = "application/vnd.github+json";
+
+/// Where a job's pull or merge request lives, with the token that reads it
+/// (#544).
+enum Forge {
+    GitHub { api: String, token: String },
+    GitLab { api: String, token: String },
+}
+
+impl Forge {
+    fn token(&self) -> &str {
+        match self {
+            Forge::GitHub { token, .. } | Forge::GitLab { token, .. } => token,
+        }
+    }
+}
+
+/// The connected forge a job named `name` (`github` or `gitlab`) uses.
+async fn forge(state: &AppState, name: &str) -> Option<Forge> {
+    if name == "gitlab" {
+        let token = gitlab::token(state).await?;
+        let api = gitlab::api(&gitlab::base(state).await);
+        Some(Forge::GitLab { api, token })
+    } else {
+        let token = github::token(state).await?;
+        Some(Forge::GitHub {
+            api: api(state),
+            token,
+        })
+    }
+}
 
 /// A GET with one Accept header: GitHub picks the reply's form by it.
 fn get(token: &str, url: String, accept: &str) -> reqwest::RequestBuilder {
@@ -168,6 +198,12 @@ pub async fn watch_once(state: &AppState, now: i64) -> Result<usize, String> {
         let _ = db::set_setting(&state.db, SINCE, "").await;
         return Ok(0);
     }
+    if config.provider == ReviewProvider::Gitlab {
+        if !watch_gitlab(state, &config, now).await? {
+            return Ok(0);
+        }
+        return run_queued(state).await;
+    }
     let Some(token) = github::token(state).await else {
         return Ok(0);
     };
@@ -200,39 +236,107 @@ pub async fn watch_once(state: &AppState, now: i64) -> Result<usize, String> {
                 url: &pull.html_url,
                 head_sha: &pull.head.sha,
             };
-            match review_jobs::add(&state.db, job, now).await {
-                // Its opening time, for the throughput metrics (#543).
-                Ok(Some(_)) => {
-                    let times = db::review_pulls::PullTimes {
-                        repo: repo.clone(),
-                        number: pull.number,
-                        opened_at: millis(&pull.created_at),
-                        ..Default::default()
-                    };
-                    if let Err(err) = db::review_pulls::record(&state.db, &times, now).await {
-                        tracing::warn!(%err, "could not keep a pull request's times");
-                    }
-                }
-                Ok(None) => {}
-                Err(err) => tracing::warn!(%err, "could not queue a review job"),
-            }
+            queue(state, "github", job, millis(&pull.created_at), now).await;
         }
     }
     run_queued(state).await
+}
+
+/// Queues a job unless its commit already has one, noting its opening
+/// time for the throughput metrics (#543).
+async fn queue(state: &AppState, forge: &str, job: NewJob<'_>, opened_at: Option<i64>, now: i64) {
+    let (repo, number) = (job.repo.to_owned(), job.number);
+    match review_jobs::add_on(&state.db, forge, job, now).await {
+        Ok(Some(_)) => {
+            let times = db::review_pulls::PullTimes {
+                forge: forge.to_owned(),
+                repo,
+                number,
+                opened_at,
+                ..Default::default()
+            };
+            if let Err(err) = db::review_pulls::record(&state.db, &times, now).await {
+                tracing::warn!(%err, "could not keep a pull request's times");
+            }
+        }
+        Ok(None) => {}
+        Err(err) => tracing::warn!(%err, "could not queue a review job"),
+    }
+}
+
+/// Queues jobs for the new head commits of the watched GitLab projects'
+/// open merge requests. False when GitLab is not connected.
+async fn watch_gitlab(state: &AppState, config: &ReviewerConfig, now: i64) -> Result<bool, String> {
+    let Some(token) = gitlab::token(state).await else {
+        return Ok(false);
+    };
+    let api = gitlab::api(&gitlab::base(state).await);
+    let since = since(state, now).await;
+    let mut names = match config.scope {
+        ReviewScope::Selected => config.repos.clone(),
+        ReviewScope::All => gitlab::projects(&api, &token)
+            .await?
+            .into_iter()
+            .map(|r| r.full_name)
+            .collect(),
+    };
+    names.retain(|n| services::reviewer::is_project_path(n));
+    names.truncate(MAX_REPOS);
+    for repo in names {
+        let settings = services::reviewer::effective(config, &repo);
+        let requests = match gitlab::open_merge_requests(&api, &token, &repo).await {
+            Ok(requests) => requests,
+            Err(err) => {
+                tracing::warn!(%err, %repo, "Reviewer skipped a project");
+                continue;
+            }
+        };
+        for mr in requests {
+            let updated = mr.updated_at.as_deref().and_then(millis);
+            if mr.is_draft() || updated.is_some_and(|at| at < since) {
+                continue;
+            }
+            if settings.skip_bot_prs && mr.by_bot() {
+                continue;
+            }
+            if services::reviewer::branch_skipped(&settings.skipped_branches, &mr.source_branch) {
+                continue;
+            }
+            let Some(sha) = mr.sha.as_deref() else {
+                continue;
+            };
+            let job = NewJob {
+                repo: &repo,
+                number: mr.iid,
+                title: &mr.title,
+                author: &mr.author.username,
+                url: &mr.web_url,
+                head_sha: sha,
+            };
+            let opened = mr.created_at.as_deref().and_then(millis);
+            queue(state, "gitlab", job, opened, now).await;
+        }
+    }
+    Ok(true)
 }
 
 /// Runs every queued job, as after a retry or re-run (#540). Returns how
 /// many it ran; a job another run already took is skipped.
 pub async fn run_queued(state: &AppState) -> Result<usize, String> {
     let config = crate::reviewer::load(state).await;
-    let token = github::token(state).await;
-    let api = api(state);
+    let github = forge(state, "github").await;
+    let gitlab = forge(state, "gitlab").await;
     let queued = review_jobs::queued(&state.db)
         .await
         .map_err(|e| e.to_string())?;
     let mut ran = 0;
     for job in queued {
-        if run(state, &config, &api, token.as_deref(), job).await {
+        let forge = if job.forge == "gitlab" {
+            gitlab.as_ref()
+        } else {
+            github.as_ref()
+        };
+        if run(state, &config, forge, job).await {
             ran += 1;
         }
     }
@@ -253,8 +357,7 @@ impl Steps {
 async fn run(
     state: &AppState,
     config: &ReviewerConfig,
-    api: &str,
-    token: Option<&str>,
+    forge: Option<&Forge>,
     job: ReviewJobRow,
 ) -> bool {
     let settings = services::reviewer::effective(config, &job.repo);
@@ -279,13 +382,14 @@ async fn run(
         job.repo, job.number, job.head_sha
     ));
     let mut usage = None;
-    let outcome = match (choice, token) {
+    let outcome = match (choice, forge) {
         (Err(why), _) => Err(why),
+        (Ok(_), None) if job.forge == "gitlab" => Err("GitLab is not connected".to_string()),
         (Ok(_), None) => Err("GitHub is not connected".to_string()),
-        (Ok(choice), Some(token)) => {
+        (Ok(choice), Some(forge)) => {
             steps.add(format!("Model: {}/{}", choice.provider, choice.model));
             review(
-                state, &settings, &choice, api, token, &job, &mut steps, &mut usage,
+                state, &settings, &choice, forge, &job, &mut steps, &mut usage,
             )
             .await
         }
@@ -294,8 +398,8 @@ async fn run(
         steps.add(format!("Failed: {why}"));
     }
     let mut log = steps.0.join("\n");
-    if let Some(token) = token {
-        log = log.replace(token, services::mask::MASK);
+    if let Some(forge) = forge {
+        log = log.replace(forge.token(), services::mask::MASK);
     }
     let cost = usage.as_ref().and_then(|u| {
         let details = state
@@ -357,13 +461,92 @@ fn choice_for(state: &AppState, settings: &ReviewDefaults) -> Result<ModelChoice
     Ok(choice)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// A pull or merge request, as a review needs it.
+struct Fetched {
+    head_sha: String,
+    closed: bool,
+    title: String,
+    body: Option<String>,
+    author: String,
+    head_branch: String,
+    base_branch: String,
+    /// GitLab's answer, which posting needs for its commits.
+    merge_request: Option<gitlab::MergeRequest>,
+}
+
+async fn fetch(forge: &Forge, repo: &str, number: i64) -> Result<Fetched, String> {
+    match forge {
+        Forge::GitHub { api, token } => {
+            let pull: Pull = get(token, format!("{api}/repos/{repo}/pulls/{number}"), JSON)
+                .send()
+                .await
+                .map_err(|e| format!("cannot reach GitHub: {}", e.without_url()))?
+                .error_for_status()
+                .map_err(|e| format!("GitHub answered {}", e.status().unwrap_or_default()))?
+                .json()
+                .await
+                .map_err(|e| format!("unexpected GitHub reply: {}", e.without_url()))?;
+            Ok(Fetched {
+                head_sha: pull.head.sha,
+                closed: pull.state == "closed",
+                title: pull.title,
+                body: pull.body,
+                author: pull.user.login,
+                head_branch: pull.head.name,
+                base_branch: pull.base.name,
+                merge_request: None,
+            })
+        }
+        Forge::GitLab { api, token } => {
+            let mr = gitlab::merge_request(api, token, repo, number).await?;
+            let head = mr
+                .sha
+                .clone()
+                .or_else(|| mr.diff_refs.as_ref().and_then(|r| r.head_sha.clone()))
+                .unwrap_or_default();
+            Ok(Fetched {
+                head_sha: head,
+                closed: mr.state != "opened",
+                title: mr.title.clone(),
+                body: mr.description.clone(),
+                author: mr.author.username.clone(),
+                head_branch: mr.source_branch.clone(),
+                base_branch: mr.target_branch.clone(),
+                merge_request: Some(mr),
+            })
+        }
+    }
+}
+
+async fn diff_of(forge: &Forge, repo: &str, number: i64) -> Result<String, String> {
+    match forge {
+        Forge::GitLab { api, token } => gitlab::diff(api, token, repo, number).await,
+        Forge::GitHub { api, token } => get(
+            token,
+            format!("{api}/repos/{repo}/pulls/{number}"),
+            "application/vnd.github.v3.diff",
+        )
+        .send()
+        .await
+        .map_err(|e| format!("cannot reach GitHub: {}", e.without_url()))?
+        .error_for_status()
+        .map_err(|e| {
+            format!(
+                "GitHub answered {} for the diff",
+                e.status().unwrap_or_default()
+            )
+        })?
+        .text()
+        .await
+        .map_err(|e| format!("the diff could not be read: {}", e.without_url())),
+    }
+}
+
 async fn review(
     state: &AppState,
     settings: &ReviewDefaults,
     choice: &ModelChoice,
-    api: &str,
-    token: &str,
+    forge: &Forge,
     job: &ReviewJobRow,
     steps: &mut Steps,
     usage: &mut Option<api_types::Usage>,
@@ -376,43 +559,22 @@ async fn review(
 
     let repo = &job.repo;
     let number = job.number;
-    let pull: Pull = get(token, format!("{api}/repos/{repo}/pulls/{number}"), JSON)
-        .send()
-        .await
-        .map_err(|e| format!("cannot reach GitHub: {}", e.without_url()))?
-        .error_for_status()
-        .map_err(|e| format!("GitHub answered {}", e.status().unwrap_or_default()))?
-        .json()
-        .await
-        .map_err(|e| format!("unexpected GitHub reply: {}", e.without_url()))?;
-    if pull.head.sha != job.head_sha {
+    let pull = fetch(forge, repo, number).await?;
+    let noun = match forge {
+        Forge::GitHub { .. } => "pull request",
+        Forge::GitLab { .. } => "merge request",
+    };
+    if pull.head_sha != job.head_sha {
         return Err("a newer push replaced this commit before the review ran".into());
     }
-    if pull.state == "closed" {
-        return Err("the pull request was closed before the review ran".into());
+    if pull.closed {
+        return Err(format!("the {noun} was closed before the review ran"));
     }
     steps.add(format!(
-        "Read the pull request: {} into {}",
-        pull.head.name, pull.base.name
+        "Read the {noun}: {} into {}",
+        pull.head_branch, pull.base_branch
     ));
-    let diff = get(
-        token,
-        format!("{api}/repos/{repo}/pulls/{number}"),
-        "application/vnd.github.v3.diff",
-    )
-    .send()
-    .await
-    .map_err(|e| format!("cannot reach GitHub: {}", e.without_url()))?
-    .error_for_status()
-    .map_err(|e| {
-        format!(
-            "GitHub answered {} for the diff",
-            e.status().unwrap_or_default()
-        )
-    })?
-    .text()
-    .await
-    .map_err(|e| format!("the diff could not be read: {}", e.without_url()))?;
+    let diff = diff_of(forge, repo, number).await?;
     let files = diff.lines().filter(|l| l.starts_with("diff --git")).count();
     steps.add(format!(
         "Read the diff: {files} files, {} lines{}",
@@ -427,7 +589,7 @@ async fn review(
     let mut guides = Vec::new();
     let mut has_review_md = false;
     if settings.use_review_md {
-        match review_md(api, token, repo, Some(&job.head_sha)).await {
+        match guide_text(forge, repo, Some(&job.head_sha)).await {
             Some(text) => {
                 has_review_md = true;
                 steps.add(format!("Following {repo}/REVIEW.md"));
@@ -440,7 +602,7 @@ async fn review(
         }
     }
     for other in &settings.guideline_repos {
-        match review_md(api, token, other, None).await {
+        match guide_text(forge, other, None).await {
             Some(text) => {
                 steps.add(format!("Following {other}/REVIEW.md"));
                 guides.push(Guide {
@@ -461,9 +623,9 @@ async fn review(
         number,
         title: pull.title.clone(),
         body: pull.body.clone().unwrap_or_default(),
-        author: pull.user.login.clone(),
-        head_branch: pull.head.name.clone(),
-        base_branch: pull.base.name.clone(),
+        author: pull.author.clone(),
+        head_branch: pull.head_branch.clone(),
+        base_branch: pull.base_branch.clone(),
     };
     steps.add("Asked the model for a review");
     let (answer, used) = tokio::time::timeout(
@@ -491,7 +653,19 @@ async fn review(
         found.findings.len(),
         outcome.comments.len()
     ));
-    let url = post(api, token, repo, number, &job.head_sha, &outcome, steps).await?;
+    let url = match (forge, &pull.merge_request) {
+        (Forge::GitLab { api, token }, Some(mr)) => {
+            let (url, posted) = gitlab::post(api, token, repo, mr, &diff, &outcome).await?;
+            for step in posted {
+                steps.add(step);
+            }
+            url
+        }
+        (Forge::GitLab { .. }, None) => return Err("the merge request was not read".into()),
+        (Forge::GitHub { api, token }, _) => {
+            post(api, token, repo, number, &job.head_sha, &outcome, steps).await?
+        }
+    };
     let findings_json = serde_json::to_string(&review::detail_findings(&found, &diff))
         .unwrap_or_else(|_| "[]".into());
     Ok(Done {
@@ -501,6 +675,14 @@ async fn review(
         url,
         findings_json,
     })
+}
+
+/// A repository's or project's REVIEW.md, at `at` or its default branch.
+async fn guide_text(forge: &Forge, repo: &str, at: Option<&str>) -> Option<String> {
+    match forge {
+        Forge::GitHub { api, token } => review_md(api, token, repo, at).await,
+        Forge::GitLab { api, token } => gitlab::review_md(api, token, repo, at).await,
+    }
 }
 
 /// A repository's REVIEW.md, at `at` or its default branch, when it has one.
@@ -893,5 +1075,144 @@ mod tests {
         .unwrap();
         assert_eq!(watch_once(&state, 1).await.unwrap(), 0);
         assert!(fake.reviews.lock().unwrap().is_empty());
+    }
+
+    const GITLAB_CHANGE: &str = "@@ -10,2 +10,3 @@\n let a = 1;\n+let c = a / 0;\n done();\n";
+
+    fn merge_request(iid: i64, draft: bool) -> Value {
+        json!({
+            "iid": iid,
+            "title": format!("Change {iid}"),
+            "description": "Adds a division.",
+            "web_url": format!("https://gitlab.example/acme/team/web/-/merge_requests/{iid}"),
+            "draft": draft,
+            "state": "opened",
+            "author": {"username": "dev"},
+            "sha": format!("sha{iid}"),
+            "source_branch": "fix/login",
+            "target_branch": "main",
+            "created_at": "2030-01-01T00:00:00Z",
+            "updated_at": "2030-01-01T00:00:00Z",
+            "diff_refs": {"base_sha": "base", "start_sha": "start", "head_sha": format!("sha{iid}")}
+        })
+    }
+
+    async fn fake_gitlab(fake: Arc<Fake>) -> String {
+        let app = Router::new()
+            .route(
+                "/api/v4/projects/{id}/merge_requests",
+                route_get(|Path(id): Path<String>| async move {
+                    assert_eq!(id, "acme/team/web");
+                    Json(json!([merge_request(3, false), merge_request(4, true)]))
+                }),
+            )
+            .route(
+                "/api/v4/projects/{id}/merge_requests/{iid}",
+                route_get(|Path((_, iid)): Path<(String, i64)>| async move {
+                    Json(merge_request(iid, false))
+                }),
+            )
+            .route(
+                "/api/v4/projects/{id}/merge_requests/{iid}/diffs",
+                route_get(|| async {
+                    Json(json!([{
+                        "old_path": "src/app.rs", "new_path": "src/app.rs",
+                        "new_file": false, "deleted_file": false, "diff": GITLAB_CHANGE
+                    }]))
+                }),
+            )
+            .route(
+                "/api/v4/projects/{id}/repository/files/REVIEW.md/raw",
+                route_get(|| async { "Every division needs a guard." }),
+            )
+            .route(
+                "/api/v4/projects/{id}/merge_requests/{iid}/discussions",
+                route_post(
+                    |State(fake): State<Arc<Fake>>, Json(body): Json<Value>| async move {
+                        fake.reviews.lock().unwrap().push(body);
+                        (StatusCode::CREATED, Json(json!({"id": "d1"})))
+                    },
+                ),
+            )
+            .route(
+                "/api/v4/projects/{id}/merge_requests/{iid}/notes",
+                route_post(
+                    |State(fake): State<Arc<Fake>>, Json(body): Json<Value>| async move {
+                        fake.reviews.lock().unwrap().push(body);
+                        (StatusCode::CREATED, Json(json!({"id": 5})))
+                    },
+                ),
+            )
+            .with_state(fake);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_gitlab_merge_request_is_reviewed_with_comments_on_its_lines() {
+        let fake = Arc::new(Fake::default());
+        let seen = Arc::new(Mutex::new(String::new()));
+        let state = state(Arc::new(Fake::default()), seen.clone()).await;
+        let secrets = state.settings.secrets.as_ref().unwrap();
+        secrets.set("gitlab-token", "glpat-good").await.unwrap();
+        db::set_setting(&state.db, "gitlab-url", &fake_gitlab(fake.clone()).await)
+            .await
+            .unwrap();
+        let mut config = crate::reviewer::load(&state).await;
+        config.provider = ReviewProvider::Gitlab;
+        config.repos = vec!["acme/team/web".into()];
+        db::set_setting(
+            &state.db,
+            services::reviewer::SETTING,
+            &serde_json::to_string(&config).unwrap(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(
+            watch_once(&state, 1_000).await.unwrap(),
+            1,
+            "the draft is left"
+        );
+        assert!(seen
+            .lock()
+            .unwrap()
+            .contains("Every division needs a guard."));
+        let job = &review_jobs::list(&state.db, 10).await.unwrap()[0];
+        assert_eq!((job.forge.as_str(), job.number), ("gitlab", 3));
+        assert_eq!(job.verdict.as_deref(), Some("changes_requested"));
+        assert_eq!(
+            job.review_url.as_deref(),
+            Some("https://gitlab.example/acme/team/web/-/merge_requests/3#note_5")
+        );
+        let log = job.log.as_deref().unwrap();
+        assert!(
+            log.contains("Read the merge request: fix/login into main"),
+            "{log}"
+        );
+        assert!(log.contains("Posted 1 comments on their lines"), "{log}");
+        assert!(!log.contains("glpat-good"));
+
+        let posted = fake.reviews.lock().unwrap().clone();
+        assert_eq!(posted.len(), 2);
+        let position = &posted[0]["position"];
+        assert_eq!(position["new_path"], "src/app.rs");
+        assert_eq!(position["new_line"], 11);
+        assert_eq!(position["head_sha"], "sha3");
+        assert!(position.get("old_line").is_none(), "an added line has none");
+        assert!(posted[1]["body"]
+            .as_str()
+            .unwrap()
+            .starts_with("**Changes requested:**"));
+
+        // Its opening time is kept for the metrics, under GitLab.
+        let times = db::review_pulls::for_metrics(&state.db, 0).await.unwrap();
+        assert_eq!(times.len(), 1);
+        assert_eq!(times[0].forge, "gitlab");
+
+        // The same commit is not reviewed twice.
+        assert_eq!(watch_once(&state, 2_000).await.unwrap(), 0);
     }
 }

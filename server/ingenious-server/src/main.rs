@@ -20,6 +20,7 @@ mod execution;
 mod export;
 mod extensions;
 mod github;
+mod gitlab;
 mod highlight;
 mod inbox;
 mod local_api;

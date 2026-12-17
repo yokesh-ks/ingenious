@@ -1,7 +1,7 @@
 //! Reviewer's configuration (PRD 2.0 §12, #536): the checks a saved
 //! configuration passes, and how its lists are tidied.
 
-use api_types::{ReviewDefaults, ReviewOverride, ReviewScope, ReviewerConfig};
+use api_types::{ReviewDefaults, ReviewOverride, ReviewProvider, ReviewScope, ReviewerConfig};
 
 /// The settings key the configuration is kept under.
 pub const SETTING: &str = "reviewer_config";
@@ -27,6 +27,37 @@ pub fn is_repo_name(text: &str) -> bool {
     matches!(text.split_once('/'), Some((owner, name)) if part(owner) && part(name))
 }
 
+/// True for a GitLab project path: a group, any subgroups and the project,
+/// such as `acme/web` or `acme/platform/web` (#544).
+pub fn is_project_path(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('/').collect();
+    (2..=20).contains(&parts.len())
+        && text.len() <= 255
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && *p != "."
+                && *p != ".."
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        })
+}
+
+/// True when `text` names a repository on `provider`: `owner/name` on
+/// GitHub, a project path on GitLab.
+pub fn is_name_for(provider: ReviewProvider, text: &str) -> bool {
+    match provider {
+        ReviewProvider::Github => is_repo_name(text),
+        ReviewProvider::Gitlab => is_project_path(text),
+    }
+}
+
+pub fn shape(provider: ReviewProvider) -> &'static str {
+    match provider {
+        ReviewProvider::Github => "an owner/name repository",
+        ReviewProvider::Gitlab => "a group/project path",
+    }
+}
+
 /// Trims each entry, drops blanks and repeats (ignoring case), and keeps
 /// the first spelling.
 fn tidy(list: &[String]) -> Vec<String> {
@@ -40,10 +71,10 @@ fn tidy(list: &[String]) -> Vec<String> {
     out
 }
 
-fn repos(list: &[String], what: &str) -> Result<Vec<String>, String> {
+fn repos(list: &[String], what: &str, provider: ReviewProvider) -> Result<Vec<String>, String> {
     let list = tidy(list);
-    if let Some(bad) = list.iter().find(|r| !is_repo_name(r)) {
-        return Err(format!("{what} \"{bad}\" is not an owner/name repository"));
+    if let Some(bad) = list.iter().find(|r| !is_name_for(provider, r)) {
+        return Err(format!("{what} \"{bad}\" is not {}", shape(provider)));
     }
     if list.len() > MAX_REPOS {
         return Err(format!("{what}: at most {MAX_REPOS} repositories"));
@@ -54,18 +85,17 @@ fn repos(list: &[String], what: &str) -> Result<Vec<String>, String> {
 /// The configuration as it is kept, or why it cannot be saved.
 pub fn validate(config: &ReviewerConfig) -> Result<ReviewerConfig, String> {
     let mut out = config.clone();
-    out.repos = repos(&config.repos, "repository")?;
+    let provider = config.provider;
+    out.repos = repos(&config.repos, "repository", provider)?;
     if config.enabled && config.scope == ReviewScope::Selected && out.repos.is_empty() {
         return Err("choose at least one repository to review".into());
     }
-    out.defaults = defaults(&config.defaults)?;
+    out.defaults = defaults(&config.defaults, provider)?;
     out.overrides = Vec::new();
     for change in &config.overrides {
         let repo = change.repo.trim();
-        if !is_repo_name(repo) {
-            return Err(format!(
-                "override \"{repo}\" is not an owner/name repository"
-            ));
+        if !is_name_for(provider, repo) {
+            return Err(format!("override \"{repo}\" is not {}", shape(provider)));
         }
         if out
             .overrides
@@ -75,8 +105,8 @@ pub fn validate(config: &ReviewerConfig) -> Result<ReviewerConfig, String> {
             return Err(format!("{repo} has two overrides"));
         }
         // Each list is checked as the defaults' would be.
-        let checked =
-            defaults(&merged(&out.defaults, change)).map_err(|why| format!("{repo}: {why}"))?;
+        let checked = defaults(&merged(&out.defaults, change), provider)
+            .map_err(|why| format!("{repo}: {why}"))?;
         let kept = ReviewOverride {
             repo: repo.to_string(),
             guideline_repos: change
@@ -148,10 +178,10 @@ pub fn effective(config: &ReviewerConfig, repo: &str) -> ReviewDefaults {
 }
 
 /// The defaults as they are kept, or why they cannot be.
-fn defaults(given: &ReviewDefaults) -> Result<ReviewDefaults, String> {
+fn defaults(given: &ReviewDefaults, provider: ReviewProvider) -> Result<ReviewDefaults, String> {
     let mut out = given.clone();
     let defaults = &mut out;
-    defaults.guideline_repos = repos(&given.guideline_repos, "guideline repository")?;
+    defaults.guideline_repos = repos(&given.guideline_repos, "guideline repository", provider)?;
     defaults.focus_areas = tidy(&given.focus_areas);
     if defaults.focus_areas.len() > MAX_FOCUS {
         return Err(format!("at most {MAX_FOCUS} focus areas"));
@@ -226,6 +256,35 @@ mod tests {
         for bad in ["ingenious", "a/b/c", "/b", "a/", "a b/c", "../x", "a/.."] {
             assert!(!is_repo_name(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn gitlab_projects_may_sit_in_subgroups() {
+        assert!(is_project_path("acme/web"));
+        assert!(is_project_path("acme/platform/team/web"));
+        for bad in [
+            "web",
+            "acme//web",
+            "/acme/web",
+            "acme/web/",
+            "acme/../web",
+            "a b/c",
+        ] {
+            assert!(!is_project_path(bad), "{bad}");
+        }
+        let config = ReviewerConfig {
+            provider: ReviewProvider::Gitlab,
+            enabled: true,
+            scope: ReviewScope::Selected,
+            repos: strings(&["acme/platform/web"]),
+            ..Default::default()
+        };
+        assert_eq!(validate(&config).unwrap().repos, ["acme/platform/web"]);
+        let hub = ReviewerConfig {
+            provider: ReviewProvider::Github,
+            ..config
+        };
+        assert!(validate(&hub).unwrap_err().contains("owner/name"));
     }
 
     #[test]

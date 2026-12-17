@@ -97,15 +97,16 @@ pub fn compute(starts: &[i64], jobs: &[MetricJob], pulls: &[PullTimes]) -> Revie
         Some(starts.partition_point(|s| *s <= at) - 1)
     };
     let mut weeks: Vec<Week> = starts.iter().map(|_| Week::default()).collect();
-    let opened: HashMap<(&str, i64), i64> = pulls
+    let forge = |f: &'_ str| if f.is_empty() { "github" } else { f }.to_owned();
+    let opened: HashMap<(String, &str, i64), i64> = pulls
         .iter()
-        .filter_map(|p| Some(((p.repo.as_str(), p.number), p.opened_at?)))
+        .filter_map(|p| Some(((forge(&p.forge), p.repo.as_str(), p.number), p.opened_at?)))
         .collect();
 
-    let mut by_pull: HashMap<(&str, i64), Vec<&MetricJob>> = HashMap::new();
+    let mut by_pull: HashMap<(String, &str, i64), Vec<&MetricJob>> = HashMap::new();
     for job in jobs {
         by_pull
-            .entry((job.repo.as_str(), job.number))
+            .entry((forge(&job.forge), job.repo.as_str(), job.number))
             .or_default()
             .push(job);
     }
@@ -197,6 +198,7 @@ mod tests {
 
     fn job(number: i64, sha: &str, at: i64, findings: &[String]) -> MetricJob {
         MetricJob {
+            forge: "github".into(),
             repo: "acme/web".into(),
             number,
             head_sha: sha.into(),
@@ -248,6 +250,7 @@ mod tests {
                 opened_at: Some(MONDAY - 6 * DAY - 2 * HOUR),
                 merged_at: Some(MONDAY + 2 * DAY),
                 closed_at: Some(MONDAY + 2 * DAY),
+                ..Default::default()
             },
             PullTimes {
                 repo: "acme/web".into(),
@@ -255,6 +258,7 @@ mod tests {
                 opened_at: Some(MONDAY - 21 * DAY),
                 merged_at: Some(MONDAY + 3 * DAY),
                 closed_at: None,
+                ..Default::default()
             },
         ];
         let m = compute(&starts, &jobs, &pulls);

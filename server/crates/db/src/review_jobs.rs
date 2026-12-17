@@ -43,11 +43,13 @@ pub struct ReviewJobRow {
     pub log: Option<String>,
     /// The job a retry or re-run repeats.
     pub retry_of: Option<String>,
+    /// `github` or `gitlab` (#544).
+    pub forge: String,
 }
 
 const COLUMNS: &str = "id, repo, number, title, author, url, head_sha, state, verdict, \
      findings, summary, review_url, error, provider, model, created_at, started_at, finished_at, \
-     trigger, findings_json, input_tokens, output_tokens, cost_micros, log, retry_of";
+     trigger, findings_json, input_tokens, output_tokens, cost_micros, log, retry_of, forge";
 
 struct Read(ReviewJobRow);
 
@@ -80,6 +82,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for Read {
             cost_micros: row.try_get(22)?,
             log: row.try_get(23)?,
             retry_of: row.try_get(24)?,
+            forge: row.try_get(25)?,
         }))
     }
 }
@@ -103,12 +106,22 @@ pub async fn add(
     job: NewJob<'_>,
     now: i64,
 ) -> Result<Option<ReviewJobRow>, DbError> {
+    add_on(pool, "github", job, now).await
+}
+
+/// [`add`] for a pull request on `forge`, `github` or `gitlab` (#544).
+pub async fn add_on(
+    pool: &SqlitePool,
+    forge: &str,
+    job: NewJob<'_>,
+    now: i64,
+) -> Result<Option<ReviewJobRow>, DbError> {
     let read: Option<Read> = sqlx::query_as(&format!(
         "INSERT OR IGNORE INTO review_jobs \
-         (id, repo, number, title, author, url, head_sha, state, created_at, trigger) \
+         (id, repo, number, title, author, url, head_sha, state, created_at, trigger, forge) \
          VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, 'queued', ?7, \
-         CASE WHEN EXISTS (SELECT 1 FROM review_jobs WHERE repo = ?1 AND number = ?2) \
-         THEN 'pushed' ELSE 'opened' END) \
+         CASE WHEN EXISTS (SELECT 1 FROM review_jobs WHERE forge = ?8 AND repo = ?1 \
+         AND number = ?2) THEN 'pushed' ELSE 'opened' END, ?8) \
          RETURNING {COLUMNS}"
     ))
     .bind(job.repo)
@@ -118,6 +131,7 @@ pub async fn add(
     .bind(job.url)
     .bind(job.head_sha)
     .bind(now)
+    .bind(forge)
     .fetch_optional(pool)
     .await?;
     Ok(read.map(|r| r.0))
@@ -194,6 +208,7 @@ pub async fn reviewed_pulls(
     let rows: Vec<(String, i64, String)> = sqlx::query_as(
         "SELECT repo, number, review_url FROM review_jobs \
          WHERE state = 'done' AND review_url IS NOT NULL AND finished_at >= ?1 \
+         AND forge = 'github' \
          ORDER BY finished_at DESC, rowid DESC",
     )
     .bind(since)
@@ -220,6 +235,7 @@ pub async fn reviewed_pulls(
 /// A finished review, as throughput metrics read it (#543).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetricJob {
+    pub forge: String,
     pub repo: String,
     pub number: i64,
     pub head_sha: String,
@@ -227,13 +243,17 @@ pub struct MetricJob {
     pub findings_json: Option<String>,
 }
 
+/// A finished job as [`metric_jobs`] reads it.
+type MetricRow = (String, String, i64, String, i64, Option<String>);
+
 /// Every finished review of the pull requests with one finished since
 /// `from`, earlier ones included, oldest first (#543).
 pub async fn metric_jobs(pool: &SqlitePool, from: i64) -> Result<Vec<MetricJob>, DbError> {
-    let rows: Vec<(String, i64, String, i64, Option<String>)> = sqlx::query_as(
-        "SELECT repo, number, head_sha, finished_at, findings_json FROM review_jobs j \
+    let rows: Vec<MetricRow> = sqlx::query_as(
+        "SELECT forge, repo, number, head_sha, finished_at, findings_json FROM review_jobs j \
          WHERE state = 'done' AND finished_at IS NOT NULL AND EXISTS ( \
-           SELECT 1 FROM review_jobs k WHERE k.repo = j.repo AND k.number = j.number \
+           SELECT 1 FROM review_jobs k WHERE k.forge = j.forge AND k.repo = j.repo \
+           AND k.number = j.number \
            AND k.state = 'done' AND k.finished_at >= ?1) \
          ORDER BY finished_at, rowid",
     )
@@ -243,7 +263,8 @@ pub async fn metric_jobs(pool: &SqlitePool, from: i64) -> Result<Vec<MetricJob>,
     Ok(rows
         .into_iter()
         .map(
-            |(repo, number, head_sha, finished_at, findings_json)| MetricJob {
+            |(forge, repo, number, head_sha, finished_at, findings_json)| MetricJob {
+                forge,
                 repo,
                 number,
                 head_sha,
@@ -254,12 +275,13 @@ pub async fn metric_jobs(pool: &SqlitePool, from: i64) -> Result<Vec<MetricJob>,
         .collect())
 }
 
-/// Every repository with a job, sorted (#542).
+/// Every GitHub repository with a job, sorted (#542).
 pub async fn repos(pool: &SqlitePool) -> Result<Vec<String>, DbError> {
-    let rows: Vec<(String,)> =
-        sqlx::query_as("SELECT DISTINCT repo FROM review_jobs ORDER BY repo")
-            .fetch_all(pool)
-            .await?;
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT repo FROM review_jobs WHERE forge = 'github' ORDER BY repo",
+    )
+    .fetch_all(pool)
+    .await?;
     Ok(rows.into_iter().map(|r| r.0).collect())
 }
 
@@ -268,9 +290,10 @@ pub async fn repos(pool: &SqlitePool) -> Result<Vec<String>, DbError> {
 pub async fn again(pool: &SqlitePool, id: &str, now: i64) -> Result<Option<ReviewJobRow>, DbError> {
     let read: Option<Read> = sqlx::query_as(&format!(
         "INSERT INTO review_jobs \
-         (id, repo, number, title, author, url, head_sha, state, created_at, trigger, retry_of) \
+         (id, repo, number, title, author, url, head_sha, state, created_at, trigger, retry_of, \
+         forge) \
          SELECT lower(hex(randomblob(16))), repo, number, title, author, url, head_sha, 'queued', \
-         ?2, CASE state WHEN 'failed' THEN 'retry' ELSE 'rerun' END, id \
+         ?2, CASE state WHEN 'failed' THEN 'retry' ELSE 'rerun' END, id, forge \
          FROM review_jobs WHERE id = ?1 AND state IN ('done', 'failed') \
          RETURNING {COLUMNS}"
     ))

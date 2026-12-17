@@ -1660,6 +1660,26 @@ pub struct ConnectGitHubRequest {
     pub token: String,
 }
 
+/// The GitLab connection as Settings shows it (`GET /api/settings/gitlab`,
+/// #544).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GitLabConnection {
+    pub connected: bool,
+    /// The connected account's username.
+    pub username: Option<String>,
+    /// The GitLab address, such as `https://gitlab.com`.
+    pub url: String,
+}
+
+/// Body of `PUT /api/settings/gitlab`: a personal access token and, for a
+/// self-managed GitLab, its address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ConnectGitLabRequest {
+    pub token: String,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
 /// A shell a terminal can run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TerminalShell {
@@ -3190,6 +3210,8 @@ pub fn typescript_bindings() -> String {
         FetchModelsRequest::decl(&cfg),
         SetProviderKeyRequest::decl(&cfg),
         GitHubConnection::decl(&cfg),
+        GitLabConnection::decl(&cfg),
+        ConnectGitLabRequest::decl(&cfg),
         ConnectGitHubRequest::decl(&cfg),
         GitStatus::decl(&cfg),
         CreateBranchRequest::decl(&cfg),

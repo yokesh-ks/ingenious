@@ -286,6 +286,7 @@ mod tests {
             review_url: None,
             error: error.map(Into::into),
             provider: None,
+            forge: Default::default(),
             model: None,
             created_at: 1,
             started_at: None,

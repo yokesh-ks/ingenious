@@ -771,7 +771,7 @@ gpus: Array<GpuMemory>, runtimes: Array<LocalRuntime>,
  */
 read_at: number, };
 
-export type ReviewProvider = "github";
+export type ReviewProvider = "github" | "gitlab";
 
 export type ReviewStyle = "strict" | "balanced" | "lenient" | "roast";
 
@@ -834,7 +834,8 @@ full_name: string, private: boolean, };
 
 export type ReviewRepos = { 
 /**
- * False when GitHub is not connected; then `repos` is empty.
+ * False when the configured provider, GitHub or GitLab, is not
+ * connected; then `repos` is empty.
  */
 connected: boolean, repos: Array<ReviewRepo>, 
 /**
@@ -856,7 +857,11 @@ repo: string, number: bigint, title: string, author: string, url: string, head_s
 /**
  * Milliseconds since the Unix epoch.
  */
-created_at: bigint, started_at: bigint | null, finished_at: bigint | null, };
+created_at: bigint, started_at: bigint | null, finished_at: bigint | null, 
+/**
+ * Where the pull or merge request lives (#544).
+ */
+forge: ReviewProvider, };
 
 export type ReviewSeverity = "critical" | "high" | "medium" | "low";
 
@@ -1778,6 +1783,18 @@ export type GitHubConnection = { connected: boolean,
  * The connected account's login.
  */
 login: string | null, };
+
+export type GitLabConnection = { connected: boolean, 
+/**
+ * The connected account's username.
+ */
+username: string | null, 
+/**
+ * The GitLab address, such as `https://gitlab.com`.
+ */
+url: string, };
+
+export type ConnectGitLabRequest = { token: string, url: string | null, };
 
 export type ConnectGitHubRequest = { token: string, };
 

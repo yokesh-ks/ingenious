@@ -160,6 +160,7 @@ pub fn SettingsView(section: String) -> Element {
             checkpoints::CheckpointRetentionForm {}
         },
         "github" => rsx! { basics::GitHub {} },
+        "gitlab" => rsx! { basics::GitLab {} },
         "archived" => rsx! { archived::ArchivedSessions {} },
         "server" => rsx! { basics::Server {} },
         "local-api" => rsx! { local_api::LocalApiSection {} },

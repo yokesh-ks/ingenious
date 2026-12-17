@@ -3,7 +3,10 @@
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::{ConnectGitHubRequest, GitHubConnection, ServerInfo, UpdateCheck};
+use protocol::types::{
+    ConnectGitHubRequest, ConnectGitLabRequest, GitHubConnection, GitLabConnection, ServerInfo,
+    UpdateCheck,
+};
 
 use super::{Failure, GHOST, INPUT, Load, PRIMARY, SELECT, Toggle, use_load};
 use crate::capabilities::use_platform;
@@ -355,6 +358,125 @@ pub fn GitHub() -> Element {
                             }
                             button { class: PRIMARY, r#type: "submit", disabled: busy() || token().trim().is_empty(),
                                 {t("settings.gitHubSection.connectGithub")}
+                            }
+                        }
+                    }
+                },
+                None => rsx! {},
+            }
+            Failure { text: error().or(load_error) }
+        }
+    }
+}
+
+/// Settings → GitLab (#544): a personal access token for GitLab.com or a
+/// self-managed GitLab, which Reviewer uses to review merge requests.
+#[component]
+pub fn GitLab() -> Element {
+    let host = use_host();
+    let (connection, _) = use_load::<GitLabConnection>("/api/settings/gitlab");
+    let mut shown = use_signal(|| None::<GitLabConnection>);
+    let mut token = use_signal(String::new);
+    let mut url = use_signal(String::new);
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let current = shown().or_else(|| connection().ready().cloned());
+    let load_error = match connection() {
+        Load::Failed(why) => Some(why),
+        _ => None,
+    };
+
+    let run = move |connect: bool| {
+        let host = host.clone();
+        let typed = url().trim().to_string();
+        let body = ConnectGitLabRequest {
+            token: token(),
+            url: (!typed.is_empty()).then_some(typed),
+        };
+        busy.set(true);
+        error.set(None);
+        spawn(async move {
+            let done = if connect {
+                host.put::<_, GitLabConnection>("/api/settings/gitlab", &body)
+                    .await
+            } else {
+                host.delete("/api/settings/gitlab")
+                    .await
+                    .map(|()| GitLabConnection {
+                        connected: false,
+                        username: None,
+                        url: String::new(),
+                    })
+            };
+            match done {
+                Ok(found) => {
+                    shown.set(Some(found));
+                    token.set(String::new());
+                }
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+            busy.set(false);
+        });
+    };
+    let mut disconnect = run.clone();
+    let mut connect = run;
+
+    rsx! {
+        section { aria_label: t("settings.gitLabSection.connection"), class: "flex flex-col gap-3 rounded-lg border p-3",
+            match current {
+                Some(found) if found.connected => rsx! {
+                    div { class: "flex items-center gap-2",
+                        span { class: "text-sm",
+                            {match &found.username {
+                                Some(name) => tf("settings.gitLabSection.connectedAs", &[("username", name), ("url", &found.url)]),
+                                None => tf("settings.gitLabSection.connected", &[("url", &found.url)]),
+                            }}
+                        }
+                        button { class: "{GHOST} ml-auto", disabled: busy(), onclick: move |_| disconnect(false),
+                            {t("settings.gitLabSection.disconnect")}
+                        }
+                    }
+                },
+                Some(_) => rsx! {
+                    form {
+                        class: "flex flex-col gap-2",
+                        onsubmit: move |e| {
+                            e.prevent_default();
+                            if !token().trim().is_empty() {
+                                connect(true);
+                            }
+                        },
+                        p { class: "text-sm text-muted-foreground",
+                            for (i, (code, part)) in code_parts(&t("settings.gitLabSection.pasteAToken")).into_iter().enumerate() {
+                                if code {
+                                    code { key: "{i}", "{part}" }
+                                } else {
+                                    span { key: "{i}", "{part}" }
+                                }
+                            }
+                        }
+                        label { class: "flex flex-col gap-1 text-sm",
+                            {t("settings.gitLabSection.address")}
+                            input {
+                                class: INPUT,
+                                r#type: "url",
+                                // i18n: not translatable (an example address)
+                                placeholder: "https://gitlab.com",
+                                value: "{url}",
+                                oninput: move |e| url.set(e.value()),
+                            }
+                        }
+                        div { class: "flex gap-2",
+                            input {
+                                class: INPUT,
+                                r#type: "password",
+                                autocomplete: "off",
+                                aria_label: t("settings.gitLabSection.token"),
+                                value: "{token}",
+                                oninput: move |e| token.set(e.value()),
+                            }
+                            button { class: PRIMARY, r#type: "submit", disabled: busy() || token().trim().is_empty(),
+                                {t("settings.gitLabSection.connect")}
                             }
                         }
                     }
