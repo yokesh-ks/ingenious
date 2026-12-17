@@ -256,7 +256,7 @@ mod tests {
             .into_iter()
             .map(|t| t.key)
             .collect();
-        assert_eq!(keys, ["bug", "task"]);
+        assert_eq!(keys, ["bug", "epic", "task"]);
         insert_type(&pool, "story", "Story", 5).await.unwrap();
         let points = insert_property(
             &pool,

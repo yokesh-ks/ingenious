@@ -6693,6 +6693,10 @@
       "source": "8a9eb438abac7c6a",
       "status": "draft"
     },
+    "work.field.parent": {
+      "source": "4eb514ebcb80553d",
+      "status": "draft"
+    },
     "work.field.priority": {
       "source": "a4e407b3a0fe4669",
       "status": "draft"
@@ -6847,6 +6851,82 @@
     },
     "work.priority.urgent": {
       "source": "6c3fe210cc5367d0",
+      "status": "draft"
+    },
+    "work.relation.add": {
+      "source": "f9aee319a006c9b4",
+      "status": "draft"
+    },
+    "work.relation.blockedBy": {
+      "source": "2db7e88a637f8e98",
+      "status": "draft"
+    },
+    "work.relation.blocks": {
+      "source": "5168cd5936a0aac3",
+      "status": "draft"
+    },
+    "work.relation.duplicatedBy": {
+      "source": "2166f604a461dc9b",
+      "status": "draft"
+    },
+    "work.relation.duplicates": {
+      "source": "7d1870484e3c501f",
+      "status": "draft"
+    },
+    "work.relation.kind": {
+      "source": "784e3f6a79e77b01",
+      "status": "draft"
+    },
+    "work.relation.noRelations": {
+      "source": "589906b7516e3dd9",
+      "status": "draft"
+    },
+    "work.relation.noSubItems": {
+      "source": "486d5aa86e51ef17",
+      "status": "draft"
+    },
+    "work.relation.numberInvalid": {
+      "source": "7115137fc2848fd1",
+      "status": "draft"
+    },
+    "work.relation.otherNumber": {
+      "source": "66af7bfb1805ee7f",
+      "status": "draft"
+    },
+    "work.relation.parent": {
+      "source": "4eb514ebcb80553d",
+      "status": "draft"
+    },
+    "work.relation.parentNumber": {
+      "source": "7f3bc1dff2876391",
+      "status": "draft"
+    },
+    "work.relation.progress": {
+      "source": "ab6523bf00be9112",
+      "status": "draft"
+    },
+    "work.relation.relatesTo": {
+      "source": "9266571a0df3d662",
+      "status": "draft"
+    },
+    "work.relation.relations": {
+      "source": "547133ed2456c2b6",
+      "status": "draft"
+    },
+    "work.relation.remove": {
+      "source": "cc0c028aa15b3b4d",
+      "status": "draft"
+    },
+    "work.relation.removeParent": {
+      "source": "fe72bd6ca65ea046",
+      "status": "draft"
+    },
+    "work.relation.setParent": {
+      "source": "8a10ef8b63d9ea49",
+      "status": "draft"
+    },
+    "work.relation.subItems": {
+      "source": "5fa195dc64a42bcc",
       "status": "draft"
     },
     "work.sessions.checksFailing": {

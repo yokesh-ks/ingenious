@@ -2,6 +2,7 @@
 //! and a panel to change an item's fields and read what changed (#483).
 
 pub mod board;
+pub mod relations;
 pub mod sessions;
 pub mod sidebar;
 pub mod types;
@@ -65,7 +66,13 @@ fn field_label(field: &str) -> String {
         "workflow_state" => t("work.field.workflowState"),
         "pull_request" => t("work.field.pullRequest"),
         "agent" => t("work.field.agent"),
-        other => other.strip_prefix("property:").unwrap_or(other).to_owned(),
+        "parent" => t("work.field.parent"),
+        other => match other.strip_prefix("relation:") {
+            Some(kind) => protocol::types::WorkRelationKind::parse(kind)
+                .map(relations::relation_label)
+                .unwrap_or_else(|| kind.to_owned()),
+            None => other.strip_prefix("property:").unwrap_or(other).to_owned(),
+        },
     }
 }
 
@@ -737,6 +744,11 @@ pub fn WorkItemPanel(
                 key: "{item.id}",
                 item: item.clone(),
                 onsave: move |patch: UpdateWorkItemRequest| s13(patch),
+            }
+            relations::ItemRelations {
+                key: "{item.id}",
+                item: item.clone(),
+                onsaved: move |saved: WorkItem| onsaved.call(saved),
             }
             div { class: "grid grid-cols-2 gap-3",
                 label { class: LABEL,

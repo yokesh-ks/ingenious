@@ -383,6 +383,6 @@ mod tests {
         ));
         assert!(delete(&pool, "task").await.is_err());
         delete(&pool, "user-story").await.unwrap();
-        assert_eq!(list(&pool).await.unwrap().len(), 2);
+        assert_eq!(list(&pool).await.unwrap().len(), 3);
     }
 }

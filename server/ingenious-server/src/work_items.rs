@@ -6,6 +6,9 @@
 use std::sync::Arc;
 
 use api_types::{
+    AddWorkRelationRequest, SetWorkItemParentRequest, WorkItemRelations, WorkRelationKind,
+};
+use api_types::{
     CreateWorkItemRequest, CreateWorkStateRequest, CreateWorkViewRequest, ReorderWorkStatesRequest,
     SessionEvent, StartWorkSessionRequest, UpdateWorkItemRequest, UpdateWorkStateRequest,
     UpdateWorkViewRequest, WorkItem, WorkItemActivity, WorkItemPullRequest, WorkItemQuery,
@@ -21,6 +24,7 @@ use axum::{
     Json, Router,
 };
 use services::work_items::{self, WorkItemError};
+use services::work_relations;
 use services::work_states::{self, WorkStateError};
 use services::work_types;
 use services::work_views::{self, WorkViewError};
@@ -57,6 +61,56 @@ pub fn router() -> Router<Arc<AppState>> {
             "/work-item-properties/{id}",
             axum::routing::delete(delete_property),
         )
+        .route(
+            "/work-items/{id}/relations",
+            get(read_relations).post(add_relation),
+        )
+        .route("/work-items/{id}/parent", put(set_parent))
+        .route(
+            "/work-items/{id}/relations/{kind}/{other}",
+            axum::routing::delete(remove_relation),
+        )
+}
+
+async fn read_relations(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkItemRelations> {
+    Ok(Json(work_relations::get(&state.db, &id).await?))
+}
+
+async fn set_parent(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SetWorkItemParentRequest>,
+) -> ApiResult<WorkItemRelations> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_relations::set_parent(&state.db, &id, body.number, now).await?,
+    ))
+}
+
+async fn add_relation(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<AddWorkRelationRequest>,
+) -> ApiResult<WorkItemRelations> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_relations::add(&state.db, &id, body.kind, body.number, now).await?,
+    ))
+}
+
+async fn remove_relation(
+    State(state): State<Arc<AppState>>,
+    Path((id, kind, other)): Path<(String, String, String)>,
+) -> ApiResult<WorkItemRelations> {
+    let kind = WorkRelationKind::parse(&kind)
+        .ok_or_else(|| ApiFailure::new(StatusCode::BAD_REQUEST, "unknown relation kind"))?;
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_relations::remove(&state.db, &id, kind, &other, now).await?,
+    ))
 }
 
 async fn list_types(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkItemType>> {
@@ -622,6 +676,79 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn items_link_into_parents_and_relations_both_ways() {
+        let state = state().await;
+        let make = |title: &str| CreateWorkItemRequest {
+            title: title.into(),
+            ..Default::default()
+        };
+        let Json(epic) = create(State(state.clone()), Json(make("Epic")))
+            .await
+            .unwrap();
+        let Json(child) = create(State(state.clone()), Json(make("Child")))
+            .await
+            .unwrap();
+        let Json(under) = set_parent(
+            State(state.clone()),
+            Path(child.id.clone()),
+            Json(SetWorkItemParentRequest {
+                number: Some(epic.number),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(under.parent.unwrap().id, epic.id);
+        let Json(top) = read_relations(State(state.clone()), Path(epic.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(top.children.len(), 1);
+        let loop_back = set_parent(
+            State(state.clone()),
+            Path(epic.id.clone()),
+            Json(SetWorkItemParentRequest {
+                number: Some(child.number),
+            }),
+        )
+        .await;
+        assert_eq!(
+            loop_back.unwrap_err().into_response().status(),
+            StatusCode::BAD_REQUEST
+        );
+
+        let Json(added) = add_relation(
+            State(state.clone()),
+            Path(epic.id.clone()),
+            Json(AddWorkRelationRequest {
+                kind: WorkRelationKind::Blocks,
+                number: child.number,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(added.relations.len(), 1);
+        let Json(other_side) = read_relations(State(state.clone()), Path(child.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(other_side.relations[0].kind, WorkRelationKind::BlockedBy);
+        let Json(gone) = remove_relation(
+            State(state.clone()),
+            Path((child.id.clone(), "blocked_by".into(), epic.id.clone())),
+        )
+        .await
+        .unwrap();
+        assert!(gone.relations.is_empty());
+        let bad = remove_relation(
+            State(state.clone()),
+            Path((child.id.clone(), "nope".into(), epic.id.clone())),
+        )
+        .await;
+        assert_eq!(
+            bad.unwrap_err().into_response().status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[tokio::test]
     async fn items_of_a_type_store_its_properties_and_filters_use_them() {
         let state = state().await;
         let Json(story) = create_type(
@@ -700,7 +827,7 @@ mod tests {
         );
 
         let Json(types) = list_types(State(state.clone())).await.unwrap();
-        assert_eq!(types.len(), 3);
+        assert_eq!(types.len(), 4);
         let built_in = delete_type(State(state.clone()), Path("task".into()))
             .await
             .unwrap_err();

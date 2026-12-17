@@ -444,6 +444,18 @@ options: Array<string>, };
 
 export type WorkPropertyFilter = { property_id: string, value: string, };
 
+export type WorkRelationKind = "blocks" | "blocked_by" | "relates_to" | "duplicates" | "duplicated_by";
+
+export type WorkItemLink = { id: string, number: bigint, title: string, state: WorkItemState, item_type: string, };
+
+export type WorkItemRelation = { kind: WorkRelationKind, item: WorkItemLink, };
+
+export type WorkItemRelations = { parent: WorkItemLink | null, children: Array<WorkItemLink>, children_done: number, relations: Array<WorkItemRelation>, };
+
+export type SetWorkItemParentRequest = { number: number | null, };
+
+export type AddWorkRelationRequest = { kind: WorkRelationKind, number: bigint, };
+
 export type ModelOption = { id: string, name: string, 
 /**
  * The efforts this model accepts; empty when it has no effort setting.
