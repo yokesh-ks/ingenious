@@ -225,3 +225,99 @@ pub struct UsageBoardRow {
     pub account: String,
     pub meters: Vec<UsagePace>,
 }
+
+/// What happens to agents once a spend cap is reached (#559).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetAction {
+    /// New agent turns are refused until the cap's period resets.
+    #[default]
+    Pause,
+    /// New agent turns may run only on local or free models.
+    FreeModelsOnly,
+}
+
+/// Spend caps in US dollars, by period; `None` leaves a period uncapped.
+/// Spend is what Ingenious estimates agent turns cost at each model's
+/// prices, so steps on a model with unknown prices add nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct BudgetCaps {
+    #[serde(default)]
+    pub daily: Option<f64>,
+    #[serde(default)]
+    pub weekly: Option<f64>,
+    #[serde(default)]
+    pub monthly: Option<f64>,
+    /// The percent of a cap at which a warning appears.
+    #[serde(default = "BudgetCaps::default_warn")]
+    pub warn_percent: u8,
+    #[serde(default)]
+    pub at_cap: BudgetAction,
+}
+
+impl BudgetCaps {
+    pub const DEFAULT_WARN: u8 = 80;
+
+    fn default_warn() -> u8 {
+        Self::DEFAULT_WARN
+    }
+}
+
+impl Default for BudgetCaps {
+    fn default() -> Self {
+        Self {
+            daily: None,
+            weekly: None,
+            monthly: None,
+            warn_percent: Self::DEFAULT_WARN,
+            at_cap: BudgetAction::Pause,
+        }
+    }
+}
+
+/// A spend cap's period: a calendar day, a week from Monday, or a month,
+/// in the host's time zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetPeriod {
+    Day,
+    Week,
+    Month,
+}
+
+/// How close spend is to a cap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetLevel {
+    Under,
+    /// At or past the warning percent.
+    Near,
+    /// At or past the cap.
+    Reached,
+}
+
+/// One capped period's spend so far.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct BudgetLine {
+    pub period: BudgetPeriod,
+    /// US dollars.
+    pub cap: f64,
+    /// US dollars spent since `from`.
+    pub spent: f64,
+    /// Milliseconds since the Unix epoch: when the period started.
+    #[ts(type = "number")]
+    pub from: i64,
+    /// Milliseconds since the Unix epoch: when it resets.
+    #[ts(type = "number")]
+    pub until: i64,
+    pub level: BudgetLevel,
+}
+
+/// The caps and each capped period's spend.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct BudgetStatus {
+    pub caps: BudgetCaps,
+    pub lines: Vec<BudgetLine>,
+    /// The cap that holds agents now, if any.
+    pub reached: Option<BudgetPeriod>,
+}

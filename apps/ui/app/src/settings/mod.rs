@@ -23,6 +23,7 @@ pub mod providers;
 pub mod remote_control;
 pub mod rules;
 pub mod skills;
+mod usage;
 mod web_fetch;
 
 use dioxus::prelude::*;
@@ -163,6 +164,7 @@ pub fn SettingsView(section: String) -> Element {
         "server" => rsx! { basics::Server {} },
         "local-api" => rsx! { local_api::LocalApiSection {} },
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
+        "usage" => rsx! { usage::UsageSettingsSection {} },
         "diagnostics" => rsx! { diagnostics::DiagnosticsSection {} },
         _ => match settings_page(&section).and_then(|page| page.coming) {
             Some(coming) => rsx! { NotBuiltYet { coming } },

@@ -1,16 +1,17 @@
 //! The rail's Usage section: each provider account's meters, balances and
 //! counts as the provider last reported them (Issue #555), and their
 //! history (Issue #557), and the board that warns when a meter burns
-//! fast (Issue #558).
+//! fast (Issue #558), and agent spend against its caps (Issue #559).
 
 mod board;
+mod budget;
 mod history;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    InboxEvent, InboxKind, UsageAccount, UsageBalance, UsageBoardRow, UsageHistory, UsageMeter,
-    UsageProviderKind,
+    BudgetStatus, InboxEvent, InboxKind, UsageAccount, UsageBalance, UsageBoardRow, UsageHistory,
+    UsageMeter, UsageProviderKind,
 };
 
 use crate::app::Route;
@@ -30,6 +31,8 @@ const REFRESH: &str = "/api/usage/refresh";
 const HISTORY: &str = "/api/usage/history";
 // i18n: not translatable
 const BOARD: &str = "/api/usage/board";
+// i18n: not translatable
+const BUDGET: &str = "/api/usage/budget";
 /// The account the host files a provider's single key under.
 // i18n: not translatable (the host's account id).
 const DEFAULT_ACCOUNT: &str = "default";
@@ -153,6 +156,7 @@ pub fn UsagePage() -> Element {
     let mut refresh_error = use_signal(|| None::<String>);
     let mut history = use_signal(|| Load::<Vec<UsageHistory>>::Reading);
     let mut board = use_signal(|| Load::<Vec<UsageBoardRow>>::Reading);
+    let mut spend = use_signal(|| None::<BudgetStatus>);
     // Bumped after a refresh, so the history is read again.
     let mut readings = use_signal(|| 0u32);
 
@@ -188,6 +192,16 @@ pub fn UsagePage() -> Element {
                 Ok(found) => Load::Ready(found),
                 Err(e) => Load::Failed(host_error(&e)),
             });
+        }
+    });
+
+    let budget_host = host.clone();
+    let _budget = use_resource(move || {
+        let host = budget_host.clone();
+        let _ = readings();
+        async move {
+            // Without caps, or when the host cannot say, the page shows none.
+            spend.set(host.get::<BudgetStatus>(BUDGET).await.ok());
         }
     });
 
@@ -246,6 +260,9 @@ pub fn UsagePage() -> Element {
             }
             Failure { text: failed }
             Failure { text: refresh_error() }
+            if let Some(status) = spend().filter(|s| !s.lines.is_empty()) {
+                budget::BudgetSection { status }
+            }
             match &list {
                 Load::Reading => rsx! {
                     p { class: NOTE, {t("common.loading")} }

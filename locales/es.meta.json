@@ -4037,10 +4037,6 @@
       "source": "ea3378b3f670d678",
       "status": "draft"
     },
-    "settings.coming.usage": {
-      "source": "285d2b52f5cf0038",
-      "status": "draft"
-    },
     "settings.coming.worktrees": {
       "source": "57a0efa6ae2b3612",
       "status": "draft"
@@ -5821,6 +5817,66 @@
       "source": "a81e2cdaf6921adc",
       "status": "draft"
     },
+    "settings.usage.atCap": {
+      "source": "8748e8d44b0fde2f",
+      "status": "draft"
+    },
+    "settings.usage.badAmount": {
+      "source": "b81dea0abb132533",
+      "status": "draft"
+    },
+    "settings.usage.badPercent": {
+      "source": "47e23b64304de96c",
+      "status": "draft"
+    },
+    "settings.usage.capsAbout": {
+      "source": "0617c7b707ad144b",
+      "status": "draft"
+    },
+    "settings.usage.capsTitle": {
+      "source": "f2eb342d5753a19c",
+      "status": "draft"
+    },
+    "settings.usage.daily": {
+      "source": "0a59f432640ff441",
+      "status": "draft"
+    },
+    "settings.usage.freeOnly": {
+      "source": "537a9713434a9fe6",
+      "status": "draft"
+    },
+    "settings.usage.monthly": {
+      "source": "6e9703b4dff38599",
+      "status": "draft"
+    },
+    "settings.usage.noCap": {
+      "source": "183c36ca108be316",
+      "status": "draft"
+    },
+    "settings.usage.pause": {
+      "source": "182f8bca342548ee",
+      "status": "draft"
+    },
+    "settings.usage.save": {
+      "source": "b1b2dccbecba8579",
+      "status": "draft"
+    },
+    "settings.usage.saved": {
+      "source": "0eb5aa29ced54ce7",
+      "status": "draft"
+    },
+    "settings.usage.warnAt": {
+      "source": "6890ab92a1bc6998",
+      "status": "draft"
+    },
+    "settings.usage.warnHint": {
+      "source": "61896b7112d26a74",
+      "status": "draft"
+    },
+    "settings.usage.weekly": {
+      "source": "6dec3c1f0fbed8f1",
+      "status": "draft"
+    },
     "settings.webfetch.allow": {
       "source": "3be7f9e932f476a3",
       "status": "draft"
@@ -7155,6 +7211,46 @@
     },
     "usage.board.title": {
       "source": "241c01d61de85e4b",
+      "status": "draft"
+    },
+    "usage.budget.change": {
+      "source": "5d605892a5e88462",
+      "status": "draft"
+    },
+    "usage.budget.day": {
+      "source": "63d040e37887f17e",
+      "status": "draft"
+    },
+    "usage.budget.estimate": {
+      "source": "542153520d08c528",
+      "status": "draft"
+    },
+    "usage.budget.freeOnly": {
+      "source": "59af2c2eb7044585",
+      "status": "draft"
+    },
+    "usage.budget.month": {
+      "source": "9c71bc2c01dd69d7",
+      "status": "draft"
+    },
+    "usage.budget.paused": {
+      "source": "f5b4ff1699d0b163",
+      "status": "draft"
+    },
+    "usage.budget.resets": {
+      "source": "e13a2ce45118f8a9",
+      "status": "draft"
+    },
+    "usage.budget.spentOf": {
+      "source": "ef2d3e48d98723c4",
+      "status": "draft"
+    },
+    "usage.budget.title": {
+      "source": "7e65b3e86c99319e",
+      "status": "draft"
+    },
+    "usage.budget.week": {
+      "source": "1a7d1a91f4212c93",
       "status": "draft"
     },
     "usage.history.column.model": {

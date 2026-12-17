@@ -673,6 +673,42 @@ export type UsageBoardRow = { provider: string,
  */
 provider_name: string, account: string, meters: Array<UsagePace>, };
 
+export type BudgetAction = "pause" | "free_models_only";
+
+export type BudgetCaps = { daily: number | null, weekly: number | null, monthly: number | null, 
+/**
+ * The percent of a cap at which a warning appears.
+ */
+warn_percent: number, at_cap: BudgetAction, };
+
+export type BudgetPeriod = "day" | "week" | "month";
+
+export type BudgetLevel = "under" | "near" | "reached";
+
+export type BudgetLine = { period: BudgetPeriod, 
+/**
+ * US dollars.
+ */
+cap: number, 
+/**
+ * US dollars spent since `from`.
+ */
+spent: number, 
+/**
+ * Milliseconds since the Unix epoch: when the period started.
+ */
+from: number, 
+/**
+ * Milliseconds since the Unix epoch: when it resets.
+ */
+until: number, level: BudgetLevel, };
+
+export type BudgetStatus = { caps: BudgetCaps, lines: Array<BudgetLine>, 
+/**
+ * The cap that holds agents now, if any.
+ */
+reached: BudgetPeriod | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

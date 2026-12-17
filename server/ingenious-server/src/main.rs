@@ -5,6 +5,7 @@ mod artifact_shares;
 mod artifacts;
 mod backup;
 mod branches;
+mod budget;
 mod chat_folders;
 mod checkpoints;
 mod code_index;
@@ -240,6 +241,9 @@ async fn main() -> anyhow::Result<()> {
     // Asks AI providers about the developer's usage (PRD 2.0 §14).
     let usage = Arc::new(usage::Usage::new(services::usage::providers()));
     usage::spawn(state.clone(), usage.clone());
+    // Spend caps that warn near the cap and hold agents at it (#559).
+    let budget = budget::Budget::load(&state).await;
+    budget::spawn(state.clone(), budget.clone());
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
 
@@ -254,7 +258,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(rules::router())
         .merge(backup::router())
         .merge(export::router())
-        .merge(usage::router());
+        .merge(usage::router())
+        .merge(budget::router());
     let app = if args.no_ui {
         app
     } else {
@@ -269,6 +274,7 @@ async fn main() -> anyhow::Result<()> {
         .layer(axum::Extension(pairing.clone()))
         .layer(axum::Extension(backups))
         .layer(axum::Extension(usage))
+        .layer(axum::Extension(budget))
         .with_state(state.clone());
     pairing.set_app(app.clone());
     pairing::restore(&state, &pairing).await;

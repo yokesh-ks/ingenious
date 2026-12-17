@@ -56,6 +56,23 @@ confirm, Ingenious asks only that provider again
 (`POST /api/usage/refresh?provider=ID`); once a reading shows the meter
 dropped, the board says when the reset was seen.
 
+## Spend caps
+
+Settings → Usage sets daily, weekly and monthly caps in US dollars on what
+agent turns cost. Ingenious estimates each model step's cost from the
+model's prices when the step ends and adds it up; a step on a model whose
+prices are unknown counts as nothing, and local models are free. Days start
+at midnight, weeks on Monday and months on the first, in the host's time
+zone.
+
+When spend reaches the warning percent of a cap (80% unless changed), one
+Usage alert goes to the inbox for that period, and another when the cap is
+reached. At a cap, new agent turns are refused with a message saying which
+cap and how to go on: either every turn waits until the cap's period resets,
+or, if you choose, turns may still run on local or free models. A message
+sent to a turn that is already running still reaches it. Raising the cap
+lets agents go on at once. The Usage page shows each cap's spend so far.
+
 ## Packages
 
 Other providers come as packages, so they can be added without a new host.

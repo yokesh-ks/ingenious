@@ -1695,3 +1695,39 @@ async fn plan_mode_refuses_changes_until_the_session_switches_to_build() {
     );
     assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "new");
 }
+
+#[tokio::test]
+async fn a_closed_gate_refuses_new_turns_but_lets_a_running_turn_be_steered() {
+    let hold = Arc::new(Semaphore::new(0));
+    let model = FakeModel {
+        hold: Some(hold.clone()),
+        ..FakeModel::replying(vec![vec![text("one")], vec![text("two")]])
+    };
+    let (agent, model, mut rx) = setup(model);
+    let closed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let gate_closed = closed.clone();
+    agent.set_turn_gate(Arc::new(move |request: agent::TurnRequest<'_>| {
+        assert_eq!(request.session_id, "s1");
+        gate_closed
+            .load(std::sync::atomic::Ordering::SeqCst)
+            .then(|| "the daily spend cap is reached".to_string())
+    }));
+
+    agent.send_message("s1", "first").unwrap();
+    closed.store(true, std::sync::atomic::Ordering::SeqCst);
+    // The turn already running takes the message as steering.
+    agent.send_message("s1", "steer").unwrap();
+    hold.add_permits(2);
+    turn_events(&mut rx, "s1").await;
+
+    assert_eq!(
+        agent.send_message("s1", "again"),
+        Err(AgentError::Refused("the daily spend cap is reached".into()))
+    );
+    closed.store(false, std::sync::atomic::Ordering::SeqCst);
+    let before = model.requests.lock().unwrap().len();
+    agent.send_message("s1", "now").unwrap();
+    hold.add_permits(1);
+    turn_events(&mut rx, "s1").await;
+    assert!(model.requests.lock().unwrap().len() > before);
+}

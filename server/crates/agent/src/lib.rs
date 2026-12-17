@@ -77,7 +77,22 @@ pub enum AgentError {
     /// An attached image cannot be sent, and why (PRD §6.1 Image input).
     #[error("{0}")]
     Image(String),
+    /// A new turn may not start now, and why, such as a spend cap reached
+    /// (PRD 2.0 §14 Budget caps).
+    #[error("{0}")]
+    Refused(String),
 }
+
+/// What a new turn would run on, for the gate that may refuse it.
+#[derive(Debug, Clone, Copy)]
+pub struct TurnRequest<'a> {
+    pub session_id: &'a str,
+    /// The provider and model the session sends to, when it has one.
+    pub model: Option<(&'a str, &'a str)>,
+}
+
+/// Decides whether a new turn may start: `Some(reason)` refuses it.
+pub type TurnGate = Arc<dyn Fn(TurnRequest<'_>) -> Option<String> + Send + Sync>;
 
 /// Why the last message cannot be undone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -347,6 +362,9 @@ pub struct Agent {
     web: Arc<web::Fetcher>,
     /// What `session_search` searches (#507); `None` finds nothing.
     recall: Option<services::session_search::Recall>,
+    /// Checked before each new turn a message starts; `None` lets every
+    /// turn start.
+    turn_gate: Arc<Mutex<Option<TurnGate>>>,
 }
 
 impl Agent {
@@ -381,7 +399,14 @@ impl Agent {
             user_browser: browser::user_tab::Locator::default(),
             web: Arc::default(),
             recall: None,
+            turn_gate: Arc::default(),
         }
+    }
+
+    /// Checks `gate` before each new turn a message starts. A message that
+    /// steers a running turn is not a new turn, so the gate never stops it.
+    pub fn set_turn_gate(&self, gate: TurnGate) {
+        *self.turn_gate.lock().unwrap() = Some(gate);
     }
 
     /// Fetches pages for web_fetch within `limits` instead of the defaults.
@@ -1489,7 +1514,7 @@ impl Agent {
             }
             self.events.publish(user_message(MessageSource::Steering));
         };
-        let (tools, agent_name) = {
+        let (tools, agent_name, model_ref) = {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions
                 .get_mut(session_id)
@@ -1507,8 +1532,19 @@ impl Agent {
             (
                 session.tools.clone(),
                 session.agent.as_ref().map(|a| a.name.clone()),
+                session.model_ref.clone(),
             )
         };
+        let gate = self.turn_gate.lock().unwrap().clone();
+        if let Some(gate) = gate {
+            let request = TurnRequest {
+                session_id,
+                model: model_ref.as_ref().map(|(p, m)| (p.as_str(), m.as_str())),
+            };
+            if let Some(reason) = gate(request) {
+                return Err(AgentError::Refused(reason));
+            }
+        }
         // The agent's file is read again, so an edit to it applies from this
         // message; a file broken since keeps the version last read.
         let agent = agent_name.and_then(|name| {

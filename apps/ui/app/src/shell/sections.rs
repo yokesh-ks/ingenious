@@ -259,7 +259,7 @@ pub const SETTINGS: [SettingsPage; 34] = [
     SettingsPage {
         slug: "usage",
         label: "settings.section.usage",
-        coming: Some("settings.coming.usage"),
+        coming: None,
     },
     SettingsPage {
         slug: "defaults",
