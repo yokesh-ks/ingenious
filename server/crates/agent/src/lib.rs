@@ -13,6 +13,7 @@ pub mod hooks;
 pub mod images;
 pub mod instructions;
 pub mod model;
+pub mod ollama;
 pub mod openai_compat;
 mod openai_responses;
 pub mod preview;

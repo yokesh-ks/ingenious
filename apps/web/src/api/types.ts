@@ -870,6 +870,18 @@ default_models: Array<ProviderModel>,
  */
 key_valid: boolean | null, };
 
+export type OllamaStatus = { base_url: string, 
+/**
+ * False when Ollama did not answer at `base_url`.
+ */
+reachable: boolean, 
+/**
+ * The models pulled into Ollama, as the model picker lists them.
+ */
+models: Array<string>, };
+
+export type UpdateOllamaRequest = { base_url: string, };
+
 export type ApiProtocol = "openai_chat" | "openai_responses" | "anthropic_messages";
 
 export type FetchCustomModelsRequest = { base_url: string, protocol: ApiProtocol, key: string, };

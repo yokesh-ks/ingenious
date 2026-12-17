@@ -195,6 +195,9 @@ pub fn ProviderKeys() -> Element {
                                     onopen: move |_| panel.set(Some(Panel::Custom)),
                                 }
                             }
+                            ProviderGroup { title: t("settings.providerKeys.localModels"),
+                                super::ollama::OllamaRow {}
+                            }
                         },
                     }
                 }

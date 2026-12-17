@@ -11,6 +11,7 @@ pub mod extensions;
 pub mod logos;
 pub mod mcp;
 pub mod models;
+pub mod ollama;
 pub mod pairing;
 pub mod plugins;
 pub mod projects;

@@ -307,10 +307,24 @@ async fn build_state(
         );
         providers.register(Arc::new(provider));
     }
+    // Local models (Issue #476): the saved address, else Ollama's own variable.
+    let ollama_url = match db::get_setting(&pool, settings::OLLAMA_BASE_URL).await {
+        Ok(Some(url)) => url,
+        _ => {
+            agent::ollama::base_url_from_env(std::env::var(agent::ollama::ENV_VAR).ok().as_deref())
+        }
+    };
+    let ollama = agent::ollama::OllamaProvider::new(ollama_url);
+    providers.register(Arc::new(ollama.clone()));
+    let first_look = ollama.clone();
+    tokio::spawn(async move {
+        let _ = first_look.refresh().await;
+    });
     let settings = settings::Settings {
         secrets: Some(secrets),
         providers: Arc::new(std::sync::RwLock::new(keys)),
         github_api: None,
+        ollama: Some(ollama),
     };
     settings.load_custom(&pool, &providers).await;
     settings.load_customizations(&pool, &providers).await;

@@ -1533,6 +1533,14 @@
       "source": "0afc29182738b5dd",
       "status": "draft"
     },
+    "hostError.ollamaBadUrl": {
+      "source": "f05c8b433efb9267",
+      "status": "draft"
+    },
+    "hostError.ollamaUnavailable": {
+      "source": "f71596fbcf367211",
+      "status": "draft"
+    },
     "hostError.pathNotFound": {
       "source": "6c87051ad5c8d01b",
       "status": "draft"
@@ -4257,6 +4265,38 @@
       "source": "dd316de38f167c20",
       "status": "draft"
     },
+    "settings.ollama.address": {
+      "source": "720f8d08a637c627",
+      "status": "draft"
+    },
+    "settings.ollama.check": {
+      "source": "42cbd8dca939a9c7",
+      "status": "draft"
+    },
+    "settings.ollama.description": {
+      "source": "b499a6cd8dfdcf65",
+      "status": "draft"
+    },
+    "settings.ollama.models.one": {
+      "source": "e24909e96fab252f",
+      "status": "draft"
+    },
+    "settings.ollama.models.other": {
+      "source": "b2c18f4b1199c110",
+      "status": "draft"
+    },
+    "settings.ollama.name": {
+      "source": "bcb9c7cfb61349a3",
+      "status": "draft"
+    },
+    "settings.ollama.noModels": {
+      "source": "471b13bad10e797f",
+      "status": "draft"
+    },
+    "settings.ollama.unreachable": {
+      "source": "3713ac7550890757",
+      "status": "draft"
+    },
     "settings.pairing.addresses": {
       "source": "039219da36931f93",
       "status": "draft"
@@ -4743,6 +4783,10 @@
     },
     "settings.providerKeys.keyValid": {
       "source": "4634358939c7d976",
+      "status": "draft"
+    },
+    "settings.providerKeys.localModels": {
+      "source": "3da17dc98e1772c2",
       "status": "draft"
     },
     "settings.providerKeys.modelProviders": {

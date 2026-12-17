@@ -1206,6 +1206,7 @@ async fn project_directory<const BY_SESSION: bool>(
 /// The models to pick from, with the saved default model pre-selected
 /// when it is still offered.
 async fn model_catalog(State(state): State<Arc<AppState>>) -> Json<ModelCatalog> {
+    crate::settings::refresh_ollama(&state).await;
     Json(catalog(&state).await)
 }
 

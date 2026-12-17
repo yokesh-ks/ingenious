@@ -1178,6 +1178,22 @@ pub enum KeySource {
     Environment,
 }
 
+/// Body of `GET /api/settings/ollama`: where Ollama is and what it serves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct OllamaStatus {
+    pub base_url: String,
+    /// False when Ollama did not answer at `base_url`.
+    pub reachable: bool,
+    /// The models pulled into Ollama, as the model picker lists them.
+    pub models: Vec<String>,
+}
+
+/// Body of `PUT /api/settings/ollama`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UpdateOllamaRequest {
+    pub base_url: String,
+}
+
 /// A model provider's API key as Settings shows it: never the key itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderKeyStatus {
@@ -2602,6 +2618,8 @@ pub fn typescript_bindings() -> String {
         SheetTable::decl(&cfg),
         KeySource::decl(&cfg),
         ProviderKeyStatus::decl(&cfg),
+        OllamaStatus::decl(&cfg),
+        UpdateOllamaRequest::decl(&cfg),
         ApiProtocol::decl(&cfg),
         FetchCustomModelsRequest::decl(&cfg),
         AddCustomProviderRequest::decl(&cfg),

@@ -26,6 +26,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("table_unreadable", "hostError.tableUnreadable"),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
     ("share_role_forbids", "hostError.shareRoleForbids"),
+    ("ollama_bad_url", "hostError.ollamaBadUrl"),
+    ("ollama_unavailable", "hostError.ollamaUnavailable"),
 ];
 
 /// Why a call to the host failed, for the user to read.
