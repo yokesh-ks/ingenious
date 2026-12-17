@@ -2765,6 +2765,118 @@
       "source": "4c60317e4731da19",
       "status": "draft"
     },
+    "settings.extensions.allow": {
+      "source": "2ee366cbb0141712",
+      "status": "draft"
+    },
+    "settings.extensions.allowAria": {
+      "source": "05bcd89194a996dd",
+      "status": "draft"
+    },
+    "settings.extensions.asked": {
+      "source": "123b7254b44dd148",
+      "status": "draft"
+    },
+    "settings.extensions.denied": {
+      "source": "93390561e1afc0b6",
+      "status": "draft"
+    },
+    "settings.extensions.deny": {
+      "source": "d0680e7343dedb27",
+      "status": "draft"
+    },
+    "settings.extensions.denyAria": {
+      "source": "43a31535bb13142c",
+      "status": "draft"
+    },
+    "settings.extensions.granted": {
+      "source": "3be7f9e932f476a3",
+      "status": "draft"
+    },
+    "settings.extensions.intro": {
+      "source": "51aa97313db5763d",
+      "status": "draft"
+    },
+    "settings.extensions.loaded": {
+      "source": "9388a164976d0160",
+      "status": "draft"
+    },
+    "settings.extensions.loading": {
+      "source": "e78741de3e4f13a5",
+      "status": "draft"
+    },
+    "settings.extensions.noPermissions": {
+      "source": "2b504df7c7989323",
+      "status": "draft"
+    },
+    "settings.extensions.none": {
+      "source": "a53c8fa59f74642e",
+      "status": "draft"
+    },
+    "settings.extensions.notLoaded": {
+      "source": "36952301466762df",
+      "status": "draft"
+    },
+    "settings.extensions.permission.browser": {
+      "source": "9d9e56d97ae51341",
+      "status": "draft"
+    },
+    "settings.extensions.permission.fsRead": {
+      "source": "8dbf095768980793",
+      "status": "draft"
+    },
+    "settings.extensions.permission.fsWrite": {
+      "source": "ff68e3d07a83eddb",
+      "status": "draft"
+    },
+    "settings.extensions.permission.git": {
+      "source": "afdc4c40dd0c3104",
+      "status": "draft"
+    },
+    "settings.extensions.permission.network": {
+      "source": "d95f7f9b4a3f2130",
+      "status": "draft"
+    },
+    "settings.extensions.permission.notifications": {
+      "source": "8d58bccaae629667",
+      "status": "draft"
+    },
+    "settings.extensions.permission.remoteControl": {
+      "source": "81298a34c63795cd",
+      "status": "draft"
+    },
+    "settings.extensions.permission.secrets": {
+      "source": "5d933345763b6acc",
+      "status": "draft"
+    },
+    "settings.extensions.permission.shell": {
+      "source": "bb27c24ae2559c54",
+      "status": "draft"
+    },
+    "settings.extensions.provides": {
+      "source": "c8e97a53933ce46d",
+      "status": "draft"
+    },
+    "settings.extensions.revoke": {
+      "source": "6fa1325105225c8e",
+      "status": "draft"
+    },
+    "settings.extensions.revokeAria": {
+      "source": "189099a9684cd740",
+      "status": "draft"
+    },
+    "settings.extensions.version": {
+      "source": "78efbd6068886811",
+      "status": "draft"
+    },
+    "settings.extensions.waitingHint": {
+      "source": "aed100f0509b2b59",
+      "status": "draft"
+    },
+    "settings.extensions.waitingTitle": {
+      "source": "bdd929ac748d6927",
+      "status": "draft"
+    },
     "settings.gitHubSection.connectGithub": {
       "source": "30d52da269a6b030",
       "status": "draft"
@@ -3371,6 +3483,10 @@
     },
     "settings.section.archivedSessions": {
       "source": "63510ea11922af08",
+      "status": "draft"
+    },
+    "settings.section.extensions": {
+      "source": "9698888cf053484b",
       "status": "draft"
     },
     "settings.section.github": {

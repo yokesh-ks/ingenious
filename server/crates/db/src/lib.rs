@@ -1,4 +1,5 @@
 pub mod inbox;
+pub mod packages;
 pub mod remote;
 pub mod schedules;
 pub mod shares;

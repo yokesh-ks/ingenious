@@ -7,6 +7,7 @@ mod github;
 mod highlight;
 mod inbox;
 mod onboarding;
+mod package_grants;
 mod packages_cli;
 mod preview;
 mod projects;

@@ -5,6 +5,7 @@ pub mod archived;
 pub mod basics;
 pub mod defaults;
 pub mod details;
+pub mod extensions;
 pub mod logos;
 pub mod mcp;
 pub mod models;
@@ -124,6 +125,7 @@ pub fn SettingsView(section: String) -> Element {
         "skills" => rsx! { skills::SkillsSection {} },
         "mcp" => rsx! { mcp::McpServersSection {} },
         "plugins" => rsx! { plugins::PluginsSection {} },
+        "extensions" => rsx! { extensions::ExtensionsSection {} },
         "defaults" => rsx! { defaults::SessionDefaultsForm {} },
         "shortcuts" => rsx! { basics::Shortcuts {} },
         "projects" => rsx! { projects::ProjectsSection {} },

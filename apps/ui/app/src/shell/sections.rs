@@ -113,7 +113,7 @@ pub struct SettingsPage {
 }
 
 /// The settings pages, in sidebar order.
-pub const SETTINGS: [SettingsPage; 12] = [
+pub const SETTINGS: [SettingsPage; 13] = [
     SettingsPage {
         slug: "appearance",
         label: "settings.section.appearance",
@@ -149,6 +149,10 @@ pub const SETTINGS: [SettingsPage; 12] = [
     SettingsPage {
         slug: "plugins",
         label: "settings.section.plugins",
+    },
+    SettingsPage {
+        slug: "extensions",
+        label: "settings.section.extensions",
     },
     SettingsPage {
         slug: "github",

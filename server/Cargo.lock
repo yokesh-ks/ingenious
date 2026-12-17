@@ -2972,6 +2972,7 @@ dependencies = [
  "db",
  "git",
  "jiff",
+ "packages",
  "portable-pty",
  "serde",
  "serde_json",

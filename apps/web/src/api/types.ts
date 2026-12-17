@@ -1014,6 +1014,24 @@ models: Array<string>, };
 
 export type PluginList = { folder: string, plugins: Array<Plugin>, };
 
+export type GrantState = "asked" | "granted" | "denied";
+
+export type PackagePermission = { 
+/**
+ * Such as `network` or `fs.read`.
+ */
+name: string, state: GrantState, };
+
+export type InstalledPackage = { id: string, name: string, version: string, description: string, capabilities: Array<string>, permissions: Array<PackagePermission>, 
+/**
+ * Every permission is granted, so its capabilities are registered.
+ */
+loaded: boolean, };
+
+export type PackageList = { packages: Array<InstalledPackage>, };
+
+export type GrantRequest = { granted: boolean, };
+
 export type ReloadedExtensions = { mcp_servers: Array<McpServer>, plugins: PluginList, };
 
 export type SkillVersion = { id: string, 

@@ -613,7 +613,7 @@ async fn watch_run(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use agent::{
         model::{ModelClient, ModelEvent, ModelRequest},
         Agent,

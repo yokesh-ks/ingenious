@@ -52,9 +52,23 @@ What a package provides, one per package type in PRD §4.2: `ui`,
 
 ## Permissions
 
-What a package may ask to do. The user grants them when installing:
+What a package may ask to do. The user answers each one before the package loads:
 `fs.read`, `fs.write`, `network`, `shell`, `git`, `browser`, `secrets`,
 `notifications`, `remote-control`.
+
+### Granting permissions
+
+The host loads an installed package only after the user allows every
+permission it asks for. Until then, Settings → Extensions shows an approval
+card with Allow and Deny for each permission. A denied permission keeps the
+package unloaded, so none of its capabilities are registered. Answers are
+stored per package and permission, and **Ask again** takes one back.
+
+| Route | What it does |
+| :--- | :--- |
+| `GET /api/packages` | Installed packages with each permission's state and whether the package is loaded. |
+| `POST /api/packages/{id}/permissions/{permission}` | Records `{ "granted": true }` or `false` for a permission the package asks for. |
+| `DELETE /api/packages/{id}/permissions/{permission}` | Forgets the answer, so the host asks again. |
 
 ## Errors
 

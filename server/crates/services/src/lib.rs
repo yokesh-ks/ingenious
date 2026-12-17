@@ -7,6 +7,7 @@ pub mod inbox;
 pub mod interface;
 pub mod log;
 pub mod office;
+pub mod packages;
 pub mod projects;
 pub mod rrule;
 pub mod schedules;

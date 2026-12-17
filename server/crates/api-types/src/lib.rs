@@ -1,6 +1,7 @@
 mod agents;
 mod inbox;
 mod onboarding;
+mod packages;
 mod remote;
 mod schedules;
 mod sharing;
@@ -11,6 +12,7 @@ use ts_rs::TS;
 pub use agents::*;
 pub use inbox::*;
 pub use onboarding::*;
+pub use packages::*;
 pub use remote::*;
 pub use schedules::*;
 pub use sharing::*;
@@ -2242,6 +2244,11 @@ pub fn typescript_bindings() -> String {
         Plugin::decl(&cfg),
         PluginProvider::decl(&cfg),
         PluginList::decl(&cfg),
+        GrantState::decl(&cfg),
+        PackagePermission::decl(&cfg),
+        InstalledPackage::decl(&cfg),
+        PackageList::decl(&cfg),
+        GrantRequest::decl(&cfg),
         ReloadedExtensions::decl(&cfg),
         SkillVersion::decl(&cfg),
         SkillVersionFile::decl(&cfg),
