@@ -6645,6 +6645,78 @@
       "source": "b59d68ed12d46377",
       "status": "draft"
     },
+    "wiki.body": {
+      "source": "2e192b19ed15fcf6",
+      "status": "draft"
+    },
+    "wiki.bodyHint": {
+      "source": "902ebb441b58640c",
+      "status": "draft"
+    },
+    "wiki.delete": {
+      "source": "dc673e73b5c13aea",
+      "status": "draft"
+    },
+    "wiki.deleteAsk": {
+      "source": "76d54da704266727",
+      "status": "draft"
+    },
+    "wiki.empty": {
+      "source": "5dc5cc0ae9774a4e",
+      "status": "draft"
+    },
+    "wiki.mentions": {
+      "source": "3b588b785205f75e",
+      "status": "draft"
+    },
+    "wiki.newPage": {
+      "source": "309c270b33a470b8",
+      "status": "draft"
+    },
+    "wiki.newSubPage": {
+      "source": "5d6590066d2f4846",
+      "status": "draft"
+    },
+    "wiki.noMentions": {
+      "source": "19d1251dee710ae0",
+      "status": "draft"
+    },
+    "wiki.pages": {
+      "source": "6ac0c20ddc5c15ff",
+      "status": "draft"
+    },
+    "wiki.parent": {
+      "source": "b3abf773beefb84a",
+      "status": "draft"
+    },
+    "wiki.pick": {
+      "source": "069e905bd9619d14",
+      "status": "draft"
+    },
+    "wiki.preview": {
+      "source": "417b90913e05bc17",
+      "status": "draft"
+    },
+    "wiki.reading": {
+      "source": "3407ab30b5df62a9",
+      "status": "draft"
+    },
+    "wiki.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
+    "wiki.title": {
+      "source": "99f110d27e30b289",
+      "status": "draft"
+    },
+    "wiki.top": {
+      "source": "a1ee974b6b031c4d",
+      "status": "draft"
+    },
+    "wiki.untitled": {
+      "source": "75cd4b7515a14c93",
+      "status": "draft"
+    },
     "work.activity.changed": {
       "source": "a8d5fa1c3bc34214",
       "status": "draft"

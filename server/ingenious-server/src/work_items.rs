@@ -11,6 +11,7 @@ use api_types::{
 use api_types::{
     AddWorkRelationRequest, SetWorkItemParentRequest, WorkItemRelations, WorkRelationKind,
 };
+use api_types::{CreateWikiPageRequest, UpdateWikiPageRequest, WikiPage};
 use api_types::{
     CreateWorkItemRequest, CreateWorkStateRequest, CreateWorkViewRequest, ReorderWorkStatesRequest,
     SessionEvent, StartWorkSessionRequest, UpdateWorkItemRequest, UpdateWorkStateRequest,
@@ -26,6 +27,7 @@ use axum::{
     routing::{get, patch, post, put},
     Json, Router,
 };
+use services::wiki;
 use services::work_groups;
 use services::work_items::{self, WorkItemError};
 use services::work_relations;
@@ -88,6 +90,47 @@ pub fn router() -> Router<Arc<AppState>> {
             "/work-modules/{id}/items/{item}",
             axum::routing::delete(remove_from_module),
         )
+        .route("/wiki-pages", get(list_pages).post(create_page))
+        .route(
+            "/wiki-pages/{id}",
+            get(read_page).patch(update_page).delete(delete_page),
+        )
+}
+
+async fn list_pages(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WikiPage>> {
+    Ok(Json(wiki::list(&state.db).await?))
+}
+
+async fn create_page(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWikiPageRequest>,
+) -> ApiResult<WikiPage> {
+    let now = services::projects::now_ms();
+    Ok(Json(wiki::create(&state.db, body, now).await?))
+}
+
+async fn read_page(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WikiPage> {
+    Ok(Json(wiki::get(&state.db, &id).await?))
+}
+
+async fn update_page(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<UpdateWikiPageRequest>,
+) -> ApiResult<WikiPage> {
+    let now = services::projects::now_ms();
+    Ok(Json(wiki::update(&state.db, &id, body, now).await?))
+}
+
+async fn delete_page(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    wiki::delete(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list_cycles(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkCycle>> {
@@ -771,6 +814,75 @@ mod tests {
             api_types::WorkSessionStatus::Review | api_types::WorkSessionStatus::Running
         )));
         std::fs::remove_dir_all(folder).ok();
+    }
+
+    #[tokio::test]
+    async fn wiki_pages_nest_and_name_items() {
+        let state = state().await;
+        let Json(item) = create(
+            State(state.clone()),
+            Json(CreateWorkItemRequest {
+                title: "Ship".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(top) = create_page(
+            State(state.clone()),
+            Json(CreateWikiPageRequest {
+                title: "Plan".into(),
+                parent_id: None,
+                body: String::new(),
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(child) = create_page(
+            State(state.clone()),
+            Json(CreateWikiPageRequest {
+                title: "Notes".into(),
+                parent_id: Some(top.id.clone()),
+                body: format!("Covers #{}.", item.number),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(child.mentions[0].id, item.id);
+        let Json(renamed) = update_page(
+            State(state.clone()),
+            Path(child.id.clone()),
+            Json(UpdateWikiPageRequest {
+                title: Some("Renamed".into()),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(renamed.parent_id.as_deref(), Some(top.id.as_str()));
+        let blank = create_page(
+            State(state.clone()),
+            Json(CreateWikiPageRequest {
+                title: " ".into(),
+                parent_id: None,
+                body: String::new(),
+            }),
+        )
+        .await;
+        assert_eq!(
+            blank.unwrap_err().into_response().status(),
+            StatusCode::BAD_REQUEST
+        );
+        delete_page(State(state.clone()), Path(top.id.clone()))
+            .await
+            .unwrap();
+        let gone = read_page(State(state.clone()), Path(child.id.clone())).await;
+        assert_eq!(
+            gone.unwrap_err().into_response().status(),
+            StatusCode::NOT_FOUND
+        );
+        let Json(left) = list_pages(State(state.clone())).await.unwrap();
+        assert!(left.is_empty());
     }
 
     #[tokio::test]

@@ -6,6 +6,7 @@ pub mod packages;
 pub mod remote;
 pub mod schedules;
 pub mod shares;
+pub mod wiki;
 pub mod work_groups;
 pub mod work_items;
 pub mod work_relations;

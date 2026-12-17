@@ -19,6 +19,7 @@ pub mod search;
 pub mod secrets;
 pub mod stats;
 pub mod terminal;
+pub mod wiki;
 pub mod work_groups;
 pub mod work_items;
 pub mod work_relations;

@@ -482,6 +482,24 @@ export type CreateWorkModuleRequest = { name: string, description: string, };
 
 export type AddWorkGroupItemRequest = { number: bigint, };
 
+export type WikiPage = { id: string, 
+/**
+ * The page it sits under, or `null` at the top.
+ */
+parent_id: string | null, title: string, 
+/**
+ * Markdown.
+ */
+body: string, 
+/**
+ * The work items named as `#number` in the body, in number order.
+ */
+mentions: Array<WorkItemLink>, created_at: bigint, updated_at: bigint, };
+
+export type CreateWikiPageRequest = { title: string, parent_id?: string, body: string, };
+
+export type UpdateWikiPageRequest = { title?: string, body?: string, parent_id?: string | null, };
+
 export type ModelOption = { id: string, name: string, 
 /**
  * The efforts this model accepts; empty when it has no effort setting.

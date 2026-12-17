@@ -69,7 +69,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<WorkItemRelations, WorkI
         .iter()
         .filter(|c| matches!(c.state, WorkItemState::Done | WorkItemState::Cancelled))
         .count() as u32;
-    let relations = store::relations(pool, id)
+    let mut relations: Vec<WorkItemRelation> = store::relations(pool, id)
         .await?
         .into_iter()
         .filter_map(|row| {
@@ -87,6 +87,8 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<WorkItemRelations, WorkI
             })
         })
         .collect();
+    // By the other item's number, so the list reads the same every time.
+    relations.sort_by_key(|r| (r.item.number, r.kind.as_str()));
     Ok(WorkItemRelations {
         parent,
         children,

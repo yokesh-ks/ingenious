@@ -8,6 +8,7 @@ pub mod sessions;
 pub mod sidebar;
 pub mod types;
 pub mod views;
+pub mod wiki;
 pub mod workflow;
 
 use components::icon::{Icon, IconType};

@@ -306,6 +306,8 @@ pub fn WorkspacePageView(page: String) -> Element {
                 super::types::TypesPage {}
             } else if entry.slug == WORKSPACE[3].slug {
                 super::milestones::MilestonesPage {}
+            } else if entry.slug == WORKSPACE[8].slug {
+                super::wiki::WikiView {}
             } else {
                 p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }
             }
