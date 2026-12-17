@@ -75,6 +75,7 @@ pub fn App() -> Element {
     crate::host::use_host_provider();
     crate::i18n::use_language_provider();
     crate::shell::prefs::use_shell_prefs_provider();
+    crate::usage::tray::use_usage_tray();
     rsx! {
         // i18n: not translatable (the product name).
         document::Title { "Ingenious" }

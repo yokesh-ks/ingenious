@@ -34,6 +34,7 @@ pub enum Call {
     /// A notification with an open action, and that action's label.
     NotifyToOpen(String, String, String),
     SetWaiting(u32),
+    ShowUsage(crate::TrayUsage),
     SetTitle(String),
     Minimize,
     ToggleMaximize,
@@ -163,6 +164,9 @@ impl Notifier for Part {
 impl Tray for Part {
     fn set_waiting(&self, count: u32) -> Answer<()> {
         self.act(Call::SetWaiting(count), || Ok(()))
+    }
+    fn show_usage(&self, usage: &crate::TrayUsage) -> Answer<()> {
+        self.act(Call::ShowUsage(usage.clone()), || Ok(()))
     }
 }
 

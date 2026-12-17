@@ -14,6 +14,15 @@ pub fn launcher() -> dioxus::LaunchBuilder {
     launch
 }
 
+/// Run `on` with the row's id when the person chooses a usage row in the
+/// desktop tray's menu; other targets have no tray.
+pub fn use_tray_choices(on: impl FnMut(String) + 'static) {
+    #[cfg(feature = "desktop")]
+    platform::desktop::use_tray_choices(on);
+    #[cfg(not(feature = "desktop"))]
+    drop(on);
+}
+
 /// Provide this machine's capabilities to every view, once, at the root.
 pub fn use_platform_provider() -> Platform {
     use_context_provider(Platform::current)

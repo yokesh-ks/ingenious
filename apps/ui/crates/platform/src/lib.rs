@@ -17,6 +17,7 @@ use futures::future::LocalBoxFuture;
 #[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 pub mod desktop;
 pub mod fake;
+pub mod tray_gauge;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 pub mod window_state;
@@ -82,6 +83,32 @@ pub trait Notifier: Capability {
 pub trait Tray: Capability {
     /// Show how many things wait on the person; 0 clears it.
     fn set_waiting(&self, count: u32) -> Answer<()>;
+
+    /// Show the usage gauge and its menu. Choosing a row hands the row's
+    /// id to the handler the app registers for tray choices; the last row,
+    /// which opens the Usage page, hands back an empty id.
+    fn show_usage(&self, usage: &TrayUsage) -> Answer<()> {
+        let _ = usage;
+        Box::pin(async { Err(PlatformError::Unavailable(NO_USAGE_TRAY)) })
+    }
+}
+
+/// Why a target shows no usage gauge.
+pub const NO_USAGE_TRAY: &str = "Only the desktop app shows usage in the tray.";
+
+/// What the tray or menu bar shows of AI usage (PRD 2.0 §14, issue #577).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrayUsage {
+    /// The worst meter across every account, in whole percent used, when
+    /// any account reports one. The icon is drawn from it.
+    pub worst: Option<u8>,
+    /// The icon's tooltip.
+    pub summary: String,
+    /// One menu row per account: the id handed back when it is chosen,
+    /// and the row's text, such as its worst meter and when that resets.
+    pub accounts: Vec<(String, String)>,
+    /// The text of the last row, which opens the Usage page.
+    pub open: String,
 }
 
 /// The app's own window.

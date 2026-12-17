@@ -96,7 +96,9 @@ addresses open in the default browser, not inside the
 app. While the window is in the background, an approval or a question
 waiting on you, or a usage alert, raises a system notification (unless
 Notifications is off in Settings); clicking it brings the window
-forward, marks the item read and opens it.
+forward, marks the item read and opens it. The tray or menu bar icon
+shows the highest usage meter across your accounts, and its menu lists
+each account; the app reads the meters again every five minutes.
 
 Manual test, after `dx serve --platform desktop`:
 
@@ -110,6 +112,12 @@ Manual test, after `dx serve --platform desktop`:
    forward on the session and the inbox item is read. With the window in
    front, no notification shows.
 5. Turn Notifications off in Settings and repeat step 4: none shows.
+6. With a usage provider set up on the Usage page, wait for the tray or
+   menu bar icon: it becomes a ring filled to the highest meter, green
+   below 70 percent, amber below 90 and red above. Its tooltip names
+   that meter, and its menu lists each account's highest meter and when
+   it resets. Choosing an account or Open Usage brings the window
+   forward on the Usage page.
 
 ## Performance
 

@@ -7,7 +7,7 @@
 //! the single-instance launcher that ships with the desktop package.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::BTreeMap,
     path::{Path, PathBuf},
     process::Command,
@@ -18,10 +18,11 @@ use std::{
 use dioxus::desktop::trayicon::{TrayIcon, TrayIconBuilder};
 use futures::channel::oneshot;
 
+use crate::tray_gauge;
 use crate::window_state::{self, Screen, WindowState};
 use crate::{
     Answer, Autostart, Capability, Clipboard, DeepLinks, FolderPicker, Notifier, Platform,
-    PlatformError, Preferences, TerminalLauncher, Tray, WindowControls, ready,
+    PlatformError, Preferences, TerminalLauncher, Tray, TrayUsage, WindowControls, ready,
 };
 
 /// The URL scheme the installer registers.
@@ -124,10 +125,13 @@ pub fn clicked(response: &notify_rust::NotificationResponse) -> bool {
 }
 
 /// The tray entry, made on first use so an app that never has anything
-/// waiting shows none.
+/// to show there shows none. It carries the waiting count and, once usage
+/// is known, the usage gauge and its menu.
 #[derive(Default)]
 struct DesktopTray {
     icon: RefCell<Option<TrayIcon>>,
+    waiting: Cell<u32>,
+    usage: RefCell<String>,
 }
 
 /// The tray tooltip for `count` waiting items.
@@ -139,33 +143,109 @@ pub fn tray_tooltip(count: u32) -> String {
     }
 }
 
-impl Capability for DesktopTray {}
-impl Tray for DesktopTray {
-    fn set_waiting(&self, count: u32) -> Answer<()> {
+/// Menu ids of the usage rows start with this; the rest is the row's id.
+const USAGE_ROW: &str = "usage:";
+
+impl DesktopTray {
+    /// Run `then` with the tray icon, making it first if need be.
+    fn with_icon(&self, then: impl FnOnce(&TrayIcon) -> Result<(), PlatformError>) -> Answer<()> {
         let mut icon = self.icon.borrow_mut();
         if icon.is_none() {
             let image = match dioxus::desktop::default_icon() {
                 Ok(image) => image,
                 Err(e) => return ready(Err(failed(e))),
             };
-            match TrayIconBuilder::new().with_icon(image).build() {
+            match TrayIconBuilder::new()
+                .with_icon(image)
+                .with_menu_on_left_click(true)
+                .build()
+            {
                 Ok(made) => *icon = Some(made),
                 Err(e) => return ready(Err(failed(e))),
             }
         }
-        let Some(tray) = icon.as_ref() else {
-            return ready(Ok(()));
-        };
-        let result = tray.set_tooltip(Some(tray_tooltip(count))).map_err(failed);
-        // The menu bar shows the count beside the icon on macOS; other
-        // systems ignore the title.
-        tray.set_title(if count == 0 {
-            None
-        } else {
-            Some(count.to_string())
-        });
-        ready(result)
+        ready(icon.as_ref().map_or(Ok(()), then))
     }
+
+    /// The tooltip: what waits, then the usage summary.
+    fn tooltip(&self) -> String {
+        let usage = self.usage.borrow();
+        let waiting = tray_tooltip(self.waiting.get());
+        if usage.is_empty() {
+            waiting
+        } else {
+            format!("{waiting}\n{usage}")
+        }
+    }
+}
+
+impl Capability for DesktopTray {}
+impl Tray for DesktopTray {
+    fn set_waiting(&self, count: u32) -> Answer<()> {
+        self.waiting.set(count);
+        let tooltip = self.tooltip();
+        self.with_icon(|tray| {
+            let result = tray.set_tooltip(Some(tooltip)).map_err(failed);
+            // The menu bar shows the count beside the icon on macOS; other
+            // systems ignore the title.
+            tray.set_title(if count == 0 {
+                None
+            } else {
+                Some(count.to_string())
+            });
+            result
+        })
+    }
+
+    fn show_usage(&self, usage: &TrayUsage) -> Answer<()> {
+        use dioxus::desktop::trayicon::{
+            Icon,
+            menu::{Menu, MenuItem, PredefinedMenuItem},
+        };
+        *self.usage.borrow_mut() = usage.summary.clone();
+        let tooltip = self.tooltip();
+        let usage = usage.clone();
+        self.with_icon(move |tray| {
+            let menu = Menu::new();
+            for (id, text) in &usage.accounts {
+                let row = MenuItem::with_id(format!("{USAGE_ROW}{id}"), text, true, None);
+                menu.append(&row).map_err(failed)?;
+            }
+            if !usage.accounts.is_empty() {
+                menu.append(&PredefinedMenuItem::separator())
+                    .map_err(failed)?;
+            }
+            let open = MenuItem::with_id(USAGE_ROW, &usage.open, true, None);
+            menu.append(&open).map_err(failed)?;
+            tray.set_menu(Some(Box::new(menu)));
+            if let Some(worst) = usage.worst {
+                let image = Icon::from_rgba(
+                    tray_gauge::pixels(worst),
+                    tray_gauge::SIZE,
+                    tray_gauge::SIZE,
+                )
+                .map_err(failed)?;
+                tray.set_icon(Some(image)).map_err(failed)?;
+            }
+            tray.set_tooltip(Some(tooltip)).map_err(failed)
+        })
+    }
+}
+
+/// The id of a usage row the person chose in the tray menu, when the menu
+/// event `id` is one: the account's id, or empty for the Usage page row.
+pub fn usage_choice(id: &str) -> Option<&str> {
+    id.strip_prefix(USAGE_ROW)
+}
+
+/// Run `on` with the row's id whenever the person chooses a usage row in
+/// the tray menu.
+pub fn use_tray_choices(mut on: impl FnMut(String) + 'static) {
+    dioxus::desktop::use_tray_menu_event_handler(move |event| {
+        if let Some(id) = usage_choice(&event.id.0) {
+            on(id.to_owned());
+        }
+    });
 }
 
 struct Window;
@@ -697,6 +777,9 @@ mod tests {
 
     #[test]
     fn the_tooltip_counts_what_waits() {
+        assert_eq!(usage_choice("usage:openrouter"), Some("openrouter"));
+        assert_eq!(usage_choice("usage:"), Some(""));
+        assert_eq!(usage_choice("quit"), None);
         assert_eq!(tray_tooltip(0), "Ingenious");
         assert_eq!(tray_tooltip(1), "Ingenious: 1 thing waits on you");
         assert_eq!(tray_tooltip(4), "Ingenious: 4 things wait on you");

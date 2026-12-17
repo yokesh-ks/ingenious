@@ -9,6 +9,7 @@ mod board;
 mod budget;
 mod history;
 mod local;
+pub mod tray;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
