@@ -72,6 +72,47 @@ Set the token as the `token` property before the element joins the page.
 Call `load(url)` from `agent-bridge.js` first when the `.wasm` file is not
 beside it. `examples/index.html` is a working page.
 
+## In a Dioxus app
+
+A Dioxus app can use the bridge's root component without the WASM bundle.
+It sets the language and theme, then shows `agent-ui`'s live chat:
+
+```rust
+use agent_bridge::Agent;
+use dioxus::prelude::*;
+
+#[component]
+fn Embedded() -> Element {
+    rsx! {
+        Agent {
+            host: "http://127.0.0.1:3001",
+            session: "SESSION_ID",
+            lang: "fr".to_string(),
+            theme: "dark".to_string(),
+        }
+    }
+}
+```
+
+The `embed` module has the iframe's messages as Rust types, so a Rust page
+holding the frame can build and read them:
+
+```rust
+use agent_bridge::embed::{FromFrame, ToFrame, read};
+
+let connect = serde_json::to_string(&ToFrame::Connect {
+    host: "http://127.0.0.1:3001".into(),
+    session: "SESSION_ID".into(),
+    token: None,
+    lang: None,
+    theme: None,
+})
+.unwrap();
+assert_eq!(read(&connect), serde_json::from_str(&connect).ok());
+let ready: FromFrame = serde_json::from_str(r#"{"type":"ingenious:ready"}"#).unwrap();
+assert_eq!(ready, FromFrame::Ready);
+```
+
 ## Iframe embed
 
 Load `embed.html?parent=<the holding page's origin>`. The frame answers

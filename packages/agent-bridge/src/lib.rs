@@ -30,3 +30,8 @@ fn language() -> &'static str {
         .unwrap_or_default();
     agent_ui::i18n::language_for(&lang)
 }
+
+/// The README's Rust examples, compiled and run as doc tests (#607).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

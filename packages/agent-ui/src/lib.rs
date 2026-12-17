@@ -22,3 +22,8 @@ pub use confirmation::{ActionStyle, ConfirmAction, Confirmation, ConfirmationSta
 pub use list::{AgentChat, Connection, ConnectionNote, MessageList};
 pub use message::{StreamingText, UserBubble};
 pub use prompt_input::PromptInput;
+
+/// The README's examples, compiled and run as doc tests (#607).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

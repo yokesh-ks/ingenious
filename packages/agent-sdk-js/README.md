@@ -43,6 +43,10 @@ The token goes in the `Authorization` header, never in the URL. An app the
 host doesn't serve needs one even on the same machine: pair a device in
 Settings and turn on Chat for it.
 
+[`examples/follow.ts`](examples/follow.ts) is a whole program that follows
+a session and approves edits; `npm test` compiles it, so it stays in step
+with the SDK.
+
 ## Answer an approval
 
 ```ts

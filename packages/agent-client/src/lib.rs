@@ -41,3 +41,8 @@ pub use client::{
 pub use decode::{DecodeError, Decoded, KNOWN_TYPES, decode};
 pub use sse::{Frame, SseParser};
 pub use store::{AgentStore, Item, Run};
+
+/// The README's examples, compiled and run as doc tests (#607).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

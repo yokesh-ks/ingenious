@@ -10,6 +10,21 @@ changes, and commit them.
 
 Part of the [InGeniousClan](https://www.ingeniousclan.com/) ecosystem.
 
+## Show an agent in your own app
+
+The host streams each agent run over the
+[agent event protocol](docs/protocol/agent-events.md). These packages read
+it:
+
+- [agent-ui](packages/agent-ui/README.md): Dioxus components for the chat
+- [agent-client](packages/agent-client/README.md): the Rust client behind them
+- [agent-bridge](packages/agent-bridge/README.md): a web component, an
+  iframe embed and an MCP Apps view, for any web page
+- [agent-sdk-js](packages/agent-sdk-js/README.md): a TypeScript SDK for
+  apps outside Ingenious
+
+[packages/README.md](packages/README.md) lists every package.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, workflow and guidelines.
