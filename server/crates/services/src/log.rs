@@ -56,6 +56,17 @@ fn is_safe_id(session_id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+/// Whether `record` is a message the user typed to start a turn, logged
+/// after the event numbered `seq`.
+fn starts_a_later_turn(record: &Value, seq: u64) -> bool {
+    let Some(event) = record.get("event") else {
+        return false;
+    };
+    record.get("seq").and_then(Value::as_u64) > Some(seq)
+        && event.get("type").and_then(Value::as_str) == Some("user_message")
+        && event.get("source").and_then(Value::as_str) != Some("steering")
+}
+
 /// Reads only the last byte, so appending stays cheap as a log grows.
 fn ends_without_newline(path: &std::path::Path) -> io::Result<bool> {
     let mut file = match fs::File::open(path) {
@@ -102,8 +113,11 @@ impl SessionLog {
     }
 
     /// Starts `to`'s log as a copy of `from`'s, with its events re-addressed
-    /// to `to`. A session with no log yet leaves nothing to copy.
-    pub fn fork(&self, from: &str, to: &str) -> io::Result<()> {
+    /// to `to`. A session with no log yet leaves nothing to copy. With
+    /// `through`, the seq of one of the user's messages, the copy ends where
+    /// the next message the user typed to start a turn begins, so it keeps
+    /// that message and the agent's reply to it.
+    pub fn fork(&self, from: &str, to: &str, through: Option<u64>) -> io::Result<()> {
         for id in [from, to] {
             if !is_safe_id(id) {
                 return Err(unsafe_id(id));
@@ -124,6 +138,9 @@ impl SessionLog {
                     continue;
                 }
             };
+            if through.is_some_and(|seq| starts_a_later_turn(&record, seq)) {
+                break;
+            }
             if let Some(event) = record.get_mut("event").and_then(Value::as_object_mut) {
                 event.insert("session_id".to_string(), Value::from(to));
             }

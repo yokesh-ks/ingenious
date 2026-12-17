@@ -31,8 +31,24 @@ pub fn notice_text(notice: &Notice) -> String {
             "session.reducer.revertedFiles",
             &[("count", &n.to_string())],
         ),
-        Notice::Compacted { near_limit: true } => t("session.reducer.compactedNearLimit"),
-        Notice::Compacted { near_limit: false } => t("session.reducer.compacted"),
+        Notice::Compacted { near_limit, saved } => {
+            let what = t(if *near_limit {
+                "session.reducer.compactedNearLimit"
+            } else {
+                "session.reducer.compacted"
+            });
+            match saved {
+                Some((before, after)) => tf(
+                    "session.reducer.compactedSaving",
+                    &[
+                        ("what", &what),
+                        ("before", &crate::i18n::count(*before)),
+                        ("after", &crate::i18n::count(*after)),
+                    ],
+                ),
+                None => what,
+            }
+        }
         Notice::TurnInterrupted => t("session.reducer.turnInterrupted"),
         Notice::ApprovalMode(mode) => {
             let mode = t(match mode {
@@ -201,7 +217,13 @@ fn UserMessage(index: usize, state: Signal<SessionState>) -> Element {
         return rsx! {};
     };
     let (text, images, at) = (text.clone(), images.clone(), *at);
+    let seq = read
+        .items
+        .get(index)
+        .and_then(|item| read.user_seqs.get(&item.id))
+        .copied();
     drop(read);
+    let branch = try_use_context::<BranchFrom>().and_then(|b| b.0).zip(seq);
     rsx! {
         div { class: "flex flex-col items-end gap-1",
             if !images.is_empty() {
@@ -226,10 +248,26 @@ fn UserMessage(index: usize, state: Signal<SessionState>) -> Element {
                     span { class: "tabular-nums", {time(at as i64)} }
                 }
                 CopyButton { text, label: t("session.sessionView.copyMessage") }
+                if let Some((branch, seq)) = branch {
+                    button {
+                        r#type: "button",
+                        class: "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground",
+                        title: t("session.runPanel.branchHint"),
+                        onclick: move |_| branch.call(seq),
+                        Icon { icon: IconType::GitBranch, class: "size-3.5" }
+                        {t("session.runPanel.branch")}
+                    }
+                }
             }
         }
     }
 }
+
+/// Starts a new session from the conversation up to a message and its
+/// reply, given the message's log number; `None` where branching does not
+/// work, as in a chat.
+#[derive(Clone, Copy)]
+pub struct BranchFrom(pub Option<Callback<u64>>);
 
 /// A reply: the assistant's text as Markdown, outside any bubble.
 #[component]
@@ -684,13 +722,57 @@ enum RowBody {
 mod tests {
     use super::*;
 
+    fn user_message(branch: bool) -> String {
+        #[derive(Props, Clone, PartialEq)]
+        struct P {
+            branch: bool,
+        }
+        fn app(p: P) -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            let state = use_signal(|| {
+                SessionState::from_events(&[super::super::state::tests::ev(
+                    4,
+                    serde_json::json!({"type":"user_message","text":"hi"}),
+                )])
+            });
+            let callback = use_callback(|_: u64| {});
+            use_context_provider(|| BranchFrom(p.branch.then_some(callback)));
+            rsx! { UserMessage { index: 0, state } }
+        }
+        let mut dom = VirtualDom::new_with_props(app, P { branch });
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn a_message_offers_a_branch_only_where_branching_works() {
+        let branch = t("session.runPanel.branch");
+        assert!(user_message(true).contains(&branch));
+        assert!(!user_message(false).contains(&branch));
+    }
+
     #[test]
     fn notices_read_in_words() {
         assert!(notice_text(&Notice::Reverted(1)).contains('1'));
         assert!(notice_text(&Notice::Reverted(3)).contains('3'));
         assert_ne!(
-            notice_text(&Notice::Compacted { near_limit: true }),
-            notice_text(&Notice::Compacted { near_limit: false })
+            notice_text(&Notice::Compacted {
+                near_limit: true,
+                saved: None
+            }),
+            notice_text(&Notice::Compacted {
+                near_limit: false,
+                saved: None
+            })
+        );
+        let saving = notice_text(&Notice::Compacted {
+            near_limit: false,
+            saved: Some((12_000, 900)),
+        });
+        assert!(
+            saving.contains("12,000") && saving.contains("900"),
+            "{saving}"
         );
         assert!(!notice_text(&Notice::ApprovalMode(protocol::types::ApprovalMode::Ask)).is_empty());
     }

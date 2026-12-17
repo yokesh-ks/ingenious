@@ -218,6 +218,16 @@ async fn compacting_on_demand_summarises_the_conversation_and_the_next_turn_cont
     assert!(asked.contains("The tests live in tests/."), "{asked}");
 
     let event = next(&mut rx).await;
+    // It says about how much the conversation held before and after.
+    let SessionEvent::Compacted {
+        tokens_before: Some(before),
+        tokens_after: Some(after),
+        ..
+    } = &event
+    else {
+        panic!("no saving in {event:?}");
+    };
+    assert!(before > &0 && after > &0, "{before} -> {after}");
     assert_eq!(
         compacted(&[event]),
         [(

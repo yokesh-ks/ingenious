@@ -315,6 +315,8 @@ mod tests {
                 trigger: api_types::CompactionTrigger::Manual,
                 summary: "notes".into(),
                 usage: Some(usage(9_000, 400, 0, 0)),
+                tokens_before: None,
+                tokens_after: None,
             },
         ];
         let stats = fold(&events);

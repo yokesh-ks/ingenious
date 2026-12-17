@@ -7,12 +7,12 @@ use api_types::{
     ApiError, ApprovalMode, Checkpoint, CheckpointChange, CommitMessageDraft, CommitRequest,
     CommitResult, CreateBranchRequest, CreateCheckpointRequest, CreateSessionRequest,
     DirectoryListing, DiscardRequest, FileApplications, FileContent, FileList, GitStatus,
-    ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
-    PullRequestResult, PushResult, RenameProjectRequest, RestoreCheckpointRequest, SandboxInfo,
-    SandboxPolicyRequest, SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope,
-    SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
-    SetSessionModelRequest, SetWorkModeRequest, StageRequest, TitleSource, UpdateSessionRequest,
-    WorkingChange,
+    MessageSource, ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest,
+    PickedFolder, Project, PullRequestResult, PushResult, RenameProjectRequest,
+    RestoreCheckpointRequest, SandboxInfo, SandboxPolicyRequest, SaveFileRequest, SearchMatch,
+    SearchResults, Session, SessionEnvelope, SessionEvent, SessionModel, SetApprovalModeRequest,
+    SetProjectNetworkRequest, SetSessionModelRequest, SetWorkModeRequest, StageRequest,
+    TitleSource, UpdateSessionRequest, WorkingChange,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -23,7 +23,9 @@ use axum::{
 };
 use serde::Deserialize;
 use services::{
-    folders, office,
+    folders,
+    log::LogRecord,
+    office,
     projects::{self, ProjectError},
 };
 
@@ -571,15 +573,27 @@ async fn remove_worktree(
     Ok(Json(session))
 }
 
-/// Starts a new session from a copy of this one's conversation and events.
+/// Where a fork ends: after the reply to the user's message numbered
+/// `through`, or with the whole session when it is absent.
+#[derive(Deserialize)]
+struct ForkQuery {
+    through: Option<u64>,
+}
+
+/// Starts a new session from a copy of this one's conversation and events,
+/// or of them up to one of the user's messages and its reply.
 async fn fork_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
+    Query(query): Query<ForkQuery>,
 ) -> ApiResult<Session> {
     ensure_idle(&state, &id, "forking")?;
+    if let Some(seq) = query.through {
+        ensure_user_message(&state, &id, seq)?;
+    }
     let fork = projects::create_fork(&state.db, &id).await?;
     if let Some(log) = state.events.log() {
-        if let Err(err) = log.fork(&id, &fork.id) {
+        if let Err(err) = log.fork(&id, &fork.id, query.through) {
             projects::delete_session(&state.db, &fork.id).await?;
             return Err(ApiFailure::internal(format!(
                 "could not copy the session: {err}"
@@ -587,6 +601,38 @@ async fn fork_session(
         }
     }
     Ok(Json(fork))
+}
+
+/// Refuses a fork point that is not a message the user typed to start a
+/// turn in this session.
+fn ensure_user_message(state: &AppState, id: &str, seq: u64) -> Result<(), ApiFailure> {
+    let records = match state.events.log() {
+        Some(log) => log
+            .read(id)
+            .map_err(|err| ApiFailure::internal(format!("could not read the session: {err}")))?,
+        None => Vec::new(),
+    };
+    let found = records.iter().any(|record| {
+        matches!(
+            record,
+            LogRecord::Event {
+                seq: at,
+                event: SessionEvent::UserMessage {
+                    source: MessageSource::Human,
+                    ..
+                },
+                ..
+            } if *at == seq
+        )
+    });
+    if found {
+        Ok(())
+    } else {
+        Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "the session has no message of yours to branch from there",
+        ))
+    }
 }
 
 /// A folder route's id names a project.
@@ -3812,6 +3858,47 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_fork_through_a_message_ends_before_the_next_one() {
+        let (api, state) = start().await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let sid = sessions[0]["id"].as_str().unwrap();
+        let log = state.events.log().unwrap();
+        let said = |text: &str| SessionEvent::UserMessage {
+            session_id: sid.to_string(),
+            text: text.to_string(),
+            source: MessageSource::Human,
+            images: Vec::new(),
+        };
+        let first = log.append_event(&said("one")).unwrap().unwrap();
+        log.append_event(&said("two")).unwrap();
+
+        let (status, fork) = post_json(
+            &format!("{api}/sessions/{sid}/fork?through={first}"),
+            json!(null),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK);
+        let fid = fork["id"].as_str().unwrap();
+        let (_, events) = get_json(&format!("{api}/sessions/{fid}/events")).await;
+        let texts: Vec<&str> = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|e| e["text"].as_str())
+            .collect();
+        assert_eq!(texts, ["one"]);
+
+        let (status, body) = post_json(
+            &format!("{api}/sessions/{sid}/fork?through=999"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"].as_str().unwrap().contains("branch"));
     }
 
     #[tokio::test]

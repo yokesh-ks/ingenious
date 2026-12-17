@@ -26,6 +26,9 @@ pub enum Notice {
     Reverted(usize),
     Compacted {
         near_limit: bool,
+        /// About how many tokens the conversation held before and after,
+        /// when the host said.
+        saved: Option<(u64, u64)>,
     },
     TurnInterrupted,
     ApprovalMode(ApprovalMode),
@@ -214,6 +217,9 @@ pub struct SessionState {
     pub context: ContextUse,
     /// Plan or Build, once the session switched while open.
     pub work_mode: Option<WorkMode>,
+    /// The log number of each message the user typed to start a turn, by
+    /// its item's id: where a branch from it ends.
+    pub user_seqs: std::collections::BTreeMap<usize, u64>,
 }
 
 /// The prompt size of the latest request and the model's context window,
@@ -230,6 +236,34 @@ impl SessionState {
         let mut state = Self::default();
         state.apply_all(events);
         state
+    }
+
+    /// The text of the last message the user typed to start a turn, if it
+    /// carried no images: what a retry sends again.
+    pub fn last_prompt(&self) -> Option<String> {
+        let (&id, _) = self.user_seqs.last_key_value()?;
+        match &self.items.get(id)?.body {
+            Body::Message { text, images, .. } if images.is_empty() && !text.is_empty() => {
+                Some(text.clone())
+            }
+            _ => None,
+        }
+    }
+
+    /// The tools the agent called, by name, most used first.
+    pub fn tool_counts(&self) -> Vec<(String, usize)> {
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        for item in &self.items {
+            if let Body::Tool(tool) = &item.body {
+                *counts.entry(tool.name.as_str()).or_default() += 1;
+            }
+        }
+        let mut list: Vec<_> = counts
+            .into_iter()
+            .map(|(name, n)| (name.to_owned(), n))
+            .collect();
+        list.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        list
     }
 
     /// A message was sent; it shows when the host echoes it.
@@ -289,6 +323,9 @@ impl SessionState {
                 images,
                 ..
             } => {
+                if *source == MessageSource::Human && envelope.seq > 0 {
+                    self.user_seqs.insert(self.items.len(), envelope.seq);
+                }
                 self.push(Body::Message {
                     role: Role::User,
                     text: text.clone(),
@@ -514,10 +551,15 @@ impl SessionState {
                 self.push(Body::Notice(Notice::Reverted(paths.len())));
             }
             SessionEvent::Compacted {
-                trigger, summary, ..
+                trigger,
+                summary,
+                tokens_before,
+                tokens_after,
+                ..
             } => {
                 self.push(Body::Notice(Notice::Compacted {
                     near_limit: *trigger == CompactionTrigger::Auto,
+                    saved: tokens_before.zip(*tokens_after),
                 }));
                 self.push(Body::Context {
                     kind: ContextKind::Compaction,
@@ -656,6 +698,7 @@ impl SessionState {
             })
             .unwrap_or(0);
         self.items.truncate(cut);
+        self.user_seqs.retain(|id, _| *id < cut);
         self.turns.retain(|turn| turn.start < cut);
         self.running = false;
         self.error = None;
@@ -791,6 +834,44 @@ pub(crate) mod tests {
             Body::Message { text, .. } | Body::Reasoning(text) => text,
             _ => "",
         }
+    }
+
+    #[test]
+    fn typed_messages_keep_their_log_numbers_until_undone() {
+        let s = state(&[
+            json!({"type":"user_message","text":"first"}),
+            json!({"type":"tool_call","call_id":"c1","name":"bash","args":{}}),
+            json!({"type":"tool_call","call_id":"c2","name":"bash","args":{}}),
+            json!({"type":"user_message","text":"nudge","source":"steering"}),
+            json!({"type":"user_message","text":"second"}),
+            json!({"type":"tool_call","call_id":"c3","name":"read_file","args":{}}),
+        ]);
+        assert_eq!(s.user_seqs.values().copied().collect::<Vec<_>>(), [1, 5]);
+        assert_eq!(s.last_prompt().as_deref(), Some("second"));
+        assert_eq!(
+            s.tool_counts(),
+            [("bash".to_string(), 2), ("read_file".to_string(), 1)]
+        );
+
+        let mut s = s;
+        s.apply(&ev(7, json!({"type":"message_undone"})));
+        assert_eq!(s.user_seqs.values().copied().collect::<Vec<_>>(), [1]);
+        assert_eq!(s.last_prompt().as_deref(), Some("first"));
+    }
+
+    #[test]
+    fn a_compaction_notice_keeps_the_saving() {
+        let s = state(&[json!({
+            "type":"compacted","trigger":"manual","summary":"notes",
+            "tokens_before":12000,"tokens_after":900
+        })]);
+        assert_eq!(
+            s.items[0].body,
+            Body::Notice(Notice::Compacted {
+                near_limit: false,
+                saved: Some((12_000, 900))
+            })
+        );
     }
 
     #[test]

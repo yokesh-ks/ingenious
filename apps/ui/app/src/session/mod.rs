@@ -7,6 +7,7 @@ pub mod lists;
 pub mod live;
 pub mod nav;
 pub mod page;
+pub mod run_panel;
 pub mod state;
 pub mod store;
 pub mod view;

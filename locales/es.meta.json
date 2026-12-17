@@ -3249,6 +3249,10 @@
       "source": "a9711b5fdfba371c",
       "status": "draft"
     },
+    "session.reducer.compactedSaving": {
+      "source": "f02734dd2b54de6e",
+      "status": "draft"
+    },
     "session.reducer.compactionSummary": {
       "source": "c6bbb53657dc844a",
       "status": "draft"
@@ -3279,6 +3283,66 @@
     },
     "session.renameDialog.enterANew": {
       "source": "190b18061f123006",
+      "status": "draft"
+    },
+    "session.runPanel.branch": {
+      "source": "7a07940a2b62f185",
+      "status": "draft"
+    },
+    "session.runPanel.branchHint": {
+      "source": "d9f84e478be962d6",
+      "status": "draft"
+    },
+    "session.runPanel.compact": {
+      "source": "7c87dc5c593f3de6",
+      "status": "draft"
+    },
+    "session.runPanel.compactHint": {
+      "source": "6f9a032c30e45213",
+      "status": "draft"
+    },
+    "session.runPanel.compacting": {
+      "source": "69674b9045668faa",
+      "status": "draft"
+    },
+    "session.runPanel.insights": {
+      "source": "45615e2718064d48",
+      "status": "draft"
+    },
+    "session.runPanel.label": {
+      "source": "52fb64fac1a4bdc0",
+      "status": "draft"
+    },
+    "session.runPanel.loading": {
+      "source": "5360d33e7f91fb81",
+      "status": "draft"
+    },
+    "session.runPanel.noTools": {
+      "source": "003f70cb4643a8f4",
+      "status": "draft"
+    },
+    "session.runPanel.retry": {
+      "source": "2c8189544e3ea679",
+      "status": "draft"
+    },
+    "session.runPanel.retryHint": {
+      "source": "8346e664fcfd7e0f",
+      "status": "draft"
+    },
+    "session.runPanel.stop": {
+      "source": "d9ad53251f2330a5",
+      "status": "draft"
+    },
+    "session.runPanel.time": {
+      "source": "5a12c631a75c5ee1",
+      "status": "draft"
+    },
+    "session.runPanel.tokens": {
+      "source": "3684c83eb15726ce",
+      "status": "draft"
+    },
+    "session.runPanel.toolsUsed": {
+      "source": "d1ea15332e8782e1",
       "status": "draft"
     },
     "session.sessionIndicator.offline": {

@@ -2143,6 +2143,14 @@ pub enum SessionEvent {
         /// Tokens the summary request used; `None` when not reported.
         #[serde(default)]
         usage: Option<Usage>,
+        /// About how many tokens the conversation held before and after
+        /// the summary replaced it; `None` in logs written before them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null", optional)]
+        tokens_before: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null", optional)]
+        tokens_after: Option<u64>,
     },
     /// The user undid their last message: it and everything after it
     /// leave the conversation, and the next turn starts from what came

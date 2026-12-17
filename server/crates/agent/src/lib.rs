@@ -1737,12 +1737,17 @@ impl Agent {
         session.cancel = None;
         let result = match summary {
             Ok((summary, usage)) => {
-                self.replace_history(session_id, session, compaction::summary_history(&summary));
+                let tokens_before = compaction::estimate_tokens(&history);
+                let replaced = compaction::summary_history(&summary);
+                let tokens_after = compaction::estimate_tokens(&replaced);
+                self.replace_history(session_id, session, replaced);
                 self.events.publish(SessionEvent::Compacted {
                     session_id: session_id.to_string(),
                     trigger: CompactionTrigger::Manual,
                     summary,
                     usage,
+                    tokens_before: Some(tokens_before),
+                    tokens_after: Some(tokens_after),
                 });
                 Ok(())
             }
@@ -2252,6 +2257,9 @@ impl Agent {
             }
         };
         let history = compaction::summary_history(&summary);
+        let tokens_before = compaction::estimate_tokens(conversation);
+        let tokens_after =
+            compaction::estimate_tokens(&history) + compaction::estimate_tokens(&rest);
         {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions.entry(session_id.to_string()).or_default();
@@ -2262,6 +2270,8 @@ impl Agent {
             trigger: CompactionTrigger::Auto,
             summary,
             usage,
+            tokens_before: Some(tokens_before),
+            tokens_after: Some(tokens_after),
         });
         *turn_start = history.len();
         *conversation = history;

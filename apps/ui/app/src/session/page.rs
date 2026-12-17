@@ -10,6 +10,7 @@ use protocol::types::{
 
 use super::composer::{Composer, ModelControl, Outgoing};
 use super::live::use_live_session;
+use super::run_panel::{RunPanel, use_branch_provider};
 use super::view::Transcript;
 use crate::host::use_host;
 use crate::i18n::t;
@@ -36,6 +37,9 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let mut tab = use_signal(|| 0u8);
     let models = use_session_model(session_id);
     let context = live.state.read().context;
+    let branch_error = use_branch_provider(session_id, !chat);
+    let stop_host = host.clone();
+    let retry_host = host.clone();
     rsx! {
         div { class: "flex h-full min-h-0 flex-1",
             div { class: "relative flex h-full min-h-0 min-w-0 flex-1 flex-col",
@@ -62,6 +66,13 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                         }
                     }
                     div { class: "ml-auto flex min-w-0 items-center gap-2",
+                        RunPanel {
+                            key: "{session_id}",
+                            live,
+                            onstop: move |_| live.stop(&stop_host),
+                            onretry: move |text: String| live.send(&retry_host, text, true),
+                            branch_error,
+                        }
                         CheckpointButton { key: "{session_id}", session_id }
                         WorkModeToggle { key: "{session_id}", session_id, live: live.state.read().work_mode }
                         RemoteSessionBadge { key: "{session_id}", session_id, running: busy }
