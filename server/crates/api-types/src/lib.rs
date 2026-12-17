@@ -2248,6 +2248,7 @@ pub fn typescript_bindings() -> String {
         PackagePermission::decl(&cfg),
         InstalledPackage::decl(&cfg),
         PackageList::decl(&cfg),
+        EnableRequest::decl(&cfg),
         GrantRequest::decl(&cfg),
         ReloadedExtensions::decl(&cfg),
         SkillVersion::decl(&cfg),

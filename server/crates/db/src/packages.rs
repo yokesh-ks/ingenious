@@ -72,11 +72,50 @@ pub async fn forget_grant(
     Ok(done.rows_affected() > 0)
 }
 
-/// Forgets every answer for a package, as when it is removed.
+/// Forgets every answer for a package and whether it was switched off,
+/// as when it is removed.
 pub async fn forget_package(pool: &SqlitePool, package_id: &str) -> Result<(), DbError> {
     sqlx::query("DELETE FROM package_grants WHERE package_id = ?1")
         .bind(package_id)
         .execute(pool)
         .await?;
+    sqlx::query("DELETE FROM package_disabled WHERE package_id = ?1")
+        .bind(package_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// The packages the user switched off.
+pub async fn disabled_packages(pool: &SqlitePool) -> Result<Vec<String>, DbError> {
+    let rows: Vec<(String,)> =
+        sqlx::query_as("SELECT package_id FROM package_disabled ORDER BY package_id")
+            .fetch_all(pool)
+            .await?;
+    Ok(rows.into_iter().map(|(id,)| id).collect())
+}
+
+/// Switches a package on or off.
+pub async fn set_enabled(
+    pool: &SqlitePool,
+    package_id: &str,
+    enabled: bool,
+    now: i64,
+) -> Result<(), DbError> {
+    if enabled {
+        sqlx::query("DELETE FROM package_disabled WHERE package_id = ?1")
+            .bind(package_id)
+            .execute(pool)
+            .await?;
+    } else {
+        sqlx::query(
+            "INSERT INTO package_disabled (package_id, disabled_at) VALUES (?1, ?2)
+             ON CONFLICT (package_id) DO NOTHING",
+        )
+        .bind(package_id)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    }
     Ok(())
 }

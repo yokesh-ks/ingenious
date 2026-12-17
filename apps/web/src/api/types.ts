@@ -1024,11 +1024,18 @@ name: string, state: GrantState, };
 
 export type InstalledPackage = { id: string, name: string, version: string, description: string, capabilities: Array<string>, permissions: Array<PackagePermission>, 
 /**
- * Every permission is granted, so its capabilities are registered.
+ * The user has not switched it off.
+ */
+enabled: boolean, 
+/**
+ * Switched on with every permission granted, so its capabilities are
+ * registered.
  */
 loaded: boolean, };
 
 export type PackageList = { packages: Array<InstalledPackage>, };
+
+export type EnableRequest = { enabled: boolean, };
 
 export type GrantRequest = { granted: boolean, };
 

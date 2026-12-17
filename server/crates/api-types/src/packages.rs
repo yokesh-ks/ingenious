@@ -23,7 +23,8 @@ pub struct PackagePermission {
 }
 
 /// An installed package. It loads, and its capabilities are registered,
-/// only when every permission it asks for is granted.
+/// only when it is switched on and every permission it asks for is
+/// granted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct InstalledPackage {
     pub id: String,
@@ -32,7 +33,10 @@ pub struct InstalledPackage {
     pub description: String,
     pub capabilities: Vec<String>,
     pub permissions: Vec<PackagePermission>,
-    /// Every permission is granted, so its capabilities are registered.
+    /// The user has not switched it off.
+    pub enabled: bool,
+    /// Switched on with every permission granted, so its capabilities are
+    /// registered.
     pub loaded: bool,
 }
 
@@ -46,4 +50,10 @@ pub struct PackageList {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GrantRequest {
     pub granted: bool,
+}
+
+/// Switches a package on or off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct EnableRequest {
+    pub enabled: bool,
 }

@@ -63,12 +63,16 @@ permission it asks for. Until then, Settings → Extensions shows an approval
 card with Allow and Deny for each permission. A denied permission keeps the
 package unloaded, so none of its capabilities are registered. Answers are
 stored per package and permission, and **Ask again** takes one back.
+Each package also has an on and off switch, and **Uninstall** asks for
+confirmation before it removes the package.
 
 | Route | What it does |
 | :--- | :--- |
 | `GET /api/packages` | Installed packages with each permission's state and whether the package is loaded. |
 | `POST /api/packages/{id}/permissions/{permission}` | Records `{ "granted": true }` or `false` for a permission the package asks for. |
 | `DELETE /api/packages/{id}/permissions/{permission}` | Forgets the answer, so the host asks again. |
+| `PUT /api/packages/{id}/enabled` | Switches a package on or off with `{ "enabled": false }`. A package that is off keeps its answers but does not load. The change applies at once, with no restart. |
+| `DELETE /api/packages/{id}` | Uninstalls a package and forgets its answers. Refused with 409 while another installed package needs it. |
 
 ## Errors
 

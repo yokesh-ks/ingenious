@@ -1,12 +1,13 @@
 //! Installed packages and the permissions they ask for (PRD 2.0 §4.1, §5
 //! Policy, §15 Settings → Extensions). A package that waits for an answer
 //! shows an approval card; it loads only once every permission is allowed,
-//! and any answer can be taken back.
+//! and any answer can be taken back. Each package has a switch that takes
+//! effect at once, and uninstalling asks first.
 
 use dioxus::prelude::*;
-use protocol::types::{GrantRequest, GrantState, InstalledPackage, PackageList};
+use protocol::types::{EnableRequest, GrantRequest, GrantState, InstalledPackage, PackageList};
 
-use super::{Failure, GHOST, Load, OUTLINE, PRIMARY, use_load};
+use super::{DANGER, Failure, GHOST, Load, OUTLINE, PRIMARY, Toggle, use_load};
 use crate::host::use_host;
 use crate::i18n::{t, tf};
 use crate::messages::host_error;
@@ -171,8 +172,57 @@ fn ApprovalCard(
     }
 }
 
-/// One installed package: what it is, whether it is loaded, and each
-/// answer with a way to take it back.
+/// Switches a package on or off.
+fn switch(
+    host: transport::Host,
+    id: String,
+    enabled: bool,
+    mut failure: Signal<Option<String>>,
+    onchange: EventHandler<()>,
+) {
+    failure.set(None);
+    spawn(async move {
+        let path = format!("/api/packages/{}/enabled", encode(&id));
+        match host
+            .put::<_, InstalledPackage>(&path, &EnableRequest { enabled })
+            .await
+        {
+            Ok(_) => onchange.call(()),
+            Err(e) => failure.set(Some(host_error(&e))),
+        }
+    });
+}
+
+/// Removes a package once the user has confirmed.
+fn uninstall(
+    host: transport::Host,
+    id: String,
+    mut failure: Signal<Option<String>>,
+    onchange: EventHandler<()>,
+) {
+    failure.set(None);
+    spawn(async move {
+        let path = format!("/api/packages/{}", encode(&id));
+        match host.delete_json::<PackageList>(&path).await {
+            Ok(_) => onchange.call(()),
+            Err(e) => failure.set(Some(host_error(&e))),
+        }
+    });
+}
+
+/// The key of a package's state.
+pub fn status_key(package: &InstalledPackage) -> &'static str {
+    if !package.enabled {
+        "settings.extensions.off"
+    } else if package.loaded {
+        "settings.extensions.loaded"
+    } else {
+        "settings.extensions.notLoaded"
+    }
+}
+
+/// One installed package: what it is, whether it is loaded, its switch,
+/// each answer with a way to take it back, and uninstalling.
 #[component]
 fn PackageRow(
     package: InstalledPackage,
@@ -180,11 +230,8 @@ fn PackageRow(
     onchange: EventHandler<()>,
 ) -> Element {
     let host = use_host();
-    let status = if package.loaded {
-        t("settings.extensions.loaded")
-    } else {
-        t("settings.extensions.notLoaded")
-    };
+    let mut confirming = use_signal(|| false);
+    let status = t(status_key(&package));
     let badge = if package.loaded {
         "rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary"
     } else {
@@ -196,6 +243,7 @@ fn PackageRow(
     );
     rsx! {
         li { class: "flex flex-col gap-2 rounded-lg border p-3",
+            div { class: "flex items-start justify-between gap-3",
             div { class: "min-w-0",
                 p { class: "flex items-center gap-2 text-sm font-medium",
                     span { class: "truncate", "{package.name}" }
@@ -208,6 +256,16 @@ fn PackageRow(
                     p { class: "text-xs text-muted-foreground", "{package.description}" }
                 }
                 p { class: "text-xs text-muted-foreground", "{provides}" }
+            }
+                Toggle {
+                    checked: package.enabled,
+                    label: tf("settings.extensions.switchAria", &[("name", &package.name)]),
+                    onchange: {
+                        let host = host.clone();
+                        let id = package.id.clone();
+                        move |on: bool| switch(host.clone(), id.clone(), on, failure, onchange)
+                    },
+                }
             }
             if package.permissions.is_empty() {
                 p { class: "text-xs text-muted-foreground", {t("settings.extensions.noPermissions")} }
@@ -234,6 +292,46 @@ fn PackageRow(
                                 {t("settings.extensions.revoke")}
                             }
                         }
+                    }
+                }
+            }
+            if confirming() {
+                div {
+                    role: "group",
+                    aria_label: tf("settings.extensions.confirmTitle", &[("name", &package.name)]),
+                    class: "flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3",
+                    p { class: "text-sm", {tf("settings.extensions.confirmTitle", &[("name", &package.name)])} }
+                    p { class: "text-xs text-muted-foreground", {t("settings.extensions.confirmHint")} }
+                    div { class: "flex gap-2",
+                        button {
+                            r#type: "button",
+                            class: DANGER,
+                            onclick: {
+                                let host = host.clone();
+                                let id = package.id.clone();
+                                move |_| {
+                                    confirming.set(false);
+                                    uninstall(host.clone(), id.clone(), failure, onchange);
+                                }
+                            },
+                            {t("settings.extensions.confirmUninstall")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            onclick: move |_| confirming.set(false),
+                            {t("common.cancel")}
+                        }
+                    }
+                }
+            } else {
+                div {
+                    button {
+                        r#type: "button",
+                        class: GHOST,
+                        aria_label: tf("settings.extensions.uninstallAria", &[("name", &package.name)]),
+                        onclick: move |_| confirming.set(true),
+                        {t("settings.extensions.uninstall")}
                     }
                 }
             }
@@ -269,6 +367,7 @@ mod tests {
                     state: *state,
                 })
                 .collect(),
+            enabled: true,
             loaded: states.iter().all(|(_, s)| *s == GrantState::Granted),
         }
     }
@@ -347,5 +446,39 @@ mod tests {
             html.contains("Ask again about Reach the internet for @test/fetcher"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn a_package_switched_off_says_so_before_anything_else() {
+        let mut off = package(&[("network", GrantState::Granted)]);
+        assert_eq!(status_key(&off), "settings.extensions.loaded");
+        off.enabled = false;
+        off.loaded = false;
+        assert_eq!(status_key(&off), "settings.extensions.off");
+        assert_eq!(
+            status_key(&package(&[("network", GrantState::Asked)])),
+            "settings.extensions.notLoaded"
+        );
+    }
+
+    #[test]
+    fn a_row_has_a_switch_and_asks_before_uninstalling() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None::<String>);
+            rsx! {
+                PackageRow {
+                    package: package(&[("network", GrantState::Granted)]),
+                    failure,
+                    onchange: |_| {},
+                }
+            }
+        }
+        let html = render(view);
+        assert!(html.contains("role=\"switch\""), "{html}");
+        assert!(html.contains("Switch @test/fetcher on or off"), "{html}");
+        assert!(html.contains("Uninstall @test/fetcher"), "{html}");
+        // The confirmation shows only after the first press.
+        assert!(!html.contains("Remove @test/fetcher?"), "{html}");
     }
 }

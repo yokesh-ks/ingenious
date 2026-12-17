@@ -2777,6 +2777,18 @@
       "source": "123b7254b44dd148",
       "status": "draft"
     },
+    "settings.extensions.confirmHint": {
+      "source": "f03a15dabb1791d3",
+      "status": "draft"
+    },
+    "settings.extensions.confirmTitle": {
+      "source": "bd2d923dbec1e18b",
+      "status": "draft"
+    },
+    "settings.extensions.confirmUninstall": {
+      "source": "bc5bb5bb74d141b9",
+      "status": "draft"
+    },
     "settings.extensions.denied": {
       "source": "93390561e1afc0b6",
       "status": "draft"
@@ -2794,7 +2806,7 @@
       "status": "draft"
     },
     "settings.extensions.intro": {
-      "source": "51aa97313db5763d",
+      "source": "8e3dde4d30d137c0",
       "status": "draft"
     },
     "settings.extensions.loaded": {
@@ -2815,6 +2827,10 @@
     },
     "settings.extensions.notLoaded": {
       "source": "36952301466762df",
+      "status": "draft"
+    },
+    "settings.extensions.off": {
+      "source": "302cbb19bf9a174a",
       "status": "draft"
     },
     "settings.extensions.permission.browser": {
@@ -2863,6 +2879,18 @@
     },
     "settings.extensions.revokeAria": {
       "source": "189099a9684cd740",
+      "status": "draft"
+    },
+    "settings.extensions.switchAria": {
+      "source": "f3c4016e608e5f39",
+      "status": "draft"
+    },
+    "settings.extensions.uninstall": {
+      "source": "bc5bb5bb74d141b9",
+      "status": "draft"
+    },
+    "settings.extensions.uninstallAria": {
+      "source": "4731ed976a84ceda",
       "status": "draft"
     },
     "settings.extensions.version": {

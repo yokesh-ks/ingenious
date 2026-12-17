@@ -1,14 +1,15 @@
 //! Installed packages and the permissions the user grants them (PRD 2.0
-//! §4.1, §5 Policy): the list with each permission's answer, and the
-//! answer itself, which can be taken back.
+//! §4.1, §5 Policy, §15 Settings → Extensions): the list with each
+//! permission's answer, the answer itself, which can be taken back, the
+//! switch that turns a package on or off, and uninstalling.
 
 use std::sync::Arc;
 
-use api_types::{GrantRequest, InstalledPackage, PackageList};
+use api_types::{EnableRequest, GrantRequest, InstalledPackage, PackageList};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use services::{
@@ -19,10 +20,14 @@ use services::{
 use crate::{projects::ApiFailure, state::AppState};
 
 pub fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/packages", get(list)).route(
-        "/packages/{id}/permissions/{permission}",
-        post(answer).delete(revoke),
-    )
+    Router::new()
+        .route("/packages", get(list))
+        .route("/packages/{id}", delete(uninstall))
+        .route("/packages/{id}/enabled", put(enable))
+        .route(
+            "/packages/{id}/permissions/{permission}",
+            post(answer).delete(revoke),
+        )
 }
 
 impl From<PackageError> for ApiFailure {
@@ -30,6 +35,7 @@ impl From<PackageError> for ApiFailure {
         let status = match &err {
             PackageError::NotInstalled(_) => StatusCode::NOT_FOUND,
             PackageError::NotAsked { .. } => StatusCode::BAD_REQUEST,
+            PackageError::Needed { .. } => StatusCode::CONFLICT,
             PackageError::Read(_) | PackageError::Db(_) => {
                 tracing::error!(error = %err, "package grants");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -72,6 +78,25 @@ async fn revoke(
     ))
 }
 
+async fn enable(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<EnableRequest>,
+) -> ApiResult<InstalledPackage> {
+    Ok(Json(
+        packages::set_enabled(&state.db, &installed_dir(), &id, body.enabled, now_ms()).await?,
+    ))
+}
+
+async fn uninstall(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<PackageList> {
+    Ok(Json(
+        packages::uninstall(&state.db, &installed_dir(), &id).await?,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use axum::http::StatusCode;
@@ -80,14 +105,19 @@ mod tests {
     use crate::schedules::tests::{send, state_with};
 
     async fn serve() -> String {
+        serve_with().await.0
+    }
+
+    async fn serve_with() -> (String, sqlx::SqlitePool) {
         let state = state_with(std::sync::Arc::new(crate::schedules::tests::Done)).await;
+        let db = state.db.clone();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let app = axum::Router::new()
             .nest("/api", super::router())
             .with_state(state);
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        format!("http://{addr}/api")
+        (format!("http://{addr}/api"), db)
     }
 
     /// Installs a package asking for `network` and `fs.read`, as a folder
@@ -195,6 +225,109 @@ mod tests {
             reqwest::Method::POST,
             &format!("{api}/packages/dev.test.none/permissions/network"),
             json!({ "granted": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    /// Records `id` in the lockfile, as `ingenious install` does.
+    fn lock(id: &str) {
+        let path = services::packages::installed_dir().join(packages::LOCK_FILE);
+        let mut locked = std::fs::read_to_string(&path)
+            .map(|text| packages::Lockfile::parse(&text).unwrap())
+            .unwrap_or_default();
+        locked.packages.retain(|p| p.id != id);
+        locked.packages.push(packages::LockedPackage {
+            id: id.to_owned(),
+            version: semver::Version::new(1, 0, 0),
+            integrity: "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".into(),
+        });
+        std::fs::write(&path, locked.to_text()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_package_can_be_switched_off_and_uninstalled() {
+        crate::test_support::chat_data_dir();
+        let id = "dev.test.switch";
+        install(id);
+        lock(id);
+        let (api, db) = serve_with().await;
+        for perm in ["network", "fs.read"] {
+            send(
+                reqwest::Method::POST,
+                &format!("{api}/packages/{id}/permissions/{perm}"),
+                json!({ "granted": true }),
+            )
+            .await;
+        }
+        let loadable = |db: &sqlx::SqlitePool| {
+            let db = db.clone();
+            async move {
+                services::packages::loadable(&db, &services::packages::installed_dir())
+                    .await
+                    .unwrap()
+                    .into_iter()
+                    .any(|p| p.id == "dev.test.switch")
+            }
+        };
+        assert!(loadable(&db).await);
+
+        // Switching it off stops it loading at once and keeps its answers.
+        let (status, package) = send(
+            reqwest::Method::PUT,
+            &format!("{api}/packages/{id}/enabled"),
+            json!({ "enabled": false }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{package}");
+        assert_eq!(package["enabled"], false);
+        assert_eq!(package["loaded"], false);
+        assert_eq!(states(&package)[0].1, "granted");
+        assert!(!loadable(&db).await);
+        let (_, package) = send(
+            reqwest::Method::PUT,
+            &format!("{api}/packages/{id}/enabled"),
+            json!({ "enabled": true }),
+        )
+        .await;
+        assert_eq!(package["loaded"], true);
+        assert!(loadable(&db).await);
+
+        // Uninstalling removes the folder and forgets the answers.
+        let (status, list) = send(
+            reqwest::Method::DELETE,
+            &format!("{api}/packages/{id}"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{list}");
+        assert!(!list["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["id"] == id));
+        assert!(!services::packages::installed_dir().join(id).exists());
+        install(id);
+        let (_, list) = send(
+            reqwest::Method::GET,
+            &format!("{api}/packages"),
+            Value::Null,
+        )
+        .await;
+        let package = list["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()
+            .clone();
+        assert_eq!(states(&package)[0].1, "asked");
+        std::fs::remove_dir_all(services::packages::installed_dir().join(id)).unwrap();
+
+        let (status, _) = send(
+            reqwest::Method::DELETE,
+            &format!("{api}/packages/dev.test.none"),
+            Value::Null,
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
