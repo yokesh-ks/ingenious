@@ -11,8 +11,9 @@
 //! once, the first time.
 
 use api_types::{
-    CreateScheduleRequest, PresentedFile, ReasoningEffort, Schedule, ScheduleRule, ScheduleRun,
-    ScheduleRunStatus, ScheduleState, ScheduleTarget, SessionModel, UpdateScheduleRequest,
+    CreateFromTemplateRequest, CreateScheduleRequest, PresentedFile, ReasoningEffort, Schedule,
+    ScheduleRule, ScheduleRun, ScheduleRunStatus, ScheduleState, ScheduleTarget, SessionModel,
+    UpdateScheduleRequest,
 };
 use db::{
     schedules::{NewRun, RunRow, ScheduleFields, ScheduleRow},
@@ -425,6 +426,7 @@ fn schedule(row: ScheduleRow) -> Result<Schedule, ScheduleError> {
         next_run_at: row.next_run_at,
         target,
         reserved_session_id,
+        template: row.template,
     })
 }
 
@@ -511,6 +513,33 @@ pub async fn create_schedule(
     )
     .await?;
     schedule(row)
+}
+
+/// Makes a task from template `id` with `request`'s model and folder.
+pub async fn create_from_template(
+    pool: &SqlitePool,
+    id: &str,
+    request: &CreateFromTemplateRequest,
+    now: i64,
+    tz: &TimeZone,
+) -> Result<Schedule, ScheduleError> {
+    let template = crate::digest::template(id).ok_or(ScheduleError::NotFound)?;
+    let made = create_schedule(
+        pool,
+        &CreateScheduleRequest {
+            name: template.name,
+            prompt: template.prompt,
+            rule: template.rule,
+            model: request.model.clone(),
+            folder_id: request.folder_id.clone(),
+            target: Some(template.target),
+        },
+        now,
+        tz,
+    )
+    .await?;
+    db::schedules::set_template(pool, &made.id, &template.id).await?;
+    get_schedule(pool, &made.id).await
 }
 
 /// Every schedule, oldest first. One whose stored rule cannot be read is
@@ -747,6 +776,11 @@ pub async fn held_back(
         return Ok(Some("the previous run was still going"));
     }
     Ok(None)
+}
+
+/// When the schedule's latest delivery started, if it has delivered.
+pub async fn latest_delivery(pool: &SqlitePool, id: &str) -> Result<Option<i64>, ScheduleError> {
+    Ok(db::schedules::latest_delivery(pool, id).await?)
 }
 
 /// The schedule's run that is still going, if any.

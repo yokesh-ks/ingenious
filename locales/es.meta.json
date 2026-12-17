@@ -2045,6 +2045,26 @@
       "source": "a22a4825b672bacb",
       "status": "draft"
     },
+    "scheduled.templates.add": {
+      "source": "9e45a0237b9a3741",
+      "status": "draft"
+    },
+    "scheduled.templates.add2": {
+      "source": "f9aee319a006c9b4",
+      "status": "draft"
+    },
+    "scheduled.templates.dailyDigest": {
+      "source": "857f39e6feee5e3a",
+      "status": "draft"
+    },
+    "scheduled.templates.dailyDigestHint": {
+      "source": "dfc534b951442d5f",
+      "status": "draft"
+    },
+    "scheduled.templates.title": {
+      "source": "df40c5a6e9a6fca8",
+      "status": "draft"
+    },
     "scheduled.unit.days.one": {
       "source": "3ab3c8c586f3ef86",
       "status": "draft"

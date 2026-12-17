@@ -357,6 +357,14 @@ export type ScheduleTarget = { "kind": "session", session_id: string, } | { "kin
 
 export type ScheduleState = "active" | "paused" | "ended";
 
+export type ScheduleTemplate = { id: string, name: string, 
+/**
+ * What the task does, in a sentence.
+ */
+description: string, prompt: string, rule: ScheduleRule, target: ScheduleTarget, };
+
+export type CreateFromTemplateRequest = { model: SessionModel, folder_id?: string, };
+
 export type Schedule = { id: string, name: string, prompt: string, rule: ScheduleRule, model: SessionModel, 
 /**
  * The chat folder its runs' chats are filed in; `None` for none.
@@ -380,7 +388,12 @@ next_run_at: number | null, target: ScheduleTarget,
  * target was set, and made on its first delivery. `None` for the
  * other targets.
  */
-reserved_session_id: string | null, };
+reserved_session_id: string | null, 
+/**
+ * The template it was made from, such as `daily_digest`; `None` for a
+ * task made from scratch.
+ */
+template: string | null, };
 
 export type CreateScheduleRequest = { name: string, prompt: string, rule: ScheduleRule, model: SessionModel, folder_id?: string, 
 /**

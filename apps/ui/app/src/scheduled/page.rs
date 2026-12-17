@@ -5,7 +5,8 @@
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule, ScheduleState, UpdateScheduleRequest,
+    ChatFolder, CreateFromTemplateRequest, CreateScheduleRequest, ModelCatalog, Schedule,
+    ScheduleState, ScheduleTemplate, UpdateScheduleRequest,
 };
 
 use super::form::ScheduleForm;
@@ -27,6 +28,8 @@ const BADGE: &str = "inline-flex items-center rounded-md bg-secondary px-1.5 py-
 const NAME: &str = "truncate";
 /// How often the open page reads the list again.
 const LIST_REFRESH: std::time::Duration = std::time::Duration::from_secs(15);
+// i18n: not translatable (the host's id for the Daily Digest template).
+const DAILY_DIGEST: &str = "daily_digest";
 /// The host's action that ends a task.
 const END: &str = "end";
 
@@ -39,6 +42,7 @@ fn no_provider(catalog: &ModelCatalog) -> bool {
 pub fn SchedulesPage() -> Element {
     let host = use_host();
     let (catalog, _) = use_load::<ModelCatalog>("/api/models");
+    let (templates, _) = use_load::<Vec<ScheduleTemplate>>("/api/schedules/templates");
     let mut schedules = use_signal(|| Load::<Vec<Schedule>>::Reading);
     let mut folder_list = use_signal(Vec::<ChatFolder>::new);
     let mut creating = use_signal(|| false);
@@ -253,6 +257,29 @@ pub fn SchedulesPage() -> Element {
 
     let empty = matches!(&list, Load::Ready(all) if all.is_empty()) && !creating();
     let save_new = save.clone();
+    let template_host = host.clone();
+    let add_template = move |id: String| {
+        let host = template_host.clone();
+        let Some(model) = catalog().ready().and_then(|c| c.default.clone()) else {
+            return;
+        };
+        action_error.set(None);
+        spawn(async move {
+            let path = format!("/api/schedules/templates/{}", encode(&id));
+            let body = CreateFromTemplateRequest {
+                model,
+                folder_id: None,
+            };
+            match host.post::<_, Schedule>(&path, &body).await {
+                Ok(saved) => replace(saved),
+                Err(e) => action_error.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let template_list = match templates() {
+        Load::Ready(found) if can_create => found,
+        _ => Vec::new(),
+    };
 
     rsx! {
         main { class: "mx-auto flex w-full max-w-3xl flex-col gap-4 overflow-y-auto px-4 py-6",
@@ -284,6 +311,23 @@ pub fn SchedulesPage() -> Element {
                             class: PRIMARY,
                             to: Route::Settings { section: "providers".into() },
                             {t("sandbox.newSessionForm.openSettings")}
+                        }
+                    }
+                }
+            }
+            if !template_list.is_empty() {
+                section {
+                    "aria-label": t("scheduled.templates.title"),
+                    class: "flex flex-col gap-2",
+                    h3 { class: "text-sm font-medium", {t("scheduled.templates.title")} }
+                    for template in template_list {
+                        TemplateRow {
+                            key: "{template.id}",
+                            template: template.clone(),
+                            onadd: {
+                                let mut add_template = add_template.clone();
+                                move |id: String| add_template(id)
+                            },
                         }
                     }
                 }
@@ -336,6 +380,39 @@ pub fn SchedulesPage() -> Element {
 }
 
 /// One schedule: what it runs, when, and its actions.
+/// A template's name and what it does, in the user's language.
+fn template_words(template: &ScheduleTemplate) -> (String, String) {
+    match template.id.as_str() {
+        DAILY_DIGEST => (
+            t("scheduled.templates.dailyDigest"),
+            t("scheduled.templates.dailyDigestHint"),
+        ),
+        _ => (template.name.clone(), template.description.clone()),
+    }
+}
+
+/// One template, with a button that makes a task from it.
+#[component]
+fn TemplateRow(template: ScheduleTemplate, onadd: EventHandler<String>) -> Element {
+    let (name, hint) = template_words(&template);
+    let id = template.id.clone();
+    rsx! {
+        div { class: "flex items-center justify-between gap-3 rounded-lg border p-3",
+            div { class: "flex min-w-0 flex-col gap-0.5",
+                p { class: "text-sm font-medium", "{name}" }
+                p { class: SMALL, "{hint}" }
+            }
+            button {
+                r#type: "button",
+                class: OUTLINE,
+                "aria-label": tf("scheduled.templates.add", &[("name", &name)]),
+                onclick: move |_| onadd.call(id.clone()),
+                {t("scheduled.templates.add2")}
+            }
+        }
+    }
+}
+
 #[component]
 fn ScheduleItem(
     schedule: Schedule,
@@ -499,6 +576,7 @@ mod tests {
             next_run_at: (state == ScheduleState::Active).then_some(2_000),
             target: protocol::types::ScheduleTarget::NewOnce,
             reserved_session_id: Some("r1".into()),
+            template: None,
         }
     }
 

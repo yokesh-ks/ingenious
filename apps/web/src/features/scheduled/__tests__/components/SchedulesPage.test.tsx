@@ -25,6 +25,7 @@ const digest: Schedule = {
   reserved_session_id: null,
   state: "active",
   ended_at: null,
+  template: null,
   next_run_at: NEXT,
 };
 

@@ -428,6 +428,20 @@ pub fn describe_commit(dir: &Path, rev: &str, limit: usize) -> Result<String, St
     ))
 }
 
+/// The commits on the current branch since `since_ms` (milliseconds since
+/// the Unix epoch), newest first, as `<short id> <subject>`; at most
+/// `limit`.
+pub fn commits_since(dir: &Path, since_ms: i64, limit: usize) -> Result<Vec<String>, String> {
+    let since = format!("--since=@{}", since_ms.div_euclid(1000));
+    let max = format!("--max-count={limit}");
+    let out = git(dir, &["log", &since, &max, "--format=%h %s"])?;
+    Ok(String::from_utf8_lossy(&out)
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
 /// The remote's default branch as `origin/<name>` (read from
 /// `refs/remotes/origin/HEAD`), or `"origin/main"` when that ref is
 /// missing, as in a shallow clone.

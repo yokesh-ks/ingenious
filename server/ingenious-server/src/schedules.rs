@@ -5,9 +5,9 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use agent::model::ModelError;
 use api_types::{
-    ApprovalMode, CreateScheduleRequest, PresentedFile, PresentedFiles, Schedule, ScheduleRun,
-    ScheduleRunStatus, ScheduleTarget, SessionEvent, SessionModel, TurnEndReason,
-    UpdateScheduleRequest,
+    ApprovalMode, CreateFromTemplateRequest, CreateScheduleRequest, PresentedFile, PresentedFiles,
+    Schedule, ScheduleRun, ScheduleRunStatus, ScheduleTarget, ScheduleTemplate, SessionEvent,
+    SessionModel, TurnEndReason, UpdateScheduleRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -27,6 +27,8 @@ use crate::{projects::ApiFailure, state::AppState};
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/schedules", get(list_schedules).post(create_schedule))
+        .route("/schedules/templates", get(list_templates))
+        .route("/schedules/templates/{id}", post(create_from_template))
         .route(
             "/schedules/{id}",
             axum::routing::patch(update_schedule).delete(delete_schedule),
@@ -85,6 +87,46 @@ async fn create_schedule(
         schedules::create_schedule(&state.db, &body, now_ms(), &schedules::local_zone()).await?;
     wake_scheduler();
     Ok(Json(schedule))
+}
+
+/// The ready-made tasks a schedule can be made from.
+async fn list_templates() -> Json<Vec<ScheduleTemplate>> {
+    Json(services::digest::templates())
+}
+
+/// Makes a task from a template, with the model the body names.
+async fn create_from_template(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<CreateFromTemplateRequest>,
+) -> ApiResult<Schedule> {
+    check_model(&state, &body.model)?;
+    let schedule =
+        schedules::create_from_template(&state.db, &id, &body, now_ms(), &schedules::local_zone())
+            .await?;
+    wake_scheduler();
+    Ok(Json(schedule))
+}
+
+/// What a delivery of `schedule` sends: its prompt, after the Daily
+/// Digest's note when it was made from that template. The digest counts
+/// from the task's last delivery, or one day back for its first.
+async fn message_for(state: &AppState, schedule: &Schedule, now: i64) -> String {
+    if schedule.template.as_deref() != Some(services::digest::DAILY_DIGEST) {
+        return schedule.prompt.clone();
+    }
+    let since = schedules::latest_delivery(&state.db, &schedule.id)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(now - services::digest::FIRST_DIGEST_SPAN_MS);
+    let digest = services::digest::gather(&state.db, since).await;
+    let when = services::digest::local_time(since, &schedules::local_zone());
+    format!(
+        "{}\n\n{}",
+        services::digest::note(&digest, &when),
+        schedule.prompt
+    )
 }
 
 /// Edits a schedule; its next run is worked out again from now.
@@ -354,6 +396,9 @@ pub(crate) async fn deliver(
     late: bool,
 ) -> Result<ScheduleRun, ScheduleError> {
     let started_at = clock();
+    // Read before this delivery is recorded, so a digest counts from the
+    // one before.
+    let message = message_for(state, schedule, started_at).await;
     let record = |error: Option<String>| {
         let schedule_id = schedule.id.clone();
         let session_id = session_id.clone();
@@ -385,12 +430,10 @@ pub(crate) async fn deliver(
     }
     // Subscribed before the prompt is sent, so no event is missed.
     let events = state.events.subscribe();
-    if let Err(err) =
-        services::projects::record_message(&state.db, &session_id, &schedule.prompt).await
-    {
+    if let Err(err) = services::projects::record_message(&state.db, &session_id, &message).await {
         tracing::warn!(%err, %session_id, "cannot record a scheduled chat's activity");
     }
-    if let Err(err) = state.agent.send_message(&session_id, &schedule.prompt) {
+    if let Err(err) = state.agent.send_message(&session_id, &message) {
         return record(Some(err.to_string())).await;
     }
     let run = record(None).await?;
@@ -1238,6 +1281,80 @@ mod tests {
         assert_eq!(second.status, ScheduleRunStatus::Running);
         assert_ne!(second.session_id, first.session_id);
         release.notify_waiters();
+    }
+
+    #[tokio::test]
+    async fn the_daily_digest_template_delivers_each_projects_new_commits() {
+        let state = state_with(Arc::new(Done)).await;
+        let api = serve(state.clone()).await;
+        let repo = std::env::temp_dir().join(format!("digest-repo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        git::init(&repo).unwrap();
+        let committed = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(["commit", "--allow-empty", "-m", "Ship the digest"])
+            .current_dir(&repo)
+            .status()
+            .unwrap();
+        assert!(committed.success());
+        let project = services::projects::open_project(&state.db, &repo.to_string_lossy())
+            .await
+            .unwrap();
+
+        let (status, templates) = send(
+            reqwest::Method::GET,
+            &format!("{api}/schedules/templates"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(templates[0]["id"], "daily_digest");
+        let (status, made) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/templates/daily_digest"),
+            json!({ "model": model() }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{made}");
+        assert_eq!(made["rule"]["kind"], "daily");
+        assert_eq!(made["target"], json!({ "kind": "new_once" }));
+        assert_eq!(made["template"], "daily_digest");
+        let (status, _) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/templates/nope"),
+            json!({ "model": model() }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        let schedule: Schedule = serde_json::from_value(made).unwrap();
+        let mut events = state.events.subscribe();
+        let clock: Clock = Arc::new(now_ms);
+        let run = start_run(&state, &clock, &schedule, now_ms(), false)
+            .await
+            .unwrap();
+        finished(&state, &schedule.id, &run.id).await;
+        let mut sent = None;
+        while let Ok(envelope) = events.try_recv() {
+            if let SessionEvent::UserMessage { text, .. } = envelope.event {
+                sent = Some(text);
+            }
+        }
+        let sent = sent.unwrap();
+        assert!(sent.starts_with("# Daily digest"), "{sent}");
+        assert!(sent.contains(&format!("### {}", project.name)), "{sent}");
+        assert!(sent.contains(" Ship the digest"), "{sent}");
+        assert!(!sent.contains("## Usage"), "{sent}");
+        assert!(sent.ends_with(&schedule.prompt), "{sent}");
+        std::fs::remove_dir_all(&repo).unwrap();
     }
 
     #[tokio::test]

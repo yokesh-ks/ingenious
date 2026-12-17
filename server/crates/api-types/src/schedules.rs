@@ -102,6 +102,31 @@ pub struct Schedule {
     /// target was set, and made on its first delivery. `None` for the
     /// other targets.
     pub reserved_session_id: Option<String>,
+    /// The template it was made from, such as `daily_digest`; `None` for a
+    /// task made from scratch.
+    pub template: Option<String>,
+}
+
+/// A ready-made scheduled task, from `GET /api/schedules/templates`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ScheduleTemplate {
+    pub id: String,
+    pub name: String,
+    /// What the task does, in a sentence.
+    pub description: String,
+    pub prompt: String,
+    pub rule: ScheduleRule,
+    pub target: ScheduleTarget,
+}
+
+/// Body of `POST /api/schedules/templates/{id}`: the model the task runs
+/// with; everything else comes from the template.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateFromTemplateRequest {
+    pub model: SessionModel,
+    #[serde(default)]
+    #[ts(optional)]
+    pub folder_id: Option<String>,
 }
 
 /// Body of `POST /api/schedules`.
