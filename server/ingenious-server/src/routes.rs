@@ -5,40 +5,86 @@ use api_types::{BrowserControlAction, ClientMessage, ServerMessage, SessionEvent
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
+        Request, State,
     },
-    response::Response,
-    routing::get,
+    http::Uri,
+    response::{IntoResponse, Response},
+    routing::{any, get},
     Router,
 };
 use tokio::sync::broadcast;
+use tower::ServiceExt;
 
 use crate::state::AppState;
 
 /// The API and WebSocket routes, without the static SPA fallback.
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
-        .nest(
-            "/api",
-            crate::projects::router()
-                .merge(crate::settings::router())
-                .merge(crate::github::router())
-                .merge(crate::inbox::router())
-                .merge(crate::artifacts::api_router())
-                .merge(crate::skills::router())
-                .merge(crate::extensions::router())
-                .merge(crate::package_grants::router())
-                .merge(crate::schedules::router())
-                .merge(crate::chat_folders::router())
-                .merge(crate::work_items::router())
-                .merge(crate::agents::router())
-                .merge(crate::onboarding::router())
-                .merge(crate::remote::router())
-                .merge(crate::share::router()),
+        .nest("/api", api())
+        .route(REPOSITORIES, any(repositories_alias))
+        .route(
+            &format!("{REPOSITORIES}/{{*rest}}"),
+            any(repositories_alias),
         )
         .route("/ws", get(ws_handler))
         .merge(crate::preview::router())
         .merge(crate::artifacts::router())
+}
+
+/// Projects are called Repositories (PRD 2.0 §8.1, #499): every
+/// `/api/projects` address also answers at `/api/repositories`.
+const REPOSITORIES: &str = "/api/repositories";
+
+/// The same address with `/api/repositories` read as `/api/projects`.
+fn as_projects(uri: &Uri) -> Option<Uri> {
+    let path = uri.path();
+    let rest = path.strip_prefix(REPOSITORIES)?;
+    if !(rest.is_empty() || rest.starts_with('/')) {
+        return None;
+    }
+    let mut renamed = format!("/api/projects{rest}");
+    if let Some(query) = uri.query() {
+        renamed.push('?');
+        renamed.push_str(query);
+    }
+    renamed.parse().ok()
+}
+
+/// Answers a `/api/repositories` request with the `/api/projects` route
+/// it names. The request has already been through every layer, so the
+/// pairing guard judged it by the same segments either way.
+async fn repositories_alias(State(state): State<Arc<AppState>>, mut req: Request) -> Response {
+    let Some(uri) = as_projects(req.uri()) else {
+        return axum::http::StatusCode::NOT_FOUND.into_response();
+    };
+    *req.uri_mut() = uri;
+    static API: std::sync::OnceLock<Router<Arc<AppState>>> = std::sync::OnceLock::new();
+    let api = API
+        .get_or_init(|| Router::new().nest("/api", api()))
+        .clone();
+    match api.with_state(state).oneshot(req).await {
+        Ok(response) => response,
+        Err(never) => match never {},
+    }
+}
+
+/// Everything under `/api`.
+fn api() -> Router<Arc<AppState>> {
+    crate::projects::router()
+        .merge(crate::settings::router())
+        .merge(crate::github::router())
+        .merge(crate::inbox::router())
+        .merge(crate::artifacts::api_router())
+        .merge(crate::skills::router())
+        .merge(crate::extensions::router())
+        .merge(crate::package_grants::router())
+        .merge(crate::schedules::router())
+        .merge(crate::chat_folders::router())
+        .merge(crate::work_items::router())
+        .merge(crate::agents::router())
+        .merge(crate::onboarding::router())
+        .merge(crate::remote::router())
+        .merge(crate::share::router())
 }
 
 /// The largest message the browser may send: room for a message's images
@@ -922,5 +968,92 @@ mod tests {
             let lag = got.duration_since(*sent);
             assert!(lag < Duration::from_millis(200), "lag {lag:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod repositories_alias {
+    use super::*;
+    use agent::Agent;
+    use serde_json::{json, Value};
+    use services::EventService;
+
+    struct NoModel;
+    impl agent::model::ModelClient for NoModel {
+        fn stream(
+            &self,
+            _: agent::model::ModelRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<agent::model::ModelEvent, agent::model::ModelError>>
+        {
+            tokio::sync::mpsc::channel(1).1
+        }
+    }
+
+    #[test]
+    fn repository_addresses_read_as_project_addresses() {
+        let renamed = |path: &str| as_projects(&path.parse().unwrap()).map(|u| u.to_string());
+        assert_eq!(
+            renamed("/api/repositories").as_deref(),
+            Some("/api/projects")
+        );
+        assert_eq!(
+            renamed("/api/repositories/p1/files?path=src").as_deref(),
+            Some("/api/projects/p1/files?path=src")
+        );
+        assert_eq!(renamed("/api/repositoriesx"), None);
+        assert_eq!(renamed("/api/projects"), None);
+    }
+
+    #[tokio::test]
+    async fn the_api_answers_at_both_names() {
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::new(Arc::new(NoModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, router().with_state(state))
+                .await
+                .unwrap()
+        });
+        let folder = std::env::temp_dir().join(format!("ig-repositories-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        let client = reqwest::Client::new();
+        let made: Value = client
+            .post(format!("http://{addr}/api/repositories"))
+            .json(&json!({ "path": folder }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let id = made["id"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{made}"))
+            .to_owned();
+        for path in ["/api/projects", "/api/repositories"] {
+            let listed: Value = client
+                .get(format!("http://{addr}{path}"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(listed[0]["id"], id.as_str(), "{path}");
+        }
+        let missing = client
+            .get(format!("http://{addr}/api/repositories/{id}/no-such-page"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), reqwest::StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

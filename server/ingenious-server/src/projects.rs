@@ -4326,7 +4326,7 @@ mod tests {
             .collect();
         assert_eq!(titles, ["Login", "Fix the login bug"]);
         let path = session_group["hits"][0]["path"].as_str().unwrap();
-        assert!(path.starts_with(&format!("/projects/{project_id}/sessions/")));
+        assert!(path.starts_with(&format!("/repositories/{project_id}/sessions/")));
 
         let (_, nothing) = get_json(&format!("{api}/search?q=zzzz")).await;
         assert_eq!(nothing["groups"].as_array().unwrap().len(), 0);

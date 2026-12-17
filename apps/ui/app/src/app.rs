@@ -26,6 +26,9 @@ pub enum Route {
     GalleryIndex {},
     #[route("/gallery/:component")]
     Gallery { component: String },
+    // Projects are called Repositories now (#499); old links still work.
+    #[redirect("/projects/:id", |id: String| Route::Project { id })]
+    #[redirect("/projects/:id/sessions/:session_id", |id: String, session_id: String| Route::ProjectSession { id, session_id })]
     #[layout(Shell)]
         #[route("/")]
         Home {},
@@ -39,9 +42,9 @@ pub enum Route {
         ChatHome {},
         #[route("/chats/:session_id")]
         Chat { session_id: String },
-        #[route("/projects/:id")]
+        #[route("/repositories/:id")]
         Project { id: String },
-        #[route("/projects/:id/sessions/:session_id")]
+        #[route("/repositories/:id/sessions/:session_id")]
         ProjectSession { id: String, session_id: String },
         #[route("/scheduled")]
         Scheduled {},
@@ -203,9 +206,9 @@ mod tests {
                     session_id: "c1".into(),
                 },
             ),
-            ("/projects/p1", Route::Project { id: "p1".into() }),
+            ("/repositories/p1", Route::Project { id: "p1".into() }),
             (
-                "/projects/p1/sessions/s1",
+                "/repositories/p1/sessions/s1",
                 Route::ProjectSession {
                     id: "p1".into(),
                     session_id: "s1".into(),
@@ -229,6 +232,13 @@ mod tests {
         for (path, route) in cases {
             assert_eq!(path.parse::<Route>().ok(), Some(route.clone()), "{path}");
             assert_eq!(route.to_string(), path);
+        }
+        // Old project addresses open the same page under its new name.
+        for (old, new) in [
+            ("/projects/p1", "/repositories/p1"),
+            ("/projects/p1/sessions/s1", "/repositories/p1/sessions/s1"),
+        ] {
+            assert_eq!(old.parse::<Route>().unwrap().to_string(), new);
         }
         assert!(matches!(
             "/nowhere/at/all".parse::<Route>(),

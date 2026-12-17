@@ -118,7 +118,7 @@ export type InboxKind = "approval_requested" | "agent_question" | "run_finished"
 
 export type InboxEvent = { id: string, kind: InboxKind, title: string, 
 /**
- * The app path it opens, such as `/projects/p1/sessions/s1`.
+ * The app path it opens, such as `/repositories/p1/sessions/s1`.
  */
 link: string | null, session_id: string | null, 
 /**

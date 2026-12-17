@@ -103,7 +103,7 @@ pub async fn folders(host: &Host) -> Result<Vec<ChatFolder>, HostError> {
 
 /// A project's sessions.
 pub async fn project_sessions(host: &Host, project: &str) -> Result<Vec<Session>, HostError> {
-    host.get(&format!("/api/projects/{}/sessions", encode(project)))
+    host.get(&format!("/api/repositories/{}/sessions", encode(project)))
         .await
 }
 
@@ -119,7 +119,7 @@ pub async fn create_chat(host: &Host, folder: Option<&str>) -> Result<Session, H
 /// Starts a session in `project` with the host's default model.
 pub async fn create_session(host: &Host, project: &str) -> Result<Session, HostError> {
     host.post(
-        &format!("/api/projects/{}/sessions", encode(project)),
+        &format!("/api/repositories/{}/sessions", encode(project)),
         &serde_json::json!({}),
     )
     .await

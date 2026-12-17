@@ -1,6 +1,6 @@
 # Primeros pasos
 
-Abre la carpeta de un proyecto y dale una tarea al agente en Chat. Puedes
+Abre la carpeta de un repositorio y dale una tarea al agente en Chat. Puedes
 ver su trabajo mientras ocurre, responder a sus preguntas y aprobar o
 rechazar los comandos que quiere ejecutar.
 

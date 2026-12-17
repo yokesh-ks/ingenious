@@ -255,7 +255,7 @@ fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -
         let host = host.clone();
         async move {
             let id = project_id?;
-            let path = format!("/api/projects/{}", encode(&id));
+            let path = format!("/api/repositories/{}", encode(&id));
             host.get::<Project>(&path).await.ok().map(|p| p.name)
         }
     }));
@@ -499,7 +499,7 @@ mod tests {
             ("/scheduled", "Scheduled"),
             ("/usage", "Usage"),
             ("/settings/github", "GitHub"),
-            ("/projects/p1", "Projects"),
+            ("/repositories/p1", "Repositories"),
         ] {
             let html = render(path, None, None);
             for section in Section::ALL {
@@ -578,7 +578,7 @@ mod tests {
             session_id: "s1".into(),
         };
         let trail = crumbs(&route, Some(Section::Work), Some("Atlas".into()));
-        assert_eq!(trail[0].text, "Projects");
+        assert_eq!(trail[0].text, "Repositories");
         assert_eq!(trail[1].text, "Atlas");
         assert_eq!(trail[1].to, Some(Route::Project { id: "p1".into() }));
     }

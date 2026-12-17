@@ -21,7 +21,7 @@ const REACHED: &str = "text-xs";
 const UNREACHED: &str = "text-xs text-destructive";
 
 fn project_path(id: &str) -> String {
-    format!("/api/projects/{}/remote", encode(id))
+    format!("/api/repositories/{}/remote", encode(id))
 }
 
 /// The remote the form saves: trimmed, with a port that does not parse

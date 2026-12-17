@@ -66,7 +66,7 @@ async fn approvals_and_finished_or_failed_turns_become_inbox_events() {
         made.link.as_deref(),
         Some(
             format!(
-                "/projects/{}/sessions/{}",
+                "/repositories/{}/sessions/{}",
                 session.project_id.as_deref().unwrap(),
                 session.id
             )

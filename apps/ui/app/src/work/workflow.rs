@@ -30,7 +30,7 @@ pub fn group_label(group: WorkStateGroup) -> String {
 
 /// Where the repository's workflow lives on the host.
 pub fn states_path(project: &str) -> String {
-    format!("/api/projects/{}/work-states", encode(project))
+    format!("/api/repositories/{}/work-states", encode(project))
 }
 
 /// The order after moving the state at `index` one place up or down, or
@@ -51,7 +51,7 @@ pub fn RepositoriesPage() -> Element {
     let host = use_host();
     let projects = use_resource(move || {
         let host = host.clone();
-        async move { host.get::<Vec<Project>>("/api/projects").await }
+        async move { host.get::<Vec<Project>>("/api/repositories").await }
     });
     let mut chosen = use_signal(|| None::<String>);
     let list = match &*projects.read() {

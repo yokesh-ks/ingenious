@@ -14,7 +14,7 @@ use crate::shell::encode;
 #[component]
 pub fn ProjectsSection() -> Element {
     let host = use_host();
-    let (load, _) = use_load::<Vec<Project>>("/api/projects?all=true");
+    let (load, _) = use_load::<Vec<Project>>("/api/repositories?all=true");
     let mut changed = use_signal(Vec::<Project>::new);
     let mut failure = use_signal(|| None::<String>);
     let projects = match load() {
@@ -75,7 +75,7 @@ pub fn ProjectsSection() -> Element {
                                         let id = id.clone();
                                         failure.set(None);
                                         spawn(async move {
-                                            let path = format!("/api/projects/{}/network", encode(&id));
+                                            let path = format!("/api/repositories/{}/network", encode(&id));
                                             match host.put::<_, Project>(&path, &SetProjectNetworkRequest { allow }).await {
                                                 Ok(saved) => {
                                                     changed.write().retain(|c| c.id != saved.id);

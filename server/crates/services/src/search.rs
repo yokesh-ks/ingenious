@@ -88,7 +88,7 @@ pub async fn search(pool: &SqlitePool, query: &str) -> Result<PaletteResults, Pr
         match row.project_id.as_deref() {
             Some(project) if row.kind != "chat" => sessions.push(SearchHit {
                 kind: SearchKind::Session,
-                path: format!("/projects/{project}/sessions/{}", row.id),
+                path: format!("/repositories/{project}/sessions/{}", row.id),
                 detail: names.get(project).map(|name| (*name).to_owned()),
                 id: row.id,
                 title: row.title,
@@ -114,7 +114,7 @@ pub async fn search(pool: &SqlitePool, query: &str) -> Result<PaletteResults, Pr
                 id: p.id.clone(),
                 title: p.name.clone(),
                 detail: Some(p.path.clone()),
-                path: format!("/projects/{}", p.id),
+                path: format!("/repositories/{}", p.id),
                 score: score(&p.name, query)?,
                 updated_at: p.last_opened_at,
             })

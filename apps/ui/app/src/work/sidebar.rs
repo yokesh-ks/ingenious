@@ -69,7 +69,7 @@ pub fn WorkSidebar() -> Element {
     let projects = use_resource(move || {
         let _ = version.read();
         let host = host.clone();
-        async move { host.get::<Vec<Project>>("/api/projects").await.ok() }
+        async move { host.get::<Vec<Project>>("/api/repositories").await.ok() }
     });
     let route = use_route::<Route>();
     let (current, open_session, page) = match &route {

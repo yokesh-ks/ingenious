@@ -1,6 +1,6 @@
 # Getting started
 
-Open a project folder, then give the agent a task in Chat. You can watch
+Open a repository folder, then give the agent a task in Chat. You can watch
 its work as it happens, answer its questions, and approve or deny the
 commands it wants to run.
 

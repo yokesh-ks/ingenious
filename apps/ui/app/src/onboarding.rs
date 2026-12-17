@@ -140,7 +140,7 @@ pub fn OnboardingGuide(ondismiss: EventHandler<()>, onstarted: EventHandler<()>)
             let (prerequisites, providers, projects) = futures::join!(
                 host.get::<Vec<Prerequisite>>("/api/prerequisites"),
                 host.get::<Vec<ProviderKeyStatus>>("/api/settings/providers"),
-                host.get::<Vec<Project>>("/api/projects"),
+                host.get::<Vec<Project>>("/api/repositories"),
             );
             read.set(match (prerequisites, providers, projects) {
                 (Ok(prerequisites), Ok(providers), Ok(projects)) => {
@@ -398,7 +398,7 @@ fn ProjectStep(project: Option<Project>, onopened: EventHandler<Project>) -> Ele
             };
             let opened = match chosen {
                 Ok(Some(folder)) => host
-                    .post::<_, Project>("/api/projects", &OpenProjectRequest { path: folder })
+                    .post::<_, Project>("/api/repositories", &OpenProjectRequest { path: folder })
                     .await
                     .map(Some)
                     .map_err(|e| host_error(&e)),

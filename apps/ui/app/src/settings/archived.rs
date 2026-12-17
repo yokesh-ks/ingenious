@@ -35,7 +35,7 @@ pub fn group(mut found: Vec<Archived>) -> Vec<(String, Vec<Session>)> {
 }
 
 async fn load(host: &Host) -> Result<Vec<Archived>, HostError> {
-    let projects: Vec<Project> = host.get("/api/projects").await?;
+    let projects: Vec<Project> = host.get("/api/repositories").await?;
     let mut found = Vec::new();
     for project in projects {
         for session in project_sessions(host, &project.id).await? {

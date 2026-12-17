@@ -218,7 +218,7 @@
       "status": "draft"
     },
     "app.goToYourProjects": {
-      "source": "a0a6750a4751123f",
+      "source": "d9f6794b8dd1d3d9",
       "status": "draft"
     },
     "app.name": {
@@ -410,7 +410,7 @@
       "status": "draft"
     },
     "chat.approvalPanel.saveToThisProject": {
-      "source": "9461ec397502c4ca",
+      "source": "4c01e807f03f7a81",
       "status": "draft"
     },
     "chat.approvalPanel.theAgentWillActThere": {
@@ -1030,7 +1030,7 @@
       "status": "draft"
     },
     "common.projects": {
-      "source": "199f5853f4e718f7",
+      "source": "82d0038816ee6b49",
       "status": "draft"
     },
     "common.remove": {
@@ -1542,7 +1542,7 @@
       "status": "draft"
     },
     "lib.slashCommand.init": {
-      "source": "86089a0b41116814",
+      "source": "41bc44a5f0def3eb",
       "status": "draft"
     },
     "lib.slashCommand.model": {
@@ -1554,7 +1554,7 @@
       "status": "draft"
     },
     "lib.slashCommand.search": {
-      "source": "f299e631322a335f",
+      "source": "ddf9df7da7f10870",
       "status": "draft"
     },
     "lib.slashCommand.undo": {
@@ -1586,7 +1586,7 @@
       "status": "draft"
     },
     "onboarding.missing.project": {
-      "source": "50e57d1551ed2d29",
+      "source": "41fcc2b48ddc8ae8",
       "status": "draft"
     },
     "onboarding.missing.provider": {
@@ -1594,7 +1594,7 @@
       "status": "draft"
     },
     "onboarding.onboardingGuide.aProjectIsAFolder": {
-      "source": "0c9933ec82a661dc",
+      "source": "19e5e7e9c81c3137",
       "status": "draft"
     },
     "onboarding.onboardingGuide.addAModelProvider": {
@@ -1678,7 +1678,7 @@
       "status": "draft"
     },
     "onboarding.onboardingGuide.openAProject": {
-      "source": "5b1170467599442b",
+      "source": "da17dd373ac1867a",
       "status": "draft"
     },
     "onboarding.onboardingGuide.orTypeAFolderS": {
@@ -1694,7 +1694,7 @@
       "status": "draft"
     },
     "onboarding.onboardingGuide.startASessionAndAsk": {
-      "source": "c7494a29b39fd2a0",
+      "source": "bc6f58c7cfb3bcb9",
       "status": "draft"
     },
     "onboarding.onboardingGuide.startTheFirstTask": {
@@ -1722,7 +1722,7 @@
       "status": "draft"
     },
     "onboarding.projectStep.chooseFolder": {
-      "source": "cc07a55988718a96",
+      "source": "bc6913c3e07300af",
       "status": "draft"
     },
     "pages.comingSoonPage.comingSoon": {
@@ -1734,15 +1734,15 @@
       "status": "draft"
     },
     "pages.emptyMainView.selectAProjectOrOpen": {
-      "source": "34465cb4ad3477d3",
+      "source": "f4d07678d82f0304",
       "status": "draft"
     },
     "pages.projectPage.agentFileUnreadable": {
-      "source": "ee86e226c98b13a0",
+      "source": "c90e1356ddec85c9",
       "status": "draft"
     },
     "pages.projectPage.agentFilesUnreadable": {
-      "source": "a12f1c32e4ffad35",
+      "source": "e575f1dfedeaad6a",
       "status": "draft"
     },
     "pages.projectPage.compactAfterTurn": {
@@ -1834,7 +1834,7 @@
       "status": "draft"
     },
     "palette.group.projects": {
-      "source": "199f5853f4e718f7",
+      "source": "82d0038816ee6b49",
       "status": "draft"
     },
     "palette.group.sessions": {
@@ -1886,7 +1886,7 @@
       "status": "draft"
     },
     "remote.projectRemoteForm.projectFolderOnThatMachine": {
-      "source": "be2f7bb92637c581",
+      "source": "722ec0c7fc6dded4",
       "status": "draft"
     },
     "remote.projectRemoteForm.remoteMachineFor": {
@@ -2662,7 +2662,7 @@
       "status": "draft"
     },
     "session.composer.projectFiles": {
-      "source": "701dfc9fafbb055d",
+      "source": "25faaac1fdc5d376",
       "status": "draft"
     },
     "session.composer.quickAnswer": {
@@ -2754,11 +2754,11 @@
       "status": "draft"
     },
     "session.moveToProjectDialog.moveChatToAProject": {
-      "source": "497f4fdf9b0edfcd",
+      "source": "fd157105fea5320c",
       "status": "draft"
     },
     "session.moveToProjectDialog.moveToProject": {
-      "source": "7a5ca0e3a2a9796c",
+      "source": "520fd3970fa16c93",
       "status": "draft"
     },
     "session.moveToProjectDialog.parentFolder": {
@@ -2770,11 +2770,11 @@
       "status": "draft"
     },
     "session.moveToProjectDialog.projectName": {
-      "source": "446c46bc623ccce1",
+      "source": "33036c689f18f0ac",
       "status": "draft"
     },
     "session.moveToProjectDialog.theChatSFolderMoves": {
-      "source": "bffa56eb50f15a98",
+      "source": "5762187c11e076da",
       "status": "draft"
     },
     "session.projectPicker.loading": {
@@ -2782,11 +2782,11 @@
       "status": "draft"
     },
     "session.projectPicker.project": {
-      "source": "ae0f38fd82d59bdd",
+      "source": "073ef3180ef81050",
       "status": "draft"
     },
     "session.projectPicker.recentProjects": {
-      "source": "1d983c589c5a4fe8",
+      "source": "696fa6ebc1a7a00a",
       "status": "draft"
     },
     "session.projectRowActions.actionsFor": {
@@ -2814,15 +2814,15 @@
       "status": "draft"
     },
     "session.projectRowActions.projectActions": {
-      "source": "9e9324100c6d35d1",
+      "source": "119ea1edd44335d2",
       "status": "draft"
     },
     "session.projectRowActions.projectName": {
-      "source": "446c46bc623ccce1",
+      "source": "33036c689f18f0ac",
       "status": "draft"
     },
     "session.projectRowActions.renameProject": {
-      "source": "a39601dd0c662be2",
+      "source": "5d489cd72f437c69",
       "status": "draft"
     },
     "session.projectRowActions.showIn": {
@@ -2834,11 +2834,11 @@
       "status": "draft"
     },
     "session.projectRowActions.thisRemovesTheProjectAnd": {
-      "source": "adfc6f33d8e79f3a",
+      "source": "7b60568143957adf",
       "status": "draft"
     },
     "session.projectsNav.noProjectsYet": {
-      "source": "8e6f9e4e82003e60",
+      "source": "96c3397865a536e2",
       "status": "draft"
     },
     "session.projectsNav.noSessionsYet": {
@@ -2850,7 +2850,7 @@
       "status": "draft"
     },
     "session.projectsNav.selectProjectDirectory": {
-      "source": "ca20da2ce14ab977",
+      "source": "8122af5bbdf8029c",
       "status": "draft"
     },
     "session.reducer.approvalMode": {
@@ -2862,7 +2862,7 @@
       "status": "draft"
     },
     "session.reducer.buildMode": {
-      "source": "5c8fde5569f3cdb2",
+      "source": "83ccf8b9eeff78c3",
       "status": "draft"
     },
     "session.reducer.checkpoint": {
@@ -2978,7 +2978,7 @@
       "status": "draft"
     },
     "session.sessionRowActions.moveToProject": {
-      "source": "7a5ca0e3a2a9796c",
+      "source": "520fd3970fa16c93",
       "status": "draft"
     },
     "session.sessionRowActions.noFolder": {
@@ -3218,7 +3218,7 @@
       "status": "draft"
     },
     "settings.backup.intro": {
-      "source": "2b5d10b0b078f916",
+      "source": "fb60a296bb929bdc",
       "status": "draft"
     },
     "settings.backup.keep": {
@@ -4178,11 +4178,11 @@
       "status": "draft"
     },
     "settings.projectsSection.loadingProjects": {
-      "source": "7a89dccd07b36ff1",
+      "source": "462d07d4747f41ef",
       "status": "draft"
     },
     "settings.projectsSection.noProjectsYet": {
-      "source": "8e6f9e4e82003e60",
+      "source": "96c3397865a536e2",
       "status": "draft"
     },
     "settings.projectsSection.runOnAnotherMachine": {
@@ -4566,7 +4566,7 @@
       "status": "draft"
     },
     "settings.remote.capability.workbenchViewHint": {
-      "source": "cabbe18b07c9dc4b",
+      "source": "60311043073635fd",
       "status": "draft"
     },
     "settings.remote.capabilityAria": {
@@ -4810,7 +4810,7 @@
       "status": "draft"
     },
     "settings.section.projects": {
-      "source": "199f5853f4e718f7",
+      "source": "82d0038816ee6b49",
       "status": "draft"
     },
     "settings.section.providers": {
@@ -4982,7 +4982,7 @@
       "status": "draft"
     },
     "settings.skillSource.project": {
-      "source": "282049f502eac1de",
+      "source": "2ad009915a807c75",
       "status": "draft"
     },
     "settings.skillSource.user": {
@@ -5062,11 +5062,11 @@
       "status": "draft"
     },
     "settings.skillsSection.noSkillsYetAddA": {
-      "source": "a917636cdf147fc5",
+      "source": "7a9e8c33494102e6",
       "status": "draft"
     },
     "settings.skillsSection.projectSource": {
-      "source": "eff22a095a2715dc",
+      "source": "8472d67a0e0efa95",
       "status": "draft"
     },
     "settings.skillsSection.skillFiles": {
@@ -6262,7 +6262,7 @@
       "status": "draft"
     },
     "work.field.project": {
-      "source": "282049f502eac1de",
+      "source": "2ad009915a807c75",
       "status": "draft"
     },
     "work.field.startDate": {

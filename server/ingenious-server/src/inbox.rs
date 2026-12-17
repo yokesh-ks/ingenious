@@ -78,7 +78,7 @@ fn kind_of(event: &SessionEvent) -> Option<InboxKind> {
 fn session_link(session: &Session) -> String {
     match (&session.kind, &session.project_id) {
         (SessionKind::Project, Some(project)) => {
-            format!("/projects/{project}/sessions/{}", session.id)
+            format!("/repositories/{project}/sessions/{}", session.id)
         }
         _ => format!("/chats/{}", session.id),
     }

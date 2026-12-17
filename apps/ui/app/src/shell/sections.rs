@@ -92,7 +92,7 @@ pub fn section_for_path(path: &str) -> Option<Section> {
     let path = path.split(['?', '#']).next().unwrap_or(path);
     let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
     Some(match first {
-        "" | "work" | "projects" => Section::Work,
+        "" | "work" | "repositories" | "projects" => Section::Work,
         "chat" | "chats" => Section::Chat,
         "bots" => Section::Bots,
         "scheduled" => Section::Scheduled,
@@ -302,6 +302,10 @@ mod tests {
         assert_eq!(section_for_path("/"), Some(Section::Work));
         assert_eq!(
             section_for_path("/projects/p1/sessions/s1"),
+            Some(Section::Work)
+        );
+        assert_eq!(
+            section_for_path("/repositories/p1/sessions/s1"),
             Some(Section::Work)
         );
         assert_eq!(section_for_path("/chats/c1?x=1"), Some(Section::Chat));

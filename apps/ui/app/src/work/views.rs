@@ -167,7 +167,7 @@ pub fn WorkControls(
     let host = use_host();
     let projects = use_resource(move || {
         let host = host.clone();
-        async move { host.get::<Vec<Project>>("/api/projects").await }
+        async move { host.get::<Vec<Project>>("/api/repositories").await }
     });
     let repositories = match &*projects.read() {
         Some(Ok(all)) => all.clone(),

@@ -46,7 +46,7 @@ pub struct InboxEvent {
     pub id: String,
     pub kind: InboxKind,
     pub title: String,
-    /// The app path it opens, such as `/projects/p1/sessions/s1`.
+    /// The app path it opens, such as `/repositories/p1/sessions/s1`.
     pub link: Option<String>,
     pub session_id: Option<String>,
     /// The approval card or question to answer, for those kinds.

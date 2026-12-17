@@ -285,7 +285,7 @@ fn RepositoryPicker(current: Option<String>, onpick: EventHandler<Option<String>
     let projects = use_resource(move || {
         let host = host.clone();
         async move {
-            host.get::<Vec<protocol::types::Project>>("/api/projects")
+            host.get::<Vec<protocol::types::Project>>("/api/repositories")
                 .await
         }
     });
