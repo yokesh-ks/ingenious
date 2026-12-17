@@ -16,6 +16,7 @@ mod work_items;
 mod work_relations;
 mod work_types;
 mod work_views;
+mod worklogs;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -38,6 +39,7 @@ pub use work_items::*;
 pub use work_relations::*;
 pub use work_types::*;
 pub use work_views::*;
+pub use worklogs::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
@@ -2655,6 +2657,10 @@ pub fn typescript_bindings() -> String {
         WikiPage::decl(&cfg),
         CreateWikiPageRequest::decl(&cfg),
         UpdateWikiPageRequest::decl(&cfg),
+        WorkLog::decl(&cfg),
+        WorkLogs::decl(&cfg),
+        AddWorkLogRequest::decl(&cfg),
+        UpdateWorkLogRequest::decl(&cfg),
         ModelOption::decl(&cfg),
         FigureSourceKind::decl(&cfg),
         FigureSource::decl(&cfg),

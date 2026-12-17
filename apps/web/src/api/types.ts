@@ -500,6 +500,38 @@ export type CreateWikiPageRequest = { title: string, parent_id?: string, body: s
 
 export type UpdateWikiPageRequest = { title?: string, body?: string, parent_id?: string | null, };
 
+export type WorkLog = { id: string, work_item_id: string, 
+/**
+ * When the work started, in milliseconds since the epoch.
+ */
+started_at: bigint, 
+/**
+ * Whole minutes; 0 while the timer still runs.
+ */
+minutes: bigint, note: string, 
+/**
+ * True while this entry's timer runs.
+ */
+running: boolean, };
+
+export type WorkLogs = { 
+/**
+ * Newest first.
+ */
+entries: Array<WorkLog>, 
+/**
+ * Every finished entry's minutes added up.
+ */
+total_minutes: bigint, };
+
+export type AddWorkLogRequest = { minutes: bigint, note: string, 
+/**
+ * When the work started; now when left out.
+ */
+started_at?: bigint, };
+
+export type UpdateWorkLogRequest = { minutes?: bigint, note?: string, };
+
 export type ModelOption = { id: string, name: string, 
 /**
  * The efforts this model accepts; empty when it has no effort setting.

@@ -7489,6 +7489,54 @@
       "source": "a25747edfbce7523",
       "status": "draft"
     },
+    "work.worklog.add": {
+      "source": "245a6a4b632aba9a",
+      "status": "draft"
+    },
+    "work.worklog.hours": {
+      "source": "fa24d15a1e2c1bcc",
+      "status": "draft"
+    },
+    "work.worklog.minutes": {
+      "source": "9e812cf4787cefe9",
+      "status": "draft"
+    },
+    "work.worklog.minutesLabel": {
+      "source": "ee0ec27fb03d880e",
+      "status": "draft"
+    },
+    "work.worklog.none": {
+      "source": "b32bc302c0f017fd",
+      "status": "draft"
+    },
+    "work.worklog.note": {
+      "source": "6686fcc6d2c8f0bd",
+      "status": "draft"
+    },
+    "work.worklog.remove": {
+      "source": "3983b0213bfac281",
+      "status": "draft"
+    },
+    "work.worklog.runningSince": {
+      "source": "85f2ab4954623152",
+      "status": "draft"
+    },
+    "work.worklog.start": {
+      "source": "3a4f05fb48c7c0fa",
+      "status": "draft"
+    },
+    "work.worklog.stop": {
+      "source": "7e25b065181355f4",
+      "status": "draft"
+    },
+    "work.worklog.title": {
+      "source": "48e186fb300e5464",
+      "status": "draft"
+    },
+    "work.worklog.total": {
+      "source": "8655ca751a1207df",
+      "status": "draft"
+    },
     "workspacePanel.browserTab.aPage": {
       "source": "181bb9eea8a61fdf",
       "status": "draft"

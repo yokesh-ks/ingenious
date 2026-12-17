@@ -10,6 +10,7 @@ pub mod types;
 pub mod views;
 pub mod wiki;
 pub mod workflow;
+pub mod worklogs;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
@@ -752,6 +753,7 @@ pub fn WorkItemPanel(
                 item: item.clone(),
                 onsaved: move |saved: WorkItem| onsaved.call(saved),
             }
+            worklogs::ItemWorklogs { key: "{item.id}", item_id: item.id.clone() }
             div { class: "grid grid-cols-2 gap-3",
                 label { class: LABEL,
                     {t("work.field.pullRequest")}

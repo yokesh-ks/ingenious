@@ -8,6 +8,7 @@ use std::sync::Arc;
 use api_types::{
     AddWorkGroupItemRequest, CreateWorkCycleRequest, CreateWorkModuleRequest, WorkCycle, WorkModule,
 };
+use api_types::{AddWorkLogRequest, UpdateWorkLogRequest, WorkLogs};
 use api_types::{
     AddWorkRelationRequest, SetWorkItemParentRequest, WorkItemRelations, WorkRelationKind,
 };
@@ -34,6 +35,7 @@ use services::work_relations;
 use services::work_states::{self, WorkStateError};
 use services::work_types;
 use services::work_views::{self, WorkViewError};
+use services::worklogs;
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -95,6 +97,64 @@ pub fn router() -> Router<Arc<AppState>> {
             "/wiki-pages/{id}",
             get(read_page).patch(update_page).delete(delete_page),
         )
+        .route(
+            "/work-items/{id}/worklogs",
+            get(list_worklogs).post(add_worklog),
+        )
+        .route("/work-items/{id}/timer/start", post(start_timer))
+        .route("/work-items/{id}/timer/stop", post(stop_timer))
+        .route(
+            "/worklogs/{id}",
+            patch(update_worklog).delete(delete_worklog),
+        )
+}
+
+async fn list_worklogs(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkLogs> {
+    Ok(Json(worklogs::list(&state.db, &id).await?))
+}
+
+async fn add_worklog(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<AddWorkLogRequest>,
+) -> ApiResult<WorkLogs> {
+    let now = services::projects::now_ms();
+    Ok(Json(worklogs::add(&state.db, &id, body, now).await?))
+}
+
+async fn start_timer(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkLogs> {
+    let now = services::projects::now_ms();
+    Ok(Json(worklogs::start(&state.db, &id, now).await?))
+}
+
+async fn stop_timer(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkLogs> {
+    let now = services::projects::now_ms();
+    Ok(Json(worklogs::stop(&state.db, &id, now).await?))
+}
+
+async fn update_worklog(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<UpdateWorkLogRequest>,
+) -> ApiResult<WorkLogs> {
+    let now = services::projects::now_ms();
+    Ok(Json(worklogs::update(&state.db, &id, body, now).await?))
+}
+
+async fn delete_worklog(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkLogs> {
+    Ok(Json(worklogs::delete(&state.db, &id).await?))
 }
 
 async fn list_pages(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WikiPage>> {
@@ -814,6 +874,72 @@ mod tests {
             api_types::WorkSessionStatus::Review | api_types::WorkSessionStatus::Running
         )));
         std::fs::remove_dir_all(folder).ok();
+    }
+
+    #[tokio::test]
+    async fn the_timer_and_hand_entries_log_time_on_an_item() {
+        let state = state().await;
+        let Json(item) = create(
+            State(state.clone()),
+            Json(CreateWorkItemRequest {
+                title: "Ship".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(running) = start_timer(State(state.clone()), Path(item.id.clone()))
+            .await
+            .unwrap();
+        assert!(running.entries[0].running);
+        let Json(stopped) = stop_timer(State(state.clone()), Path(item.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(stopped.total_minutes, 1);
+        let again = stop_timer(State(state.clone()), Path(item.id.clone())).await;
+        assert_eq!(
+            again.unwrap_err().into_response().status(),
+            StatusCode::BAD_REQUEST
+        );
+        let Json(added) = add_worklog(
+            State(state.clone()),
+            Path(item.id.clone()),
+            Json(AddWorkLogRequest {
+                minutes: 30,
+                note: "Review".into(),
+                started_at: None,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(added.total_minutes, 31);
+        let review = added
+            .entries
+            .iter()
+            .find(|e| e.note == "Review")
+            .unwrap()
+            .id
+            .clone();
+        let Json(edited) = update_worklog(
+            State(state.clone()),
+            Path(review.clone()),
+            Json(UpdateWorkLogRequest {
+                minutes: Some(10),
+                note: None,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(edited.total_minutes, 11);
+        let Json(left) = delete_worklog(State(state.clone()), Path(review))
+            .await
+            .unwrap();
+        assert_eq!(left.entries.len(), 1);
+        let missing = list_worklogs(State(state.clone()), Path("nope".into())).await;
+        assert_eq!(
+            missing.unwrap_err().into_response().status(),
+            StatusCode::NOT_FOUND
+        );
     }
 
     #[tokio::test]
