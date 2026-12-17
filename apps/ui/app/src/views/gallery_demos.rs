@@ -787,4 +787,14 @@ pub const DEMOS: &[Demo] = &[
         name: "code_block",
         render: gallery_agent::CodeBlockDemo,
     },
+    Demo {
+        component: "confirmation",
+        name: "confirmation",
+        render: gallery_agent::ConfirmationDemo,
+    },
+    Demo {
+        component: "questionnaire",
+        name: "questionnaire",
+        render: gallery_agent::QuestionnaireDemo,
+    },
 ];

@@ -142,6 +142,36 @@ async fn answering_a_card_marks_its_event_read() {
 }
 
 #[tokio::test]
+async fn a_question_from_the_agent_becomes_an_inbox_event_read_once_answered() {
+    let (state, session, _) = state().await;
+    let asked = SessionEvent::QuestionAsked {
+        session_id: session.id.clone(),
+        call_id: "q1".into(),
+        questions: vec![api_types::Question {
+            id: "a".into(),
+            question: "Which port?".into(),
+            header: None,
+            options: Vec::new(),
+            multi_select: false,
+        }],
+    };
+    let made = record(&state, &asked, 10).await.unwrap();
+    assert_eq!(made.kind, InboxKind::AgentQuestion);
+    assert_eq!(made.call_id.as_deref(), Some("q1"));
+    let answered = SessionEvent::QuestionAnswered {
+        session_id: session.id.clone(),
+        call_id: "q1".into(),
+        answers: Some(vec![api_types::QuestionAnswer {
+            id: "a".into(),
+            selected: Vec::new(),
+            custom: Some("8080".into()),
+        }]),
+    };
+    assert!(record(&state, &answered, 11).await.is_none());
+    assert!(services::inbox::list(&state.db).await.unwrap()[0].read);
+}
+
+#[tokio::test]
 async fn the_api_lists_events_and_marks_them_read() {
     let (state, session, _) = state().await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

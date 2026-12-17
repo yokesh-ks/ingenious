@@ -3,13 +3,10 @@
 //! plan, screenshot or text). Answers go to the host; the cards change
 //! when the host reports them.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    ApprovalDecision, ApprovalKind, OutputStream, Question, QuestionAnswer, SkillSource, TodoItem,
-    TodoStatus,
+    ApprovalDecision, ApprovalKind, OutputStream, QuestionAnswer, SkillSource, TodoItem, TodoStatus,
 };
 use serde_json::Value;
 use transport::Host;
@@ -20,6 +17,10 @@ use super::live::LiveSession;
 use super::state::{
     Approval, HelperRun, QuestionCard, QuestionStatus, SessionState, ToolItem, ToolStatus,
 };
+use crate::ai_elements::confirmation::{
+    ActionStyle, ConfirmAction, Confirmation, ConfirmationState,
+};
+use crate::ai_elements::questionnaire::{Questionnaire, QuestionnaireState};
 use crate::i18n::{t, tf};
 use crate::views::CopyButton;
 use crate::views::diff::DiffView;
@@ -190,18 +191,16 @@ pub fn ApprovalPanel(
     approval: Approval,
     onanswer: Option<EventHandler<(ApprovalDecision, Option<SkillSource>)>>,
 ) -> Element {
-    if let Some(decision) = approval.decision {
-        let (key, class) = match decision {
-            ApprovalDecision::Approve => ("chat.approvalPanel.approved", "text-muted-foreground"),
-            ApprovalDecision::Deny => ("chat.approvalPanel.denied", "text-destructive"),
-            ApprovalDecision::AlwaysAllow => {
-                ("chat.approvalPanel.alwaysAllowed", "text-muted-foreground")
-            }
-        };
-        return rsx! {
-            p { class: "mb-1.5 text-xs font-medium {class}", {t(key)} }
-        };
-    }
+    let state = match approval.decision {
+        None => ConfirmationState::Requested,
+        Some(ApprovalDecision::Approve) => {
+            ConfirmationState::Accepted(t("chat.approvalPanel.approved"))
+        }
+        Some(ApprovalDecision::AlwaysAllow) => {
+            ConfirmationState::Accepted(t("chat.approvalPanel.alwaysAllowed"))
+        }
+        Some(ApprovalDecision::Deny) => ConfirmationState::Rejected(t("chat.approvalPanel.denied")),
+    };
     let title = if approval.skill_update {
         tf(
             "chat.approvalPanel.updateSkillName",
@@ -215,86 +214,88 @@ pub fn ApprovalPanel(
             ApprovalKind::BrowserTab => "chat.approvalPanel.openATabInYourBrowser",
         })
     };
+    let answers = approval_answers(&approval);
+    let actions = answers.iter().map(|(action, _)| action.clone()).collect();
     let browser = approval.kind == ApprovalKind::BrowserTab;
+    rsx! {
+        Confirmation {
+            title,
+            state,
+            actions,
+            onaction: onanswer.map(|onanswer| {
+                EventHandler::new(move |i: usize| {
+                    if let Some((_, answer)) = answers.get(i) {
+                        onanswer.call(*answer);
+                    }
+                })
+            }),
+            if let Some(command) = approval.command.clone() {
+                if browser {
+                    div { class: "space-y-1 text-xs",
+                        p { class: "font-medium", "{command}." }
+                        p { class: "text-muted-foreground", {t("chat.approvalPanel.theAgentWillActThere")} }
+                    }
+                } else {
+                    pre { class: "overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs",
+                        "{command}"
+                    }
+                }
+            }
+            if let Some(path) = approval.path.clone() {
+                code { class: "block font-mono text-xs text-muted-foreground", "{path}" }
+            }
+            if let Some(diff) = approval.diff.clone() {
+                DiffView { diff }
+            }
+        }
+    }
+}
+
+/// The buttons an approval card offers, each with the answer it sends.
+type ApprovalAnswer = (ApprovalDecision, Option<SkillSource>);
+
+fn approval_answers(approval: &Approval) -> Vec<(ConfirmAction, ApprovalAnswer)> {
     let skill = approval.kind == ApprovalKind::Skill;
-    let deny_label = if approval.skill_update {
+    let browser = approval.kind == ApprovalKind::BrowserTab;
+    let action = |label: String, style| ConfirmAction { label, style };
+    let mut answers = Vec::new();
+    if skill {
+        for (i, folder) in approval.skill_folders.iter().copied().enumerate() {
+            let style = if i == 0 {
+                ActionStyle::Primary
+            } else {
+                ActionStyle::Secondary
+            };
+            answers.push((
+                action(save_label(approval, folder), style),
+                (ApprovalDecision::Approve, Some(folder)),
+            ));
+        }
+    } else {
+        answers.push((
+            action(t("chat.approvalPanel.approve"), ActionStyle::Primary),
+            (ApprovalDecision::Approve, None),
+        ));
+    }
+    let deny = if approval.skill_update {
         t("chat.approvalPanel.donTUpdate")
     } else if skill {
         t("chat.approvalPanel.donTSave")
     } else {
         t("chat.approvalPanel.deny")
     };
-    rsx! {
-        section {
-            role: "region",
-            aria_label: t("chat.approvalPanel.approvalNeeded"),
-            class: "mb-1.5 flex flex-col gap-4 overflow-hidden rounded-sm border border-[#e5ad1c] bg-card",
-            header { class: "bg-[#e5ad1c] px-4 py-2 text-xs font-medium text-black", "{title}" }
-            div { class: "flex flex-col gap-2 px-4",
-                if let Some(command) = approval.command.clone() {
-                    if browser {
-                        div { class: "space-y-1 text-xs",
-                            p { class: "font-medium", "{command}." }
-                            p { class: "text-muted-foreground", {t("chat.approvalPanel.theAgentWillActThere")} }
-                        }
-                    } else {
-                        pre { class: "overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs",
-                            "{command}"
-                        }
-                    }
-                }
-                if let Some(path) = approval.path.clone() {
-                    code { class: "block font-mono text-xs text-muted-foreground", "{path}" }
-                }
-                if let Some(diff) = approval.diff.clone() {
-                    DiffView { diff }
-                }
-            }
-            if let Some(onanswer) = onanswer {
-                div { class: "mb-4 flex flex-wrap gap-2 px-4",
-                    if skill {
-                        for (i, folder) in approval.skill_folders.iter().copied().enumerate() {
-                            button {
-                                key: "{i}",
-                                r#type: "button",
-                                class: if i == 0 { PRIMARY } else { SECONDARY },
-                                onclick: move |_| onanswer.call((ApprovalDecision::Approve, Some(folder))),
-                                {save_label(&approval, folder)}
-                            }
-                        }
-                    } else {
-                        button {
-                            r#type: "button",
-                            class: PRIMARY,
-                            onclick: move |_| onanswer.call((ApprovalDecision::Approve, None)),
-                            {t("chat.approvalPanel.approve")}
-                        }
-                    }
-                    button {
-                        r#type: "button",
-                        class: OUTLINE,
-                        onclick: move |_| onanswer.call((ApprovalDecision::Deny, None)),
-                        "{deny_label}"
-                    }
-                    if !skill && !browser {
-                        button {
-                            r#type: "button",
-                            class: GHOST,
-                            onclick: move |_| onanswer.call((ApprovalDecision::AlwaysAllow, None)),
-                            {t("chat.approvalPanel.alwaysAllow")}
-                        }
-                    }
-                }
-            }
-        }
+    answers.push((
+        action(deny, ActionStyle::Outline),
+        (ApprovalDecision::Deny, None),
+    ));
+    if !skill && !browser {
+        answers.push((
+            action(t("chat.approvalPanel.alwaysAllow"), ActionStyle::Ghost),
+            (ApprovalDecision::AlwaysAllow, None),
+        ));
     }
+    answers
 }
-
-const PRIMARY: &str = "inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90";
-const SECONDARY: &str = "inline-flex h-8 items-center rounded-md bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-secondary/80";
-const OUTLINE: &str = "inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent";
-const GHOST: &str =
-    "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-accent";
 
 fn save_label(approval: &Approval, folder: SkillSource) -> String {
     if approval.skill_update {
@@ -307,189 +308,19 @@ fn save_label(approval: &Approval, folder: SkillSource) -> String {
     }
 }
 
-/// A question's heading and text, as one line.
-fn question_title(question: &Question) -> String {
-    match &question.header {
-        Some(header) if !header.is_empty() => format!("{header} {}", question.question),
-        _ => question.question.clone(),
-    }
-}
-
-/// The answers a form holds, one per question, picks in the order the
-/// options are listed.
-pub fn collect_answers(
-    questions: &[Question],
-    selected: &BTreeMap<String, BTreeSet<String>>,
-    custom: &BTreeMap<String, String>,
-) -> Vec<QuestionAnswer> {
-    questions
-        .iter()
-        .map(|q| {
-            let picked = selected.get(&q.id);
-            QuestionAnswer {
-                id: q.id.clone(),
-                selected: q
-                    .options
-                    .iter()
-                    .map(|o| o.label.clone())
-                    .filter(|label| picked.is_some_and(|p| p.contains(label)))
-                    .collect(),
-                custom: custom
-                    .get(&q.id)
-                    .map(|text| text.trim().to_string())
-                    .filter(|text| !text.is_empty()),
-            }
-        })
-        .collect()
-}
-
-/// A question card: the form while it waits, then what was answered.
+/// A question card: the shared Questionnaire, fed from the session.
 #[component]
 pub fn QuestionPanel(
     card: QuestionCard,
     onsubmit: Option<EventHandler<Vec<QuestionAnswer>>>,
 ) -> Element {
-    match card.status {
-        QuestionStatus::Pending => match onsubmit {
-            Some(onsubmit) => rsx! { QuestionForm { questions: card.questions, onsubmit } },
-            None => rsx! {
-                p { class: "text-xs text-muted-foreground", {t("chat.questionPanel.waitingForYourAnswer")} }
-            },
-        },
-        QuestionStatus::Cancelled => rsx! {
-            div { class: "flex flex-col gap-1 text-xs",
-                p { class: "text-muted-foreground", {t("chat.questionPanel.thisQuestionSetWasCancelled")} }
-                ul { class: "list-disc pl-4",
-                    for q in card.questions.iter() {
-                        li { key: "{q.id}", "{q.question}" }
-                    }
-                }
-            }
-        },
-        QuestionStatus::Answered => {
-            let answers = card.answers.clone().unwrap_or_default();
-            rsx! {
-                fieldset { aria_label: t("chat.questionPanel.questionsAndAnswers"), class: "min-w-0",
-                    dl { class: "flex flex-col gap-1.5 text-xs",
-                        for q in card.questions.iter() {
-                            div { key: "{q.id}",
-                                dt { class: "text-muted-foreground", {question_title(q)} }
-                                dd { class: "font-medium", {answer_text(answers.iter().find(|a| a.id == q.id))} }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// What was answered to one question, or "Skipped".
-pub fn answer_text(answer: Option<&QuestionAnswer>) -> String {
-    let parts: Vec<String> = answer
-        .map(|a| a.selected.iter().cloned().chain(a.custom.clone()).collect())
-        .unwrap_or_default();
-    if parts.is_empty() {
-        t("chat.questionPanel.skipped")
-    } else {
-        parts.join(", ")
-    }
-}
-
-#[component]
-fn QuestionForm(questions: Vec<Question>, onsubmit: EventHandler<Vec<QuestionAnswer>>) -> Element {
-    let mut selected = use_signal(BTreeMap::<String, BTreeSet<String>>::new);
-    let mut custom = use_signal(BTreeMap::<String, String>::new);
-    let all = questions.clone();
-    let skip = questions.clone();
+    let state = match card.status {
+        QuestionStatus::Pending => QuestionnaireState::Open,
+        QuestionStatus::Answered => QuestionnaireState::Answered,
+        QuestionStatus::Cancelled => QuestionnaireState::Cancelled,
+    };
     rsx! {
-        section {
-            aria_label: t("chat.questionPanel.questions"),
-            class: "flex flex-col gap-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-2",
-            for q in questions.iter().cloned() {
-                fieldset { key: "{q.id}", aria_label: question_title(&q), class: "flex flex-col gap-2",
-                    legend { class: "text-xs",
-                        if let Some(header) = q.header.clone().filter(|h| !h.is_empty()) {
-                            span { class: "mr-1 font-semibold", "{header}" }
-                        }
-                        span { class: "font-medium", "{q.question}" }
-                    }
-                    for option in q.options.iter().cloned() {
-                        label { key: "{option.label}", class: "flex items-start gap-2 text-xs",
-                            input {
-                                r#type: if q.multi_select { "checkbox" } else { "radio" },
-                                name: "{q.id}",
-                                class: "mt-0.5",
-                                checked: selected.read().get(&q.id).is_some_and(|s| s.contains(&option.label)),
-                                onchange: {
-                                    let id = q.id.clone();
-                                    let label = option.label.clone();
-                                    let multi = q.multi_select;
-                                    move |event: FormEvent| {
-                                        let on = event.checked();
-                                        let mut all = selected.write();
-                                        let picks = all.entry(id.clone()).or_default();
-                                        if !multi {
-                                            picks.clear();
-                                        }
-                                        if on {
-                                            picks.insert(label.clone());
-                                        } else {
-                                            picks.remove(&label);
-                                        }
-                                    }
-                                },
-                            }
-                            span { class: "flex flex-col",
-                                span { class: "font-medium", "{option.label}" }
-                                if let Some(description) = option.description.clone() {
-                                    span { class: "text-muted-foreground", "{description}" }
-                                }
-                            }
-                        }
-                    }
-                    textarea {
-                        aria_label: t("chat.questionPanel.otherAnswer"),
-                        placeholder: t("chat.questionPanel.otherAnswer"),
-                        rows: 1,
-                        class: "min-h-8 rounded-md border bg-background px-2 py-1 text-xs",
-                        value: custom.read().get(&q.id).cloned().unwrap_or_default(),
-                        oninput: {
-                            let id = q.id.clone();
-                            move |event: FormEvent| {
-                                custom.write().insert(id.clone(), event.value());
-                            }
-                        },
-                    }
-                }
-            }
-            div { class: "flex flex-wrap gap-2",
-                button {
-                    r#type: "button",
-                    class: PRIMARY,
-                    onclick: move |_| onsubmit.call(collect_answers(&all, &selected.peek(), &custom.peek())),
-                    {t("chat.questionPanel.submitAnswers")}
-                }
-                button {
-                    r#type: "button",
-                    class: GHOST,
-                    onclick: move |_| {
-                        onsubmit
-                            .call(
-                                skip
-                                    .iter()
-                                    .map(|q| QuestionAnswer {
-                                        id: q.id.clone(),
-                                        selected: Vec::new(),
-                                        custom: None,
-                                    })
-                                    .collect(),
-                            )
-                    },
-                    {t("chat.questionPanel.skip")}
-                }
-            }
-        }
+        Questionnaire { questions: card.questions, state, answers: card.answers, onsubmit }
     }
 }
 
@@ -919,9 +750,11 @@ pub fn ScreenshotCard(src: String) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai_elements::questionnaire::{answer_text, collect_answers};
     use dioxus::dioxus_core::VirtualDom;
-    use protocol::types::QuestionOption;
+    use protocol::types::{Question, QuestionOption};
     use serde_json::json;
+    use std::collections::{BTreeMap, BTreeSet};
 
     fn render(app: fn() -> Element) -> String {
         let mut dom = VirtualDom::new(app);

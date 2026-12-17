@@ -25,6 +25,7 @@
   "aiElements.fileTree.title": "Archivos",
   "aiElements.messageScroller.scrollToEnd": "Desplazarse al final",
   "aiElements.messageScroller.scrollToStart": "Desplazarse al inicio",
+  "aiElements.questionnaire.yourAnswer": "Tu respuesta",
   "aiElements.queue.remove": "Quitar de la cola",
   "aiElements.queue.waiting.one": "{count} en espera",
   "aiElements.queue.waiting.other": "{count} en espera",

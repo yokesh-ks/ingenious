@@ -25,6 +25,7 @@
   "aiElements.fileTree.title": "Files",
   "aiElements.messageScroller.scrollToEnd": "Scroll to end",
   "aiElements.messageScroller.scrollToStart": "Scroll to start",
+  "aiElements.questionnaire.yourAnswer": "Your answer",
   "aiElements.queue.remove": "Remove from the queue",
   "aiElements.queue.waiting.one": "{count} waiting",
   "aiElements.queue.waiting.other": "{count} waiting",

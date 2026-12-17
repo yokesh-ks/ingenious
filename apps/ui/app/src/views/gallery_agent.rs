@@ -310,3 +310,75 @@ pub fn CodeBlockDemo() -> Element {
         }
     }
 }
+
+/// An approval card waiting, then answered.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn ConfirmationDemo() -> Element {
+    use crate::ai_elements::{ActionStyle, ConfirmAction, Confirmation, ConfirmationState};
+    let actions = vec![
+        ConfirmAction {
+            label: "Approve".into(),
+            style: ActionStyle::Primary,
+        },
+        ConfirmAction {
+            label: "Deny".into(),
+            style: ActionStyle::Outline,
+        },
+    ];
+    rsx! {
+        div { class: "flex flex-col gap-4",
+            Confirmation {
+                title: "Run this command?".to_string(),
+                state: ConfirmationState::Requested,
+                actions,
+                onaction: |_: usize| {},
+                pre { class: "overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs",
+                    "cargo test --workspace"
+                }
+            }
+            Confirmation {
+                title: "Run this command?".to_string(),
+                state: ConfirmationState::Rejected("Denied".into()),
+            }
+        }
+    }
+}
+
+/// The agent's questions as a form: choices and a free-text answer.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn QuestionnaireDemo() -> Element {
+    use crate::ai_elements::{Questionnaire, QuestionnaireState};
+    use protocol::types::{Question, QuestionOption};
+    let questions = vec![
+        Question {
+            id: "db".into(),
+            question: "Which database should the tests use?".into(),
+            header: Some("Setup".into()),
+            options: vec![
+                QuestionOption {
+                    label: "SQLite in memory".into(),
+                    description: Some("Fast, nothing to install".into()),
+                },
+                QuestionOption {
+                    label: "Postgres".into(),
+                    description: None,
+                },
+            ],
+            multi_select: false,
+        },
+        Question {
+            id: "name".into(),
+            question: "What should the new module be called?".into(),
+            header: None,
+            options: vec![],
+            multi_select: false,
+        },
+    ];
+    rsx! {
+        Questionnaire {
+            questions,
+            state: QuestionnaireState::Open,
+            onsubmit: |_| {},
+        }
+    }
+}
