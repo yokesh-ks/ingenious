@@ -189,8 +189,37 @@ fn render_inline(run: &Inline, links: &Links) -> Element {
             }
         }
         Inline::Link { href, children } => render_link(href, children, links),
+        Inline::Math {
+            source,
+            display,
+            mathml,
+        } => render_math(source, *display, mathml.as_deref()),
     }
 }
+
+/// Maths as MathML the parser read back as safe, or as its source text.
+fn render_math(source: &str, display: bool, mathml: Option<&str>) -> Element {
+    let class = if display { DISPLAY_MATH } else { INLINE_MATH };
+    match mathml {
+        Some(mathml) => rsx! {
+            span { class, "data-math": if display { "display" } else { "inline" }, dangerous_inner_html: "{mathml}" }
+        },
+        None => {
+            let fence = if display { "$$" } else { "$" };
+            rsx! {
+                code {
+                    class: "rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]",
+                    "data-math": "source",
+                    "{fence}{source}{fence}"
+                }
+            }
+        }
+    }
+}
+
+const INLINE_MATH: &str = "[font-family:math] text-[1.05em]";
+const DISPLAY_MATH: &str =
+    "my-2 block overflow-x-auto py-1 text-center [font-family:math] text-[1.1em]";
 
 /// A link: to the web in a new tab, to a project file through the opener.
 /// Anything else, or a file link with no opener, stays as text.
@@ -408,6 +437,27 @@ mod tests {
         assert!(!html.contains("javascript:"), "{html}");
         assert!(!html.contains(r#"href="src/a.rs""#), "{html}");
         assert!(html.contains("<span>file</span>"), "{html}");
+    }
+
+    #[test]
+    fn maths_renders_as_mathml_and_code_keeps_its_dollars() {
+        let html = render(
+            "Area $\\pi r^2$ and\n\n$$\\frac{a}{b}$$\n\n`$x$` costs $5 or $10.\n\n```\n$$y$$\n```",
+        );
+        assert!(html.contains(r#"data-math="inline""#), "{html}");
+        assert!(html.contains("<math><mi>π</mi>"), "{html}");
+        assert!(html.contains(r#"data-math="display""#), "{html}");
+        assert!(html.contains("<mfrac>"), "{html}");
+        assert!(html.contains("$x$"), "{html}");
+        assert!(html.contains("costs $5 or $10."), "{html}");
+        assert!(html.contains("$$y$$"), "{html}");
+    }
+
+    #[test]
+    fn maths_that_cannot_render_shows_its_source() {
+        let html = render("Broken $\\nosuchcommand x$ here");
+        assert!(html.contains(r#"data-math="source""#), "{html}");
+        assert!(!html.contains("<math"), "{html}");
     }
 
     #[test]

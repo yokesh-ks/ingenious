@@ -4,6 +4,7 @@
 //! shown as text, and only web and project-file links become links.
 
 mod links;
+mod math;
 pub(crate) mod view;
 
 pub use links::{FileTarget, file_link, is_web};
@@ -58,8 +59,21 @@ pub enum Inline {
     Strong(Vec<Inline>),
     Emphasis(Vec<Inline>),
     Strike(Vec<Inline>),
-    Link { href: String, children: Vec<Inline> },
-    Image { src: String, alt: String },
+    Link {
+        href: String,
+        children: Vec<Inline>,
+    },
+    Image {
+        src: String,
+        alt: String,
+    },
+    /// `$..$` or, with `display`, `$$..$$`; `mathml` is none when the
+    /// LaTeX could not be shown, and then its source is.
+    Math {
+        source: String,
+        display: bool,
+        mathml: Option<String>,
+    },
     SoftBreak,
     HardBreak,
 }
@@ -71,6 +85,7 @@ fn options() -> Options {
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_SUBSCRIPT
+        | Options::ENABLE_MATH
 }
 
 /// Reads `text` as Markdown.
@@ -302,11 +317,19 @@ fn inline_event(event: Event) -> Vec<Inline> {
         Event::TaskListMarker(done) => vec![Inline::Text(
             if done { TASK_DONE } else { TASK_OPEN }.into(),
         )],
-        Event::InlineMath(math) | Event::DisplayMath(math) => {
-            vec![Inline::Text(math.into_string())]
-        }
+        Event::InlineMath(source) => vec![maths(source.into_string(), false)],
+        Event::DisplayMath(source) => vec![maths(source.into_string(), true)],
         Event::FootnoteReference(name) => vec![Inline::Text(format!("[^{name}]"))],
         _ => Vec::new(),
+    }
+}
+
+fn maths(source: String, display: bool) -> Inline {
+    let mathml = math::to_mathml(&source, display);
+    Inline::Math {
+        source,
+        display,
+        mathml,
     }
 }
 
@@ -420,6 +443,7 @@ pub fn plain(runs: &[Inline]) -> String {
             Inline::Strong(c) | Inline::Emphasis(c) | Inline::Strike(c) => out.push_str(&plain(c)),
             Inline::Link { children, .. } => out.push_str(&plain(children)),
             Inline::Image { alt, .. } => out.push_str(alt),
+            Inline::Math { source, .. } => out.push_str(source),
             Inline::SoftBreak | Inline::HardBreak => out.push(' '),
         }
     }
