@@ -728,6 +728,27 @@ pub async fn advance(
     Ok(next)
 }
 
+/// Why a delivery of `schedule` cannot start at `now`, or `None` when it
+/// can (PRD 2.0 §10). Two deliveries of one task are never less than
+/// [`MIN_INTERVAL_SECONDS`] apart, and a task that delivers into one
+/// session (`session` or `new_once`) coalesces a delivery while its last
+/// one is still going; a `new` target's deliveries may overlap.
+pub async fn held_back(
+    pool: &SqlitePool,
+    schedule: &Schedule,
+    now: i64,
+) -> Result<Option<&'static str>, ScheduleError> {
+    let last = db::schedules::latest_delivery(pool, &schedule.id).await?;
+    if last.is_some_and(|last| now - last < i64::from(MIN_INTERVAL_SECONDS) * 1000) {
+        return Ok(Some("the last delivery started less than a minute ago"));
+    }
+    let coalesces = !matches!(schedule.target, ScheduleTarget::New);
+    if coalesces && running_run(pool, &schedule.id).await?.is_some() {
+        return Ok(Some("the previous run was still going"));
+    }
+    Ok(None)
+}
+
 /// The schedule's run that is still going, if any.
 pub async fn running_run(
     pool: &SqlitePool,

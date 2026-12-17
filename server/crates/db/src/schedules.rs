@@ -411,6 +411,19 @@ pub async fn running_run(pool: &SqlitePool, schedule_id: &str) -> Result<Option<
     Ok(row.map(run))
 }
 
+/// When the schedule's latest delivery started: its newest run that was
+/// not skipped. `None` when it has never delivered.
+pub async fn latest_delivery(pool: &SqlitePool, schedule_id: &str) -> Result<Option<i64>, DbError> {
+    let at: Option<i64> = sqlx::query_scalar(
+        "SELECT MAX(started_at) FROM schedule_runs
+         WHERE schedule_id = ?1 AND status != 'skipped'",
+    )
+    .bind(schedule_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(at)
+}
+
 /// Marks every run still recorded as running as failed with `error`: no
 /// run outlives the process that started it.
 pub async fn fail_unfinished_runs(

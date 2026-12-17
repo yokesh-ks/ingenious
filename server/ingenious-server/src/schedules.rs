@@ -132,6 +132,18 @@ async fn resume_schedule(
     Ok(Json(schedule))
 }
 
+/// Refuses a delivery asked for by hand that [`schedules::held_back`] would
+/// hold back.
+async fn refuse_held_back(state: &AppState, schedule: &Schedule) -> Result<(), ApiFailure> {
+    match schedules::held_back(&state.db, schedule, now_ms()).await? {
+        Some(why) => Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            format!("{why}; try again shortly"),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Ends a schedule: it never runs again, and its history stays.
 async fn end_schedule(
     State(state): State<Arc<AppState>>,
@@ -143,8 +155,8 @@ async fn end_schedule(
 }
 
 /// Starts a run straight away, outside the schedule's times, also while it
-/// is paused; refused while one of its runs is going and once it has
-/// ended. The next scheduled run stays as it was.
+/// is paused; refused once it has ended and when a scheduled delivery
+/// would be held back. The next scheduled run stays as it was.
 async fn run_now(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -152,12 +164,7 @@ async fn run_now(
     let schedule = schedules::get_schedule(&state.db, &id).await?;
     schedules::refuse_ended(&schedule)?;
     let _starting = STARTING.lock().await;
-    if schedules::running_run(&state.db, &id).await?.is_some() {
-        return Err(ApiFailure::new(
-            StatusCode::CONFLICT,
-            "a run of this schedule is still going; try again once it has finished",
-        ));
-    }
+    refuse_held_back(&state, &schedule).await?;
     let clock: Clock = Arc::new(now_ms);
     let now = clock();
     Ok(Json(
@@ -191,12 +198,7 @@ async fn retry_run(
         ));
     };
     let _starting = STARTING.lock().await;
-    if schedules::running_run(&state.db, &id).await?.is_some() {
-        return Err(ApiFailure::new(
-            StatusCode::CONFLICT,
-            "a run of this schedule is still going; try again once it has finished",
-        ));
-    }
+    refuse_held_back(&state, &schedule).await?;
     let clock: Clock = Arc::new(now_ms);
     Ok(Json(
         deliver(&state, &clock, &schedule, session_id, run.due_at, run.late).await?,
@@ -264,8 +266,9 @@ pub(crate) fn spawn(state: Arc<AppState>, clock: Clock) {
 
 /// Starts a run of every schedule due now and moves each one's next run to
 /// the rule's first time after now, so runs missed in the meantime collapse
-/// into this one. A schedule whose previous run is still going records a
-/// skipped run instead. With `catching_up`, the first look after Ingenious
+/// into this one, the latest. A delivery held back (less than a minute
+/// after the last, or while the last into the same session is still going)
+/// is recorded as skipped instead. With `catching_up`, the first look after Ingenious
 /// starts, the runs are marked late: they fell due while it was not
 /// running. Returns the runs recorded.
 pub(crate) async fn tick(
@@ -292,8 +295,8 @@ pub(crate) async fn tick(
             continue;
         }
         let _starting = STARTING.lock().await;
-        let run = match schedules::running_run(&state.db, &schedule.id).await {
-            Ok(Some(_)) => {
+        let run = match schedules::held_back(&state.db, &schedule, now).await {
+            Ok(Some(why)) => {
                 schedules::record_run(
                     &state.db,
                     NewRun {
@@ -304,7 +307,7 @@ pub(crate) async fn tick(
                         finished_at: Some(now),
                         status: ScheduleRunStatus::Skipped.as_str(),
                         late: catching_up,
-                        error: Some("the previous run was still going"),
+                        error: Some(why),
                     },
                 )
                 .await
@@ -1090,7 +1093,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_run_due_while_the_last_is_still_going_is_skipped() {
+    async fn a_delivery_into_one_session_coalesces_while_the_last_is_going() {
         let release = Arc::new(tokio::sync::Notify::new());
         let state = state_with(Arc::new(Waits(release.clone()))).await;
         let tz = new_york();
@@ -1101,6 +1104,7 @@ mod tests {
             "prompt": "Check",
             "rule": { "kind": "cron", "expression": "*/30 * * * *" },
             "model": model(),
+            "target": { "kind": "new_once" },
         }))
         .unwrap();
         let schedule = schedules::create_schedule(&state.db, &request, start, &tz)
@@ -1196,6 +1200,44 @@ mod tests {
         assert_eq!(after[0].id, run.id);
         assert_eq!(after[0].status, ScheduleRunStatus::Failed);
         assert_eq!(after[0].finished_at, Some(5));
+    }
+
+    #[tokio::test]
+    async fn a_new_target_overlaps_but_delivers_a_minute_apart_at_most() {
+        let release = Arc::new(tokio::sync::Notify::new());
+        let state = state_with(Arc::new(Waits(release.clone()))).await;
+        let tz = new_york();
+        let start = june_first(&tz, 8, 0);
+        let (now, clock) = fake_clock(start);
+        let request: CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Every half hour",
+            "prompt": "Check",
+            "rule": { "kind": "cron", "expression": "*/30 * * * *" },
+            "model": model(),
+        }))
+        .unwrap();
+        let schedule = schedules::create_schedule(&state.db, &request, start, &tz)
+            .await
+            .unwrap();
+
+        now.store(june_first(&tz, 8, 30), std::sync::atomic::Ordering::SeqCst);
+        let first = tick(&state, &clock, &tz, false).await.remove(0);
+        assert_eq!(first.status, ScheduleRunStatus::Running);
+        // Less than a minute after a delivery, another is held back.
+        let soon = june_first(&tz, 8, 30) + 59_000;
+        assert!(schedules::held_back(&state.db, &schedule, soon)
+            .await
+            .unwrap()
+            .unwrap()
+            .contains("less than a minute"));
+
+        // Each delivery has its own session, so the next one does not wait
+        // for the first to finish.
+        now.store(june_first(&tz, 9, 0), std::sync::atomic::Ordering::SeqCst);
+        let second = tick(&state, &clock, &tz, false).await.remove(0);
+        assert_eq!(second.status, ScheduleRunStatus::Running);
+        assert_ne!(second.session_id, first.session_id);
+        release.notify_waiters();
     }
 
     #[tokio::test]
@@ -1396,7 +1438,10 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::CONFLICT);
-        assert!(refused["error"].as_str().unwrap().contains("still going"));
+        assert!(refused["error"]
+            .as_str()
+            .unwrap()
+            .contains("less than a minute"));
         // Running now leaves the scheduled time as it was.
         let (_, listed) = send(
             reqwest::Method::GET,
