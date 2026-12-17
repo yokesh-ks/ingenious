@@ -497,65 +497,66 @@ fn QuestionForm(questions: Vec<Question>, onsubmit: EventHandler<Vec<QuestionAns
 /// the command and Copy, then its output, streamed while it runs.
 #[component]
 pub fn BashCard(tool: ToolItem) -> Element {
+    use crate::ai_elements::{
+        RunState, StackTraceView, Terminal, TerminalLine, TestResults, stack_trace, test_results,
+    };
     let command = field(Some(&tool.args), "command")
         .unwrap_or_default()
         .to_string();
     let cwd = field(tool.meta.as_ref(), "cwd").map(|c| base_name(c).to_string());
     let failed = tool.status == ToolStatus::Error || tool.exit_code.is_some_and(|code| code != 0);
     let running = tool.status == ToolStatus::Running;
-    let (state, dot) = if running {
-        (
-            t("chat.bashCard.running"),
-            "animate-pulse bg-muted-foreground/50",
-        )
+    let state = if running {
+        RunState::Running
     } else if failed {
-        (t("chat.bashCard.failed"), "bg-red-500")
+        RunState::Failed
     } else {
-        (t("common.done"), "bg-green-500")
+        RunState::Done
     };
     let no_start = tool.status == ToolStatus::Error && tool.lines.is_empty();
+    let lines: Vec<TerminalLine> = tool
+        .lines
+        .iter()
+        .map(|line| TerminalLine {
+            text: line.text.clone(),
+            stderr: line.stream == OutputStream::Stderr,
+        })
+        .collect();
+    // What the command printed, read once it has finished: a test run is
+    // summed up and a stack trace drawn above the raw output.
+    let printed = if running || no_start {
+        None
+    } else {
+        Some(tool.output.clone().unwrap_or_else(|| {
+            tool.lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
+        }))
+    };
+    let tests = printed.as_deref().and_then(test_results::parse);
+    let trace = printed
+        .as_deref()
+        .filter(|_| failed && tests.is_none())
+        .and_then(stack_trace::parse)
+        .filter(|trace| !trace.frames.is_empty());
     rsx! {
-        div { class: "{CARD} font-mono text-[11px] leading-4",
-            div { class: "flex items-center gap-2 px-3.5 py-2.5",
-                span { aria_hidden: "true", class: "size-2.5 shrink-0 rounded-full {dot}" }
-                span { "data-testid": "run-state", class: "sr-only", "{state}" }
-                div { class: "flex min-w-0 flex-1 items-baseline gap-2",
-                    if let Some(cwd) = cwd {
-                        span { class: "shrink-0 text-muted-foreground", "{cwd}" }
-                    }
-                    span { "data-testid": "shell-command", class: "truncate", "{command}" }
-                }
-                CopyButton { text: command.clone() }
+        div { class: "flex flex-col gap-1.5",
+            if let Some(summary) = tests {
+                TestResults { summary }
             }
-            if no_start {
-                p { class: "px-3.5 pb-3 pl-[30px] text-destructive", {tool.output.clone().unwrap_or_default()} }
-            } else {
-                div { class: "max-h-56 overflow-auto px-3.5 pb-3 pl-[30px]",
-                    if tool.hidden_lines > 0 {
-                        p { class: "mb-1 text-muted-foreground",
-                            {tf("chat.bashCard.earlierLinesNotShown", &[("hiddenLines", &tool.hidden_lines.to_string())])}
-                        }
-                    }
-                    if !tool.lines.is_empty() {
-                        div { "data-testid": "shell-output", class: "whitespace-pre",
-                            for (i, line) in tool.lines.iter().enumerate() {
-                                div {
-                                    key: "{i}",
-                                    "data-stream": if line.stream == OutputStream::Stderr { "stderr" } else { "stdout" },
-                                    class: if line.stream == OutputStream::Stderr { "text-amber-600 dark:text-amber-400" } else { "" },
-                                    "{line.text}"
-                                }
-                            }
-                        }
-                    } else if !running {
-                        p { class: "text-muted-foreground", {t("chat.bashCard.noOutput")} }
-                    }
-                    if let Some(code) = tool.exit_code.filter(|code| *code != 0) {
-                        p { class: "mt-1 font-medium text-destructive",
-                            {tf("chat.bashCard.exitCode", &[("exitCode", &code.to_string())])}
-                        }
-                    }
-                }
+            if let Some(trace) = trace {
+                StackTraceView { trace }
+            }
+            Terminal {
+                command,
+                cwd,
+                lines,
+                state,
+                hidden_lines: tool.hidden_lines,
+                exit_code: tool.exit_code,
+                error: no_start.then(|| tool.output.clone().unwrap_or_default()),
             }
         }
     }
@@ -1067,6 +1068,45 @@ mod tests {
         assert!(html.contains("data-stream=\"stderr\""));
         assert!(html.contains(&tf("chat.bashCard.exitCode", &[("exitCode", "2")])));
         assert!(html.contains(">app<"));
+    }
+
+    #[test]
+    fn a_test_run_is_summed_up_and_a_panic_drawn_as_a_stack_trace() {
+        let html = render(|| {
+            let mut bash = tool("bash");
+            bash.args = json!({"command": "cargo test"});
+            bash.output = Some("test a::one ... ok\ntest a::two ... FAILED\ntest result: FAILED. 1 passed; 1 failed; 0 ignored\n".into());
+            bash.exit_code = Some(101);
+            bash.status = ToolStatus::Done;
+            rsx! { BashCard { tool: bash } }
+        });
+        assert!(html.contains("data-slot=\"test-results\""), "{html}");
+        assert!(html.contains("1 test failed"), "{html}");
+        assert!(html.contains("data-slot=\"terminal\""), "{html}");
+
+        let html = render(|| {
+            let mut bash = tool("bash");
+            bash.args = json!({"command": "cargo run"});
+            bash.output = Some("thread 'main' panicked at src/main.rs:4:5:\nboom\n".into());
+            bash.exit_code = Some(101);
+            bash.status = ToolStatus::Done;
+            rsx! { BashCard { tool: bash } }
+        });
+        assert!(html.contains("data-slot=\"stack-trace\""), "{html}");
+        assert!(!html.contains("data-slot=\"test-results\""), "{html}");
+
+        let html = render(|| {
+            let mut bash = tool("bash");
+            bash.args = json!({"command": "ls"});
+            bash.output = Some("a\nb\n".into());
+            bash.exit_code = Some(0);
+            bash.status = ToolStatus::Done;
+            rsx! { BashCard { tool: bash } }
+        });
+        assert!(
+            !html.contains("test-results") && !html.contains("stack-trace"),
+            "{html}"
+        );
     }
 
     #[test]

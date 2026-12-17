@@ -128,3 +128,134 @@ pub fn MarkdownMessage() -> Element {
         crate::markdown::Markdown { text: SAMPLE.to_string() }
     }
 }
+
+/// A finished command, a running one and one that failed.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn TerminalStates() -> Element {
+    use crate::ai_elements::{RunState, Terminal, TerminalLine};
+    let line = |text: &str, stderr: bool| TerminalLine {
+        text: text.into(),
+        stderr,
+    };
+    rsx! {
+        div { class: "flex flex-col gap-3",
+            Terminal {
+                command: "ls -la",
+                cwd: Some("app".to_string()),
+                lines: vec![line("total 8", false), line("\u{1b}[34msrc\u{1b}[0m", false)],
+                state: RunState::Done,
+                exit_code: Some(0),
+            }
+            Terminal {
+                command: "npm install",
+                lines: vec![line("added 120 packages", false)],
+                state: RunState::Running,
+                hidden_lines: 40,
+            }
+            Terminal {
+                command: "make build",
+                lines: vec![line("error: missing target", true)],
+                state: RunState::Failed,
+                exit_code: Some(2),
+            }
+        }
+    }
+}
+
+/// A panic's message and frames.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn StackTraceDemo() -> Element {
+    let trace = crate::ai_elements::stack_trace::parse(
+        "thread 'main' panicked at src/main.rs:4:5:\nindex out of bounds\nstack backtrace:\n   0: app::run\n             at ./src/lib.rs:10:9\n",
+    )
+    .unwrap_or(crate::ai_elements::StackTrace {
+        message: String::new(),
+        frames: Vec::new(),
+    });
+    rsx! {
+        crate::ai_elements::StackTraceView { trace, open: true }
+    }
+}
+
+/// A failing run and a passing one, read from `cargo test` output.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn TestResultsDemo() -> Element {
+    let failing = crate::ai_elements::test_results::parse(
+        "test a::adds ... ok\ntest a::subtracts ... FAILED\ntest a::later ... ignored\ntest result: FAILED. 1 passed; 1 failed; 1 ignored\n",
+    )
+    .unwrap_or_default();
+    let passing = crate::ai_elements::test_results::parse(
+        "test result: ok. 42 passed; 0 failed; 0 ignored\n",
+    )
+    .unwrap_or_default();
+    rsx! {
+        div { class: "flex flex-col gap-3",
+            crate::ai_elements::TestResults { summary: failing }
+            crate::ai_elements::TestResults { summary: passing }
+        }
+    }
+}
+
+/// Messages waiting behind a running turn.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn QueueDemo() -> Element {
+    use crate::ai_elements::{Queue, QueueItem, QueueState};
+    let mut items = use_signal(|| {
+        vec![
+            QueueItem {
+                label: "Read the failing test".into(),
+                state: QueueState::Done,
+            },
+            QueueItem {
+                label: "Fix the date parser".into(),
+                state: QueueState::Running,
+            },
+            QueueItem {
+                label: "Also update the changelog".into(),
+                state: QueueState::Waiting,
+            },
+            QueueItem {
+                label: "Then open a pull request".into(),
+                state: QueueState::Waiting,
+            },
+        ]
+    });
+    rsx! {
+        Queue {
+            title: "Queued",
+            items: items(),
+            onremove: move |i: usize| {
+                items.write().remove(i);
+            },
+        }
+    }
+}
+
+/// Reasoning steps, folded and opened.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn ChainOfThoughtDemo() -> Element {
+    use crate::ai_elements::{ChainOfThought, Thought, ThoughtState};
+    let steps = vec![
+        Thought {
+            label: "Read the bug report".into(),
+            detail: Some("The date shows a day late.".into()),
+            state: ThoughtState::Done,
+        },
+        Thought {
+            label: "Find where dates are parsed".into(),
+            detail: None,
+            state: ThoughtState::Active,
+        },
+        Thought {
+            label: "Write a test for the time zone".into(),
+            detail: None,
+            state: ThoughtState::Pending,
+        },
+    ];
+    rsx! {
+        div { class: "flex flex-col gap-4",
+            ChainOfThought { steps: steps.clone() }
+            ChainOfThought { steps, open: true }
+        }
+    }
+}

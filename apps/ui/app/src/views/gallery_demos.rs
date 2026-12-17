@@ -747,4 +747,29 @@ pub const DEMOS: &[Demo] = &[
         name: "markdown_message",
         render: gallery_agent::MarkdownMessage,
     },
+    Demo {
+        component: "terminal",
+        name: "terminal_states",
+        render: gallery_agent::TerminalStates,
+    },
+    Demo {
+        component: "stack_trace",
+        name: "stack_trace",
+        render: gallery_agent::StackTraceDemo,
+    },
+    Demo {
+        component: "test_results",
+        name: "test_results",
+        render: gallery_agent::TestResultsDemo,
+    },
+    Demo {
+        component: "queue",
+        name: "queue",
+        render: gallery_agent::QueueDemo,
+    },
+    Demo {
+        component: "chain_of_thought",
+        name: "chain_of_thought",
+        render: gallery_agent::ChainOfThoughtDemo,
+    },
 ];

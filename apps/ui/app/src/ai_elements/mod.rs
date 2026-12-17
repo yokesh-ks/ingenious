@@ -3,12 +3,22 @@
 //! the shared step shape every agent step renders through, and the
 //! session indicator.
 
+pub mod chain_of_thought;
 pub mod dot_matrix;
+pub mod queue;
 pub mod session_indicator;
+pub mod stack_trace;
+pub mod terminal;
+pub mod test_results;
 pub mod trace;
 
+pub use chain_of_thought::{ChainOfThought, Thought, ThoughtState};
 pub use dot_matrix::{DotMatrix, DotMatrixState};
+pub use queue::{Queue, QueueItem, QueueState};
 pub use session_indicator::{SessionActivity, SessionIndicator};
+pub use stack_trace::{StackTrace, StackTraceView};
+pub use terminal::{RunState, Terminal, TerminalLine};
+pub use test_results::{TestResults, TestSummary};
 pub use trace::{StepKind, StepState, Trace, TraceStep};
 
 #[cfg(test)]

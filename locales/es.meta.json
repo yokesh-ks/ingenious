@@ -1,6 +1,18 @@
 {
   "name": "Español",
   "strings": {
+    "aiElements.chainOfThought.more": {
+      "source": "12bd39659db238c4",
+      "status": "draft"
+    },
+    "aiElements.chainOfThought.steps.one": {
+      "source": "3d127307f81766da",
+      "status": "draft"
+    },
+    "aiElements.chainOfThought.steps.other": {
+      "source": "ddc01f8a8fc3712b",
+      "status": "draft"
+    },
     "aiElements.dotMatrix.connecting": {
       "source": "4b052cb287d81da7",
       "status": "draft"
@@ -87,6 +99,74 @@
     },
     "aiElements.messageScroller.scrollToStart": {
       "source": "cca81820ed44163d",
+      "status": "draft"
+    },
+    "aiElements.queue.remove": {
+      "source": "af124224848a040f",
+      "status": "draft"
+    },
+    "aiElements.queue.waiting.one": {
+      "source": "e73f2ffb6eb873d3",
+      "status": "draft"
+    },
+    "aiElements.queue.waiting.other": {
+      "source": "e73f2ffb6eb873d3",
+      "status": "draft"
+    },
+    "aiElements.stackTrace.hideFrames": {
+      "source": "a2824693cfc8bbdc",
+      "status": "draft"
+    },
+    "aiElements.stackTrace.showFrames.one": {
+      "source": "260072c86a31a21a",
+      "status": "draft"
+    },
+    "aiElements.stackTrace.showFrames.other": {
+      "source": "c465738c7256f86b",
+      "status": "draft"
+    },
+    "aiElements.testResults.failed.one": {
+      "source": "98ed8fd7af982ded",
+      "status": "draft"
+    },
+    "aiElements.testResults.failed.other": {
+      "source": "c836991b98ae536e",
+      "status": "draft"
+    },
+    "aiElements.testResults.failedCount.one": {
+      "source": "6a4b6cabb94cee21",
+      "status": "draft"
+    },
+    "aiElements.testResults.failedCount.other": {
+      "source": "6a4b6cabb94cee21",
+      "status": "draft"
+    },
+    "aiElements.testResults.noCases": {
+      "source": "006711c3c19be8e6",
+      "status": "draft"
+    },
+    "aiElements.testResults.passed.one": {
+      "source": "c2c1b6e834b51ee8",
+      "status": "draft"
+    },
+    "aiElements.testResults.passed.other": {
+      "source": "df8e1170af55326a",
+      "status": "draft"
+    },
+    "aiElements.testResults.passedCount.one": {
+      "source": "a74e2fbc9696bfec",
+      "status": "draft"
+    },
+    "aiElements.testResults.passedCount.other": {
+      "source": "a74e2fbc9696bfec",
+      "status": "draft"
+    },
+    "aiElements.testResults.skippedCount.one": {
+      "source": "9b680068cc351fe0",
+      "status": "draft"
+    },
+    "aiElements.testResults.skippedCount.other": {
+      "source": "9b680068cc351fe0",
       "status": "draft"
     },
     "api.cannotReachServer": {
