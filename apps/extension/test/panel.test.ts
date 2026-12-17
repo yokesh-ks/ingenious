@@ -35,6 +35,7 @@ test("an unpaired panel says how to pair", () => {
   assert.equal(text.title, "Not paired yet");
   assert.ok(text.detail.includes("Settings → Pairing"));
   const pairing = { host: "http://127.0.0.1:3000", deviceId: "d1", token: "t1", pairedAt: 0 };
-  assert.ok(statusText({ kind: "paired", pairing, granted: [] }).detail.includes("Remote Control"));
+  assert.ok(statusText({ kind: "paired", pairing, granted: [] }).detail.includes("turn on Chat"));
+  assert.ok(!statusText({ kind: "paired", pairing, granted: ["chat"] }).detail.includes("Remote Control"));
   assert.equal(statusText({ kind: "revoked", host: pairing.host }).title, "Unpaired on the host");
 });

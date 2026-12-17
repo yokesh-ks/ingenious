@@ -46,4 +46,23 @@ declare namespace chrome {
     }
     function request(permissions: Permissions): Promise<boolean>;
   }
+
+  namespace tabs {
+    interface Tab {
+      id?: number;
+      url?: string;
+      title?: string;
+    }
+    function query(query: { active?: boolean; lastFocusedWindow?: boolean }): Promise<Tab[]>;
+  }
+
+  namespace scripting {
+    interface InjectionResult<T> {
+      result?: T;
+    }
+    function executeScript<T>(injection: {
+      target: { tabId: number };
+      func: () => T;
+    }): Promise<InjectionResult<T>[]>;
+  }
 }

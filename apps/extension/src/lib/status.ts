@@ -20,9 +20,9 @@ export function statusText(link: Link): StatusText {
       return {
         title: "Paired",
         detail:
-          link.granted.length > 0
+          link.granted.includes("chat")
             ? `Connected to Ingenious at ${link.pairing.host}.`
-            : `Connected to Ingenious at ${link.pairing.host}. Turn on what this browser may do in Settings → Remote Control.`,
+            : `Connected to Ingenious at ${link.pairing.host}. To chat from here, turn on Chat for this browser in Settings → Remote Control.`,
       };
     case "unreachable":
       return {

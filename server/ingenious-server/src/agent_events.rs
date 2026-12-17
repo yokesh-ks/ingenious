@@ -34,6 +34,10 @@ pub fn router() -> Router<Arc<AppState>> {
             "/sessions/{id}/agent-events/approvals/{call_id}",
             post(answer_approval).options(preflight),
         )
+        .route(
+            "/sessions/{id}/agent-events/messages",
+            post(send_message).options(preflight),
+        )
 }
 
 /// Whether `path` is one of this module's routes, under `/api`.
@@ -41,7 +45,9 @@ pub(crate) fn is_agent_events(path: &str) -> bool {
     path.strip_prefix("/api/sessions/")
         .and_then(|rest| rest.split_once('/'))
         .is_some_and(|(_, rest)| {
-            rest == "agent-events" || rest.starts_with("agent-events/approvals/")
+            rest == "agent-events"
+                || rest == "agent-events/messages"
+                || rest.starts_with("agent-events/approvals/")
         })
 }
 
@@ -168,6 +174,65 @@ fn answer_to(
     }
 }
 
+/// The body of a message sent to a session.
+#[derive(Debug, Deserialize)]
+struct Message {
+    text: String,
+    /// False sends a quick answer, with no tools offered (PRD §6.2 Chats).
+    #[serde(default = "offer_tools")]
+    tools: bool,
+}
+
+fn offer_tools() -> bool {
+    true
+}
+
+/// Sends the user's message to a session (#581), the way the app's socket
+/// does, so a client of the stream alone, such as the browser extension,
+/// can chat. 202 once the session has it; the run shows on the stream.
+async fn send_message(
+    State(state): State<Arc<AppState>>,
+    cross: CrossOrigin,
+    Path(id): Path<String>,
+    Json(message): Json<Message>,
+) -> Response {
+    cross.expose(send_to(&state, id, message).await.into_response())
+}
+
+async fn send_to(state: &AppState, id: String, message: Message) -> Result<StatusCode, ApiFailure> {
+    if message.text.trim().is_empty() {
+        return Err(
+            ApiFailure::new(StatusCode::BAD_REQUEST, "the message is empty").code("empty_message"),
+        );
+    }
+    known_session(state, &id).await?;
+    crate::routes::handle_message(
+        state,
+        api_types::ClientMessage::SendMessage {
+            session_id: id,
+            text: message.text,
+            tools: message.tools,
+            skill: None,
+            images: Vec::new(),
+        },
+    )
+    .await;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// 404 `session_not_found` unless the session exists.
+async fn known_session(state: &AppState, id: &str) -> Result<(), ApiFailure> {
+    let known = db::get_session(&state.db, id)
+        .await
+        .map_err(ProjectError::from)?
+        .is_some();
+    if known {
+        Ok(())
+    } else {
+        Err(ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found"))
+    }
+}
+
 #[derive(Debug, Default, Deserialize)]
 struct StreamQuery {
     /// Resume after this sequence number; `Last-Event-ID` does the same.
@@ -207,15 +272,7 @@ async fn stream_of(
     query: StreamQuery,
     headers: HeaderMap,
 ) -> Result<Response, ApiFailure> {
-    let known = db::get_session(&state.db, &id)
-        .await
-        .map_err(ProjectError::from)?
-        .is_some();
-    if !known {
-        return Err(
-            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
-        );
-    }
+    known_session(&state, &id).await?;
     let after = resume_after(&query, &headers);
     // Subscribing before reading the log means nothing published in
     // between is missed; the stream drops what the log already gave.
@@ -637,12 +694,102 @@ mod tests {
         assert_eq!(allowed_origin(&own), None);
     }
 
+    fn post_json(
+        uri: &str,
+        body: &str,
+        origin: Option<&str>,
+        token: Option<&str>,
+    ) -> axum::http::Request<Body> {
+        let mut request = from_page("POST", uri, origin);
+        let headers = request.headers_mut();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        if let Some(token) = token {
+            headers.insert(
+                header::AUTHORIZATION,
+                HeaderValue::from_str(&format!("Bearer {token}")).unwrap(),
+            );
+        }
+        *request.body_mut() = Body::from(body.to_string());
+        request
+    }
+
+    #[tokio::test]
+    async fn a_message_sent_over_http_starts_the_run_on_the_stream() {
+        use tower::ServiceExt;
+        let (state, id) = state().await;
+        let app = router().with_state(state.clone());
+        let stream = open(&state, &id, StreamQuery::default(), HeaderMap::new()).await;
+        let uri = format!("/sessions/{id}/agent-events/messages");
+        let sent = app
+            .clone()
+            .oneshot(post_json(
+                &uri,
+                r#"{"text":"Summarise this page"}"#,
+                None,
+                None,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(sent.status(), StatusCode::ACCEPTED);
+        let first = &read(stream, 1).await[0];
+        assert!(
+            matches!(
+                first.event,
+                AgentEvent::RunStarted { .. } | AgentEvent::Error { .. }
+            ),
+            "the run, or why it couldn't start, shows on the stream: {first:?}"
+        );
+
+        let empty = app
+            .clone()
+            .oneshot(post_json(&uri, r#"{"text":"  "}"#, None, None))
+            .await
+            .unwrap();
+        assert_eq!(empty.status(), StatusCode::BAD_REQUEST);
+        let unknown = app
+            .oneshot(post_json(
+                "/sessions/nope/agent-events/messages",
+                r#"{"text":"hi"}"#,
+                None,
+                None,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn another_site_sends_a_message_only_with_a_token_that_may_chat() {
+        use tower::ServiceExt;
+        let (state, id) = state().await;
+        let app = router().with_state(state.clone());
+        let uri = format!("/sessions/{id}/agent-events/messages");
+        let extension = Some("chrome-extension://abcdefghijklmnopabcdefghijklmnop");
+        let refused = app
+            .clone()
+            .oneshot(post_json(&uri, r#"{"text":"hi"}"#, extension, None))
+            .await
+            .unwrap();
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+        let token = paired(&state, "chat").await;
+        let sent = app
+            .oneshot(post_json(&uri, r#"{"text":"hi"}"#, extension, Some(&token)))
+            .await
+            .unwrap();
+        assert_eq!(sent.status(), StatusCode::ACCEPTED);
+        assert_eq!(allowed_origin(&sent), extension);
+    }
+
     #[test]
     fn only_the_agent_event_routes_are_named() {
         assert!(is_agent_events("/api/sessions/s1/agent-events"));
         assert!(is_agent_events(
             "/api/sessions/s1/agent-events/approvals/c1"
         ));
+        assert!(is_agent_events("/api/sessions/s1/agent-events/messages"));
         assert!(!is_agent_events("/api/sessions/s1/messages"));
         assert!(!is_agent_events("/api/sessions/s1/agent-events-x"));
         assert!(!is_agent_events("/api/settings"));

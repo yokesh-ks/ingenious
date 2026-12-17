@@ -10,7 +10,7 @@ export interface Sent {
   body: unknown;
 }
 
-export type Answer = { status: number; body?: unknown } | "down";
+export type Answer = { status: number; body?: unknown; sse?: string } | "down";
 
 export function fakeFetch(answer: (sent: Sent) => Answer): { fetch: Fetch; sent: Sent[] } {
   const sent: Sent[] = [];
@@ -24,6 +24,9 @@ export function fakeFetch(answer: (sent: Sent) => Answer): { fetch: Fetch; sent:
     sent.push(request);
     const reply = answer(request);
     if (reply === "down") throw new TypeError("Failed to fetch");
+    if (reply.sse !== undefined) {
+      return new Response(reply.sse, { status: reply.status, headers: { "content-type": "text/event-stream" } });
+    }
     return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
   };
   return { fetch, sent };

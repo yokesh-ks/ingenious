@@ -306,7 +306,7 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
     }
 }
 
-async fn handle_message(state: &AppState, message: ClientMessage) {
+pub(crate) async fn handle_message(state: &AppState, message: ClientMessage) {
     if crate::remote::forward(state, &message).await {
         return;
     }

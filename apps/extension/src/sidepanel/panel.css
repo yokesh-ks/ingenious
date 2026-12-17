@@ -94,3 +94,91 @@ button:disabled {
 [hidden] {
   display: none !important;
 }
+
+#chat {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+#messages li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+#messages li.user {
+  background: color-mix(in srgb, #2563eb 14%, transparent);
+  justify-self: end;
+  max-width: 85%;
+}
+
+#messages li.user.pending {
+  opacity: 0.6;
+}
+
+#messages li.assistant {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+#messages li.note {
+  font-size: 12px;
+  opacity: 0.7;
+  padding: 0 2px;
+}
+
+#messages .page {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+#messages li.working {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+#composer {
+  display: grid;
+  gap: 6px;
+}
+
+textarea {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-row .spacer {
+  flex: 1;
+}
+
+.attach {
+  font-weight: normal;
+  font-size: 12px;
+}
+
+#chat-error {
+  margin: 0;
+  color: #dc2626;
+}

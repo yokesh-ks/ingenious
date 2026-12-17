@@ -8,9 +8,9 @@ with the local host through Settings → Pairing. Work is tracked by Epic
 It is a Manifest V3 extension written in TypeScript with no framework and
 no runtime dependencies, compiled by `tsc` alone
 ([ADR 0031](../../docs/decisions/0031-build-the-chrome-extension-with-typescript-and-no-framework.md)).
-So far it has a toolbar button that opens a side panel, and pairing with
-the host; chat, capture and browser actions come with the stories under
-the epic.
+So far it has a toolbar button that opens a side panel, pairing with the
+host, and chat in the panel; capture and browser actions come with the
+stories under the epic.
 
 ## Build and load it
 
@@ -51,6 +51,29 @@ and says the browser was revoked. See
 
 After a rebuild, click the reload button on the extension's card.
 
+## Chat in the side panel
+
+A paired browser chats only after Chat is turned on for it in Settings →
+Remote Control; until then the panel says so. Then the panel shows a
+message box:
+
+- Type a message and press Enter (Shift+Enter for a new line). The first
+  message makes a new chat on the host, so it shows in the host's chat
+  history like any other, and the reply streams into the panel.
+- Tick **Attach this page** to send the current tab's title, address and
+  text with the message (at most 20,000 characters of text). The page is
+  read only when you send with the box ticked; nothing is read in the
+  background. Chrome's own pages can't be read.
+- **New chat** starts a fresh chat with the next message. Reopening the
+  panel shows the chat it used last, if the host still has it.
+
+The panel sends with `POST /api/sessions/{id}/agent-events/messages` and
+follows the reply on the session's event stream, using the device token
+(see [docs/protocol/agent-events.md](../../docs/protocol/agent-events.md)).
+Reading the page uses Chrome's `activeTab` grant from clicking the
+toolbar button; if Chrome hasn't granted it for the tab, the panel asks
+you to click the Ingenious button on that page and send again.
+
 ## Checks
 
 ```sh
@@ -71,7 +94,7 @@ files, and it may ask only for the permissions on the allow-list in
 | `src/manifest.json` | The manifest, copied into `dist/` |
 | `src/background.ts` | The service worker |
 | `src/sidepanel/` | The side panel page, its script and its style |
-| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage and the panel's state |
+| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream and page context |
 | `src/chrome.d.ts` | The Chrome API calls the extension makes |
 | `tools/manifest-check.ts` | The build's manifest check and permission allow-list |
 | `scripts/` | The build and lint scripts |

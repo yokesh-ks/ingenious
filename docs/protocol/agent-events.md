@@ -51,10 +51,30 @@ tool call, the same way the app's socket does (issue #658).
 - `404` with code `approval_not_found` when nothing waits on that call.
 - Another device needs a token with the Chat capability, as for the stream.
 
+## Sending a message
+
+```
+POST /api/sessions/{id}/agent-events/messages
+Content-Type: application/json
+
+{"text": "Summarise this page"}
+```
+
+Sends the user's message to the session, the same way the app's socket
+does: it starts a run, or steers the running one (issue #581). `tools` is
+optional; `false` sends a quick answer, with no tools offered.
+
+- `202` once the session has it. The run shows on the stream, starting
+  with `run_started`, or `error` when it can't start.
+- `400` with code `empty_message` when `text` is blank.
+- `404` with code `session_not_found` when the session doesn't exist.
+- Another device needs a token with the Chat capability, as for the stream.
+
 ## Pages on another origin
 
 The bridges in `packages/agent-bridge` run on web pages that are not the
-host's own. Both routes above answer such a page (issue #658):
+host's own, and the Chrome extension runs on its own origin. The routes
+above answer such a page (issues #658, #581):
 
 - A preflight (`OPTIONS`) gets `Access-Control-Allow-Origin` for the page's
   origin, methods `GET, POST` and headers `authorization, content-type,
