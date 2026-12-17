@@ -1,15 +1,20 @@
 //! Reviewer (PRD 2.0 §12). R1 (#536): its configuration, kept in the
 //! settings table, and the repositories the GitHub connection can reach.
+//! R4 (#539): the review jobs.
 
 use std::sync::Arc;
 
-use api_types::{ReviewDefaults, ReviewRepo, ReviewRepos, ReviewerConfig};
+use api_types::{
+    ReviewDefaults, ReviewJob, ReviewJobState, ReviewRepo, ReviewRepos, ReviewTrigger,
+    ReviewVerdict, ReviewerConfig,
+};
 use axum::{
     extract::{Query, State},
     http::StatusCode,
     routing::get,
     Json, Router,
 };
+use db::review_jobs::{self, ReviewJobRow};
 use serde::Deserialize;
 use services::reviewer;
 
@@ -23,6 +28,84 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/reviewer/config", get(config).put(save))
         .route("/api/reviewer/repos", get(repos))
         .route("/api/reviewer/effective", get(effective))
+        .route("/api/reviewer/jobs", get(jobs))
+}
+
+/// Jobs listed at most.
+const MAX_JOBS: i64 = 500;
+
+/// A stored job as the API shows it.
+pub fn job_from_row(row: ReviewJobRow) -> ReviewJob {
+    ReviewJob {
+        trigger: match row.trigger.as_str() {
+            "pushed" => ReviewTrigger::Pushed,
+            "retry" => ReviewTrigger::Retry,
+            "rerun" => ReviewTrigger::Rerun,
+            _ => ReviewTrigger::Opened,
+        },
+        state: ReviewJobState::parse(&row.state).unwrap_or(ReviewJobState::Failed),
+        verdict: match row.verdict.as_deref() {
+            Some("changes_requested") => Some(ReviewVerdict::ChangesRequested),
+            Some("commented") => Some(ReviewVerdict::Commented),
+            _ => None,
+        },
+        id: row.id,
+        repo: row.repo,
+        number: row.number,
+        title: row.title,
+        author: row.author,
+        url: row.url,
+        head_sha: row.head_sha,
+        findings: row.findings,
+        summary: row.summary,
+        review_url: row.review_url,
+        error: row.error,
+        provider: row.provider,
+        model: row.model,
+        created_at: row.created_at,
+        started_at: row.started_at,
+        finished_at: row.finished_at,
+    }
+}
+
+#[derive(Deserialize)]
+struct JobsQuery {
+    repo: Option<String>,
+    state: Option<String>,
+    limit: Option<i64>,
+}
+
+/// `GET /api/reviewer/jobs?repo=owner/name&state=failed&limit=100`: the
+/// newest jobs first (#539).
+async fn jobs(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<JobsQuery>,
+) -> Result<Json<Vec<ReviewJob>>, ApiFailure> {
+    let repo = query
+        .repo
+        .as_deref()
+        .map(str::trim)
+        .filter(|r| !r.is_empty());
+    let wanted = query
+        .state
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if wanted.is_some_and(|s| ReviewJobState::parse(s).is_none()) {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "state must be queued, running, done or failed",
+        ));
+    }
+    let filter = review_jobs::Filter {
+        repo,
+        state: wanted,
+    };
+    let limit = query.limit.unwrap_or(200).clamp(1, MAX_JOBS);
+    let rows = review_jobs::list_where(&state.db, filter, limit)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    Ok(Json(rows.into_iter().map(job_from_row).collect()))
 }
 
 /// The saved configuration, or the defaults.
@@ -177,6 +260,10 @@ mod tests {
     }
 
     async fn start(token: Option<&str>, github_api: String) -> String {
+        start_with(token, github_api).await.0
+    }
+
+    async fn start_with(token: Option<&str>, github_api: String) -> (String, Arc<AppState>) {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static N: AtomicUsize = AtomicUsize::new(0);
         crate::test_support::chat_data_dir();
@@ -205,9 +292,64 @@ mod tests {
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let app = router().with_state(state);
+        let app = router().with_state(state.clone());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        format!("http://{addr}/api/reviewer")
+        (format!("http://{addr}/api/reviewer"), state)
+    }
+
+    #[tokio::test]
+    async fn the_jobs_list_filters_by_repository_and_state() {
+        let (base, state) = start_with(None, "http://127.0.0.1:9".into()).await;
+        let client = reqwest::Client::new();
+        for (repo, sha) in [("acme/web", "a1"), ("acme/web", "a2"), ("acme/api", "b1")] {
+            let job = review_jobs::NewJob {
+                repo,
+                number: 7,
+                title: "Fix the login",
+                author: "dev",
+                url: "https://github.com/acme/web/pull/7",
+                head_sha: sha,
+            };
+            review_jobs::add(&state.db, job, 1).await.unwrap();
+        }
+        let first = review_jobs::list(&state.db, 10)
+            .await
+            .unwrap()
+            .pop()
+            .unwrap();
+        review_jobs::fail(&state.db, &first.id, "no model", 2)
+            .await
+            .unwrap();
+
+        let all: Vec<ReviewJob> = client
+            .get(format!("{base}/jobs"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[0].repo, "acme/api");
+        assert_eq!(all[1].trigger, ReviewTrigger::Pushed);
+        let failed: Vec<ReviewJob> = client
+            .get(format!("{base}/jobs?repo=acme/web&state=failed"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].state, ReviewJobState::Failed);
+        assert_eq!(failed[0].trigger, ReviewTrigger::Opened);
+        assert_eq!(failed[0].error.as_deref(), Some("no model"));
+        let bad = client
+            .get(format!("{base}/jobs?state=lost"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), 400);
     }
 
     #[tokio::test]

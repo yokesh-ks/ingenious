@@ -38,3 +38,17 @@ A job fails, with the reason kept, when no model is configured, GitHub
 refuses a request, the model's answer cannot be read, or a newer push
 replaced the commit first. Jobs still running when the host stops are
 marked failed when it starts again.
+
+## Jobs
+
+Reviewer opens on **Jobs**, the newest first. Each job shows its pull
+request, what started it (a new pull request, a new push, a retry or a
+re-run), its status, the model it used and when it was queued; a finished
+job also shows whether it requested changes and how many findings it had,
+and a failed one shows why. Filter by repository and status, and turn
+**Group by pull request** off to see one flat list. While a job is queued or
+running the list reads again every five seconds, otherwise every thirty.
+
+`GET /api/reviewer/jobs` returns the same list, newest first, and takes
+`repo=owner/name`, `state=queued|running|done|failed` and `limit` (up to
+500, 200 by default).

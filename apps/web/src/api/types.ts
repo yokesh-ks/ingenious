@@ -832,6 +832,22 @@ connected: boolean, repos: Array<ReviewRepo>,
  */
 error: string | null, };
 
+export type ReviewJobState = "queued" | "running" | "done" | "failed";
+
+export type ReviewTrigger = "opened" | "pushed" | "retry" | "rerun";
+
+export type ReviewVerdict = "commented" | "changes_requested";
+
+export type ReviewJob = { id: string, 
+/**
+ * `owner/name`.
+ */
+repo: string, number: bigint, title: string, author: string, url: string, head_sha: string, trigger: ReviewTrigger, state: ReviewJobState, verdict: ReviewVerdict | null, findings: bigint, summary: string | null, review_url: string | null, error: string | null, provider: string | null, model: string | null, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+created_at: bigint, started_at: bigint | null, finished_at: bigint | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

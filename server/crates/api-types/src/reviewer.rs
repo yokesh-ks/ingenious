@@ -1,5 +1,5 @@
 //! Reviewer (PRD 2.0 §12): automated AI reviews of the developer's pull
-//! requests. R1 (#536) is its configuration.
+//! requests: its configuration (#536, #537) and its review jobs (#539).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -160,4 +160,83 @@ pub struct ReviewRepos {
     pub repos: Vec<ReviewRepo>,
     /// Why the list could not be read, when it could not.
     pub error: Option<String>,
+}
+
+/// Where a review job stands (#539).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewJobState {
+    #[default]
+    Queued,
+    Running,
+    Done,
+    Failed,
+}
+
+impl ReviewJobState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Done => "done",
+            Self::Failed => "failed",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Queued, Self::Running, Self::Done, Self::Failed]
+            .into_iter()
+            .find(|s| s.as_str() == text)
+    }
+}
+
+/// What started a review job.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewTrigger {
+    /// The pull request's first review.
+    #[default]
+    Opened,
+    /// A later push to it.
+    Pushed,
+    /// A failed job run again.
+    Retry,
+    /// A finished job run again.
+    Rerun,
+}
+
+/// What a posted review said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewVerdict {
+    Commented,
+    /// A finding reached the gate.
+    ChangesRequested,
+}
+
+/// One review of one pull request at one commit, as Reviewer → Jobs
+/// lists it (`GET /api/reviewer/jobs`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewJob {
+    pub id: String,
+    /// `owner/name`.
+    pub repo: String,
+    pub number: i64,
+    pub title: String,
+    pub author: String,
+    pub url: String,
+    pub head_sha: String,
+    pub trigger: ReviewTrigger,
+    pub state: ReviewJobState,
+    pub verdict: Option<ReviewVerdict>,
+    pub findings: i64,
+    pub summary: Option<String>,
+    pub review_url: Option<String>,
+    pub error: Option<String>,
+    pub provider: Option<String>,
+    pub model: Option<String>,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
 }

@@ -17,6 +17,8 @@ pub struct ReviewJobRow {
     pub author: String,
     pub url: String,
     pub head_sha: String,
+    /// `opened`, `pushed`, `retry` or `rerun`.
+    pub trigger: String,
     /// `queued`, `running`, `done` or `failed`.
     pub state: String,
     /// `commented` or `changes_requested`, once the review is posted.
@@ -34,7 +36,8 @@ pub struct ReviewJobRow {
 }
 
 const COLUMNS: &str = "id, repo, number, title, author, url, head_sha, state, verdict, \
-     findings, summary, review_url, error, provider, model, created_at, started_at, finished_at";
+     findings, summary, review_url, error, provider, model, created_at, started_at, finished_at, \
+     trigger";
 
 struct Read(ReviewJobRow);
 
@@ -60,6 +63,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for Read {
             created_at: row.try_get(15)?,
             started_at: row.try_get(16)?,
             finished_at: row.try_get(17)?,
+            trigger: row.try_get(18)?,
         }))
     }
 }
@@ -76,15 +80,19 @@ pub struct NewJob<'a> {
 }
 
 /// Queues a job for `job`, unless that commit already has one. Returns
-/// the new job, or `None` when it was already queued.
+/// the new job, or `None` when it was already queued. The trigger is
+/// `opened` for a pull request's first job and `pushed` after that.
 pub async fn add(
     pool: &SqlitePool,
     job: NewJob<'_>,
     now: i64,
 ) -> Result<Option<ReviewJobRow>, DbError> {
     let read: Option<Read> = sqlx::query_as(&format!(
-        "INSERT INTO review_jobs (id, repo, number, title, author, url, head_sha, state, created_at) \
-         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, 'queued', ?7) \
+        "INSERT INTO review_jobs \
+         (id, repo, number, title, author, url, head_sha, state, created_at, trigger) \
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, 'queued', ?7, \
+         CASE WHEN EXISTS (SELECT 1 FROM review_jobs WHERE repo = ?1 AND number = ?2) \
+         THEN 'pushed' ELSE 'opened' END) \
          ON CONFLICT (repo, number, head_sha) DO NOTHING RETURNING {COLUMNS}"
     ))
     .bind(job.repo)
@@ -111,9 +119,30 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<ReviewJobRow>, Db
 
 /// The newest jobs first, at most `limit`.
 pub async fn list(pool: &SqlitePool, limit: i64) -> Result<Vec<ReviewJobRow>, DbError> {
+    list_where(pool, Filter::default(), limit).await
+}
+
+/// Which jobs [`list_where`] returns; `None` matches any.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Filter<'a> {
+    pub repo: Option<&'a str>,
+    pub state: Option<&'a str>,
+}
+
+/// The newest jobs that match `filter` first, at most `limit`. The
+/// repository matches whatever its case.
+pub async fn list_where(
+    pool: &SqlitePool,
+    filter: Filter<'_>,
+    limit: i64,
+) -> Result<Vec<ReviewJobRow>, DbError> {
     let read: Vec<Read> = sqlx::query_as(&format!(
-        "SELECT {COLUMNS} FROM review_jobs ORDER BY created_at DESC, rowid DESC LIMIT ?1"
+        "SELECT {COLUMNS} FROM review_jobs \
+         WHERE (?1 IS NULL OR lower(repo) = lower(?1)) AND (?2 IS NULL OR state = ?2) \
+         ORDER BY created_at DESC, rowid DESC LIMIT ?3"
     ))
+    .bind(filter.repo)
+    .bind(filter.state)
     .bind(limit)
     .fetch_all(pool)
     .await?;
@@ -258,6 +287,22 @@ mod tests {
         );
         let all = list(&pool, 10).await.unwrap();
         assert_eq!(all[0].id, second.id);
+        assert_eq!(
+            (first.trigger.as_str(), second.trigger.as_str()),
+            ("opened", "pushed")
+        );
+        let failed_only = Filter {
+            repo: Some("ACME/web"),
+            state: Some("failed"),
+        };
+        let found = list_where(&pool, failed_only, 10).await.unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id, second.id);
+        let elsewhere = Filter {
+            repo: Some("acme/api"),
+            state: None,
+        };
+        assert!(list_where(&pool, elsewhere, 10).await.unwrap().is_empty());
         assert!(queued(&pool).await.unwrap().is_empty());
     }
 }

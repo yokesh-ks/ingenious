@@ -2505,6 +2505,106 @@
       "source": "8b97ea84af17c029",
       "status": "draft"
     },
+    "reviewer.jobs.allRepos": {
+      "source": "9d211607a248a224",
+      "status": "draft"
+    },
+    "reviewer.jobs.allStates": {
+      "source": "c05cff7ca7ffaa41",
+      "status": "draft"
+    },
+    "reviewer.jobs.author": {
+      "source": "6eff7f1533034206",
+      "status": "draft"
+    },
+    "reviewer.jobs.findings.one": {
+      "source": "a22afad77339a339",
+      "status": "draft"
+    },
+    "reviewer.jobs.findings.other": {
+      "source": "c8ab8618caf076be",
+      "status": "draft"
+    },
+    "reviewer.jobs.group": {
+      "source": "5126b96bb068363d",
+      "status": "draft"
+    },
+    "reviewer.jobs.noMatch": {
+      "source": "cf5e5a3055b34a23",
+      "status": "draft"
+    },
+    "reviewer.jobs.noModel": {
+      "source": "8f5f41272268128f",
+      "status": "draft"
+    },
+    "reviewer.jobs.none": {
+      "source": "6cb7154add56458e",
+      "status": "draft"
+    },
+    "reviewer.jobs.outcome": {
+      "source": "0e3a3c2fded05800",
+      "status": "draft"
+    },
+    "reviewer.jobs.pull": {
+      "source": "8efa3e72dedef247",
+      "status": "draft"
+    },
+    "reviewer.jobs.reading": {
+      "source": "b6063a2cfca2c3a1",
+      "status": "draft"
+    },
+    "reviewer.jobs.repository": {
+      "source": "2ad009915a807c75",
+      "status": "draft"
+    },
+    "reviewer.jobs.state.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "reviewer.jobs.state.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "reviewer.jobs.state.queued": {
+      "source": "3ec4da71c1a62754",
+      "status": "draft"
+    },
+    "reviewer.jobs.state.running": {
+      "source": "85994a70cd39166c",
+      "status": "draft"
+    },
+    "reviewer.jobs.status": {
+      "source": "ad3e3c8146fc920f",
+      "status": "draft"
+    },
+    "reviewer.jobs.title": {
+      "source": "6c470eea2ab4e3bd",
+      "status": "draft"
+    },
+    "reviewer.jobs.trigger.opened": {
+      "source": "1b6dbacb119bfc9d",
+      "status": "draft"
+    },
+    "reviewer.jobs.trigger.pushed": {
+      "source": "dd95580b9589d377",
+      "status": "draft"
+    },
+    "reviewer.jobs.trigger.rerun": {
+      "source": "af7414294de57fa0",
+      "status": "draft"
+    },
+    "reviewer.jobs.trigger.retry": {
+      "source": "2c8189544e3ea679",
+      "status": "draft"
+    },
+    "reviewer.jobs.verdict.changes": {
+      "source": "111805f2ec36c4b2",
+      "status": "draft"
+    },
+    "reviewer.jobs.verdict.commented": {
+      "source": "151e5217f41eb71f",
+      "status": "draft"
+    },
     "reviewer.override.about": {
       "source": "00cb907b89947925",
       "status": "draft"
