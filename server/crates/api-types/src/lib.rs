@@ -10,6 +10,7 @@ mod rules;
 mod schedules;
 mod search;
 mod sharing;
+mod work_items;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -26,6 +27,7 @@ pub use rules::*;
 pub use schedules::*;
 pub use search::*;
 pub use sharing::*;
+pub use work_items::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
@@ -2214,6 +2216,12 @@ pub fn typescript_bindings() -> String {
         Artifact::decl(&cfg),
         ArtifactVersion::decl(&cfg),
         ArtifactKind::decl(&cfg),
+        WorkItem::decl(&cfg),
+        WorkItemState::decl(&cfg),
+        WorkItemPriority::decl(&cfg),
+        CreateWorkItemRequest::decl(&cfg),
+        UpdateWorkItemRequest::decl(&cfg),
+        WorkItemActivity::decl(&cfg),
         ModelOption::decl(&cfg),
         FigureSourceKind::decl(&cfg),
         FigureSource::decl(&cfg),

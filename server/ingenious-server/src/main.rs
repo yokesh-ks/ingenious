@@ -28,6 +28,7 @@ mod share;
 mod skills;
 mod state;
 mod terminal;
+mod work_items;
 
 #[cfg(test)]
 mod test_support {

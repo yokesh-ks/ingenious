@@ -6113,6 +6113,162 @@
       "source": "b59d68ed12d46377",
       "status": "draft"
     },
+    "work.activity.changed": {
+      "source": "a8d5fa1c3bc34214",
+      "status": "draft"
+    },
+    "work.activity.created": {
+      "source": "b41b2cfbbc52565b",
+      "status": "draft"
+    },
+    "work.activity.none": {
+      "source": "3c0d17bad169557b",
+      "status": "draft"
+    },
+    "work.column.number": {
+      "source": "37643c19c348229c",
+      "status": "draft"
+    },
+    "work.field.description": {
+      "source": "63d894b1ddb06289",
+      "status": "draft"
+    },
+    "work.field.dueDate": {
+      "source": "e4ff94b01e9cef6b",
+      "status": "draft"
+    },
+    "work.field.estimate": {
+      "source": "aad26dffd0a44137",
+      "status": "draft"
+    },
+    "work.field.itemType": {
+      "source": "d2223afb7d6b100d",
+      "status": "draft"
+    },
+    "work.field.labels": {
+      "source": "8a9eb438abac7c6a",
+      "status": "draft"
+    },
+    "work.field.priority": {
+      "source": "a4e407b3a0fe4669",
+      "status": "draft"
+    },
+    "work.field.project": {
+      "source": "282049f502eac1de",
+      "status": "draft"
+    },
+    "work.field.startDate": {
+      "source": "5d4fae688db06a41",
+      "status": "draft"
+    },
+    "work.field.state": {
+      "source": "ae239213b7c70376",
+      "status": "draft"
+    },
+    "work.field.title": {
+      "source": "99f110d27e30b289",
+      "status": "draft"
+    },
+    "work.item.number": {
+      "source": "7b2a834e3b28d335",
+      "status": "draft"
+    },
+    "work.page.create": {
+      "source": "382a2aa3984474dd",
+      "status": "draft"
+    },
+    "work.page.empty": {
+      "source": "3cdec897e38a4f1f",
+      "status": "draft"
+    },
+    "work.page.newPlaceholder": {
+      "source": "d067be5ad4c7a3d3",
+      "status": "draft"
+    },
+    "work.page.reading": {
+      "source": "c0919af3c39f92b4",
+      "status": "draft"
+    },
+    "work.page.title": {
+      "source": "9ae6ef0237d899a0",
+      "status": "draft"
+    },
+    "work.panel.activity": {
+      "source": "6c76b294d740446c",
+      "status": "draft"
+    },
+    "work.panel.activityReading": {
+      "source": "7f2793dd98d227c3",
+      "status": "draft"
+    },
+    "work.panel.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "work.panel.close": {
+      "source": "5e8250fb85d64c23",
+      "status": "draft"
+    },
+    "work.panel.confirmDelete": {
+      "source": "f1b3b793f3f76364",
+      "status": "draft"
+    },
+    "work.panel.delete": {
+      "source": "dc673e73b5c13aea",
+      "status": "draft"
+    },
+    "work.panel.estimateInvalid": {
+      "source": "577651acc18ff5f6",
+      "status": "draft"
+    },
+    "work.panel.label": {
+      "source": "f7bab1300e4ad30f",
+      "status": "draft"
+    },
+    "work.panel.labelsHint": {
+      "source": "25f549d59e9bb7e7",
+      "status": "draft"
+    },
+    "work.priority.high": {
+      "source": "9deeefd89ca8a81d",
+      "status": "draft"
+    },
+    "work.priority.low": {
+      "source": "24f3a319b88552c1",
+      "status": "draft"
+    },
+    "work.priority.medium": {
+      "source": "ac6bdc71f750ac96",
+      "status": "draft"
+    },
+    "work.priority.none": {
+      "source": "7ad08115fdfe63f2",
+      "status": "draft"
+    },
+    "work.priority.urgent": {
+      "source": "6c3fe210cc5367d0",
+      "status": "draft"
+    },
+    "work.state.backlog": {
+      "source": "612023d849d92aa8",
+      "status": "draft"
+    },
+    "work.state.cancelled": {
+      "source": "3bb786d3b55ba37c",
+      "status": "draft"
+    },
+    "work.state.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "work.state.inProgress": {
+      "source": "7d7ca36ecef354a5",
+      "status": "draft"
+    },
+    "work.state.todo": {
+      "source": "5c06b6e2521a4bf5",
+      "status": "draft"
+    },
     "workspacePanel.browserTab.aPage": {
       "source": "181bb9eea8a61fdf",
       "status": "draft"

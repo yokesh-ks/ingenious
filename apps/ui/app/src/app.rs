@@ -95,7 +95,7 @@ fn Home() -> Element {
 
 #[component]
 fn Work() -> Element {
-    rsx! { crate::onboarding::EmptyMainView {} }
+    rsx! { crate::work::WorkPage {} }
 }
 
 #[component]

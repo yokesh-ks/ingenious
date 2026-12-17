@@ -1,0 +1,195 @@
+//! Work items and their activity (PRD 2.0 §8.1).
+
+use sqlx::SqlitePool;
+
+use crate::DbError;
+
+/// One work item as stored. `labels` is a JSON array of strings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkItemRow {
+    pub id: String,
+    pub number: i64,
+    pub title: String,
+    pub description: String,
+    pub state: String,
+    pub priority: String,
+    pub labels: String,
+    pub start_date: Option<String>,
+    pub due_date: Option<String>,
+    pub estimate: Option<f64>,
+    pub item_type: String,
+    pub project_id: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// One recorded change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActivityRow {
+    pub id: i64,
+    pub work_item_id: String,
+    pub field: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub at: i64,
+}
+
+/// A change to record: the field, its old value and its new one.
+pub type Change = (String, Option<String>, Option<String>);
+
+const COLUMNS: &str = "id, number, title, description, state, priority, labels, start_date, \
+     due_date, estimate, item_type, project_id, created_at, updated_at";
+
+fn row(r: &sqlx::sqlite::SqliteRow) -> Result<WorkItemRow, sqlx::Error> {
+    use sqlx::Row;
+    Ok(WorkItemRow {
+        id: r.try_get("id")?,
+        number: r.try_get("number")?,
+        title: r.try_get("title")?,
+        description: r.try_get("description")?,
+        state: r.try_get("state")?,
+        priority: r.try_get("priority")?,
+        labels: r.try_get("labels")?,
+        start_date: r.try_get("start_date")?,
+        due_date: r.try_get("due_date")?,
+        estimate: r.try_get("estimate")?,
+        item_type: r.try_get("item_type")?,
+        project_id: r.try_get("project_id")?,
+        created_at: r.try_get("created_at")?,
+        updated_at: r.try_get("updated_at")?,
+    })
+}
+
+/// Adds `item` with the next free number, and records its creation. The
+/// `number` given is ignored; the stored row is returned.
+pub async fn insert(pool: &SqlitePool, item: WorkItemRow) -> Result<WorkItemRow, DbError> {
+    let mut tx = pool.begin().await?;
+    let (number,): (i64,) = sqlx::query_as("SELECT COALESCE(MAX(number), 0) + 1 FROM work_items")
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query(&format!(
+        "INSERT INTO work_items ({COLUMNS}) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+    ))
+    .bind(&item.id)
+    .bind(number)
+    .bind(&item.title)
+    .bind(&item.description)
+    .bind(&item.state)
+    .bind(&item.priority)
+    .bind(&item.labels)
+    .bind(&item.start_date)
+    .bind(&item.due_date)
+    .bind(item.estimate)
+    .bind(&item.item_type)
+    .bind(&item.project_id)
+    .bind(item.created_at)
+    .bind(item.updated_at)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO work_item_activity (work_item_id, field, from_value, to_value, at) \
+         VALUES (?1, 'created', NULL, ?2, ?3)",
+    )
+    .bind(&item.id)
+    .bind(&item.title)
+    .bind(item.created_at)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(WorkItemRow { number, ..item })
+}
+
+/// The work item `id`, if there is one.
+pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<WorkItemRow>, DbError> {
+    let found = sqlx::query(&format!("SELECT {COLUMNS} FROM work_items WHERE id = ?1"))
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(found.as_ref().map(row).transpose()?)
+}
+
+/// Every work item, most recently changed first.
+pub async fn list(pool: &SqlitePool) -> Result<Vec<WorkItemRow>, DbError> {
+    let rows = sqlx::query(&format!(
+        "SELECT {COLUMNS} FROM work_items ORDER BY updated_at DESC, number DESC"
+    ))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.iter().map(row).collect::<Result<_, _>>()?)
+}
+
+/// Saves every field of `item` but its number and creation time, and
+/// records `changes` at `item.updated_at`, together.
+pub async fn update(
+    pool: &SqlitePool,
+    item: &WorkItemRow,
+    changes: &[Change],
+) -> Result<(), DbError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "UPDATE work_items SET title = ?2, description = ?3, state = ?4, priority = ?5, \
+         labels = ?6, start_date = ?7, due_date = ?8, estimate = ?9, item_type = ?10, \
+         project_id = ?11, updated_at = ?12 WHERE id = ?1",
+    )
+    .bind(&item.id)
+    .bind(&item.title)
+    .bind(&item.description)
+    .bind(&item.state)
+    .bind(&item.priority)
+    .bind(&item.labels)
+    .bind(&item.start_date)
+    .bind(&item.due_date)
+    .bind(item.estimate)
+    .bind(&item.item_type)
+    .bind(&item.project_id)
+    .bind(item.updated_at)
+    .execute(&mut *tx)
+    .await?;
+    for (field, from, to) in changes {
+        sqlx::query(
+            "INSERT INTO work_item_activity (work_item_id, field, from_value, to_value, at) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )
+        .bind(&item.id)
+        .bind(field)
+        .bind(from)
+        .bind(to)
+        .bind(item.updated_at)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Removes the work item `id` and its activity; whether there was one.
+pub async fn delete(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
+    let done = sqlx::query("DELETE FROM work_items WHERE id = ?1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// What changed in work item `id`, oldest first.
+pub async fn activity(pool: &SqlitePool, id: &str) -> Result<Vec<ActivityRow>, DbError> {
+    let rows: Vec<(i64, String, String, Option<String>, Option<String>, i64)> = sqlx::query_as(
+        "SELECT id, work_item_id, field, from_value, to_value, at FROM work_item_activity \
+         WHERE work_item_id = ?1 ORDER BY id",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, work_item_id, field, from, to, at)| ActivityRow {
+            id,
+            work_item_id,
+            field,
+            from,
+            to,
+            at,
+        })
+        .collect())
+}

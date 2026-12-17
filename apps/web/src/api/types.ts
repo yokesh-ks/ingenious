@@ -153,6 +153,38 @@ url: string, };
 
 export type ArtifactKind = "doc" | "slides" | "sheet" | "design" | "dashboard" | "other";
 
+export type WorkItem = { id: string, 
+/**
+ * A short number for people, counted from 1 as items are created.
+ */
+number: bigint, title: string, description: string, state: WorkItemState, priority: WorkItemPriority, labels: Array<string>, start_date: string | null, due_date: string | null, 
+/**
+ * Points, hours or whatever unit the person uses.
+ */
+estimate: number | null, 
+/**
+ * What kind of item it is, such as `task` or `bug` (#485 adds more).
+ */
+item_type: string, 
+/**
+ * The repository it belongs to, by project id.
+ */
+project_id: string | null, created_at: bigint, updated_at: bigint, };
+
+export type WorkItemState = "backlog" | "todo" | "in_progress" | "done" | "cancelled";
+
+export type WorkItemPriority = "urgent" | "high" | "medium" | "low" | "none";
+
+export type CreateWorkItemRequest = { title: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string, due_date?: string, estimate?: number, item_type?: string, project_id?: string, };
+
+export type UpdateWorkItemRequest = { title?: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string | null, due_date?: string | null, estimate?: number | null, item_type?: string, project_id?: string | null, };
+
+export type WorkItemActivity = { id: bigint, work_item_id: string, 
+/**
+ * `created`, or the field that changed, such as `state`.
+ */
+field: string, from: string | null, to: string | null, at: bigint, };
+
 export type ModelOption = { id: string, name: string, 
 /**
  * The efforts this model accepts; empty when it has no effort setting.

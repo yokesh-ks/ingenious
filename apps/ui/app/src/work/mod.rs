@@ -1,0 +1,605 @@
+//! The rail's Work section: every work item in a list, a box to create one,
+//! and a panel to change an item's fields and read what changed (#483).
+
+use components::icon::{Icon, IconType};
+use dioxus::prelude::*;
+use protocol::types::{
+    CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemPriority,
+    WorkItemState,
+};
+
+use crate::host::use_host;
+use crate::i18n::{date_time, t, tf};
+use crate::messages::host_error;
+use crate::settings::{DANGER, Failure, GHOST, INPUT, Load, OUTLINE, PRIMARY};
+use crate::shell::encode;
+
+const NOTE: &str = "text-sm text-muted-foreground";
+const SMALL: &str = "text-xs text-muted-foreground";
+const LABEL: &str = "flex flex-col gap-1 text-sm";
+const CHIP: &str = "rounded-full border px-2 py-0.5 text-xs";
+
+/// The words for a state.
+pub fn state_label(state: WorkItemState) -> String {
+    t(match state {
+        WorkItemState::Backlog => "work.state.backlog",
+        WorkItemState::Todo => "work.state.todo",
+        WorkItemState::InProgress => "work.state.inProgress",
+        WorkItemState::Done => "work.state.done",
+        WorkItemState::Cancelled => "work.state.cancelled",
+    })
+}
+
+/// The words for a priority.
+pub fn priority_label(priority: WorkItemPriority) -> String {
+    t(match priority {
+        WorkItemPriority::Urgent => "work.priority.urgent",
+        WorkItemPriority::High => "work.priority.high",
+        WorkItemPriority::Medium => "work.priority.medium",
+        WorkItemPriority::Low => "work.priority.low",
+        WorkItemPriority::None => "work.priority.none",
+    })
+}
+
+/// The words for a field the activity names.
+fn field_label(field: &str) -> String {
+    match field {
+        "title" => t("work.field.title"),
+        "description" => t("work.field.description"),
+        "state" => t("work.field.state"),
+        "priority" => t("work.field.priority"),
+        "labels" => t("work.field.labels"),
+        "start_date" => t("work.field.startDate"),
+        "due_date" => t("work.field.dueDate"),
+        "estimate" => t("work.field.estimate"),
+        "item_type" => t("work.field.itemType"),
+        "project_id" => t("work.field.project"),
+        other => other.to_owned(),
+    }
+}
+
+/// A value the activity recorded, in words.
+fn shown_value(field: &str, value: &Option<String>) -> String {
+    let Some(value) = value.as_deref().filter(|v| !v.is_empty()) else {
+        return t("work.activity.none");
+    };
+    match field {
+        "state" => WorkItemState::parse(value).map_or_else(|| value.to_owned(), state_label),
+        "priority" => {
+            WorkItemPriority::parse(value).map_or_else(|| value.to_owned(), priority_label)
+        }
+        _ => value.to_owned(),
+    }
+}
+
+/// One line of an item's activity.
+pub fn activity_line(entry: &WorkItemActivity) -> String {
+    if entry.field == "created" {
+        return t("work.activity.created");
+    }
+    tf(
+        "work.activity.changed",
+        &[
+            ("field", &field_label(&entry.field)),
+            ("from", &shown_value(&entry.field, &entry.from)),
+            ("to", &shown_value(&entry.field, &entry.to)),
+        ],
+    )
+}
+
+/// The labels typed as one line, split at commas.
+pub fn split_labels(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A date box's value: an empty box clears the date.
+fn date_value(text: String) -> Option<String> {
+    let text = text.trim().to_owned();
+    (!text.is_empty()).then_some(text)
+}
+
+/// An estimate as typed: empty clears it, anything else must be a number.
+/// `None` means the text is not a number.
+pub fn estimate_value(text: &str) -> Option<Option<f64>> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Some(None);
+    }
+    text.parse::<f64>().ok().map(Some)
+}
+
+fn item_path(id: &str) -> String {
+    format!("/api/work-items/{}", encode(id))
+}
+
+#[component]
+pub fn WorkPage() -> Element {
+    let host = use_host();
+    let mut items = use_signal(|| Load::<Vec<WorkItem>>::Reading);
+    let mut selected = use_signal(|| None::<String>);
+    let mut title = use_signal(String::new);
+    let mut creating = use_signal(|| false);
+    let mut create_error = use_signal(|| None::<String>);
+
+    let read_host = host.clone();
+    let _read = use_resource(move || {
+        let host = read_host.clone();
+        async move {
+            items.set(match host.get::<Vec<WorkItem>>("/api/work-items").await {
+                Ok(found) => Load::Ready(found),
+                Err(e) => Load::Failed(host_error(&e)),
+            });
+        }
+    });
+
+    let create_host = host.clone();
+    let mut create = move || {
+        let text = title().trim().to_owned();
+        if text.is_empty() || creating() {
+            return;
+        }
+        let host = create_host.clone();
+        creating.set(true);
+        create_error.set(None);
+        spawn(async move {
+            let body = CreateWorkItemRequest {
+                title: text,
+                ..Default::default()
+            };
+            match host.post::<_, WorkItem>("/api/work-items", &body).await {
+                Ok(made) => {
+                    let id = made.id.clone();
+                    if let Load::Ready(all) = &mut *items.write() {
+                        all.insert(0, made);
+                    }
+                    title.set(String::new());
+                    selected.set(Some(id));
+                }
+                Err(e) => create_error.set(Some(host_error(&e))),
+            }
+            creating.set(false);
+        });
+    };
+    let mut create_on_key = create.clone();
+
+    let open = match (&*items.read(), selected()) {
+        (Load::Ready(all), Some(id)) => all.iter().find(|i| i.id == id).cloned(),
+        _ => None,
+    };
+
+    rsx! {
+        div { class: "flex h-full min-h-0 w-full",
+            main { class: "mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-6",
+                h2 { class: "text-xl font-semibold", {t("work.page.title")} }
+                form {
+                    class: "flex gap-2",
+                    onsubmit: move |e| {
+                        e.prevent_default();
+                        create();
+                    },
+                    label { class: "flex-1",
+                        span { class: "sr-only", {t("work.page.newPlaceholder")} }
+                        input {
+                            class: INPUT,
+                            placeholder: t("work.page.newPlaceholder"),
+                            value: "{title}",
+                            oninput: move |e| title.set(e.value()),
+                            onkeydown: move |e| {
+                                if e.key() == Key::Enter {
+                                    e.prevent_default();
+                                    create_on_key();
+                                }
+                            },
+                        }
+                    }
+                    button {
+                        r#type: "submit",
+                        class: PRIMARY,
+                        disabled: creating() || title().trim().is_empty(),
+                        Icon { icon: IconType::Plus, class: "size-4" }
+                        {t("work.page.create")}
+                    }
+                }
+                Failure { text: create_error() }
+                WorkList {
+                    items: items(),
+                    selected: selected(),
+                    onselect: move |id: String| selected.set(Some(id)),
+                }
+            }
+            if let Some(item) = open {
+                WorkItemPanel {
+                    key: "{item.id}",
+                    item,
+                    onsaved: move |saved: WorkItem| {
+                        if let Load::Ready(all) = &mut *items.write()
+                            && let Some(slot) = all.iter_mut().find(|i| i.id == saved.id)
+                        {
+                            *slot = saved;
+                        }
+                    },
+                    ondeleted: move |id: String| {
+                        if let Load::Ready(all) = &mut *items.write() {
+                            all.retain(|i| i.id != id);
+                        }
+                        selected.set(None);
+                    },
+                    onclose: move |_| selected.set(None),
+                }
+            }
+        }
+    }
+}
+
+/// The list of items as it loaded, with the open one marked.
+#[component]
+pub fn WorkList(
+    items: Load<Vec<WorkItem>>,
+    selected: Option<String>,
+    onselect: EventHandler<String>,
+) -> Element {
+    match items {
+        Load::Reading => rsx! { p { class: NOTE, {t("work.page.reading")} } },
+        Load::Failed(why) => rsx! { Failure { text: Some(why) } },
+        Load::Ready(all) if all.is_empty() => rsx! { p { class: NOTE, {t("work.page.empty")} } },
+        Load::Ready(all) => rsx! {
+            table { class: "w-full text-left text-sm",
+                thead { class: SMALL,
+                    tr {
+                        th { class: "w-16 py-1 font-normal", {t("work.column.number")} }
+                        th { class: "py-1 font-normal", {t("work.field.title")} }
+                        th { class: "py-1 font-normal", {t("work.field.state")} }
+                        th { class: "py-1 font-normal", {t("work.field.priority")} }
+                        th { class: "py-1 font-normal", {t("work.field.labels")} }
+                        th { class: "py-1 font-normal", {t("work.field.dueDate")} }
+                    }
+                }
+                tbody {
+                    for item in all {
+                        WorkRow {
+                            key: "{item.id}",
+                            open: selected.as_deref() == Some(item.id.as_str()),
+                            item,
+                            onselect,
+                        }
+                    }
+                }
+            }
+        },
+    }
+}
+
+#[component]
+fn WorkRow(item: WorkItem, open: bool, onselect: EventHandler<String>) -> Element {
+    let id = item.id.clone();
+    rsx! {
+        tr {
+            class: "cursor-pointer border-t hover:bg-muted/50 aria-selected:bg-muted",
+            "aria-selected": open,
+            onclick: move |_| onselect.call(id.clone()),
+            td { class: "py-2 {SMALL}", {tf("work.item.number", &[("number", &item.number.to_string())])} }
+            td { class: "py-2 font-medium", "{item.title}" }
+            td { class: "py-2", {state_label(item.state)} }
+            td { class: "py-2", {priority_label(item.priority)} }
+            td { class: "py-2",
+                div { class: "flex flex-wrap gap-1",
+                    for label in item.labels.iter() {
+                        span { key: "{label}", class: CHIP, "{label}" }
+                    }
+                }
+            }
+            td { class: "py-2 {SMALL}", {item.due_date.clone().unwrap_or_default()} }
+        }
+    }
+}
+
+/// The panel that changes one item. Each field saves when it is changed.
+#[component]
+pub fn WorkItemPanel(
+    item: WorkItem,
+    onsaved: EventHandler<WorkItem>,
+    ondeleted: EventHandler<String>,
+    onclose: EventHandler<()>,
+) -> Element {
+    let host = use_host();
+    let mut error = use_signal(|| None::<String>);
+    let mut confirming = use_signal(|| false);
+    let mut activity = use_signal(|| Load::<Vec<WorkItemActivity>>::Reading);
+    let id = item.id.clone();
+    let stamp = item.updated_at;
+
+    let read_host = host.clone();
+    let read_id = id.clone();
+    let _activity = use_resource(use_reactive!(|stamp| {
+        let host = read_host.clone();
+        let path = format!("{}/activity", item_path(&read_id));
+        let _ = stamp;
+        async move {
+            activity.set(match host.get::<Vec<WorkItemActivity>>(&path).await {
+                Ok(found) => Load::Ready(found),
+                Err(e) => Load::Failed(host_error(&e)),
+            });
+        }
+    }));
+
+    let save_host = host.clone();
+    let save_id = id.clone();
+    let save = move |patch: UpdateWorkItemRequest| {
+        let host = save_host.clone();
+        let path = item_path(&save_id);
+        error.set(None);
+        spawn(async move {
+            match host.patch::<_, WorkItem>(&path, &patch).await {
+                Ok(saved) => onsaved.call(saved),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let remove_host = host.clone();
+    let remove_id = id.clone();
+    let remove = move |_| {
+        let host = remove_host.clone();
+        let id = remove_id.clone();
+        confirming.set(false);
+        spawn(async move {
+            match host.delete(&item_path(&id)).await {
+                Ok(()) => ondeleted.call(id),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    };
+
+    let (mut s1, mut s2, mut s3, mut s4, mut s5, mut s6, mut s7, mut s8) = (
+        save.clone(),
+        save.clone(),
+        save.clone(),
+        save.clone(),
+        save.clone(),
+        save.clone(),
+        save.clone(),
+        save.clone(),
+    );
+    let labels = item.labels.join(", ");
+    let estimate = item.estimate.map(|e| e.to_string()).unwrap_or_default();
+    let number = item.number.to_string();
+
+    rsx! {
+        aside {
+            class: "flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-l px-4 py-6",
+            "aria-label": t("work.panel.label"),
+            div { class: "flex items-center justify-between",
+                span { class: SMALL, {tf("work.item.number", &[("number", &number)])} }
+                button {
+                    class: GHOST,
+                    "aria-label": t("work.panel.close"),
+                    onclick: move |_| onclose.call(()),
+                    Icon { icon: IconType::X, class: "size-4" }
+                }
+            }
+            label { class: LABEL,
+                {t("work.field.title")}
+                input {
+                    class: INPUT,
+                    value: "{item.title}",
+                    onchange: move |e| s1(UpdateWorkItemRequest { title: Some(e.value()), ..Default::default() }),
+                }
+            }
+            label { class: LABEL,
+                {t("work.field.description")}
+                textarea {
+                    class: "min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    value: "{item.description}",
+                    onchange: move |e| s2(UpdateWorkItemRequest { description: Some(e.value()), ..Default::default() }),
+                }
+            }
+            div { class: "grid grid-cols-2 gap-3",
+                label { class: LABEL,
+                    {t("work.field.state")}
+                    select {
+                        class: INPUT,
+                        onchange: move |e| {
+                            if let Some(state) = WorkItemState::parse(&e.value()) {
+                                s3(UpdateWorkItemRequest { state: Some(state), ..Default::default() });
+                            }
+                        },
+                        for state in WorkItemState::ALL {
+                            option {
+                                key: "{state.as_str()}",
+                                value: state.as_str(),
+                                selected: state == item.state,
+                                {state_label(state)}
+                            }
+                        }
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.priority")}
+                    select {
+                        class: INPUT,
+                        onchange: move |e| {
+                            if let Some(priority) = WorkItemPriority::parse(&e.value()) {
+                                s4(UpdateWorkItemRequest { priority: Some(priority), ..Default::default() });
+                            }
+                        },
+                        for priority in WorkItemPriority::ALL {
+                            option {
+                                key: "{priority.as_str()}",
+                                value: priority.as_str(),
+                                selected: priority == item.priority,
+                                {priority_label(priority)}
+                            }
+                        }
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.startDate")}
+                    input {
+                        class: INPUT,
+                        r#type: "date",
+                        value: item.start_date.clone().unwrap_or_default(),
+                        onchange: move |e| s5(UpdateWorkItemRequest { start_date: Some(date_value(e.value())), ..Default::default() }),
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.dueDate")}
+                    input {
+                        class: INPUT,
+                        r#type: "date",
+                        value: item.due_date.clone().unwrap_or_default(),
+                        onchange: move |e| s6(UpdateWorkItemRequest { due_date: Some(date_value(e.value())), ..Default::default() }),
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.estimate")}
+                    input {
+                        class: INPUT,
+                        inputmode: "decimal",
+                        value: "{estimate}",
+                        onchange: move |e| match estimate_value(&e.value()) {
+                            Some(value) => s7(UpdateWorkItemRequest { estimate: Some(value), ..Default::default() }),
+                            None => error.set(Some(t("work.panel.estimateInvalid"))),
+                        },
+                    }
+                }
+            }
+            label { class: LABEL,
+                {t("work.field.labels")}
+                input {
+                    class: INPUT,
+                    value: "{labels}",
+                    onchange: move |e| s8(UpdateWorkItemRequest { labels: Some(split_labels(&e.value())), ..Default::default() }),
+                }
+                span { class: SMALL, {t("work.panel.labelsHint")} }
+            }
+            Failure { text: error() }
+            if confirming() {
+                div { class: "flex flex-col gap-2 rounded-md border p-3",
+                    p { class: "text-sm", {tf("work.panel.confirmDelete", &[("number", &number)])} }
+                    div { class: "flex gap-2",
+                        button { class: DANGER, onclick: remove, {t("work.panel.delete")} }
+                        button { class: OUTLINE, onclick: move |_| confirming.set(false), {t("work.panel.cancel")} }
+                    }
+                }
+            } else {
+                div {
+                    button {
+                        class: OUTLINE,
+                        onclick: move |_| confirming.set(true),
+                        Icon { icon: IconType::Trash2, class: "size-4" }
+                        {t("work.panel.delete")}
+                    }
+                }
+            }
+            h3 { class: "pt-2 text-sm font-medium", {t("work.panel.activity")} }
+            ActivityList { activity: activity() }
+        }
+    }
+}
+
+/// What changed in an item, oldest first.
+#[component]
+pub fn ActivityList(activity: Load<Vec<WorkItemActivity>>) -> Element {
+    match activity {
+        Load::Reading => rsx! { p { class: SMALL, {t("work.panel.activityReading")} } },
+        Load::Failed(why) => rsx! { Failure { text: Some(why) } },
+        Load::Ready(all) => rsx! {
+            ol { class: "flex flex-col gap-1.5",
+                for entry in all {
+                    li { key: "{entry.id}", class: "flex flex-col",
+                        span { class: "text-sm", {activity_line(&entry)} }
+                        span { class: SMALL, {date_time(entry.at)} }
+                    }
+                }
+            }
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(number: i64, title: &str) -> WorkItem {
+        WorkItem {
+            id: format!("w{number}"),
+            number,
+            title: title.into(),
+            description: String::new(),
+            state: WorkItemState::InProgress,
+            priority: WorkItemPriority::High,
+            labels: vec!["api".into()],
+            start_date: None,
+            due_date: Some("2027-01-05".into()),
+            estimate: None,
+            item_type: "task".into(),
+            project_id: None,
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    fn render_list(items: Load<Vec<WorkItem>>) -> String {
+        #[derive(Props, Clone, PartialEq)]
+        struct P {
+            items: Load<Vec<WorkItem>>,
+        }
+        fn app(p: P) -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            rsx! { WorkList { items: p.items, selected: None, onselect: |_| {} } }
+        }
+        let mut dom = VirtualDom::new_with_props(app, P { items });
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn the_list_shows_each_item_with_its_state_priority_labels_and_due_date() {
+        let html = render_list(Load::Ready(vec![item(7, "Ship the board")]));
+        for text in [
+            "#7",
+            "Ship the board",
+            "In progress",
+            "High",
+            "api",
+            "2027-01-05",
+        ] {
+            assert!(html.contains(text), "{text} missing from {html}");
+        }
+        let empty = render_list(Load::Ready(vec![]));
+        assert!(empty.contains("No work items yet"), "{empty}");
+    }
+
+    #[test]
+    fn activity_lines_name_the_field_and_both_values_in_words() {
+        let entry = |field: &str, from: Option<&str>, to: Option<&str>| WorkItemActivity {
+            id: 1,
+            work_item_id: "w1".into(),
+            field: field.into(),
+            from: from.map(str::to_owned),
+            to: to.map(str::to_owned),
+            at: 0,
+        };
+        assert_eq!(activity_line(&entry("created", None, Some("x"))), "Created");
+        assert_eq!(
+            activity_line(&entry("state", Some("todo"), Some("in_progress"))),
+            "State: To do → In progress"
+        );
+        assert_eq!(
+            activity_line(&entry("due_date", None, Some("2027-01-05"))),
+            "Due date: none → 2027-01-05"
+        );
+    }
+
+    #[test]
+    fn typed_labels_and_estimates_are_read_as_the_host_expects() {
+        assert_eq!(split_labels(" api, ,ui "), vec!["api", "ui"]);
+        assert_eq!(estimate_value(""), Some(None));
+        assert_eq!(estimate_value("2.5"), Some(Some(2.5)));
+        assert_eq!(estimate_value("two"), None);
+    }
+}

@@ -5,6 +5,7 @@ pub mod packages;
 pub mod remote;
 pub mod schedules;
 pub mod shares;
+pub mod work_items;
 
 use std::str::FromStr;
 

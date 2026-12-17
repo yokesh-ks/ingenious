@@ -1,0 +1,260 @@
+//! Work items (PRD 2.0 §8.1): the personal tracker's tasks, each with a
+//! state, a priority, labels, dates, an estimate, a type and an optional
+//! repository, and a log of what changed.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Where a work item stands. Repositories get their own workflows in #484;
+/// until then every item moves through these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkItemState {
+    Backlog,
+    Todo,
+    InProgress,
+    Done,
+    Cancelled,
+}
+
+impl WorkItemState {
+    pub const ALL: [Self; 5] = [
+        Self::Backlog,
+        Self::Todo,
+        Self::InProgress,
+        Self::Done,
+        Self::Cancelled,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Backlog => "backlog",
+            Self::Todo => "todo",
+            Self::InProgress => "in_progress",
+            Self::Done => "done",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|state| state.as_str() == text)
+    }
+}
+
+/// How urgent a work item is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkItemPriority {
+    Urgent,
+    High,
+    Medium,
+    Low,
+    None,
+}
+
+impl WorkItemPriority {
+    pub const ALL: [Self; 5] = [
+        Self::Urgent,
+        Self::High,
+        Self::Medium,
+        Self::Low,
+        Self::None,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Urgent => "urgent",
+            Self::High => "high",
+            Self::Medium => "medium",
+            Self::Low => "low",
+            Self::None => "none",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|priority| priority.as_str() == text)
+    }
+}
+
+/// One work item. Dates are `YYYY-MM-DD`; times are milliseconds since
+/// the Unix epoch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct WorkItem {
+    pub id: String,
+    /// A short number for people, counted from 1 as items are created.
+    pub number: i64,
+    pub title: String,
+    pub description: String,
+    pub state: WorkItemState,
+    pub priority: WorkItemPriority,
+    pub labels: Vec<String>,
+    #[ts(type = "string | null")]
+    pub start_date: Option<String>,
+    #[ts(type = "string | null")]
+    pub due_date: Option<String>,
+    /// Points, hours or whatever unit the person uses.
+    #[ts(type = "number | null")]
+    pub estimate: Option<f64>,
+    /// What kind of item it is, such as `task` or `bug` (#485 adds more).
+    pub item_type: String,
+    /// The repository it belongs to, by project id.
+    #[ts(type = "string | null")]
+    pub project_id: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// Body of `POST /api/work-items`. Only the title is needed.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(default)]
+pub struct CreateWorkItemRequest {
+    pub title: String,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<WorkItemState>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub priority: Option<WorkItemPriority>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Vec<String>>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due_date: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<f64>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_type: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+}
+
+/// Body of `PATCH /api/work-items/{id}`: only the fields that change. A
+/// `null` clears a date, the estimate or the repository.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+pub struct UpdateWorkItemRequest {
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<WorkItemState>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub priority: Option<WorkItemPriority>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Vec<String>>,
+    #[ts(optional, type = "string | null")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<Option<String>>,
+    #[ts(optional, type = "string | null")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due_date: Option<Option<String>>,
+    #[ts(optional, type = "number | null")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<Option<f64>>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_type: Option<String>,
+    #[ts(optional, type = "string | null")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<Option<String>>,
+}
+
+impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
+    /// Reads a `null` date, estimate or repository as `Some(None)`, apart
+    /// from an absent one.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            #[serde(default)]
+            title: Option<String>,
+            #[serde(default)]
+            description: Option<String>,
+            #[serde(default)]
+            state: Option<WorkItemState>,
+            #[serde(default)]
+            priority: Option<WorkItemPriority>,
+            #[serde(default)]
+            labels: Option<Vec<String>>,
+            #[serde(default, deserialize_with = "crate::present")]
+            start_date: Option<Option<String>>,
+            #[serde(default, deserialize_with = "crate::present")]
+            due_date: Option<Option<String>>,
+            #[serde(default, deserialize_with = "crate::present")]
+            estimate: Option<Option<f64>>,
+            #[serde(default)]
+            item_type: Option<String>,
+            #[serde(default, deserialize_with = "crate::present")]
+            project_id: Option<Option<String>>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Self {
+            title: raw.title,
+            description: raw.description,
+            state: raw.state,
+            priority: raw.priority,
+            labels: raw.labels,
+            start_date: raw.start_date,
+            due_date: raw.due_date,
+            estimate: raw.estimate,
+            item_type: raw.item_type,
+            project_id: raw.project_id,
+        })
+    }
+}
+
+/// One change in a work item's activity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkItemActivity {
+    pub id: i64,
+    pub work_item_id: String,
+    /// `created`, or the field that changed, such as `state`.
+    pub field: String,
+    #[ts(type = "string | null")]
+    pub from: Option<String>,
+    #[ts(type = "string | null")]
+    pub to: Option<String>,
+    pub at: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_null_clears_and_an_absent_field_keeps() {
+        let patch: UpdateWorkItemRequest =
+            serde_json::from_str(r#"{"due_date": null, "state": "in_progress"}"#).unwrap();
+        assert_eq!(patch.due_date, Some(None));
+        assert_eq!(patch.start_date, None);
+        assert_eq!(patch.state, Some(WorkItemState::InProgress));
+        assert!(serde_json::from_str::<UpdateWorkItemRequest>(r#"{"colour": 1}"#).is_err());
+    }
+
+    #[test]
+    fn states_and_priorities_read_back_as_written() {
+        for state in WorkItemState::ALL {
+            assert_eq!(WorkItemState::parse(state.as_str()), Some(state));
+        }
+        for priority in WorkItemPriority::ALL {
+            assert_eq!(WorkItemPriority::parse(priority.as_str()), Some(priority));
+        }
+    }
+}
