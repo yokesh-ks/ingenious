@@ -224,41 +224,32 @@ fn UserMessage(index: usize, state: Signal<SessionState>) -> Element {
         .copied();
     drop(read);
     let branch = try_use_context::<BranchFrom>().and_then(|b| b.0).zip(seq);
+    let names = images
+        .into_iter()
+        .map(|image| image.name)
+        .collect::<Vec<_>>();
     rsx! {
-        div { class: "flex flex-col items-end gap-1",
-            if !images.is_empty() {
-                div { class: "flex flex-wrap justify-end gap-1",
-                    for image in images {
-                        span { class: "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground",
-                            Icon { icon: IconType::Image, class: "size-3.5" }
-                            "{image.name}"
+        agent_ui::UserBubble {
+            text: text.clone(),
+            images: names,
+            footer: rsx! {
+                div { class: "flex items-center gap-2 text-xs text-muted-foreground",
+                    if let Some(at) = at {
+                        span { class: "tabular-nums", {time(at as i64)} }
+                    }
+                    CopyButton { text, label: t("session.sessionView.copyMessage") }
+                    if let Some((branch, seq)) = branch {
+                        button {
+                            r#type: "button",
+                            class: "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground",
+                            title: t("session.runPanel.branchHint"),
+                            onclick: move |_| branch.call(seq),
+                            Icon { icon: IconType::GitBranch, class: "size-3.5" }
+                            {t("session.runPanel.branch")}
                         }
                     }
                 }
-            }
-            if !text.is_empty() {
-                div {
-                    "data-testid": "message-text",
-                    class: "max-w-[85%] rounded-2xl bg-muted px-4 py-2 text-sm whitespace-pre-wrap",
-                    "{text}"
-                }
-            }
-            div { class: "flex items-center gap-2 text-xs text-muted-foreground",
-                if let Some(at) = at {
-                    span { class: "tabular-nums", {time(at as i64)} }
-                }
-                CopyButton { text, label: t("session.sessionView.copyMessage") }
-                if let Some((branch, seq)) = branch {
-                    button {
-                        r#type: "button",
-                        class: "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground",
-                        title: t("session.runPanel.branchHint"),
-                        onclick: move |_| branch.call(seq),
-                        Icon { icon: IconType::GitBranch, class: "size-3.5" }
-                        {t("session.runPanel.branch")}
-                    }
-                }
-            }
+            },
         }
     }
 }

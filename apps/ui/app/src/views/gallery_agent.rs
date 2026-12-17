@@ -454,3 +454,32 @@ pub fn ModelSelectorDemo() -> Element {
         ModelSelector { catalog, value: value(), onchange: move |next| value.set(next) }
     }
 }
+
+/// The shared message list (#604): a finished run with a tool call and an
+/// approval, then a run still streaming.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn MessageListDemo() -> Element {
+    rsx! { agent_ui::MessageList { store: agent_ui::sample::store() } }
+}
+
+/// Streaming text, still coming and finished.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn StreamingTextDemo() -> Element {
+    rsx! {
+        div { class: "flex flex-col gap-4",
+            agent_ui::StreamingText { text: "Reading the failing test…".to_string(), streaming: true }
+            agent_ui::StreamingText { text: "The test expected UTC; it now formats in UTC.".to_string() }
+        }
+    }
+}
+
+/// The user's message bubble with an attachment.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn UserBubbleDemo() -> Element {
+    rsx! {
+        agent_ui::UserBubble {
+            text: "Make the header match this mockup".to_string(),
+            images: vec!["mockup.png".to_string()],
+        }
+    }
+}

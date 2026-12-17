@@ -6,6 +6,7 @@
 
 @source "./src/**/*.rs";
 @source "../crates/components/src/**/*.rs";
+@source "../../../packages/agent-ui/src/**/*.rs";
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 

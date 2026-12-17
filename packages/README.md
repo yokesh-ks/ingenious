@@ -15,7 +15,11 @@ own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
   ([protocol](../docs/protocol/agent-events.md)), for native and WASM. It
   is a member of the `apps/ui` Cargo workspace; test it with
   `cargo test -p agent-client` from `apps/ui` (Epic #418)
-- `agent-ui/`: the shared agent UI components (Epic #418)
+- `agent-ui/`: the Dioxus chat components (message list, streaming text,
+  user bubble, composer and a live `AgentChat`), fed by `agent-client`.
+  `apps/ui` uses them, and the gallery shows them under `message_list`,
+  `streaming_text` and `user_bubble`. Test it with `cargo test -p agent-ui`
+  from `apps/ui` (Epic #418)
 - `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
 
 Rust packages that the host loads (manifests, registry, lockfile) live in

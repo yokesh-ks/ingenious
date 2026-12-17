@@ -822,4 +822,19 @@ pub const DEMOS: &[Demo] = &[
         name: "model_selector",
         render: gallery_agent::ModelSelectorDemo,
     },
+    Demo {
+        component: "message_list",
+        name: "message_list",
+        render: gallery_agent::MessageListDemo,
+    },
+    Demo {
+        component: "streaming_text",
+        name: "streaming_text",
+        render: gallery_agent::StreamingTextDemo,
+    },
+    Demo {
+        component: "user_bubble",
+        name: "user_bubble",
+        render: gallery_agent::UserBubbleDemo,
+    },
 ];
