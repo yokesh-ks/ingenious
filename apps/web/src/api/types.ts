@@ -882,6 +882,53 @@ log: string,
  */
 retry_of: string | null, };
 
+export type ReviewMemoryKind = "convention" | "architecture" | "feedback";
+
+export type ReviewMemorySource = "human" | "thread" | "review_md";
+
+export type ReviewMemory = { id: string, 
+/**
+ * `owner/name`, or none for every repository.
+ */
+repo: string | null, kind: ReviewMemoryKind, source: ReviewMemorySource, content: string, 
+/**
+ * Where an imported entry came from, such as a thread's address.
+ */
+source_ref: string | null, created_at: bigint, updated_at: bigint, };
+
+export type ReviewMemoryInput = { 
+/**
+ * `owner/name`, or none for every repository.
+ */
+repo: string | null, kind: ReviewMemoryKind, content: string, };
+
+export type ReviewMemoryClear = { 
+/**
+ * `global` for the entries for every repository, or `owner/name`.
+ */
+scope: string | null, kind: ReviewMemoryKind | null, source: ReviewMemorySource | null, 
+/**
+ * Text the entries hold.
+ */
+query: string | null, };
+
+export type ReviewMemoryCleared = { removed: bigint, };
+
+export type ReviewMemorySettings = { 
+/**
+ * Reviews read the memory for their repository.
+ */
+use_in_reviews: boolean, 
+/**
+ * Entries unchanged for this many days are deleted; 0 keeps them.
+ */
+retention_days: number, 
+/**
+ * At most this many entries are kept, the most recently changed;
+ * 0 keeps them all.
+ */
+max_entries: number, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

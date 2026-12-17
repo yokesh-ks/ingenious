@@ -32,6 +32,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/reviewer/jobs", get(jobs))
         .route("/api/reviewer/jobs/{id}", get(job_detail))
         .route("/api/reviewer/jobs/{id}/retry", post(retry))
+        .merge(crate::reviewer_memory::router())
 }
 
 /// Jobs listed at most.

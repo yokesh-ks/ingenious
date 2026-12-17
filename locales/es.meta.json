@@ -2701,6 +2701,162 @@
       "source": "151e5217f41eb71f",
       "status": "draft"
     },
+    "reviewer.memory.add": {
+      "source": "6213a5a7608adddf",
+      "status": "draft"
+    },
+    "reviewer.memory.addButton": {
+      "source": "f9aee319a006c9b4",
+      "status": "draft"
+    },
+    "reviewer.memory.allKinds": {
+      "source": "81c540e467783095",
+      "status": "draft"
+    },
+    "reviewer.memory.allScopes": {
+      "source": "651f3a92741d9520",
+      "status": "draft"
+    },
+    "reviewer.memory.allSources": {
+      "source": "a3dc4615bf71a27e",
+      "status": "draft"
+    },
+    "reviewer.memory.clearAll.one": {
+      "source": "95b1393f8f32cb25",
+      "status": "draft"
+    },
+    "reviewer.memory.clearAll.other": {
+      "source": "e2f9d324917208ae",
+      "status": "draft"
+    },
+    "reviewer.memory.clearConfirm": {
+      "source": "6501a8519f3a5ce7",
+      "status": "draft"
+    },
+    "reviewer.memory.clearMatching.one": {
+      "source": "56b284ec85916358",
+      "status": "draft"
+    },
+    "reviewer.memory.clearMatching.other": {
+      "source": "dbda1a7465b3910c",
+      "status": "draft"
+    },
+    "reviewer.memory.cleared.one": {
+      "source": "466829a2ee545dd6",
+      "status": "draft"
+    },
+    "reviewer.memory.cleared.other": {
+      "source": "eb55ed9075e21812",
+      "status": "draft"
+    },
+    "reviewer.memory.content": {
+      "source": "fda4d73299210a8f",
+      "status": "draft"
+    },
+    "reviewer.memory.delete": {
+      "source": "dc673e73b5c13aea",
+      "status": "draft"
+    },
+    "reviewer.memory.edit": {
+      "source": "64ef2a6c2dd1d3d1",
+      "status": "draft"
+    },
+    "reviewer.memory.everyRepo": {
+      "source": "21c20e02406fd390",
+      "status": "draft"
+    },
+    "reviewer.memory.kind": {
+      "source": "d2223afb7d6b100d",
+      "status": "draft"
+    },
+    "reviewer.memory.kind.architecture": {
+      "source": "79a0ca53769f8f62",
+      "status": "draft"
+    },
+    "reviewer.memory.kind.convention": {
+      "source": "ecb853db95522952",
+      "status": "draft"
+    },
+    "reviewer.memory.kind.feedback": {
+      "source": "bb588bb505779122",
+      "status": "draft"
+    },
+    "reviewer.memory.maxEntries": {
+      "source": "7f28f68f30de1a2e",
+      "status": "draft"
+    },
+    "reviewer.memory.noMatch": {
+      "source": "2382bc16bd96127b",
+      "status": "draft"
+    },
+    "reviewer.memory.none": {
+      "source": "d574d6ca497318b3",
+      "status": "draft"
+    },
+    "reviewer.memory.reading": {
+      "source": "6ebc2a37386ff7fa",
+      "status": "draft"
+    },
+    "reviewer.memory.retentionAbout": {
+      "source": "8f8506b65a96c4b7",
+      "status": "draft"
+    },
+    "reviewer.memory.retentionDays": {
+      "source": "58721135dfc263a6",
+      "status": "draft"
+    },
+    "reviewer.memory.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
+    "reviewer.memory.saveSettings": {
+      "source": "90a6d0dbd7c45585",
+      "status": "draft"
+    },
+    "reviewer.memory.scope": {
+      "source": "2e081dcaddba4560",
+      "status": "draft"
+    },
+    "reviewer.memory.search": {
+      "source": "5d929ff1619ac0c9",
+      "status": "draft"
+    },
+    "reviewer.memory.settingsSaved": {
+      "source": "8519b9e7ce380af7",
+      "status": "draft"
+    },
+    "reviewer.memory.source": {
+      "source": "5f43af3669b1e098",
+      "status": "draft"
+    },
+    "reviewer.memory.source.human": {
+      "source": "92e7718097a3c85e",
+      "status": "draft"
+    },
+    "reviewer.memory.source.reviewMd": {
+      "source": "31ae308482e349bc",
+      "status": "draft"
+    },
+    "reviewer.memory.source.thread": {
+      "source": "4f8a4e58e133444f",
+      "status": "draft"
+    },
+    "reviewer.memory.title": {
+      "source": "16e1bead7b9c95ce",
+      "status": "draft"
+    },
+    "reviewer.memory.updated": {
+      "source": "2360de711b0aadd9",
+      "status": "draft"
+    },
+    "reviewer.memory.useInReviews": {
+      "source": "e3b8ec82d8710c3b",
+      "status": "draft"
+    },
+    "reviewer.memory.useInReviewsAbout": {
+      "source": "d3d3619040f38c8f",
+      "status": "draft"
+    },
     "reviewer.override.about": {
       "source": "00cb907b89947925",
       "status": "draft"

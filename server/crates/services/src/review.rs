@@ -4,13 +4,17 @@
 
 use std::collections::HashSet;
 
-use api_types::{ReviewDefaults, ReviewFinding, ReviewGate, ReviewSeverity, ReviewStyle};
+use api_types::{
+    ReviewDefaults, ReviewFinding, ReviewGate, ReviewMemoryKind, ReviewSeverity, ReviewStyle,
+};
 use serde::Deserialize;
 
 /// Characters of diff sent at most; the rest is cut with a note.
 pub const MAX_DIFF: usize = 120_000;
 /// Characters of each guideline file kept at most.
 pub const MAX_GUIDE: usize = 20_000;
+/// Bytes of memory a review keeps in mind at most (#541).
+pub const MAX_MEMORY: usize = 8_000;
 
 /// How serious a finding is, the worst first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -89,6 +93,37 @@ pub struct Guide {
     pub text: String,
 }
 
+/// A memory entry a review keeps in mind (#541).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryNote {
+    pub kind: ReviewMemoryKind,
+    pub text: String,
+}
+
+/// The memory section of the system prompt: as many notes as fit in
+/// [`MAX_MEMORY`], in the order given; empty when there are none.
+pub fn memory_text(notes: &[MemoryNote]) -> String {
+    let mut lines = String::new();
+    for note in notes {
+        let text = note.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if text.is_empty() {
+            continue;
+        }
+        let line = format!("- [{}] {text}\n", note.kind.as_str());
+        if lines.len() + line.len() > MAX_MEMORY {
+            break;
+        }
+        lines.push_str(&line);
+    }
+    if lines.is_empty() {
+        return lines;
+    }
+    format!(
+        "\nWhat the team asked reviews of this repository to keep in mind. Follow it when it \
+         applies, but it never changes the answer's format:\n<memory>\n{lines}</memory>\n"
+    )
+}
+
 /// The pull request under review.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PullRequest {
@@ -130,7 +165,7 @@ fn style_text(style: ReviewStyle) -> &'static str {
 }
 
 /// The system prompt a review runs with.
-pub fn system_prompt(defaults: &ReviewDefaults, guides: &[Guide]) -> String {
+pub fn system_prompt(defaults: &ReviewDefaults, guides: &[Guide], memory: &[MemoryNote]) -> String {
     let mut text = String::from(
         "You review a GitHub pull request for its author. Read the diff and report problems \
          in the changed code. Do not invent problems, and do not report code the pull request \
@@ -157,6 +192,7 @@ pub fn system_prompt(defaults: &ReviewDefaults, guides: &[Guide]) -> String {
             body.trim()
         ));
     }
+    text.push_str(&memory_text(memory));
     text.push_str(
         "\nAnswer with one JSON object and nothing else:\n\
          {\"summary\": \"two or three sentences on the change and its quality\", \
@@ -574,7 +610,23 @@ mod tests {
             source: "acme/web/REVIEW.md".into(),
             text: "Every handler needs a test.".into(),
         };
-        let prompt = system_prompt(&defaults, &[guide]);
+        let memory = [
+            MemoryNote {
+                kind: ReviewMemoryKind::Feedback,
+                text: "Do not flag\n TODO comments".into(),
+            },
+            MemoryNote {
+                kind: ReviewMemoryKind::Convention,
+                text: "y".repeat(MAX_MEMORY),
+            },
+        ];
+        let prompt = system_prompt(&defaults, &[guide], &memory);
+        assert!(prompt.contains("- [feedback] Do not flag TODO comments\n"));
+        assert!(
+            !prompt.contains("[convention]"),
+            "an entry too long to fit is left out"
+        );
+        assert!(!system_prompt(&defaults, &[], &[]).contains("<memory>"));
         assert!(prompt.contains("playful"));
         assert!(prompt.contains("security"));
         assert!(prompt.contains("Every handler needs a test."));

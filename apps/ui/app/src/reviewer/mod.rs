@@ -1,11 +1,13 @@
 //! The rail's Reviewer section (PRD 2.0 §12): automated AI reviews of the
 //! developer's pull requests. Config (#536) sets which repositories are
 //! reviewed and how, and each repository may override the defaults (#537).
-//! Jobs (#539) lists the reviews.
+//! Jobs (#539) lists the reviews, and Memory (#541) holds what reviews keep
+//! in mind.
 
 mod config;
 mod detail;
 mod jobs;
+mod memory;
 mod overrides;
 
 pub use config::ReviewerConfigSection;
@@ -27,40 +29,46 @@ pub fn ReviewerPage() -> Element {
     }
 }
 
-/// Jobs first, then Configuration.
+/// The page's tabs: Jobs first, then Configuration and Memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Jobs,
+    Config,
+    Memory,
+}
+
 #[component]
 fn ReviewerTabs() -> Element {
-    let mut on_config = use_signal(|| false);
-    let tab = |on: bool| {
-        if on {
+    let mut on = use_signal(|| Tab::Jobs);
+    let class = |tab: Tab| {
+        if on() == tab {
             "border-b-2 border-foreground px-3 py-1.5 text-sm font-medium"
         } else {
             "border-b-2 border-transparent px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
         }
     };
+    let tabs = [
+        (Tab::Jobs, "reviewer.jobs.title"),
+        (Tab::Config, "reviewer.config.title"),
+        (Tab::Memory, "reviewer.memory.title"),
+    ];
     rsx! {
         div { role: "tablist", class: "flex gap-1 border-b",
-            button {
-                r#type: "button",
-                role: "tab",
-                "aria-selected": !on_config(),
-                class: tab(!on_config()),
-                onclick: move |_| on_config.set(false),
-                {t("reviewer.jobs.title")}
-            }
-            button {
-                r#type: "button",
-                role: "tab",
-                "aria-selected": on_config(),
-                class: tab(on_config()),
-                onclick: move |_| on_config.set(true),
-                {t("reviewer.config.title")}
+            for (tab , key) in tabs {
+                button {
+                    r#type: "button",
+                    role: "tab",
+                    "aria-selected": on() == tab,
+                    class: class(tab),
+                    onclick: move |_| on.set(tab),
+                    {t(key)}
+                }
             }
         }
-        if on_config() {
-            ReviewerConfigSection {}
-        } else {
-            jobs::JobsSection {}
+        match on() {
+            Tab::Jobs => rsx! { jobs::JobsSection {} },
+            Tab::Config => rsx! { ReviewerConfigSection {} },
+            Tab::Memory => rsx! { memory::MemorySection {} },
         }
     }
 }

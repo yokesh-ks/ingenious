@@ -39,6 +39,7 @@ pub fn spawn(state: Arc<AppState>) {
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tick.tick().await;
+            crate::reviewer_memory::prune(&state, services::projects::now_ms()).await;
             if let Err(err) = watch_once(&state, services::projects::now_ms()).await {
                 tracing::warn!(%err, "Reviewer could not read pull requests");
             }
@@ -431,6 +432,10 @@ async fn review(
             None => steps.add(format!("No REVIEW.md in {other}")),
         }
     }
+    let memory = crate::reviewer_memory::notes(state, repo).await;
+    if !memory.is_empty() {
+        steps.add(format!("Keeping {} memory entries in mind", memory.len()));
+    }
 
     let request = PullRequest {
         repo: repo.clone(),
@@ -447,7 +452,7 @@ async fn review(
         ask(
             client,
             choice.effort,
-            review::system_prompt(settings, &guides),
+            review::system_prompt(settings, &guides, &memory),
             review::request_text(&request, &diff),
         ),
     )
@@ -776,8 +781,24 @@ mod tests {
         let fake = Arc::new(Fake::default());
         let seen = Arc::new(Mutex::new(String::new()));
         let state = state(fake.clone(), seen.clone()).await;
+        for (repo, content) in [
+            (Some("acme/web"), "Errors are returned, never unwrapped"),
+            (Some("acme/api"), "Another repository's rule"),
+        ] {
+            let entry = db::review_memory::NewEntry {
+                repo,
+                kind: "convention",
+                source: "human",
+                content,
+                source_ref: None,
+            };
+            db::review_memory::add(&state.db, entry, 1).await.unwrap();
+        }
 
         assert_eq!(watch_once(&state, 1_000).await.unwrap(), 1);
+        let prompt = seen.lock().unwrap().clone();
+        assert!(prompt.contains("- [convention] Errors are returned, never unwrapped"));
+        assert!(!prompt.contains("Another repository's rule"));
         let jobs = review_jobs::list(&state.db, 10).await.unwrap();
         assert_eq!(jobs.len(), 1, "the bot, draft and skipped branch are left");
         let job = &jobs[0];
@@ -791,6 +812,7 @@ mod tests {
             .contains("pullrequestreview"));
         let log = job.log.as_deref().unwrap();
         assert!(log.contains("Following acme/web/REVIEW.md"), "{log}");
+        assert!(log.contains("Keeping 1 memory entries in mind"));
         assert!(log.contains("Posted the review as REQUEST_CHANGES with 1 inline comments"));
         assert!(!log.contains("ghp_good"));
         let findings: Vec<api_types::ReviewFinding> =

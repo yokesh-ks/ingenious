@@ -42,4 +42,5 @@ A review of that repository uses the defaults with its overrides on top.
 `GET /api/reviewer/effective?repo=owner/name` returns that merged
 configuration, and the repository name matches whatever its case.
 
-Reviews themselves are described in [Automatic reviews](reviews.md).
+Reviews themselves are described in [Automatic reviews](reviews.md), and
+what they remember in [Review memory](memory.md).

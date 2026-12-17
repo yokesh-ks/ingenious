@@ -6,6 +6,9 @@ use api_types::{ReviewDefaults, ReviewOverride, ReviewScope, ReviewerConfig};
 /// The settings key the configuration is kept under.
 pub const SETTING: &str = "reviewer_config";
 
+/// The settings key memory's settings are kept under (#541).
+pub const MEMORY_SETTING: &str = "reviewer_memory";
+
 const MAX_FOCUS: usize = 20;
 const MAX_FOCUS_LEN: usize = 40;
 const MAX_BRANCH_LEN: usize = 200;

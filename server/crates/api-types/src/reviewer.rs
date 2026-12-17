@@ -1,5 +1,6 @@
 //! Reviewer (PRD 2.0 §12): automated AI reviews of the developer's pull
-//! requests: its configuration (#536, #537) and its review jobs (#539).
+//! requests: its configuration (#536, #537), its review jobs (#539, #540)
+//! and its memory (#541).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -286,4 +287,134 @@ pub struct ReviewJobDetail {
     pub log: String,
     /// The job a retry or re-run repeats.
     pub retry_of: Option<String>,
+}
+
+/// What a memory entry is about (#541).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewMemoryKind {
+    #[default]
+    Convention,
+    Architecture,
+    Feedback,
+}
+
+impl ReviewMemoryKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Convention => "convention",
+            Self::Architecture => "architecture",
+            Self::Feedback => "feedback",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "convention" => Self::Convention,
+            "architecture" => Self::Architecture,
+            "feedback" => Self::Feedback,
+            _ => return None,
+        })
+    }
+}
+
+/// Where a memory entry came from (#541).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewMemorySource {
+    /// Written on the Memory page.
+    #[default]
+    Human,
+    /// A resolved review thread.
+    Thread,
+    /// A repository's REVIEW.md.
+    ReviewMd,
+}
+
+impl ReviewMemorySource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Human => "human",
+            Self::Thread => "thread",
+            Self::ReviewMd => "review_md",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "human" => Self::Human,
+            "thread" => Self::Thread,
+            "review_md" => Self::ReviewMd,
+            _ => return None,
+        })
+    }
+}
+
+/// Something reviews keep in mind, for every repository or one (#541).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMemory {
+    pub id: String,
+    /// `owner/name`, or none for every repository.
+    pub repo: Option<String>,
+    pub kind: ReviewMemoryKind,
+    pub source: ReviewMemorySource,
+    pub content: String,
+    /// Where an imported entry came from, such as a thread's address.
+    pub source_ref: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// A memory entry to add or change (#541).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMemoryInput {
+    /// `owner/name`, or none for every repository.
+    #[serde(default)]
+    pub repo: Option<String>,
+    pub kind: ReviewMemoryKind,
+    pub content: String,
+}
+
+/// Which memory entries a bulk clear deletes; an empty field matches any
+/// (#541).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMemoryClear {
+    /// `global` for the entries for every repository, or `owner/name`.
+    #[serde(default)]
+    pub scope: Option<String>,
+    #[serde(default)]
+    pub kind: Option<ReviewMemoryKind>,
+    #[serde(default)]
+    pub source: Option<ReviewMemorySource>,
+    /// Text the entries hold.
+    #[serde(default)]
+    pub query: Option<String>,
+}
+
+/// How many entries a bulk clear deleted (#541).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMemoryCleared {
+    pub removed: u64,
+}
+
+/// How reviews use memory and how long it is kept (#541).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMemorySettings {
+    /// Reviews read the memory for their repository.
+    pub use_in_reviews: bool,
+    /// Entries unchanged for this many days are deleted; 0 keeps them.
+    pub retention_days: u32,
+    /// At most this many entries are kept, the most recently changed;
+    /// 0 keeps them all.
+    pub max_entries: u32,
+}
+
+impl Default for ReviewMemorySettings {
+    fn default() -> Self {
+        Self {
+            use_in_reviews: true,
+            retention_days: 0,
+            max_entries: 1000,
+        }
+    }
 }
