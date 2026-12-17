@@ -3,7 +3,7 @@
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::{ConnectGitHubRequest, GitHubConnection, ServerInfo};
+use protocol::types::{ConnectGitHubRequest, GitHubConnection, ServerInfo, UpdateCheck};
 
 use super::{Failure, GHOST, INPUT, Load, PRIMARY, SELECT, Toggle, use_load};
 use crate::capabilities::use_platform;
@@ -197,7 +197,20 @@ pub fn Server() -> Element {
         (t("settings.serverSection.address"), host.base().to_owned()),
         (t("settings.serverSection.version"), version),
         (t("settings.serverSection.dataFolder"), folder),
+        (
+            t("settings.serverSection.build"),
+            crate::updates::build_label(crate::updates::SIGNED),
+        ),
     ];
+    let (updates, _) = use_load::<UpdateCheck>(crate::updates::PATH);
+    let (status, release) = match updates() {
+        Load::Ready(found) => (
+            crate::updates::summary(&found),
+            found.url.filter(|_| found.newer),
+        ),
+        Load::Reading => (t("common.loading"), None),
+        Load::Failed(why) => (why, None),
+    };
     rsx! {
         Failure { text: failed }
         dl { aria_label: t("settings.serverSection.serverDetails"), class: "flex flex-col gap-3 rounded-lg border p-3",
@@ -205,6 +218,21 @@ pub fn Server() -> Element {
                 div { key: "{label}", class: "flex flex-col gap-0.5",
                     dt { class: "text-sm text-muted-foreground", "{label}" }
                     dd { class: "break-all font-mono text-sm", "{value}" }
+                }
+            }
+            div { class: "flex flex-col gap-0.5",
+                dt { class: "text-sm text-muted-foreground", {t("settings.serverSection.updates")} }
+                dd { class: "flex flex-wrap items-center gap-3 text-sm",
+                    span { "{status}" }
+                    if let Some(url) = release {
+                        a {
+                            href: "{url}",
+                            target: "_blank",
+                            rel: "noopener noreferrer",
+                            class: "font-medium underline underline-offset-4",
+                            {t("updates.download")}
+                        }
+                    }
                 }
             }
         }

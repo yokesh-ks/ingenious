@@ -94,12 +94,22 @@ pub fn use_host_provider() -> Host {
             let shaker = host.clone();
             let notifier = platform.clone();
             spawn(async move {
+                let mut asked = false;
                 while let Some(event) = events.next().await {
                     if let Some(state) = next_link(&event) {
                         link.set(state);
                     }
                     match &event {
                         HostEvent::Connected { .. } => {
+                            // The desktop app asks once a session whether a
+                            // newer release is out (#578).
+                            if cfg!(feature = "desktop") && !std::mem::replace(&mut asked, true) {
+                                spawn(crate::updates::announce(
+                                    notifier.clone(),
+                                    shaker.clone(),
+                                    inbox,
+                                ));
+                            }
                             let shaker = shaker.clone();
                             spawn(async move {
                                 // Without an answer the views go on as before;

@@ -6,7 +6,9 @@ The desktop app is no longer a separate shell around the web UI. Ingenious
 for (#575).
 
 - Build it with `scripts/build-ui-desktop.sh`, which puts the host binary
-  next to the app.
+  next to the app, or make an installer with
+  `scripts/bundle-ui-desktop.sh` (see "Installers and updates" in
+  `apps/ui/README.md`).
 - Run it with hot reload beside a development host with
   `./dev-start.sh --desktop`.
 - On start the app looks for a host on its address (`INGENIOUS_HOST`, or

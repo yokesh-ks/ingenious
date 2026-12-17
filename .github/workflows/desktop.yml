@@ -1,0 +1,86 @@
+# Desktop installers for macOS, Windows and Linux (PRD 2.0 §2, issue #578).
+# Each platform runs scripts/bundle-ui-desktop.sh, which bundles the Dioxus
+# desktop app with `dx bundle` and the host binary inside it, and uploads
+# the installers as a workflow artefact.
+#
+# The builds are not code-signed yet, so every file name says "unsigned";
+# macOS and Windows warn before opening them.
+#
+# Run it from the Actions tab (workflow_dispatch) for artefacts only. A
+# version tag such as v2.0.0 also makes a draft GitHub Release with the
+# installers; a person reviews and publishes it, and only then does the
+# app's update check (GET /api/updates) offer it.
+#
+# Third-party actions are pinned to a full commit SHA.
+
+name: desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: bundle (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            label: macos-arm64
+          - os: windows-2022
+            label: windows-x64
+          - os: ubuntu-22.04
+            label: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' server/Cargo.toml | head -n 1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag $GITHUB_REF_NAME does not match the version $version in server/Cargo.toml" >&2
+            exit 1
+          fi
+      - name: Install the Linux webview libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libxdo-dev libdbus-1-dev
+      - run: cargo install dioxus-cli --version 0.7.9 --locked
+      - name: Bundle
+        shell: bash
+        run: scripts/bundle-ui-desktop.sh ${{ matrix.label }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ingenious-desktop-${{ matrix.label }}-unsigned
+          path: dist/desktop/
+          if-no-files-found: error
+
+  draft-release:
+    name: draft-release
+    needs: bundle
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --title "Ingenious $GITHUB_REF_NAME" \
+            --notes "Desktop installers for macOS, Windows and Linux. These builds are unsigned: macOS asks you to allow the app in System Settings > Privacy & Security, and Windows SmartScreen asks you to choose Run anyway."

@@ -28,6 +28,34 @@ dx build --platform desktop
 needs the WebKitGTK and GTK development libraries
 (`libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libxdo-dev`).
 
+## Installers and updates
+
+`scripts/bundle-ui-desktop.sh LABEL` bundles the desktop app for the
+machine it runs on with `dx bundle`: a `.dmg` and a zipped `.app` on
+macOS, an NSIS installer on Windows and an AppImage on Linux, each with
+the host binary inside so the app can start its own host. The files go to
+`dist/desktop/` as `ingenious-desktop-LABEL-unsigned.*`.
+
+The `desktop` workflow (`.github/workflows/desktop.yml`) runs that script
+on macOS, Windows and Linux when started from the Actions tab, and keeps
+the installers as workflow artefacts. A version tag such as `v2.0.0`,
+which must match the version in `server/Cargo.toml`, also makes a draft
+GitHub Release with them; a person reviews and publishes it.
+
+The builds are not code-signed yet, so their names say "unsigned" and
+Settings → Server shows "Unsigned build". macOS asks you to allow the app
+in System Settings → Privacy & Security, and Windows SmartScreen asks you
+to choose Run anyway. A signed build is compiled with `INGENIOUS_SIGNED`
+set.
+
+The host reads the latest published release from GitHub Releases
+(`GET /api/updates`, kept for six hours). Settings → Server says whether
+this build is current and links to a newer release's page. The desktop
+app also raises one notification for each newer version, unless
+Notifications is off, and clicking it opens that page in Settings. Set `INGENIOUS_UPDATE_CHECK=off` on the host to stop it
+asking GitHub, or `INGENIOUS_UPDATE_REPO=owner/repo` to read another
+repository's releases.
+
 ## Layout
 
 - `app/`: the Dioxus app, a library with a thin binary. `app/src/host.rs`

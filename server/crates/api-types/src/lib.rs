@@ -865,6 +865,21 @@ pub struct ServerInfo {
     pub data_dir: String,
 }
 
+/// Whether a newer Ingenious is out (`GET /api/updates`, PRD 2.0 §2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UpdateCheck {
+    /// This build's version.
+    pub current: String,
+    /// The latest release's version, when there is one.
+    pub latest: Option<String>,
+    /// Whether the latest release is later than this build.
+    pub newer: bool,
+    /// The release's page, where it is downloaded.
+    pub url: Option<String>,
+    /// False when the check is turned off on this host.
+    pub checking: bool,
+}
+
 /// Whether a session belongs to a project or is a chat (PRD §6.2 Chats).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -3085,6 +3100,7 @@ pub fn typescript_bindings() -> String {
         CreateSessionRequest::decl(&cfg),
         SessionDefaults::decl(&cfg),
         ServerInfo::decl(&cfg),
+        UpdateCheck::decl(&cfg),
         PrerequisiteKind::decl(&cfg),
         Prerequisite::decl(&cfg),
         SessionKind::decl(&cfg),

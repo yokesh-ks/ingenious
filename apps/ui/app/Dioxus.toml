@@ -7,6 +7,11 @@ title = "Ingenious"
 [bundle]
 identifier = "dev.ingenious.app"
 publisher = "Ingenious"
+# The host ships beside the app. scripts/bundle-ui-desktop.sh puts it in
+# binaries/ under its target triple before `dx bundle`; on Windows its
+# name keeps .exe, so both names are listed and only the one present is
+# copied.
+external_bin = ["binaries/ingenious-server", "binaries/ingenious-server.exe"]
 
 # `dx serve --platform web` (./dev-start.sh) hands the host's routes to the
 # host, so the page talks to it as if the host had served it (issue #635).

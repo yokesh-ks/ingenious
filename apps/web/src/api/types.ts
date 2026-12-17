@@ -1096,6 +1096,28 @@ version: string,
  */
 data_dir: string, };
 
+export type UpdateCheck = { 
+/**
+ * This build's version.
+ */
+current: string, 
+/**
+ * The latest release's version, when there is one.
+ */
+latest: string | null, 
+/**
+ * Whether the latest release is later than this build.
+ */
+newer: boolean, 
+/**
+ * The release's page, where it is downloaded.
+ */
+url: string | null, 
+/**
+ * False when the check is turned off on this host.
+ */
+checking: boolean, };
+
 export type PrerequisiteKind = "git" | "sandbox";
 
 export type Prerequisite = { kind: PrerequisiteKind, ok: boolean, 

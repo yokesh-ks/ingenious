@@ -43,6 +43,7 @@ mod share;
 mod skills;
 mod state;
 mod terminal;
+mod updates;
 mod usage;
 mod usage_cli;
 mod web_fetch;
@@ -277,6 +278,7 @@ async fn main() -> anyhow::Result<()> {
     let pairing = pairing::Pairing::new(args.port);
     let app = routes::router()
         .merge(server_info::router(server_info::info(&args.db_path)))
+        .merge(updates::router(updates::Source::from_env()))
         .merge(highlight::router())
         .merge(pairing::router())
         .merge(rules::router())
