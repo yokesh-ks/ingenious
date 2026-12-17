@@ -2,6 +2,7 @@ pub mod artifacts;
 pub mod backup;
 pub mod chat_folders;
 pub mod chats;
+pub mod code_index;
 pub mod digest;
 pub mod export;
 pub mod file_apps;

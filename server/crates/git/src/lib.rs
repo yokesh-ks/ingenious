@@ -316,6 +316,28 @@ pub fn init(dir: &Path) -> Result<(), String> {
     git(dir, &["init", "--quiet"]).map(|_| ())
 }
 
+/// The files of the work tree at `dir`, relative to it: tracked ones and
+/// untracked ones that are not ignored.
+pub fn listed_files(dir: &Path) -> Result<Vec<String>, String> {
+    let out = git(
+        dir,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+    )?;
+    let mut files: Vec<String> = out
+        .split(|b| *b == 0)
+        .filter(|name| !name.is_empty())
+        .map(|name| String::from_utf8_lossy(name).into_owned())
+        .collect();
+    files.dedup();
+    Ok(files)
+}
+
 /// Whether `dir` is inside a git work tree.
 pub fn is_repository(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--is-inside-work-tree"]).is_ok()

@@ -512,6 +512,33 @@ at: bigint, };
 
 export type PinCheckpointRequest = { pinned: boolean, };
 
+export type CodeSymbol = { name: string, 
+/**
+ * `function`, `struct`, `enum`, `trait`, `type`, `module`, `const`,
+ * `macro`, `class` or `interface`.
+ */
+kind: string, path: string, line: number, 
+/**
+ * `rust`, `typescript` or `python`.
+ */
+language: string, };
+
+export type CodeDependent = { path: string, line: number, 
+/**
+ * The import as written.
+ */
+target: string, };
+
+export type CodeIndexStatus = { files: number, symbols: number, imports: number, 
+/**
+ * Files read again by this refresh.
+ */
+changed: number, 
+/**
+ * Files dropped by this refresh.
+ */
+removed: number, };
+
 export type CheckpointRetention = { days: number, count: number, };
 
 export type WorkLog = { id: string, work_item_id: string, 

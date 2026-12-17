@@ -37,3 +37,4 @@ new ADR that supersedes the old one. See
 | [0027](0027-draw-document-previews-on-the-host-with-hayro-and-calamine.md) | Draw document previews on the host with hayro and calamine | Proposed | 2026-12-16 |
 | [0028](0028-keep-secrets-in-the-os-keychain-with-the-encrypted-store-as-fallback.md) | Keep secrets in the OS keychain with the encrypted store as fallback | Proposed | 2026-12-17 |
 | [0029](0029-render-chat-maths-as-mathml-with-math-core.md) | Render chat maths as MathML with math-core | Proposed | 2026-12-17 |
+| [0030](0030-index-repositories-with-line-patterns-not-a-parser.md) | Index repositories with line patterns, not a parser | Proposed | 2026-12-17 |

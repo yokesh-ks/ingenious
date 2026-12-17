@@ -190,6 +190,43 @@ pub struct Checkpoint {
     pub pinned: bool,
 }
 
+/// A symbol found in a repository's code index (`GET
+/// /api/projects/{id}/code-index/symbols`, PRD 2.0 §8.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CodeSymbol {
+    pub name: String,
+    /// `function`, `struct`, `enum`, `trait`, `type`, `module`, `const`,
+    /// `macro`, `class` or `interface`.
+    pub kind: String,
+    pub path: String,
+    pub line: u32,
+    /// `rust`, `typescript` or `python`.
+    pub language: String,
+}
+
+/// A file that imports another (`GET
+/// /api/projects/{id}/code-index/dependents`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CodeDependent {
+    pub path: String,
+    pub line: u32,
+    /// The import as written.
+    pub target: String,
+}
+
+/// What a repository's code index holds (`GET
+/// /api/projects/{id}/code-index`), after bringing it up to date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CodeIndexStatus {
+    pub files: u32,
+    pub symbols: u32,
+    pub imports: u32,
+    /// Files read again by this refresh.
+    pub changed: u32,
+    /// Files dropped by this refresh.
+    pub removed: u32,
+}
+
 /// Body of `PUT /api/sessions/{id}/checkpoints/{number}/pin`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PinCheckpointRequest {
@@ -2686,6 +2723,9 @@ pub fn typescript_bindings() -> String {
         UpdateWikiPageRequest::decl(&cfg),
         BinnedWorkItem::decl(&cfg),
         PinCheckpointRequest::decl(&cfg),
+        CodeSymbol::decl(&cfg),
+        CodeDependent::decl(&cfg),
+        CodeIndexStatus::decl(&cfg),
         CheckpointRetention::decl(&cfg),
         WorkLog::decl(&cfg),
         WorkLogs::decl(&cfg),

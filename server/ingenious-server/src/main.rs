@@ -4,6 +4,7 @@ mod artifacts;
 mod backup;
 mod chat_folders;
 mod checkpoints;
+mod code_index;
 mod csrf;
 mod documents;
 mod exec;
