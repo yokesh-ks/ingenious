@@ -14,6 +14,7 @@ pub mod packages;
 pub mod projects;
 pub mod rrule;
 pub mod schedules;
+pub mod search;
 pub mod secrets;
 pub mod stats;
 pub mod terminal;

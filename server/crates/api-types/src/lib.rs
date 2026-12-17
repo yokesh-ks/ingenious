@@ -8,6 +8,7 @@ mod pairing;
 mod remote;
 mod rules;
 mod schedules;
+mod search;
 mod sharing;
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +24,7 @@ pub use pairing::*;
 pub use remote::*;
 pub use rules::*;
 pub use schedules::*;
+pub use search::*;
 pub use sharing::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
@@ -2286,6 +2288,10 @@ pub fn typescript_bindings() -> String {
         ExportCounts::decl(&cfg),
         ExportState::decl(&cfg),
         ExportResult::decl(&cfg),
+        SearchKind::decl(&cfg),
+        SearchHit::decl(&cfg),
+        SearchGroup::decl(&cfg),
+        PaletteResults::decl(&cfg),
         PairedDevice::decl(&cfg),
         DeviceInfo::decl(&cfg),
         DeviceList::decl(&cfg),

@@ -1481,6 +1481,46 @@
       "source": "7b5e3abb6921b0f4",
       "status": "draft"
     },
+    "palette.command.open": {
+      "source": "ffe567b9bce38e4a",
+      "status": "draft"
+    },
+    "palette.commands": {
+      "source": "ebf4dcb0999597b3",
+      "status": "draft"
+    },
+    "palette.group.artifacts": {
+      "source": "fcb1fb76ab6592f0",
+      "status": "draft"
+    },
+    "palette.group.chats": {
+      "source": "66dd6cdcbe0ea0c8",
+      "status": "draft"
+    },
+    "palette.group.projects": {
+      "source": "199f5853f4e718f7",
+      "status": "draft"
+    },
+    "palette.group.sessions": {
+      "source": "5c18cae48b93138c",
+      "status": "draft"
+    },
+    "palette.group.workItems": {
+      "source": "3d0e90a849255bb4",
+      "status": "draft"
+    },
+    "palette.noResults": {
+      "source": "28d7266643f5992f",
+      "status": "draft"
+    },
+    "palette.placeholder": {
+      "source": "fb80fad7591e5dd3",
+      "status": "draft"
+    },
+    "palette.searching": {
+      "source": "fe515bf2902cac81",
+      "status": "draft"
+    },
     "remote.projectRemoteForm.answers": {
       "source": "10579168199c3195",
       "status": "draft"
@@ -4451,6 +4491,10 @@
     },
     "settings.shortcut.openANewTerminal": {
       "source": "06199c27b12d438c",
+      "status": "draft"
+    },
+    "settings.shortcut.openTheCommandPalette": {
+      "source": "9ba4af9304dc80ec",
       "status": "draft"
     },
     "settings.shortcut.openWorkspaceFiles": {

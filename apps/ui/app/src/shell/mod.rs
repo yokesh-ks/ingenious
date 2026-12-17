@@ -4,6 +4,7 @@
 //! catalogue keys and the same stored preferences.
 
 pub mod keys;
+pub mod palette;
 pub mod prefs;
 pub mod sections;
 
@@ -15,6 +16,7 @@ use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::t;
 use keys::{Command, use_shortcuts};
+use palette::{Palette, PaletteCommand};
 use prefs::{Theme, set_focus, set_sidebar, set_theme, use_shell_prefs};
 use sections::{SETTINGS, Section, section_for_path, settings_page};
 
@@ -27,10 +29,27 @@ pub fn Shell() -> Element {
     let route = use_route::<Route>();
     let section = section_for_path(&route.to_string());
     let prefs = use_shell_prefs();
+    let mut palette = use_signal(|| false);
     use_shortcuts(move |command| match command {
         Command::ToggleSidebar => set_sidebar(prefs, !(prefs.sidebar)()),
         Command::ToggleFocusMode => set_focus(prefs, !(prefs.focus)()),
+        Command::OpenPalette => palette.set(!palette()),
     });
+    let run = move |command: PaletteCommand| match command {
+        PaletteCommand::NewChat => {
+            navigator().push(Route::ChatHome {});
+        }
+        PaletteCommand::ToggleFocusMode => set_focus(prefs, !(prefs.focus)()),
+        PaletteCommand::ToggleSidebar => set_sidebar(prefs, !(prefs.sidebar)()),
+        PaletteCommand::Open(section) => {
+            navigator().push(section.route());
+        }
+    };
+    let open = move |path: String| {
+        if let Ok(route) = path.parse::<Route>() {
+            navigator().push(route);
+        }
+    };
     let focus = (prefs.focus)();
     let sidebar = section.filter(|s| s.has_sidebar() && (prefs.sidebar)() && !focus);
     rsx! {
@@ -49,8 +68,11 @@ pub fn Shell() -> Element {
                 }
             }
             div { class: "flex min-w-0 flex-1 flex-col",
-                Header { route: route.clone(), section }
+                Header { route: route.clone(), section, onpalette: move |_| palette.set(true) }
                 main { class: "min-h-0 flex-1 overflow-auto", Outlet::<Route> {} }
+            }
+            if palette() {
+                Palette { onclose: move |_| palette.set(false), onrun: run, onopen: open }
             }
         }
     }
@@ -241,7 +263,7 @@ pub fn crumbs(route: &Route, section: Option<Section>, project: Option<String>) 
 /// The bar across the top: the sidebar's opener, the breadcrumb and the
 /// theme switch.
 #[component]
-fn Header(route: Route, section: Option<Section>) -> Element {
+fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -> Element {
     let prefs = use_shell_prefs();
     let host = use_host();
     let project_id = match &route {
@@ -300,6 +322,15 @@ fn Header(route: Route, section: Option<Section>) -> Element {
                         }
                     }
                 }
+            }
+            button {
+                r#type: "button",
+                title: t("ui.command.commandPalette"),
+                "aria-label": t("ui.command.commandPalette"),
+                "aria-keyshortcuts": "Control+K Meta+K",
+                class: "rounded-md p-1 hover:bg-accent",
+                onclick: move |_| onpalette.call(()),
+                Icon { icon: IconType::Search, class: "size-4" }
             }
             button {
                 r#type: "button",

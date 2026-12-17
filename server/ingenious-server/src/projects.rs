@@ -39,6 +39,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/projects/{id}/network", put(set_project_network))
         .route("/projects/{id}/open-in", post(open_project_in))
         .route("/sessions/search", get(search_sessions))
+        .route("/search", get(search_palette))
         .route(
             "/sessions/{id}",
             axum::routing::patch(update_session).delete(delete_session),
@@ -1515,6 +1516,21 @@ async fn search_sessions(
         item.session.awaiting_approval = state.agent.is_awaiting_approval(&item.session.id);
     }
     Ok(Json(found))
+}
+
+#[derive(Deserialize)]
+struct PaletteQuery {
+    #[serde(default)]
+    q: String,
+}
+
+/// The command palette's search (PRD 2.0 §6.2): chats, sessions and
+/// projects whose titles match `q`, ranked and grouped by kind.
+async fn search_palette(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<PaletteQuery>,
+) -> ApiResult<api_types::PaletteResults> {
+    Ok(Json(services::search::search(&state.db, &query.q).await?))
 }
 
 #[derive(Deserialize)]
@@ -3922,6 +3938,50 @@ mod tests {
 
         let (_, all) = get_json(&format!("{api}/sessions/search?limit=1")).await;
         assert_eq!(all.as_array().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_palette_search_groups_and_ranks_chats_sessions_and_projects() {
+        let (api, _state) = start_with(Arc::new(HangModel::default())).await;
+        let (project_id, sessions) = project_with_sessions(&api, 2).await;
+        for (session, title) in sessions.iter().zip(["Fix the login bug", "Login"]) {
+            let id = session["id"].as_str().unwrap();
+            reqwest::Client::new()
+                .patch(format!("{api}/sessions/{id}"))
+                .json(&json!({ "title": title }))
+                .send()
+                .await
+                .unwrap();
+        }
+
+        let (status, found) = get_json(&format!("{api}/search?q=login")).await;
+        assert_eq!(status, StatusCode::OK);
+        let groups = found["groups"].as_array().unwrap();
+        let session_group = groups.iter().find(|g| g["kind"] == "session").unwrap();
+        let titles: Vec<_> = session_group["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| h["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(titles, ["Login", "Fix the login bug"]);
+        let path = session_group["hits"][0]["path"].as_str().unwrap();
+        assert!(path.starts_with(&format!("/projects/{project_id}/sessions/")));
+
+        let (_, nothing) = get_json(&format!("{api}/search?q=zzzz")).await;
+        assert_eq!(nothing["groups"].as_array().unwrap().len(), 0);
+
+        let (_, recent) = get_json(&format!("{api}/search")).await;
+        let kinds: Vec<_> = recent["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|g| g["kind"].as_str().unwrap())
+            .collect();
+        assert!(
+            kinds.contains(&"session") && kinds.contains(&"project"),
+            "{kinds:?}"
+        );
     }
 
     #[tokio::test]

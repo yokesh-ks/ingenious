@@ -1271,6 +1271,30 @@ export type ExportState = { files: Array<ExportFile>, };
 
 export type ExportResult = { file: ExportFile, counts: ExportCounts, };
 
+export type SearchKind = "chat" | "session" | "project" | "work_item" | "artifact";
+
+export type SearchHit = { kind: SearchKind, id: string, title: string, 
+/**
+ * What it belongs to, such as a session's project.
+ */
+detail: string | null, 
+/**
+ * The app path that opens it.
+ */
+path: string, 
+/**
+ * Higher is a better match.
+ */
+score: number, 
+/**
+ * Unix milliseconds of its last activity.
+ */
+updated_at: number, };
+
+export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, };
+
+export type PaletteResults = { groups: Array<SearchGroup>, };
+
 export type PairedDevice = { device_id: string, token: string, };
 
 export type DeviceInfo = { id: string, name: string, 

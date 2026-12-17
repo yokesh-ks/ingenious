@@ -12,6 +12,7 @@ use crate::settings::basics::{Keys, SHORTCUTS};
 pub enum Command {
     ToggleSidebar,
     ToggleFocusMode,
+    OpenPalette,
 }
 
 impl Command {
@@ -20,10 +21,15 @@ impl Command {
         match self {
             Command::ToggleSidebar => "settings.shortcut.toggleSidebar",
             Command::ToggleFocusMode => "settings.shortcut.toggleFocusMode",
+            Command::OpenPalette => "settings.shortcut.openTheCommandPalette",
         }
     }
 
-    pub const ALL: [Command; 2] = [Command::ToggleSidebar, Command::ToggleFocusMode];
+    pub const ALL: [Command; 3] = [
+        Command::ToggleSidebar,
+        Command::ToggleFocusMode,
+        Command::OpenPalette,
+    ];
 
     /// The keys bound to it, as Settings → Shortcuts lists them.
     pub fn keys(self) -> Option<Keys> {
