@@ -194,6 +194,16 @@ pub struct SessionState {
     pub turns: Vec<Turn>,
     /// What the agent's browser is doing.
     pub browser: crate::workspace::browser::BrowserActivity,
+    /// How full the model's context is, as of the latest request.
+    pub context: ContextUse,
+}
+
+/// The prompt size of the latest request and the model's context window,
+/// when known (Issue #445).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ContextUse {
+    pub tokens: u64,
+    pub window: Option<u64>,
 }
 
 impl SessionState {
@@ -291,6 +301,7 @@ impl SessionState {
                 last.steps += 1;
                 if let Some(add) = usage {
                     last.usage = Some(add_usage(last.usage.as_ref(), add));
+                    self.context.tokens = add.input + add.cache_read + add.cache_write;
                 }
             }
             SessionEvent::SystemPrompt { text, .. } => {
@@ -495,6 +506,9 @@ impl SessionState {
                 self.streaming = None;
             }
             SessionEvent::MessageUndone { .. } => self.undo_last_message(),
+            SessionEvent::RequestContext { context_window, .. } => {
+                self.context.window = *context_window;
+            }
             SessionEvent::ApprovalModeChanged { mode, .. } => {
                 self.push(Body::Notice(Notice::ApprovalMode(*mode)));
             }
@@ -811,6 +825,23 @@ pub(crate) mod tests {
         );
         assert_eq!(s.error.as_deref(), Some("boom"));
         assert!(!s.running);
+    }
+
+    #[test]
+    fn the_context_use_is_the_latest_prompt_size_against_the_window() {
+        let s = state(&[
+            json!({"type":"request_context","provider":"p","model":"m","context_window":200000}),
+            json!({"type":"turn_started","turn":1}),
+            json!({"type":"step_ended","turn":1,"step":1,"usage":{"input":10,"output":2,"cache_read":0,"cache_write":0}}),
+            json!({"type":"step_ended","turn":1,"step":2,"usage":{"input":5,"output":1,"cache_read":300,"cache_write":7}}),
+        ]);
+        assert_eq!(
+            s.context,
+            ContextUse {
+                tokens: 312,
+                window: Some(200_000)
+            }
+        );
     }
 
     #[test]

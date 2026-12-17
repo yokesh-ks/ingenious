@@ -3,13 +3,17 @@
 
 use dioxus::prelude::*;
 
-use super::composer::{Composer, Outgoing};
+use protocol::types::{ModelCatalog, Session, SessionModel, SetSessionModelRequest};
+
+use super::composer::{Composer, ModelControl, Outgoing};
 use super::live::use_live_session;
 use super::view::Transcript;
 use crate::host::use_host;
 use crate::i18n::t;
+use crate::messages::host_error;
 use crate::remote::RemoteSessionBadge;
 use crate::share::ShareSessionButton;
+use crate::shell::encode;
 use crate::stats::view::StatisticsView;
 use crate::trajectory::view::TrajectoryView;
 use crate::workspace::WorkspacePanel;
@@ -27,6 +31,8 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let focus = crate::shell::prefs::use_shell_prefs().focus;
     let browser = use_memo(move || live.state.read().browser.clone());
     let mut tab = use_signal(|| 0u8);
+    let models = use_session_model(session_id);
+    let context = live.state.read().context;
     rsx! {
         div { class: "flex h-full min-h-0 flex-1",
             div { class: "relative flex h-full min-h-0 min-w-0 flex-1 flex-col",
@@ -70,6 +76,11 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                             quick_answer: chat,
                             onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
                             onstop: move |_| live.stop(&host),
+                            model: models.control(),
+                            context,
+                        }
+                        if let Some(why) = models.error.read().clone() {
+                            p { role: "alert", class: "px-2 pt-1 text-xs text-destructive", "{why}" }
                         }
                     }
                 }
@@ -85,6 +96,86 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                 }
             }
         }
+    }
+}
+
+/// The session's model and the choices it can switch to, and where a
+/// switch failed (Issue #445).
+#[derive(Clone)]
+struct SessionModels {
+    host: transport::Host,
+    catalog: Signal<Option<ModelCatalog>>,
+    value: Signal<Option<SessionModel>>,
+    error: Signal<Option<String>>,
+    session_id: ReadSignal<String>,
+}
+
+impl SessionModels {
+    /// The composer's model controls, once both the session and the
+    /// catalog have loaded and the catalog offers something.
+    fn control(&self) -> Option<ModelControl> {
+        let catalog = self.catalog.read().clone()?;
+        let value = self.value.read().clone()?;
+        if catalog.providers.iter().all(|p| p.models.is_empty()) {
+            return None;
+        }
+        let this = self.clone();
+        Some(ModelControl {
+            catalog,
+            value,
+            onchange: EventHandler::new(move |next: SessionModel| this.switch(next)),
+        })
+    }
+
+    /// Asks the host to switch the session to `next`.
+    fn switch(&self, next: SessionModel) {
+        let host = self.host.clone();
+        let path = format!("/api/sessions/{}/model", encode(&self.session_id.peek()));
+        let mut value = self.value;
+        let mut error = self.error;
+        let before = value.peek().clone();
+        value.set(Some(next.clone()));
+        error.set(None);
+        spawn(async move {
+            let body = SetSessionModelRequest { model: next };
+            match host.put::<_, Session>(&path, &body).await {
+                Ok(session) => value.set(session.model),
+                Err(e) => {
+                    value.set(before);
+                    error.set(Some(host_error(&e)));
+                }
+            }
+        });
+    }
+}
+
+fn use_session_model(session_id: ReadSignal<String>) -> SessionModels {
+    let host = use_host();
+    let mut catalog = use_signal(|| None::<ModelCatalog>);
+    let mut value = use_signal(|| None::<SessionModel>);
+    let error = use_signal(|| None::<String>);
+    let loader = host.clone();
+    let _load = use_resource(move || {
+        let id = session_id();
+        let host = loader.clone();
+        async move {
+            if let Ok(session) = host
+                .get::<Session>(&format!("/api/sessions/{}", encode(&id)))
+                .await
+            {
+                value.set(session.model);
+            }
+            if let Ok(found) = host.get::<ModelCatalog>("/api/models").await {
+                catalog.set(Some(found));
+            }
+        }
+    });
+    SessionModels {
+        host,
+        catalog,
+        value,
+        error,
+        session_id,
     }
 }
 

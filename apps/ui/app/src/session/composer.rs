@@ -1,11 +1,16 @@
 //! The box a message is typed in: Enter sends, Shift+Enter starts a new
 //! line, and while the agent works a Stop button ends its turn
 //! (Issue #624). A chat can send a quick answer, which offers the model
-//! no tools.
+//! no tools. Built from Prompt Input, with the Model Selector and the
+//! context meter in its tool row (Issue #445).
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 
+use protocol::types::{ModelCatalog, SessionModel};
+
+use super::state::ContextUse;
+use crate::ai_elements::{ContextUsage, ModelSelector, PromptInput};
 use crate::i18n::t;
 
 /// What the user sent: the text and whether the turn may use tools.
@@ -15,8 +20,19 @@ pub struct Outgoing {
     pub tools: bool,
 }
 
-/// The message box. `busy` shows Stop while a turn runs; a message sent
-/// then steers the running turn.
+/// The model controls a session's composer shows: the choices, the
+/// current pick and where a new pick goes.
+#[derive(Clone, PartialEq)]
+pub struct ModelControl {
+    pub catalog: ModelCatalog,
+    pub value: SessionModel,
+    pub onchange: EventHandler<SessionModel>,
+}
+
+/// The message box, built from Prompt Input. `busy` shows Stop while a
+/// turn runs; a message sent then steers the running turn. With `model`,
+/// the tool row holds the Model Selector; `context` shows how full the
+/// model's context is.
 #[component]
 pub fn Composer(
     busy: bool,
@@ -26,81 +42,41 @@ pub fn Composer(
     #[props(default)]
     quick_answer: bool,
     #[props(default)] disabled: bool,
+    #[props(default)] model: Option<ModelControl>,
+    #[props(default)] context: ContextUse,
 ) -> Element {
-    let mut value = use_signal(String::new);
+    let value = use_signal(String::new);
     let mut quick = use_signal(|| false);
-    let can_send = !disabled && !value.read().trim().is_empty();
-    let mut submit = move || {
-        let text = value.peek().trim().to_string();
-        if disabled || text.is_empty() {
-            return;
-        }
-        value.set(String::new());
-        onsend.call(Outgoing {
-            text,
-            tools: !*quick.peek(),
-        });
-    };
     rsx! {
-        form {
-            aria_label: t("session.composer.composer"),
-            class: "mx-auto w-full max-w-3xl px-4 pb-4",
-            onsubmit: move |event: FormEvent| {
-                event.prevent_default();
-                submit();
+        PromptInput {
+            value,
+            placeholder: t("session.composer.askIngeniousToDoSomething"),
+            busy,
+            disabled,
+            onstop,
+            onsubmit: move |text: String| onsend.call(Outgoing { text, tools: !*quick.peek() }),
+            tools: rsx! {
+                if quick_answer {
+                    button {
+                        r#type: "button",
+                        aria_pressed: if quick() { "true" } else { "false" },
+                        title: t("session.composer.replyFastWithNoTools"),
+                        class: "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-foreground",
+                        onclick: move |_| quick.toggle(),
+                        Icon { icon: IconType::Zap, class: "size-3.5" }
+                        span { class: "hidden sm:inline", {t("session.composer.quickAnswer")} }
+                    }
+                }
+                if let Some(model) = model {
+                    ModelSelector {
+                        catalog: model.catalog,
+                        value: model.value,
+                        onchange: model.onchange,
+                        disabled: busy,
+                    }
+                }
+                ContextUsage { tokens: context.tokens, window: context.window }
             },
-            div { class: "flex flex-col rounded-2xl border bg-background shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
-                textarea {
-                    class: "max-h-60 min-h-16 w-full resize-none bg-transparent p-3.5 text-sm outline-none",
-                    placeholder: t("session.composer.askIngeniousToDoSomething"),
-                    aria_label: t("session.composer.askIngeniousToDoSomething"),
-                    value: "{value}",
-                    disabled,
-                    oninput: move |event: FormEvent| value.set(event.value()),
-                    onkeydown: move |event: KeyboardEvent| {
-                        if event.is_composing() {
-                            return;
-                        }
-                        if event.key() == Key::Enter && !event.modifiers().shift() {
-                            event.prevent_default();
-                            submit();
-                        }
-                    },
-                }
-                div { class: "flex items-center gap-2 px-2 pb-2",
-                    if quick_answer {
-                        button {
-                            r#type: "button",
-                            aria_pressed: if quick() { "true" } else { "false" },
-                            title: t("session.composer.replyFastWithNoTools"),
-                            class: "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-foreground",
-                            onclick: move |_| quick.toggle(),
-                            Icon { icon: IconType::Zap, class: "size-3.5" }
-                            span { class: "hidden sm:inline", {t("session.composer.quickAnswer")} }
-                        }
-                    }
-                    div { class: "ml-auto flex items-center gap-2",
-                        if busy {
-                            if let Some(onstop) = onstop {
-                                button {
-                                    r#type: "button",
-                                    aria_label: t("session.composer.stopTheAgent"),
-                                    class: "inline-flex size-8 items-center justify-center rounded-md border hover:bg-muted",
-                                    onclick: move |_| onstop.call(()),
-                                    Icon { icon: IconType::Square, class: "size-3.5" }
-                                }
-                            }
-                        }
-                        button {
-                            r#type: "submit",
-                            aria_label: t("session.composer.sendMessage"),
-                            disabled: !can_send,
-                            class: "inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50",
-                            Icon { icon: IconType::ArrowUp, class: "size-4" }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -132,5 +108,33 @@ mod tests {
         assert!(render(true).contains(&stop));
         assert!(!render(false).contains(&stop));
         assert!(render(false).contains(&t("session.composer.quickAnswer")));
+    }
+
+    #[test]
+    fn the_tool_row_holds_the_model_selector_and_the_context_meter() {
+        let mut dom = VirtualDom::new(|| {
+            let model = ModelControl {
+                catalog: crate::ai_elements::model_selector::sample_catalog(),
+                value: SessionModel {
+                    provider: "local".into(),
+                    model: "llama".into(),
+                    effort: Default::default(),
+                },
+                onchange: EventHandler::new(|_| {}),
+            };
+            rsx! {
+                Composer {
+                    busy: false,
+                    onsend: |_| {},
+                    model,
+                    context: ContextUse { tokens: 50_000, window: Some(200_000) },
+                }
+            }
+        });
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains(r#"data-slot="prompt-input""#), "{html}");
+        assert!(html.contains(r#"data-slot="model-selector""#), "{html}");
+        assert!(html.contains(r#"aria-valuenow="25""#), "{html}");
     }
 }

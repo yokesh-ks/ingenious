@@ -382,3 +382,75 @@ pub fn QuestionnaireDemo() -> Element {
         }
     }
 }
+
+/// The message box with a tool row.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn PromptInputDemo() -> Element {
+    use crate::ai_elements::{ContextUsage, PromptInput};
+    let value = use_signal(String::new);
+    rsx! {
+        PromptInput {
+            value,
+            placeholder: "Ask Ingenious to do something".to_string(),
+            onsubmit: |_| {},
+            tools: rsx! {
+                ContextUsage { tokens: 48_000, window: Some(200_000) }
+            },
+        }
+    }
+}
+
+/// Suggested prompts as chips.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn SuggestionDemo() -> Element {
+    use crate::ai_elements::Suggestions;
+    rsx! {
+        Suggestions {
+            items: vec![
+                "Explain this repository".to_string(),
+                "Find the failing test".to_string(),
+                "Write a changelog entry".to_string(),
+            ],
+            onpick: |_| {},
+        }
+    }
+}
+
+/// A point the conversation can go back to.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn CheckpointDemo() -> Element {
+    use crate::ai_elements::Checkpoint;
+    rsx! {
+        Checkpoint { label: "Before the refactor".to_string(), onrestore: |_| {} }
+    }
+}
+
+/// Context use at three levels, and with the window unknown.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn ContextDemo() -> Element {
+    use crate::ai_elements::ContextUsage;
+    rsx! {
+        div { class: "flex items-center gap-4",
+            ContextUsage { tokens: 20_000, window: Some(200_000) }
+            ContextUsage { tokens: 150_000, window: Some(200_000) }
+            ContextUsage { tokens: 190_000, window: Some(200_000) }
+            ContextUsage { tokens: 12_345, window: None }
+        }
+    }
+}
+
+/// The model menu with an effort menu.
+#[allow(non_snake_case, reason = "a Dioxus component")]
+pub fn ModelSelectorDemo() -> Element {
+    use crate::ai_elements::ModelSelector;
+    use protocol::types::ReasoningEffort;
+    let catalog = crate::ai_elements::model_selector::sample_catalog();
+    let mut value = use_signal(|| protocol::types::SessionModel {
+        provider: "anthropic".into(),
+        model: "big".into(),
+        effort: ReasoningEffort::Medium,
+    });
+    rsx! {
+        ModelSelector { catalog, value: value(), onchange: move |next| value.set(next) }
+    }
+}

@@ -13,6 +13,18 @@
       "source": "ddc01f8a8fc3712b",
       "status": "draft"
     },
+    "aiElements.checkpoint.restore": {
+      "source": "26f91b6796e33111",
+      "status": "draft"
+    },
+    "aiElements.context.used": {
+      "source": "d114498ada5e6976",
+      "status": "draft"
+    },
+    "aiElements.context.usedNoWindow": {
+      "source": "5cc86894142b5667",
+      "status": "draft"
+    },
     "aiElements.dotMatrix.connecting": {
       "source": "4b052cb287d81da7",
       "status": "draft"
@@ -143,6 +155,10 @@
     },
     "aiElements.stackTrace.showFrames.other": {
       "source": "c465738c7256f86b",
+      "status": "draft"
+    },
+    "aiElements.suggestion.title": {
+      "source": "c2e2a13280dcffda",
       "status": "draft"
     },
     "aiElements.testResults.failed.one": {

@@ -797,4 +797,29 @@ pub const DEMOS: &[Demo] = &[
         name: "questionnaire",
         render: gallery_agent::QuestionnaireDemo,
     },
+    Demo {
+        component: "prompt_input",
+        name: "prompt_input",
+        render: gallery_agent::PromptInputDemo,
+    },
+    Demo {
+        component: "suggestion",
+        name: "suggestion",
+        render: gallery_agent::SuggestionDemo,
+    },
+    Demo {
+        component: "checkpoint",
+        name: "checkpoint",
+        render: gallery_agent::CheckpointDemo,
+    },
+    Demo {
+        component: "context",
+        name: "context",
+        render: gallery_agent::ContextDemo,
+    },
+    Demo {
+        component: "model_selector",
+        name: "model_selector",
+        render: gallery_agent::ModelSelectorDemo,
+    },
 ];
