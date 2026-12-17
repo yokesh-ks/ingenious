@@ -11,6 +11,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "lint": "tsc -p tsconfig.json --noEmit && node scripts/lint.mjs",
+    "package": "node scripts/package.mjs",
     "test": "npm run build && node --test \".build/test/*.test.js\""
   },
   "devDependencies": {

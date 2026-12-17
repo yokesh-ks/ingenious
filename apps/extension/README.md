@@ -99,6 +99,40 @@ tab through `activeTab` for that click only. The capture waits in
 send or discard it. Saving uses `POST /api/captures` on the host with the
 device token, so it needs Chat turned on too.
 
+## Install a release
+
+Each release has a zip of the extension, `ingenious-extension-<version>.zip`,
+whose version matches the app. Get it from the release's assets on GitHub,
+or from the `ingenious-extension` artefact of a run of the `extension`
+workflow.
+
+1. Unzip it into a folder you'll keep: Chrome loads the extension from
+   that folder each time it starts.
+2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load
+   unpacked** and pick the folder.
+3. To update, unzip the new release over the same folder and click the
+   reload button on the Ingenious card in `chrome://extensions`. Pairing
+   is kept.
+
+The extension isn't on the Chrome Web Store yet. Publishing there is a
+person's step: upload the same zip in the Chrome Web Store developer
+dashboard, which reviews it before it is listed.
+
+## Package it
+
+```sh
+npm run package                 # writes release/ingenious-extension-<version>.zip
+npm run package -- --tag v2.0.0 # also fails unless the version is 2.0.0
+```
+
+`npm run package` builds `dist/`, sets the manifest's version to the
+workspace version in `server/Cargo.toml` (a pre-release such as
+`2.0.0-beta.1` becomes version `2.0.0` with that `version_name`), checks
+the manifest again and zips `dist/`. The same files give the same zip.
+The `extension` workflow runs it from the Actions tab, and `desktop.yml`
+calls that workflow on a version tag, so the zip joins the installers on
+the draft release.
+
 ## Checks
 
 ```sh
@@ -122,5 +156,6 @@ files, and it may ask only for the permissions on the allow-list in
 | `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream, page context and captures |
 | `src/chrome.d.ts` | The Chrome API calls the extension makes |
 | `tools/manifest-check.ts` | The build's manifest check and permission allow-list |
-| `scripts/` | The build and lint scripts |
+| `tools/release.ts` | The release version and the zip writer used by `npm run package` |
+| `scripts/` | The build, lint and package scripts |
 | `test/` | Tests run by `npm test` |
