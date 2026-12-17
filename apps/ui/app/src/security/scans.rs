@@ -1,22 +1,20 @@
 //! Security Hub scans and findings (PRD 2.0 §13, #546): Start Scan picks
 //! a repository, a branch and a scan type; the Scans list shows each
-//! scan's status, and Findings lists what they found, worst first.
+//! scan's status.
 
 use dioxus::prelude::*;
-use protocol::types::{Project, SecurityFinding, SecurityScan, StartSecurityScan};
+use protocol::types::{Project, SecurityScan, StartSecurityScan};
 use transport::{Connector, DefaultConnector};
 
 use super::{Empty, NOTE, SECTIONS, SEVERITIES, SMALL};
 use crate::app::Route;
 use crate::host::use_host;
-use crate::i18n::{relative, t, tf, tn};
+use crate::i18n::{relative, t, tn};
 use crate::messages::host_error;
 use crate::settings::{Failure, INPUT, Load, PRIMARY, SELECT, use_load};
 
 // i18n: not translatable (host paths).
 const SCANS: &str = "/api/security/scans";
-// i18n: not translatable (host paths).
-const FINDINGS: &str = "/api/security/findings";
 // i18n: not translatable (host paths).
 const REPOSITORIES: &str = "/api/repositories";
 const POLL: std::time::Duration = std::time::Duration::from_secs(3);
@@ -77,7 +75,7 @@ pub fn short_name(path: &str) -> &str {
 }
 
 /// The severity's label key and dot colour.
-fn severity_style(severity: &str) -> (&'static str, &'static str) {
+pub(super) fn severity_style(severity: &str) -> (&'static str, &'static str) {
     let at = db_order(severity);
     SEVERITIES[at]
 }
@@ -234,65 +232,6 @@ fn StartScan(projects: Vec<Project>, on_start: EventHandler<SecurityScan>) -> El
                 }
             }
             Failure { text: error() }
-        }
-    }
-}
-
-#[component]
-pub fn Findings() -> Element {
-    let (findings, _) = use_load::<Vec<SecurityFinding>>(FINDINGS);
-    match findings() {
-        Load::Reading => rsx! { p { class: NOTE, {t("common.loading")} } },
-        Load::Failed(why) => rsx! { Failure { text: Some(why) } },
-        Load::Ready(all) if all.is_empty() => rsx! { Empty { text: t(SECTIONS[1].empty) } },
-        Load::Ready(all) => rsx! {
-            p { class: NOTE, {tn("security.finding.count", all.len() as i64, &[])} }
-            ul { "aria-label": t("security.section.findings"), class: "flex flex-col divide-y rounded-md border",
-                for finding in all {
-                    FindingRow { key: "{finding.id}", finding }
-                }
-            }
-        },
-    }
-}
-
-#[component]
-fn FindingRow(finding: SecurityFinding) -> Element {
-    let (severity_key, dot) = severity_style(&finding.severity);
-    let package = match (&finding.package, &finding.version) {
-        (Some(p), Some(v)) => Some(tf(
-            "security.finding.package",
-            &[("package", p), ("version", v)],
-        )),
-        (Some(p), None) => Some(p.clone()),
-        _ => None,
-    };
-    rsx! {
-        li { class: "flex flex-col gap-1 p-3",
-            div { class: "flex flex-wrap items-center gap-2",
-                span { class: "flex items-center gap-1.5 text-xs font-medium",
-                    span { class: "size-2 rounded-full {dot}" }
-                    {t(severity_key)}
-                }
-                span { class: "font-medium", {finding.title.clone()} }
-            }
-            div { class: "flex flex-wrap gap-x-3 gap-y-1 {SMALL}",
-                if let Some(package) = package {
-                    span { {package} }
-                }
-                if let Some(advisory) = finding.advisory.clone() {
-                    span { {advisory} }
-                }
-                span { {short_name(&finding.repo).to_owned()} }
-                span { {finding.scanner.clone()} }
-                span { {tf("security.finding.seen", &[("when", &relative(finding.updated_at))])} }
-            }
-            if !finding.detail.is_empty() {
-                p { class: "font-mono text-xs whitespace-pre-wrap break-all text-muted-foreground", {finding.detail.clone()} }
-            }
-            if let Some(fix) = finding.fix.clone() {
-                p { class: "text-sm", {tf("security.finding.fix", &[("fix", &fix)])} }
-            }
         }
     }
 }

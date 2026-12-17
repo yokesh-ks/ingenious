@@ -7,6 +7,7 @@ use dioxus::prelude::*;
 use protocol::types::{SecurityOverview, SeverityCounts};
 
 mod scans;
+mod triage;
 
 use crate::app::Route;
 use crate::i18n::{count, t, tf, tn};
@@ -121,7 +122,9 @@ pub fn SecurityPage(section: String) -> Element {
                 if on == SECTIONS[0] {
                     Overview {}
                 } else if on == SECTIONS[1] {
-                    scans::Findings {}
+                    triage::FindingsList { key: "{on.slug}", threats: false }
+                } else if on == SECTIONS[2] {
+                    triage::FindingsList { key: "{on.slug}", threats: true }
                 } else if on == SECTIONS[6] {
                     scans::Scans {}
                 } else {

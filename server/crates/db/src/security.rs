@@ -209,22 +209,101 @@ pub struct FindingRow {
     pub line: Option<i64>,
     pub status: String,
     pub status_reason: Option<String>,
+    pub status_at: Option<i64>,
+    pub work_item_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
 
-/// Findings (not threats), worst first, then newest.
-pub async fn findings(pool: &SqlitePool, limit: i64) -> Result<Vec<FindingRow>, DbError> {
-    Ok(sqlx::query_as(
-        "SELECT id, kind, scan_id, repo, scanner, severity, title, detail, package, version, \
-         advisory, fix, path, line, status, status_reason, created_at, updated_at \
-         FROM security_findings WHERE kind = 'finding' \
-         ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 \
-           WHEN 'low' THEN 3 ELSE 4 END, updated_at DESC, rowid DESC LIMIT ?1",
-    )
-    .bind(limit)
-    .fetch_all(pool)
+const FINDING_COLUMNS: &str = "id, kind, scan_id, repo, scanner, severity, title, detail, \
+     package, version, advisory, fix, path, line, status, status_reason, status_at, \
+     work_item_id, created_at, updated_at";
+
+/// Statuses a finding can have.
+pub const STATUSES: [&str; 4] = ["open", "dismissed", "false_positive", "fixed"];
+
+/// Which findings a list keeps. Empty fields keep everything.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FindingFilter {
+    /// `finding` or `threat`.
+    pub kind: Option<String>,
+    /// Severities to keep.
+    pub severities: Vec<String>,
+    pub status: Option<String>,
+}
+
+/// Findings that pass `filter`, worst first, then newest.
+pub async fn findings(
+    pool: &SqlitePool,
+    filter: &FindingFilter,
+    limit: i64,
+) -> Result<Vec<FindingRow>, DbError> {
+    let mut sql = format!("SELECT {FINDING_COLUMNS} FROM security_findings WHERE 1 = 1");
+    if filter.kind.is_some() {
+        sql.push_str(" AND kind = ?1");
+    }
+    if filter.status.is_some() {
+        sql.push_str(" AND status = ?2");
+    }
+    if !filter.severities.is_empty() {
+        sql.push_str(" AND instr(',' || ?3 || ',', ',' || severity || ',') > 0");
+    }
+    sql.push_str(
+        " ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 \
+           WHEN 'low' THEN 3 ELSE 4 END, updated_at DESC, rowid DESC LIMIT ?4",
+    );
+    let severities = filter.severities.join(",");
+    Ok(sqlx::query_as(&sql)
+        .bind(filter.kind.as_deref())
+        .bind(filter.status.as_deref())
+        .bind(severities)
+        .bind(limit)
+        .fetch_all(pool)
+        .await?)
+}
+
+/// The finding `id`, if there is one.
+pub async fn finding(pool: &SqlitePool, id: &str) -> Result<Option<FindingRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {FINDING_COLUMNS} FROM security_findings WHERE id = ?1"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
     .await?)
+}
+
+/// Sets a finding's status and why. False when there is no such finding.
+pub async fn set_status(
+    pool: &SqlitePool,
+    id: &str,
+    status: &str,
+    reason: Option<&str>,
+    now: i64,
+) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE security_findings SET status = ?2, status_reason = ?3, status_at = ?4 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(status)
+    .bind(reason)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Notes the work item that tracks a finding's fix.
+pub async fn link_work_item(
+    pool: &SqlitePool,
+    id: &str,
+    work_item_id: &str,
+) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE security_findings SET work_item_id = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(work_item_id)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// Open findings and threats by severity, in [`SEVERITIES`] order, and
@@ -359,12 +438,44 @@ mod tests {
         record_finding(&pool, &finding("c", "high", "threat"), 1)
             .await
             .unwrap();
-        let listed: Vec<String> = findings(&pool, 10)
+        let only_findings = FindingFilter {
+            kind: Some("finding".into()),
+            ..Default::default()
+        };
+        let listed: Vec<String> = findings(&pool, &only_findings, 10)
             .await
             .unwrap()
             .into_iter()
             .map(|f| f.severity)
             .collect();
         assert_eq!(listed, ["critical", "low"]);
+
+        let worst = FindingFilter {
+            severities: vec!["critical".into(), "high".into()],
+            ..Default::default()
+        };
+        let listed = findings(&pool, &worst, 10).await.unwrap();
+        assert_eq!(listed.len(), 2);
+        let id = listed[0].id.clone();
+        assert!(set_status(&pool, &id, "dismissed", Some("test fixture"), 9)
+            .await
+            .unwrap());
+        assert!(link_work_item(&pool, &id, "w1").await.unwrap());
+        let seen = super::finding(&pool, &id).await.unwrap().unwrap();
+        assert_eq!(
+            (
+                seen.status.as_str(),
+                seen.status_reason.as_deref(),
+                seen.status_at,
+                seen.work_item_id.as_deref()
+            ),
+            ("dismissed", Some("test fixture"), Some(9), Some("w1"))
+        );
+        let open = FindingFilter {
+            status: Some("open".into()),
+            ..Default::default()
+        };
+        assert_eq!(findings(&pool, &open, 10).await.unwrap().len(), 2);
+        assert!(!set_status(&pool, "nope", "open", None, 1).await.unwrap());
     }
 }

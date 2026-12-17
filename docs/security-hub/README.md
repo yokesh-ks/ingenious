@@ -88,3 +88,24 @@ HTML written from a value, shell commands built from values, SQL built
 from strings, certificate checks turned off, MD5 or SHA-1, and Python
 objects loaded from untrusted data. Commented-out lines are skipped. Each
 finding names its rule in `advisory` and how to fix it in `fix`.
+
+## Triage (#548)
+
+`GET /api/security/findings` takes `kind` (`finding`, the default, or
+`threat`), `severity` (a comma-separated list) and `status` (`open`, the
+default, `dismissed`, `false_positive`, `fixed` or `all`). The Findings
+and Threats sections filter with severity buttons and a status menu, and
+each item opens a detail.
+
+- `PUT /api/security/findings/{id}/status` with `{ status, reason }`
+  dismisses a finding or marks it a false positive, which needs a reason,
+  or reopens it. A finding keeps its status when a later scan reports it
+  again.
+- `POST /api/security/findings/{id}/work-item` links the work item named
+  in `{ work_item_id }`, or creates one when none is named: titled
+  `Fix: <finding>`, labelled `security`, with a priority from the
+  severity (critical is urgent) and the finding's details as its
+  description. New items go through the Work page's rules for new items.
+
+Fixing with Ingenious comes with #549, and sending to the Security Bot
+with #552.

@@ -103,9 +103,33 @@ pub struct SecurityFinding {
     pub line: Option<i64>,
     /// `open`, `dismissed`, `false_positive` or `fixed`.
     pub status: String,
+    /// Why it was dismissed or marked a false positive.
     pub status_reason: Option<String>,
+    /// When its status last changed.
+    #[ts(type = "number | null")]
+    pub status_at: Option<i64>,
+    /// The work item that tracks its fix.
+    pub work_item_id: Option<String>,
     #[ts(type = "number")]
     pub created_at: i64,
     #[ts(type = "number")]
     pub updated_at: i64,
+}
+
+/// `PUT /api/security/findings/{id}/status`: reopens a finding, or
+/// dismisses it or marks it a false positive, which needs a reason.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetFindingStatus {
+    /// `open`, `dismissed` or `false_positive`.
+    pub status: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// `POST /api/security/findings/{id}/work-item`: links a work item to a
+/// finding, or creates one for it when none is named.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct LinkFindingWorkItem {
+    #[serde(default)]
+    pub work_item_id: Option<String>,
 }

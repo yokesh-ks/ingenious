@@ -8,9 +8,16 @@ use std::{
 };
 
 use api_types::{
-    SecurityFinding, SecurityOverview, SecurityScan, SeverityCounts, StartSecurityScan,
+    CreateWorkItemRequest, LinkFindingWorkItem, SecurityFinding, SecurityOverview, SecurityScan,
+    SetFindingStatus, SeverityCounts, StartSecurityScan, WorkItemPriority,
 };
-use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
+use axum::{
+    extract::{Path as UrlPath, Query, State},
+    http::StatusCode,
+    routing::{get, post, put},
+    Json, Router,
+};
+use serde::Deserialize;
 use services::security::Scanner;
 use sqlx::SqlitePool;
 
@@ -21,6 +28,9 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/security/overview", get(overview))
         .route("/security/scans", get(list_scans).post(start_scan))
         .route("/security/findings", get(list_findings))
+        .route("/security/findings/{id}", get(get_finding))
+        .route("/security/findings/{id}/status", put(set_status))
+        .route("/security/findings/{id}/work-item", post(link_work_item))
 }
 
 fn counts(by: [i64; 5]) -> SeverityCounts {
@@ -89,6 +99,8 @@ fn finding_of(row: db::security::FindingRow) -> SecurityFinding {
         line: row.line,
         status: row.status,
         status_reason: row.status_reason,
+        status_at: row.status_at,
+        work_item_id: row.work_item_id,
         created_at: row.created_at,
         updated_at: row.updated_at,
     }
@@ -104,14 +116,190 @@ async fn list_scans(
     Ok(Json(rows.into_iter().map(scan_of).collect()))
 }
 
-/// `GET /api/security/findings`: findings, worst first.
+/// Which findings `GET /api/security/findings` lists.
+#[derive(Debug, Default, Deserialize)]
+struct FindingQuery {
+    /// `finding` (the default) or `threat`.
+    kind: Option<String>,
+    /// Severities to keep, separated by commas.
+    severity: Option<String>,
+    /// A status, `open` by default, or `all`.
+    status: Option<String>,
+}
+
+fn bad_request(text: impl Into<String>) -> ApiFailure {
+    ApiFailure::new(StatusCode::BAD_REQUEST, text.into())
+}
+
+fn not_found() -> ApiFailure {
+    ApiFailure::new(StatusCode::NOT_FOUND, "no such finding".to_owned())
+}
+
+/// `GET /api/security/findings`: findings or threats, worst first,
+/// filtered by severity and status.
 async fn list_findings(
     State(state): State<Arc<AppState>>,
+    Query(query): Query<FindingQuery>,
 ) -> Result<Json<Vec<SecurityFinding>>, ApiFailure> {
-    let rows = db::security::findings(&state.db, 500)
+    let kind = query.kind.unwrap_or_else(|| "finding".to_owned());
+    if !["finding", "threat"].contains(&kind.as_str()) {
+        return Err(bad_request(format!("unknown kind {kind:?}")));
+    }
+    let severities: Vec<String> = query
+        .severity
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if let Some(bad) = severities
+        .iter()
+        .find(|s| !db::security::SEVERITIES.contains(&s.as_str()))
+    {
+        return Err(bad_request(format!("unknown severity {bad:?}")));
+    }
+    let status = match query.status.as_deref().unwrap_or("open") {
+        "all" => None,
+        known if db::security::STATUSES.contains(&known) => Some(known.to_owned()),
+        bad => return Err(bad_request(format!("unknown status {bad:?}"))),
+    };
+    let filter = db::security::FindingFilter {
+        kind: Some(kind),
+        severities,
+        status,
+    };
+    let rows = db::security::findings(&state.db, &filter, 500)
         .await
         .map_err(internal)?;
     Ok(Json(rows.into_iter().map(finding_of).collect()))
+}
+
+async fn found(state: &AppState, id: &str) -> Result<SecurityFinding, ApiFailure> {
+    db::security::finding(&state.db, id)
+        .await
+        .map_err(internal)?
+        .map(finding_of)
+        .ok_or_else(not_found)
+}
+
+/// `GET /api/security/findings/{id}`.
+async fn get_finding(
+    State(state): State<Arc<AppState>>,
+    UrlPath(id): UrlPath<String>,
+) -> Result<Json<SecurityFinding>, ApiFailure> {
+    Ok(Json(found(&state, &id).await?))
+}
+
+/// `PUT /api/security/findings/{id}/status`: reopens, dismisses or marks
+/// a finding a false positive. The last two keep a reason, and the finding
+/// keeps its status when a later scan reports it again.
+async fn set_status(
+    State(state): State<Arc<AppState>>,
+    UrlPath(id): UrlPath<String>,
+    Json(body): Json<SetFindingStatus>,
+) -> Result<Json<SecurityFinding>, ApiFailure> {
+    let reason = body
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|r| !r.is_empty());
+    let reason = match body.status.as_str() {
+        "open" => None,
+        "dismissed" | "false_positive" => {
+            let Some(reason) = reason else {
+                return Err(bad_request("say why, in a reason"));
+            };
+            if reason.chars().count() > 1000 {
+                return Err(bad_request("a reason is 1000 characters at most"));
+            }
+            Some(reason)
+        }
+        other => return Err(bad_request(format!("unknown status {other:?}"))),
+    };
+    let now = services::projects::now_ms();
+    if !db::security::set_status(&state.db, &id, &body.status, reason, now)
+        .await
+        .map_err(internal)?
+    {
+        return Err(not_found());
+    }
+    Ok(Json(found(&state, &id).await?))
+}
+
+/// The work item priority a finding's severity calls for.
+fn priority(severity: &str) -> WorkItemPriority {
+    match severity {
+        "critical" => WorkItemPriority::Urgent,
+        "high" => WorkItemPriority::High,
+        "medium" => WorkItemPriority::Medium,
+        "low" => WorkItemPriority::Low,
+        _ => WorkItemPriority::None,
+    }
+}
+
+/// What a new work item for a finding says.
+fn work_item_request(finding: &SecurityFinding) -> CreateWorkItemRequest {
+    let mut lines = vec![format!("Security finding ({}).", finding.severity)];
+    if let Some(package) = &finding.package {
+        let version = finding.version.as_deref().unwrap_or_default();
+        lines.push(
+            format!("Package: {package} {version}")
+                .trim_end()
+                .to_owned(),
+        );
+    }
+    if let Some(advisory) = &finding.advisory {
+        lines.push(format!("Advisory: {advisory}"));
+    }
+    if !finding.detail.is_empty() {
+        lines.push(String::new());
+        lines.push(finding.detail.clone());
+    }
+    if let Some(fix) = &finding.fix {
+        lines.push(String::new());
+        lines.push(format!("Fix: {fix}"));
+    }
+    let title: String = format!("Fix: {}", finding.title)
+        .chars()
+        .take(200)
+        .collect();
+    CreateWorkItemRequest {
+        title,
+        description: Some(lines.join("\n")),
+        priority: Some(priority(&finding.severity)),
+        labels: Some(vec!["security".to_owned()]),
+        ..Default::default()
+    }
+}
+
+/// `POST /api/security/findings/{id}/work-item`: links the work item named
+/// in the body, or creates one from the finding.
+async fn link_work_item(
+    State(state): State<Arc<AppState>>,
+    UrlPath(id): UrlPath<String>,
+    Json(body): Json<LinkFindingWorkItem>,
+) -> Result<Json<SecurityFinding>, ApiFailure> {
+    let finding = found(&state, &id).await?;
+    let item = match body
+        .work_item_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+    {
+        Some(existing) => services::work_items::get(&state.db, existing).await?,
+        // Made as the Work page makes items, so its rules for new items run.
+        None => {
+            let request = work_item_request(&finding);
+            crate::work_items::create(State(state.clone()), Json(request))
+                .await?
+                .0
+        }
+    };
+    db::security::link_work_item(&state.db, &id, &item.id)
+        .await
+        .map_err(internal)?;
+    Ok(Json(found(&state, &id).await?))
 }
 
 /// `POST /api/security/scans`: starts a scan of a repository, with a
@@ -600,7 +788,9 @@ mod tests {
         let scan = db::security::scan(&pool, &id).await.unwrap().unwrap();
         assert_eq!((scan.state.as_str(), scan.findings), ("done", 1));
         assert_eq!(scan.error.as_deref(), Some("cargo audit is not installed"));
-        let found = db::security::findings(&pool, 10).await.unwrap();
+        let found = db::security::findings(&pool, &Default::default(), 10)
+            .await
+            .unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(
             (found[0].package.as_deref(), found[0].advisory.as_deref()),
@@ -757,7 +947,9 @@ mod tests {
         let code = scan("code", None).await;
         assert_eq!((code.state.as_str(), code.findings), ("done", 1));
 
-        let found = db::security::findings(&pool, 10).await.unwrap();
+        let found = db::security::findings(&pool, &Default::default(), 10)
+            .await
+            .unwrap();
         let secret = found.iter().find(|f| f.scanner == "secrets").unwrap();
         assert_eq!(secret.severity, "critical");
         assert_eq!(secret.detail, "app.js:1: const k = \"AKIA********\";");
@@ -768,5 +960,143 @@ mod tests {
         let bad = scan("secrets", Some("nope")).await;
         assert_eq!(bad.state, "failed");
         std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    async fn call(
+        app: &Router,
+        method: &str,
+        uri: &str,
+        body: Option<serde_json::Value>,
+    ) -> (StatusCode, serde_json::Value) {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/json")
+            .body(body.map_or_else(Body::empty, |b| Body::from(b.to_string())))
+            .unwrap();
+        let res = app.clone().oneshot(request).await.unwrap();
+        let status = res.status();
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+        )
+    }
+
+    #[tokio::test]
+    async fn findings_filter_and_triage_with_reasons_and_work_items() {
+        crate::test_support::chat_data_dir();
+        let pool = db::connect(":memory:").await.unwrap();
+        for (fingerprint, severity, kind) in [
+            ("a", "critical", "finding"),
+            ("b", "low", "finding"),
+            ("c", "high", "threat"),
+        ] {
+            let f = db::security::NewFinding {
+                kind,
+                repo: "/src/web",
+                scanner: "deps",
+                fingerprint,
+                severity,
+                title: "Prototype pollution",
+                package: Some("minimist"),
+                version: Some("1.2.5"),
+                advisory: Some("GHSA-1"),
+                fix: Some("npm audit fix"),
+                ..Default::default()
+            };
+            db::security::record_finding(&pool, &f, 1).await.unwrap();
+        }
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: pool.clone(),
+            agent: Agent::with_providers(Default::default(), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let app = Router::new().nest("/api", router()).with_state(state);
+
+        let (_, all) = call(&app, "GET", "/api/security/findings", None).await;
+        assert_eq!(all.as_array().unwrap().len(), 2);
+        let (_, worst) = call(
+            &app,
+            "GET",
+            "/api/security/findings?severity=critical,high",
+            None,
+        )
+        .await;
+        assert_eq!(worst.as_array().unwrap().len(), 1);
+        let (_, threats) = call(&app, "GET", "/api/security/findings?kind=threat", None).await;
+        assert_eq!(threats[0]["severity"], "high");
+        let (bad, _) = call(&app, "GET", "/api/security/findings?severity=odd", None).await;
+        assert_eq!(bad, StatusCode::BAD_REQUEST);
+
+        let id = worst[0]["id"].as_str().unwrap().to_owned();
+        let status = format!("/api/security/findings/{id}/status");
+        let (no_reason, _) = call(
+            &app,
+            "PUT",
+            &status,
+            Some(serde_json::json!({"status": "dismissed"})),
+        )
+        .await;
+        assert_eq!(no_reason, StatusCode::BAD_REQUEST);
+        let (ok, seen) = call(
+            &app,
+            "PUT",
+            &status,
+            Some(serde_json::json!({"status": "false_positive", "reason": "test data only"})),
+        )
+        .await;
+        assert_eq!(ok, StatusCode::OK);
+        assert_eq!(
+            (seen["status"].as_str(), seen["status_reason"].as_str()),
+            (Some("false_positive"), Some("test data only"))
+        );
+        let (_, open) = call(&app, "GET", "/api/security/findings", None).await;
+        assert_eq!(open.as_array().unwrap().len(), 1);
+        let (_, everything) = call(&app, "GET", "/api/security/findings?status=all", None).await;
+        assert_eq!(everything.as_array().unwrap().len(), 2);
+        let (_, reopened) = call(
+            &app,
+            "PUT",
+            &status,
+            Some(serde_json::json!({"status": "open"})),
+        )
+        .await;
+        assert!(reopened["status_reason"].is_null());
+
+        let link = format!("/api/security/findings/{id}/work-item");
+        let (made, linked) = call(&app, "POST", &link, Some(serde_json::json!({}))).await;
+        assert_eq!(made, StatusCode::OK);
+        let item_id = linked["work_item_id"].as_str().unwrap().to_owned();
+        let item = services::work_items::get(&pool, &item_id).await.unwrap();
+        assert_eq!(item.title, "Fix: Prototype pollution");
+        assert_eq!(item.priority, WorkItemPriority::Urgent);
+        assert!(item.description.contains("Package: minimist 1.2.5"));
+        let (missing, _) = call(
+            &app,
+            "POST",
+            &link,
+            Some(serde_json::json!({"work_item_id": "nope"})),
+        )
+        .await;
+        assert_eq!(missing, StatusCode::NOT_FOUND);
+        let (relinked, again) = call(
+            &app,
+            "POST",
+            &link,
+            Some(serde_json::json!({"work_item_id": item_id})),
+        )
+        .await;
+        assert_eq!(
+            (relinked, again["work_item_id"].as_str()),
+            (StatusCode::OK, Some(item_id.as_str()))
+        );
+        let (gone, _) = call(&app, "GET", "/api/security/findings/nope", None).await;
+        assert_eq!(gone, StatusCode::NOT_FOUND);
     }
 }

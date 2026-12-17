@@ -4061,6 +4061,94 @@
       "source": "280bcbc8dee89ae4",
       "status": "draft"
     },
+    "security.detail.advisory": {
+      "source": "a3288f0c45fa84ce",
+      "status": "draft"
+    },
+    "security.detail.back": {
+      "source": "d82d106c870d0528",
+      "status": "draft"
+    },
+    "security.detail.createItem": {
+      "source": "189201bb02b2b835",
+      "status": "draft"
+    },
+    "security.detail.dismiss": {
+      "source": "12d6dde9b30c3093",
+      "status": "draft"
+    },
+    "security.detail.falsePositive": {
+      "source": "dd4f7462c62973fe",
+      "status": "draft"
+    },
+    "security.detail.firstSeen": {
+      "source": "6ade4044c8ecfaa0",
+      "status": "draft"
+    },
+    "security.detail.fix": {
+      "source": "f2a69e199c809518",
+      "status": "draft"
+    },
+    "security.detail.itemOption": {
+      "source": "873e48ca64ca3165",
+      "status": "draft"
+    },
+    "security.detail.label": {
+      "source": "df73bcd98dcc1b10",
+      "status": "draft"
+    },
+    "security.detail.linkItem": {
+      "source": "3cf89cb47fdde7e9",
+      "status": "draft"
+    },
+    "security.detail.linked": {
+      "source": "3a3dbcea2e1696b0",
+      "status": "draft"
+    },
+    "security.detail.linkedUnknown": {
+      "source": "236c4fce2143bdab",
+      "status": "draft"
+    },
+    "security.detail.openWork": {
+      "source": "085621cb213a4b46",
+      "status": "draft"
+    },
+    "security.detail.package": {
+      "source": "75ed09a809d91f7b",
+      "status": "draft"
+    },
+    "security.detail.pickItem": {
+      "source": "b61510f3df928743",
+      "status": "draft"
+    },
+    "security.detail.reason": {
+      "source": "e0332bd38e9dd373",
+      "status": "draft"
+    },
+    "security.detail.reasonHint": {
+      "source": "ae0121a11620ea72",
+      "status": "draft"
+    },
+    "security.detail.reasonLabel": {
+      "source": "aa29a2ac03cd9d19",
+      "status": "draft"
+    },
+    "security.detail.reopen": {
+      "source": "d92f50233df5a438",
+      "status": "draft"
+    },
+    "security.detail.triage": {
+      "source": "6d4c15b730a513c1",
+      "status": "draft"
+    },
+    "security.detail.where": {
+      "source": "9b29415b5849f595",
+      "status": "draft"
+    },
+    "security.detail.workItem": {
+      "source": "f7bab1300e4ad30f",
+      "status": "draft"
+    },
     "security.empty.connections": {
       "source": "10d0bde73d643376",
       "status": "draft"
@@ -4091,6 +4179,18 @@
     },
     "security.empty.threats": {
       "source": "a4c7df753bca9cff",
+      "status": "draft"
+    },
+    "security.filter.label": {
+      "source": "ec1103dd1f90ce13",
+      "status": "draft"
+    },
+    "security.filter.none": {
+      "source": "7eae3b984f795f17",
+      "status": "draft"
+    },
+    "security.filter.status": {
+      "source": "ad3e3c8146fc920f",
       "status": "draft"
     },
     "security.finding.count.one": {
@@ -4271,6 +4371,26 @@
     },
     "security.severity.medium": {
       "source": "ac6bdc71f750ac96",
+      "status": "draft"
+    },
+    "security.status.all": {
+      "source": "f993bb199fefbe04",
+      "status": "draft"
+    },
+    "security.status.dismissed": {
+      "source": "b5679249de4aa352",
+      "status": "draft"
+    },
+    "security.status.falsePositive": {
+      "source": "1bb718539599d59b",
+      "status": "draft"
+    },
+    "security.status.fixed": {
+      "source": "d319aae1401f1e19",
+      "status": "draft"
+    },
+    "security.status.open": {
+      "source": "1f7698c061c208c9",
       "status": "draft"
     },
     "session.approvalNotification.approvalNeeded": {

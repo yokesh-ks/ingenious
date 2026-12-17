@@ -1104,7 +1104,27 @@ fix: string | null, path: string | null, line: number | null,
 /**
  * `open`, `dismissed`, `false_positive` or `fixed`.
  */
-status: string, status_reason: string | null, created_at: number, updated_at: number, };
+status: string, 
+/**
+ * Why it was dismissed or marked a false positive.
+ */
+status_reason: string | null, 
+/**
+ * When its status last changed.
+ */
+status_at: number | null, 
+/**
+ * The work item that tracks its fix.
+ */
+work_item_id: string | null, created_at: number, updated_at: number, };
+
+export type SetFindingStatus = { 
+/**
+ * `open`, `dismissed` or `false_positive`.
+ */
+status: string, reason: string | null, };
+
+export type LinkFindingWorkItem = { work_item_id: string | null, };
 
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
