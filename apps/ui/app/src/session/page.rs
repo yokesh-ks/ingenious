@@ -4,7 +4,8 @@
 use dioxus::prelude::*;
 
 use protocol::types::{
-    ModelCatalog, Session, SessionModel, SetSessionModelRequest, SetWorkModeRequest, WorkMode,
+    Checkpoint, CreateCheckpointRequest, ModelCatalog, Session, SessionModel,
+    SetSessionModelRequest, SetWorkModeRequest, WorkMode,
 };
 
 use super::composer::{Composer, ModelControl, Outgoing};
@@ -61,6 +62,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                         }
                     }
                     div { class: "ml-auto flex min-w-0 items-center gap-2",
+                        CheckpointButton { key: "{session_id}", session_id }
                         WorkModeToggle { key: "{session_id}", session_id, live: live.state.read().work_mode }
                         RemoteSessionBadge { key: "{session_id}", session_id, running: busy }
                         ShareSessionButton { key: "{session_id}", session_id }
@@ -141,6 +143,77 @@ fn WorkModeToggle(session_id: ReadSignal<String>, live: Option<WorkMode>) -> Ele
     };
     rsx! {
         WorkModeButtons { current, onswitch: switch, error: error() }
+    }
+}
+
+/// Saves a checkpoint of the session's working tree now (PRD 2.0 §8.3), for
+/// sessions that work in a project or a worktree; the timeline shows it.
+#[component]
+fn CheckpointButton(session_id: ReadSignal<String>) -> Element {
+    let host = use_host();
+    let mut in_project = use_signal(|| false);
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let loader = host.clone();
+    let _load = use_resource(move || {
+        let id = session_id();
+        let host = loader.clone();
+        async move {
+            if let Ok(session) = host
+                .get::<Session>(&format!("/api/sessions/{}", encode(&id)))
+                .await
+            {
+                in_project.set(session.project_id.is_some() || session.worktree.is_some());
+            }
+        }
+    });
+    let save = move |_| {
+        let host = host.clone();
+        let path = format!("/api/sessions/{}/checkpoints", encode(&session_id.peek()));
+        busy.set(true);
+        error.set(None);
+        spawn(async move {
+            if let Err(e) = host
+                .post::<_, Checkpoint>(&path, &CreateCheckpointRequest { label: None })
+                .await
+            {
+                error.set(Some(host_error(&e)));
+            }
+            busy.set(false);
+        });
+    };
+    rsx! {
+        CheckpointControl { shown: in_project(), busy: busy(), onsave: save, error: error() }
+    }
+}
+
+/// The checkpoint button, and why the last save failed.
+#[component]
+pub fn CheckpointControl(
+    shown: bool,
+    busy: bool,
+    onsave: EventHandler<()>,
+    error: Option<String>,
+) -> Element {
+    if !shown {
+        return rsx! {};
+    }
+    rsx! {
+        button {
+            r#type: "button",
+            class: "inline-flex h-7 items-center rounded-md px-2.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50",
+            title: t("session.checkpoint.hint"),
+            disabled: busy,
+            onclick: move |_| onsave.call(()),
+            if busy {
+                {t("session.checkpoint.saving")}
+            } else {
+                {t("session.checkpoint.save")}
+            }
+        }
+        if let Some(why) = error {
+            span { role: "alert", class: "text-xs text-destructive", "{why}" }
+        }
     }
 }
 
@@ -290,5 +363,32 @@ mod work_mode_tests {
         let pressed = html.find("aria-pressed=true").unwrap();
         let build = html.find(">Build<").unwrap();
         assert!(pressed < plan && plan < build, "{html}");
+    }
+
+    fn render(shown: bool, busy: bool) -> String {
+        #[derive(Props, Clone, PartialEq)]
+        struct P {
+            shown: bool,
+            busy: bool,
+        }
+        fn app(p: P) -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            rsx! { CheckpointControl { shown: p.shown, busy: p.busy, onsave: |_| {}, error: None } }
+        }
+        let mut dom = VirtualDom::new_with_props(app, P { shown, busy });
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn the_checkpoint_button_shows_only_in_a_project_and_waits_while_saving() {
+        assert!(!render(false, false).contains("button"));
+        let idle = render(true, false);
+        assert!(idle.contains(">Save checkpoint<"), "{idle}");
+        assert!(!idle.contains("disabled=true"), "{idle}");
+        let saving = render(true, true);
+        assert!(saving.contains(">Saving…<"), "{saving}");
+        assert!(saving.contains("disabled=true"), "{saving}");
     }
 }

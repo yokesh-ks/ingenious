@@ -2581,6 +2581,18 @@
       "source": "5a47ae8f0f599e9d",
       "status": "draft"
     },
+    "session.checkpoint.hint": {
+      "source": "899f949a72e8027a",
+      "status": "draft"
+    },
+    "session.checkpoint.save": {
+      "source": "5314f9e7ce30bbb6",
+      "status": "draft"
+    },
+    "session.checkpoint.saving": {
+      "source": "329e062dd1fdf61d",
+      "status": "draft"
+    },
     "session.composer.askIngeniousToDoSomething": {
       "source": "75ab4bc286b6583d",
       "status": "draft"
@@ -2799,6 +2811,10 @@
     },
     "session.reducer.buildMode": {
       "source": "5c8fde5569f3cdb2",
+      "status": "draft"
+    },
+    "session.reducer.checkpoint": {
+      "source": "897ec113edde1249",
       "status": "draft"
     },
     "session.reducer.compacted": {

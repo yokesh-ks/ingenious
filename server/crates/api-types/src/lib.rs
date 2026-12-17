@@ -158,6 +158,31 @@ pub struct SetWorkModeRequest {
     pub mode: WorkMode,
 }
 
+/// A snapshot of a session's working tree, kept under
+/// `refs/ingenious/checkpoints` so HEAD and the index stay as they are
+/// (PRD 2.0 §8.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Checkpoint {
+    /// Its place among the session's checkpoints, from 1.
+    pub number: u32,
+    /// The git ref that holds it.
+    pub ref_name: String,
+    /// The snapshot commit.
+    pub commit: String,
+    /// What it was taken for.
+    pub label: String,
+    /// When it was taken, in milliseconds since the Unix epoch.
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/sessions/{id}/checkpoints`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateCheckpointRequest {
+    /// What the checkpoint is for; "Checkpoint" when left out.
+    #[serde(default)]
+    pub label: Option<String>,
+}
+
 /// Body of `PUT /api/sessions/{id}/approval-mode`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetApprovalModeRequest {
@@ -1797,6 +1822,11 @@ pub enum SessionEvent {
         session_id: String,
         mode: WorkMode,
     },
+    /// A snapshot of the session's working tree was taken.
+    CheckpointCreated {
+        session_id: String,
+        checkpoint: Checkpoint,
+    },
     /// The agent waits for the user to approve tool call `call_id`: the
     /// exact command, or the file and the diff the edit would make. For a
     /// skill, `path` is its name and `diff` holds its files.
@@ -2225,6 +2255,7 @@ impl SessionEvent {
             | Self::Interrupted { session_id }
             | Self::ApprovalModeChanged { session_id, .. }
             | Self::WorkModeChanged { session_id, .. }
+            | Self::CheckpointCreated { session_id, .. }
             | Self::ApprovalRequested { session_id, .. }
             | Self::ApprovalResolved { session_id, .. }
             | Self::SandboxChanged { session_id, .. }
@@ -2251,6 +2282,8 @@ pub fn typescript_bindings() -> String {
         SetApprovalModeRequest::decl(&cfg),
         WorkMode::decl(&cfg),
         SetWorkModeRequest::decl(&cfg),
+        Checkpoint::decl(&cfg),
+        CreateCheckpointRequest::decl(&cfg),
         SandboxPolicyRequest::decl(&cfg),
         SetProjectNetworkRequest::decl(&cfg),
         ProjectRemote::decl(&cfg),

@@ -4,14 +4,14 @@ use std::sync::Arc;
 
 use agent::{model::ModelError, sandbox, tools::ToolBox, AgentError};
 use api_types::{
-    ApiError, ApprovalMode, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
-    CreateSessionRequest, DirectoryListing, DiscardRequest, FileApplications, FileContent,
-    FileList, GitStatus, ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest,
-    PickedFolder, Project, PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo,
-    SandboxPolicyRequest, SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope,
-    SessionEvent, SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest,
-    SetSessionModelRequest, SetWorkModeRequest, StageRequest, TitleSource, UpdateSessionRequest,
-    WorkingChange,
+    ApiError, ApprovalMode, Checkpoint, CommitMessageDraft, CommitRequest, CommitResult,
+    CreateBranchRequest, CreateCheckpointRequest, CreateSessionRequest, DirectoryListing,
+    DiscardRequest, FileApplications, FileContent, FileList, GitStatus, ModelCatalog,
+    MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
+    PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest,
+    SaveFileRequest, SearchMatch, SearchResults, Session, SessionEnvelope, SessionEvent,
+    SessionModel, SetApprovalModeRequest, SetProjectNetworkRequest, SetSessionModelRequest,
+    SetWorkModeRequest, StageRequest, TitleSource, UpdateSessionRequest, WorkingChange,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -155,6 +155,10 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/transcript", get(session_transcript))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
         .route("/sessions/{id}/work-mode", put(set_work_mode))
+        .route(
+            "/sessions/{id}/checkpoints",
+            get(list_checkpoints).post(create_checkpoint),
+        )
         .route("/sessions/{id}/model", put(set_session_model))
         .route(
             "/sessions/{id}/sandbox",
@@ -1363,7 +1367,80 @@ pub(crate) async fn start_session(
         approval_mode: session.approval_mode,
         sandbox: state.agent.sandbox_info(&session.id),
     });
+    // A snapshot before the agent touches anything, so the user can go back
+    // to it (PRD 2.0 §8.3). A folder outside git has nothing to snapshot,
+    // and a failure must not stop the session.
+    let id = session.id.clone();
+    let label = "Session start".to_string();
+    let point = tokio::task::spawn_blocking(move || {
+        git::is_repository(&folder).then(|| git::checkpoint(&folder, &id, &label))
+    })
+    .await;
+    match point {
+        Ok(Some(Ok(point))) => {
+            announce_checkpoint(state, &session.id, point);
+        }
+        Ok(Some(Err(err))) => {
+            tracing::warn!(%err, session_id = %session.id, "no checkpoint at session start");
+        }
+        Ok(None) => {}
+        Err(err) => {
+            tracing::warn!(%err, session_id = %session.id, "no checkpoint at session start");
+        }
+    }
     Ok(session)
+}
+
+/// A git checkpoint as the API shows it.
+fn api_checkpoint(point: git::Checkpoint) -> Checkpoint {
+    Checkpoint {
+        number: point.number,
+        ref_name: point.ref_name,
+        commit: point.commit,
+        label: point.label,
+        created_at: point.created_at.saturating_mul(1000),
+    }
+}
+
+/// Puts a new checkpoint in the session's timeline.
+fn announce_checkpoint(state: &AppState, session_id: &str, point: git::Checkpoint) -> Checkpoint {
+    let checkpoint = api_checkpoint(point);
+    state.events.publish(SessionEvent::CheckpointCreated {
+        session_id: session_id.to_string(),
+        checkpoint: checkpoint.clone(),
+    });
+    checkpoint
+}
+
+/// A session's checkpoints, oldest first.
+async fn list_checkpoints(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<Checkpoint>> {
+    let session = id.clone();
+    let points = in_folder::<true, _>(&state, &id, move |root| {
+        if !git::is_repository(root) {
+            return Ok(Vec::new());
+        }
+        git::checkpoints(root, &session)
+    })
+    .await?;
+    Ok(Json(points.into_iter().map(api_checkpoint).collect()))
+}
+
+/// Takes a checkpoint of the session's working tree now, on the user's word.
+async fn create_checkpoint(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<CreateCheckpointRequest>,
+) -> ApiResult<Checkpoint> {
+    let session = id.clone();
+    let label = body.label.unwrap_or_default();
+    let point = in_folder::<true, _>(&state, &id, move |root| {
+        git::checkpoint(root, &session, &label)
+    })
+    .await?;
+    Ok(Json(announce_checkpoint(&state, &id, point)))
 }
 
 /// The sandbox and writable folders of a session's commands.
@@ -3017,6 +3094,75 @@ mod tests {
         }
         let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
         (project["id"].as_str().unwrap().to_string(), repo)
+    }
+
+    #[tokio::test]
+    async fn a_session_is_checkpointed_at_start_and_on_demand_without_moving_head() {
+        let (api, state) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        let git_out = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        let head = git_out(&["rev-parse", "HEAD"]);
+        let mut rx = state.events.subscribe();
+
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap().to_string();
+        let (status, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+        assert_eq!(list[0]["label"], "Session start");
+        assert_eq!(list[0]["number"], 1);
+        let mut started = false;
+        while let Ok(Ok(item)) =
+            tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv()).await
+        {
+            if let SessionEvent::CheckpointCreated { checkpoint, .. } = item.event {
+                assert_eq!(checkpoint.label, "Session start");
+                started = true;
+                break;
+            }
+        }
+        assert!(started, "the session start checkpoint is in the timeline");
+
+        fs::write(repo.join("a.txt"), "changed\n").unwrap();
+        let (status, point) = post_json(
+            &format!("{api}/sessions/{sid}/checkpoints"),
+            json!({ "label": "Before refactor" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{point}");
+        assert_eq!(point["number"], 2);
+        assert_eq!(point["label"], "Before refactor");
+        let commit = point["commit"].as_str().unwrap();
+        assert_eq!(git_out(&["show", &format!("{commit}:a.txt")]), "changed");
+        assert_eq!(git_out(&["rev-parse", "HEAD"]), head);
+        assert_eq!(git_out(&["status", "--porcelain"]), "M a.txt");
+        let (_, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
+        assert_eq!(list.as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_session_outside_git_has_no_checkpoints() {
+        let (api, _) = start().await;
+        let pid = new_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+
+        let (status, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
+        assert_eq!((status, list), (StatusCode::OK, json!([])));
+        let (status, body) =
+            post_json(&format!("{api}/sessions/{sid}/checkpoints"), json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"]
+            .as_str()
+            .unwrap()
+            .contains("not a git repository"));
     }
 
     #[tokio::test]

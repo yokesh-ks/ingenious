@@ -24,10 +24,17 @@ pub enum Role {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     Reverted(usize),
-    Compacted { near_limit: bool },
+    Compacted {
+        near_limit: bool,
+    },
     TurnInterrupted,
     ApprovalMode(ApprovalMode),
     WorkMode(WorkMode),
+    /// A snapshot of the working tree was saved: its number and label.
+    Checkpoint {
+        number: u32,
+        label: String,
+    },
 }
 
 /// Context the model was given apart from the conversation.
@@ -519,6 +526,12 @@ impl SessionState {
                 self.work_mode = Some(*mode);
                 self.push(Body::Notice(Notice::WorkMode(*mode)));
             }
+            SessionEvent::CheckpointCreated { checkpoint, .. } => {
+                self.push(Body::Notice(Notice::Checkpoint {
+                    number: checkpoint.number,
+                    label: checkpoint.label.clone(),
+                }));
+            }
             SessionEvent::FileChanged {
                 path,
                 diff,
@@ -942,5 +955,19 @@ pub(crate) mod tests {
             state.items.last().map(|i| &i.body),
             Some(Body::Notice(Notice::WorkMode(WorkMode::Plan)))
         ));
+    }
+
+    #[test]
+    fn a_checkpoint_shows_in_the_timeline() {
+        let state = state(&[json!({"type":"checkpoint_created","checkpoint":{
+            "number":2,"ref_name":"refs/ingenious/checkpoints/s1/2","commit":"abc",
+            "label":"Before refactor","created_at":0}})]);
+        assert_eq!(
+            state.items.last().map(|i| &i.body),
+            Some(&Body::Notice(Notice::Checkpoint {
+                number: 2,
+                label: "Before refactor".into()
+            }))
+        );
     }
 }

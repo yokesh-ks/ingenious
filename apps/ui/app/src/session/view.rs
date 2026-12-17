@@ -44,6 +44,10 @@ pub fn notice_text(notice: &Notice) -> String {
         }
         Notice::WorkMode(protocol::types::WorkMode::Plan) => t("session.reducer.planMode"),
         Notice::WorkMode(protocol::types::WorkMode::Build) => t("session.reducer.buildMode"),
+        Notice::Checkpoint { number, label } => tf(
+            "session.reducer.checkpoint",
+            &[("number", &number.to_string()), ("label", label)],
+        ),
     }
 }
 

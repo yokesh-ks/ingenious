@@ -598,3 +598,153 @@ pub fn remove_worktree(repo: &Path, path: &Path) -> Result<(), String> {
         .ok_or_else(|| format!("{} is not a usable folder name", path.display()))?;
     git(repo, &["worktree", "remove", path]).map(|_| ())
 }
+
+/// Where a session's checkpoints live, one ref each (PRD 2.0 §8.3).
+pub const CHECKPOINT_REFS: &str = "refs/ingenious/checkpoints";
+
+/// A snapshot of the working tree kept under [`CHECKPOINT_REFS`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checkpoint {
+    /// Its place among the session's checkpoints, from 1.
+    pub number: u32,
+    /// The full ref name, such as `refs/ingenious/checkpoints/s1/1`.
+    pub ref_name: String,
+    /// The snapshot commit.
+    pub commit: String,
+    /// What it was taken for, as its commit message says.
+    pub label: String,
+    /// When it was taken, in seconds since the Unix epoch.
+    pub created_at: i64,
+}
+
+/// The ref folder of a session's checkpoints: only characters a ref allows.
+fn checkpoint_folder(session_id: &str) -> String {
+    let session: String = session_id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{CHECKPOINT_REFS}/{session}")
+}
+
+/// Snapshots every file in `dir`'s working tree, tracked or new but not
+/// ignored, as the next of `session_id`'s checkpoints, labelled `label`.
+/// It goes through a temporary index, so HEAD, the index, the branch and
+/// the files stay as they are. The snapshot's parent is HEAD when there is
+/// one.
+pub fn checkpoint(dir: &Path, session_id: &str, label: &str) -> Result<Checkpoint, String> {
+    if !is_repository(dir) {
+        return Err("the folder is not a git repository".into());
+    }
+    let label = label.trim();
+    let label = if label.is_empty() {
+        "Checkpoint"
+    } else {
+        label
+    };
+    let folder = checkpoint_folder(session_id);
+    git(dir, &["check-ref-format", &format!("{folder}/1")])
+        .map_err(|_| format!("{folder} is not a valid ref folder"))?;
+    let index = String::from_utf8_lossy(&git(
+        dir,
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            &format!("ingenious-checkpoint-{}.index", std::process::id()),
+        ],
+    )?)
+    .trim()
+    .to_string();
+    let _ = std::fs::remove_file(&index);
+    let who = [
+        ("GIT_AUTHOR_NAME", "Ingenious"),
+        ("GIT_AUTHOR_EMAIL", "checkpoints@ingenious.invalid"),
+        ("GIT_COMMITTER_NAME", "Ingenious"),
+        ("GIT_COMMITTER_EMAIL", "checkpoints@ingenious.invalid"),
+    ];
+    let mut env = vec![("GIT_INDEX_FILE".to_string(), index.clone())];
+    env.extend(who.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+    let head = has_head(dir);
+    let commit = (|| {
+        if head {
+            git_with(dir, &["read-tree", "HEAD"], &env)?;
+        }
+        git_with(dir, &["add", "--all", "--", "."], &env)?;
+        let tree = String::from_utf8_lossy(&git_with(dir, &["write-tree"], &env)?)
+            .trim()
+            .to_string();
+        let mut args = vec!["commit-tree", tree.as_str(), "-m", label];
+        if head {
+            args.extend(["-p", "HEAD"]);
+        }
+        Ok::<_, String>(
+            String::from_utf8_lossy(&git_with(dir, &args, &env)?)
+                .trim()
+                .to_string(),
+        )
+    })();
+    let _ = std::fs::remove_file(&index);
+    let commit = commit?;
+    // The empty old value makes the ref only if it is new, so two
+    // checkpoints taken at once cannot take the same number.
+    for _ in 0..5 {
+        let number = checkpoints(dir, session_id)?
+            .last()
+            .map_or(1, |last| last.number + 1);
+        let ref_name = format!("{folder}/{number}");
+        if git(dir, &["update-ref", &ref_name, &commit, ""]).is_ok() {
+            let created_at =
+                String::from_utf8_lossy(&git(dir, &["log", "-1", "--format=%ct", &commit])?)
+                    .trim()
+                    .parse()
+                    .unwrap_or(0);
+            return Ok(Checkpoint {
+                number,
+                ref_name,
+                commit,
+                label: label.to_string(),
+                created_at,
+            });
+        }
+    }
+    Err("another checkpoint kept taking the same number; try again".into())
+}
+
+/// The checkpoints of `session_id`, oldest first.
+pub fn checkpoints(dir: &Path, session_id: &str) -> Result<Vec<Checkpoint>, String> {
+    let folder = checkpoint_folder(session_id);
+    let out = git(
+        dir,
+        &[
+            "for-each-ref",
+            "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(subject)",
+            &format!("{folder}/"),
+        ],
+    )?;
+    let mut found: Vec<Checkpoint> = String::from_utf8_lossy(&out)
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\0');
+            let ref_name = parts.next()?;
+            let commit = parts.next()?;
+            let created_at = parts.next()?.parse().ok()?;
+            let label = parts.next().unwrap_or_default();
+            let number = ref_name.strip_prefix(&format!("{folder}/"))?.parse().ok()?;
+            Some(Checkpoint {
+                number,
+                ref_name: ref_name.to_string(),
+                commit: commit.to_string(),
+                label: label.to_string(),
+                created_at,
+            })
+        })
+        .collect();
+    found.sort_by_key(|c| c.number);
+    Ok(found)
+}

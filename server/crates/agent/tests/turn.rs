@@ -122,6 +122,9 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             SessionEvent::ToolOutput { text, .. } => format!("line:{text}"),
             SessionEvent::ApprovalModeChanged { mode, .. } => format!("mode:{mode:?}"),
             SessionEvent::WorkModeChanged { mode, .. } => format!("work:{mode:?}"),
+            SessionEvent::CheckpointCreated { checkpoint, .. } => {
+                format!("checkpoint:{}", checkpoint.label)
+            }
             SessionEvent::ArtifactPublished { title, .. } => format!("artifact:{title}"),
             SessionEvent::ApprovalRequested { call_id, .. } => format!("ask:{call_id}"),
             SessionEvent::ApprovalResolved { call_id, .. } => format!("answered:{call_id}"),
