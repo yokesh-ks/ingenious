@@ -306,6 +306,10 @@ pub fn WorkspacePageView(page: String) -> Element {
                 super::types::TypesPage {}
             } else if entry.slug == WORKSPACE[3].slug {
                 super::milestones::MilestonesPage {}
+            } else if entry.slug == WORKSPACE[5].slug {
+                super::bin::BinPage { trash: false }
+            } else if entry.slug == WORKSPACE[7].slug {
+                super::bin::BinPage { trash: true }
             } else if entry.slug == WORKSPACE[8].slug {
                 super::wiki::WikiView {}
             } else {

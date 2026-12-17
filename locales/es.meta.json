@@ -6717,6 +6717,10 @@
       "source": "75cd4b7515a14c93",
       "status": "draft"
     },
+    "work.activity.archived": {
+      "source": "4bfc4d609ee1ab33",
+      "status": "draft"
+    },
     "work.activity.changed": {
       "source": "a8d5fa1c3bc34214",
       "status": "draft"
@@ -6727,6 +6731,58 @@
     },
     "work.activity.none": {
       "source": "3c0d17bad169557b",
+      "status": "draft"
+    },
+    "work.activity.restored": {
+      "source": "1c7b0605640d09cf",
+      "status": "draft"
+    },
+    "work.activity.trashed": {
+      "source": "e42ac0ff3e8f07f7",
+      "status": "draft"
+    },
+    "work.bin.archiveEmpty": {
+      "source": "4f172ff8c3f871aa",
+      "status": "draft"
+    },
+    "work.bin.archiveNote": {
+      "source": "2ae25e7131fec8d4",
+      "status": "draft"
+    },
+    "work.bin.archivedOn": {
+      "source": "a510b1bb2fe41ecc",
+      "status": "draft"
+    },
+    "work.bin.confirmEmpty": {
+      "source": "baafa311f9b69cf3",
+      "status": "draft"
+    },
+    "work.bin.confirmForget": {
+      "source": "759fce20755a3533",
+      "status": "draft"
+    },
+    "work.bin.deletedOn": {
+      "source": "e6a91f39c70ffb80",
+      "status": "draft"
+    },
+    "work.bin.empty": {
+      "source": "f16ca465e7ee3110",
+      "status": "draft"
+    },
+    "work.bin.forget": {
+      "source": "98107cfd891c48c5",
+      "status": "draft"
+    },
+    "work.bin.restore": {
+      "source": "26f91b6796e33111",
+      "status": "draft"
+    },
+    "work.bin.trashEmpty": {
+      "source": "a905c013901c0174",
+      "status": "draft"
+    },
+    "work.bin.trashNote": {
+      "source": "8e5d9c88d18ea506",
       "status": "draft"
     },
     "work.board.agent": {
@@ -6945,6 +7001,10 @@
       "source": "7f2793dd98d227c3",
       "status": "draft"
     },
+    "work.panel.archive": {
+      "source": "a0ca791d0f13f0e5",
+      "status": "draft"
+    },
     "work.panel.cancel": {
       "source": "2ceb11be2290bb1b",
       "status": "draft"
@@ -6954,7 +7014,7 @@
       "status": "draft"
     },
     "work.panel.confirmDelete": {
-      "source": "f1b3b793f3f76364",
+      "source": "595de904eb1997fb",
       "status": "draft"
     },
     "work.panel.delete": {

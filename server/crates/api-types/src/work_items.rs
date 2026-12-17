@@ -484,3 +484,11 @@ pub struct WorkItemPullRequest {
     /// `None` when the pull request has no checks.
     pub checks: Option<ChecksState>,
 }
+
+/// An item in Archives or Trash, with when it went there (#500).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct BinnedWorkItem {
+    pub item: WorkItem,
+    /// When it was archived or moved to Trash.
+    pub at: i64,
+}

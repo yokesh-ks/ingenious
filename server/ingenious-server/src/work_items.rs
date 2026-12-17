@@ -43,6 +43,14 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/work-items", get(list).post(create))
         .route("/work-items/{id}", get(read).patch(update).delete(delete))
+        .route("/work-items/archived", get(list_archived))
+        .route("/work-items/trash", get(list_trash).delete(empty_trash))
+        .route("/work-items/{id}/archive", post(archive))
+        .route("/work-items/{id}/restore", post(restore))
+        .route(
+            "/work-items/{id}/forever",
+            axum::routing::delete(delete_forever),
+        )
         .route("/work-items/{id}/activity", get(activity))
         .route(
             "/work-items/{id}/sessions",
@@ -425,11 +433,55 @@ async fn update(
     ))
 }
 
+/// Deleting an item moves it to Trash (#500).
 async fn delete(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiFailure> {
-    work_items::delete(&state.db, &id).await?;
+    work_items::trash(&state.db, &id, services::projects::now_ms()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete_forever(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_items::delete_forever(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn archive(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_items::archive(&state.db, &id, services::projects::now_ms()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn restore(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_items::restore(&state.db, &id, services::projects::now_ms()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_archived(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<api_types::BinnedWorkItem>> {
+    Ok(Json(work_items::archived(&state.db).await?))
+}
+
+async fn list_trash(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<api_types::BinnedWorkItem>> {
+    Ok(Json(
+        work_items::trashed(&state.db, services::projects::now_ms()).await?,
+    ))
+}
+
+async fn empty_trash(State(state): State<Arc<AppState>>) -> Result<StatusCode, ApiFailure> {
+    work_items::empty_trash(&state.db).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -874,6 +926,64 @@ mod tests {
             api_types::WorkSessionStatus::Review | api_types::WorkSessionStatus::Running
         )));
         std::fs::remove_dir_all(folder).ok();
+    }
+
+    #[tokio::test]
+    async fn items_go_to_archives_and_trash_and_come_back() {
+        let state = state().await;
+        let make = |title: &str| CreateWorkItemRequest {
+            title: title.into(),
+            ..Default::default()
+        };
+        let Json(kept) = create(State(state.clone()), Json(make("Kept")))
+            .await
+            .unwrap();
+        let Json(old) = create(State(state.clone()), Json(make("Old")))
+            .await
+            .unwrap();
+        archive(State(state.clone()), Path(kept.id.clone()))
+            .await
+            .unwrap();
+        delete(State(state.clone()), Path(old.id.clone()))
+            .await
+            .unwrap();
+        let Json(board) = list(State(state.clone())).await.unwrap();
+        assert!(board.is_empty());
+        let Json(archived) = list_archived(State(state.clone())).await.unwrap();
+        assert_eq!(archived[0].item.id, kept.id);
+        let Json(trashed) = list_trash(State(state.clone())).await.unwrap();
+        assert_eq!(trashed[0].item.id, old.id);
+        let gone = read(State(state.clone()), Path(old.id.clone())).await;
+        assert_eq!(
+            gone.unwrap_err().into_response().status(),
+            StatusCode::NOT_FOUND
+        );
+        assert!(read(State(state.clone()), Path(kept.id.clone()))
+            .await
+            .is_ok());
+
+        restore(State(state.clone()), Path(old.id.clone()))
+            .await
+            .unwrap();
+        let Json(board) = list(State(state.clone())).await.unwrap();
+        assert_eq!(board.len(), 1);
+        delete(State(state.clone()), Path(old.id.clone()))
+            .await
+            .unwrap();
+        delete_forever(State(state.clone()), Path(old.id.clone()))
+            .await
+            .unwrap();
+        let Json(trashed) = list_trash(State(state.clone())).await.unwrap();
+        assert!(trashed.is_empty());
+        delete(State(state.clone()), Path(kept.id.clone()))
+            .await
+            .unwrap();
+        empty_trash(State(state.clone())).await.unwrap();
+        let missing = restore(State(state.clone()), Path(kept.id)).await;
+        assert_eq!(
+            missing.unwrap_err().into_response().status(),
+            StatusCode::NOT_FOUND
+        );
     }
 
     #[tokio::test]

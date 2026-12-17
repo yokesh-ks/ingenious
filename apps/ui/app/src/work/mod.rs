@@ -1,6 +1,7 @@
 //! The rail's Work section: every work item in a list, a box to create one,
 //! and a panel to change an item's fields and read what changed (#483).
 
+pub mod bin;
 pub mod board;
 pub mod milestones;
 pub mod relations;
@@ -95,8 +96,12 @@ fn shown_value(field: &str, value: &Option<String>) -> String {
 
 /// One line of an item's activity.
 pub fn activity_line(entry: &WorkItemActivity) -> String {
-    if entry.field == "created" {
-        return t("work.activity.created");
+    match entry.field.as_str() {
+        "created" => return t("work.activity.created"),
+        "archived" => return t("work.activity.archived"),
+        "trashed" => return t("work.activity.trashed"),
+        "restored" => return t("work.activity.restored"),
+        _ => {}
     }
     tf(
         "work.activity.changed",
@@ -598,6 +603,23 @@ pub fn WorkItemPanel(
         });
     };
 
+    // Archiving takes the item off the list, as deleting does.
+    let archive_host = host.clone();
+    let archive_id = item.id.clone();
+    let archive = move |_| {
+        let host = archive_host.clone();
+        let id = archive_id.clone();
+        spawn(async move {
+            match host
+                .post_empty(&format!("{}/archive", item_path(&id)))
+                .await
+            {
+                Ok(()) => ondeleted.call(id),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    };
+
     let (mut s9, mut s10, mut s11, mut s12) =
         (save.clone(), save.clone(), save.clone(), save.clone());
     let mut s13 = save.clone();
@@ -789,7 +811,8 @@ pub fn WorkItemPanel(
                     }
                 }
             } else {
-                div {
+                div { class: "flex gap-2",
+                    button { class: OUTLINE, onclick: archive, {t("work.panel.archive")} }
                     button {
                         class: OUTLINE,
                         onclick: move |_| confirming.set(true),

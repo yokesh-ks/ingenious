@@ -2657,6 +2657,7 @@ pub fn typescript_bindings() -> String {
         WikiPage::decl(&cfg),
         CreateWikiPageRequest::decl(&cfg),
         UpdateWikiPageRequest::decl(&cfg),
+        BinnedWorkItem::decl(&cfg),
         WorkLog::decl(&cfg),
         WorkLogs::decl(&cfg),
         AddWorkLogRequest::decl(&cfg),

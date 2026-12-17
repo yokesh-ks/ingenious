@@ -2,8 +2,8 @@
 //! tracker's tasks, recording each change in the item's activity.
 
 use api_types::{
-    CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemFilters,
-    WorkItemPriority, WorkItemQuery, WorkItemState, WorkOrderBy, WorkStateGroup,
+    BinnedWorkItem, CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity,
+    WorkItemFilters, WorkItemPriority, WorkItemQuery, WorkItemState, WorkOrderBy, WorkStateGroup,
 };
 use db::work_items::{self as store, ActivityRow, Change, WorkItemRow};
 use db::DbError;
@@ -668,12 +668,77 @@ async fn property_changes(
 }
 
 /// Removes the work item `id` and its activity.
-pub async fn delete(pool: &SqlitePool, id: &str) -> Result<(), WorkItemError> {
+pub async fn delete_forever(pool: &SqlitePool, id: &str) -> Result<(), WorkItemError> {
     if store::delete(pool, id).await? {
         Ok(())
     } else {
         Err(WorkItemError::NotFound)
     }
+}
+
+/// How many days Trash keeps an item before it is removed for good (#500).
+pub const TRASH_DAYS: i64 = 30;
+const DAY_MS: i64 = 86_400_000;
+
+/// Moves item `id` to Archives; an item already there stays as it is.
+pub async fn archive(pool: &SqlitePool, id: &str, now: i64) -> Result<(), WorkItemError> {
+    match store::bin_of(pool, id).await? {
+        Some((None, None)) => {
+            store::set_bin(pool, id, Some(now), None, "archived", now).await?;
+            Ok(())
+        }
+        Some((Some(_), None)) => Ok(()),
+        _ => Err(WorkItemError::NotFound),
+    }
+}
+
+/// Moves item `id` to Trash, archived or not.
+pub async fn trash(pool: &SqlitePool, id: &str, now: i64) -> Result<(), WorkItemError> {
+    match store::bin_of(pool, id).await? {
+        Some((archived, None)) => {
+            store::set_bin(pool, id, archived, Some(now), "trashed", now).await?;
+            Ok(())
+        }
+        _ => Err(WorkItemError::NotFound),
+    }
+}
+
+/// Brings item `id` back from Archives or Trash.
+pub async fn restore(pool: &SqlitePool, id: &str, now: i64) -> Result<(), WorkItemError> {
+    match store::bin_of(pool, id).await? {
+        None => Err(WorkItemError::NotFound),
+        Some((None, None)) => Ok(()),
+        Some(_) => {
+            store::set_bin(pool, id, None, None, "restored", now).await?;
+            Ok(())
+        }
+    }
+}
+
+fn binned(rows: Vec<(WorkItemRow, i64)>) -> Vec<BinnedWorkItem> {
+    rows.into_iter()
+        .map(|(row, at)| BinnedWorkItem {
+            item: item(row),
+            at,
+        })
+        .collect()
+}
+
+/// The archived items, most recently archived first.
+pub async fn archived(pool: &SqlitePool) -> Result<Vec<BinnedWorkItem>, WorkItemError> {
+    Ok(binned(store::binned(pool, store::Bin::Archive).await?))
+}
+
+/// The items in Trash, newest first, once those kept past the retention
+/// period are removed.
+pub async fn trashed(pool: &SqlitePool, now: i64) -> Result<Vec<BinnedWorkItem>, WorkItemError> {
+    store::purge_trash(pool, Some(now - TRASH_DAYS * DAY_MS)).await?;
+    Ok(binned(store::binned(pool, store::Bin::Trash).await?))
+}
+
+/// Removes every item in Trash for good; how many went.
+pub async fn empty_trash(pool: &SqlitePool) -> Result<u64, WorkItemError> {
+    Ok(store::purge_trash(pool, None).await?)
 }
 
 /// What changed in work item `id`, oldest first.
@@ -756,6 +821,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn trash_is_emptied_of_items_kept_past_the_retention_period() {
+        let pool = pool().await;
+        let old = create(&pool, titled("Old"), 1).await.unwrap();
+        let new = create(&pool, titled("New"), 1).await.unwrap();
+        trash(&pool, &old.id, 1_000).await.unwrap();
+        let day = 86_400_000;
+        trash(&pool, &new.id, 20 * day).await.unwrap();
+        let left = trashed(&pool, 1_000 + TRASH_DAYS * day + 1).await.unwrap();
+        assert_eq!(
+            left.iter()
+                .map(|b| b.item.title.as_str())
+                .collect::<Vec<_>>(),
+            ["New"]
+        );
+        let log = db::work_items::activity(&pool, &new.id).await.unwrap();
+        assert_eq!(log.last().unwrap().field, "trashed");
+        assert!(matches!(
+            archive(&pool, &new.id, 2).await,
+            Err(WorkItemError::NotFound)
+        ));
+    }
+
+    #[tokio::test]
     async fn an_item_is_created_listed_changed_and_deleted() {
         let pool = pool().await;
         let first = create(&pool, titled("  Plan the release "), 10)
@@ -799,13 +887,13 @@ mod tests {
         assert_eq!(changed.updated_at, 30);
         assert_eq!(get(&pool, &second.id).await.unwrap(), changed);
 
-        delete(&pool, &first.id).await.unwrap();
+        delete_forever(&pool, &first.id).await.unwrap();
         assert!(matches!(
             get(&pool, &first.id).await,
             Err(WorkItemError::NotFound)
         ));
         assert!(matches!(
-            delete(&pool, &first.id).await,
+            delete_forever(&pool, &first.id).await,
             Err(WorkItemError::NotFound)
         ));
         // A number is not used again once taken.

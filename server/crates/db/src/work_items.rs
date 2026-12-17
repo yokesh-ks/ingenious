@@ -113,19 +113,22 @@ pub async fn insert(pool: &SqlitePool, item: WorkItemRow) -> Result<WorkItemRow,
     Ok(WorkItemRow { number, ..item })
 }
 
-/// The work item `id`, if there is one.
+/// The work item `id`, if there is one and it isn't in Trash.
 pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<WorkItemRow>, DbError> {
-    let found = sqlx::query(&format!("SELECT {COLUMNS} FROM work_items WHERE id = ?1"))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let found = sqlx::query(&format!(
+        "SELECT {COLUMNS} FROM work_items WHERE id = ?1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     Ok(found.as_ref().map(row).transpose()?)
 }
 
-/// Every work item, most recently changed first.
+/// Every work item outside Archives and Trash, most recently changed first.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<WorkItemRow>, DbError> {
     let rows = sqlx::query(&format!(
-        "SELECT {COLUMNS} FROM work_items ORDER BY updated_at DESC, number DESC"
+        "SELECT {COLUMNS} FROM work_items WHERE archived_at IS NULL AND deleted_at IS NULL \
+         ORDER BY updated_at DESC, number DESC"
     ))
     .fetch_all(pool)
     .await?;
@@ -187,6 +190,97 @@ pub async fn delete(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
         .execute(pool)
         .await?;
     Ok(done.rows_affected() > 0)
+}
+
+/// Where an item set aside sits (#500).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bin {
+    Archive,
+    Trash,
+}
+
+/// When item `id` was archived and when it went to Trash, if it exists.
+pub async fn bin_of(
+    pool: &SqlitePool,
+    id: &str,
+) -> Result<Option<(Option<i64>, Option<i64>)>, DbError> {
+    Ok(
+        sqlx::query_as("SELECT archived_at, deleted_at FROM work_items WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// The items in `bin`, each with when it went there, most recent first.
+/// An archived item that then went to Trash shows only in Trash.
+pub async fn binned(pool: &SqlitePool, bin: Bin) -> Result<Vec<(WorkItemRow, i64)>, DbError> {
+    use sqlx::Row;
+    let (column, filter) = match bin {
+        Bin::Archive => (
+            "archived_at",
+            "archived_at IS NOT NULL AND deleted_at IS NULL",
+        ),
+        Bin::Trash => ("deleted_at", "deleted_at IS NOT NULL"),
+    };
+    let rows = sqlx::query(&format!(
+        "SELECT {COLUMNS}, {column} AS binned_at FROM work_items WHERE {filter} \
+         ORDER BY binned_at DESC, number DESC"
+    ))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .iter()
+        .map(|r| Ok((row(r)?, r.try_get("binned_at")?)))
+        .collect::<Result<_, sqlx::Error>>()?)
+}
+
+/// Sets when item `id` was archived and went to Trash (`None` takes it out),
+/// and records `field` at `at`, together; whether there was such an item.
+pub async fn set_bin(
+    pool: &SqlitePool,
+    id: &str,
+    archived_at: Option<i64>,
+    deleted_at: Option<i64>,
+    field: &str,
+    at: i64,
+) -> Result<bool, DbError> {
+    let mut tx = pool.begin().await?;
+    let done = sqlx::query(
+        "UPDATE work_items SET archived_at = ?2, deleted_at = ?3, updated_at = ?4 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(archived_at)
+    .bind(deleted_at)
+    .bind(at)
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Ok(false);
+    }
+    sqlx::query(
+        "INSERT INTO work_item_activity (work_item_id, field, from_value, to_value, at) \
+         VALUES (?1, ?2, NULL, NULL, ?3)",
+    )
+    .bind(id)
+    .bind(field)
+    .bind(at)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Removes for good the items that went to Trash before `before`, or every
+/// item in Trash when `before` is `None`; how many went.
+pub async fn purge_trash(pool: &SqlitePool, before: Option<i64>) -> Result<u64, DbError> {
+    let done = sqlx::query(
+        "DELETE FROM work_items WHERE deleted_at IS NOT NULL AND (?1 IS NULL OR deleted_at < ?1)",
+    )
+    .bind(before)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected())
 }
 
 /// An activity row as the query reads it.

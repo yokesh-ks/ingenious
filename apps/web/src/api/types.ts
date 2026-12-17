@@ -500,6 +500,12 @@ export type CreateWikiPageRequest = { title: string, parent_id?: string, body: s
 
 export type UpdateWikiPageRequest = { title?: string, body?: string, parent_id?: string | null, };
 
+export type BinnedWorkItem = { item: WorkItem, 
+/**
+ * When it was archived or moved to Trash.
+ */
+at: bigint, };
+
 export type WorkLog = { id: string, work_item_id: string, 
 /**
  * When the work started, in milliseconds since the epoch.
