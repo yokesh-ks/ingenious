@@ -70,6 +70,8 @@ pub struct Pairing {
     /// Open connections from other devices, so revoking a device can close
     /// its connections at once.
     conns: Mutex<Vec<Weak<ConnHandle>>>,
+    /// Changes paired devices asked for, waiting for an answer here.
+    pub approvals: crate::remote_control::Approvals,
 }
 
 impl Pairing {
@@ -87,6 +89,7 @@ impl Pairing {
             app: OnceLock::new(),
             lan_ip,
             conns: Mutex::new(Vec::new()),
+            approvals: crate::remote_control::Approvals::default(),
         })
     }
 
@@ -113,6 +116,18 @@ impl Pairing {
             }
         }
         closed
+    }
+
+    /// How many open connections a paired device is using now.
+    pub fn active(&self) -> u32 {
+        let conns = self.conns.lock().unwrap_or_else(|e| e.into_inner());
+        let live = conns
+            .iter()
+            .filter_map(Weak::upgrade)
+            .filter(|c| !c.closed.load(Ordering::SeqCst))
+            .filter(|c| c.device.lock().unwrap_or_else(|e| e.into_inner()).is_some())
+            .count();
+        u32::try_from(live).unwrap_or(u32::MAX)
     }
 
     /// The whole app, which the LAN listener serves when it is on.
@@ -322,7 +337,7 @@ fn local_ip() -> Option<IpAddr> {
     (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
-fn random_hex(bytes: usize) -> String {
+pub(crate) fn random_hex(bytes: usize) -> String {
     use ring::rand::SecureRandom;
     let mut buf = vec![0u8; bytes];
     ring::rand::SystemRandom::new()
@@ -355,6 +370,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}/name", put(rename))
         .route("/api/devices/{id}/revoke", post(revoke))
+        .merge(crate::remote_control::router())
 }
 
 type ApiResult<T> = Result<Json<T>, ApiFailure>;
@@ -459,7 +475,7 @@ async fn claim(
     Ok(Json(PairedDevice { device_id, token }))
 }
 
-fn info(row: db::devices::DeviceRow) -> DeviceInfo {
+pub(crate) fn info(row: db::devices::DeviceRow) -> DeviceInfo {
     DeviceInfo {
         id: row.id,
         name: row.name,
@@ -467,6 +483,11 @@ fn info(row: db::devices::DeviceRow) -> DeviceInfo {
         created_at: row.created_at,
         last_seen: row.last_seen,
         revoked_at: row.revoked_at,
+        capabilities: RemoteCapability::ALL
+            .into_iter()
+            .filter(|c| capabilities_of(&row.capabilities).contains(c))
+            .collect(),
+        policy: api_types::RemotePolicy::from_stored(&row.policy),
     }
 }
 
@@ -523,6 +544,7 @@ async fn revoke(
         return Err(no_device(&id));
     }
     let closed = pairing.disconnect(&id);
+    pairing.approvals.refuse_device(&id);
     tracing::info!(device = %id, closed, "revoked a paired device");
     device_list(&state).await
 }
@@ -593,7 +615,14 @@ fn needs(method: &Method, path: &str) -> Needs {
     let has = |names: &[&str]| segments.iter().any(|s| names.contains(s));
     if matches!(
         first,
-        "settings" | "packages" | "pairing" | "devices" | "fs" | "prerequisites" | "skills"
+        "settings"
+            | "packages"
+            | "pairing"
+            | "devices"
+            | "remote-control"
+            | "fs"
+            | "prerequisites"
+            | "skills"
     ) {
         return Needs::ThisMachine;
     }
@@ -683,11 +712,37 @@ pub async fn guard(
         .get::<ConnectInfo<Peer>>()
         .map(|ConnectInfo(peer)| peer.clone());
     let peer = peer_of(&req);
-    let device = allowed(&state, peer, req.method(), req.uri().path(), bearer(&req)).await?;
-    if let (Some(peer), Some(device)) = (lan, device) {
-        *peer.handle.device.lock().unwrap_or_else(|e| e.into_inner()) = Some(device);
+    let method = req.method().clone();
+    let path = req.uri().path().to_owned();
+    let device = match allowed(&state, peer, &method, &path, bearer(&req)).await? {
+        Verdict::Here => return Ok(next.run(req).await),
+        Verdict::Refused(device) => {
+            crate::remote_control::audit(&state, &device, &method, &path, 403).await;
+            return Err(StatusCode::FORBIDDEN);
+        }
+        Verdict::Device(device) => device,
+    };
+    if let Some(peer) = lan {
+        *peer.handle.device.lock().unwrap_or_else(|e| e.into_inner()) = Some(device.id.clone());
     }
-    Ok(next.run(req).await)
+    let pairing = req.extensions().get::<Arc<Pairing>>().cloned();
+    crate::remote_control::gate(&state, pairing.as_deref(), &device, &method, &path).await?;
+    let res = next.run(req).await;
+    if crate::remote_control::audited(&method, &path) {
+        crate::remote_control::audit(&state, &device, &method, &path, res.status().as_u16()).await;
+    }
+    Ok(res)
+}
+
+/// What the guard decided about a request.
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    /// It came from this machine, or needs nothing.
+    Here,
+    /// A paired device may make it.
+    Device(db::devices::DeviceRow),
+    /// A paired device asked for something it may not do.
+    Refused(db::devices::DeviceRow),
 }
 
 async fn allowed(
@@ -696,11 +751,11 @@ async fn allowed(
     method: &Method,
     path: &str,
     token: Option<String>,
-) -> Result<Option<String>, StatusCode> {
+) -> Result<Verdict, StatusCode> {
     let local = peer.is_none_or(|addr| addr.ip().is_loopback());
     let needed = needs(method, path);
     if local || needed == Needs::Nothing {
-        return Ok(None);
+        return Ok(Verdict::Here);
     }
     let token = token.ok_or(StatusCode::UNAUTHORIZED)?;
     let device = db::devices::device_by_token(&state.db, &token_hash(&token))
@@ -710,9 +765,9 @@ async fn allowed(
     let _ = db::devices::touch_device(&state.db, &device.id, services::projects::now_ms()).await;
     match needed {
         Needs::Capability(c) if capabilities_of(&device.capabilities).contains(&c) => {
-            Ok(Some(device.id))
+            Ok(Verdict::Device(device))
         }
-        _ => Err(StatusCode::FORBIDDEN),
+        _ => Ok(Verdict::Refused(device)),
     }
 }
 
@@ -881,6 +936,15 @@ mod tests {
         assert!(reqwest::get(format!("{lan}/api/projects")).await.is_err());
     }
 
+    fn kind(v: Result<Verdict, StatusCode>) -> &'static str {
+        match v {
+            Ok(Verdict::Here) => "here",
+            Ok(Verdict::Device(_)) => "device",
+            Ok(Verdict::Refused(_)) => "refused",
+            Err(_) => "error",
+        }
+    }
+
     #[tokio::test]
     async fn the_guard_refuses_a_remote_peer_without_a_paired_token() {
         let state = state_with(Arc::new(Done)).await;
@@ -897,29 +961,35 @@ mod tests {
             Err(StatusCode::UNAUTHORIZED)
         );
         let here = Some(SocketAddr::from(([127, 0, 0, 1], 5000)));
-        assert_eq!(allowed(&state, here, &get, path, None).await, Ok(None));
-        assert_eq!(allowed(&state, remote, &get, "/", None).await, Ok(None));
+        assert_eq!(
+            allowed(&state, here, &get, path, None).await,
+            Ok(Verdict::Here)
+        );
+        assert_eq!(
+            allowed(&state, remote, &get, "/", None).await,
+            Ok(Verdict::Here)
+        );
 
         let token = random_hex(32);
         db::devices::add_device(&state.db, "d1", "Phone", "android", &token_hash(&token), 1)
             .await
             .unwrap();
         assert_eq!(
-            allowed(&state, remote, &get, path, Some(token.clone())).await,
-            Err(StatusCode::FORBIDDEN),
+            kind(allowed(&state, remote, &get, path, Some(token.clone())).await),
+            "refused",
             "a new device may do nothing"
         );
         db::devices::set_capabilities(&state.db, "d1", "workbench_view")
             .await
             .unwrap();
         assert_eq!(
-            allowed(&state, remote, &get, path, Some(token.clone())).await,
-            Ok(Some("d1".to_owned()))
+            kind(allowed(&state, remote, &get, path, Some(token.clone())).await),
+            "device"
         );
         let post = Method::POST;
         assert_eq!(
-            allowed(&state, remote, &post, path, Some(token.clone())).await,
-            Err(StatusCode::FORBIDDEN),
+            kind(allowed(&state, remote, &post, path, Some(token.clone())).await),
+            "refused",
             "viewing is not controlling"
         );
         let settings = "/api/settings/providers";
@@ -931,9 +1001,23 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            allowed(&state, remote, &get, settings, Some(token.clone())).await,
-            Err(StatusCode::FORBIDDEN),
+            kind(allowed(&state, remote, &get, settings, Some(token.clone())).await),
+            "refused",
             "settings stay on this machine"
+        );
+        assert_eq!(
+            kind(
+                allowed(
+                    &state,
+                    remote,
+                    &get,
+                    "/api/remote-control",
+                    Some(token.clone())
+                )
+                .await
+            ),
+            "refused",
+            "a device cannot change what devices may do"
         );
         let seen = db::devices::list_devices(&state.db).await.unwrap();
         assert!(seen[0].last_seen.is_some());

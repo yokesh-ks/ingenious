@@ -56,6 +56,38 @@ impl RemoteCapability {
     }
 }
 
+/// How a paired device's changes are approved (PRD 2.0 §15 Settings →
+/// Remote Control).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RemotePolicy {
+    /// Every change the device asks for waits until someone allows it on
+    /// this machine. Reading is not held.
+    #[default]
+    AskForChanges,
+    /// The device's enabled capabilities act at once.
+    AlwaysAllow,
+}
+
+impl RemotePolicy {
+    /// The name stored in the database.
+    pub fn stored(self) -> &'static str {
+        match self {
+            RemotePolicy::AskForChanges => "ask",
+            RemotePolicy::AlwaysAllow => "allow",
+        }
+    }
+
+    /// The policy stored as `name`; anything unknown asks.
+    pub fn from_stored(name: &str) -> Self {
+        if name == "allow" {
+            RemotePolicy::AlwaysAllow
+        } else {
+            RemotePolicy::AskForChanges
+        }
+    }
+}
+
 /// Who can reach the host over the network.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -123,6 +155,10 @@ pub struct DeviceInfo {
     pub last_seen: Option<i64>,
     /// When it was revoked; a revoked device's token no longer works.
     pub revoked_at: Option<i64>,
+    /// What it may do here; nothing for a new device.
+    pub capabilities: Vec<RemoteCapability>,
+    /// How its changes are approved.
+    pub policy: RemotePolicy,
 }
 
 /// Every paired device, newest first.
@@ -135,4 +171,58 @@ pub struct DeviceList {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RenameDevice {
     pub name: String,
+}
+
+/// What a paired device may do and how its changes are approved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DeviceAccess {
+    pub capabilities: Vec<RemoteCapability>,
+    pub policy: RemotePolicy,
+}
+
+/// A change a paired device asked for, waiting for an answer on this
+/// machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RemoteApproval {
+    pub id: String,
+    pub device_id: String,
+    pub device_name: String,
+    pub method: String,
+    pub path: String,
+    /// When it asked, in milliseconds since the Unix epoch.
+    pub requested_at: i64,
+    /// When the request gives up and is refused.
+    pub expires_at: i64,
+}
+
+/// An answer to a [`RemoteApproval`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ApprovalAnswer {
+    pub approve: bool,
+}
+
+/// One thing a paired device did, or was refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RemoteAuditEntry {
+    pub device_id: String,
+    /// The device's name now; empty when it is no longer known.
+    pub device_name: String,
+    pub method: String,
+    pub path: String,
+    /// The HTTP status the host answered with.
+    pub status: u16,
+    /// Milliseconds since the Unix epoch.
+    pub at: i64,
+}
+
+/// The Remote Control page: every device's access, the changes waiting for
+/// an answer, and what devices did lately.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RemoteControlStatus {
+    pub devices: Vec<DeviceInfo>,
+    pub pending: Vec<RemoteApproval>,
+    /// Newest first.
+    pub audit: Vec<RemoteAuditEntry>,
+    /// How many devices are connected right now.
+    pub active: u32,
 }

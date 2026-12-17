@@ -2749,10 +2749,6 @@
       "source": "d083aa55217d54d0",
       "status": "draft"
     },
-    "settings.coming.remoteControl": {
-      "source": "d1b77e7959e87735",
-      "status": "draft"
-    },
     "settings.coming.reviewer": {
       "source": "2dc6c5617b23ac07",
       "status": "draft"
@@ -3747,6 +3743,174 @@
     },
     "settings.reloadExtensionsButton.reloading": {
       "source": "597467263b7058c8",
+      "status": "draft"
+    },
+    "settings.remote.active.one": {
+      "source": "4d8d7ef13dd7d28d",
+      "status": "draft"
+    },
+    "settings.remote.active.other": {
+      "source": "94cd3f9be1684ae0",
+      "status": "draft"
+    },
+    "settings.remote.allow": {
+      "source": "2ee366cbb0141712",
+      "status": "draft"
+    },
+    "settings.remote.allowAria": {
+      "source": "41383ee0d7144b14",
+      "status": "draft"
+    },
+    "settings.remote.auditEmpty": {
+      "source": "78e1fd54b1273dce",
+      "status": "draft"
+    },
+    "settings.remote.auditTitle": {
+      "source": "875faec3664f3cdb",
+      "status": "draft"
+    },
+    "settings.remote.capability.botApprovals": {
+      "source": "7393501be608551e",
+      "status": "draft"
+    },
+    "settings.remote.capability.botApprovalsHint": {
+      "source": "32f2f03101564f5d",
+      "status": "draft"
+    },
+    "settings.remote.capability.chat": {
+      "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "settings.remote.capability.chatHint": {
+      "source": "ac8a33a634c6b62a",
+      "status": "draft"
+    },
+    "settings.remote.capability.fileOperations": {
+      "source": "33ff540a5bd95bdb",
+      "status": "draft"
+    },
+    "settings.remote.capability.fileOperationsHint": {
+      "source": "948b4ee0c2162726",
+      "status": "draft"
+    },
+    "settings.remote.capability.terminal": {
+      "source": "62c75c025c5c6db1",
+      "status": "draft"
+    },
+    "settings.remote.capability.terminalHint": {
+      "source": "962b1035fa939d26",
+      "status": "draft"
+    },
+    "settings.remote.capability.usage": {
+      "source": "345be9d2d7ce0228",
+      "status": "draft"
+    },
+    "settings.remote.capability.usageHint": {
+      "source": "06f4ddbdb20062ea",
+      "status": "draft"
+    },
+    "settings.remote.capability.workbenchControl": {
+      "source": "4eea9016a0ff7abf",
+      "status": "draft"
+    },
+    "settings.remote.capability.workbenchControlHint": {
+      "source": "b9352ea88a5b723a",
+      "status": "draft"
+    },
+    "settings.remote.capability.workbenchView": {
+      "source": "1d1cb2886b7464b3",
+      "status": "draft"
+    },
+    "settings.remote.capability.workbenchViewHint": {
+      "source": "cabbe18b07c9dc4b",
+      "status": "draft"
+    },
+    "settings.remote.capabilityAria": {
+      "source": "ac93022bb1eb4f16",
+      "status": "draft"
+    },
+    "settings.remote.deny": {
+      "source": "d0680e7343dedb27",
+      "status": "draft"
+    },
+    "settings.remote.denyAria": {
+      "source": "e044041d0c516acd",
+      "status": "draft"
+    },
+    "settings.remote.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "settings.remote.indicatorActive.one": {
+      "source": "98cd01cc5f61e911",
+      "status": "draft"
+    },
+    "settings.remote.indicatorActive.other": {
+      "source": "9f3495fe5be3f5c8",
+      "status": "draft"
+    },
+    "settings.remote.indicatorWaiting.one": {
+      "source": "1987bd592f1ab25b",
+      "status": "draft"
+    },
+    "settings.remote.indicatorWaiting.other": {
+      "source": "fc8c796041385872",
+      "status": "draft"
+    },
+    "settings.remote.intro": {
+      "source": "e121218dbdbfc80a",
+      "status": "draft"
+    },
+    "settings.remote.loading": {
+      "source": "ce788f52c89353fe",
+      "status": "draft"
+    },
+    "settings.remote.noDevices": {
+      "source": "9a70ad7f5ae91a1f",
+      "status": "draft"
+    },
+    "settings.remote.pairLink": {
+      "source": "58559bf4bc254f94",
+      "status": "draft"
+    },
+    "settings.remote.pendingAsks": {
+      "source": "938cdbf39c246476",
+      "status": "draft"
+    },
+    "settings.remote.pendingExpires": {
+      "source": "70087b938e685e7c",
+      "status": "draft"
+    },
+    "settings.remote.pendingTitle": {
+      "source": "78ab6331072916c8",
+      "status": "draft"
+    },
+    "settings.remote.policy": {
+      "source": "cdb0617064c2b2f4",
+      "status": "draft"
+    },
+    "settings.remote.policyAllow": {
+      "source": "1c10da6d89fd212d",
+      "status": "draft"
+    },
+    "settings.remote.policyAllowHint": {
+      "source": "e352ea1d34eacc25",
+      "status": "draft"
+    },
+    "settings.remote.policyAsk": {
+      "source": "051860f7abda6bb8",
+      "status": "draft"
+    },
+    "settings.remote.policyAskHint": {
+      "source": "76675da6b59a4918",
+      "status": "draft"
+    },
+    "settings.remote.refused": {
+      "source": "592abf6242502c63",
+      "status": "draft"
+    },
+    "settings.remote.unknownDevice": {
+      "source": "662766898a256a9a",
       "status": "draft"
     },
     "settings.section.about": {

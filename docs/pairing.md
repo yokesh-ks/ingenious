@@ -60,7 +60,7 @@ every request from another device against them, not only the handshake:
 
 | Request | Needs |
 | :--- | :--- |
-| Settings, packages, pairing, devices, skills, folder picker | This machine only |
+| Settings, packages, pairing, devices, remote control, skills, folder picker | This machine only |
 | Any path with `terminal` | `terminal` |
 | Any path with `file`, `files`, `directory` or `search` | `file_operations` |
 | `/api/usage`, session stats | `usage` |
@@ -71,6 +71,26 @@ every request from another device against them, not only the handshake:
 
 A request without the capability gets 403.
 
+## Remote Control
+
+Settings → Remote Control turns each capability on or off per device. Every
+one is off for a new device. Each device also has an approval policy:
+
+- **Ask me before each change** (the default): a change from the device,
+  meaning any request that is not `GET`, `HEAD` or `OPTIONS`, waits until
+  someone allows it on this machine. It is refused after two minutes with no
+  answer, or at once when the device is revoked. Reading is never held.
+- **Always allow**: changes go through at once, within the capabilities
+  that are on.
+
+Changing a device's access closes its open connections, so it reconnects
+and the handshake grants what it may do now.
+
+The host records every change a device made, every request it was refused,
+and every live connection it opened (`/ws`), keeping the newest 1,000.
+Settings shows the newest 50. While a device is connected or a change is
+waiting, the header shows how many, and links to Remote Control.
+
 | Endpoint | What it does |
 | :--- | :--- |
 | `GET /api/pairing` | The link, when its code expires, the network setting, the addresses and the number of paired devices. Makes a new code when the old one expired. |
@@ -80,3 +100,6 @@ A request without the capability gets 403.
 | `GET /api/devices` | Every paired device, newest first. |
 | `PUT /api/devices/{id}/name` | `{"name": "Work phone"}`. |
 | `POST /api/devices/{id}/revoke` | Revokes the device and closes its connections. |
+| `PUT /api/devices/{id}/access` | `{"capabilities": ["chat"], "policy": "ask_for_changes"}` or `"always_allow"`; closes the device's connections. |
+| `GET /api/remote-control` | Every device's access, the changes waiting, the newest 50 audit entries and how many devices are connected. |
+| `POST /api/remote-control/approvals/{id}` | `{"approve": true}` allows a waiting change; `false` refuses it. |

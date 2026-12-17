@@ -13,6 +13,7 @@ mod pairing;
 mod preview;
 mod projects;
 mod remote;
+mod remote_control;
 mod routes;
 mod schedules;
 mod server_info;

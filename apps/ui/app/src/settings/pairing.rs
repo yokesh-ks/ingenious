@@ -507,6 +507,8 @@ mod tests {
             created_at: 1,
             last_seen: None,
             revoked_at: revoked.then_some(5),
+            capabilities: vec![],
+            policy: protocol::types::RemotePolicy::AskForChanges,
         }
     }
 

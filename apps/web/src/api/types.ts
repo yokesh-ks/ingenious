@@ -1071,6 +1071,46 @@ name: string,
  */
 platform?: string, };
 
+export type RemotePolicy = "ask_for_changes" | "always_allow";
+
+export type DeviceAccess = { capabilities: Array<RemoteCapability>, policy: RemotePolicy, };
+
+export type RemoteApproval = { id: string, device_id: string, device_name: string, method: string, path: string, 
+/**
+ * When it asked, in milliseconds since the Unix epoch.
+ */
+requested_at: bigint, 
+/**
+ * When the request gives up and is refused.
+ */
+expires_at: bigint, };
+
+export type ApprovalAnswer = { approve: boolean, };
+
+export type RemoteAuditEntry = { device_id: string, 
+/**
+ * The device's name now; empty when it is no longer known.
+ */
+device_name: string, method: string, path: string, 
+/**
+ * The HTTP status the host answered with.
+ */
+status: number, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+at: bigint, };
+
+export type RemoteControlStatus = { devices: Array<DeviceInfo>, pending: Array<RemoteApproval>, 
+/**
+ * Newest first.
+ */
+audit: Array<RemoteAuditEntry>, 
+/**
+ * How many devices are connected right now.
+ */
+active: number, };
+
 export type PairedDevice = { device_id: string, token: string, };
 
 export type DeviceInfo = { id: string, name: string, 
@@ -1089,7 +1129,15 @@ last_seen: bigint | null,
 /**
  * When it was revoked; a revoked device's token no longer works.
  */
-revoked_at: bigint | null, };
+revoked_at: bigint | null, 
+/**
+ * What it may do here; nothing for a new device.
+ */
+capabilities: Array<RemoteCapability>, 
+/**
+ * How its changes are approved.
+ */
+policy: RemotePolicy, };
 
 export type DeviceList = { devices: Array<DeviceInfo>, };
 

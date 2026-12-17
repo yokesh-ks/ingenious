@@ -189,7 +189,7 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "remote-control",
         label: "settings.section.remoteControl",
-        coming: Some("settings.coming.remoteControl"),
+        coming: None,
     },
     SettingsPage {
         slug: "browser",

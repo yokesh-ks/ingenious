@@ -285,6 +285,7 @@ fn Header(route: Route, section: Option<Section>) -> Element {
                     }
                 }
             }
+            crate::settings::remote_control::RemoteIndicator {}
             crate::inbox::bell::InboxBell {}
             button {
                 r#type: "button",

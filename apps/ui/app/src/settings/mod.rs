@@ -13,6 +13,7 @@ pub mod pairing;
 pub mod plugins;
 pub mod projects;
 pub mod providers;
+pub mod remote_control;
 pub mod skills;
 
 use dioxus::prelude::*;
@@ -139,6 +140,7 @@ pub fn SettingsView(section: String) -> Element {
         "plugins" => rsx! { plugins::PluginsSection {} },
         "extensions" => rsx! { extensions::ExtensionsSection {} },
         "pairing" => rsx! { pairing::PairingSection {} },
+        "remote-control" => rsx! { remote_control::RemoteControlSection {} },
         "defaults" => rsx! { defaults::SessionDefaultsForm {} },
         "shortcuts" => rsx! { basics::Shortcuts {} },
         "projects" => rsx! { projects::ProjectsSection {} },
