@@ -6357,6 +6357,54 @@
       "source": "6c3fe210cc5367d0",
       "status": "draft"
     },
+    "work.sidebar.analytics": {
+      "source": "2c2b04f2561a1d4b",
+      "status": "draft"
+    },
+    "work.sidebar.archives": {
+      "source": "4bfc62609ee1cee2",
+      "status": "draft"
+    },
+    "work.sidebar.dashboards": {
+      "source": "8849ece8c65e3a18",
+      "status": "draft"
+    },
+    "work.sidebar.hideSessions": {
+      "source": "35765108578d61d6",
+      "status": "draft"
+    },
+    "work.sidebar.label": {
+      "source": "9ae6ef0237d899a0",
+      "status": "draft"
+    },
+    "work.sidebar.milestones": {
+      "source": "165d4497c9a6b52a",
+      "status": "draft"
+    },
+    "work.sidebar.repositories": {
+      "source": "82d0038816ee6b49",
+      "status": "draft"
+    },
+    "work.sidebar.showSessions": {
+      "source": "c925f25227580019",
+      "status": "draft"
+    },
+    "work.sidebar.trash": {
+      "source": "9ebb630d372e4145",
+      "status": "draft"
+    },
+    "work.sidebar.views": {
+      "source": "900aa761e7ae5c71",
+      "status": "draft"
+    },
+    "work.sidebar.wiki": {
+      "source": "cd52070253f67521",
+      "status": "draft"
+    },
+    "work.sidebar.workspace": {
+      "source": "3cb20b3450cbe796",
+      "status": "draft"
+    },
     "work.state.backlog": {
       "source": "612023d849d92aa8",
       "status": "draft"

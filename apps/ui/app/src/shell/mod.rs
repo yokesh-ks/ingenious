@@ -136,7 +136,7 @@ fn SectionSidebar(section: Section) -> Element {
         }
         div { class: "min-h-0 flex-1 overflow-auto px-2 pb-3 text-sm",
             match section {
-                Section::Work => rsx! { ProjectsNav {} },
+                Section::Work => rsx! { crate::work::sidebar::WorkSidebar {} },
                 Section::Chat => rsx! { crate::session::nav::ChatsNav {} },
                 _ => rsx! { SettingsNav {} },
             }
@@ -144,54 +144,9 @@ fn SectionSidebar(section: Section) -> Element {
     }
 }
 
-const NAV_ITEM: &str = "block truncate rounded-md px-2 py-1.5 hover:bg-sidebar-accent";
-const NAV_ITEM_ACTIVE: &str = "block truncate rounded-md px-2 py-1.5 bg-sidebar-accent font-medium";
-
-/// The projects, most recently opened first, as the host lists them.
-#[component]
-fn ProjectsNav() -> Element {
-    let host = use_host();
-    let lists = crate::session::lists::use_lists();
-    // Read again when a project is opened elsewhere, such as the first-run
-    // guide.
-    let projects = use_resource(move || {
-        let _ = lists.read();
-        let host = host.clone();
-        async move { host.get::<Vec<Project>>("/api/projects").await.ok() }
-    });
-    let route = use_route::<Route>();
-    let current = match &route {
-        Route::Project { id } | Route::ProjectSession { id, .. } => Some(id.clone()),
-        _ => None,
-    };
-    let open_session = match &route {
-        Route::ProjectSession { session_id, .. } => Some(session_id.clone()),
-        _ => None,
-    };
-    let list = projects.read().clone().flatten().unwrap_or_default();
-    rsx! {
-        if list.is_empty() {
-            p { class: "px-2 py-1.5 text-muted-foreground", {t("session.projectsNav.noProjectsYet")} }
-        }
-        ul {
-            for project in list {
-                li { key: "{project.id}",
-                    Link {
-                        to: Route::Project { id: project.id.clone() },
-                        class: if current.as_deref() == Some(project.id.as_str()) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
-                        {project.name.clone()}
-                    }
-                    if current.as_deref() == Some(project.id.as_str()) {
-                        crate::session::nav::ProjectSessions {
-                            project: project.id.clone(),
-                            active: open_session.clone(),
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+pub(crate) const NAV_ITEM: &str = "block truncate rounded-md px-2 py-1.5 hover:bg-sidebar-accent";
+pub(crate) const NAV_ITEM_ACTIVE: &str =
+    "block truncate rounded-md px-2 py-1.5 bg-sidebar-accent font-medium";
 
 /// The settings pages.
 #[component]
@@ -238,6 +193,19 @@ pub fn crumbs(route: &Route, section: Option<Section>, project: Option<String>) 
                     .then(|| Route::Project { id: id.clone() }),
             },
         ],
+        Route::WorkSpace { page } => {
+            let mut out = vec![Crumb {
+                text: t(Section::Work.label()),
+                to: Some(Route::Work {}),
+            }];
+            if let Some(entry) = crate::work::sidebar::workspace_page(page) {
+                out.push(Crumb {
+                    text: t(entry.label),
+                    to: None,
+                });
+            }
+            out
+        }
         Route::Settings { section: slug } => {
             let mut out = vec![Crumb {
                 text: t("common.settings"),

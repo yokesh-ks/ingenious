@@ -1,6 +1,8 @@
 //! The rail's Work section: every work item in a list, a box to create one,
 //! and a panel to change an item's fields and read what changed (#483).
 
+pub mod sidebar;
+
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
