@@ -19,6 +19,7 @@ pub mod desktop;
 pub mod fake;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
+pub mod window_state;
 
 /// Why a capability did not do what was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +66,16 @@ pub trait FolderPicker: Capability {
 /// Tell the person something while the app is in the background.
 pub trait Notifier: Capability {
     fn notify(&self, title: &str, body: &str) -> Answer<()>;
+
+    /// Show a notification about something the person can open, with
+    /// `open` as the label of its open action, and answer `true` once they
+    /// click it or `false` when it closes unopened. A target that cannot
+    /// tell shows it and answers `false`.
+    fn notify_to_open(&self, title: &str, body: &str, open: &str) -> Answer<bool> {
+        let _ = open;
+        let shown = self.notify(title, body);
+        Box::pin(async move { shown.await.map(|()| false) })
+    }
 }
 
 /// The app's entry in the tray or menu bar (on the web, the tab title).
@@ -79,6 +90,12 @@ pub trait WindowControls: Capability {
     fn minimize(&self) -> Answer<()>;
     fn toggle_maximize(&self) -> Answer<()>;
     fn close(&self) -> Answer<()>;
+    /// Bring the app to the front, restoring the window if it was
+    /// minimized or hidden.
+    fn focus(&self) -> Answer<()>;
+    /// Whether the person has the app in front of them now: its window or
+    /// tab has the focus.
+    fn is_focused(&self) -> bool;
 }
 
 /// `ingenious://` links that opened the app.
@@ -254,6 +271,12 @@ impl WindowControls for Unavailable {
     }
     fn close(&self) -> Answer<()> {
         self.answer()
+    }
+    fn focus(&self) -> Answer<()> {
+        self.answer()
+    }
+    fn is_focused(&self) -> bool {
+        false
     }
 }
 

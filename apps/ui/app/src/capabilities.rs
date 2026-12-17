@@ -5,6 +5,15 @@
 use dioxus::prelude::*;
 use platform::Platform;
 
+/// How the app starts on this target. The desktop window opens where it
+/// was last closed, and saves its place as it moves.
+pub fn launcher() -> dioxus::LaunchBuilder {
+    let launch = dioxus::LaunchBuilder::new();
+    #[cfg(feature = "desktop")]
+    let launch = launch.with_cfg(platform::desktop::config());
+    launch
+}
+
 /// Provide this machine's capabilities to every view, once, at the root.
 pub fn use_platform_provider() -> Platform {
     use_context_provider(Platform::current)

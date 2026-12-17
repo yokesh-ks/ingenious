@@ -59,6 +59,30 @@ capabilities. Add `--build` to
 run both `dx` builds, and `--wasm` to run the transport contract against
 the browser socket (needs `wasm-bindgen-cli` 0.2.130 and Node 22).
 
+## The desktop window
+
+The desktop app keeps its window's size, place and maximized state in
+the preferences file and opens there next time; a place that no screen
+shows any more moves onto the main screen. Links to web pages and mail
+addresses open in the default browser, not inside the
+app. While the window is in the background, an approval or a question
+waiting on you, or a usage alert, raises a system notification (unless
+Notifications is off in Settings); clicking it brings the window
+forward, marks the item read and opens it.
+
+Manual test, after `dx serve --platform desktop`:
+
+1. Resize and move the window, quit, and start again: it opens at the
+   same size and place. Maximize, quit and start: it opens maximized.
+2. Move the window to a second screen, quit, unplug the screen and
+   start: the window opens on the main screen.
+3. Click a link to a web page in a message: it opens in the browser.
+4. Put the window behind another app and start a session that asks for
+   an approval: a notification shows. Click it: the window comes
+   forward on the session and the inbox item is read. With the window in
+   front, no notification shows.
+5. Turn Notifications off in Settings and repeat step 4: none shows.
+
 ## Performance
 
 Views never wait while they draw (PRD addendum §3). `app/tests/render.rs`

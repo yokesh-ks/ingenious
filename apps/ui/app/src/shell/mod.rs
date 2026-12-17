@@ -56,6 +56,18 @@ pub fn Shell() -> Element {
             navigator().push(route);
         }
     };
+    // A clicked notification opens what its event links to.
+    let inbox = use_hook(try_consume_context::<crate::inbox::Inbox>);
+    use_effect(move || {
+        if let Some(mut opened) = inbox.map(|inbox| inbox.opened)
+            && let Some(link) = opened()
+        {
+            opened.set(None);
+            if let Ok(route) = link.parse::<Route>() {
+                navigator().push(route);
+            }
+        }
+    });
     let focus = (prefs.focus)();
     let sidebar = section.filter(|s| s.has_sidebar() && (prefs.sidebar)() && !focus);
     rsx! {

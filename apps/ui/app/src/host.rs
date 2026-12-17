@@ -126,17 +126,12 @@ pub fn use_host_provider() -> Host {
                                 message.as_ref()
                             {
                                 inbox.arrived(event.clone());
-                                let stored = notifier
-                                    .preferences
-                                    .get(crate::settings::basics::NOTIFICATIONS);
-                                if let Some((title, body)) =
-                                    crate::usage::alert_notification(event, stored.as_deref())
-                                {
-                                    let notifier = notifier.clone();
-                                    spawn(async move {
-                                        let _ = notifier.notifications.notify(&title, &body).await;
-                                    });
-                                }
+                                spawn(crate::inbox::notify(
+                                    notifier.clone(),
+                                    shaker.clone(),
+                                    inbox,
+                                    event.clone(),
+                                ));
                             }
                         }
                         _ => {}

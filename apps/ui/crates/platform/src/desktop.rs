@@ -12,11 +12,13 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     rc::Rc,
+    sync::Arc,
 };
 
 use dioxus::desktop::trayicon::{TrayIcon, TrayIconBuilder};
 use futures::channel::oneshot;
 
+use crate::window_state::{self, Screen, WindowState};
 use crate::{
     Answer, Autostart, Capability, Clipboard, DeepLinks, FolderPicker, Notifier, Platform,
     PlatformError, Preferences, TerminalLauncher, Tray, WindowControls, ready,
@@ -36,7 +38,7 @@ pub fn platform() -> Platform {
         clipboard: Rc::new(WebviewClipboard),
         terminal: Rc::new(Terminal),
         autostart: Rc::new(LoginItem),
-        preferences: Rc::new(PreferenceFile::default()),
+        preferences: Rc::new(PreferenceFile),
     }
 }
 
@@ -86,6 +88,38 @@ impl Notifier for Notifications {
                 .map(|_| ())
                 .map_err(failed)
         })
+    }
+
+    /// Waits off the view's thread for the click. The "default" action is
+    /// the click on the notification itself; Linux needs it named to
+    /// report one.
+    fn notify_to_open(&self, title: &str, body: &str, open: &str) -> Answer<bool> {
+        let (title, body, open) = (title.to_owned(), body.to_owned(), open.to_owned());
+        off_thread(move || {
+            let handle = notify_rust::Notification::new()
+                .appname("Ingenious")
+                .summary(&title)
+                .body(&body)
+                .action("default", &open)
+                .show()
+                .map_err(failed)?;
+            let mut opened = false;
+            let _ = handle.wait_for_response(|response: &notify_rust::NotificationResponse| {
+                opened = clicked(response);
+            });
+            Ok(opened)
+        })
+    }
+}
+
+/// Whether the person opened the notification: clicked it, or chose its
+/// open action.
+pub fn clicked(response: &notify_rust::NotificationResponse) -> bool {
+    use notify_rust::NotificationResponse as R;
+    match response {
+        R::Default => true,
+        R::Action(key) => key == "default",
+        _ => false,
     }
 }
 
@@ -151,8 +185,139 @@ impl WindowControls for Window {
         ready(Ok(()))
     }
     fn close(&self) -> Answer<()> {
+        // Closing this way skips the window's own close event.
+        save_window();
         dioxus::desktop::window().close();
         ready(Ok(()))
+    }
+    fn focus(&self) -> Answer<()> {
+        let window = dioxus::desktop::window();
+        window.set_visible(true);
+        window.set_minimized(false);
+        window.set_focus();
+        ready(Ok(()))
+    }
+    fn is_focused(&self) -> bool {
+        dioxus::desktop::window().is_focused()
+    }
+}
+
+/// The desktop app's launch settings: the window opens where it was last
+/// left, at that size and maximized if it was, and its place is saved as
+/// it moves. Links to web pages already open in the default browser:
+/// the webview hands every `http`, `https` and `mailto` link there rather
+/// than leaving the app.
+pub fn config() -> dioxus::desktop::Config {
+    use dioxus::desktop::tao::event::{Event, WindowEvent};
+    use dioxus::desktop::{Config, LogicalPosition, LogicalSize, WindowBuilder};
+
+    let saved =
+        PreferenceFile::stored(window_state::KEY).and_then(|text| WindowState::decode(&text));
+    let mut window = WindowBuilder::new()
+        .with_title("Ingenious")
+        .with_min_inner_size(LogicalSize::new(
+            window_state::MIN_SIZE.0,
+            window_state::MIN_SIZE.1,
+        ));
+    if let Some(state) = saved {
+        window = window
+            .with_inner_size(LogicalSize::new(state.width, state.height))
+            .with_position(LogicalPosition::new(state.x, state.y))
+            .with_maximized(state.maximized);
+    }
+    Config::new()
+        .with_window(window)
+        .with_on_window(move |window, _| {
+            if let Some(state) = saved
+                && !state.reachable_on(&screens(&window))
+                && let Some(screen) = window
+                    .primary_monitor()
+                    .or_else(|| window.current_monitor())
+            {
+                // Its screen has gone: open it on the main one instead.
+                let scale = screen.scale_factor();
+                let area = screen.position().to_logical::<f64>(scale);
+                window.set_outer_position(LogicalPosition::new(area.x + 48.0, area.y + 48.0));
+            }
+            WINDOW.with_borrow_mut(|held| *held = Some((window.clone(), saved)));
+        })
+        .with_custom_event_handler(|event, _| match event {
+            Event::WindowEvent {
+                event: WindowEvent::Moved(_) | WindowEvent::Resized(_),
+                ..
+            } => track_window(),
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested | WindowEvent::Focused(false),
+                ..
+            }
+            | Event::LoopDestroyed => save_window(),
+            _ => {}
+        })
+}
+
+thread_local! {
+    /// The app's window and its place when last tracked.
+    static WINDOW: RefCell<Option<(Arc<dioxus::desktop::tao::window::Window>, Option<WindowState>)>> =
+        const { RefCell::new(None) };
+}
+
+/// Every screen's area, in logical pixels.
+fn screens(window: &dioxus::desktop::tao::window::Window) -> Vec<Screen> {
+    window
+        .available_monitors()
+        .map(|screen| {
+            let scale = screen.scale_factor();
+            let at = screen.position().to_logical::<i32>(scale);
+            let size = screen.size().to_logical::<u32>(scale);
+            Screen {
+                x: at.x,
+                y: at.y,
+                width: size.width,
+                height: size.height,
+            }
+        })
+        .collect()
+}
+
+/// Note where the window is now. A maximized window keeps the place it
+/// had before, so restoring it after the next launch puts it back there.
+fn track_window() {
+    WINDOW.with_borrow_mut(|held| {
+        let Some((window, state)) = held.as_mut() else {
+            return;
+        };
+        let maximized = window.is_maximized();
+        if maximized || window.is_minimized() {
+            if let Some(state) = state.as_mut() {
+                state.maximized = maximized;
+            }
+            return;
+        }
+        let scale = window.scale_factor();
+        let (Ok(at), size) = (window.outer_position(), window.inner_size()) else {
+            return;
+        };
+        let at = at.to_logical::<i32>(scale);
+        let size = size.to_logical::<u32>(scale);
+        *state = Some(WindowState {
+            x: at.x,
+            y: at.y,
+            width: size.width,
+            height: size.height,
+            maximized: false,
+        });
+    });
+}
+
+/// Store the window's place when it changed since it was last stored.
+fn save_window() {
+    track_window();
+    let Some(state) = WINDOW.with_borrow(|held| held.as_ref().and_then(|(_, state)| *state)) else {
+        return;
+    };
+    let text = state.encode();
+    if PreferenceFile::stored(window_state::KEY).as_deref() != Some(text.as_str()) {
+        let _ = PreferenceFile::store(window_state::KEY, &text);
     }
 }
 
@@ -345,10 +510,13 @@ pub fn prepare() {
 }
 
 /// Preferences in a small JSON file, read once before launch and written
-/// off the view's thread after each change.
-#[derive(Default)]
-struct PreferenceFile {
-    values: RefCell<Option<BTreeMap<String, String>>>,
+/// off the view's thread after each change. Every [`Platform`] and the
+/// window's own state share one copy, kept on the main thread, where the
+/// views and the window's events both run.
+struct PreferenceFile;
+
+thread_local! {
+    static VALUES: RefCell<Option<BTreeMap<String, String>>> = const { RefCell::new(None) };
 }
 
 impl PreferenceFile {
@@ -375,22 +543,21 @@ impl PreferenceFile {
             .unwrap_or_default()
     }
 
-    fn with<T>(&self, f: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> T {
-        let mut values = self.values.borrow_mut();
-        // Read before launch by `prepare`, so a view's first look at a
-        // preference does no I/O.
-        let values = values.get_or_insert_with(|| SAVED.get().cloned().unwrap_or_default());
-        f(values)
+    fn with<T>(f: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> T {
+        VALUES.with_borrow_mut(|values| {
+            // Read before launch by `prepare`, so a view's first look at a
+            // preference does no I/O.
+            let values = values.get_or_insert_with(|| SAVED.get().cloned().unwrap_or_default());
+            f(values)
+        })
     }
-}
 
-impl Capability for PreferenceFile {}
-impl Preferences for PreferenceFile {
-    fn get(&self, key: &str) -> Option<String> {
-        self.with(|values| values.get(key).cloned())
+    fn stored(key: &str) -> Option<String> {
+        Self::with(|values| values.get(key).cloned())
     }
-    fn set(&self, key: &str, value: &str) -> Result<(), PlatformError> {
-        let text = self.with(|values| {
+
+    fn store(key: &str, value: &str) -> Result<(), PlatformError> {
+        let text = Self::with(|values| {
             values.insert(key.to_owned(), value.to_owned());
             serde_json::to_string_pretty(values).map_err(failed)
         })?;
@@ -402,6 +569,16 @@ impl Preferences for PreferenceFile {
             let _ = std::fs::write(path, text);
         });
         Ok(())
+    }
+}
+
+impl Capability for PreferenceFile {}
+impl Preferences for PreferenceFile {
+    fn get(&self, key: &str) -> Option<String> {
+        Self::stored(key)
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), PlatformError> {
+        Self::store(key, value)
     }
     fn system_language(&self) -> Option<String> {
         system_language(|name| std::env::var(name).ok())
@@ -507,6 +684,15 @@ mod tests {
         );
         assert_eq!(terminal_commands("windows", "/p")[0].0, "cmd");
         assert_eq!(terminal_commands("linux", "/p")[0].0, "x-terminal-emulator");
+    }
+
+    #[test]
+    fn only_a_click_or_the_open_action_opens_the_item() {
+        use notify_rust::{CloseReason, NotificationResponse as R};
+        assert!(clicked(&R::Default));
+        assert!(clicked(&R::Action("default".into())));
+        assert!(!clicked(&R::Action("snooze".into())));
+        assert!(!clicked(&R::Closed(CloseReason::Dismissed)));
     }
 
     #[test]

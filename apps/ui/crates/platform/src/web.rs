@@ -2,9 +2,10 @@
 //! title. A browser tab cannot pick folders on the host, open a terminal,
 //! control its own window frame or start at login, so those say why.
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
-use wasm_bindgen::JsValue;
+use futures::channel::oneshot;
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{Notification, NotificationOptions, NotificationPermission};
 
@@ -81,6 +82,16 @@ impl WindowControls for Tab {
     fn close(&self) -> Answer<()> {
         ready(Err(PlatformError::Unavailable(NO_WINDOW)))
     }
+    fn focus(&self) -> Answer<()> {
+        ready(
+            web_sys::window()
+                .ok_or_else(|| PlatformError::Failed("no window".into()))
+                .and_then(|w| w.focus().map_err(failed)),
+        )
+    }
+    fn is_focused(&self) -> bool {
+        document().is_ok_and(|d| d.has_focus().unwrap_or(false))
+    }
 }
 
 const NO_NOTIFICATIONS: &str = "This browser does not show notifications";
@@ -97,28 +108,69 @@ impl Capability for BrowserNotifications {
         (!notifications_supported()).then_some(NO_NOTIFICATIONS)
     }
 }
+/// Ask for permission when the browser has not been answered yet; `Ok`
+/// once notifications may show.
+async fn allowed() -> Result<(), PlatformError> {
+    if !notifications_supported() {
+        return Err(PlatformError::Unavailable(NO_NOTIFICATIONS));
+    }
+    let mut permission = Notification::permission();
+    if permission == NotificationPermission::Default {
+        let asked = Notification::request_permission().map_err(failed)?;
+        let answer = JsFuture::from(asked).await.map_err(failed)?;
+        permission = NotificationPermission::from_js_value(&answer)
+            .unwrap_or(NotificationPermission::Denied);
+    }
+    if permission != NotificationPermission::Granted {
+        return Err(PlatformError::Declined);
+    }
+    Ok(())
+}
+
+fn show(title: &str, body: &str) -> Result<Notification, PlatformError> {
+    let options = NotificationOptions::new();
+    options.set_body(body);
+    Notification::new_with_options(title, &options).map_err(failed)
+}
+
 impl Notifier for BrowserNotifications {
     fn notify(&self, title: &str, body: &str) -> Answer<()> {
-        if !notifications_supported() {
-            return ready(Err(PlatformError::Unavailable(NO_NOTIFICATIONS)));
-        }
         let (title, body) = (title.to_owned(), body.to_owned());
         Box::pin(async move {
-            let mut permission = Notification::permission();
-            if permission == NotificationPermission::Default {
-                let asked = Notification::request_permission().map_err(failed)?;
-                let answer = JsFuture::from(asked).await.map_err(failed)?;
-                permission = NotificationPermission::from_js_value(&answer)
-                    .unwrap_or(NotificationPermission::Denied);
+            allowed().await?;
+            show(&title, &body).map(|_| ())
+        })
+    }
+
+    /// A browser notification has no buttons of its own: a click on it is
+    /// the open action, so `open` goes unused.
+    fn notify_to_open(&self, title: &str, body: &str, _open: &str) -> Answer<bool> {
+        let (title, body) = (title.to_owned(), body.to_owned());
+        Box::pin(async move {
+            allowed().await?;
+            let shown = show(&title, &body)?;
+            let (tx, rx) = oneshot::channel::<bool>();
+            let tx = Rc::new(RefCell::new(Some(tx)));
+            let answer = |opened: bool| {
+                let tx = tx.clone();
+                Closure::<dyn FnMut()>::new(move || {
+                    if let Some(tx) = tx.borrow_mut().take() {
+                        let _ = tx.send(opened);
+                    }
+                })
+            };
+            let on_click = answer(true);
+            let on_close = answer(false);
+            shown.set_onclick(Some(on_click.as_ref().unchecked_ref()));
+            shown.set_onclose(Some(on_close.as_ref().unchecked_ref()));
+            let opened = rx.await.unwrap_or(false);
+            // The handlers go with this answer, so take them off first.
+            shown.set_onclick(None);
+            shown.set_onclose(None);
+            if opened {
+                shown.close();
             }
-            if permission != NotificationPermission::Granted {
-                return Err(PlatformError::Declined);
-            }
-            let options = NotificationOptions::new();
-            options.set_body(&body);
-            Notification::new_with_options(&title, &options)
-                .map(|_| ())
-                .map_err(failed)
+            Ok(opened)
         })
     }
 }

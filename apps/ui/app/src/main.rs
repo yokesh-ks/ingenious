@@ -6,5 +6,5 @@ fn main() {
     // socket reconnects until it does.
     #[cfg(feature = "desktop")]
     ingenious_ui::host::local::ensure_in_background(ingenious_ui::host::host_base());
-    dioxus::launch(ingenious_ui::app::App);
+    ingenious_ui::capabilities::launcher().launch(ingenious_ui::app::App);
 }

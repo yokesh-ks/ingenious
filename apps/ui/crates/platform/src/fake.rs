@@ -31,11 +31,14 @@ pub enum Cap {
 pub enum Call {
     PickFolder(String),
     Notify(String, String),
+    /// A notification with an open action, and that action's label.
+    NotifyToOpen(String, String, String),
     SetWaiting(u32),
     SetTitle(String),
     Minimize,
     ToggleMaximize,
     Close,
+    Focus,
     WriteText(String),
     ReadText,
     OpenTerminal(String),
@@ -63,6 +66,10 @@ pub struct FakePlatform {
     pub preferences: RefCell<BTreeMap<String, String>>,
     /// The language the pretend system asks for.
     pub system_language: RefCell<Option<String>>,
+    /// Whether the person opens the notifications shown.
+    pub opens_notifications: Cell<bool>,
+    /// Whether the app has the focus.
+    pub focused: Cell<bool>,
 }
 
 impl FakePlatform {
@@ -144,6 +151,13 @@ impl Notifier for Part {
     fn notify(&self, title: &str, body: &str) -> Answer<()> {
         self.act(Call::Notify(title.into(), body.into()), || Ok(()))
     }
+    fn notify_to_open(&self, title: &str, body: &str, open: &str) -> Answer<bool> {
+        let opened = self.state.opens_notifications.get();
+        self.act(
+            Call::NotifyToOpen(title.into(), body.into(), open.into()),
+            move || Ok(opened),
+        )
+    }
 }
 
 impl Tray for Part {
@@ -164,6 +178,16 @@ impl WindowControls for Part {
     }
     fn close(&self) -> Answer<()> {
         self.act(Call::Close, || Ok(()))
+    }
+    fn focus(&self) -> Answer<()> {
+        let state = self.state.clone();
+        self.act(Call::Focus, move || {
+            state.focused.set(true);
+            Ok(())
+        })
+    }
+    fn is_focused(&self) -> bool {
+        self.unavailable().is_none() && self.state.focused.get()
     }
 }
 
@@ -264,6 +288,26 @@ mod tests {
                 Call::ReadText,
                 Call::SetAutostart(true),
                 Call::IsAutostart
+            ]
+        );
+    }
+
+    #[test]
+    fn a_clicked_notification_can_bring_the_window_forward() {
+        let fake = FakePlatform::new();
+        let platform = fake.platform();
+        assert!(!block_on(platform.notifications.notify_to_open("T", "B", "Open")).unwrap());
+        fake.opens_notifications.set(true);
+        assert!(block_on(platform.notifications.notify_to_open("T", "B", "Open")).unwrap());
+        assert!(!platform.window.is_focused());
+        block_on(platform.window.focus()).unwrap();
+        assert!(platform.window.is_focused());
+        assert_eq!(
+            fake.calls(),
+            [
+                Call::NotifyToOpen("T".into(), "B".into(), "Open".into()),
+                Call::NotifyToOpen("T".into(), "B".into(), "Open".into()),
+                Call::Focus
             ]
         );
     }

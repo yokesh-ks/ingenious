@@ -111,6 +111,9 @@ pub fn answers_a_card(event: &SessionEvent) -> bool {
 pub struct Inbox {
     pub events: Signal<Vec<InboxEvent>>,
     pub reload: Signal<u64>,
+    /// The link of an event whose notification was clicked, for the shell
+    /// to go to.
+    pub opened: Signal<Option<String>>,
 }
 
 impl Inbox {
@@ -133,7 +136,54 @@ pub fn use_inbox_provider() -> Inbox {
     use_context_provider(|| Inbox {
         events: Signal::new(Vec::new()),
         reload: Signal::new(0),
+        opened: Signal::new(None),
     })
+}
+
+/// The system notification for an event, as a title and body, when it
+/// should raise one: an approval or a question waiting on the person while
+/// notifications are on, or a usage alert. Other events keep to the inbox.
+/// `stored` is the Notifications setting.
+pub fn notification(event: &InboxEvent, stored: Option<&str>) -> Option<(String, String)> {
+    match event.kind {
+        InboxKind::UsageAlert => crate::usage::alert_notification(event, stored),
+        InboxKind::ApprovalRequested | InboxKind::AgentQuestion
+            if !event.read && crate::settings::basics::notifications_on(stored) =>
+        {
+            Some(crate::messages::inbox_notification(event))
+        }
+        _ => None,
+    }
+}
+
+/// Raise the system notification for a pushed event, unless the person
+/// has the app in front of them. When they click it, bring the app to the
+/// front, mark the event read and open what it links to.
+pub async fn notify(platform: platform::Platform, host: Host, mut inbox: Inbox, event: InboxEvent) {
+    if platform.window.is_focused() {
+        return;
+    }
+    let stored = platform
+        .preferences
+        .get(crate::settings::basics::NOTIFICATIONS);
+    let Some((title, body)) = notification(&event, stored.as_deref()) else {
+        return;
+    };
+    let open = crate::i18n::t("inbox.notification.open");
+    let clicked = platform
+        .notifications
+        .notify_to_open(&title, &body, &open)
+        .await;
+    if !matches!(clicked, Ok(true)) {
+        return;
+    }
+    let _ = platform.window.focus().await;
+    if mark_read(&host, &event.id).await.is_ok() {
+        mark(&mut inbox.events.write(), Some(&event.id));
+    }
+    if let Some(link) = event.link {
+        inbox.opened.set(Some(link));
+    }
 }
 
 pub fn use_inbox() -> Inbox {
@@ -192,6 +242,18 @@ mod tests {
         let mut no_call = event("a", InboxKind::ApprovalRequested, false);
         no_call.call_id = None;
         assert!(!can_answer(&no_call));
+    }
+
+    #[test]
+    fn only_waiting_asks_and_usage_alerts_raise_a_notification() {
+        let ask = event("a", InboxKind::ApprovalRequested, false);
+        let (_, body) = notification(&ask, None).unwrap();
+        assert_eq!(body, "a");
+        assert!(notification(&event("q", InboxKind::AgentQuestion, false), None).is_some());
+        assert!(notification(&ask, Some("off")).is_none());
+        assert!(notification(&event("a", InboxKind::ApprovalRequested, true), None).is_none());
+        assert!(notification(&event("r", InboxKind::RunFinished, false), None).is_none());
+        assert!(notification(&event("u", InboxKind::UsageAlert, false), None).is_some());
     }
 
     #[test]
