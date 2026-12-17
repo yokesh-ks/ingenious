@@ -1065,9 +1065,35 @@ export type PairRequest = { code: string,
 /**
  * What the user calls the device, such as `Ana's phone`.
  */
-name: string, };
+name: string, 
+/**
+ * The kind of device, such as `android`, `web` or `extension`.
+ */
+platform?: string, };
 
 export type PairedDevice = { device_id: string, token: string, };
+
+export type DeviceInfo = { id: string, name: string, 
+/**
+ * The kind of device; empty when it did not say.
+ */
+platform: string, 
+/**
+ * When it paired, in milliseconds since the Unix epoch.
+ */
+created_at: bigint, 
+/**
+ * When it last reached the host, if ever.
+ */
+last_seen: bigint | null, 
+/**
+ * When it was revoked; a revoked device's token no longer works.
+ */
+revoked_at: bigint | null, };
+
+export type DeviceList = { devices: Array<DeviceInfo>, };
+
+export type RenameDevice = { name: string, };
 
 export type GrantRequest = { granted: boolean, };
 

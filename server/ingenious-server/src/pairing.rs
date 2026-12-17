@@ -4,21 +4,36 @@
 //! guard that asks those devices for a paired device's token.
 
 use std::{
+    io,
     net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
-    sync::{Arc, Mutex, OnceLock},
+    pin::Pin,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock, Weak,
+    },
+    task::{Context, Poll},
 };
 
-use api_types::{NetworkAccess, NetworkRequest, PairRequest, PairedDevice, PairingStatus};
+use api_types::{
+    DeviceInfo, DeviceList, NetworkAccess, NetworkRequest, PairRequest, PairedDevice,
+    PairingStatus, RenameDevice,
+};
 use axum::{
-    extract::{ConnectInfo, Request, State},
+    extract::{connect_info::Connected, ConnectInfo, Path, Request, State},
     http::{header::AUTHORIZATION, Method, StatusCode},
     middleware::Next,
     response::Response,
     routing::{get, post, put},
+    serve::{IncomingStream, Listener},
     Extension, Json, Router,
 };
+use futures_util::task::AtomicWaker;
 use sha2::{Digest, Sha256};
-use tokio::task::JoinHandle;
+use tokio::{
+    io::{AsyncRead, AsyncWrite, ReadBuf},
+    net::{TcpListener, TcpStream},
+    task::JoinHandle,
+};
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -43,12 +58,16 @@ struct Lan {
 
 /// The pairing code, the network switch and what the LAN listener serves.
 pub struct Pairing {
+    me: Weak<Pairing>,
     port: u16,
     ttl_ms: i64,
     code: Mutex<Option<Code>>,
     lan: tokio::sync::Mutex<Option<Lan>>,
     app: OnceLock<Router>,
     lan_ip: fn() -> Option<IpAddr>,
+    /// Open connections from other devices, so revoking a device can close
+    /// its connections at once.
+    conns: Mutex<Vec<Weak<ConnHandle>>>,
 }
 
 impl Pairing {
@@ -57,14 +76,41 @@ impl Pairing {
     }
 
     fn with(port: u16, ttl_ms: i64, lan_ip: fn() -> Option<IpAddr>) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new_cyclic(|me| Self {
+            me: me.clone(),
             port,
             ttl_ms,
             code: Mutex::new(None),
             lan: tokio::sync::Mutex::new(None),
             app: OnceLock::new(),
             lan_ip,
+            conns: Mutex::new(Vec::new()),
         })
+    }
+
+    fn me(&self) -> Weak<Pairing> {
+        self.me.clone()
+    }
+
+    fn track(&self, conn: &Arc<ConnHandle>) {
+        let mut conns = self.conns.lock().unwrap_or_else(|e| e.into_inner());
+        conns.retain(|c| c.strong_count() > 0);
+        conns.push(Arc::downgrade(conn));
+    }
+
+    /// Closes every open connection that a device has used. Returns how
+    /// many were closed.
+    pub fn disconnect(&self, device_id: &str) -> usize {
+        let conns = self.conns.lock().unwrap_or_else(|e| e.into_inner());
+        let mut closed = 0;
+        for conn in conns.iter().filter_map(Weak::upgrade) {
+            let used = conn.device.lock().unwrap_or_else(|e| e.into_inner());
+            if used.as_deref() == Some(device_id) {
+                conn.close();
+                closed += 1;
+            }
+        }
+        closed
     }
 
     /// The whole app, which the LAN listener serves when it is on.
@@ -128,13 +174,17 @@ impl Pairing {
                     .get()
                     .cloned()
                     .ok_or("the server is still starting")?;
-                let listener = tokio::net::TcpListener::bind((ip, self.port))
+                let listener = TcpListener::bind((ip, self.port))
                     .await
                     .map_err(|e| format!("could not listen on {ip}:{}: {e}", self.port))?;
                 let addr = listener.local_addr().map_err(|e| e.to_string())?;
                 tracing::info!("ingenious server also listening on http://{addr}");
+                let listener = Closable {
+                    inner: listener,
+                    pairing: self.me(),
+                };
                 let task = tokio::spawn(async move {
-                    let service = app.into_make_service_with_connect_info::<SocketAddr>();
+                    let service = app.into_make_service_with_connect_info::<Peer>();
                     if let Err(e) = axum::serve(listener, service).await {
                         tracing::error!(error = %e, "local network listener stopped");
                     }
@@ -149,6 +199,114 @@ impl Pairing {
         match self.lan.lock().await.as_ref() {
             Some(open) => (NetworkAccess::Lan, Some(open.addr)),
             None => (NetworkAccess::Loopback, None),
+        }
+    }
+}
+
+/// One connection from another device: which paired device used it, and a
+/// way to close it.
+#[derive(Default)]
+pub struct ConnHandle {
+    device: Mutex<Option<String>>,
+    closed: AtomicBool,
+    waker: AtomicWaker,
+}
+
+impl ConnHandle {
+    fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.waker.wake();
+    }
+
+    fn check(&self, cx: &mut Context<'_>) -> Result<(), io::Error> {
+        self.waker.register(cx.waker());
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(io::Error::new(
+                io::ErrorKind::ConnectionAborted,
+                "the device was revoked",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// A TCP connection that ends, WebSockets and event streams included, as
+/// soon as its handle is closed.
+pub struct ClosableStream {
+    inner: TcpStream,
+    handle: Arc<ConnHandle>,
+}
+
+impl AsyncRead for ClosableStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        if let Err(e) = self.handle.check(cx) {
+            return Poll::Ready(Err(e));
+        }
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for ClosableStream {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        if let Err(e) = self.handle.check(cx) {
+            return Poll::Ready(Err(e));
+        }
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+/// The local network listener: each connection it accepts can be closed.
+struct Closable {
+    inner: TcpListener,
+    pairing: Weak<Pairing>,
+}
+
+impl Listener for Closable {
+    type Io = ClosableStream;
+    type Addr = SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        let (inner, addr) = Listener::accept(&mut self.inner).await;
+        let handle = Arc::new(ConnHandle::default());
+        if let Some(pairing) = self.pairing.upgrade() {
+            pairing.track(&handle);
+        }
+        (ClosableStream { inner, handle }, addr)
+    }
+
+    fn local_addr(&self) -> io::Result<Self::Addr> {
+        Listener::local_addr(&self.inner)
+    }
+}
+
+/// Who is on the other end of a local network connection.
+#[derive(Clone)]
+pub struct Peer {
+    addr: SocketAddr,
+    handle: Arc<ConnHandle>,
+}
+
+impl Connected<IncomingStream<'_, Closable>> for Peer {
+    fn connect_info(stream: IncomingStream<'_, Closable>) -> Self {
+        Peer {
+            addr: *stream.remote_addr(),
+            handle: stream.io().handle.clone(),
         }
     }
 }
@@ -191,6 +349,9 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/pairing/refresh", post(refresh))
         .route("/api/pairing/network", put(network))
         .route(CLAIM_PATH, post(claim))
+        .route("/api/devices", get(devices))
+        .route("/api/devices/{id}/name", put(rename))
+        .route("/api/devices/{id}/revoke", post(revoke))
 }
 
 type ApiResult<T> = Result<Json<T>, ApiFailure>;
@@ -281,10 +442,86 @@ async fn claim(
     let name = if name.is_empty() { "Device" } else { name };
     let device_id = random_hex(16);
     let token = random_hex(32);
-    db::devices::add_device(&state.db, &device_id, name, &token_hash(&token), now)
+    let platform = body.platform.as_deref().unwrap_or("").trim();
+    db::devices::add_device(
+        &state.db,
+        &device_id,
+        name,
+        platform,
+        &token_hash(&token),
+        now,
+    )
+    .await
+    .map_err(failure)?;
+    Ok(Json(PairedDevice { device_id, token }))
+}
+
+fn info(row: db::devices::DeviceRow) -> DeviceInfo {
+    DeviceInfo {
+        id: row.id,
+        name: row.name,
+        platform: row.platform,
+        created_at: row.created_at,
+        last_seen: row.last_seen,
+        revoked_at: row.revoked_at,
+    }
+}
+
+async fn device_list(state: &AppState) -> ApiResult<DeviceList> {
+    let rows = db::devices::list_devices(&state.db)
         .await
         .map_err(failure)?;
-    Ok(Json(PairedDevice { device_id, token }))
+    Ok(Json(DeviceList {
+        devices: rows.into_iter().map(info).collect(),
+    }))
+}
+
+async fn devices(State(state): State<Arc<AppState>>) -> ApiResult<DeviceList> {
+    device_list(&state).await
+}
+
+fn no_device(id: &str) -> ApiFailure {
+    ApiFailure::new(StatusCode::NOT_FOUND, format!("no paired device {id}"))
+}
+
+async fn rename(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<RenameDevice>,
+) -> ApiResult<DeviceList> {
+    let name = body.name.trim();
+    if name.is_empty() {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "a device needs a name",
+        ));
+    }
+    if !db::devices::rename_device(&state.db, &id, name)
+        .await
+        .map_err(failure)?
+    {
+        return Err(no_device(&id));
+    }
+    device_list(&state).await
+}
+
+/// Revokes a device: its token stops working and its open connections
+/// close at once.
+async fn revoke(
+    State(state): State<Arc<AppState>>,
+    Extension(pairing): Extension<Arc<Pairing>>,
+    Path(id): Path<String>,
+) -> ApiResult<DeviceList> {
+    let now = services::projects::now_ms();
+    if !db::devices::revoke_device(&state.db, &id, now)
+        .await
+        .map_err(failure)?
+    {
+        return Err(no_device(&id));
+    }
+    let closed = pairing.disconnect(&id);
+    tracing::info!(device = %id, closed, "revoked a paired device");
+    device_list(&state).await
 }
 
 /// Opens the local network listener at startup when the user left it on.
@@ -331,11 +568,21 @@ pub async fn guard(
     req: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let peer = req
+    let lan = req
         .extensions()
-        .get::<ConnectInfo<SocketAddr>>()
-        .map(|ConnectInfo(addr)| *addr);
-    allowed(&state, peer, req.method(), req.uri().path(), bearer(&req)).await?;
+        .get::<ConnectInfo<Peer>>()
+        .map(|ConnectInfo(peer)| peer.clone());
+    let peer = match &lan {
+        Some(peer) => Some(peer.addr),
+        None => req
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ConnectInfo(addr)| *addr),
+    };
+    let device = allowed(&state, peer, req.method(), req.uri().path(), bearer(&req)).await?;
+    if let (Some(peer), Some(device)) = (lan, device) {
+        *peer.handle.device.lock().unwrap_or_else(|e| e.into_inner()) = Some(device);
+    }
     Ok(next.run(req).await)
 }
 
@@ -345,10 +592,10 @@ async fn allowed(
     method: &Method,
     path: &str,
     token: Option<String>,
-) -> Result<(), StatusCode> {
+) -> Result<Option<String>, StatusCode> {
     let local = peer.is_none_or(|addr| addr.ip().is_loopback());
     if local || open(method, path) {
-        return Ok(());
+        return Ok(None);
     }
     let token = token.ok_or(StatusCode::UNAUTHORIZED)?;
     let device = db::devices::device_by_token(&state.db, &token_hash(&token))
@@ -356,7 +603,7 @@ async fn allowed(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let _ = db::devices::touch_device(&state.db, &device.id, services::projects::now_ms()).await;
-    Ok(())
+    Ok(Some(device.id))
 }
 
 #[cfg(test)]
@@ -540,16 +787,16 @@ mod tests {
             Err(StatusCode::UNAUTHORIZED)
         );
         let here = Some(SocketAddr::from(([127, 0, 0, 1], 5000)));
-        assert_eq!(allowed(&state, here, &get, path, None).await, Ok(()));
-        assert_eq!(allowed(&state, remote, &get, "/", None).await, Ok(()));
+        assert_eq!(allowed(&state, here, &get, path, None).await, Ok(None));
+        assert_eq!(allowed(&state, remote, &get, "/", None).await, Ok(None));
 
         let token = random_hex(32);
-        db::devices::add_device(&state.db, "d1", "Phone", &token_hash(&token), 1)
+        db::devices::add_device(&state.db, "d1", "Phone", "android", &token_hash(&token), 1)
             .await
             .unwrap();
         assert_eq!(
             allowed(&state, remote, &get, path, Some(token.clone())).await,
-            Ok(())
+            Ok(Some("d1".to_owned()))
         );
         let seen = db::devices::list_devices(&state.db).await.unwrap();
         assert!(seen[0].last_seen.is_some());
@@ -573,5 +820,88 @@ mod tests {
             Some("def")
         );
         assert_eq!(bearer(&req("/api/x", None)), None);
+    }
+
+    #[tokio::test]
+    async fn devices_are_listed_renamed_and_revoked() {
+        let state = state_with(Arc::new(Done)).await;
+        let pairing = Pairing::with(0, CODE_TTL_MS, || None);
+        let base = serve(app(state.clone(), pairing.clone())).await;
+        let (code, _) = pairing.current(services::projects::now_ms());
+        let claim = json!({"code": code, "name": "Phone", "platform": "android"});
+        let (ok, paired) = json(reqwest::Method::POST, &format!("{base}{CLAIM_PATH}"), claim).await;
+        assert_eq!(ok, StatusCode::OK);
+        let id = paired["device_id"].as_str().unwrap().to_owned();
+
+        let (ok, list) = json(
+            reqwest::Method::GET,
+            &format!("{base}/api/devices"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(ok, StatusCode::OK);
+        assert_eq!(list["devices"][0]["name"], "Phone");
+        assert_eq!(list["devices"][0]["platform"], "android");
+
+        let name = format!("{base}/api/devices/{id}/name");
+        let (ok, list) = json(reqwest::Method::PUT, &name, json!({"name": " Work phone "})).await;
+        assert_eq!(ok, StatusCode::OK);
+        assert_eq!(list["devices"][0]["name"], "Work phone");
+        let (bad, _) = json(reqwest::Method::PUT, &name, json!({"name": "  "})).await;
+        assert_eq!(bad, StatusCode::BAD_REQUEST);
+
+        let revoke = format!("{base}/api/devices/{id}/revoke");
+        let (ok, list) = json(reqwest::Method::POST, &revoke, json!({})).await;
+        assert_eq!(ok, StatusCode::OK);
+        assert!(list["devices"][0]["revoked_at"].is_i64());
+        let (gone, _) = json(reqwest::Method::POST, &revoke, json!({})).await;
+        assert_eq!(gone, StatusCode::NOT_FOUND, "already revoked");
+        let token = paired["token"].as_str().unwrap();
+        assert!(db::devices::device_by_token(&state.db, &token_hash(token))
+            .await
+            .unwrap()
+            .is_none());
+    }
+
+    #[tokio::test]
+    async fn revoking_a_device_closes_its_open_connections() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let state = state_with(Arc::new(Done)).await;
+        let port = {
+            let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            probe.local_addr().unwrap().port()
+        };
+        let pairing = Pairing::with(port, CODE_TTL_MS, || Some(IpAddr::from([127, 0, 0, 2])));
+        let _app = app(state, pairing.clone());
+        if pairing.set_network(NetworkAccess::Lan).await.is_err() {
+            return; // Some systems route only 127.0.0.1.
+        }
+        let mut stream = TcpStream::connect(("127.0.0.2", port)).await.unwrap();
+        stream
+            .write_all(b"GET /api/projects HTTP/1.1\r\nhost: x\r\n\r\n")
+            .await
+            .unwrap();
+        let mut buf = [0u8; 1024];
+        let read = stream.read(&mut buf).await.unwrap();
+        assert!(String::from_utf8_lossy(&buf[..read]).starts_with("HTTP/1.1 200"));
+
+        // The connection stays open for the next request until the device
+        // that used it is revoked.
+        for conn in pairing
+            .conns
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(Weak::upgrade)
+        {
+            *conn.device.lock().unwrap() = Some("d1".to_owned());
+        }
+        assert_eq!(pairing.disconnect("someone-else"), 0);
+        assert_eq!(pairing.disconnect("d1"), 1);
+        let after = tokio::time::timeout(std::time::Duration::from_secs(2), stream.read(&mut buf))
+            .await
+            .expect("the host closes the connection");
+        assert!(matches!(after, Ok(0) | Err(_)), "{after:?}");
+        pairing.set_network(NetworkAccess::Loopback).await.unwrap();
     }
 }

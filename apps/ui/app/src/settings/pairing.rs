@@ -1,18 +1,22 @@
 //! Pairing another device with this host (PRD 2.0 §15 Settings → Pairing):
 //! a QR code and a link that carry a one-time code, how long the code still
 //! works, a button for a new one, the switch that lets devices on the local
-//! network reach the host, and where the host can be reached.
+//! network reach the host, where the host can be reached, and the paired
+//! devices, which can be renamed or revoked.
 
 use std::time::Duration;
 
 use dioxus::prelude::*;
-use protocol::types::{NetworkAccess, NetworkRequest, PairingStatus};
+use protocol::types::{
+    DeviceInfo, DeviceList, NetworkAccess, NetworkRequest, PairingStatus, RenameDevice,
+};
 use transport::{Connector, DefaultConnector};
 
-use super::{Failure, GHOST, Load, OUTLINE, PRIMARY, Toggle, use_load};
+use super::{DANGER, Failure, GHOST, INPUT, Load, OUTLINE, PRIMARY, Toggle, use_load};
 use crate::host::use_host;
 use crate::i18n::{now_millis, relative, t, tf, tn};
 use crate::messages::host_error;
+use crate::shell::encode;
 use crate::views::copy_button::CopyButton;
 
 /// How often the time left on the code is redrawn.
@@ -65,6 +69,7 @@ pub fn PairingSection() -> Element {
         Failure { text: failure() }
         PairingCode { status: status.clone(), now: now(), failure, again }
         NetworkAccessCard { status, failure, again }
+        DevicesCard { changed: again() }
     }
 }
 
@@ -227,6 +232,188 @@ fn NetworkAccessCard(
     }
 }
 
+/// The key of the label for a device's kind.
+pub fn platform_key(platform: &str) -> &'static str {
+    match platform {
+        "android" => "settings.pairing.platform.android",
+        "ios" => "settings.pairing.platform.ios",
+        "web" => "settings.pairing.platform.web",
+        "desktop" => "settings.pairing.platform.desktop",
+        "extension" => "settings.pairing.platform.extension",
+        _ => "settings.pairing.platform.other",
+    }
+}
+
+/// The paired devices, newest first. `changed` reloads the list when the
+/// page above it changed.
+#[component]
+fn DevicesCard(changed: u32) -> Element {
+    let (load, mut again) = use_load::<DeviceList>("/api/devices");
+    let failure = use_signal(|| None::<String>);
+    use_effect(use_reactive!(|changed| {
+        let _ = changed;
+        again += 1;
+    }));
+    let reload = move |_: ()| again += 1;
+    let body = match load() {
+        Load::Reading => rsx! {
+            p { class: "text-xs text-muted-foreground", {t("settings.pairing.devicesLoading")} }
+        },
+        Load::Failed(text) => rsx! { Failure { text } },
+        Load::Ready(list) if list.devices.is_empty() => rsx! {
+            p { class: "text-xs text-muted-foreground", {t("settings.pairing.noDevices")} }
+        },
+        Load::Ready(list) => rsx! {
+            ul { aria_label: t("settings.pairing.devicesTitle"), class: "flex flex-col divide-y",
+                for device in list.devices {
+                    DeviceRow { key: "{device.id}", device, failure, onchange: reload }
+                }
+            }
+        },
+    };
+    rsx! {
+        section {
+            aria_label: t("settings.pairing.devicesTitle"),
+            class: "flex flex-col gap-2 rounded-lg border p-4",
+            h3 { class: "text-sm font-semibold", {t("settings.pairing.devicesTitle")} }
+            Failure { text: failure() }
+            {body}
+        }
+    }
+}
+
+/// One paired device: its name, kind and when it was last seen, with
+/// Rename and Revoke.
+#[component]
+fn DeviceRow(
+    device: DeviceInfo,
+    failure: Signal<Option<String>>,
+    onchange: EventHandler<()>,
+) -> Element {
+    let host = use_host();
+    let mut editing = use_signal(|| None::<String>);
+    let mut confirming = use_signal(|| false);
+    let revoked = device.revoked_at.is_some();
+    let seen = match device.last_seen {
+        Some(at) => tf("settings.pairing.lastSeen", &[("when", &relative(at))]),
+        None => t("settings.pairing.neverSeen"),
+    };
+    let id = device.id.clone();
+    let save_host = host.clone();
+    let save = move |name: String| {
+        let host = save_host.clone();
+        let id = id.clone();
+        let mut failure = failure;
+        failure.set(None);
+        spawn(async move {
+            let path = format!("/api/devices/{}/name", encode(&id));
+            match host
+                .put::<_, DeviceList>(&path, &RenameDevice { name })
+                .await
+            {
+                Ok(_) => {
+                    editing.set(None);
+                    onchange.call(());
+                }
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let id = device.id.clone();
+    let revoke = move |_| {
+        let host = host.clone();
+        let id = id.clone();
+        let mut failure = failure;
+        failure.set(None);
+        confirming.set(false);
+        spawn(async move {
+            let path = format!("/api/devices/{}/revoke", encode(&id));
+            match host.post_for::<DeviceList>(&path).await {
+                Ok(_) => onchange.call(()),
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    rsx! {
+        li { class: "flex flex-col gap-2 py-2",
+            div { class: "flex items-center justify-between gap-3",
+                div { class: "min-w-0",
+                    if let Some(draft) = editing() {
+                        form {
+                            class: "flex gap-2",
+                            onsubmit: {
+                                let save = save.clone();
+                                let draft = draft.clone();
+                                move |e: FormEvent| {
+                                    e.prevent_default();
+                                    save(draft.clone());
+                                }
+                            },
+                            input {
+                                class: INPUT,
+                                aria_label: t("settings.pairing.nameAria"),
+                                value: "{draft}",
+                                oninput: move |e| editing.set(Some(e.value())),
+                            }
+                            button { r#type: "submit", class: PRIMARY, {t("settings.pairing.save")} }
+                            button { r#type: "button", class: GHOST, onclick: move |_| editing.set(None),
+                                {t("common.cancel")}
+                            }
+                        }
+                    } else {
+                        p { class: "truncate text-sm font-medium", "{device.name}" }
+                        p { class: "text-xs text-muted-foreground",
+                            {t(platform_key(&device.platform))}
+                            " · "
+                            if revoked {
+                                {t("settings.pairing.revoked")}
+                            } else {
+                                {seen}
+                            }
+                        }
+                    }
+                }
+                if !revoked && editing().is_none() {
+                    div { class: "flex shrink-0 gap-2",
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            aria_label: tf("settings.pairing.renameAria", &[("name", &device.name)]),
+                            onclick: {
+                                let name = device.name.clone();
+                                move |_| editing.set(Some(name.clone()))
+                            },
+                            {t("settings.pairing.rename")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            aria_label: tf("settings.pairing.revokeAria", &[("name", &device.name)]),
+                            onclick: move |_| confirming.set(true),
+                            {t("settings.pairing.revoke")}
+                        }
+                    }
+                }
+            }
+            if confirming() {
+                div {
+                    role: "alertdialog",
+                    aria_label: tf("settings.pairing.revokeTitle", &[("name", &device.name)]),
+                    class: "flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3",
+                    p { class: "text-sm font-medium", {tf("settings.pairing.revokeTitle", &[("name", &device.name)])} }
+                    p { class: "text-xs text-muted-foreground", {t("settings.pairing.revokeHint")} }
+                    div { class: "flex gap-2",
+                        button { r#type: "button", class: DANGER, onclick: revoke, {t("settings.pairing.confirmRevoke")} }
+                        button { r#type: "button", class: GHOST, onclick: move |_| confirming.set(false),
+                            {t("common.cancel")}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,5 +497,65 @@ mod tests {
             !html.contains(&t("settings.pairing.confirmTitle")),
             "asks only after the switch"
         );
+    }
+
+    fn device(revoked: bool) -> DeviceInfo {
+        DeviceInfo {
+            id: "d1".into(),
+            name: "Ana's phone".into(),
+            platform: "android".into(),
+            created_at: 1,
+            last_seen: None,
+            revoked_at: revoked.then_some(5),
+        }
+    }
+
+    #[test]
+    fn a_device_shows_its_name_kind_and_actions() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            rsx! { DeviceRow { device: device(false), failure, onchange: move |_| {} } }
+        }
+        let html = render(view);
+        assert!(
+            html.contains("Ana&#39;s phone") || html.contains("Ana's phone"),
+            "{html}"
+        );
+        assert!(html.contains(&t("settings.pairing.platform.android")));
+        assert!(html.contains(&t("settings.pairing.neverSeen")));
+        assert!(html.contains(&t("settings.pairing.rename")));
+        assert!(html.contains(&t("settings.pairing.revoke")));
+        assert!(
+            !html.contains(&t("settings.pairing.revokeHint")),
+            "asks only after a press"
+        );
+    }
+
+    #[test]
+    fn a_revoked_device_has_no_actions() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            rsx! { DeviceRow { device: device(true), failure, onchange: move |_| {} } }
+        }
+        let html = render(view);
+        assert!(html.contains(&t("settings.pairing.revoked")));
+        assert!(!html.contains(&t("settings.pairing.rename")));
+    }
+
+    #[test]
+    fn every_known_kind_of_device_has_a_label() {
+        for kind in [
+            "android",
+            "ios",
+            "web",
+            "desktop",
+            "extension",
+            "",
+            "toaster",
+        ] {
+            assert!(i18n::has(platform_key(kind)), "{kind}");
+        }
     }
 }

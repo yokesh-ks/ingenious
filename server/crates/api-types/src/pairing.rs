@@ -44,6 +44,10 @@ pub struct PairRequest {
     pub code: String,
     /// What the user calls the device, such as `Ana's phone`.
     pub name: String,
+    /// The kind of device, such as `android`, `web` or `extension`.
+    #[serde(default)]
+    #[ts(optional)]
+    pub platform: Option<String>,
 }
 
 /// A newly paired device: its id and the token it sends with every request
@@ -52,4 +56,31 @@ pub struct PairRequest {
 pub struct PairedDevice {
     pub device_id: String,
     pub token: String,
+}
+
+/// One paired device in Settings → Pairing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
+    /// The kind of device; empty when it did not say.
+    pub platform: String,
+    /// When it paired, in milliseconds since the Unix epoch.
+    pub created_at: i64,
+    /// When it last reached the host, if ever.
+    pub last_seen: Option<i64>,
+    /// When it was revoked; a revoked device's token no longer works.
+    pub revoked_at: Option<i64>,
+}
+
+/// Every paired device, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DeviceList {
+    pub devices: Vec<DeviceInfo>,
+}
+
+/// A new name for a paired device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RenameDevice {
+    pub name: String,
 }

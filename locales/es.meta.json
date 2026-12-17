@@ -3245,6 +3245,10 @@
       "source": "265d2865953c885f",
       "status": "draft"
     },
+    "settings.pairing.confirmRevoke": {
+      "source": "366d392d8e1871a7",
+      "status": "draft"
+    },
     "settings.pairing.confirmTitle": {
       "source": "099baae5b7761222",
       "status": "draft"
@@ -3259,6 +3263,14 @@
     },
     "settings.pairing.devices.other": {
       "source": "96b555a573d74330",
+      "status": "draft"
+    },
+    "settings.pairing.devicesLoading": {
+      "source": "4f4d40b32cfbc149",
+      "status": "draft"
+    },
+    "settings.pairing.devicesTitle": {
+      "source": "9deb1bec4cfa9573",
       "status": "draft"
     },
     "settings.pairing.expired": {
@@ -3277,12 +3289,20 @@
       "source": "e20d1113530b297e",
       "status": "draft"
     },
+    "settings.pairing.lastSeen": {
+      "source": "e6d3bc13fc4244e8",
+      "status": "draft"
+    },
     "settings.pairing.loading": {
       "source": "dc836dfa697df5af",
       "status": "draft"
     },
     "settings.pairing.loopbackOn": {
       "source": "2d7328083e3b0cc8",
+      "status": "draft"
+    },
+    "settings.pairing.nameAria": {
+      "source": "81f57ffc163f9f82",
       "status": "draft"
     },
     "settings.pairing.networkSwitch": {
@@ -3293,12 +3313,76 @@
       "source": "5ad9e7eb0fcb18cd",
       "status": "draft"
     },
+    "settings.pairing.neverSeen": {
+      "source": "4d404b914098a8f3",
+      "status": "draft"
+    },
+    "settings.pairing.noDevices": {
+      "source": "9a70ad7f5ae91a1f",
+      "status": "draft"
+    },
+    "settings.pairing.platform.android": {
+      "source": "efe707c1bfb1d3cc",
+      "status": "draft"
+    },
+    "settings.pairing.platform.desktop": {
+      "source": "5a1b300572f81f73",
+      "status": "draft"
+    },
+    "settings.pairing.platform.extension": {
+      "source": "7b515d05bfc38812",
+      "status": "draft"
+    },
+    "settings.pairing.platform.ios": {
+      "source": "d8d7f26acb72709b",
+      "status": "draft"
+    },
+    "settings.pairing.platform.other": {
+      "source": "761ada03fc602485",
+      "status": "draft"
+    },
+    "settings.pairing.platform.web": {
+      "source": "e3cb07993ce8c029",
+      "status": "draft"
+    },
     "settings.pairing.qrAria": {
       "source": "666e79b5a8594571",
       "status": "draft"
     },
     "settings.pairing.refresh": {
       "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "settings.pairing.rename": {
+      "source": "60320a18282b2b33",
+      "status": "draft"
+    },
+    "settings.pairing.renameAria": {
+      "source": "2d585be1f8fa63b8",
+      "status": "draft"
+    },
+    "settings.pairing.revoke": {
+      "source": "0e871352ba4b17d3",
+      "status": "draft"
+    },
+    "settings.pairing.revokeAria": {
+      "source": "c804f8ea01132658",
+      "status": "draft"
+    },
+    "settings.pairing.revokeHint": {
+      "source": "b946b52e0da82bb2",
+      "status": "draft"
+    },
+    "settings.pairing.revokeTitle": {
+      "source": "f3995c9fd38a4105",
+      "status": "draft"
+    },
+    "settings.pairing.revoked": {
+      "source": "fa9d8c928d994bf5",
+      "status": "draft"
+    },
+    "settings.pairing.save": {
+      "source": "33f85f24c0f5f008",
       "status": "draft"
     },
     "settings.pairing.serverTitle": {
