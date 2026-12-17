@@ -53,6 +53,8 @@ describe("ScheduleForm", () => {
       rule_set_at: 1,
       target: { kind: "new" },
       reserved_session_id: null,
+      state: "active",
+      ended_at: null,
       next_run_at: null,
     };
     rerender(

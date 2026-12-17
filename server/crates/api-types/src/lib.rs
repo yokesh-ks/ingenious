@@ -2148,6 +2148,7 @@ pub fn typescript_bindings() -> String {
         PresentedFile::decl(&cfg),
         ScheduleRule::decl(&cfg),
         ScheduleTarget::decl(&cfg),
+        ScheduleState::decl(&cfg),
         Schedule::decl(&cfg),
         CreateScheduleRequest::decl(&cfg),
         UpdateScheduleRequest::decl(&cfg),

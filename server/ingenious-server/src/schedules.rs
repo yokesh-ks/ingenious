@@ -34,6 +34,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/schedules/{id}/runs", get(list_runs))
         .route("/schedules/{id}/pause", post(pause_schedule))
         .route("/schedules/{id}/resume", post(resume_schedule))
+        .route("/schedules/{id}/end", post(end_schedule))
         .route("/schedules/{id}/run", post(run_now))
         .route("/schedules/{id}/runs/{run_id}/retry", post(retry_run))
 }
@@ -43,6 +44,7 @@ impl From<ScheduleError> for ApiFailure {
         let status = match &err {
             ScheduleError::NotFound => StatusCode::NOT_FOUND,
             ScheduleError::Invalid(_) => StatusCode::BAD_REQUEST,
+            ScheduleError::Conflict(_) => StatusCode::CONFLICT,
             ScheduleError::Db(e) => {
                 tracing::error!(error = %e, "database error");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -130,13 +132,25 @@ async fn resume_schedule(
     Ok(Json(schedule))
 }
 
-/// Starts a run straight away, outside the schedule's times; refused while
-/// one of its runs is going. The next scheduled run stays as it was.
+/// Ends a schedule: it never runs again, and its history stays.
+async fn end_schedule(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Schedule> {
+    let schedule = schedules::end_schedule(&state.db, &id, now_ms()).await?;
+    wake_scheduler();
+    Ok(Json(schedule))
+}
+
+/// Starts a run straight away, outside the schedule's times, also while it
+/// is paused; refused while one of its runs is going and once it has
+/// ended. The next scheduled run stays as it was.
 async fn run_now(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> ApiResult<ScheduleRun> {
     let schedule = schedules::get_schedule(&state.db, &id).await?;
+    schedules::refuse_ended(&schedule)?;
     let _starting = STARTING.lock().await;
     if schedules::running_run(&state.db, &id).await?.is_some() {
         return Err(ApiFailure::new(
@@ -564,6 +578,7 @@ mod tests {
     use tokio::sync::mpsc;
 
     use super::*;
+    use api_types::ScheduleState;
 
     /// A model that answers every request with "done".
     pub(crate) struct Done;
@@ -710,6 +725,21 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
 
+        // An active task is not deleted; a paused one is.
+        let (status, refused) = send(
+            reqwest::Method::DELETE,
+            &format!("{api}/schedules/{id}"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{refused}");
+        let (_, paused) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/pause"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(paused["state"], "paused");
         let (status, _) = send(
             reqwest::Method::DELETE,
             &format!("{api}/schedules/{id}"),
@@ -1230,6 +1260,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(after.next_run_at, None);
+        // With no time left it has ended, so it can be deleted.
+        assert_eq!(after.state, ScheduleState::Ended);
+        assert_eq!(after.ended_at, Some(june_first(&tz, 8, 30)));
     }
 
     #[tokio::test]
@@ -1383,7 +1416,52 @@ mod tests {
             json!(null),
         )
         .await;
-        assert_eq!(history.as_array().unwrap().len(), 1);
+        // Each delivery leaves a receipt: when, into which session, and how
+        // it ended.
+        let receipts = history.as_array().unwrap();
+        assert_eq!(receipts.len(), 1);
+        assert_eq!(receipts[0]["status"], "completed");
+        assert!(receipts[0]["started_at"].as_i64().unwrap() >= before);
+        assert!(receipts[0]["finished_at"].is_i64());
+        assert_eq!(receipts[0]["session_id"], json!(done.session_id));
+
+        // Ending it stops every later run, and an ended task can be deleted.
+        let (status, ended) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/end"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{ended}");
+        assert_eq!(ended["state"], "ended");
+        assert_eq!(ended["next_run_at"], Value::Null);
+        assert!(ended["ended_at"].as_i64().unwrap() >= before);
+        for action in ["pause", "resume", "run"] {
+            let (status, refused) = send(
+                reqwest::Method::POST,
+                &format!("{api}/schedules/{id}/{action}"),
+                json!(null),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CONFLICT, "{action}: {refused}");
+        }
+        let (status, _) = send(
+            reqwest::Method::PATCH,
+            &format!("{api}/schedules/{id}"),
+            json!({ "name": "Digest again" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        let (status, again) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules/{id}/end"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(
+            (status, again["ended_at"].clone()),
+            (StatusCode::OK, ended["ended_at"].clone())
+        );
 
         // Deleting the schedule keeps the chat its run created.
         let chat = done.session_id.unwrap();
@@ -1404,7 +1482,7 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        for action in ["pause", "resume", "run"] {
+        for action in ["pause", "resume", "run", "end"] {
             let (status, _) = send(
                 reqwest::Method::POST,
                 &format!("{api}/schedules/{id}/{action}"),

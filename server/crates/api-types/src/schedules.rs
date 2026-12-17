@@ -59,6 +59,19 @@ impl ScheduleTarget {
     }
 }
 
+/// Where a scheduled task is in its life (PRD 2.0 §10). Only an inactive
+/// task, paused or ended, can be deleted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ScheduleState {
+    /// It runs at its times.
+    Active,
+    /// It keeps its rule but does not run until it is resumed.
+    Paused,
+    /// It never runs again; its history stays.
+    Ended,
+}
+
 /// A prompt that runs as a new chat at each due time. Times are
 /// milliseconds since the Unix epoch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -71,6 +84,10 @@ pub struct Schedule {
     /// The chat folder its runs' chats are filed in; `None` for none.
     pub folder_id: Option<String>,
     pub paused: bool,
+    pub state: ScheduleState,
+    /// When it ended; `None` unless its state is `ended`.
+    #[ts(type = "number | null")]
+    pub ended_at: Option<i64>,
     #[ts(type = "number")]
     pub created_at: i64,
     /// When the rule was last set, which `after` and `every` count from.

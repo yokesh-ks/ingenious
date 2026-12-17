@@ -25,6 +25,9 @@ pub struct ScheduleRow {
     /// The session a `session` target delivers into, or the id a
     /// `new_once` target reserved.
     pub target_session_id: Option<String>,
+    /// When it ended, in milliseconds since the Unix epoch; `None` while it
+    /// is active or paused.
+    pub ended_at: Option<i64>,
 }
 
 /// A schedule's fields as stored, for creating or replacing one.
@@ -54,10 +57,11 @@ type ScheduleTuple = (
     Option<i64>,
     String,
     Option<String>,
+    Option<i64>,
 );
 
 const SCHEDULE_COLUMNS: &str = "id, name, prompt, rule, provider, model, effort, folder_id, \
-     paused, created_at, rule_set_at, next_run_at, target, target_session_id";
+     paused, created_at, rule_set_at, next_run_at, target, target_session_id, ended_at";
 
 fn schedule(row: ScheduleTuple) -> ScheduleRow {
     let (
@@ -75,6 +79,7 @@ fn schedule(row: ScheduleTuple) -> ScheduleRow {
         next_run_at,
         target,
         target_session_id,
+        ended_at,
     ) = row;
     ScheduleRow {
         id,
@@ -93,6 +98,7 @@ fn schedule(row: ScheduleTuple) -> ScheduleRow {
         next_run_at,
         target,
         target_session_id,
+        ended_at,
     }
 }
 
@@ -196,6 +202,19 @@ pub async fn set_schedule_paused(
 
 /// Deletes a schedule and its run history; the chats its runs created stay.
 /// False when it does not exist.
+/// Ends a schedule at `now`: it is no longer paused and never runs again.
+/// False when it does not exist.
+pub async fn end_schedule(pool: &SqlitePool, id: &str, now: i64) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE schedules SET ended_at = ?2, paused = 0, next_run_at = NULL WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
 pub async fn delete_schedule(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
     let done = sqlx::query("DELETE FROM schedules WHERE id = ?1")
         .bind(id)

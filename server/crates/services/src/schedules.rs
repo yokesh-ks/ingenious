@@ -12,7 +12,7 @@
 
 use api_types::{
     CreateScheduleRequest, PresentedFile, ReasoningEffort, Schedule, ScheduleRule, ScheduleRun,
-    ScheduleRunStatus, ScheduleTarget, SessionModel, UpdateScheduleRequest,
+    ScheduleRunStatus, ScheduleState, ScheduleTarget, SessionModel, UpdateScheduleRequest,
 };
 use db::{
     schedules::{NewRun, RunRow, ScheduleFields, ScheduleRow},
@@ -32,6 +32,9 @@ pub enum ScheduleError {
     /// A schedule the user asked for that cannot be kept, and why.
     #[error("{0}")]
     Invalid(String),
+    /// A request the task's state does not allow, and why.
+    #[error("{0}")]
+    Conflict(String),
     #[error(transparent)]
     Db(#[from] DbError),
 }
@@ -409,6 +412,14 @@ fn schedule(row: ScheduleRow) -> Result<Schedule, ScheduleError> {
         },
         folder_id: row.folder_id,
         paused: row.paused,
+        state: if row.ended_at.is_some() {
+            ScheduleState::Ended
+        } else if row.paused {
+            ScheduleState::Paused
+        } else {
+            ScheduleState::Active
+        },
+        ended_at: row.ended_at,
         created_at: row.created_at,
         rule_set_at: row.rule_set_at,
         next_run_at: row.next_run_at,
@@ -529,6 +540,7 @@ pub async fn update_schedule(
     tz: &TimeZone,
 ) -> Result<Schedule, ScheduleError> {
     let current = get_schedule(pool, id).await?;
+    refuse_ended(&current)?;
     let (target, target_session_id) = stored_target(
         pool,
         request.target.as_ref().unwrap_or(&current.target),
@@ -580,6 +592,7 @@ pub async fn update_schedule(
 
 /// Pauses a schedule: it has no next run until it is resumed.
 pub async fn pause_schedule(pool: &SqlitePool, id: &str) -> Result<Schedule, ScheduleError> {
+    refuse_ended(&get_schedule(pool, id).await?)?;
     if !db::schedules::set_schedule_paused(pool, id, true, None).await? {
         return Err(ScheduleError::NotFound);
     }
@@ -595,6 +608,7 @@ pub async fn resume_schedule(
     tz: &TimeZone,
 ) -> Result<Schedule, ScheduleError> {
     let current = get_schedule(pool, id).await?;
+    refuse_ended(&current)?;
     let next = next_run(&current.rule, current.rule_set_at, now, tz)?;
     if !db::schedules::set_schedule_paused(pool, id, false, next).await? {
         return Err(ScheduleError::NotFound);
@@ -602,8 +616,41 @@ pub async fn resume_schedule(
     get_schedule(pool, id).await
 }
 
+/// Refuses a change to a task that has ended.
+pub fn refuse_ended(schedule: &Schedule) -> Result<(), ScheduleError> {
+    if schedule.state == ScheduleState::Ended {
+        return Err(ScheduleError::Conflict(
+            "this task has ended; make a new one to run it again".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+/// Ends a schedule at `now`: it never runs again and keeps its history.
+/// Ending one that has already ended changes nothing.
+pub async fn end_schedule(
+    pool: &SqlitePool,
+    id: &str,
+    now: i64,
+) -> Result<Schedule, ScheduleError> {
+    let current = get_schedule(pool, id).await?;
+    if current.state == ScheduleState::Ended {
+        return Ok(current);
+    }
+    if !db::schedules::end_schedule(pool, id, now).await? {
+        return Err(ScheduleError::NotFound);
+    }
+    get_schedule(pool, id).await
+}
+
 /// Deletes a schedule and its run history; the chats its runs created stay.
+/// Only an inactive task, paused or ended, can be deleted.
 pub async fn delete_schedule(pool: &SqlitePool, id: &str) -> Result<(), ScheduleError> {
+    if get_schedule(pool, id).await?.state == ScheduleState::Active {
+        return Err(ScheduleError::Conflict(
+            "pause or end this task before deleting it".to_owned(),
+        ));
+    }
     if db::schedules::delete_schedule(pool, id).await? {
         Ok(())
     } else {
@@ -657,7 +704,8 @@ pub async fn earliest_next_run(pool: &SqlitePool) -> Result<Option<i64>, Schedul
 }
 
 /// Moves a schedule's next run to the rule's first time after `now`. A rule
-/// that no longer runs leaves the schedule without a next run.
+/// with no time left ends the schedule; one that cannot be read leaves it
+/// without a next run.
 pub async fn advance(
     pool: &SqlitePool,
     schedule: &Schedule,
@@ -665,6 +713,10 @@ pub async fn advance(
     tz: &TimeZone,
 ) -> Result<Option<i64>, ScheduleError> {
     let next = match next_run(&schedule.rule, schedule.rule_set_at, now, tz) {
+        Ok(None) => {
+            db::schedules::end_schedule(pool, &schedule.id, now).await?;
+            return Ok(None);
+        }
         Ok(next) => next,
         Err(ScheduleError::Invalid(why)) => {
             tracing::warn!(%why, id = %schedule.id, "a schedule has no next run");

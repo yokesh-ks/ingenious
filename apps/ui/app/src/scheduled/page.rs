@@ -5,7 +5,7 @@
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule, UpdateScheduleRequest,
+    ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule, ScheduleState, UpdateScheduleRequest,
 };
 
 use super::form::ScheduleForm;
@@ -24,6 +24,8 @@ const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 const BADGE: &str = "inline-flex items-center rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-normal text-secondary-foreground";
 const NAME: &str = "truncate";
+/// The host's action that ends a task.
+const END: &str = "end";
 
 /// Whether the catalogue has no model to run a schedule with.
 fn no_provider(catalog: &ModelCatalog) -> bool {
@@ -124,11 +126,10 @@ pub fn SchedulesPage() -> Element {
         });
     };
     let pause_host = host.clone();
-    let set_paused = move |(id, paused): (String, bool)| {
+    let set_state = move |(id, verb): (String, &'static str)| {
         let host = pause_host.clone();
         action_error.set(None);
         spawn(async move {
-            let verb = if paused { "pause" } else { "resume" };
             let path = format!("/api/schedules/{}/{verb}", encode(&id));
             match host.post_for::<Schedule>(&path).await {
                 Ok(saved) => replace(saved),
@@ -194,7 +195,7 @@ pub fn SchedulesPage() -> Element {
                 continue;
             }
             let mut run_now = run_now.clone();
-            let mut set_paused = set_paused.clone();
+            let mut set_state = set_state.clone();
             let id = schedule.id.clone();
             let toggle_id = schedule.id.clone();
             let edit_id = schedule.id.clone();
@@ -211,7 +212,7 @@ pub fn SchedulesPage() -> Element {
                         history_of.set(next);
                     },
                     onrunnow: move |_| run_now(id.clone()),
-                    onpause: move |paused: (String, bool)| set_paused(paused),
+                    onstate: move |change: (String, &'static str)| set_state(change),
                     onedit: move |_| {
                         creating.set(false);
                         save_error.set(None);
@@ -316,13 +317,17 @@ fn ScheduleItem(
     history_version: u32,
     ontogglehistory: EventHandler<()>,
     onrunnow: EventHandler<()>,
-    onpause: EventHandler<(String, bool)>,
+    onstate: EventHandler<(String, &'static str)>,
     onedit: EventHandler<()>,
     ondelete: EventHandler<()>,
 ) -> Element {
     let name = schedule.name.clone();
     let id = schedule.id.clone();
-    let paused = schedule.paused;
+    let paused = schedule.state == ScheduleState::Paused;
+    let ended = schedule.state == ScheduleState::Ended;
+    let active = schedule.state == ScheduleState::Active;
+    let toggle = if paused { "resume" } else { "pause" };
+    let end_id = id.clone();
     let pause_label = if paused {
         tf("scheduled.schedulesPage.resume", &[("name", &name)])
     } else {
@@ -347,12 +352,20 @@ fn ScheduleItem(
                         if paused {
                             span { class: BADGE, {t("scheduled.schedulesPage.paused")} }
                         }
+                        if ended {
+                            span { class: BADGE, {t("scheduled.schedulesPage.ended")} }
+                        }
                     }
                     p { class: "line-clamp-2 text-xs text-muted-foreground", "{schedule.prompt}" }
                     p { class: SMALL, "{describe_rule(&schedule.rule)} · {model} · {describe_target(&schedule.target)}" }
                     p { class: "text-xs",
                         match schedule.next_run_at {
-                            None if schedule.paused => rsx! { {t("scheduled.schedulesPage.noNextRunWhilePaused")} },
+                            None if ended => rsx! {
+                                {t("scheduled.schedulesPage.endedAt")}
+                                " "
+                                {schedule.ended_at.map(date_time).unwrap_or_default()}
+                            },
+                            None if paused => rsx! { {t("scheduled.schedulesPage.noNextRunWhilePaused")} },
                             None => rsx! { {t("scheduled.schedulesPage.noMoreRuns")} },
                             Some(at) => rsx! {
                                 {t("scheduled.schedulesPage.nextRun")}
@@ -363,33 +376,45 @@ fn ScheduleItem(
                     }
                 }
                 div { class: "flex flex-wrap gap-1",
-                    button {
-                        r#type: "button",
-                        class: OUTLINE,
-                        "aria-label": tf("scheduled.schedulesPage.runNow", &[("name", &name)]),
-                        onclick: move |_| onrunnow.call(()),
-                        {t("scheduled.schedulesPage.runNow2")}
+                    if !ended {
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            "aria-label": tf("scheduled.schedulesPage.runNow", &[("name", &name)]),
+                            onclick: move |_| onrunnow.call(()),
+                            {t("scheduled.schedulesPage.runNow2")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            "aria-label": "{pause_label}",
+                            onclick: move |_| onstate.call((id.clone(), toggle)),
+                            "{pause_text}"
+                        }
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            "aria-label": tf("scheduled.schedulesPage.edit", &[("name", &name)]),
+                            onclick: move |_| onedit.call(()),
+                            {t("common.edit")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            "aria-label": tf("scheduled.schedulesPage.end", &[("name", &name)]),
+                            onclick: move |_| onstate.call((end_id.clone(), END)),
+                            {t("scheduled.schedulesPage.end2")}
+                        }
                     }
-                    button {
-                        r#type: "button",
-                        class: OUTLINE,
-                        "aria-label": "{pause_label}",
-                        onclick: move |_| onpause.call((id.clone(), !paused)),
-                        "{pause_text}"
-                    }
-                    button {
-                        r#type: "button",
-                        class: OUTLINE,
-                        "aria-label": tf("scheduled.schedulesPage.edit", &[("name", &name)]),
-                        onclick: move |_| onedit.call(()),
-                        {t("common.edit")}
-                    }
-                    button {
-                        r#type: "button",
-                        class: OUTLINE,
-                        "aria-label": tf("scheduled.schedulesPage.delete", &[("name", &name)]),
-                        onclick: move |_| ondelete.call(()),
-                        {t("common.delete")}
+                    // Only a paused or ended task can be deleted.
+                    if !active {
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            "aria-label": tf("scheduled.schedulesPage.delete", &[("name", &name)]),
+                            onclick: move |_| ondelete.call(()),
+                            {t("common.delete")}
+                        }
                     }
                 }
             }
