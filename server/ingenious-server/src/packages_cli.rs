@@ -11,7 +11,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use packages::{installed, Change, Manifest, PackageInfo, Registry, Store, Summary};
+use packages::{
+    add_trusted, installed, load_trusted, Change, Manifest, PackageInfo, Registry, Store, Summary,
+    Trust, TrustedKey, Verified,
+};
 use semver::VersionReq;
 
 /// The environment variable that names the registry when `--registry` is
@@ -50,6 +53,9 @@ pub enum PackageCommand {
         package: String,
         #[command(flatten)]
         source: Source,
+        /// Install packages that carry no signature
+        #[arg(long)]
+        allow_unsigned: bool,
     },
     /// Move installed packages to their newest compatible version
     Update {
@@ -57,11 +63,28 @@ pub enum PackageCommand {
         package: Option<String>,
         #[command(flatten)]
         source: Source,
+        /// Install packages that carry no signature
+        #[arg(long)]
+        allow_unsigned: bool,
     },
     /// Remove an installed package
     Remove {
         /// The package's id
         package: String,
+    },
+    /// Check an installed package's files, integrity and signature
+    Verify {
+        /// The package's id
+        package: String,
+    },
+    /// Trust a publisher's signing key, or list the trusted keys
+    Trust {
+        /// The publisher's public key (base64); lists the trusted keys when
+        /// left out
+        key: Option<String>,
+        /// Who the key belongs to
+        #[arg(long)]
+        name: Option<String>,
     },
 }
 
@@ -88,11 +111,15 @@ pub fn run(command: &PackageCommand, data_dir: &Path) -> Result<String, String> 
             let found = installed(&installed_dir(data_dir)).map_err(|e| e.to_string())?;
             Ok(render_list(&found))
         }
-        PackageCommand::Install { package, source } => {
+        PackageCommand::Install {
+            package,
+            source,
+            allow_unsigned,
+        } => {
             let registry = open(source, data_dir)?;
             let (name, req) = parse_spec(package)?;
             let id = registry.info(name).map_err(|e| e.to_string())?.id;
-            let store = Store::new(&installed_dir(data_dir));
+            let store = store(data_dir, *allow_unsigned)?;
             let changes = store
                 .install(&registry, &id, &req)
                 .map_err(|e| e.to_string())?;
@@ -101,24 +128,86 @@ pub fn run(command: &PackageCommand, data_dir: &Path) -> Result<String, String> 
                 &format!("{id} is already installed."),
             ))
         }
-        PackageCommand::Update { package, source } => {
+        PackageCommand::Update {
+            package,
+            source,
+            allow_unsigned,
+        } => {
             let registry = open(source, data_dir)?;
             let id = match package {
                 Some(name) => Some(registry.info(name).map_err(|e| e.to_string())?.id),
                 None => None,
             };
-            let store = Store::new(&installed_dir(data_dir));
+            let store = store(data_dir, *allow_unsigned)?;
             let changes = store
                 .update(&registry, id.as_deref())
                 .map_err(|e| e.to_string())?;
             Ok(render_changes(&changes, "Everything is up to date."))
         }
         PackageCommand::Remove { package } => {
-            let store = Store::new(&installed_dir(data_dir));
+            let store = store(data_dir, false)?;
             let changes = store.remove(package).map_err(|e| e.to_string())?;
             Ok(render_changes(&changes, ""))
         }
+        PackageCommand::Verify { package } => {
+            let verified = store(data_dir, false)?
+                .verify(package)
+                .map_err(|e| e.to_string())?;
+            Ok(render_verified(&verified))
+        }
+        PackageCommand::Trust { key: None, .. } => {
+            let keys = load_trusted(data_dir).map_err(|e| e.to_string())?;
+            Ok(render_trusted(&keys))
+        }
+        PackageCommand::Trust {
+            key: Some(key),
+            name,
+        } => {
+            let name = name
+                .as_deref()
+                .filter(|n| !n.trim().is_empty())
+                .ok_or("say who the key belongs to with --name")?;
+            add_trusted(data_dir, name, key).map_err(|e| e.to_string())?;
+            Ok(format!("Trusted {} as {name}.", key.trim()))
+        }
     }
+}
+
+/// The installed packages' store, trusting the keys in the data folder.
+fn store(data_dir: &Path, allow_unsigned: bool) -> Result<Store, String> {
+    let keys = load_trusted(data_dir).map_err(|e| e.to_string())?;
+    Ok(Store::new(&installed_dir(data_dir)).with_trust(Trust {
+        keys,
+        allow_unsigned,
+    }))
+}
+
+/// What `verify` found, in one line.
+pub fn render_verified(verified: &Verified) -> String {
+    let signer = match &verified.signer {
+        Some(key) => format!("signed by {} ({})", key.name, key.key),
+        None => "unsigned".to_owned(),
+    };
+    let files = match verified.files {
+        1 => "1 file matches".to_owned(),
+        n => format!("{n} files match"),
+    };
+    format!(
+        "{} {}: integrity ok, {files}, {signer}",
+        verified.id, verified.version
+    )
+}
+
+/// One line per trusted key.
+pub fn render_trusted(keys: &[TrustedKey]) -> String {
+    if keys.is_empty() {
+        return "No keys are trusted. Trust one with `ingenious trust <key> --name <publisher>`."
+            .to_owned();
+    }
+    keys.iter()
+        .map(|k| format!("{}  {}", k.key, k.name))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Splits `id@range` into the package and its range; `*` when no range is
@@ -435,7 +524,18 @@ mod tests {
         std::fs::write(dir.join("package.tar.gz"), &bytes).unwrap();
         let mut m = manifest("dev.ingenious.dot-matrix", version, json!({}));
         m["integrity"] = json!(packages::digest("sha256-", &bytes).unwrap());
-        write(&dir.join("ingenious.package.json"), m);
+        let text = m.to_string();
+        std::fs::write(dir.join("ingenious.package.json"), &text).unwrap();
+        let signature = packages::sign(key(), text.as_bytes()).unwrap();
+        write(
+            &dir.join(packages::SIGNATURE_FILE),
+            serde_json::to_value(signature).unwrap(),
+        );
+    }
+
+    fn key() -> &'static [u8] {
+        static KEY: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        KEY.get_or_init(packages::generate_key)
     }
 
     #[test]
@@ -449,10 +549,33 @@ mod tests {
                 &PackageCommand::Install {
                     package: package.into(),
                     source: source(&root),
+                    allow_unsigned: false,
                 },
                 &data,
             )
         };
+        let public = packages::public_key(key()).unwrap();
+        assert!(install("dev.ingenious.dot-matrix")
+            .unwrap_err()
+            .contains("signed by a key you have not trusted"));
+        let trust = |key: Option<&str>, name: Option<&str>| {
+            run(
+                &PackageCommand::Trust {
+                    key: key.map(str::to_owned),
+                    name: name.map(str::to_owned),
+                },
+                &data,
+            )
+        };
+        assert!(trust(None, None)
+            .unwrap()
+            .starts_with("No keys are trusted"));
+        assert!(trust(Some(&public), None).unwrap_err().contains("--name"));
+        assert_eq!(
+            trust(Some(&public), Some("Ingenious")).unwrap(),
+            format!("Trusted {public} as Ingenious.")
+        );
+        assert_eq!(trust(None, None).unwrap(), format!("{public}  Ingenious"));
         assert_eq!(
             install("@ingenious/dot-matrix@=1.0.0").unwrap(),
             "added    dev.ingenious.dot-matrix 1.0.0"
@@ -467,6 +590,7 @@ mod tests {
         let update = PackageCommand::Update {
             package: None,
             source: source(&root),
+            allow_unsigned: false,
         };
         assert_eq!(
             run(&update, &data).unwrap(),
@@ -476,6 +600,13 @@ mod tests {
         assert_eq!(
             run(&PackageCommand::List, &data).unwrap(),
             "dev.ingenious.dot-matrix  1.1.0"
+        );
+        let verify = PackageCommand::Verify {
+            package: "dev.ingenious.dot-matrix".into(),
+        };
+        assert_eq!(
+            run(&verify, &data).unwrap(),
+            format!("dev.ingenious.dot-matrix 1.1.0: integrity ok, 1 file matches, signed by Ingenious ({public})")
         );
         let remove = PackageCommand::Remove {
             package: "dev.ingenious.dot-matrix".into(),

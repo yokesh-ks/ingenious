@@ -9,6 +9,7 @@ once into the data folder and updated with a fast-forward pull on each use.
 index.json
 packages/<id>/<version>/ingenious.package.json
 packages/<id>/<version>/package.tar.gz
+packages/<id>/<version>/ingenious.package.sig
 ```
 
 `index.json` lists each package once, so a search reads one file:
@@ -38,6 +39,22 @@ gzipped tar of the package's files. The host checks that the manifest's
 `id` and `version` are the ones the index lists, and that the archive's
 digest is the manifest's `integrity` before unpacking anything.
 
+## Signatures
+
+`ingenious.package.sig` is the publisher's Ed25519 signature over the
+manifest's exact bytes. The manifest holds the archive's integrity, so the
+signature covers the files, permissions and dependencies together.
+
+```json
+{ "format": 1, "key": "<public key, base64>", "signature": "<base64>" }
+```
+
+The keys a user trusts are listed, with a name for each, in
+`<data folder>/trusted-keys.json`. An install refuses a package whose
+signature does not match its manifest, and a package signed by a key that
+is not trusted until the user runs `ingenious trust <key> --name <who>`.
+A package with no signature installs only with `--allow-unsigned`.
+
 ## Installing
 
 Installed packages live in `<data folder>/packages`, one folder per id,
@@ -48,9 +65,13 @@ integrity. An install:
    their locked versions;
 2. fetches each new or changed archive and refuses it unless its digest
    matches the published integrity;
-3. unpacks it into a folder beside the others, refusing links, special
+3. checks the signature against the trusted keys;
+4. unpacks it into a folder beside the others, refusing links, special
    files, paths that leave the folder and archives over 256 MiB;
-4. only then replaces the installed folders and writes the lockfile.
+5. only then replaces the installed folders and writes the lockfile.
+
+Each installed folder keeps its archive and signature in `.ingenious/`, so
+`ingenious verify` can check it again later.
 
 A refused archive leaves the installed packages and the lockfile as they
 were.
@@ -62,6 +83,8 @@ were.
 | `ingenious search <text>` | Matching packages, with the newest version and description. |
 | `ingenious info <id or name>` | Every version, newest first, with its permissions and dependencies. |
 | `ingenious list` | The installed packages, from `<data folder>/packages`. |
-| `ingenious install <id or name>[@range]` | Installs the newest version the range allows (any, when left out) and what it needs. |
+| `ingenious install <id or name>[@range] [--allow-unsigned]` | Installs the newest version the range allows (any, when left out) and what it needs. |
 | `ingenious update [id or name]` | Moves one package, or all, to the newest version compatible with the installed one (`^installed`). |
+| `ingenious verify <id>` | Checks that every installed file matches the kept archive, the archive matches the integrity, and the signer is trusted. |
+| `ingenious trust [key] --name <who>` | Trusts a publisher's key; with no key, lists the trusted keys. |
 | `ingenious remove <id>` | Removes a package and its lockfile entry, unless another installed package needs it. |

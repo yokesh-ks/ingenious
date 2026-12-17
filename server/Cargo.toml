@@ -36,6 +36,8 @@ sha2 = "0.10"
 base64 = "0.22"
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
+# Ed25519 package signatures (PRD 2.0 §22); already in the lockfile.
+ring = "0.17"
 
 api-types = { path = "crates/api-types" }
 # The versioned host protocol, shared with the UI (ADR 0025).

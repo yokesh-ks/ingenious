@@ -17,11 +17,16 @@ pub mod install;
 pub mod lock;
 pub mod registry;
 pub mod resolve;
+pub mod sign;
 
-pub use install::{digest, Change, InstallError, Store, ARCHIVE_FILE};
+pub use install::{digest, Change, InstallError, Store, Verified, ARCHIVE_FILE, META_DIR};
 pub use lock::{LockError, LockedPackage, Lockfile, LOCK_FILE};
 pub use registry::{installed, PackageInfo, Registry, RegistryError, Summary};
 pub use resolve::{resolve, Index, MemoryIndex, Release, ResolveError};
+pub use sign::{
+    add_trusted, generate_key, load_trusted, public_key, sign, SignError, SignatureFile, Trust,
+    TrustedKey, SIGNATURE_FILE, TRUST_FILE,
+};
 
 use semver::{Version, VersionReq};
 use serde_json::{Map, Value};
