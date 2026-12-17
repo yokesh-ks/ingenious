@@ -1111,6 +1111,40 @@ audit: Array<RemoteAuditEntry>,
  */
 active: number, };
 
+export type RuleText = { text: string, enabled: boolean, 
+/**
+ * Where the file is on this machine.
+ */
+path: string, };
+
+export type ProjectRules = { project_id: string, name: string, 
+/**
+ * Where the file is on this machine.
+ */
+path: string, 
+/**
+ * Empty when the repository has no `AGENTS.md` yet.
+ */
+text: string, enabled: boolean, };
+
+export type MemorySettings = { 
+/**
+ * Whether the agent suggests keeping a lasting preference.
+ */
+nudges: boolean, 
+/**
+ * How many days memory entries are kept, 1 to 3650.
+ */
+retention_days: number, };
+
+export type RulesSettings = { global: RuleText, preferences: RuleText, 
+/**
+ * Recently opened repositories, newest first.
+ */
+projects: Array<ProjectRules>, memory: MemorySettings, };
+
+export type SaveRule = { text: string, enabled: boolean, };
+
 export type PairedDevice = { device_id: string, token: string, };
 
 export type DeviceInfo = { id: string, name: string, 

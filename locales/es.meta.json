@@ -2753,10 +2753,6 @@
       "source": "2dc6c5617b23ac07",
       "status": "draft"
     },
-    "settings.coming.rulesMemory": {
-      "source": "b56b7c20a4452377",
-      "status": "draft"
-    },
     "settings.coming.scheduler": {
       "source": "d9eec092094952e0",
       "status": "draft"
@@ -3911,6 +3907,86 @@
     },
     "settings.remote.unknownDevice": {
       "source": "662766898a256a9a",
+      "status": "draft"
+    },
+    "settings.rules.globalHint": {
+      "source": "afc8a551f7e8c2ce",
+      "status": "draft"
+    },
+    "settings.rules.globalTitle": {
+      "source": "0e23c0fe3d3c115d",
+      "status": "draft"
+    },
+    "settings.rules.intro": {
+      "source": "9a2efceeda558b0e",
+      "status": "draft"
+    },
+    "settings.rules.loading": {
+      "source": "69cfea54ed0586db",
+      "status": "draft"
+    },
+    "settings.rules.memoryTitle": {
+      "source": "16e1bead7b9c95ce",
+      "status": "draft"
+    },
+    "settings.rules.noRepositories": {
+      "source": "6920c533bbddb1a4",
+      "status": "draft"
+    },
+    "settings.rules.nudges": {
+      "source": "abcc9c415355c8b6",
+      "status": "draft"
+    },
+    "settings.rules.nudgesHint": {
+      "source": "efb82df49fbc5c7c",
+      "status": "draft"
+    },
+    "settings.rules.preferencesHint": {
+      "source": "60faca535168db32",
+      "status": "draft"
+    },
+    "settings.rules.preferencesTitle": {
+      "source": "d2afe6d0d9b7b3cb",
+      "status": "draft"
+    },
+    "settings.rules.repositoriesTitle": {
+      "source": "79b43ab94ae55ae6",
+      "status": "draft"
+    },
+    "settings.rules.repository": {
+      "source": "2ad009915a807c75",
+      "status": "draft"
+    },
+    "settings.rules.repositoryHint": {
+      "source": "f9e9fd4422e2a925",
+      "status": "draft"
+    },
+    "settings.rules.repositoryTitle": {
+      "source": "354e05e3cf1d8c22",
+      "status": "draft"
+    },
+    "settings.rules.retention": {
+      "source": "bb4e88124eb07772",
+      "status": "draft"
+    },
+    "settings.rules.retentionHint": {
+      "source": "17ea4e05202e1f97",
+      "status": "draft"
+    },
+    "settings.rules.retentionInvalid": {
+      "source": "3c3852fb51e766b4",
+      "status": "draft"
+    },
+    "settings.rules.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
+    "settings.rules.saved": {
+      "source": "44fa1773e1e78784",
+      "status": "draft"
+    },
+    "settings.rules.useAria": {
+      "source": "e69fb19d5fa8b1a1",
       "status": "draft"
     },
     "settings.section.about": {

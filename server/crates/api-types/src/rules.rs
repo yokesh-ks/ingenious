@@ -1,0 +1,53 @@
+//! Settings → Rules & Memory (PRD 2.0 §15): the user's global rules,
+//! personal preferences, each repository's own `AGENTS.md`, and the memory
+//! controls.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// One instructions file and whether sessions use it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RuleText {
+    pub text: String,
+    pub enabled: bool,
+    /// Where the file is on this machine.
+    pub path: String,
+}
+
+/// A repository's own `AGENTS.md`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ProjectRules {
+    pub project_id: String,
+    pub name: String,
+    /// Where the file is on this machine.
+    pub path: String,
+    /// Empty when the repository has no `AGENTS.md` yet.
+    pub text: String,
+    pub enabled: bool,
+}
+
+/// How the agent keeps memory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MemorySettings {
+    /// Whether the agent suggests keeping a lasting preference.
+    pub nudges: bool,
+    /// How many days memory entries are kept, 1 to 3650.
+    pub retention_days: u32,
+}
+
+/// The Rules & Memory page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RulesSettings {
+    pub global: RuleText,
+    pub preferences: RuleText,
+    /// Recently opened repositories, newest first.
+    pub projects: Vec<ProjectRules>,
+    pub memory: MemorySettings,
+}
+
+/// New text for an instructions file, and whether sessions use it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveRule {
+    pub text: String,
+    pub enabled: bool,
+}

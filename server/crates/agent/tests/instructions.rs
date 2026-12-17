@@ -352,3 +352,56 @@ async fn a_session_without_a_prompt_logs_none() {
 
     assert!(prompts(&turn(&mut rx).await).is_empty());
 }
+
+// ---- the user's own rules (PRD 2.0 §15 Rules & Memory) ----
+
+async fn first_system_prompt(
+    agent: Agent,
+    model: Arc<FakeModel>,
+    mut rx: broadcast::Receiver<SessionEnvelope>,
+    root: PathBuf,
+) -> Option<String> {
+    agent.open_session("s1", ToolBox::new(root));
+    agent.send_message("s1", "hello").unwrap();
+    turn(&mut rx).await;
+    let system = model.requests.lock().unwrap()[0].system.clone();
+    system
+}
+
+#[tokio::test]
+async fn the_users_rules_come_before_the_projects_and_a_repository_can_be_switched_off() {
+    let rules_dir = project(&[
+        ("AGENTS.md", "Use British spelling."),
+        ("PREFERENCES.md", "I like small commits."),
+    ]);
+    let root = project(&[("AGENTS.md", "Always respond in French.")]);
+    let new_agent = || {
+        let model = Arc::new(FakeModel {
+            replies: Mutex::new(vec![vec![ModelEvent::TextDelta("ok".into())]].into()),
+            ..FakeModel::default()
+        });
+        let events = EventService::new();
+        let rx = events.subscribe();
+        let agent = Agent::new(model.clone(), events).with_user_rules(&rules_dir);
+        (agent, model, rx)
+    };
+
+    let (agent, model, rx) = new_agent();
+    let system = first_system_prompt(agent, model, rx, root.clone())
+        .await
+        .unwrap();
+    let british = system.find("Use British spelling.").expect("global rules");
+    let french = system
+        .find("Always respond in French.")
+        .expect("project rules");
+    assert!(british < french, "{system}");
+    assert!(system.contains("I like small commits."));
+
+    agent::user_rules::UserRules::new(&rules_dir)
+        .set_project_enabled(&root, false)
+        .unwrap();
+    let (agent, model, rx) = new_agent();
+    let system = first_system_prompt(agent, model, rx, root).await.unwrap();
+    assert!(!system.contains("French"), "{system}");
+    assert!(system.contains("British"));
+}

@@ -15,6 +15,7 @@ mod projects;
 mod remote;
 mod remote_control;
 mod routes;
+mod rules;
 mod schedules;
 mod server_info;
 mod settings;
@@ -158,6 +159,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(server_info::router(server_info::info(&args.db_path)))
         .merge(highlight::router())
         .merge(pairing::router())
+        .merge(rules::router())
         .fallback_service(serve_dir)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -280,7 +282,9 @@ async fn build_state(
                 ..Default::default()
             })
             // The user's hooks live in the app-data folder (PRD §6.1 Hooks).
-            .with_hooks(utils::data_dir().join("hooks")),
+            .with_hooks(utils::data_dir().join("hooks"))
+            // Global rules and preferences live there too (PRD 2.0 §15).
+            .with_user_rules(utils::data_dir()),
         terminals: services::terminal::Terminals::default(),
         settings,
         events,

@@ -1,0 +1,383 @@
+//! Settings → Rules & Memory (PRD 2.0 §15): edit the global rules, the
+//! personal preferences and each repository's own `AGENTS.md` without
+//! opening the files, switch each on or off, and set how memory is kept.
+
+use dioxus::prelude::*;
+use protocol::types::{MemorySettings, ProjectRules, RuleText, RulesSettings, SaveRule};
+
+use super::{Failure, INPUT, Load, PRIMARY, SELECT, Toggle, use_load};
+use crate::host::use_host;
+use crate::i18n::{t, tf};
+use crate::messages::host_error;
+use crate::shell::encode;
+
+const TEXTAREA: &str = "min-h-40 w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/// The longest memory may be kept, in days, as the host allows.
+pub const MAX_RETENTION_DAYS: u32 = 3650;
+
+/// The retention typed in the box, when it is a whole number of days the
+/// host accepts.
+pub fn retention(typed: &str) -> Option<u32> {
+    typed
+        .trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|days| (1..=MAX_RETENTION_DAYS).contains(days))
+}
+
+#[component]
+pub fn RulesMemorySection() -> Element {
+    let (load, again) = use_load::<RulesSettings>("/api/settings/rules");
+    let failure = use_signal(|| None::<String>);
+    let settings = match load() {
+        Load::Reading => {
+            return rsx! {
+                p { class: "text-sm text-muted-foreground", {t("settings.rules.loading")} }
+            };
+        }
+        Load::Failed(text) => return rsx! { Failure { text } },
+        Load::Ready(settings) => settings,
+    };
+    rsx! {
+        p { class: "text-sm text-muted-foreground", {t("settings.rules.intro")} }
+        Failure { text: failure() }
+        RuleEditor {
+            title: t("settings.rules.globalTitle"),
+            hint: t("settings.rules.globalHint"),
+            rule: settings.global.clone(),
+            save_to: "/api/settings/rules/global".to_string(),
+            failure,
+            again,
+        }
+        RuleEditor {
+            title: t("settings.rules.preferencesTitle"),
+            hint: t("settings.rules.preferencesHint"),
+            rule: settings.preferences.clone(),
+            save_to: "/api/settings/rules/preferences".to_string(),
+            failure,
+            again,
+        }
+        RepositoryRules { projects: settings.projects.clone(), failure, again }
+        MemoryCard { memory: settings.memory.clone(), failure, again }
+    }
+}
+
+/// One instructions file: its text, its switch and Save.
+#[component]
+fn RuleEditor(
+    title: String,
+    hint: String,
+    rule: RuleText,
+    save_to: String,
+    failure: Signal<Option<String>>,
+    again: Signal<u32>,
+) -> Element {
+    let host = use_host();
+    let mut draft = use_signal(|| rule.text.clone());
+    let mut saved = use_signal(|| false);
+    let changed = draft() != rule.text;
+    let mut save = move |enabled: bool| {
+        let host = host.clone();
+        let path = save_to.clone();
+        let mut failure = failure;
+        let mut again = again;
+        failure.set(None);
+        saved.set(false);
+        let body = SaveRule {
+            text: draft(),
+            enabled,
+        };
+        spawn(async move {
+            match host.put::<_, RulesSettings>(&path, &body).await {
+                Ok(_) => {
+                    saved.set(true);
+                    again += 1;
+                }
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let toggle = save.clone();
+    rsx! {
+        section {
+            aria_label: title.clone(),
+            class: "flex flex-col gap-3 rounded-lg border p-4",
+            div { class: "flex items-start justify-between gap-3",
+                div { class: "min-w-0",
+                    h3 { class: "text-sm font-semibold", "{title}" }
+                    p { class: "text-xs text-muted-foreground", "{hint}" }
+                }
+                Toggle {
+                    checked: rule.enabled,
+                    label: tf("settings.rules.useAria", &[("name", &title)]),
+                    onchange: toggle,
+                }
+            }
+            textarea {
+                class: TEXTAREA,
+                aria_label: title.clone(),
+                spellcheck: "false",
+                value: "{draft}",
+                oninput: move |e| {
+                    saved.set(false);
+                    draft.set(e.value());
+                },
+            }
+            div { class: "flex items-center justify-between gap-3",
+                code { class: "min-w-0 truncate text-xs text-muted-foreground", "{rule.path}" }
+                div { class: "flex shrink-0 items-center gap-2",
+                    if saved() && !changed {
+                        span { class: "text-xs text-muted-foreground", aria_live: "polite",
+                            {t("settings.rules.saved")}
+                        }
+                    }
+                    button {
+                        r#type: "button",
+                        class: PRIMARY,
+                        disabled: !changed,
+                        onclick: move |_| save(rule.enabled),
+                        {t("settings.rules.save")}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A repository picker and the chosen repository's own `AGENTS.md`.
+#[component]
+fn RepositoryRules(
+    projects: Vec<ProjectRules>,
+    failure: Signal<Option<String>>,
+    again: Signal<u32>,
+) -> Element {
+    let mut chosen = use_signal(|| projects.first().map(|p| p.project_id.clone()));
+    let current = chosen()
+        .and_then(|id| projects.iter().find(|p| p.project_id == id).cloned())
+        .or_else(|| projects.first().cloned());
+    rsx! {
+        section {
+            aria_label: t("settings.rules.repositoriesTitle"),
+            class: "flex flex-col gap-3",
+            h3 { class: "text-sm font-semibold", {t("settings.rules.repositoriesTitle")} }
+            if projects.is_empty() {
+                p { class: "text-xs text-muted-foreground", {t("settings.rules.noRepositories")} }
+            } else {
+                label { class: "flex max-w-sm flex-col gap-1 text-sm",
+                    {t("settings.rules.repository")}
+                    select {
+                        class: SELECT,
+                        onchange: move |e| chosen.set(Some(e.value())),
+                        for project in projects.iter() {
+                            option {
+                                key: "{project.project_id}",
+                                value: "{project.project_id}",
+                                selected: current.as_ref().is_some_and(|c| c.project_id == project.project_id),
+                                "{project.name}"
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(project) = current {
+                RuleEditor {
+                    key: "{project.project_id}",
+                    title: tf("settings.rules.repositoryTitle", &[("name", &project.name)]),
+                    hint: t("settings.rules.repositoryHint"),
+                    rule: RuleText {
+                        text: project.text.clone(),
+                        enabled: project.enabled,
+                        path: project.path.clone(),
+                    },
+                    save_to: format!("/api/settings/rules/projects/{}", encode(&project.project_id)),
+                    failure,
+                    again,
+                }
+            }
+        }
+    }
+}
+
+/// Memory nudges and how long memory is kept.
+#[component]
+fn MemoryCard(
+    memory: MemorySettings,
+    failure: Signal<Option<String>>,
+    again: Signal<u32>,
+) -> Element {
+    let host = use_host();
+    let mut days = use_signal(|| memory.retention_days.to_string());
+    let valid = retention(&days());
+    let save = move |nudges: bool, retention_days: u32| {
+        let host = host.clone();
+        let mut failure = failure;
+        let mut again = again;
+        failure.set(None);
+        spawn(async move {
+            let body = MemorySettings {
+                nudges,
+                retention_days,
+            };
+            match host
+                .put::<_, RulesSettings>("/api/settings/memory", &body)
+                .await
+            {
+                Ok(_) => again += 1,
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let nudge = save.clone();
+    let kept = memory.retention_days;
+    let max = MAX_RETENTION_DAYS.to_string();
+    rsx! {
+        section {
+            aria_label: t("settings.rules.memoryTitle"),
+            class: "flex flex-col gap-3 rounded-lg border p-4",
+            h3 { class: "text-sm font-semibold", {t("settings.rules.memoryTitle")} }
+            div { class: "flex items-start justify-between gap-3",
+                div { class: "min-w-0",
+                    p { class: "text-sm", {t("settings.rules.nudges")} }
+                    p { class: "text-xs text-muted-foreground", {t("settings.rules.nudgesHint")} }
+                }
+                Toggle {
+                    checked: memory.nudges,
+                    label: t("settings.rules.nudges"),
+                    onchange: move |on| nudge(on, kept),
+                }
+            }
+            form {
+                class: "flex flex-col gap-1",
+                onsubmit: move |e: FormEvent| {
+                    e.prevent_default();
+                    if let Some(retention_days) = retention(&days()) {
+                        save(memory.nudges, retention_days);
+                    }
+                },
+                label { class: "text-sm", r#for: "memory-retention", {t("settings.rules.retention")} }
+                div { class: "flex max-w-xs gap-2",
+                    input {
+                        id: "memory-retention",
+                        class: INPUT,
+                        r#type: "number",
+                        min: "1",
+                        max: "{max}",
+                        value: "{days}",
+                        oninput: move |e| days.set(e.value()),
+                    }
+                    button {
+                        r#type: "submit",
+                        class: PRIMARY,
+                        disabled: valid.is_none() || valid == Some(kept),
+                        {t("settings.rules.save")}
+                    }
+                }
+                p {
+                    class: "text-xs",
+                    class: if valid.is_none() { "text-destructive" } else { "text-muted-foreground" },
+                    if valid.is_none() {
+                        {tf("settings.rules.retentionInvalid", &[("max", &max)])}
+                    } else {
+                        {t("settings.rules.retentionHint")}
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dioxus::dioxus_core::NoOpMutations;
+
+    fn render(view: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(view);
+        dom.rebuild_in_place();
+        dom.render_immediate(&mut NoOpMutations);
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn retention_takes_whole_days_in_range() {
+        assert_eq!(retention(" 30 "), Some(30));
+        assert_eq!(retention("0"), None);
+        assert_eq!(retention("3651"), None);
+        assert_eq!(retention("1.5"), None);
+        assert_eq!(retention(""), None);
+    }
+
+    #[test]
+    fn an_editor_shows_its_text_switch_and_file() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            let again = use_signal(|| 0);
+            rsx! {
+                RuleEditor {
+                    title: "Global rules".to_string(),
+                    hint: String::new(),
+                    rule: RuleText {
+                        text: "Use British spelling.".into(),
+                        enabled: false,
+                        path: "/data/AGENTS.md".into(),
+                    },
+                    save_to: "/api/settings/rules/global".to_string(),
+                    failure,
+                    again,
+                }
+            }
+        }
+        let html = render(view);
+        assert!(html.contains("Use British spelling."), "{html}");
+        assert!(html.contains("/data/AGENTS.md"));
+        assert!(html.contains("aria-checked=\"false\""));
+        assert!(html.contains("disabled"), "nothing to save yet");
+    }
+
+    #[test]
+    fn repositories_are_picked_one_at_a_time() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            let again = use_signal(|| 0);
+            let repo = |id: &str, name: &str, text: &str| ProjectRules {
+                project_id: id.into(),
+                name: name.into(),
+                path: format!("/src/{name}/AGENTS.md"),
+                text: text.into(),
+                enabled: true,
+            };
+            let projects = vec![
+                repo("p1", "shop", "Run the tests."),
+                repo("p2", "blog", "Other."),
+            ];
+            rsx! { RepositoryRules { projects, failure, again } }
+        }
+        let html = render(view);
+        assert!(html.contains("Run the tests."), "{html}");
+        assert!(
+            !html.contains("Other."),
+            "only the chosen repository is shown"
+        );
+        assert!(html.contains(">blog<"));
+    }
+
+    #[test]
+    fn the_memory_card_shows_nudges_and_retention() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            let again = use_signal(|| 0);
+            let memory = MemorySettings {
+                nudges: true,
+                retention_days: 90,
+            };
+            rsx! { MemoryCard { memory, failure, again } }
+        }
+        let html = render(view);
+        assert!(html.contains(&t("settings.rules.nudges")), "{html}");
+        assert!(html.contains("value=\"90\""));
+    }
+}

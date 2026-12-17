@@ -259,6 +259,15 @@ impl ToolBox {
         }
     }
 
+    /// The same tools without loading the folder's `AGENTS.md` files, when
+    /// the user switched the repository's rules off.
+    pub fn without_instructions(self) -> Self {
+        Self {
+            instructions: false,
+            ..self
+        }
+    }
+
     /// Whether the agent loads `AGENTS.md` files from the folder.
     pub fn loads_instructions(&self) -> bool {
         self.instructions

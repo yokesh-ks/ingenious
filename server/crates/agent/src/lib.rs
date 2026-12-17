@@ -23,6 +23,7 @@ pub mod skill_versions;
 pub mod skills;
 mod sse;
 pub mod tools;
+pub mod user_rules;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -331,6 +332,9 @@ pub struct Agent {
     hooks: Option<PathBuf>,
     /// Where to find the user's own browser for Use my browser.
     user_browser: browser::user_tab::Locator,
+    /// The user's global rules, preferences and switches (PRD 2.0 §15
+    /// Rules & Memory); `None` adds nothing to the prompt.
+    user_rules: Option<user_rules::UserRules>,
 }
 
 impl Agent {
@@ -361,6 +365,7 @@ impl Agent {
             skills: skills::SkillFolders::default(),
             extensions,
             hooks: None,
+            user_rules: None,
             user_browser: browser::user_tab::Locator::default(),
         }
     }
@@ -420,6 +425,19 @@ impl Agent {
     pub fn with_hooks(mut self, folder: impl Into<PathBuf>) -> Self {
         self.hooks = Some(folder.into());
         self
+    }
+
+    /// Puts the rules kept in `folder` in every new session's system prompt
+    /// (PRD 2.0 §15 Rules & Memory). The files are read as each session
+    /// opens, so a change applies from the next session.
+    pub fn with_user_rules(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.user_rules = Some(user_rules::UserRules::new(folder));
+        self
+    }
+
+    /// Where the user's rules are kept, when the agent uses them.
+    pub fn user_rules(&self) -> Option<&user_rules::UserRules> {
+        self.user_rules.as_ref()
     }
 
     /// True when the preview proxy may show `port` for `session_id`: a
@@ -786,7 +804,16 @@ impl Agent {
         if self.is_open(session_id) {
             return;
         }
-        let project_instructions = instructions::system_prompt(&tools);
+        let tools = match &self.user_rules {
+            Some(rules) if !rules.project_enabled(tools.root()) => tools.without_instructions(),
+            _ => tools,
+        };
+        let project_instructions = instructions::with_user_rules(
+            self.user_rules
+                .as_ref()
+                .and_then(user_rules::UserRules::prompt),
+            instructions::system_prompt(&tools),
+        );
         let skills = self.skills_for(&tools);
         let mut sessions = self.sessions.lock().unwrap();
         let session = sessions.entry(session_id.to_string()).or_default();

@@ -29,6 +29,16 @@ pub fn system_prompt(tools: &ToolBox) -> Option<String> {
     ))
 }
 
+/// The user's own rules, then the project's or chat folder's instructions,
+/// as one system prompt; `None` when there are neither (PRD 2.0 §15 Rules &
+/// Memory).
+pub fn with_user_rules(user: Option<String>, project: Option<String>) -> Option<String> {
+    match (user, project) {
+        (Some(user), Some(project)) => Some(format!("{user}\n\n{project}")),
+        (user, project) => user.or(project),
+    }
+}
+
 /// The nested `AGENTS.md` files that apply to `path` and are not in
 /// `loaded` yet, outermost first, as `(file path, text)`. `is_dir` says
 /// whether `path` is itself a folder. Each returned file is added to

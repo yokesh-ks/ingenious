@@ -279,7 +279,7 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "rules-memory",
         label: "settings.section.rulesMemory",
-        coming: Some("settings.coming.rulesMemory"),
+        coming: None,
     },
     SettingsPage {
         slug: "backup-export",

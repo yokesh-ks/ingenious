@@ -4,6 +4,7 @@ mod onboarding;
 mod packages;
 mod pairing;
 mod remote;
+mod rules;
 mod schedules;
 mod sharing;
 
@@ -16,6 +17,7 @@ pub use onboarding::*;
 pub use packages::*;
 pub use pairing::*;
 pub use remote::*;
+pub use rules::*;
 pub use schedules::*;
 pub use sharing::*;
 
@@ -2261,6 +2263,11 @@ pub fn typescript_bindings() -> String {
         ApprovalAnswer::decl(&cfg),
         RemoteAuditEntry::decl(&cfg),
         RemoteControlStatus::decl(&cfg),
+        RuleText::decl(&cfg),
+        ProjectRules::decl(&cfg),
+        MemorySettings::decl(&cfg),
+        RulesSettings::decl(&cfg),
+        SaveRule::decl(&cfg),
         PairedDevice::decl(&cfg),
         DeviceInfo::decl(&cfg),
         DeviceList::decl(&cfg),
