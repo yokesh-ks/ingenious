@@ -1,0 +1,36 @@
+{
+  "name": "ingenious-agent-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types, a parser and a client for the Ingenious agent event protocol, for apps outside Ingenious",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist/src/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "build": "node scripts/generate.mjs --check && tsc -p tsconfig.json",
+    "test": "npm run build && node --test \"dist/test/*.test.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yokesh-ks/ingenious.git",
+    "directory": "packages/agent-sdk-js"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.0.2"
+  }
+}

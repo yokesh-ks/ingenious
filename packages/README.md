@@ -25,6 +25,9 @@ own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
   with `postMessage`, and an MCP Apps view of a tool result. Build it with
   `./build.sh` and test it with `cargo test -p agent-bridge` from `apps/ui`
   ([README](agent-bridge/README.md), Epic #418)
+- `agent-sdk-js/`: a TypeScript SDK for the agent event protocol, for apps
+  outside Ingenious only; the shipped app never uses it. Test it with
+  `scripts/check-agent-sdk.sh` ([README](agent-sdk-js/README.md), Epic #418)
 - `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
 
 Rust packages that the host loads (manifests, registry, lockfile) live in

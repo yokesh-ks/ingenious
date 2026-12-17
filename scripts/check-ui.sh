@@ -37,6 +37,14 @@ if [ -n "$named" ]; then
 	echo "$named" >&2
 	exit 1
 fi
+# The JS SDK is for apps outside Ingenious (#659, Pure-Rust addendum §5):
+# the shipped app must not depend on it.
+named=$(grep -rlE 'ingenious-agent-sdk|agent-sdk-js' . --exclude-dir=target --exclude-dir=node_modules --exclude-dir=dist || true)
+if [ -n "$named" ]; then
+	echo "ui: these files use the JS agent SDK, which is for apps outside Ingenious:" >&2
+	echo "$named" >&2
+	exit 1
+fi
 cargo clippy --workspace --all-targets --features ingenious-ui/desktop -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features ingenious-ui/web -- -D warnings
 # Tests run under cargo nextest where it is installed (CI installs it);
