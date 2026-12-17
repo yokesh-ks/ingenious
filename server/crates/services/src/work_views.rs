@@ -166,6 +166,7 @@ mod tests {
                     ..Default::default()
                 },
                 display: WorkViewDisplay {
+                    layout: api_types::WorkLayout::Board,
                     group_by: WorkGroupBy::Priority,
                     order_by: WorkOrderBy::DueDate,
                     properties: vec![

@@ -2350,6 +2350,7 @@ pub fn typescript_bindings() -> String {
         WorkGroupBy::decl(&cfg),
         WorkOrderBy::decl(&cfg),
         WorkProperty::decl(&cfg),
+        WorkLayout::decl(&cfg),
         WorkViewDisplay::decl(&cfg),
         WorkItemQuery::decl(&cfg),
         WorkView::decl(&cfg),

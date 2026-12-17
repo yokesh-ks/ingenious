@@ -5,7 +5,8 @@ use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
     CreateWorkViewRequest, Project, UpdateWorkViewRequest, WorkGroupBy, WorkItem, WorkItemFilters,
-    WorkItemPriority, WorkItemState, WorkOrderBy, WorkProperty, WorkView, WorkViewDisplay,
+    WorkItemPriority, WorkItemState, WorkLayout, WorkOrderBy, WorkProperty, WorkView,
+    WorkViewDisplay,
 };
 
 use super::{date_value, priority_label, split_labels, state_label};
@@ -42,6 +43,34 @@ pub fn property_label(property: WorkProperty) -> String {
         WorkProperty::StartDate => "work.field.startDate",
         WorkProperty::DueDate => "work.field.dueDate",
         WorkProperty::Estimate => "work.field.estimate",
+        WorkProperty::PullRequest => "work.field.pullRequest",
+        WorkProperty::Agent => "work.field.agent",
+    })
+}
+
+/// The pull request filter's choices: the option's value and its words.
+const PULL_REQUEST_CHOICES: [(&str, &str); 3] = [
+    ("any", "work.views.anyPullRequest"),
+    ("with", "work.views.withPullRequest"),
+    ("without", "work.views.withoutPullRequest"),
+];
+
+/// What a pull request choice keeps: items with one, without one, or all.
+pub fn pull_request_choice(value: &str) -> Option<bool> {
+    if value == PULL_REQUEST_CHOICES[1].0 {
+        Some(true)
+    } else if value == PULL_REQUEST_CHOICES[2].0 {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// The words for a layout.
+pub fn layout_label(layout: WorkLayout) -> String {
+    t(match layout {
+        WorkLayout::List => "work.views.list",
+        WorkLayout::Board => "work.views.board",
     })
 }
 
@@ -183,8 +212,46 @@ pub fn WorkControls(
             onfilters.call(next);
         }
     };
+    let words = filters.search.clone().unwrap_or_default();
     rsx! {
         div { class: "flex flex-col gap-3 rounded-md border p-3", "aria-label": t("work.views.controls"),
+            div { class: "flex flex-wrap items-center gap-2",
+                div { class: "inline-flex rounded-md border p-0.5", role: "group", "aria-label": t("work.views.layout"),
+                    for layout in WorkLayout::ALL {
+                        button {
+                            key: "{layout.as_str()}",
+                            r#type: "button",
+                            class: if display.layout == layout { CHIP_ON } else { "rounded-full px-2 py-0.5 text-xs" },
+                            "aria-pressed": if display.layout == layout { "true" } else { "false" },
+                            "data-layout": layout.as_str(),
+                            onclick: {
+                                let display = display.clone();
+                                move |_| ondisplay.call(WorkViewDisplay { layout, ..display.clone() })
+                            },
+                            {layout_label(layout)}
+                        }
+                    }
+                }
+                label { class: "min-w-48 flex-1",
+                    span { class: "sr-only", {t("work.views.search")} }
+                    input {
+                        r#type: "search",
+                        class: INPUT,
+                        placeholder: t("work.views.search"),
+                        value: "{words}",
+                        onchange: {
+                            let filters = filters.clone();
+                            move |e: FormEvent| {
+                                let text = e.value().trim().to_owned();
+                                onfilters.call(WorkItemFilters {
+                                    search: (!text.is_empty()).then_some(text),
+                                    ..filters.clone()
+                                })
+                            }
+                        },
+                    }
+                }
+            }
             div { class: "flex flex-wrap items-center gap-1", "data-filter": "state",
                 span { class: SMALL, {t("work.field.state")} }
                 for state in WorkItemState::ALL {
@@ -275,6 +342,43 @@ pub fn WorkControls(
                                 {project.name.clone()}
                             }
                         }
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.pullRequest")}
+                    select {
+                        class: INPUT,
+                        "data-filter": "pull_request",
+                        onchange: {
+                            let filters = filters.clone();
+                            move |e: FormEvent| onfilters.call(WorkItemFilters {
+                                with_pull_request: pull_request_choice(&e.value()),
+                                ..filters.clone()
+                            })
+                        },
+                        for (value, words) in PULL_REQUEST_CHOICES {
+                            option {
+                                key: "{value}",
+                                value,
+                                selected: pull_request_choice(value) == filters.with_pull_request,
+                                {t(words)}
+                            }
+                        }
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.agent")}
+                    input {
+                        class: INPUT,
+                        "data-filter": "agent",
+                        value: filters.agents.join(", "),
+                        onchange: {
+                            let filters = filters.clone();
+                            move |e: FormEvent| onfilters.call(WorkItemFilters {
+                                agents: split_labels(&e.value()),
+                                ..filters.clone()
+                            })
+                        },
                     }
                 }
                 label { class: LABEL,
@@ -570,6 +674,8 @@ mod tests {
             item_type: "task".into(),
             project_id: None,
             state_id: None,
+            pull_request: None,
+            agent: None,
             created_at: 0,
             updated_at: 0,
         }

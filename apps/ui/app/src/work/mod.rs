@@ -1,6 +1,7 @@
 //! The rail's Work section: every work item in a list, a box to create one,
 //! and a panel to change an item's fields and read what changed (#483).
 
+pub mod board;
 pub mod sidebar;
 pub mod views;
 pub mod workflow;
@@ -9,7 +10,8 @@ use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
     CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemFilters,
-    WorkItemPriority, WorkItemQuery, WorkItemState, WorkProperty, WorkView, WorkViewDisplay,
+    WorkItemPriority, WorkItemQuery, WorkItemState, WorkLayout, WorkProperty, WorkView,
+    WorkViewDisplay,
 };
 
 use crate::host::use_host;
@@ -59,6 +61,8 @@ fn field_label(field: &str) -> String {
         "item_type" => t("work.field.itemType"),
         "project_id" => t("work.field.project"),
         "workflow_state" => t("work.field.workflowState"),
+        "pull_request" => t("work.field.pullRequest"),
+        "agent" => t("work.field.agent"),
         other => other.to_owned(),
     }
 }
@@ -194,6 +198,28 @@ pub fn WorkPage(#[props(default)] view: Option<WorkView>) -> Element {
     };
     let mut create_on_key = create.clone();
 
+    let move_host = host.clone();
+    let move_item = move |(id, state): (String, WorkItemState)| {
+        let host = move_host.clone();
+        create_error.set(None);
+        spawn(async move {
+            let patch = UpdateWorkItemRequest {
+                state: Some(state),
+                ..Default::default()
+            };
+            match host.patch::<_, WorkItem>(&item_path(&id), &patch).await {
+                Ok(saved) => {
+                    if let Load::Ready(all) = &mut *items.write()
+                        && let Some(slot) = all.iter_mut().find(|i| i.id == saved.id)
+                    {
+                        *slot = saved;
+                    }
+                }
+                Err(e) => create_error.set(Some(host_error(&e))),
+            }
+        });
+    };
+
     let open = match (&*items.read(), selected()) {
         (Load::Ready(all), Some(id)) => all.iter().find(|i| i.id == id).cloned(),
         _ => None,
@@ -247,11 +273,20 @@ pub fn WorkPage(#[props(default)] view: Option<WorkView>) -> Element {
                     }
                 }
                 Failure { text: create_error() }
-                WorkList {
-                    items: items(),
-                    display: display(),
-                    selected: selected(),
-                    onselect: move |id: String| selected.set(Some(id)),
+                if display().layout == WorkLayout::Board {
+                    board::WorkBoard {
+                        items: items(),
+                        selected: selected(),
+                        onselect: move |id: String| selected.set(Some(id)),
+                        onmove: move_item,
+                    }
+                } else {
+                    WorkList {
+                        items: items(),
+                        display: display(),
+                        selected: selected(),
+                        onselect: move |id: String| selected.set(Some(id)),
+                    }
                 }
             }
             if let Some(item) = open {
@@ -410,6 +445,43 @@ fn cell(item: &WorkItem, property: WorkProperty) -> Element {
         WorkProperty::Estimate => rsx! {
             span { class: SMALL, {item.estimate.map(|e| e.to_string()).unwrap_or_default()} }
         },
+        WorkProperty::PullRequest => {
+            rsx! { PullRequestLink { pull_request: item.pull_request.clone() } }
+        }
+        WorkProperty::Agent => {
+            rsx! { span { class: SMALL, {item.agent.clone().unwrap_or_default()} } }
+        }
+    }
+}
+
+/// A linked pull request: a link when it is a web address, else its text.
+#[component]
+pub fn PullRequestLink(pull_request: Option<String>) -> Element {
+    match pull_request {
+        None => rsx! {},
+        Some(link) if link.starts_with("https://") => rsx! {
+            a {
+                class: "text-xs text-primary underline-offset-2 hover:underline",
+                href: "{link}",
+                target: "_blank",
+                rel: "noopener noreferrer",
+                onclick: |e| e.stop_propagation(),
+                {pull_request_name(&link)}
+            }
+        },
+        Some(text) => rsx! { span { class: SMALL, "{text}" } },
+    }
+}
+
+/// A short name for a pull request link: `#7` for a GitHub pull request,
+/// else the link itself.
+pub fn pull_request_name(link: &str) -> String {
+    let path = link.trim_end_matches('/');
+    match path.rsplit_once("/pull/") {
+        Some((_, number)) if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) => {
+            tf("work.item.number", &[("number", number)])
+        }
+        _ => link.to_owned(),
     }
 }
 
@@ -469,7 +541,8 @@ pub fn WorkItemPanel(
         });
     };
 
-    let (mut s9, mut s10) = (save.clone(), save.clone());
+    let (mut s9, mut s10, mut s11, mut s12) =
+        (save.clone(), save.clone(), save.clone(), save.clone());
     let (mut s1, mut s2, mut s3, mut s4, mut s5, mut s6, mut s7, mut s8) = (
         save.clone(),
         save.clone(),
@@ -612,6 +685,31 @@ pub fn WorkItemPanel(
                 }
                 span { class: SMALL, {t("work.panel.labelsHint")} }
             }
+            div { class: "grid grid-cols-2 gap-3",
+                label { class: LABEL,
+                    {t("work.field.pullRequest")}
+                    input {
+                        class: INPUT,
+                        placeholder: t("work.panel.pullRequestHint"),
+                        value: item.pull_request.clone().unwrap_or_default(),
+                        onchange: move |e| s11(UpdateWorkItemRequest {
+                            pull_request: Some(Some(e.value())),
+                            ..Default::default()
+                        }),
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.agent")}
+                    input {
+                        class: INPUT,
+                        value: item.agent.clone().unwrap_or_default(),
+                        onchange: move |e| s12(UpdateWorkItemRequest {
+                            agent: Some(Some(e.value())),
+                            ..Default::default()
+                        }),
+                    }
+                }
+            }
             Failure { text: error() }
             if confirming() {
                 div { class: "flex flex-col gap-2 rounded-md border p-3",
@@ -675,6 +773,8 @@ mod tests {
             item_type: "task".into(),
             project_id: None,
             state_id: None,
+            pull_request: None,
+            agent: None,
             created_at: 0,
             updated_at: 0,
         }

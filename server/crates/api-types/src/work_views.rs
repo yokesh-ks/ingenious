@@ -27,6 +27,14 @@ pub struct WorkItemFilters {
     pub due_from: Option<String>,
     #[ts(type = "string | null")]
     pub due_to: Option<String>,
+    /// Words to find in the title or description, or `#N` for item N.
+    #[ts(type = "string | null")]
+    pub search: Option<String>,
+    /// `true` keeps items linked to a pull request, `false` those without.
+    #[ts(type = "boolean | null")]
+    pub with_pull_request: Option<bool>,
+    /// An item shows when one of these agents works on it.
+    pub agents: Vec<String>,
 }
 
 impl WorkItemFilters {
@@ -116,10 +124,12 @@ pub enum WorkProperty {
     StartDate,
     DueDate,
     Estimate,
+    PullRequest,
+    Agent,
 }
 
 impl WorkProperty {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::State,
         Self::Priority,
         Self::Labels,
@@ -127,6 +137,8 @@ impl WorkProperty {
         Self::StartDate,
         Self::DueDate,
         Self::Estimate,
+        Self::PullRequest,
+        Self::Agent,
     ];
 
     /// The columns shown when nothing else is chosen.
@@ -141,6 +153,8 @@ impl WorkProperty {
             Self::StartDate => "start_date",
             Self::DueDate => "due_date",
             Self::Estimate => "estimate",
+            Self::PullRequest => "pull_request",
+            Self::Agent => "agent",
         }
     }
 }
@@ -149,10 +163,32 @@ fn default_properties() -> Vec<WorkProperty> {
     WorkProperty::DEFAULT.to_vec()
 }
 
-/// How the list shows the items: grouping, order and columns.
+/// Whether the items show as a list or as a Kanban board (#488).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkLayout {
+    #[default]
+    List,
+    /// A column for each state; a card moves to change its state.
+    Board,
+}
+
+impl WorkLayout {
+    pub const ALL: [Self; 2] = [Self::List, Self::Board];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::List => "list",
+            Self::Board => "board",
+        }
+    }
+}
+
+/// How the list shows the items: layout, grouping, order and columns.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct WorkViewDisplay {
+    pub layout: WorkLayout,
     pub group_by: WorkGroupBy,
     pub order_by: WorkOrderBy,
     pub properties: Vec<WorkProperty>,
@@ -161,6 +197,7 @@ pub struct WorkViewDisplay {
 impl Default for WorkViewDisplay {
     fn default() -> Self {
         Self {
+            layout: WorkLayout::List,
             group_by: WorkGroupBy::None,
             order_by: WorkOrderBy::Updated,
             properties: default_properties(),

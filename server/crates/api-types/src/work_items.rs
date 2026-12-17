@@ -203,6 +203,12 @@ pub struct WorkItem {
     /// repository.
     #[ts(type = "string | null")]
     pub state_id: Option<String>,
+    /// The pull request it is linked to, as a link or a number.
+    #[ts(type = "string | null")]
+    pub pull_request: Option<String>,
+    /// The agent working on it.
+    #[ts(type = "string | null")]
+    pub agent: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -244,6 +250,12 @@ pub struct CreateWorkItemRequest {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_id: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pull_request: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// Body of `PATCH /api/work-items/{id}`: only the fields that change. A
@@ -284,6 +296,14 @@ pub struct UpdateWorkItemRequest {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_id: Option<String>,
+    /// A `null` or empty text unlinks the pull request.
+    #[ts(optional, type = "string | null")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pull_request: Option<Option<String>>,
+    /// A `null` or empty text clears the agent.
+    #[ts(optional, type = "string | null")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Option<String>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
@@ -315,6 +335,10 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
             project_id: Option<Option<String>>,
             #[serde(default)]
             state_id: Option<String>,
+            #[serde(default, deserialize_with = "crate::present")]
+            pull_request: Option<Option<String>>,
+            #[serde(default, deserialize_with = "crate::present")]
+            agent: Option<Option<String>>,
         }
         let raw = Raw::deserialize(deserializer)?;
         Ok(Self {
@@ -329,6 +353,8 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
             item_type: raw.item_type,
             project_id: raw.project_id,
             state_id: raw.state_id,
+            pull_request: raw.pull_request,
+            agent: raw.agent,
         })
     }
 }

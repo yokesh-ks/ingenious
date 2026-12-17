@@ -6233,8 +6233,20 @@
       "source": "3c0d17bad169557b",
       "status": "draft"
     },
+    "work.board.agent": {
+      "source": "aef1b40632094f21",
+      "status": "draft"
+    },
+    "work.board.moveItem": {
+      "source": "3a4fa0044d4c9e76",
+      "status": "draft"
+    },
     "work.column.number": {
       "source": "37643c19c348229c",
+      "status": "draft"
+    },
+    "work.field.agent": {
+      "source": "95416925fd51a346",
       "status": "draft"
     },
     "work.field.description": {
@@ -6263,6 +6275,10 @@
     },
     "work.field.project": {
       "source": "2ad009915a807c75",
+      "status": "draft"
+    },
+    "work.field.pullRequest": {
+      "source": "6fcb7e23bf909c77",
       "status": "draft"
     },
     "work.field.startDate": {
@@ -6365,6 +6381,10 @@
       "source": "23b17f16153b13de",
       "status": "draft"
     },
+    "work.panel.pullRequestHint": {
+      "source": "675b8e00674af12f",
+      "status": "draft"
+    },
     "work.priority.high": {
       "source": "9deeefd89ca8a81d",
       "status": "draft"
@@ -6453,8 +6473,16 @@
       "source": "5c06b6e2521a4bf5",
       "status": "draft"
     },
+    "work.views.anyPullRequest": {
+      "source": "f999d4199ff4542d",
+      "status": "draft"
+    },
     "work.views.anyRepository": {
       "source": "bf0185a18200a75b",
+      "status": "draft"
+    },
+    "work.views.board": {
+      "source": "8fc1231952986aeb",
       "status": "draft"
     },
     "work.views.clearFilters": {
@@ -6487,6 +6515,14 @@
     },
     "work.views.groupNone": {
       "source": "58a6677a53e3123f",
+      "status": "draft"
+    },
+    "work.views.layout": {
+      "source": "2e4818861000b13f",
+      "status": "draft"
+    },
+    "work.views.list": {
+      "source": "3d249bb480032121",
       "status": "draft"
     },
     "work.views.newViewName": {
@@ -6545,12 +6581,24 @@
       "source": "1c51d5ffdb8adaa2",
       "status": "draft"
     },
+    "work.views.search": {
+      "source": "1ced4d2c961b4a4e",
+      "status": "draft"
+    },
     "work.views.startFrom": {
       "source": "ddc22c942a7fb974",
       "status": "draft"
     },
     "work.views.startTo": {
       "source": "8fd9c740a6be6749",
+      "status": "draft"
+    },
+    "work.views.withPullRequest": {
+      "source": "5c3bb261ea32619c",
+      "status": "draft"
+    },
+    "work.views.withoutPullRequest": {
+      "source": "2fdffa5d9da21982",
       "status": "draft"
     },
     "work.workflow.add": {

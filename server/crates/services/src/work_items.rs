@@ -56,6 +56,8 @@ fn item(row: WorkItemRow) -> WorkItem {
         item_type: row.item_type,
         project_id: row.project_id,
         state_id: row.state_id,
+        pull_request: row.pull_request,
+        agent: row.agent,
         created_at: row.created_at,
         updated_at: row.updated_at,
     }
@@ -136,6 +138,24 @@ fn clean_type(item_type: &str) -> Result<String, WorkItemError> {
         return Err(invalid(format!("a type is 1 to {MAX_TYPE} characters")));
     }
     Ok(item_type.to_owned())
+}
+
+/// The longest pull request link or agent name kept.
+const MAX_LINK: usize = 500;
+
+/// A pull request link or agent name, trimmed; empty text is none.
+fn clean_link(text: Option<String>, what: &str) -> Result<Option<String>, WorkItemError> {
+    let Some(text) = text else {
+        return Ok(None);
+    };
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    if text.chars().count() > MAX_LINK {
+        return Err(invalid(format!("{what} is at most {MAX_LINK} characters")));
+    }
+    Ok(Some(text.to_owned()))
 }
 
 async fn check_project(pool: &SqlitePool, project: &Option<String>) -> Result<(), WorkItemError> {
@@ -245,6 +265,8 @@ pub async fn create(
         item_type: clean_type(request.item_type.as_deref().unwrap_or("task"))?,
         project_id: request.project_id.filter(|p| !p.is_empty()),
         state_id: None,
+        pull_request: clean_link(request.pull_request, "a pull request")?,
+        agent: clean_link(request.agent, "an agent")?,
         created_at: now,
         updated_at: now,
     };
@@ -306,6 +328,33 @@ pub fn matches(filters: &WorkItemFilters, item: &WorkItem) -> bool {
                 .is_some_and(|p| filters.project_ids.contains(p)))
         && within(&item.start_date, &filters.start_from, &filters.start_to)
         && within(&item.due_date, &filters.due_from, &filters.due_to)
+        && filters
+            .with_pull_request
+            .is_none_or(|wanted| item.pull_request.is_some() == wanted)
+        && (filters.agents.is_empty()
+            || item.agent.as_ref().is_some_and(|agent| {
+                filters
+                    .agents
+                    .iter()
+                    .any(|want| agent.eq_ignore_ascii_case(want.trim()))
+            }))
+        && filters
+            .search
+            .as_deref()
+            .is_none_or(|words| found(words, item))
+}
+
+/// Whether `item` is item `#N`, or every word of `words` is in its title
+/// or description, in any case.
+fn found(words: &str, item: &WorkItem) -> bool {
+    let words = words.trim();
+    if let Some(number) = words.strip_prefix('#').and_then(|n| n.parse::<i64>().ok()) {
+        return item.number == number;
+    }
+    let text = format!("{} {}", item.title, item.description).to_lowercase();
+    words
+        .split_whitespace()
+        .all(|word| text.contains(&word.to_lowercase()))
 }
 
 /// How urgent a priority is: smaller is more urgent.
@@ -417,6 +466,12 @@ pub async fn update(
     if let Some(project) = patch.project_id {
         new.project_id = project.filter(|p| !p.is_empty());
     }
+    if let Some(pull_request) = patch.pull_request {
+        new.pull_request = clean_link(pull_request, "a pull request")?;
+    }
+    if let Some(agent) = patch.agent {
+        new.agent = clean_link(agent, "an agent")?;
+    }
     check_dates(&new)?;
     let moved = new.project_id != old.project_id;
     if moved {
@@ -484,6 +539,14 @@ pub async fn update(
         &new.project_id,
         Clone::clone,
     );
+    note(
+        &mut changes,
+        "pull_request",
+        &old.pull_request,
+        &new.pull_request,
+        Clone::clone,
+    );
+    note(&mut changes, "agent", &old.agent, &new.agent, Clone::clone);
     if changes.is_empty() {
         return Ok(item(old));
     }
@@ -893,5 +956,96 @@ mod tests {
             query(&pool, bad).await,
             Err(WorkItemError::Invalid(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn a_pull_request_agent_and_search_narrow_the_items() {
+        let pool = pool().await;
+        let linked = create(
+            &pool,
+            CreateWorkItemRequest {
+                title: "Fix the login form".into(),
+                pull_request: Some(" https://github.com/o/r/pull/7 ".into()),
+                agent: Some("Builder".into()),
+                ..Default::default()
+            },
+            1,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            linked.pull_request.as_deref(),
+            Some("https://github.com/o/r/pull/7")
+        );
+        let plain = create(
+            &pool,
+            CreateWorkItemRequest {
+                title: "Write the release notes".into(),
+                description: Some("Mention the login change".into()),
+                agent: Some("  ".into()),
+                ..Default::default()
+            },
+            2,
+        )
+        .await
+        .unwrap();
+        assert_eq!(plain.agent, None);
+        let titles = |filters: WorkItemFilters| {
+            let pool = pool.clone();
+            async move {
+                query(
+                    &pool,
+                    WorkItemQuery {
+                        filters,
+                        order_by: WorkOrderBy::Number,
+                    },
+                )
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|i| i.title)
+                .collect::<Vec<_>>()
+            }
+        };
+        let with = WorkItemFilters {
+            with_pull_request: Some(true),
+            ..Default::default()
+        };
+        assert_eq!(titles(with).await, vec!["Fix the login form"]);
+        let without = WorkItemFilters {
+            with_pull_request: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(titles(without).await, vec!["Write the release notes"]);
+        let agent = WorkItemFilters {
+            agents: vec!["builder".into()],
+            ..Default::default()
+        };
+        assert_eq!(titles(agent).await, vec!["Fix the login form"]);
+        let words = WorkItemFilters {
+            search: Some("LOGIN".into()),
+            ..Default::default()
+        };
+        assert_eq!(titles(words).await.len(), 2);
+        let number = WorkItemFilters {
+            search: Some(format!("#{}", plain.number)),
+            ..Default::default()
+        };
+        assert_eq!(titles(number).await, vec!["Write the release notes"]);
+
+        let cleared = update(
+            &pool,
+            &linked.id,
+            UpdateWorkItemRequest {
+                pull_request: Some(None),
+                ..Default::default()
+            },
+            3,
+        )
+        .await
+        .unwrap();
+        assert_eq!(cleared.pull_request, None);
+        let changes = activity(&pool, &linked.id).await.unwrap();
+        assert!(changes.iter().any(|c| c.field == "pull_request"));
     }
 }

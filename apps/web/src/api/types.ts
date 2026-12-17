@@ -223,7 +223,15 @@ project_id: string | null,
  * The repository workflow state it stands in, when it has a
  * repository.
  */
-state_id: string | null, created_at: bigint, updated_at: bigint, };
+state_id: string | null, 
+/**
+ * The pull request it is linked to, as a link or a number.
+ */
+pull_request: string | null, 
+/**
+ * The agent working on it.
+ */
+agent: string | null, created_at: bigint, updated_at: bigint, };
 
 export type WorkItemState = "backlog" | "todo" | "in_progress" | "done" | "cancelled";
 
@@ -255,15 +263,29 @@ labels: Array<string>, item_types: Array<string>,
 /**
  * Repositories, by project id.
  */
-project_ids: Array<string>, start_from: string | null, start_to: string | null, due_from: string | null, due_to: string | null, };
+project_ids: Array<string>, start_from: string | null, start_to: string | null, due_from: string | null, due_to: string | null, 
+/**
+ * Words to find in the title or description, or `#N` for item N.
+ */
+search: string | null, 
+/**
+ * `true` keeps items linked to a pull request, `false` those without.
+ */
+with_pull_request: boolean | null, 
+/**
+ * An item shows when one of these agents works on it.
+ */
+agents: Array<string>, };
 
 export type WorkGroupBy = "none" | "state" | "priority" | "label";
 
 export type WorkOrderBy = "updated" | "created" | "priority" | "due_date" | "number";
 
-export type WorkProperty = "state" | "priority" | "labels" | "item_type" | "start_date" | "due_date" | "estimate";
+export type WorkProperty = "state" | "priority" | "labels" | "item_type" | "start_date" | "due_date" | "estimate" | "pull_request" | "agent";
 
-export type WorkViewDisplay = { group_by: WorkGroupBy, order_by: WorkOrderBy, properties: Array<WorkProperty>, };
+export type WorkLayout = "list" | "board";
+
+export type WorkViewDisplay = { layout: WorkLayout, group_by: WorkGroupBy, order_by: WorkOrderBy, properties: Array<WorkProperty>, };
 
 export type WorkItemQuery = { filters: WorkItemFilters, order_by: WorkOrderBy, };
 
@@ -278,13 +300,21 @@ export type CreateWorkItemRequest = { title: string, description?: string, state
  * A state of the repository's workflow; without one, the item takes
  * the first state in the group of `state`.
  */
-state_id?: string, };
+state_id?: string, pull_request?: string, agent?: string, };
 
 export type UpdateWorkItemRequest = { title?: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string | null, due_date?: string | null, estimate?: number | null, item_type?: string, project_id?: string | null, 
 /**
  * Moves the item to this state of its repository's workflow.
  */
-state_id?: string, };
+state_id?: string, 
+/**
+ * A `null` or empty text unlinks the pull request.
+ */
+pull_request?: string | null, 
+/**
+ * A `null` or empty text clears the agent.
+ */
+agent?: string | null, };
 
 export type WorkItemActivity = { id: bigint, work_item_id: string, 
 /**
