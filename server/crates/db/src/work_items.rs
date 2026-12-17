@@ -213,3 +213,57 @@ pub async fn activity(pool: &SqlitePool, id: &str) -> Result<Vec<ActivityRow>, D
         })
         .collect())
 }
+
+/// A session started from a work item (#489).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionLinkRow {
+    pub work_item_id: String,
+    pub session_id: String,
+    /// The session it was started under, for a sub-session.
+    pub parent_session_id: Option<String>,
+    pub linked_at: i64,
+}
+
+type SessionLinkTuple = (String, String, Option<String>, i64);
+
+fn link_row(
+    (work_item_id, session_id, parent_session_id, linked_at): SessionLinkTuple,
+) -> SessionLinkRow {
+    SessionLinkRow {
+        work_item_id,
+        session_id,
+        parent_session_id,
+        linked_at,
+    }
+}
+
+/// Links session `link.session_id` to work item `link.work_item_id`.
+pub async fn link_session(pool: &SqlitePool, link: &SessionLinkRow) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO work_item_sessions (work_item_id, session_id, parent_session_id, linked_at) \
+         VALUES (?1, ?2, ?3, ?4)",
+    )
+    .bind(&link.work_item_id)
+    .bind(&link.session_id)
+    .bind(&link.parent_session_id)
+    .bind(link.linked_at)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The sessions started from work item `id`, or from every item when `id`
+/// is `None`, oldest first.
+pub async fn session_links(
+    pool: &SqlitePool,
+    id: Option<&str>,
+) -> Result<Vec<SessionLinkRow>, DbError> {
+    let rows: Vec<SessionLinkTuple> = sqlx::query_as(
+        "SELECT work_item_id, session_id, parent_session_id, linked_at FROM work_item_sessions \
+         WHERE ?1 IS NULL OR work_item_id = ?1 ORDER BY linked_at, session_id",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(link_row).collect())
+}

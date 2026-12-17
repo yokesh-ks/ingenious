@@ -235,6 +235,37 @@ agent: string | null, created_at: bigint, updated_at: bigint, };
 
 export type WorkItemState = "backlog" | "todo" | "in_progress" | "done" | "cancelled";
 
+export type WorkSessionStatus = "running" | "needs_input" | "review" | "done" | "idle";
+
+export type WorkItemSession = { work_item_id: string, session: Session, 
+/**
+ * The session it was started under, for a sub-session.
+ */
+parent_session_id: string | null, status: WorkSessionStatus, 
+/**
+ * When it was started from the item.
+ */
+linked_at: number, };
+
+export type StartWorkSessionRequest = { 
+/**
+ * Starts a sub-session under this session of the same item.
+ */
+parent_session_id: string | null, 
+/**
+ * The first message; the item's number, title and description when
+ * absent.
+ */
+message: string | null, };
+
+export type ChecksState = "pending" | "passing" | "failing";
+
+export type WorkItemPullRequest = { pull_request: SessionPullRequest, 
+/**
+ * `None` when the pull request has no checks.
+ */
+checks: ChecksState | null, };
+
 export type WorkItemPriority = "urgent" | "high" | "medium" | "low" | "none";
 
 export type WorkStateGroup = "backlog" | "unstarted" | "started" | "completed" | "cancelled";

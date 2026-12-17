@@ -6405,6 +6405,94 @@
       "source": "6c3fe210cc5367d0",
       "status": "draft"
     },
+    "work.sessions.checksFailing": {
+      "source": "0035bad4669b9aa0",
+      "status": "draft"
+    },
+    "work.sessions.checksNone": {
+      "source": "ab385f23fb507c77",
+      "status": "draft"
+    },
+    "work.sessions.checksPassing": {
+      "source": "070b3e2710a923f3",
+      "status": "draft"
+    },
+    "work.sessions.checksPending": {
+      "source": "65b2184d357e5193",
+      "status": "draft"
+    },
+    "work.sessions.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "work.sessions.heading": {
+      "source": "5c18cae48b93138c",
+      "status": "draft"
+    },
+    "work.sessions.idle": {
+      "source": "c92905d14a9421f3",
+      "status": "draft"
+    },
+    "work.sessions.needsInput": {
+      "source": "499dd21785c61479",
+      "status": "draft"
+    },
+    "work.sessions.needsRepository": {
+      "source": "9aeaf2e97226db01",
+      "status": "draft"
+    },
+    "work.sessions.none": {
+      "source": "5609fdb516246b2b",
+      "status": "draft"
+    },
+    "work.sessions.prClosed": {
+      "source": "6dbbe2646b239ca5",
+      "status": "draft"
+    },
+    "work.sessions.prDraft": {
+      "source": "d600892f7fabe04c",
+      "status": "draft"
+    },
+    "work.sessions.prMerged": {
+      "source": "d336d406d716eff9",
+      "status": "draft"
+    },
+    "work.sessions.prOpen": {
+      "source": "1f7698c061c208c9",
+      "status": "draft"
+    },
+    "work.sessions.pullRequest": {
+      "source": "f06d3ff55ed1ef15",
+      "status": "draft"
+    },
+    "work.sessions.reading": {
+      "source": "6054e3fc0c47b70c",
+      "status": "draft"
+    },
+    "work.sessions.review": {
+      "source": "6effa621bace7581",
+      "status": "draft"
+    },
+    "work.sessions.running": {
+      "source": "85994a70cd39166c",
+      "status": "draft"
+    },
+    "work.sessions.start": {
+      "source": "be599479534c5f7f",
+      "status": "draft"
+    },
+    "work.sessions.startSub": {
+      "source": "f1059d2815907d8b",
+      "status": "draft"
+    },
+    "work.sessions.subSessions": {
+      "source": "4b4a68580cbebfc5",
+      "status": "draft"
+    },
+    "work.sessions.times": {
+      "source": "f1055c5e6a5dd239",
+      "status": "draft"
+    },
     "work.sidebar.analytics": {
       "source": "2c2b04f2561a1d4b",
       "status": "draft"

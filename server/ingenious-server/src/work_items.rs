@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use api_types::{
     CreateWorkItemRequest, CreateWorkStateRequest, CreateWorkViewRequest, ReorderWorkStatesRequest,
-    UpdateWorkItemRequest, UpdateWorkStateRequest, UpdateWorkViewRequest, WorkItem,
-    WorkItemActivity, WorkItemQuery, WorkState, WorkView,
+    SessionEvent, StartWorkSessionRequest, UpdateWorkItemRequest, UpdateWorkStateRequest,
+    UpdateWorkViewRequest, WorkItem, WorkItemActivity, WorkItemPullRequest, WorkItemQuery,
+    WorkItemSession, WorkState, WorkView,
 };
 use axum::{
     extract::{Path, State},
@@ -26,6 +27,12 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/work-items", get(list).post(create))
         .route("/work-items/{id}", get(read).patch(update).delete(delete))
         .route("/work-items/{id}/activity", get(activity))
+        .route(
+            "/work-items/{id}/sessions",
+            get(item_sessions).post(start_session),
+        )
+        .route("/work-items/{id}/pull-request", get(item_pull_request))
+        .route("/work-item-sessions", get(all_sessions))
         .route(
             "/projects/{id}/work-states",
             get(list_states).post(create_state),
@@ -126,6 +133,174 @@ async fn activity(
     Path(id): Path<String>,
 ) -> ApiResult<Vec<WorkItemActivity>> {
     Ok(Json(work_items::activity(&state.db, &id).await?))
+}
+
+/// The sessions started from the items in `links`, as their cards show
+/// them. A session that can no longer be read is left out.
+async fn linked(
+    state: &AppState,
+    links: Vec<db::work_items::SessionLinkRow>,
+) -> Result<Vec<WorkItemSession>, ApiFailure> {
+    let mut items: std::collections::HashMap<String, WorkItem> = Default::default();
+    let mut out = Vec::with_capacity(links.len());
+    for link in links {
+        if !items.contains_key(&link.work_item_id) {
+            let item = work_items::get(&state.db, &link.work_item_id).await?;
+            items.insert(link.work_item_id.clone(), item);
+        }
+        let item = &items[&link.work_item_id];
+        let Ok(mut session) = services::projects::get_session(&state.db, &link.session_id).await
+        else {
+            continue;
+        };
+        session.running = state.agent.is_running(&session.id);
+        session.awaiting_approval = state.agent.is_awaiting_approval(&session.id);
+        let has_pull_request = db::session_pull_request(&state.db, &session.id)
+            .await
+            .map_err(|e| ApiFailure::internal(e.to_string()))?
+            .is_some();
+        out.push(WorkItemSession {
+            status: work_items::session_status(item, &session, has_pull_request),
+            work_item_id: link.work_item_id,
+            session,
+            parent_session_id: link.parent_session_id,
+            linked_at: link.linked_at,
+        });
+    }
+    Ok(out)
+}
+
+/// The sessions started from the item, oldest first.
+async fn item_sessions(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<WorkItemSession>> {
+    work_items::get(&state.db, &id).await?;
+    let links = db::work_items::session_links(&state.db, Some(&id))
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    Ok(Json(linked(&state, links).await?))
+}
+
+/// Every session started from a work item, for the board's cards.
+async fn all_sessions(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkItemSession>> {
+    let links = db::work_items::session_links(&state.db, None)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    Ok(Json(linked(&state, links).await?))
+}
+
+/// Starts a session on the item's repository, links it to the item and
+/// sends it the item as its first message (PRD 2.0 §8.2). With a parent,
+/// the new session is a sub-session of that one.
+async fn start_session(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    body: Option<Json<StartWorkSessionRequest>>,
+) -> ApiResult<WorkItemSession> {
+    let body = body.map(|Json(body)| body).unwrap_or_default();
+    let item = work_items::get(&state.db, &id).await?;
+    let Some(project_id) = item.project_id.clone() else {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "choose a repository for this work item before starting a session",
+        ));
+    };
+    if let Some(parent) = &body.parent_session_id {
+        let links = db::work_items::session_links(&state.db, Some(&id))
+            .await
+            .map_err(|e| ApiFailure::internal(e.to_string()))?;
+        if !links.iter().any(|link| &link.session_id == parent) {
+            return Err(ApiFailure::new(
+                StatusCode::BAD_REQUEST,
+                "a sub-session starts under a session of the same work item",
+            ));
+        }
+    }
+    let Json(session) =
+        crate::projects::create_session(State(state.clone()), Path(project_id), None).await?;
+    let now = services::projects::now_ms();
+    db::work_items::link_session(
+        &state.db,
+        &db::work_items::SessionLinkRow {
+            work_item_id: id.clone(),
+            session_id: session.id.clone(),
+            parent_session_id: body.parent_session_id.clone(),
+            linked_at: now,
+        },
+    )
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    let item = match (&item.agent, &session.model) {
+        (None, Some(model)) => {
+            let patch = UpdateWorkItemRequest {
+                agent: Some(Some(model.model.clone())),
+                ..Default::default()
+            };
+            work_items::update(&state.db, &id, patch, now).await?
+        }
+        _ => item,
+    };
+    let message = body
+        .message
+        .filter(|text| !text.trim().is_empty())
+        .unwrap_or_else(|| work_items::session_message(&item));
+    if let Err(err) = services::projects::record_message(&state.db, &session.id, &message).await {
+        tracing::warn!(%err, session = %session.id, "cannot record a work item session's message");
+    }
+    if let Err(err) = state.agent.send_message(&session.id, &message) {
+        state.events.publish(SessionEvent::Error {
+            session_id: session.id.clone(),
+            message: format!("The session could not start: {err}"),
+        });
+    }
+    let mut out = linked(
+        &state,
+        vec![db::work_items::SessionLinkRow {
+            work_item_id: id,
+            session_id: session.id,
+            parent_session_id: body.parent_session_id,
+            linked_at: now,
+        }],
+    )
+    .await?;
+    out.pop()
+        .map(Json)
+        .ok_or_else(|| ApiFailure::internal("the new session cannot be read"))
+}
+
+/// The item's pull request as GitHub reports it now, with its checks: its
+/// own link, or else the one opened from one of its sessions; `null` when
+/// it has neither.
+async fn item_pull_request(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Option<WorkItemPullRequest>> {
+    let item = work_items::get(&state.db, &id).await?;
+    let mut target = item
+        .pull_request
+        .as_deref()
+        .and_then(crate::github::parse_pull_request_link);
+    if target.is_none() {
+        let links = db::work_items::session_links(&state.db, Some(&id))
+            .await
+            .map_err(|e| ApiFailure::internal(e.to_string()))?;
+        for link in links.iter().rev() {
+            if let Some(pr) = db::session_pull_request(&state.db, &link.session_id)
+                .await
+                .map_err(|e| ApiFailure::internal(e.to_string()))?
+            {
+                target = Some((pr.owner, pr.repo, pr.number));
+                break;
+            }
+        }
+    }
+    let Some((owner, repo, number)) = target else {
+        return Ok(Json(None));
+    };
+    Ok(Json(Some(
+        crate::github::pull_request_with_checks(&state, &owner, &repo, number).await?,
+    )))
 }
 
 /// The items that pass the filters, in the order asked for.
@@ -229,6 +404,170 @@ mod tests {
             terminals: Default::default(),
             settings: Default::default(),
         })
+    }
+
+    struct NoModel;
+    impl agent::model::ModelClient for NoModel {
+        fn stream(
+            &self,
+            _: agent::model::ModelRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<agent::model::ModelEvent, agent::model::ModelError>>
+        {
+            tokio::sync::mpsc::channel(1).1
+        }
+    }
+
+    /// A stand-in for GitHub with pull request 12 on acme/widgets, whose
+    /// head has one passing and one running check.
+    async fn fake_github() -> String {
+        use axum::routing::get;
+        let app = Router::new()
+            .route(
+                "/repos/acme/widgets/pulls/12",
+                get(|| async {
+                    Json(serde_json::json!({
+                        "number": 12,
+                        "html_url": "https://github.com/acme/widgets/pull/12",
+                        "title": "Fix login",
+                        "state": "open",
+                        "head": { "sha": "abc" },
+                    }))
+                }),
+            )
+            .route(
+                "/repos/acme/widgets/commits/abc/check-runs",
+                get(|| async {
+                    Json(serde_json::json!({ "check_runs": [
+                        { "status": "completed", "conclusion": "success" },
+                        { "status": "in_progress", "conclusion": null },
+                    ]}))
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn a_work_item_starts_linked_sessions_and_reads_its_pull_request() {
+        crate::test_support::chat_data_dir();
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::new(Arc::new(NoModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: crate::settings::Settings {
+                github_api: Some(fake_github().await),
+                ..Default::default()
+            },
+        });
+        let folder = std::env::temp_dir().join(format!("ig-work-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        let project = services::projects::open_project(&state.db, folder.to_str().unwrap())
+            .await
+            .unwrap();
+
+        let Json(loose) = create(
+            State(state.clone()),
+            Json(CreateWorkItemRequest {
+                title: "Somewhere".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+        let refused = start_session(State(state.clone()), Path(loose.id), None)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.into_response().status(), StatusCode::BAD_REQUEST);
+
+        let Json(item) = create(
+            State(state.clone()),
+            Json(CreateWorkItemRequest {
+                title: "Fix login".into(),
+                project_id: Some(project.id.clone()),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(main) = start_session(State(state.clone()), Path(item.id.clone()), None)
+            .await
+            .unwrap();
+        assert_eq!(main.work_item_id, item.id);
+        assert_eq!(
+            main.session.project_id.as_deref(),
+            Some(project.id.as_str())
+        );
+        assert_eq!(main.parent_session_id, None);
+
+        let Json(sub) = start_session(
+            State(state.clone()),
+            Path(item.id.clone()),
+            Some(Json(StartWorkSessionRequest {
+                parent_session_id: Some(main.session.id.clone()),
+                message: Some("Review the fix".into()),
+            })),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            sub.parent_session_id.as_deref(),
+            Some(main.session.id.as_str())
+        );
+        let stranger = start_session(
+            State(state.clone()),
+            Path(item.id.clone()),
+            Some(Json(StartWorkSessionRequest {
+                parent_session_id: Some("nope".into()),
+                message: None,
+            })),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(stranger.into_response().status(), StatusCode::BAD_REQUEST);
+
+        let Json(listed) = item_sessions(State(state.clone()), Path(item.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(
+            listed
+                .iter()
+                .map(|s| s.session.id.clone())
+                .collect::<Vec<_>>(),
+            vec![main.session.id.clone(), sub.session.id.clone()]
+        );
+        let Json(all) = all_sessions(State(state.clone())).await.unwrap();
+        assert_eq!(all.len(), 2);
+
+        let Json(none) = item_pull_request(State(state.clone()), Path(item.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(none, None);
+        let patch: UpdateWorkItemRequest = serde_json::from_value(serde_json::json!({
+            "pull_request": "https://github.com/acme/widgets/pull/12",
+        }))
+        .unwrap();
+        let _ = update(State(state.clone()), Path(item.id.clone()), Json(patch))
+            .await
+            .unwrap();
+        let Json(pr) = item_pull_request(State(state.clone()), Path(item.id.clone()))
+            .await
+            .unwrap();
+        let pr = pr.unwrap();
+        assert_eq!(pr.pull_request.number, 12);
+        assert_eq!(pr.pull_request.title, "Fix login");
+        assert_eq!(pr.checks, Some(api_types::ChecksState::Pending));
+        let Json(listed) = item_sessions(State(state.clone()), Path(item.id.clone()))
+            .await
+            .unwrap();
+        assert!(listed.iter().all(|s| matches!(
+            s.status,
+            api_types::WorkSessionStatus::Review | api_types::WorkSessionStatus::Running
+        )));
+        std::fs::remove_dir_all(folder).ok();
     }
 
     #[tokio::test]

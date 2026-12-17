@@ -426,6 +426,38 @@ fn note<T: PartialEq>(
     }
 }
 
+/// Where a session started from `item` stands for its card: working,
+/// waiting for the user, in review once a pull request is linked, done
+/// with the item, or idle.
+pub fn session_status(
+    item: &WorkItem,
+    session: &api_types::Session,
+    has_pull_request: bool,
+) -> api_types::WorkSessionStatus {
+    use api_types::WorkSessionStatus as Status;
+    if session.running {
+        Status::Running
+    } else if session.awaiting_approval {
+        Status::NeedsInput
+    } else if matches!(item.state, WorkItemState::Done | WorkItemState::Cancelled) {
+        Status::Done
+    } else if has_pull_request || item.pull_request.is_some() {
+        Status::Review
+    } else {
+        Status::Idle
+    }
+}
+
+/// The first message of a session started from `item`.
+pub fn session_message(item: &WorkItem) -> String {
+    let mut text = format!("Work on work item #{}: {}", item.number, item.title);
+    if !item.description.trim().is_empty() {
+        text.push_str("\n\n");
+        text.push_str(item.description.trim());
+    }
+    text
+}
+
 /// Changes the fields `patch` names and records each one that changed.
 pub async fn update(
     pool: &SqlitePool,
@@ -579,6 +611,58 @@ pub async fn activity(pool: &SqlitePool, id: &str) -> Result<Vec<WorkItemActivit
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_shows_running_waiting_review_done_or_idle() {
+        use api_types::WorkSessionStatus as Status;
+        let session = |running: bool, awaiting: bool| -> api_types::Session {
+            serde_json::from_value(serde_json::json!({
+                "id": "s", "project_id": "p", "kind": "project", "folder": null,
+                "title": "t", "created_at": 1, "updated_at": 1, "running": running,
+                "awaiting_approval": awaiting, "model": null, "approval_mode": "ask",
+                "pinned": false, "archived": false,
+            }))
+            .unwrap()
+        };
+        let mut item: WorkItem = serde_json::from_value(serde_json::json!({
+            "id": "i", "number": 4, "title": "Fix login", "description": "It fails\n",
+            "state": "todo", "priority": "none", "labels": [], "start_date": null,
+            "due_date": null, "estimate": null, "item_type": "task", "project_id": "p",
+            "state_id": null, "pull_request": null, "agent": null,
+            "created_at": 1, "updated_at": 1,
+        }))
+        .unwrap();
+        assert_eq!(
+            session_status(&item, &session(true, true), true),
+            Status::Running
+        );
+        assert_eq!(
+            session_status(&item, &session(false, true), true),
+            Status::NeedsInput
+        );
+        assert_eq!(
+            session_status(&item, &session(false, false), false),
+            Status::Idle
+        );
+        assert_eq!(
+            session_status(&item, &session(false, false), true),
+            Status::Review
+        );
+        item.pull_request = Some("#12".into());
+        assert_eq!(
+            session_status(&item, &session(false, false), false),
+            Status::Review
+        );
+        item.state = WorkItemState::Done;
+        assert_eq!(
+            session_status(&item, &session(false, false), true),
+            Status::Done
+        );
+        assert_eq!(
+            session_message(&item),
+            "Work on work item #4: Fix login\n\nIt fails"
+        );
+    }
 
     async fn pool() -> SqlitePool {
         db::connect(":memory:").await.unwrap()

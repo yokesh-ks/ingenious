@@ -1243,7 +1243,7 @@ fn unusable_model(err: ModelError) -> ApiFailure {
 /// own new git worktree when the body asks for one. Refused before anything
 /// is stored when no configured provider can serve it or the worktree
 /// cannot be made.
-async fn create_session(
+pub(crate) async fn create_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     body: Option<Json<CreateSessionRequest>>,

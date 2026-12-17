@@ -401,3 +401,75 @@ mod tests {
         }
     }
 }
+
+/// Where a session started from a work item stands, as its card shows it
+/// (PRD 2.0 §8.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkSessionStatus {
+    /// The agent is working.
+    Running,
+    /// An approval or a question waits for the user.
+    NeedsInput,
+    /// The work has a pull request waiting for review.
+    Review,
+    /// The work item is done or cancelled.
+    Done,
+    /// Nothing is happening.
+    Idle,
+}
+
+impl WorkSessionStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::NeedsInput => "needs_input",
+            Self::Review => "review",
+            Self::Done => "done",
+            Self::Idle => "idle",
+        }
+    }
+}
+
+/// A session started from a work item (#489).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkItemSession {
+    pub work_item_id: String,
+    pub session: crate::Session,
+    /// The session it was started under, for a sub-session.
+    pub parent_session_id: Option<String>,
+    pub status: WorkSessionStatus,
+    /// When it was started from the item.
+    #[ts(type = "number")]
+    pub linked_at: i64,
+}
+
+/// Body of `POST /api/work-items/{id}/sessions`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct StartWorkSessionRequest {
+    /// Starts a sub-session under this session of the same item.
+    #[serde(default)]
+    pub parent_session_id: Option<String>,
+    /// The first message; the item's number, title and description when
+    /// absent.
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+/// Where a pull request's checks stand on GitHub.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ChecksState {
+    Pending,
+    Passing,
+    Failing,
+}
+
+/// Body of `GET /api/work-items/{id}/pull-request`: the item's pull request
+/// as GitHub reports it now, with its checks; `null` when it has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkItemPullRequest {
+    pub pull_request: crate::SessionPullRequest,
+    /// `None` when the pull request has no checks.
+    pub checks: Option<ChecksState>,
+}

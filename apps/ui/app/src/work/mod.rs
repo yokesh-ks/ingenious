@@ -2,6 +2,7 @@
 //! and a panel to change an item's fields and read what changed (#483).
 
 pub mod board;
+pub mod sessions;
 pub mod sidebar;
 pub mod views;
 pub mod workflow;
@@ -10,8 +11,8 @@ use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
     CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemFilters,
-    WorkItemPriority, WorkItemQuery, WorkItemState, WorkLayout, WorkProperty, WorkView,
-    WorkViewDisplay,
+    WorkItemPriority, WorkItemPullRequest, WorkItemQuery, WorkItemSession, WorkItemState,
+    WorkLayout, WorkProperty, WorkView, WorkViewDisplay,
 };
 
 use crate::host::use_host;
@@ -168,6 +169,49 @@ pub fn WorkPage(#[props(default)] view: Option<WorkView>) -> Element {
         }
     });
 
+    // The board's cards show each item's sessions and its pull request's
+    // checks (#489).
+    let mut linked = use_signal(Vec::<WorkItemSession>::new);
+    let mut pull_requests =
+        use_signal(std::collections::HashMap::<String, WorkItemPullRequest>::new);
+    let with_pull_request = use_memo(move || match &*items.read() {
+        Load::Ready(all) => all
+            .iter()
+            .filter(|i| i.pull_request.is_some())
+            .map(|i| i.id.clone())
+            .collect::<Vec<_>>(),
+        _ => Vec::new(),
+    });
+    let board_host = host.clone();
+    let _board = use_resource(move || {
+        let host = board_host.clone();
+        let board = display().layout == WorkLayout::Board;
+        let mut ids = with_pull_request();
+        async move {
+            if !board {
+                return;
+            }
+            let found = host
+                .get::<Vec<WorkItemSession>>("/api/work-item-sessions")
+                .await
+                .unwrap_or_default();
+            for session in &found {
+                if !ids.contains(&session.work_item_id) {
+                    ids.push(session.work_item_id.clone());
+                }
+            }
+            linked.set(found);
+            let mut found = std::collections::HashMap::new();
+            for id in ids {
+                let path = format!("{}/pull-request", item_path(&id));
+                if let Ok(Some(pr)) = host.get::<Option<WorkItemPullRequest>>(&path).await {
+                    found.insert(id, pr);
+                }
+            }
+            pull_requests.set(found);
+        }
+    });
+
     let create_host = host.clone();
     let mut create = move || {
         let text = title().trim().to_owned();
@@ -276,6 +320,8 @@ pub fn WorkPage(#[props(default)] view: Option<WorkView>) -> Element {
                 if display().layout == WorkLayout::Board {
                     board::WorkBoard {
                         items: items(),
+                        sessions: linked(),
+                        pull_requests: pull_requests(),
                         selected: selected(),
                         onselect: move |id: String| selected.set(Some(id)),
                         onmove: move_item,
@@ -729,6 +775,7 @@ pub fn WorkItemPanel(
                     }
                 }
             }
+            sessions::WorkItemSessions { item: item.clone() }
             h3 { class: "pt-2 text-sm font-medium", {t("work.panel.activity")} }
             ActivityList { activity: activity() }
         }

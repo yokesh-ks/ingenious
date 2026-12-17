@@ -2,8 +2,11 @@
 //! between columns to change their state.
 
 use dioxus::prelude::*;
-use protocol::types::{WorkItem, WorkItemState};
+use std::collections::HashMap;
 
+use protocol::types::{WorkItem, WorkItemPullRequest, WorkItemSession, WorkItemState};
+
+use super::sessions::{PullRequestStatus, SessionsSummary};
 use super::{PullRequestLink, priority_label, state_label};
 use crate::i18n::{t, tf};
 use crate::settings::{Failure, INPUT, Load};
@@ -25,6 +28,12 @@ pub fn WorkBoard(
     selected: Option<String>,
     onselect: EventHandler<String>,
     onmove: EventHandler<(String, WorkItemState)>,
+    /// The sessions started from the items (#489).
+    #[props(default)]
+    sessions: Vec<WorkItemSession>,
+    /// Each item's pull request as GitHub reports it, by item id.
+    #[props(default)]
+    pull_requests: HashMap<String, WorkItemPullRequest>,
 ) -> Element {
     let mut dragging = use_signal(|| None::<(String, WorkItemState)>);
     let mut over = use_signal(|| None::<WorkItemState>);
@@ -73,6 +82,8 @@ pub fn WorkBoard(
                         WorkCard {
                             key: "{item.id}",
                             open: selected.as_deref() == Some(item.id.as_str()),
+                            sessions: sessions.iter().filter(|s| s.work_item_id == item.id).cloned().collect::<Vec<_>>(),
+                            pull_request: pull_requests.get(&item.id).cloned(),
                             item: item.clone(),
                             onselect,
                             onmove,
@@ -99,6 +110,8 @@ fn WorkCard(
     onmove: EventHandler<(String, WorkItemState)>,
     ondragstart: EventHandler<String>,
     ondragend: EventHandler<()>,
+    #[props(default)] sessions: Vec<WorkItemSession>,
+    #[props(default)] pull_request: Option<WorkItemPullRequest>,
 ) -> Element {
     let id = item.id.clone();
     let drag_id = item.id.clone();
@@ -126,9 +139,15 @@ fn WorkCard(
                     }
                 }
             }
+            if let Some(pr) = pull_request.clone() {
+                PullRequestStatus { pull_request: pr }
+            }
+            SessionsSummary { sessions }
             if item.pull_request.is_some() || item.agent.is_some() {
                 div { class: "flex flex-wrap items-center gap-2",
-                    PullRequestLink { pull_request: item.pull_request.clone() }
+                    if pull_request.is_none() {
+                        PullRequestLink { pull_request: item.pull_request.clone() }
+                    }
                     if let Some(agent) = item.agent.clone() {
                         span { class: SMALL, "data-agent": "{agent}", {tf("work.board.agent", &[("agent", &agent)])} }
                     }
