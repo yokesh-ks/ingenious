@@ -3,11 +3,13 @@
 
 use api_types::{
     CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemPriority,
-    WorkItemState,
+    WorkItemState, WorkStateGroup,
 };
 use db::work_items::{self as store, ActivityRow, Change, WorkItemRow};
 use db::DbError;
 use sqlx::SqlitePool;
+
+use crate::work_states::{self, WorkStateError};
 
 /// The longest title, label and type a work item takes.
 const MAX_TITLE: usize = 500;
@@ -53,6 +55,7 @@ fn item(row: WorkItemRow) -> WorkItem {
         estimate: row.estimate,
         item_type: row.item_type,
         project_id: row.project_id,
+        state_id: row.state_id,
         created_at: row.created_at,
         updated_at: row.updated_at,
     }
@@ -144,6 +147,65 @@ async fn check_project(pool: &SqlitePool, project: &Option<String>) -> Result<()
     Ok(())
 }
 
+impl From<WorkStateError> for WorkItemError {
+    fn from(err: WorkStateError) -> Self {
+        match err {
+            WorkStateError::Db(e) => WorkItemError::Db(e),
+            WorkStateError::Invalid(text) => WorkItemError::Invalid(text),
+            other => WorkItemError::Invalid(other.to_string()),
+        }
+    }
+}
+
+/// The plain state and workflow state an item in `project` takes: the
+/// state `chosen`, else `keep` while it is in the group of `fallback`,
+/// else the first state in that group. Without a repository the item has
+/// only its plain state.
+async fn place(
+    pool: &SqlitePool,
+    project: &Option<String>,
+    chosen: Option<String>,
+    keep: Option<String>,
+    fallback: WorkItemState,
+    now: i64,
+) -> Result<(String, Option<String>), WorkItemError> {
+    let Some(project) = project else {
+        if chosen.is_some() {
+            return Err(invalid("a workflow state needs a repository"));
+        }
+        return Ok((fallback.as_str().to_owned(), None));
+    };
+    let states = work_states::list(pool, project, now).await?;
+    let group = WorkStateGroup::of(fallback);
+    let state = match chosen {
+        Some(id) => states
+            .iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| invalid("that state is not in this repository's workflow"))?,
+        None => states
+            .iter()
+            .find(|s| Some(&s.id) == keep.as_ref() && s.group == group)
+            .or_else(|| states.iter().find(|s| s.group == group))
+            .or(states.first())
+            .ok_or_else(|| invalid("this repository's workflow has no states"))?,
+    };
+    Ok((
+        state.group.state().as_str().to_owned(),
+        Some(state.id.clone()),
+    ))
+}
+
+/// The name of the workflow state `id`, for the activity.
+async fn state_name(
+    pool: &SqlitePool,
+    id: &Option<String>,
+) -> Result<Option<String>, WorkItemError> {
+    match id {
+        Some(id) => Ok(db::work_states::get(pool, id).await?.map(|s| s.name)),
+        None => Ok(None),
+    }
+}
+
 fn check_dates(row: &WorkItemRow) -> Result<(), WorkItemError> {
     if let (Some(start), Some(due)) = (&row.start_date, &row.due_date) {
         if start > due {
@@ -160,7 +222,8 @@ pub async fn create(
     request: CreateWorkItemRequest,
     now: i64,
 ) -> Result<WorkItem, WorkItemError> {
-    let row = WorkItemRow {
+    let fallback = request.state.unwrap_or(WorkItemState::Backlog);
+    let mut row = WorkItemRow {
         id: new_id()?,
         number: 0,
         title: clean_title(&request.title)?,
@@ -169,11 +232,7 @@ pub async fn create(
             .unwrap_or_default()
             .trim_end()
             .to_owned(),
-        state: request
-            .state
-            .unwrap_or(WorkItemState::Backlog)
-            .as_str()
-            .to_owned(),
+        state: fallback.as_str().to_owned(),
         priority: request
             .priority
             .unwrap_or(WorkItemPriority::None)
@@ -185,11 +244,21 @@ pub async fn create(
         estimate: clean_estimate(request.estimate)?,
         item_type: clean_type(request.item_type.as_deref().unwrap_or("task"))?,
         project_id: request.project_id.filter(|p| !p.is_empty()),
+        state_id: None,
         created_at: now,
         updated_at: now,
     };
     check_dates(&row)?;
     check_project(pool, &row.project_id).await?;
+    (row.state, row.state_id) = place(
+        pool,
+        &row.project_id,
+        request.state_id.filter(|s| !s.is_empty()),
+        None,
+        fallback,
+        now,
+    )
+    .await?;
     Ok(item(store::insert(pool, row).await?))
 }
 
@@ -234,6 +303,7 @@ pub async fn update(
     if let Some(description) = patch.description {
         new.description = description.trim_end().to_owned();
     }
+    let state_given = patch.state.is_some();
     if let Some(state) = patch.state {
         new.state = state.as_str().to_owned();
     }
@@ -259,8 +329,16 @@ pub async fn update(
         new.project_id = project.filter(|p| !p.is_empty());
     }
     check_dates(&new)?;
-    if new.project_id != old.project_id {
+    let moved = new.project_id != old.project_id;
+    if moved {
         check_project(pool, &new.project_id).await?;
+    }
+    let chosen = patch.state_id.filter(|s| !s.is_empty());
+    if chosen.is_some() || moved || (state_given && new.project_id.is_some()) {
+        let fallback = WorkItemState::parse(&new.state).unwrap_or(WorkItemState::Backlog);
+        let keep = if moved { None } else { old.state_id.clone() };
+        (new.state, new.state_id) =
+            place(pool, &new.project_id, chosen, keep, fallback, now).await?;
     }
     let mut changes = Vec::new();
     let text = |v: &String| Some(v.clone());
@@ -273,6 +351,13 @@ pub async fn update(
         text,
     );
     note(&mut changes, "state", &old.state, &new.state, text);
+    if old.state_id != new.state_id {
+        changes.push((
+            "workflow_state".to_owned(),
+            state_name(pool, &old.state_id).await?,
+            state_name(pool, &new.state_id).await?,
+        ));
+    }
     note(&mut changes, "priority", &old.priority, &new.priority, text);
     note(&mut changes, "labels", &old.labels, &new.labels, text);
     note(
@@ -490,5 +575,114 @@ mod tests {
             update(&pool, "missing", UpdateWorkItemRequest::default(), 1).await,
             Err(WorkItemError::NotFound)
         ));
+    }
+    #[tokio::test]
+    async fn items_in_a_repository_use_its_workflow() {
+        let pool = pool().await;
+        let project = db::upsert_project(&pool, "/tmp/repo", "repo", 1)
+            .await
+            .unwrap()
+            .id;
+        let created = create(
+            &pool,
+            CreateWorkItemRequest {
+                title: "Ship".into(),
+                state: Some(WorkItemState::InProgress),
+                project_id: Some(project.clone()),
+                ..Default::default()
+            },
+            2,
+        )
+        .await
+        .unwrap();
+        let states = work_states::list(&pool, &project, 2).await.unwrap();
+        assert_eq!(created.state_id.as_deref(), Some(states[2].id.as_str()));
+        assert_eq!(created.state, WorkItemState::InProgress);
+
+        let review = work_states::create(
+            &pool,
+            &project,
+            api_types::CreateWorkStateRequest {
+                name: "Review".into(),
+                group: WorkStateGroup::Started,
+            },
+            3,
+        )
+        .await
+        .unwrap();
+        let moved = update(
+            &pool,
+            &created.id,
+            UpdateWorkItemRequest {
+                state_id: Some(review.id.clone()),
+                ..Default::default()
+            },
+            4,
+        )
+        .await
+        .unwrap();
+        assert_eq!(moved.state_id.as_deref(), Some(review.id.as_str()));
+        assert_eq!(moved.state, WorkItemState::InProgress);
+        let log = activity(&pool, &created.id).await.unwrap();
+        let last = log.last().unwrap();
+        assert_eq!(
+            (
+                last.field.as_str(),
+                last.from.as_deref(),
+                last.to.as_deref()
+            ),
+            ("workflow_state", Some("In Progress"), Some("Review"))
+        );
+
+        // A plain state picks that group's first state; the same group keeps it.
+        let same = update(
+            &pool,
+            &created.id,
+            UpdateWorkItemRequest {
+                state: Some(WorkItemState::InProgress),
+                ..Default::default()
+            },
+            5,
+        )
+        .await
+        .unwrap();
+        assert_eq!(same.state_id.as_deref(), Some(review.id.as_str()));
+        let done = update(
+            &pool,
+            &created.id,
+            UpdateWorkItemRequest {
+                state: Some(WorkItemState::Done),
+                ..Default::default()
+            },
+            6,
+        )
+        .await
+        .unwrap();
+        assert_eq!(done.state_id.as_deref(), Some(states[3].id.as_str()));
+
+        // Leaving the repository leaves its workflow too.
+        let out = update(
+            &pool,
+            &created.id,
+            UpdateWorkItemRequest {
+                project_id: Some(None),
+                ..Default::default()
+            },
+            7,
+        )
+        .await
+        .unwrap();
+        assert_eq!((out.state_id, out.state), (None, WorkItemState::Done));
+        let elsewhere = create(
+            &pool,
+            CreateWorkItemRequest {
+                title: "Loose".into(),
+                state_id: Some(review.id),
+                ..Default::default()
+            },
+            8,
+        )
+        .await;
+        assert!(matches!(elsewhere, Err(WorkItemError::Invalid(_))));
     }
 }

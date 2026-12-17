@@ -218,15 +218,47 @@ item_type: string,
 /**
  * The repository it belongs to, by project id.
  */
-project_id: string | null, created_at: bigint, updated_at: bigint, };
+project_id: string | null, 
+/**
+ * The repository workflow state it stands in, when it has a
+ * repository.
+ */
+state_id: string | null, created_at: bigint, updated_at: bigint, };
 
 export type WorkItemState = "backlog" | "todo" | "in_progress" | "done" | "cancelled";
 
 export type WorkItemPriority = "urgent" | "high" | "medium" | "low" | "none";
 
-export type CreateWorkItemRequest = { title: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string, due_date?: string, estimate?: number, item_type?: string, project_id?: string, };
+export type WorkStateGroup = "backlog" | "unstarted" | "started" | "completed" | "cancelled";
 
-export type UpdateWorkItemRequest = { title?: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string | null, due_date?: string | null, estimate?: number | null, item_type?: string, project_id?: string | null, };
+export type WorkState = { id: string, 
+/**
+ * The repository, by project id.
+ */
+project_id: string, name: string, group: WorkStateGroup, 
+/**
+ * Its place in the workflow, counted from 0.
+ */
+position: bigint, created_at: bigint, };
+
+export type CreateWorkStateRequest = { name: string, group: WorkStateGroup, };
+
+export type UpdateWorkStateRequest = { name?: string, group?: WorkStateGroup, };
+
+export type ReorderWorkStatesRequest = { ids: Array<string>, };
+
+export type CreateWorkItemRequest = { title: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string, due_date?: string, estimate?: number, item_type?: string, project_id?: string, 
+/**
+ * A state of the repository's workflow; without one, the item takes
+ * the first state in the group of `state`.
+ */
+state_id?: string, };
+
+export type UpdateWorkItemRequest = { title?: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string | null, due_date?: string | null, estimate?: number | null, item_type?: string, project_id?: string | null, 
+/**
+ * Moves the item to this state of its repository's workflow.
+ */
+state_id?: string, };
 
 export type WorkItemActivity = { id: bigint, work_item_id: string, 
 /**

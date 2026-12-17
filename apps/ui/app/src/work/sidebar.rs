@@ -272,7 +272,11 @@ pub fn WorkspacePageView(page: String) -> Element {
     rsx! {
         div { class: "flex h-full flex-col gap-4 p-6", "data-workspace-page": "{entry.slug}",
             h1 { class: "font-display text-2xl font-bold", {t(entry.label)} }
-            p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }
+            if entry.slug == WORKSPACE[0].slug {
+                super::workflow::RepositoriesPage {}
+            } else {
+                p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }
+            }
         }
     }
 }

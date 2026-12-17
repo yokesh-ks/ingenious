@@ -2,6 +2,7 @@
 //! and a panel to change an item's fields and read what changed (#483).
 
 pub mod sidebar;
+pub mod workflow;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
@@ -56,6 +57,7 @@ fn field_label(field: &str) -> String {
         "estimate" => t("work.field.estimate"),
         "item_type" => t("work.field.itemType"),
         "project_id" => t("work.field.project"),
+        "workflow_state" => t("work.field.workflowState"),
         other => other.to_owned(),
     }
 }
@@ -237,6 +239,41 @@ pub fn WorkPage() -> Element {
     }
 }
 
+/// The repository an item belongs to, or none.
+#[component]
+fn RepositoryPicker(current: Option<String>, onpick: EventHandler<Option<String>>) -> Element {
+    let host = use_host();
+    let projects = use_resource(move || {
+        let host = host.clone();
+        async move {
+            host.get::<Vec<protocol::types::Project>>("/api/projects")
+                .await
+        }
+    });
+    let found = match &*projects.read() {
+        Some(Ok(all)) => all.clone(),
+        _ => Vec::new(),
+    };
+    rsx! {
+        select {
+            class: INPUT,
+            onchange: move |e| {
+                let value = e.value();
+                onpick.call((!value.is_empty()).then_some(value));
+            },
+            option { value: "", selected: current.is_none(), {t("work.panel.noRepository")} }
+            for project in found {
+                option {
+                    key: "{project.id}",
+                    value: "{project.id}",
+                    selected: current.as_deref() == Some(project.id.as_str()),
+                    {project.name.clone()}
+                }
+            }
+        }
+    }
+}
+
 /// The list of items as it loaded, with the open one marked.
 #[component]
 pub fn WorkList(
@@ -355,6 +392,7 @@ pub fn WorkItemPanel(
         });
     };
 
+    let (mut s9, mut s10) = (save.clone(), save.clone());
     let (mut s1, mut s2, mut s3, mut s4, mut s5, mut s6, mut s7, mut s8) = (
         save.clone(),
         save.clone(),
@@ -400,20 +438,40 @@ pub fn WorkItemPanel(
             }
             div { class: "grid grid-cols-2 gap-3",
                 label { class: LABEL,
-                    {t("work.field.state")}
-                    select {
-                        class: INPUT,
-                        onchange: move |e| {
-                            if let Some(state) = WorkItemState::parse(&e.value()) {
-                                s3(UpdateWorkItemRequest { state: Some(state), ..Default::default() });
-                            }
+                    {t("work.field.project")}
+                    RepositoryPicker {
+                        current: item.project_id.clone(),
+                        onpick: move |project: Option<String>| {
+                            s9(UpdateWorkItemRequest { project_id: Some(project), ..Default::default() })
                         },
-                        for state in WorkItemState::ALL {
-                            option {
-                                key: "{state.as_str()}",
-                                value: state.as_str(),
-                                selected: state == item.state,
-                                {state_label(state)}
+                    }
+                }
+                label { class: LABEL,
+                    {t("work.field.state")}
+                    if let Some(project) = item.project_id.clone() {
+                        workflow::RepositoryStates {
+                            key: "{project}",
+                            project,
+                            current: item.state_id.clone(),
+                            onpick: move |id: String| {
+                                s10(UpdateWorkItemRequest { state_id: Some(id), ..Default::default() })
+                            },
+                        }
+                    } else {
+                        select {
+                            class: INPUT,
+                            onchange: move |e| {
+                                if let Some(state) = WorkItemState::parse(&e.value()) {
+                                    s3(UpdateWorkItemRequest { state: Some(state), ..Default::default() });
+                                }
+                            },
+                            for state in WorkItemState::ALL {
+                                option {
+                                    key: "{state.as_str()}",
+                                    value: state.as_str(),
+                                    selected: state == item.state,
+                                    {state_label(state)}
+                                }
                             }
                         }
                     }
@@ -539,6 +597,7 @@ mod tests {
             estimate: None,
             item_type: "task".into(),
             project_id: None,
+            state_id: None,
             created_at: 0,
             updated_at: 0,
         }

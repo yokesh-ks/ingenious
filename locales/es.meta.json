@@ -6277,6 +6277,30 @@
       "source": "99f110d27e30b289",
       "status": "draft"
     },
+    "work.field.workflowState": {
+      "source": "a5eed08dd0a9651d",
+      "status": "draft"
+    },
+    "work.group.backlog": {
+      "source": "612023d849d92aa8",
+      "status": "draft"
+    },
+    "work.group.cancelled": {
+      "source": "3bb786d3b55ba37c",
+      "status": "draft"
+    },
+    "work.group.completed": {
+      "source": "5033dab8c17f05f2",
+      "status": "draft"
+    },
+    "work.group.started": {
+      "source": "3fd6bd99e3f6a5be",
+      "status": "draft"
+    },
+    "work.group.unstarted": {
+      "source": "d221933b5f562ab3",
+      "status": "draft"
+    },
     "work.item.number": {
       "source": "7b2a834e3b28d335",
       "status": "draft"
@@ -6335,6 +6359,10 @@
     },
     "work.panel.labelsHint": {
       "source": "25f549d59e9bb7e7",
+      "status": "draft"
+    },
+    "work.panel.noRepository": {
+      "source": "23b17f16153b13de",
       "status": "draft"
     },
     "work.priority.high": {
@@ -6423,6 +6451,42 @@
     },
     "work.state.todo": {
       "source": "5c06b6e2521a4bf5",
+      "status": "draft"
+    },
+    "work.workflow.add": {
+      "source": "920f1d849c176841",
+      "status": "draft"
+    },
+    "work.workflow.groupOf": {
+      "source": "561f993566d79b5e",
+      "status": "draft"
+    },
+    "work.workflow.label": {
+      "source": "2109b9f36f579788",
+      "status": "draft"
+    },
+    "work.workflow.moveDown": {
+      "source": "b17125e664667b4f",
+      "status": "draft"
+    },
+    "work.workflow.moveUp": {
+      "source": "675cac7ad9c73de6",
+      "status": "draft"
+    },
+    "work.workflow.nameOf": {
+      "source": "2e68d7fa14fb3098",
+      "status": "draft"
+    },
+    "work.workflow.newGroup": {
+      "source": "e89291a3e081c5fd",
+      "status": "draft"
+    },
+    "work.workflow.newState": {
+      "source": "040d0e5d5eed6a57",
+      "status": "draft"
+    },
+    "work.workflow.reading": {
+      "source": "a25747edfbce7523",
       "status": "draft"
     },
     "workspacePanel.browserTab.aPage": {

@@ -19,6 +19,8 @@ pub struct WorkItemRow {
     pub estimate: Option<f64>,
     pub item_type: String,
     pub project_id: Option<String>,
+    /// The repository's workflow state it stands in (#484).
+    pub state_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -38,7 +40,7 @@ pub struct ActivityRow {
 pub type Change = (String, Option<String>, Option<String>);
 
 const COLUMNS: &str = "id, number, title, description, state, priority, labels, start_date, \
-     due_date, estimate, item_type, project_id, created_at, updated_at";
+     due_date, estimate, item_type, project_id, state_id, created_at, updated_at";
 
 fn row(r: &sqlx::sqlite::SqliteRow) -> Result<WorkItemRow, sqlx::Error> {
     use sqlx::Row;
@@ -55,6 +57,7 @@ fn row(r: &sqlx::sqlite::SqliteRow) -> Result<WorkItemRow, sqlx::Error> {
         estimate: r.try_get("estimate")?,
         item_type: r.try_get("item_type")?,
         project_id: r.try_get("project_id")?,
+        state_id: r.try_get("state_id")?,
         created_at: r.try_get("created_at")?,
         updated_at: r.try_get("updated_at")?,
     })
@@ -69,7 +72,7 @@ pub async fn insert(pool: &SqlitePool, item: WorkItemRow) -> Result<WorkItemRow,
         .await?;
     sqlx::query(&format!(
         "INSERT INTO work_items ({COLUMNS}) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
     ))
     .bind(&item.id)
     .bind(number)
@@ -83,6 +86,7 @@ pub async fn insert(pool: &SqlitePool, item: WorkItemRow) -> Result<WorkItemRow,
     .bind(item.estimate)
     .bind(&item.item_type)
     .bind(&item.project_id)
+    .bind(&item.state_id)
     .bind(item.created_at)
     .bind(item.updated_at)
     .execute(&mut *tx)
@@ -130,7 +134,7 @@ pub async fn update(
     sqlx::query(
         "UPDATE work_items SET title = ?2, description = ?3, state = ?4, priority = ?5, \
          labels = ?6, start_date = ?7, due_date = ?8, estimate = ?9, item_type = ?10, \
-         project_id = ?11, updated_at = ?12 WHERE id = ?1",
+         project_id = ?11, updated_at = ?12, state_id = ?13 WHERE id = ?1",
     )
     .bind(&item.id)
     .bind(&item.title)
@@ -144,6 +148,7 @@ pub async fn update(
     .bind(&item.item_type)
     .bind(&item.project_id)
     .bind(item.updated_at)
+    .bind(&item.state_id)
     .execute(&mut *tx)
     .await?;
     for (field, from, to) in changes {

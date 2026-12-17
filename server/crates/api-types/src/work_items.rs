@@ -5,8 +5,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Where a work item stands. Repositories get their own workflows in #484;
-/// until then every item moves through these.
+/// Where a work item stands, as one of five groups. An item in a
+/// repository also names the workflow state it is in (`state_id`), and its
+/// `state` follows that state's group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkItemState {
@@ -39,6 +40,102 @@ impl WorkItemState {
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|state| state.as_str() == text)
     }
+}
+
+/// The five groups a workflow state belongs to (#484).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkStateGroup {
+    Backlog,
+    Unstarted,
+    Started,
+    Completed,
+    Cancelled,
+}
+
+impl WorkStateGroup {
+    pub const ALL: [Self; 5] = [
+        Self::Backlog,
+        Self::Unstarted,
+        Self::Started,
+        Self::Completed,
+        Self::Cancelled,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Backlog => "backlog",
+            Self::Unstarted => "unstarted",
+            Self::Started => "started",
+            Self::Completed => "completed",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|group| group.as_str() == text)
+    }
+
+    /// The group an item's plain state falls in.
+    pub fn of(state: WorkItemState) -> Self {
+        match state {
+            WorkItemState::Backlog => Self::Backlog,
+            WorkItemState::Todo => Self::Unstarted,
+            WorkItemState::InProgress => Self::Started,
+            WorkItemState::Done => Self::Completed,
+            WorkItemState::Cancelled => Self::Cancelled,
+        }
+    }
+
+    /// The plain state an item in this group has.
+    pub fn state(self) -> WorkItemState {
+        match self {
+            Self::Backlog => WorkItemState::Backlog,
+            Self::Unstarted => WorkItemState::Todo,
+            Self::Started => WorkItemState::InProgress,
+            Self::Completed => WorkItemState::Done,
+            Self::Cancelled => WorkItemState::Cancelled,
+        }
+    }
+}
+
+/// One state in a repository's workflow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkState {
+    pub id: String,
+    /// The repository, by project id.
+    pub project_id: String,
+    pub name: String,
+    pub group: WorkStateGroup,
+    /// Its place in the workflow, counted from 0.
+    pub position: i64,
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/projects/{id}/work-states`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateWorkStateRequest {
+    pub name: String,
+    pub group: WorkStateGroup,
+}
+
+/// Body of `PATCH /api/work-states/{id}`: the name, the group or both.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(default, deny_unknown_fields)]
+pub struct UpdateWorkStateRequest {
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<WorkStateGroup>,
+}
+
+/// Body of `PUT /api/projects/{id}/work-states/order`: every state of the
+/// repository, by id, in the new order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReorderWorkStatesRequest {
+    pub ids: Vec<String>,
 }
 
 /// How urgent a work item is.
@@ -102,6 +199,10 @@ pub struct WorkItem {
     /// The repository it belongs to, by project id.
     #[ts(type = "string | null")]
     pub project_id: Option<String>,
+    /// The repository workflow state it stands in, when it has a
+    /// repository.
+    #[ts(type = "string | null")]
+    pub state_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -138,6 +239,11 @@ pub struct CreateWorkItemRequest {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
+    /// A state of the repository's workflow; without one, the item takes
+    /// the first state in the group of `state`.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state_id: Option<String>,
 }
 
 /// Body of `PATCH /api/work-items/{id}`: only the fields that change. A
@@ -174,6 +280,10 @@ pub struct UpdateWorkItemRequest {
     #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project_id: Option<Option<String>>,
+    /// Moves the item to this state of its repository's workflow.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state_id: Option<String>,
 }
 
 impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
@@ -203,6 +313,8 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
             item_type: Option<String>,
             #[serde(default, deserialize_with = "crate::present")]
             project_id: Option<Option<String>>,
+            #[serde(default)]
+            state_id: Option<String>,
         }
         let raw = Raw::deserialize(deserializer)?;
         Ok(Self {
@@ -216,6 +328,7 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
             estimate: raw.estimate,
             item_type: raw.item_type,
             project_id: raw.project_id,
+            state_id: raw.state_id,
         })
     }
 }
@@ -252,6 +365,10 @@ mod tests {
     fn states_and_priorities_read_back_as_written() {
         for state in WorkItemState::ALL {
             assert_eq!(WorkItemState::parse(state.as_str()), Some(state));
+        }
+        for group in WorkStateGroup::ALL {
+            assert_eq!(WorkStateGroup::parse(group.as_str()), Some(group));
+            assert_eq!(WorkStateGroup::of(group.state()), group);
         }
         for priority in WorkItemPriority::ALL {
             assert_eq!(WorkItemPriority::parse(priority.as_str()), Some(priority));
