@@ -5,12 +5,12 @@
 use dioxus::prelude::*;
 use protocol::types::{
     BackupEntry, BackupInfo, BackupSchedule, BackupState, OpenBackup, PickedFolder, RunBackup,
-    SaveBackupSettings,
+    S3Settings, SaveBackupSettings, SaveS3Settings,
 };
 
-use super::{Failure, INPUT, Load, OUTLINE, PRIMARY, SELECT, use_load};
+use super::{Failure, INPUT, Load, OUTLINE, PRIMARY, SELECT, Toggle, use_load};
 use crate::host::use_host;
-use crate::i18n::{date_time, number, relative, t, tf};
+use crate::i18n::{date_time, number, relative, t, tf, tn};
 use crate::messages::host_error;
 use crate::views::modal::{BUTTON, DANGER as MODAL_DANGER, Modal};
 use components::icon::{Icon, IconType};
@@ -81,8 +81,15 @@ pub fn BackupSection() -> Element {
             PendingRestore { pending, failure, again }
         }
         WhereCard { state: state.clone(), failure, again }
+        S3Card { s3: state.settings.s3.clone(), failure, again }
         NowCard { state: state.clone(), failure, again }
-        FilesCard { files: state.files.clone(), again }
+        FilesCard {
+            files: state.files.clone(),
+            remote: state.remote.clone(),
+            remote_error: state.remote_error.clone(),
+            s3_on: state.settings.s3.enabled,
+            again,
+        }
     }
 }
 
@@ -272,13 +279,161 @@ fn WhereCard(state: BackupState, failure: Signal<Option<String>>, again: Signal<
     }
 }
 
+/// S3-compatible storage: where, the keys, and a check that they work.
+#[component]
+fn S3Card(s3: S3Settings, failure: Signal<Option<String>>, again: Signal<u32>) -> Element {
+    let host = use_host();
+    let mut enabled = use_signal(|| s3.enabled);
+    let mut endpoint = use_signal(|| s3.endpoint.clone());
+    let mut region = use_signal(|| s3.region.clone());
+    let mut bucket = use_signal(|| s3.bucket.clone());
+    let mut prefix = use_signal(|| s3.prefix.clone());
+    let mut path_style = use_signal(|| s3.path_style);
+    let mut access_key = use_signal(String::new);
+    let mut secret_key = use_signal(String::new);
+    let mut note = use_signal(|| None::<String>);
+    let save_host = host.clone();
+    let save = move |_| {
+        let host = save_host.clone();
+        let mut failure = failure;
+        let mut again = again;
+        let typed = |text: String| (!text.trim().is_empty()).then_some(text);
+        let body = SaveS3Settings {
+            enabled: enabled(),
+            endpoint: endpoint(),
+            region: region(),
+            bucket: bucket(),
+            prefix: prefix(),
+            path_style: path_style(),
+            access_key: typed(access_key()),
+            secret_key: typed(secret_key()),
+        };
+        failure.set(None);
+        note.set(None);
+        spawn(async move {
+            match host
+                .put::<_, BackupState>("/api/settings/backup/s3", &body)
+                .await
+            {
+                Ok(_) => {
+                    access_key.set(String::new());
+                    secret_key.set(String::new());
+                    note.set(Some(t("settings.backup.saved")));
+                    again += 1;
+                }
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let check = move |_| {
+        let host = host.clone();
+        note.set(None);
+        spawn(async move {
+            let answer = host
+                .post::<_, Vec<BackupEntry>>("/api/settings/backup/s3/test", &serde_json::json!({}))
+                .await;
+            note.set(Some(match answer {
+                Ok(found) => tn("settings.backup.s3Works", found.len() as i64, &[]),
+                Err(e) => host_error(&e),
+            }));
+        });
+    };
+    let saved_keys = s3.has_keys;
+    rsx! {
+        section {
+            aria_label: t("settings.backup.s3Title"),
+            class: "flex flex-col gap-3 rounded-lg border p-4",
+            div { class: "flex items-start justify-between gap-3",
+                div { class: "min-w-0",
+                    h3 { class: "text-sm font-semibold", {t("settings.backup.s3Title")} }
+                    p { class: "text-xs text-muted-foreground", {t("settings.backup.s3Hint")} }
+                }
+                Toggle {
+                    checked: enabled(),
+                    label: t("settings.backup.s3Use"),
+                    onchange: move |on| enabled.set(on),
+                }
+            }
+            if enabled() {
+                label { class: "flex flex-col gap-1 text-sm",
+                    {t("settings.backup.s3Endpoint")}
+                    input {
+                        class: INPUT,
+                        spellcheck: "false",
+                        // i18n: not translatable (a URL scheme)
+                        placeholder: "https://",
+                        value: "{endpoint}",
+                        oninput: move |e| endpoint.set(e.value()),
+                    }
+                }
+                div { class: "grid gap-3 sm:grid-cols-3",
+                    label { class: "flex flex-col gap-1 text-sm",
+                        {t("settings.backup.s3Bucket")}
+                        input { class: INPUT, spellcheck: "false", value: "{bucket}", oninput: move |e| bucket.set(e.value()) }
+                    }
+                    label { class: "flex flex-col gap-1 text-sm",
+                        {t("settings.backup.s3Region")}
+                        input { class: INPUT, spellcheck: "false", value: "{region}", oninput: move |e| region.set(e.value()) }
+                    }
+                    label { class: "flex flex-col gap-1 text-sm",
+                        {t("settings.backup.s3Prefix")}
+                        input { class: INPUT, spellcheck: "false", value: "{prefix}", oninput: move |e| prefix.set(e.value()) }
+                    }
+                }
+                div { class: "grid gap-3 sm:grid-cols-2",
+                    label { class: "flex flex-col gap-1 text-sm",
+                        {t("settings.backup.s3AccessKey")}
+                        input {
+                            class: INPUT,
+                            r#type: "password",
+                            autocomplete: "off",
+                            placeholder: if saved_keys { t("settings.backup.s3KeySaved") } else { String::new() },
+                            value: "{access_key}",
+                            oninput: move |e| access_key.set(e.value()),
+                        }
+                    }
+                    label { class: "flex flex-col gap-1 text-sm",
+                        {t("settings.backup.s3SecretKey")}
+                        input {
+                            class: INPUT,
+                            r#type: "password",
+                            autocomplete: "off",
+                            placeholder: if saved_keys { t("settings.backup.s3KeySaved") } else { String::new() },
+                            value: "{secret_key}",
+                            oninput: move |e| secret_key.set(e.value()),
+                        }
+                    }
+                }
+                div { class: "flex items-center justify-between gap-3 text-sm",
+                    span { {t("settings.backup.s3PathStyle")} }
+                    Toggle {
+                        checked: path_style(),
+                        label: t("settings.backup.s3PathStyle"),
+                        onchange: move |on| path_style.set(on),
+                    }
+                }
+            }
+            div { class: "flex items-center justify-end gap-2",
+                if let Some(note) = note() {
+                    span { class: "text-xs text-muted-foreground", aria_live: "polite", "{note}" }
+                }
+                if s3.enabled && saved_keys {
+                    button { r#type: "button", class: OUTLINE, onclick: check, {t("settings.backup.s3Check")} }
+                }
+                button { r#type: "button", class: PRIMARY, onclick: save, {t("settings.backup.save")} }
+            }
+        }
+    }
+}
+
 /// The last backup, and a backup now.
 #[component]
 fn NowCard(state: BackupState, failure: Signal<Option<String>>, again: Signal<u32>) -> Element {
     let host = use_host();
     let mut passphrase = use_signal(String::new);
     let mut busy = use_signal(|| false);
-    let ready = state.settings.folder.is_some();
+    let ready = state.settings.folder.is_some()
+        || (state.settings.s3.enabled && state.settings.s3.has_keys);
     let needs_passphrase = !state.settings.has_passphrase;
     let running = busy() || state.running;
     let run = move |_| {
@@ -352,23 +507,30 @@ fn NowCard(state: BackupState, failure: Signal<Option<String>>, again: Signal<u3
     }
 }
 
-/// The backups in the folder, another file to restore from, and the
-/// restore dialog.
+/// The backups in the folder and in S3 storage, another file to restore
+/// from, and the restore dialog.
 #[component]
-fn FilesCard(files: Vec<BackupEntry>, again: Signal<u32>) -> Element {
+fn FilesCard(
+    files: Vec<BackupEntry>,
+    remote: Vec<BackupEntry>,
+    remote_error: Option<String>,
+    s3_on: bool,
+    again: Signal<u32>,
+) -> Element {
     let host = use_host();
     let mut other = use_signal(String::new);
-    let mut asking = use_signal(|| None::<String>);
+    let mut asking = use_signal(|| None::<(String, bool)>);
     let mut passphrase = use_signal(String::new);
     let mut wrong = use_signal(|| None::<String>);
     let mut restoring = use_signal(|| false);
-    let restore = move |path: String| {
+    let restore = move |(path, remote): (String, bool)| {
         let host = host.clone();
         let mut again = again;
         let body = OpenBackup {
             path,
             passphrase: passphrase(),
             confirm: true,
+            remote,
         };
         restoring.set(true);
         wrong.set(None);
@@ -400,32 +562,15 @@ fn FilesCard(files: Vec<BackupEntry>, again: Signal<u32>) -> Element {
             if files.is_empty() {
                 p { class: "text-xs text-muted-foreground", {t("settings.backup.noFiles")} }
             }
-            ul { class: "flex flex-col gap-2",
-                for file in files.iter() {
-                    li {
-                        key: "{file.path}",
-                        class: "flex items-center justify-between gap-3 rounded-md border px-3 py-2",
-                        div { class: "min-w-0",
-                            p { class: "truncate font-mono text-xs", "{file.name}" }
-                            p { class: "text-xs text-muted-foreground",
-                                {tf(
-                                    "settings.backup.fileMeta",
-                                    &[("date", &date_time(file.modified)), ("size", &size(file.size))],
-                                )}
-                            }
-                        }
-                        button {
-                            r#type: "button",
-                            class: OUTLINE,
-                            onclick: {
-                                let path = file.path.clone();
-                                move |_| asking.set(Some(path.clone()))
-                            },
-                            Icon { icon: IconType::RotateCcw, class: "size-3.5" }
-                            {t("settings.backup.restore")}
-                        }
-                    }
+            BackupList { files: files.clone(), remote: false, asking }
+            if s3_on {
+                h3 { class: "text-sm font-semibold", {t("settings.backup.remoteTitle")} }
+                if let Some(error) = remote_error.clone() {
+                    p { role: "alert", class: "text-xs text-destructive", "{error}" }
+                } else if remote.is_empty() {
+                    p { class: "text-xs text-muted-foreground", {t("settings.backup.noRemote")} }
                 }
+                BackupList { files: remote.clone(), remote: true, asking }
             }
             label { class: "flex flex-col gap-1 text-sm",
                 {t("settings.backup.otherFile")}
@@ -440,13 +585,13 @@ fn FilesCard(files: Vec<BackupEntry>, again: Signal<u32>) -> Element {
                         r#type: "button",
                         class: OUTLINE,
                         disabled: other().trim().is_empty(),
-                        onclick: move |_| asking.set(Some(other().trim().to_string())),
+                        onclick: move |_| asking.set(Some((other().trim().to_string(), false))),
                         {t("settings.backup.restore")}
                     }
                 }
             }
         }
-        if let Some(path) = asking() {
+        if let Some(target) = asking() {
             Modal {
                 title: t("settings.backup.restoreTitle"),
                 description: Some(t("settings.backup.restoreWarning")),
@@ -458,7 +603,7 @@ fn FilesCard(files: Vec<BackupEntry>, again: Signal<u32>) -> Element {
                         disabled: restoring() || passphrase().is_empty(),
                         onclick: {
                             let mut restore = restore.clone();
-                            move |_| restore(path.clone())
+                            move |_| restore(target.clone())
                         },
                         {t("settings.backup.restoreConfirm")}
                     }
@@ -474,6 +619,45 @@ fn FilesCard(files: Vec<BackupEntry>, again: Signal<u32>) -> Element {
                     }
                 }
                 Failure { text: wrong() }
+            }
+        }
+    }
+}
+
+/// Backups with a Restore button each.
+#[component]
+fn BackupList(
+    files: Vec<BackupEntry>,
+    remote: bool,
+    asking: Signal<Option<(String, bool)>>,
+) -> Element {
+    let mut asking = asking;
+    rsx! {
+        ul { class: "flex flex-col gap-2",
+            for file in files.iter() {
+                li {
+                    key: "{file.path}",
+                    class: "flex items-center justify-between gap-3 rounded-md border px-3 py-2",
+                    div { class: "min-w-0",
+                        p { class: "truncate font-mono text-xs", "{file.name}" }
+                        p { class: "text-xs text-muted-foreground",
+                            {tf(
+                                "settings.backup.fileMeta",
+                                &[("date", &date_time(file.modified)), ("size", &size(file.size))],
+                            )}
+                        }
+                    }
+                    button {
+                        r#type: "button",
+                        class: OUTLINE,
+                        onclick: {
+                            let path = file.path.clone();
+                            move |_| asking.set(Some((path.clone(), remote)))
+                        },
+                        Icon { icon: IconType::RotateCcw, class: "size-3.5" }
+                        {t("settings.backup.restore")}
+                    }
+                }
             }
         }
     }
@@ -516,7 +700,20 @@ mod tests {
                     schedule: BackupSchedule::Daily,
                     keep: 7,
                     has_passphrase: true,
+                    s3: S3Settings {
+                        enabled: true,
+                        bucket: "backups".into(),
+                        has_keys: true,
+                        ..Default::default()
+                    },
                 },
+                remote: vec![BackupEntry {
+                    name: "ingenious-backup-20231115-000000.ingbak".into(),
+                    path: "laptop/ingenious-backup-20231115-000000.ingbak".into(),
+                    size: 2048,
+                    modified: 1_700_000_100_000,
+                }],
+                remote_error: None,
                 last_at: Some(1_700_000_000_000),
                 last_error: Some("disk full".into()),
                 running: false,
@@ -535,7 +732,14 @@ mod tests {
             rsx! {
                 PendingRestore { pending: state.pending.clone().unwrap(), failure, again }
                 NowCard { state: state.clone(), failure, again }
-                FilesCard { files: state.files.clone(), again }
+                S3Card { s3: state.settings.s3.clone(), failure, again }
+                FilesCard {
+                    files: state.files.clone(),
+                    remote: state.remote.clone(),
+                    remote_error: None,
+                    s3_on: true,
+                    again,
+                }
             }
         }
         let mut dom = VirtualDom::new(view);
@@ -549,5 +753,11 @@ mod tests {
         assert!(html.contains("3"), "{html}");
         assert!(html.contains("disk full"), "{html}");
         assert!(html.contains(&t("settings.backup.pendingTitle")), "{html}");
+        assert!(
+            html.contains("ingenious-backup-20231115-000000.ingbak"),
+            "{html}"
+        );
+        assert!(html.contains(&t("settings.backup.remoteTitle")), "{html}");
+        assert!(html.contains(&t("settings.backup.s3Check")), "{html}");
     }
 }

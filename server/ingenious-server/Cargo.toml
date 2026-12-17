@@ -43,8 +43,10 @@ csv = "1"
 ring.workspace = true
 sha2.workspace = true
 
-[dev-dependencies]
 jiff.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
 reqwest.workspace = true
 # Building package archives for the install tests.
 flate2.workspace = true

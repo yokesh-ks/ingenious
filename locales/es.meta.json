@@ -2762,7 +2762,7 @@
       "status": "draft"
     },
     "settings.backup.needFolder": {
-      "source": "cff51d59b27e8c4a",
+      "source": "b908d28e4cb1a4c6",
       "status": "draft"
     },
     "settings.backup.never": {
@@ -2771,6 +2771,10 @@
     },
     "settings.backup.noFiles": {
       "source": "4f28ed0809aa1a04",
+      "status": "draft"
+    },
+    "settings.backup.noRemote": {
+      "source": "3031f53a69c47d65",
       "status": "draft"
     },
     "settings.backup.nowTitle": {
@@ -2805,6 +2809,10 @@
       "source": "889fd139aa8b8ec3",
       "status": "draft"
     },
+    "settings.backup.remoteTitle": {
+      "source": "b5007db19fab6f36",
+      "status": "draft"
+    },
     "settings.backup.restore": {
       "source": "26f91b6796e33111",
       "status": "draft"
@@ -2823,6 +2831,62 @@
     },
     "settings.backup.running": {
       "source": "25c4c3108be73fa1",
+      "status": "draft"
+    },
+    "settings.backup.s3AccessKey": {
+      "source": "ccde346dfcb43cb8",
+      "status": "draft"
+    },
+    "settings.backup.s3Bucket": {
+      "source": "bd4dacec9908f677",
+      "status": "draft"
+    },
+    "settings.backup.s3Check": {
+      "source": "49b5a4979b16f8b9",
+      "status": "draft"
+    },
+    "settings.backup.s3Endpoint": {
+      "source": "526a525cdc79bbdc",
+      "status": "draft"
+    },
+    "settings.backup.s3Hint": {
+      "source": "4fe7bcd333679bda",
+      "status": "draft"
+    },
+    "settings.backup.s3KeySaved": {
+      "source": "44fa1773e1e78784",
+      "status": "draft"
+    },
+    "settings.backup.s3PathStyle": {
+      "source": "3a3f0a19d2481f9a",
+      "status": "draft"
+    },
+    "settings.backup.s3Prefix": {
+      "source": "df110d41b495bf67",
+      "status": "draft"
+    },
+    "settings.backup.s3Region": {
+      "source": "b51270e19988f9bd",
+      "status": "draft"
+    },
+    "settings.backup.s3SecretKey": {
+      "source": "56fd9ed596c724fa",
+      "status": "draft"
+    },
+    "settings.backup.s3Title": {
+      "source": "b3251cbfcb314ec5",
+      "status": "draft"
+    },
+    "settings.backup.s3Use": {
+      "source": "e60cdba30167b172",
+      "status": "draft"
+    },
+    "settings.backup.s3Works.one": {
+      "source": "fb7312840dc47f8b",
+      "status": "draft"
+    },
+    "settings.backup.s3Works.other": {
+      "source": "3fd037daeca21a8e",
       "status": "draft"
     },
     "settings.backup.save": {

@@ -18,7 +18,7 @@ use std::{
 
 use api_types::{
     BackupEntry, BackupInfo, BackupSchedule, BackupSettings, BackupState, OpenBackup, RunBackup,
-    SaveBackupSettings,
+    S3Settings, SaveBackupSettings, SaveS3Settings,
 };
 use axum::{
     extract::State,
@@ -28,7 +28,11 @@ use axum::{
 };
 use services::backup::{self as archive, BackupError, BackupFile, Sources};
 
-use crate::{projects::ApiFailure, state::AppState};
+use crate::{
+    projects::ApiFailure,
+    s3::{self, S3Config, S3Error, S3},
+    state::AppState,
+};
 
 /// Where the passphrase for scheduled backups is kept in the secret store.
 const PASSPHRASE: &str = "backup.passphrase";
@@ -37,6 +41,15 @@ const SCHEDULE: &str = "backup.schedule";
 const KEEP: &str = "backup.keep";
 const LAST_AT: &str = "backup.last_at";
 const LAST_ERROR: &str = "backup.last_error";
+const S3_ENABLED: &str = "backup.s3.enabled";
+const S3_ENDPOINT: &str = "backup.s3.endpoint";
+const S3_REGION: &str = "backup.s3.region";
+const S3_BUCKET: &str = "backup.s3.bucket";
+const S3_PREFIX: &str = "backup.s3.prefix";
+const S3_PATH_STYLE: &str = "backup.s3.path_style";
+/// Where the storage keys are kept in the secret store.
+const S3_ACCESS_KEY: &str = "backup.s3.access_key";
+const S3_SECRET_KEY: &str = "backup.s3.secret_key";
 /// How many backups the folder keeps unless the user says otherwise.
 pub const DEFAULT_KEEP: u32 = 7;
 pub const MAX_KEEP: u32 = 100;
@@ -89,6 +102,8 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/settings/backup", get(read))
         .route("/api/settings/backup/settings", put(save))
+        .route("/api/settings/backup/s3", put(save_s3))
+        .route("/api/settings/backup/s3/test", post(test_s3))
         .route("/api/settings/backup/run", post(run))
         .route("/api/settings/backup/inspect", post(inspect))
         .route(
@@ -120,15 +135,119 @@ async fn setting(state: &AppState, name: &str) -> Result<Option<String>, ApiFail
     db::get_setting(&state.db, name).await.map_err(internal)
 }
 
-async fn saved_passphrase(state: &AppState) -> Result<Option<String>, ApiFailure> {
+async fn secret(state: &AppState, name: &str) -> Result<Option<String>, ApiFailure> {
     match &state.settings.secrets {
         Some(store) => store
-            .get(PASSPHRASE)
+            .get(name)
             .await
             .map(|p| p.filter(|p| !p.is_empty()))
             .map_err(internal),
         None => Ok(None),
     }
+}
+
+async fn saved_passphrase(state: &AppState) -> Result<Option<String>, ApiFailure> {
+    secret(state, PASSPHRASE).await
+}
+
+/// Save `value` as the secret `name`; an empty one removes it.
+async fn keep_secret(state: &AppState, name: &str, value: &str) -> Result<(), ApiFailure> {
+    let Some(store) = &state.settings.secrets else {
+        return Err(ApiFailure::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The secret store is not available, so this cannot be saved.",
+        ));
+    };
+    if value.is_empty() {
+        store.remove(name).await.map_err(internal)?;
+    } else {
+        store.set(name, value).await.map_err(internal)?;
+    }
+    Ok(())
+}
+
+async fn s3_settings(state: &AppState) -> Result<S3Settings, ApiFailure> {
+    let text = |v: Option<String>| v.unwrap_or_default();
+    Ok(S3Settings {
+        enabled: setting(state, S3_ENABLED).await?.as_deref() == Some("true"),
+        endpoint: text(setting(state, S3_ENDPOINT).await?),
+        region: text(setting(state, S3_REGION).await?),
+        bucket: text(setting(state, S3_BUCKET).await?),
+        prefix: text(setting(state, S3_PREFIX).await?),
+        path_style: setting(state, S3_PATH_STYLE).await?.as_deref() != Some("false"),
+        has_keys: secret(state, S3_ACCESS_KEY).await?.is_some()
+            && secret(state, S3_SECRET_KEY).await?.is_some(),
+    })
+}
+
+/// The storage client and the prefix backups go under, when S3 is turned
+/// on and its keys are saved.
+async fn s3_client(state: &AppState) -> Result<Option<(S3, String)>, ApiFailure> {
+    let settings = s3_settings(state).await?;
+    if !settings.enabled {
+        return Ok(None);
+    }
+    let (Some(access_key), Some(secret_key)) = (
+        secret(state, S3_ACCESS_KEY).await?,
+        secret(state, S3_SECRET_KEY).await?,
+    ) else {
+        return Ok(None);
+    };
+    let client = S3::new(S3Config {
+        endpoint: settings.endpoint,
+        region: settings.region,
+        bucket: settings.bucket,
+        path_style: settings.path_style,
+        access_key,
+        secret_key,
+    })
+    .map_err(storage)?;
+    Ok(Some((client, settings.prefix)))
+}
+
+fn storage(err: S3Error) -> ApiFailure {
+    let status = match err {
+        S3Error::Address(_) => StatusCode::BAD_REQUEST,
+        _ => StatusCode::BAD_GATEWAY,
+    };
+    ApiFailure::new(status, err.to_string())
+}
+
+/// `prefix` as kept: no leading `/`, and ending in `/` when set.
+pub fn normal_prefix(prefix: &str) -> String {
+    let trimmed = prefix.trim().trim_start_matches('/');
+    if trimmed.is_empty() || trimmed.ends_with('/') {
+        trimmed.to_string()
+    } else {
+        format!("{trimmed}/")
+    }
+}
+
+/// Whether `name`, under the prefix, is a backup this host made.
+fn ours(name: &str) -> bool {
+    name.starts_with("ingenious-backup-")
+        && name.ends_with(&format!(".{}", archive::EXTENSION))
+        && !name.contains('/')
+}
+
+/// The backups in the bucket under `prefix`, newest first.
+async fn remote_backups(client: &S3, prefix: &str) -> Result<Vec<BackupEntry>, S3Error> {
+    let mut found: Vec<BackupEntry> = client
+        .list(prefix)
+        .await?
+        .into_iter()
+        .filter_map(|object| {
+            let name = object.key.strip_prefix(prefix)?.to_string();
+            ours(&name).then_some(BackupEntry {
+                name,
+                path: object.key,
+                size: object.size,
+                modified: object.modified,
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| b.name.cmp(&a.name));
+    Ok(found)
 }
 
 async fn settings(state: &AppState) -> Result<BackupSettings, ApiFailure> {
@@ -141,6 +260,7 @@ async fn settings(state: &AppState) -> Result<BackupSettings, ApiFailure> {
             .filter(|k| (1..=MAX_KEEP).contains(k))
             .unwrap_or(DEFAULT_KEEP),
         has_passphrase: saved_passphrase(state).await?.is_some(),
+        s3: s3_settings(state).await?,
     })
 }
 
@@ -175,8 +295,18 @@ async fn page(state: &AppState, backups: &Backups) -> Result<BackupState, ApiFai
         }
         None => Vec::new(),
     };
+    let (remote, remote_error) = match s3_client(state).await {
+        Ok(Some((client, prefix))) => match remote_backups(&client, &prefix).await {
+            Ok(found) => (found, None),
+            Err(e) => (Vec::new(), Some(e.to_string())),
+        },
+        Ok(None) => (Vec::new(), None),
+        Err(e) => (Vec::new(), Some(e.message().to_string())),
+    };
     Ok(BackupState {
         settings,
+        remote,
+        remote_error,
         last_at: setting(state, LAST_AT).await?.and_then(|t| t.parse().ok()),
         last_error: setting(state, LAST_ERROR).await?.filter(|e| !e.is_empty()),
         running: backups.running.load(Ordering::SeqCst),
@@ -218,23 +348,14 @@ async fn save(
         Some(p) => !p.is_empty(),
         None => saved_passphrase(&state).await?.is_some(),
     };
-    if body.schedule != BackupSchedule::Off && (folder.is_none() || !passphrase_after) {
+    let somewhere = folder.is_some() || s3_settings(&state).await?.enabled;
+    if body.schedule != BackupSchedule::Off && (!somewhere || !passphrase_after) {
         return Err(bad(
-            "Scheduled backups need a folder and a saved passphrase.",
+            "Scheduled backups need a folder or S3 storage, and a saved passphrase.",
         ));
     }
     if let Some(passphrase) = &body.passphrase {
-        let Some(store) = &state.settings.secrets else {
-            return Err(ApiFailure::new(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "The secret store is not available, so the passphrase cannot be saved.",
-            ));
-        };
-        if passphrase.is_empty() {
-            store.remove(PASSPHRASE).await.map_err(internal)?;
-        } else {
-            store.set(PASSPHRASE, passphrase).await.map_err(internal)?;
-        }
+        keep_secret(&state, PASSPHRASE, passphrase).await?;
     }
     let pool = &state.db;
     db::set_setting(pool, FOLDER, folder.as_deref().unwrap_or(""))
@@ -267,9 +388,11 @@ pub async fn back_up(
     now: i64,
 ) -> Result<BackupEntry, ApiFailure> {
     let settings = settings(state).await?;
-    let Some(folder) = settings.folder else {
-        return Err(bad("Choose a folder for backups first."));
-    };
+    let remote = s3_client(state).await?;
+    let local = settings.folder.clone().map(PathBuf::from);
+    if local.is_none() && remote.is_none() {
+        return Err(bad("Choose a folder or S3 storage for backups first."));
+    }
     let passphrase = match passphrase.filter(|p| !p.is_empty()) {
         Some(p) => p,
         None => saved_passphrase(state)
@@ -287,28 +410,128 @@ pub async fn back_up(
         ));
     }
     let _running = Running(backups.running.clone());
-    let folder = PathBuf::from(folder);
+    let folder = local
+        .clone()
+        .unwrap_or_else(|| backups.sources.data_dir.join(archive::OUTBOX));
     let made = archive::create(&state.db, &backups.sources, &folder, &passphrase, now).await;
     let pool = &state.db;
-    match made {
-        Ok(file) => {
-            let keep = settings.keep as usize;
+    let file = match made {
+        Ok(file) => file,
+        Err(e) => {
+            let _ = db::set_setting(pool, LAST_ERROR, &e.to_string()).await;
+            return Err(refused(e));
+        }
+    };
+    let keep = settings.keep as usize;
+    let uploaded = match &remote {
+        Some((client, prefix)) => {
+            let key = format!("{prefix}{}", file.name);
+            let sent = client.upload(&key, Path::new(&file.path)).await;
+            if sent.is_ok() {
+                prune_remote(client, prefix, keep).await;
+            }
+            sent
+        }
+        None => Ok(()),
+    };
+    match &local {
+        Some(folder) => {
+            let folder = folder.clone();
             tokio::task::spawn_blocking(move || archive::prune(&folder, keep))
                 .await
                 .map_err(internal)?;
-            db::set_setting(pool, LAST_AT, &now.to_string())
-                .await
-                .map_err(internal)?;
-            db::set_setting(pool, LAST_ERROR, "")
-                .await
-                .map_err(internal)?;
-            Ok(entry(file))
         }
-        Err(e) => {
-            let _ = db::set_setting(pool, LAST_ERROR, &e.to_string()).await;
-            Err(refused(e))
+        // Only S3 keeps it: the copy here was only on its way.
+        None => {
+            let _ = tokio::fs::remove_file(&file.path).await;
         }
     }
+    if let Err(e) = uploaded {
+        let message = format!("The upload to S3 storage failed: {e}");
+        let _ = db::set_setting(pool, LAST_ERROR, &message).await;
+        return Err(ApiFailure::new(StatusCode::BAD_GATEWAY, message));
+    }
+    db::set_setting(pool, LAST_AT, &now.to_string())
+        .await
+        .map_err(internal)?;
+    db::set_setting(pool, LAST_ERROR, "")
+        .await
+        .map_err(internal)?;
+    Ok(entry(file))
+}
+
+/// Delete all but the newest `keep` backups this host made under `prefix`.
+async fn prune_remote(client: &S3, prefix: &str, keep: usize) {
+    let Ok(found) = remote_backups(client, prefix).await else {
+        return;
+    };
+    for old in found.into_iter().skip(keep.max(1)) {
+        if let Err(e) = client.delete(&old.path).await {
+            tracing::warn!(error = %e, key = %old.path, "could not delete an old backup in S3 storage");
+        }
+    }
+}
+
+async fn save_s3(
+    State(state): State<Arc<AppState>>,
+    Extension(backups): Extension<Arc<Backups>>,
+    Json(body): Json<SaveS3Settings>,
+) -> ApiResult<BackupState> {
+    let endpoint = body.endpoint.trim().trim_end_matches('/').to_string();
+    let region = body.region.trim().to_string();
+    let bucket = body.bucket.trim().to_string();
+    let prefix = normal_prefix(&body.prefix);
+    if body.enabled {
+        s3::checked_endpoint(&endpoint).map_err(storage)?;
+        if bucket.is_empty() || region.is_empty() {
+            return Err(bad("S3 storage needs a bucket and a region."));
+        }
+        let key_after = |given: &Option<String>, saved: bool| match given {
+            Some(k) => !k.is_empty(),
+            None => saved,
+        };
+        let saved = s3_settings(&state).await?.has_keys;
+        if !key_after(&body.access_key, saved) || !key_after(&body.secret_key, saved) {
+            return Err(bad("S3 storage needs an access key and a secret key."));
+        }
+    } else if settings(&state).await?.folder.is_none()
+        && BackupSchedule::from_stored(&setting(&state, SCHEDULE).await?.unwrap_or_default())
+            != BackupSchedule::Off
+    {
+        return Err(bad(
+            "Scheduled backups need a folder or S3 storage. Choose a folder or turn the schedule off first.",
+        ));
+    }
+    if let Some(key) = body.access_key.as_deref() {
+        keep_secret(&state, S3_ACCESS_KEY, key.trim()).await?;
+    }
+    if let Some(key) = body.secret_key.as_deref() {
+        keep_secret(&state, S3_SECRET_KEY, key.trim()).await?;
+    }
+    let pool = &state.db;
+    for (name, value) in [
+        (S3_ENABLED, body.enabled.to_string()),
+        (S3_ENDPOINT, endpoint),
+        (S3_REGION, region),
+        (S3_BUCKET, bucket),
+        (S3_PREFIX, prefix),
+        (S3_PATH_STYLE, body.path_style.to_string()),
+    ] {
+        db::set_setting(pool, name, &value)
+            .await
+            .map_err(internal)?;
+    }
+    Ok(Json(page(&state, &backups).await?))
+}
+
+/// List the bucket with the saved settings, to check they work.
+async fn test_s3(State(state): State<Arc<AppState>>) -> ApiResult<Vec<BackupEntry>> {
+    let Some((client, prefix)) = s3_client(&state).await? else {
+        return Err(bad("Turn on S3 storage and save its keys first."));
+    };
+    Ok(Json(
+        remote_backups(&client, &prefix).await.map_err(storage)?,
+    ))
 }
 
 async fn run(
@@ -339,6 +562,7 @@ async fn inspect(Json(body): Json<OpenBackup>) -> ApiResult<BackupInfo> {
 }
 
 async fn restore(
+    State(state): State<Arc<AppState>>,
     Extension(backups): Extension<Arc<Backups>>,
     Json(body): Json<OpenBackup>,
 ) -> ApiResult<BackupInfo> {
@@ -347,14 +571,34 @@ async fn restore(
             "Confirm the restore: it replaces everything Ingenious keeps.",
         ));
     }
-    let path = backup_file(&body.path)?;
-    let passphrase = body.passphrase;
     let data_dir = backups.sources.data_dir.clone();
-    let manifest =
-        tokio::task::spawn_blocking(move || archive::stage(&path, &passphrase, &data_dir))
-            .await
-            .map_err(internal)?
-            .map_err(refused)?;
+    let (path, downloaded) = if body.remote {
+        let Some((client, prefix)) = s3_client(&state).await? else {
+            return Err(bad("S3 storage is not turned on."));
+        };
+        let name = body
+            .path
+            .strip_prefix(prefix.as_str())
+            .filter(|name| ours(name))
+            .ok_or_else(|| bad("That is not one of the backups in S3 storage."))?
+            .to_string();
+        let outbox = data_dir.join(archive::OUTBOX);
+        tokio::fs::create_dir_all(&outbox).await.map_err(internal)?;
+        let to = outbox.join(&name);
+        client.download(&body.path, &to).await.map_err(storage)?;
+        (to, true)
+    } else {
+        (backup_file(&body.path)?, false)
+    };
+    let passphrase = body.passphrase;
+    let from = path.clone();
+    let staged = tokio::task::spawn_blocking(move || archive::stage(&from, &passphrase, &data_dir))
+        .await
+        .map_err(internal);
+    if downloaded {
+        let _ = tokio::fs::remove_file(&path).await;
+    }
+    let manifest = staged?.map_err(refused)?;
     tracing::info!("a backup is staged and will be restored at the next start");
     Ok(Json(info(manifest)))
 }
@@ -389,7 +633,7 @@ pub fn spawn(state: Arc<AppState>, backups: Arc<Backups>) {
             let Ok(settings) = settings(&state).await else {
                 continue;
             };
-            if settings.folder.is_none() || !settings.has_passphrase {
+            if (settings.folder.is_none() && !settings.s3.enabled) || !settings.has_passphrase {
                 continue;
             }
             let last_at: Option<i64> = setting(&state, LAST_AT)
@@ -588,6 +832,111 @@ mod tests {
         .await;
         assert_eq!(status, 400);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn backs_up_to_s3_storage_and_restores_from_it() {
+        use reqwest::Method as M;
+        let root = temp();
+        let (state, backups, base) = serve(&root).await;
+        let (bucket, endpoint) = crate::s3::tests::fake("AKIDBACKUP").await;
+
+        // Keys are needed, and http only to this machine.
+        let s3 = |endpoint: &str, access: Value| {
+            json!({
+                "enabled": true, "endpoint": endpoint, "region": "auto", "bucket": "backups",
+                "prefix": "/laptop", "path_style": true,
+                "access_key": access, "secret_key": "shh"
+            })
+        };
+        let (status, _) = send(M::PUT, format!("{base}/s3"), s3(&endpoint, Value::Null)).await;
+        assert_eq!(status, 400);
+        let (status, _) = send(
+            M::PUT,
+            format!("{base}/s3"),
+            s3("http://storage.example.com", json!("AKIDBACKUP")),
+        )
+        .await;
+        assert_eq!(status, 400);
+        let (status, page) = send(
+            M::PUT,
+            format!("{base}/s3"),
+            s3(&endpoint, json!("AKIDBACKUP")),
+        )
+        .await;
+        assert_eq!(status, 200, "{page}");
+        assert_eq!(page["settings"]["s3"]["prefix"], "laptop/");
+        assert_eq!(page["settings"]["s3"]["has_keys"], true);
+        assert!(db::get_setting(&state.db, S3_SECRET_KEY)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(!page.to_string().contains("shh"));
+
+        // No folder: the backup goes only to the bucket, keeping two.
+        let (status, _) = send(
+            M::PUT,
+            format!("{base}/settings"),
+            json!({ "folder": null, "schedule": "weekly", "keep": 2, "passphrase": "pass" }),
+        )
+        .await;
+        assert_eq!(status, 200);
+        for at in [1_700_000_000_000i64, 1_700_000_001_000, 1_700_000_002_000] {
+            back_up(&state, &backups, None, at).await.unwrap();
+        }
+        let keys: Vec<String> = bucket.lock().unwrap().objects.keys().cloned().collect();
+        assert_eq!(keys.len(), 2, "{keys:?}");
+        assert!(keys
+            .iter()
+            .all(|k| k.starts_with("laptop/ingenious-backup-")));
+        let outbox = backups.sources.data_dir.join(archive::OUTBOX);
+        assert_eq!(std::fs::read_dir(&outbox).unwrap().count(), 0);
+
+        let page: Value = reqwest::get(base.clone())
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(page["files"].as_array().unwrap().len(), 0);
+        let remote = page["remote"].as_array().unwrap();
+        assert_eq!(remote.len(), 2);
+        assert_eq!(page["remote_error"], Value::Null);
+        let key = remote[0]["path"].as_str().unwrap().to_string();
+
+        let (status, body) = send(
+            M::POST,
+            format!("{base}/restore"),
+            json!({ "path": "elsewhere/x.ingbak", "passphrase": "pass", "confirm": true, "remote": true }),
+        )
+        .await;
+        assert_eq!(status, 400, "{body}");
+        let (status, body) = send(
+            M::POST,
+            format!("{base}/restore"),
+            json!({ "path": key, "passphrase": "pass", "confirm": true, "remote": true }),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+        assert!(archive::pending(&backups.sources.data_dir).is_some());
+        assert_eq!(std::fs::read_dir(&outbox).unwrap().count(), 0);
+
+        // Turning S3 off with a schedule and no folder is refused.
+        let mut off = s3(&endpoint, Value::Null);
+        off["enabled"] = json!(false);
+        let (status, _) = send(M::PUT, format!("{base}/s3"), off).await;
+        assert_eq!(status, 400);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn prefixes_are_kept_tidy() {
+        assert_eq!(normal_prefix(""), "");
+        assert_eq!(normal_prefix(" /a/b "), "a/b/");
+        assert_eq!(normal_prefix("x/"), "x/");
+        assert!(ours("ingenious-backup-20260101-000000.ingbak"));
+        assert!(!ours("sub/ingenious-backup-20260101-000000.ingbak"));
+        assert!(!ours("notes.ingbak"));
     }
 
     #[test]

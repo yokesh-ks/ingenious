@@ -1160,7 +1160,39 @@ keep: number,
  * Whether a passphrase is saved for scheduled backups. The passphrase
  * itself never leaves the host.
  */
-has_passphrase: boolean, };
+has_passphrase: boolean, 
+/**
+ * S3-compatible storage the backups also go to, when turned on.
+ */
+s3: S3Settings, };
+
+export type S3Settings = { enabled: boolean, 
+/**
+ * `https://…`; `http` only to this machine.
+ */
+endpoint: string, region: string, bucket: string, 
+/**
+ * Where in the bucket backups go, ending in `/` when set.
+ */
+prefix: string, 
+/**
+ * `host/bucket/key` rather than `bucket.host/key`.
+ */
+path_style: boolean, 
+/**
+ * Whether an access key and secret key are saved.
+ */
+has_keys: boolean, };
+
+export type SaveS3Settings = { enabled: boolean, endpoint: string, region: string, bucket: string, prefix: string, path_style: boolean, 
+/**
+ * `None` keeps the saved key, an empty one removes it.
+ */
+access_key: string | null, 
+/**
+ * `None` keeps the saved key, an empty one removes it.
+ */
+secret_key: string | null, };
 
 export type BackupEntry = { name: string, path: string, size: bigint, 
 /**
@@ -1192,6 +1224,15 @@ running: boolean,
  */
 files: Array<BackupEntry>, 
 /**
+ * The backups in S3-compatible storage, newest first. Each entry's
+ * `path` is its key in the bucket.
+ */
+remote: Array<BackupEntry>, 
+/**
+ * Why the storage could not be listed, when it could not.
+ */
+remote_error: string | null, 
+/**
  * A restore that waits for the next start.
  */
 pending: BackupInfo | null, };
@@ -1208,7 +1249,11 @@ export type OpenBackup = { path: string, passphrase: string,
 /**
  * Must be true to restore, so a restore is never a side effect.
  */
-confirm: boolean, };
+confirm: boolean, 
+/**
+ * `path` is a key in S3-compatible storage, not a file on the host.
+ */
+remote: boolean, };
 
 export type PairedDevice = { device_id: string, token: string, };
 

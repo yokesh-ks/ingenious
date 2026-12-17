@@ -17,6 +17,7 @@ mod remote;
 mod remote_control;
 mod routes;
 mod rules;
+mod s3;
 mod schedules;
 mod server_info;
 mod settings;

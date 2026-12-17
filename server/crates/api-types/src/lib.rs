@@ -2272,6 +2272,8 @@ pub fn typescript_bindings() -> String {
         SaveRule::decl(&cfg),
         BackupSchedule::decl(&cfg),
         BackupSettings::decl(&cfg),
+        S3Settings::decl(&cfg),
+        SaveS3Settings::decl(&cfg),
         BackupEntry::decl(&cfg),
         BackupInfo::decl(&cfg),
         BackupState::decl(&cfg),

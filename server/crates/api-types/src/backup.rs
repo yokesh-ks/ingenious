@@ -53,6 +53,40 @@ pub struct BackupSettings {
     /// Whether a passphrase is saved for scheduled backups. The passphrase
     /// itself never leaves the host.
     pub has_passphrase: bool,
+    /// S3-compatible storage the backups also go to, when turned on.
+    pub s3: S3Settings,
+}
+
+/// S3-compatible storage for backups (AWS S3, Cloudflare R2, MinIO and the
+/// like). The keys are kept in the host's secret store and never sent back.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct S3Settings {
+    pub enabled: bool,
+    /// `https://…`; `http` only to this machine.
+    pub endpoint: String,
+    pub region: String,
+    pub bucket: String,
+    /// Where in the bucket backups go, ending in `/` when set.
+    pub prefix: String,
+    /// `host/bucket/key` rather than `bucket.host/key`.
+    pub path_style: bool,
+    /// Whether an access key and secret key are saved.
+    pub has_keys: bool,
+}
+
+/// Save the S3-compatible storage settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveS3Settings {
+    pub enabled: bool,
+    pub endpoint: String,
+    pub region: String,
+    pub bucket: String,
+    pub prefix: String,
+    pub path_style: bool,
+    /// `None` keeps the saved key, an empty one removes it.
+    pub access_key: Option<String>,
+    /// `None` keeps the saved key, an empty one removes it.
+    pub secret_key: Option<String>,
 }
 
 /// One backup file in the folder.
@@ -86,6 +120,11 @@ pub struct BackupState {
     pub running: bool,
     /// The backups in the folder, newest first.
     pub files: Vec<BackupEntry>,
+    /// The backups in S3-compatible storage, newest first. Each entry's
+    /// `path` is its key in the bucket.
+    pub remote: Vec<BackupEntry>,
+    /// Why the storage could not be listed, when it could not.
+    pub remote_error: Option<String>,
     /// A restore that waits for the next start.
     pub pending: Option<BackupInfo>,
 }
@@ -114,4 +153,7 @@ pub struct OpenBackup {
     /// Must be true to restore, so a restore is never a side effect.
     #[serde(default)]
     pub confirm: bool,
+    /// `path` is a key in S3-compatible storage, not a file on the host.
+    #[serde(default)]
+    pub remote: bool,
 }

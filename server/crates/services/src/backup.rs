@@ -50,6 +50,9 @@ pub const EXTENSION: &str = "ingbak";
 pub const PENDING: &str = "restore-pending";
 /// The prefix of the folders a restore moves the old data into.
 pub const PREVIOUS: &str = "restore-previous-";
+/// The folder, in the data folder, a backup waits in while it goes to
+/// S3-compatible storage, and a downloaded one while it is restored.
+pub const OUTBOX: &str = "backup-outbox";
 /// Written last when a restore is fully unpacked.
 const READY: &str = ".ready";
 
@@ -394,7 +397,9 @@ fn skipped(path: &Path, top: bool, skip: &[PathBuf]) -> bool {
     if name.ends_with(".tmp") {
         return true;
     }
-    if top && (name == PENDING || name.starts_with(PREVIOUS) || name == "worktrees") {
+    if top
+        && (name == PENDING || name == OUTBOX || name.starts_with(PREVIOUS) || name == "worktrees")
+    {
         return true;
     }
     let real = canon(path);
@@ -739,7 +744,11 @@ pub fn apply_pending(sources: &Sources, now: i64) -> Result<Option<PathBuf>, Bac
         for entry in read.filter_map(Result::ok) {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().into_owned();
-            if name == PENDING || name.starts_with(PREVIOUS) || name == "worktrees" {
+            if name == PENDING
+                || name == OUTBOX
+                || name.starts_with(PREVIOUS)
+                || name == "worktrees"
+            {
                 continue;
             }
             if beside_real.contains(&canon(&path)) {

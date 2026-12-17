@@ -39,9 +39,29 @@ host's secret store, never in a plain setting. The host looks every minute
 whether a backup is due and keeps only the newest backups it named itself.
 A failure shows on the page and is tried again after the next period.
 
+## S3-compatible storage
+
+Backups can also go to a bucket on AWS S3, Cloudflare R2, MinIO, Backblaze
+B2 or another S3-compatible service. Give the endpoint (`https`, or `http`
+only to this machine), bucket, region, an optional folder in the bucket,
+and an access key and secret key. The keys are kept in the host's secret
+store and never sent back to the page.
+
+Requests are signed with AWS Signature Version 4, and every body's hash is
+signed with it. A backup goes up in one request when it is small and as a
+multipart upload of 16 MiB parts otherwise; a failed multipart upload is
+aborted. The bucket keeps the same number of backups as the folder, and
+only backups Ingenious named itself are ever deleted.
+
+With no folder chosen, a backup is written to `backup-outbox` in the data
+folder, uploaded, then removed. When an upload fails, the folder's copy
+stays and the page shows the failure.
+
 ## Restoring
 
-Restore a backup from the folder or from any backup file on the host. The
+Restore a backup from the folder, from S3 storage (it is downloaded to
+`backup-outbox` first and removed after) or from any backup file on the
+host. The
 passphrase is checked, then the backup is unpacked into
 `restore-pending` in the data folder. Nothing in use changes until the
 host starts again: before the database opens, the current data moves to
@@ -60,3 +80,8 @@ All are for this machine only; a paired device cannot reach them.
 | POST | `/api/settings/backup/inspect` | Check a passphrase and read a backup's manifest |
 | POST | `/api/settings/backup/restore` | Stage a restore; needs `"confirm": true` |
 | DELETE | `/api/settings/backup/restore` | Cancel a staged restore |
+| PUT | `/api/settings/backup/s3` | S3 storage settings; keys `null` keep them, `""` removes them |
+| POST | `/api/settings/backup/s3/test` | List the bucket with the saved settings |
+
+`POST /api/settings/backup/restore` takes `"remote": true` to restore a key
+from S3 storage.
