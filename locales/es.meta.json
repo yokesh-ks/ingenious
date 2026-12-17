@@ -1945,6 +1945,14 @@
       "source": "d905ae22a438f204",
       "status": "draft"
     },
+    "hostError.documentType": {
+      "source": "6e8f84915fc6fa1c",
+      "status": "draft"
+    },
+    "hostError.emptyMessage": {
+      "source": "1a695abf1f49b60f",
+      "status": "draft"
+    },
     "hostError.fileTooLarge": {
       "source": "bbd82525d060a61f",
       "status": "draft"
@@ -1955,6 +1963,10 @@
     },
     "hostError.mcpServerNotFound": {
       "source": "0afc29182738b5dd",
+      "status": "draft"
+    },
+    "hostError.noText": {
+      "source": "dbd581bf50661e1c",
       "status": "draft"
     },
     "hostError.ollamaBadUrl": {
@@ -4327,6 +4339,38 @@
     },
     "session.composerSearch.sessions": {
       "source": "5c18cae48b93138c",
+      "status": "draft"
+    },
+    "session.documents.attach": {
+      "source": "c6fbd2b770ae383d",
+      "status": "draft"
+    },
+    "session.documents.failed": {
+      "source": "108981422eafa1d5",
+      "status": "draft"
+    },
+    "session.documents.hint": {
+      "source": "b6be95e37754bf18",
+      "status": "draft"
+    },
+    "session.documents.onePage": {
+      "source": "1f6f3c07687c5eff",
+      "status": "draft"
+    },
+    "session.documents.pages": {
+      "source": "e97fd47c95283f2c",
+      "status": "draft"
+    },
+    "session.documents.passages": {
+      "source": "f2cf5ac69ad6ebce",
+      "status": "draft"
+    },
+    "session.documents.reading": {
+      "source": "947a57e618eb002c",
+      "status": "draft"
+    },
+    "session.documents.remove": {
+      "source": "9390216b3fff44f6",
       "status": "draft"
     },
     "session.imageChips.attachedImages": {

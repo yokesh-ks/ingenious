@@ -135,6 +135,9 @@ pub struct MessageOptions {
     pub skill: Option<String>,
     /// Images attached to the message, sent to the model as image parts.
     pub images: Vec<api_types::ImageAttachment>,
+    /// Text the model gets before the message but the user doesn't see,
+    /// such as the documents attached to the chat (#472).
+    pub note: Option<String>,
 }
 
 impl Default for MessageOptions {
@@ -143,6 +146,7 @@ impl Default for MessageOptions {
             offer_tools: true,
             skill: None,
             images: Vec::new(),
+            note: None,
         }
     }
 }
@@ -367,6 +371,8 @@ pub struct Agent {
     web: Arc<web::Fetcher>,
     /// What `session_search` searches (#507); `None` finds nothing.
     recall: Option<services::session_search::Recall>,
+    /// What `document_search` searches: the chats' attached documents.
+    documents: Option<services::chat_documents::Library>,
     /// Checked in order before each new turn a message starts; the first
     /// to refuse stops it.
     turn_gates: Arc<Mutex<Vec<TurnGate>>>,
@@ -404,6 +410,7 @@ impl Agent {
             user_browser: browser::user_tab::Locator::default(),
             web: Arc::default(),
             recall: None,
+            documents: None,
             turn_gates: Arc::default(),
         }
     }
@@ -501,6 +508,12 @@ impl Agent {
     /// Lets `session_search` search the host's sessions (#507).
     pub fn with_recall(mut self, recall: services::session_search::Recall) -> Self {
         self.recall = Some(recall);
+        self
+    }
+
+    /// Lets chats search their attached documents with `document_search`.
+    pub fn with_documents(mut self, documents: services::chat_documents::Library) -> Self {
+        self.documents = Some(documents);
         self
     }
 
@@ -1510,6 +1523,7 @@ impl Agent {
             offer_tools,
             skill,
             images,
+            note,
         } = options;
         let text = text.trim();
         if text.is_empty() && skill.is_none() && images.is_empty() {
@@ -1520,16 +1534,18 @@ impl Agent {
             self.check_reads_images(session_id)?;
         }
         // Each image follows a line naming it, so the user can refer to it.
-        let image_blocks: Vec<ContentBlock> = images
-            .iter()
-            .flat_map(|image| {
+        // A note for the model goes first.
+        let note_block = note.map(|text| ContentBlock::Text { text });
+        let image_blocks: Vec<ContentBlock> = note_block
+            .into_iter()
+            .chain(images.iter().flat_map(|image| {
                 [
                     ContentBlock::Text {
                         text: format!("[Attached image: {}]", image.name),
                     },
                     images::block(image),
                 ]
-            })
+            }))
             .collect();
         // A skill run by name is shown as the user typed it.
         let shown = match &skill {
@@ -2655,6 +2671,11 @@ impl Agent {
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
+        if name == tools::DOCUMENT_SEARCH {
+            let outcome = self.search_documents(session_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if name == tools::SESSION_SEARCH {
             let outcome = self.search_sessions(session_id, &input).await;
             let outcome = hooks.finish(outcome).await;
@@ -3271,6 +3292,33 @@ impl Agent {
                     "completed": completed,
                 },
             })),
+        }
+    }
+
+    /// The passages of the chat's documents that match the query
+    /// (`document_search`, #472).
+    async fn search_documents(
+        &self,
+        session_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(query) = input["query"].as_str().filter(|q| !q.trim().is_empty()) else {
+            return tools::ToolOutcome::error("missing string argument: query");
+        };
+        let Some(documents) = &self.documents else {
+            return tools::ToolOutcome::error("searching documents is not available here");
+        };
+        let max_tokens = input["max_tokens"]
+            .as_u64()
+            .map(|n| n as usize)
+            .unwrap_or(services::chat_documents::DEFAULT_TOKENS);
+        match documents.text(session_id, query, max_tokens).await {
+            Ok(text) => tools::ToolOutcome {
+                output: text,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(format!("cannot search the documents: {err}")),
         }
     }
 
@@ -4507,6 +4555,7 @@ async fn run_subagent_tool(
             | tools::PREVIEW_OPEN
             | tools::PUBLISH_ARTIFACT
             | tools::SESSION_SEARCH
+            | tools::DOCUMENT_SEARCH
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);

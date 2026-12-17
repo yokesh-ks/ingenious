@@ -40,6 +40,8 @@ pub const PUBLISH_ARTIFACT: &str = "publish_artifact";
 /// Runs in the agent rather than here, since it searches the host's
 /// sessions (PRD 2.0 §8.2, #507).
 pub const SESSION_SEARCH: &str = "session_search";
+/// Searches the documents attached to a chat (#472).
+pub const DOCUMENT_SEARCH: &str = "document_search";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -55,6 +57,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     PRESENT_FILES,
     PREVIEW_OPEN,
     SESSION_SEARCH,
+    DOCUMENT_SEARCH,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -379,6 +382,7 @@ impl ToolBox {
         !self.none
             && (!self.read_only || READ_ONLY.contains(&name) || name == skills::LOAD)
             && (name != PRESENT_FILES || self.presents_files)
+            && (name != DOCUMENT_SEARCH || self.presents_files)
             && (name != skills::LOAD || self.skills)
             && self.agent_allows(name)
     }
@@ -711,6 +715,19 @@ impl ToolBox {
                     "properties": {
                         "query": { "type": "string", "description": "Words to look for. Every word must appear; the last may be the start of a word." },
                         "limit": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Most sessions to return. Defaults to 5." }
+                    },
+                    "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: DOCUMENT_SEARCH,
+                description: "Search the documents the user attached to this chat, such as PDFs, for the passages that answer a question. Returns the best passages, each labelled with its document and page, within a token budget. Cite the page of each fact you use as (document, p. N). Search again with other words if the first passages don't answer it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "The question or the words to look for." },
+                        "max_tokens": { "type": "integer", "minimum": 500, "maximum": 12000, "description": "Most tokens of passages to return. Defaults to 4000." }
                     },
                     "required": ["query"],
                     "additionalProperties": false

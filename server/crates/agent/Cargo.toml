@@ -24,4 +24,5 @@ tokio-tungstenite.workspace = true
 futures-util.workspace = true
 
 [dev-dependencies]
+db.workspace = true
 axum.workspace = true

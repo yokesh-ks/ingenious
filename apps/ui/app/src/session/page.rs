@@ -90,6 +90,9 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                 } else {
                     Transcript { key: "{session_id}", live }
                     div { class: "mx-auto w-full max-w-3xl px-4 pb-4",
+                        if chat {
+                            super::documents::ChatDocumentsBar { key: "{session_id}", session_id }
+                        }
                         Composer {
                             key: "{session_id}",
                             busy,

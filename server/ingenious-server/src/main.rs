@@ -7,6 +7,7 @@ mod backup;
 mod branches;
 mod budget;
 mod captures;
+mod chat_documents;
 mod chat_folders;
 mod checkpoints;
 mod code_index;
@@ -29,6 +30,7 @@ mod onboarding;
 mod package_grants;
 mod packages_cli;
 mod pairing;
+mod pdf_text;
 mod preview;
 mod projects;
 mod remote;
@@ -478,6 +480,7 @@ async fn build_state(
             .with_user_rules(utils::data_dir())
             // session_search recalls earlier sessions (#507).
             .with_recall(services::session_search::Recall::new(pool.clone(), log))
+            .with_documents(services::chat_documents::Library::new(pool.clone()))
             // Every web_fetch is audited (#515).
             .with_web_audit(web_fetch::sink(pool.clone())),
         terminals: services::terminal::Terminals::default(),

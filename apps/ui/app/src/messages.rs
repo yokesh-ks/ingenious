@@ -28,6 +28,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("file_too_large", "hostError.fileTooLarge"),
     ("pdf_unreadable", "hostError.pdfUnreadable"),
     ("table_unreadable", "hostError.tableUnreadable"),
+    ("document_type", "hostError.documentType"),
+    ("no_text", "hostError.noText"),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
     ("share_role_forbids", "hostError.shareRoleForbids"),
     ("ollama_bad_url", "hostError.ollamaBadUrl"),

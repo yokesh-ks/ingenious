@@ -240,6 +240,19 @@ pub struct SearchSettings {
     pub mode: SearchMode,
 }
 
+/// A document attached to a chat (#472), listed by `GET
+/// /api/sessions/{id}/documents` and added with `PUT
+/// /api/sessions/{id}/documents/{name}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ChatDocument {
+    pub name: String,
+    /// 0 for a file without pages, such as a text file.
+    pub pages: u32,
+    /// How many passages its text was split into.
+    pub passages: u32,
+    pub added_at: i64,
+}
+
 /// Body of `PUT /api/sessions/{id}/work-mode`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetWorkModeRequest {
@@ -2948,6 +2961,7 @@ pub fn typescript_bindings() -> String {
         SetWorkModeRequest::decl(&cfg),
         SearchMode::decl(&cfg),
         SearchSettings::decl(&cfg),
+        ChatDocument::decl(&cfg),
         Checkpoint::decl(&cfg),
         CreateCheckpointRequest::decl(&cfg),
         CheckpointChange::decl(&cfg),

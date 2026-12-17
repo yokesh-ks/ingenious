@@ -26,6 +26,16 @@ export type SearchMode = "speed" | "balanced" | "quality";
 
 export type SearchSettings = { mode: SearchMode, };
 
+export type ChatDocument = { name: string, 
+/**
+ * 0 for a file without pages, such as a text file.
+ */
+pages: number, 
+/**
+ * How many passages its text was split into.
+ */
+passages: number, added_at: bigint, };
+
 export type Checkpoint = { 
 /**
  * Its place among the session's checkpoints, from 1.

@@ -96,6 +96,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::execution::router())
         .merge(crate::branches::router())
         .merge(crate::search_settings::router())
+        .merge(crate::chat_documents::router())
         .merge(crate::agents::router())
         .merge(crate::onboarding::router())
         .merge(crate::remote::router())
@@ -335,10 +336,13 @@ pub(crate) async fn handle_message(state: &AppState, message: ClientMessage) {
                         None
                     }
                 };
+            // A chat with documents attached reminds the model of them.
+            let note = services::chat_documents::note(&state.db, &session_id).await;
             let options = agent::MessageOptions {
                 offer_tools: tools,
                 skill,
                 images,
+                note,
             };
             if let Err(err) = state.agent.send_message_opts(&session_id, &text, options) {
                 state.events.publish(SessionEvent::Error {
