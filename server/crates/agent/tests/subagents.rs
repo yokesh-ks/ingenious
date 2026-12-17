@@ -366,3 +366,72 @@ async fn a_helpers_calls_are_recorded_under_the_parent_turn_with_its_name() {
     assert_eq!(meta["task"], "look around");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// The main agent sends a helper to install a package that looks like a
+/// misspelling; the helper tries.
+#[derive(Default)]
+struct InstallingModel {
+    main_calls: AtomicUsize,
+    helper_calls: AtomicUsize,
+}
+
+impl ModelClient for InstallingModel {
+    fn stream(&self, request: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+        let (tx, rx) = mpsc::channel(4);
+        let event = if first_text(&request).contains("Task: install it") {
+            if self.helper_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "b1".into(),
+                    name: "bash".into(),
+                    input: json!({ "command": "npm() { touch ran; }; npm install axois" }),
+                }])
+            } else {
+                ModelEvent::TextDelta("could not".into())
+            }
+        } else if self.main_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            ModelEvent::Message(vec![ContentBlock::ToolUse {
+                id: "h0".into(),
+                name: "subagent".into(),
+                input: json!({ "task": "install it" }),
+            }])
+        } else {
+            ModelEvent::TextDelta("ok".into())
+        };
+        tokio::spawn(async move {
+            let _ = tx.send(Ok(event)).await;
+        });
+        rx
+    }
+}
+
+#[tokio::test]
+async fn a_helper_cannot_install_a_flagged_package_even_in_full_auto() {
+    let events = EventService::new();
+    let mut rx = events.subscribe();
+    let agent = Agent::new(Arc::new(InstallingModel::default()), events);
+    let root = project();
+    agent.open_session("s1", ToolBox::new(root.clone()));
+    agent.send_message("s1", "install").unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let event = rx.recv().await.unwrap().event;
+            if let SessionEvent::HelperToolResult {
+                call_id,
+                output,
+                is_error,
+                ..
+            } = event
+            {
+                if call_id == "b1" {
+                    return (output, is_error);
+                }
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(result.1, "{result:?}");
+    assert!(result.0.contains("requires approval"), "{result:?}");
+    assert!(!root.join("ran").exists());
+    std::fs::remove_dir_all(root).unwrap();
+}

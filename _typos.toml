@@ -14,6 +14,8 @@ extend-exclude = [
   "**/*.lock",
   "**/package-lock.json",
   "**/*.svg",
+  # Package names, including the misspellings typosquats use.
+  "server/crates/agent/src/supply_chain/",
 ]
 
 [default]
@@ -34,3 +36,6 @@ teh = "teh"
 gam = "gam"
 # "mis-typing".
 mis = "mis"
+# npm's own alias for install, and a typosquat the supply chain test types.
+isntall = "isntall"
+reqeusts = "reqeusts"

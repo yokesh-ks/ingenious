@@ -1862,6 +1862,37 @@ pub enum ApprovalKind {
     BrowserTab,
 }
 
+/// The registry a package an install command adds comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PackageEcosystem {
+    Npm,
+    Cargo,
+    Pypi,
+}
+
+/// Why a package in an install command is worth a second look (PRD 2.0
+/// §8.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PackageConcern {
+    /// On the local list of known-malicious packages.
+    Flagged,
+    /// One slip away from a widely used package it is not.
+    LooksLike { popular: String },
+    /// The project's lockfile says it runs a script when installed.
+    InstallScript,
+}
+
+/// One package an approval card asks the user to check before the
+/// command that installs it runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PackageWarning {
+    pub ecosystem: PackageEcosystem,
+    pub package: String,
+    pub concern: PackageConcern,
+}
+
 /// The user's answer to an approval card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -2203,6 +2234,12 @@ pub enum SessionEvent {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[ts(as = "Option<bool>", optional)]
         skill_update: bool,
+        /// For a command, the packages it installs that the supply chain
+        /// check flagged. Any warning makes the card show in every
+        /// approval mode.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<PackageWarning>>", optional)]
+        package_warnings: Vec<PackageWarning>,
     },
     /// The approval card for `call_id` was answered (a stopped turn counts
     /// as denied).
@@ -2819,6 +2856,9 @@ pub fn typescript_bindings() -> String {
         TerminalNotice::decl(&cfg),
         ApiError::decl(&cfg),
         ApprovalKind::decl(&cfg),
+        PackageEcosystem::decl(&cfg),
+        PackageConcern::decl(&cfg),
+        PackageWarning::decl(&cfg),
         ApprovalDecision::decl(&cfg),
         ImageAttachment::decl(&cfg),
         ImageInfo::decl(&cfg),

@@ -637,6 +637,10 @@
       "source": "fecdd5e13f68c9ba",
       "status": "draft"
     },
+    "chat.approvalPanel.checkPackages": {
+      "source": "172050776fa2ac47",
+      "status": "draft"
+    },
     "chat.approvalPanel.denied": {
       "source": "93390561e1afc0b6",
       "status": "draft"
@@ -655,6 +659,18 @@
     },
     "chat.approvalPanel.openATabInYourBrowser": {
       "source": "2f56ea11f3a39344",
+      "status": "draft"
+    },
+    "chat.approvalPanel.packageFlagged": {
+      "source": "0816a578d09c859e",
+      "status": "draft"
+    },
+    "chat.approvalPanel.packageInstallScript": {
+      "source": "84f7094b334874a4",
+      "status": "draft"
+    },
+    "chat.approvalPanel.packageLooksLike": {
+      "source": "e0d2b1b95d9c1e00",
       "status": "draft"
     },
     "chat.approvalPanel.runThisCommand": {

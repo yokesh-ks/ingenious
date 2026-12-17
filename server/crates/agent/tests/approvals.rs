@@ -438,3 +438,62 @@ async fn a_waiting_card_marks_the_session_as_awaiting_approval() {
     assert!(!s.agent.is_awaiting_approval("s1"));
     assert!(!s.agent.is_awaiting_approval("unknown"));
 }
+
+#[tokio::test]
+async fn installing_a_flagged_package_asks_even_in_full_auto() {
+    use api_types::{PackageConcern, PackageEcosystem, PackageWarning};
+    // A shell function named npm stands in, so nothing is installed.
+    let command = "npm() { touch ran; }; npm install axois";
+    let mut s = setup(
+        ApprovalMode::FullAuto,
+        &[],
+        vec![
+            call("t1", BASH, json!({"command": command})),
+            reply("ok, skipped"),
+        ],
+    );
+    s.agent.send_message("s1", "install it").unwrap();
+
+    let SessionEvent::ApprovalRequested {
+        kind,
+        package_warnings,
+        ..
+    } = until_request(&mut s.rx).await
+    else {
+        unreachable!()
+    };
+    assert_eq!(kind, ApprovalKind::Command);
+    assert_eq!(
+        package_warnings,
+        vec![PackageWarning {
+            ecosystem: PackageEcosystem::Npm,
+            package: "axois".into(),
+            concern: PackageConcern::LooksLike {
+                popular: "axios".into()
+            },
+        }]
+    );
+    assert!(s.agent.answer_approval("s1", "t1", ApprovalDecision::Deny));
+    until_end(&mut s.rx).await;
+    assert!(!s.root.join("ran").exists());
+}
+
+#[tokio::test]
+async fn full_auto_runs_an_install_of_a_package_nothing_flags() {
+    let mut s = setup(
+        ApprovalMode::FullAuto,
+        &[],
+        vec![
+            call(
+                "t1",
+                BASH,
+                json!({"command": "npm() { touch ran; }; npm install react"}),
+            ),
+            reply("done"),
+        ],
+    );
+    s.agent.send_message("s1", "install it").unwrap();
+    let events = until_end(&mut s.rx).await;
+    assert!(!asked(&events));
+    assert!(s.root.join("ran").exists());
+}

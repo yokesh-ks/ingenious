@@ -6,7 +6,8 @@
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    ApprovalDecision, ApprovalKind, OutputStream, QuestionAnswer, SkillSource, TodoItem, TodoStatus,
+    ApprovalDecision, ApprovalKind, OutputStream, PackageConcern, PackageWarning, QuestionAnswer,
+    SkillSource, TodoItem, TodoStatus,
 };
 use serde_json::Value;
 use transport::Host;
@@ -229,6 +230,9 @@ pub fn ApprovalPanel(
                     }
                 })
             }),
+            if !approval.package_warnings.is_empty() {
+                PackageWarnings { warnings: approval.package_warnings.clone() }
+            }
             if let Some(command) = approval.command.clone() {
                 if browser {
                     div { class: "space-y-1 text-xs",
@@ -248,6 +252,40 @@ pub fn ApprovalPanel(
                 DiffView { diff }
             }
         }
+    }
+}
+
+/// The packages a command installs that the supply chain check flagged,
+/// each with why.
+#[component]
+fn PackageWarnings(warnings: Vec<PackageWarning>) -> Element {
+    rsx! {
+        div { class: "space-y-1 rounded border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-xs",
+            p { class: "flex items-center gap-1 font-medium text-destructive",
+                Icon { icon: IconType::CircleAlert, class: "size-3.5" }
+                {t("chat.approvalPanel.checkPackages")}
+            }
+            ul { class: "list-disc space-y-0.5 pl-5",
+                for warning in warnings {
+                    li { key: "{warning.package}", {package_concern(&warning)} }
+                }
+            }
+        }
+    }
+}
+
+fn package_concern(warning: &PackageWarning) -> String {
+    let package = warning.package.as_str();
+    match &warning.concern {
+        PackageConcern::Flagged => tf("chat.approvalPanel.packageFlagged", &[("package", package)]),
+        PackageConcern::LooksLike { popular } => tf(
+            "chat.approvalPanel.packageLooksLike",
+            &[("package", package), ("popular", popular)],
+        ),
+        PackageConcern::InstallScript => tf(
+            "chat.approvalPanel.packageInstallScript",
+            &[("package", package)],
+        ),
     }
 }
 
@@ -854,6 +892,7 @@ mod tests {
                         diff: None,
                         skill_folders: Vec::new(),
                         skill_update: false,
+                        package_warnings: Vec::new(),
                         decision: None,
                     },
                     onanswer: move |_| {},
@@ -873,6 +912,7 @@ mod tests {
                         diff: None,
                         skill_folders: Vec::new(),
                         skill_update: false,
+                        package_warnings: Vec::new(),
                         decision: Some(ApprovalDecision::Deny),
                     },
                 }
@@ -880,6 +920,51 @@ mod tests {
         });
         assert!(html.contains(&t("chat.approvalPanel.denied")), "{html}");
         assert!(!html.contains(&t("chat.approvalPanel.approve")));
+    }
+
+    #[test]
+    fn a_card_for_a_flagged_install_names_each_package_and_why() {
+        use protocol::types::PackageEcosystem;
+        let html = render(|| {
+            let warning = |package: &str, concern| PackageWarning {
+                ecosystem: PackageEcosystem::Npm,
+                package: package.into(),
+                concern,
+            };
+            rsx! {
+                ApprovalPanel {
+                    approval: Approval {
+                        kind: ApprovalKind::Command,
+                        command: Some("npm install axois crossenv".into()),
+                        path: None,
+                        diff: None,
+                        skill_folders: Vec::new(),
+                        skill_update: false,
+                        package_warnings: vec![
+                            warning(
+                                "axois",
+                                PackageConcern::LooksLike { popular: "axios".into() },
+                            ),
+                            warning("crossenv", PackageConcern::Flagged),
+                        ],
+                        decision: None,
+                    },
+                    onanswer: move |_| {},
+                }
+            }
+        });
+        assert!(
+            html.contains(&t("chat.approvalPanel.checkPackages")),
+            "{html}"
+        );
+        assert!(html.contains(&tf(
+            "chat.approvalPanel.packageLooksLike",
+            &[("package", "axois"), ("popular", "axios")]
+        )));
+        assert!(html.contains(&tf(
+            "chat.approvalPanel.packageFlagged",
+            &[("package", "crossenv")]
+        )));
     }
 
     #[test]

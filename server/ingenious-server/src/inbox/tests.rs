@@ -44,6 +44,7 @@ fn approval(session_id: &str) -> SessionEvent {
         diff: None,
         skill_folders: Vec::new(),
         skill_update: false,
+        package_warnings: Vec::new(),
     }
 }
 

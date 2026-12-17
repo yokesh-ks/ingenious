@@ -23,6 +23,7 @@ pub mod shell;
 pub mod skill_versions;
 pub mod skills;
 mod sse;
+pub mod supply_chain;
 pub mod tools;
 pub mod user_rules;
 pub mod web;
@@ -2773,16 +2774,27 @@ impl Agent {
             _ => return None,
         };
         let allowed_key = format!("{kind:?}:{key}");
+        // A shell command that installs a flagged package is asked about
+        // in every approval mode (PRD 2.0 §8.4).
+        let package_warnings = if name == tools::BASH {
+            let (command, root) = (key.clone(), tools.root().to_path_buf());
+            tokio::task::spawn_blocking(move || supply_chain::warnings(&command, &root))
+                .await
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let (tx, rx) = tokio::sync::oneshot::channel();
         {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions.get_mut(session_id)?;
             let mode = session.approval_mode.unwrap_or(ApprovalMode::FullAuto);
-            let needed = match kind {
-                ApprovalKind::Edit => mode == ApprovalMode::Ask,
-                ApprovalKind::Command => mode != ApprovalMode::FullAuto,
-                ApprovalKind::Skill | ApprovalKind::BrowserTab => true,
-            };
+            let needed = !package_warnings.is_empty()
+                || match kind {
+                    ApprovalKind::Edit => mode == ApprovalMode::Ask,
+                    ApprovalKind::Command => mode != ApprovalMode::FullAuto,
+                    ApprovalKind::Skill | ApprovalKind::BrowserTab => true,
+                };
             if !needed || session.allowed.contains(&allowed_key) {
                 return None;
             }
@@ -2827,6 +2839,7 @@ impl Agent {
             diff,
             skill_folders: Vec::new(),
             skill_update: false,
+            package_warnings,
         });
 
         let decision = tokio::select! {
@@ -2994,6 +3007,7 @@ impl Agent {
             diff: Some(diff),
             skill_folders: folders.clone(),
             skill_update: update.is_some(),
+            package_warnings: Vec::new(),
         });
         let decision = tokio::select! {
             answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
@@ -3640,6 +3654,7 @@ impl Agent {
             diff: None,
             skill_folders: Vec::new(),
             skill_update: false,
+            package_warnings: Vec::new(),
         });
         let decision = tokio::select! {
             answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
@@ -4307,12 +4322,19 @@ async fn run_subagent_tool(
         _ => (None, None),
     };
 
-    if let (Some(kind), Some(_key)) = (kind, key) {
-        let needed = match kind {
-            api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
-            api_types::ApprovalKind::Command => approval_mode != api_types::ApprovalMode::FullAuto,
-            api_types::ApprovalKind::Skill | api_types::ApprovalKind::BrowserTab => true,
-        };
+    if let (Some(kind), Some(key)) = (kind, key) {
+        // An install of a flagged package needs the user in every mode,
+        // and a helper cannot ask (PRD 2.0 §8.4).
+        let flagged = kind == api_types::ApprovalKind::Command
+            && !supply_chain::warnings(&key, tools.root()).is_empty();
+        let needed = flagged
+            || match kind {
+                api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
+                api_types::ApprovalKind::Command => {
+                    approval_mode != api_types::ApprovalMode::FullAuto
+                }
+                api_types::ApprovalKind::Skill | api_types::ApprovalKind::BrowserTab => true,
+            };
         if needed {
             // For subagents, we don't have an approval mechanism, so deny
             let output = format!("Subagent requires approval for {name} but cannot prompt user");

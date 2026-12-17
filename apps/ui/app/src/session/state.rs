@@ -5,8 +5,8 @@
 
 use protocol::types::{
     ApprovalDecision, ApprovalKind, ApprovalMode, CompactionTrigger, FileChange, ImageInfo,
-    MessageSource, OutputStream, Question, QuestionAnswer, SessionEnvelope, SessionEvent,
-    SkillSource, TodoItem, TurnEndReason, Usage, WorkMode,
+    MessageSource, OutputStream, PackageWarning, Question, QuestionAnswer, SessionEnvelope,
+    SessionEvent, SkillSource, TodoItem, TurnEndReason, Usage, WorkMode,
 };
 use serde_json::Value;
 
@@ -79,6 +79,8 @@ pub struct Approval {
     pub diff: Option<String>,
     pub skill_folders: Vec<SkillSource>,
     pub skill_update: bool,
+    /// Packages the command installs that the supply chain check flagged.
+    pub package_warnings: Vec<PackageWarning>,
     /// None while it waits.
     pub decision: Option<ApprovalDecision>,
 }
@@ -362,6 +364,7 @@ impl SessionState {
                 diff,
                 skill_folders,
                 skill_update,
+                package_warnings,
                 ..
             } => {
                 let Some(tool) = self.tool_mut(call_id) else {
@@ -374,6 +377,7 @@ impl SessionState {
                     diff: diff.clone(),
                     skill_folders: skill_folders.clone(),
                     skill_update: *skill_update,
+                    package_warnings: package_warnings.clone(),
                     decision: None,
                 });
             }

@@ -1237,6 +1237,12 @@ params?: { [key in string]: string }, };
 
 export type ApprovalKind = "edit" | "command" | "skill" | "browser_tab";
 
+export type PackageEcosystem = "npm" | "cargo" | "pypi";
+
+export type PackageConcern = { "kind": "flagged" } | { "kind": "looks_like", popular: string, } | { "kind": "install_script" };
+
+export type PackageWarning = { ecosystem: PackageEcosystem, package: string, concern: PackageConcern, };
+
 export type ApprovalDecision = "approve" | "deny" | "always_allow";
 
 export type ImageAttachment = { 
@@ -1978,7 +1984,13 @@ skill_folders?: Array<SkillSource>,
  * For a skill, true when the draft updates an existing skill, in
  * its own folder, rather than creating one.
  */
-skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "artifact_published", session_id: string, call_id: string, artifact_id: string, title: string, version: number, url: string, } | { "type": "browser_control_taken", session_id: string, } | { "type": "browser_control_returned", session_id: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+skill_update?: boolean, 
+/**
+ * For a command, the packages it installs that the supply chain
+ * check flagged. Any warning makes the card show in every
+ * approval mode.
+ */
+package_warnings?: Array<PackageWarning>, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "artifact_published", session_id: string, call_id: string, artifact_id: string, title: string, version: number, url: string, } | { "type": "browser_control_taken", session_id: string, } | { "type": "browser_control_returned", session_id: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
 /**
  * The skill's folder.
  */
@@ -2065,7 +2077,13 @@ skill_folders?: Array<SkillSource>,
  * For a skill, true when the draft updates an existing skill, in
  * its own folder, rather than creating one.
  */
-skill_update?: boolean, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "artifact_published", session_id: string, call_id: string, artifact_id: string, title: string, version: number, url: string, } | { "type": "browser_control_taken", session_id: string, } | { "type": "browser_control_returned", session_id: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
+skill_update?: boolean, 
+/**
+ * For a command, the packages it installs that the supply chain
+ * check flagged. Any warning makes the card show in every
+ * approval mode.
+ */
+package_warnings?: Array<PackageWarning>, } | { "type": "approval_resolved", session_id: string, call_id: string, decision: ApprovalDecision, } | { "type": "sandbox_changed", session_id: string, sandbox: SandboxInfo, } | { "type": "todos_updated", session_id: string, call_id: string, todos: Array<TodoItem>, } | { "type": "preview_opened", session_id: string, call_id: string, port: number, path: string, } | { "type": "artifact_published", session_id: string, call_id: string, artifact_id: string, title: string, version: number, url: string, } | { "type": "browser_control_taken", session_id: string, } | { "type": "browser_control_returned", session_id: string, } | { "type": "question_asked", session_id: string, call_id: string, questions: Array<Question>, } | { "type": "question_answered", session_id: string, call_id: string, answers: Array<QuestionAnswer> | null, } | { "type": "skill_loaded", session_id: string, name: string, source: SkillSource, 
 /**
  * The skill's folder.
  */
