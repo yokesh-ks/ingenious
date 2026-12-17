@@ -237,6 +237,122 @@
       "source": "bc4af1724e6e1b8a",
       "status": "draft"
     },
+    "artifacts.anyone.all": {
+      "source": "f993bb199fefbe04",
+      "status": "draft"
+    },
+    "artifacts.anyone.mine": {
+      "source": "0adb27aa0156343b",
+      "status": "draft"
+    },
+    "artifacts.anyone.shared": {
+      "source": "f73d7490e3579772",
+      "status": "draft"
+    },
+    "artifacts.card.opened": {
+      "source": "a57af145cffad3e0",
+      "status": "draft"
+    },
+    "artifacts.card.published": {
+      "source": "b8e8959a1dbc9c8f",
+      "status": "draft"
+    },
+    "artifacts.card.shared": {
+      "source": "f7ba75ebed22afff",
+      "status": "draft"
+    },
+    "artifacts.kind.all": {
+      "source": "f993bb199fefbe04",
+      "status": "draft"
+    },
+    "artifacts.kind.dashboard": {
+      "source": "7fee95b66225e1fb",
+      "status": "draft"
+    },
+    "artifacts.kind.design": {
+      "source": "a2a4698b87a45f8f",
+      "status": "draft"
+    },
+    "artifacts.kind.doc": {
+      "source": "e0b75f19922bd915",
+      "status": "draft"
+    },
+    "artifacts.kind.other": {
+      "source": "c9e494c8346b7cb5",
+      "status": "draft"
+    },
+    "artifacts.kind.sheet": {
+      "source": "0cc9e0af9a85fbc8",
+      "status": "draft"
+    },
+    "artifacts.kind.slides": {
+      "source": "0043ccab8a7a7eaf",
+      "status": "draft"
+    },
+    "artifacts.page.anyone": {
+      "source": "3852679b53bdc1a7",
+      "status": "draft"
+    },
+    "artifacts.page.count.one": {
+      "source": "21a5217bbe4f99e6",
+      "status": "draft"
+    },
+    "artifacts.page.count.other": {
+      "source": "7b317a446141f82f",
+      "status": "draft"
+    },
+    "artifacts.page.grid": {
+      "source": "25e1a07e454c2c11",
+      "status": "draft"
+    },
+    "artifacts.page.layout": {
+      "source": "2e4818861000b13f",
+      "status": "draft"
+    },
+    "artifacts.page.list": {
+      "source": "3d249bb480032121",
+      "status": "draft"
+    },
+    "artifacts.page.noMatch": {
+      "source": "8b338f7f01942f16",
+      "status": "draft"
+    },
+    "artifacts.page.none": {
+      "source": "a6d3ad2b17aef907",
+      "status": "draft"
+    },
+    "artifacts.page.search": {
+      "source": "cb96209efbf32832",
+      "status": "draft"
+    },
+    "artifacts.page.searchPlaceholder": {
+      "source": "b3f74b940ec6d4e5",
+      "status": "draft"
+    },
+    "artifacts.page.sort": {
+      "source": "8a7bee24f1eeaff1",
+      "status": "draft"
+    },
+    "artifacts.page.title": {
+      "source": "ca6ddc512727e1fd",
+      "status": "draft"
+    },
+    "artifacts.page.type": {
+      "source": "d2223afb7d6b100d",
+      "status": "draft"
+    },
+    "artifacts.sort.opened": {
+      "source": "1b73d93966e88d86",
+      "status": "draft"
+    },
+    "artifacts.sort.title": {
+      "source": "99f110d27e30b289",
+      "status": "draft"
+    },
+    "artifacts.sort.updated": {
+      "source": "88e8125435fa66eb",
+      "status": "draft"
+    },
     "chat.approvalPanel.alwaysAllow": {
       "source": "1c10da6d89fd212d",
       "status": "draft"

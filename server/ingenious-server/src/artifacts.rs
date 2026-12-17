@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use api_types::{Artifact, ArtifactVersion, SessionEvent};
+use api_types::{Artifact, ArtifactKind, ArtifactVersion, SessionEvent};
 use axum::{
     extract::{Path, State},
     http::{header, HeaderValue, StatusCode},
@@ -48,15 +48,21 @@ impl From<ArtifactError> for ApiFailure {
     }
 }
 
-fn summary(stored: &artifacts::Stored) -> Artifact {
+fn summary(row: db::artifacts::ArtifactRow) -> Artifact {
     Artifact {
-        id: stored.id.clone(),
-        title: stored.title.clone(),
-        version: stored.version,
-        session_id: stored.session_id.clone(),
-        url: artifacts::url(&stored.id),
-        created_at: stored.created_at,
-        updated_at: stored.updated_at,
+        url: artifacts::url(&row.id),
+        kind: ArtifactKind::parse(&row.kind),
+        id: row.id,
+        title: row.title,
+        version: u32::try_from(row.version).unwrap_or(u32::MAX),
+        session_id: row.session_id,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        opened_at: row.opened_at,
+        // Every artifact here was published on this host; sharing by link
+        // and artifacts shared with the user come with issue #458.
+        owned: true,
+        shared: false,
     }
 }
 
@@ -73,19 +79,7 @@ async fn list(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Artifact>>,
     let rows = db::artifacts::list(&state.db)
         .await
         .map_err(|err| ApiFailure::internal(err.to_string()))?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|row| Artifact {
-                url: artifacts::url(&row.id),
-                id: row.id,
-                title: row.title,
-                version: u32::try_from(row.version).unwrap_or(u32::MAX),
-                session_id: row.session_id,
-                created_at: row.created_at,
-                updated_at: row.updated_at,
-            })
-            .collect(),
-    ))
+    Ok(Json(rows.into_iter().map(summary).collect()))
 }
 
 /// The versions of artifact `id`, oldest first.
@@ -118,20 +112,31 @@ async fn restore(
     let stored =
         blocking(move || artifacts::restore(&artifacts::default_root(), &id, version, now))
             .await??;
-    artifacts::index(&state.db, &stored)
+    let failed = |err: db::DbError| ApiFailure::internal(err.to_string());
+    artifacts::index(&state.db, &stored).await.map_err(failed)?;
+    let row = db::artifacts::get(&state.db, &stored.id)
         .await
-        .map_err(|err| ApiFailure::internal(err.to_string()))?;
-    Ok(Json(summary(&stored)))
+        .map_err(failed)?
+        .ok_or_else(|| ApiFailure::internal("the restored artifact is not indexed"))?;
+    Ok(Json(summary(row)))
 }
 
-/// The current page of artifact `id`, or 404.
-async fn page(Path(id): Path<String>) -> Response {
+/// The current page of artifact `id`, or 404. Opening it is noted for the
+/// Artifacts screen.
+async fn page(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+    let key = id.clone();
     let found = tokio::task::spawn_blocking(move || {
-        artifacts::read(&artifacts::default_root(), &id).map(|(_, html)| html)
+        artifacts::read(&artifacts::default_root(), &key).map(|(_, html)| html)
     })
     .await
     .ok()
     .flatten();
+    if found.is_some() {
+        let now = services::projects::now_ms() as i64;
+        if let Err(err) = db::artifacts::mark_opened(&state.db, &id, now).await {
+            tracing::warn!(%err, "cannot note that an artifact was opened");
+        }
+    }
     serve(found)
 }
 
@@ -238,6 +243,7 @@ mod tests {
                 base: None,
                 title: "Report",
                 html: "<h1>Hi</h1>",
+                kind: Some("dashboard"),
             },
             5,
         )
@@ -260,7 +266,7 @@ mod tests {
             .unwrap();
         assert_eq!(row.title, "Report");
 
-        let response = page(Path(stored.id.clone())).await;
+        let response = page(State(state.clone()), Path(stored.id.clone())).await;
         assert_eq!(response.status(), StatusCode::OK);
         let policy = response.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
@@ -291,13 +297,15 @@ mod tests {
         );
         let listed = list(State(state.clone())).await.unwrap().0;
         assert_eq!(listed[0].version, 2, "the index follows the restore");
+        assert_eq!(listed[0].kind, ArtifactKind::Dashboard);
+        assert!(listed[0].opened_at.is_some(), "opening the page is noted");
         let old = version_page(Path((stored.id.clone(), 1))).await;
         assert_eq!(old.status(), StatusCode::OK);
         assert!(restore(State(state.clone()), Path((stored.id.clone(), 7)))
             .await
             .is_err());
 
-        let missing = page(Path("nope".into())).await;
+        let missing = page(State(state.clone()), Path("nope".into())).await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     }
 }

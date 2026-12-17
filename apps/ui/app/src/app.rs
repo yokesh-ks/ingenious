@@ -124,7 +124,7 @@ fn Bots() -> Element {
 
 #[component]
 fn Artifacts() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::artifacts::page::ArtifactsPage {} }
 }
 
 #[component]

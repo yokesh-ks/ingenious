@@ -26,6 +26,17 @@ pub struct Stored {
     /// Milliseconds since the Unix epoch.
     pub created_at: i64,
     pub updated_at: i64,
+    /// One of [`KINDS`].
+    #[serde(default = "other")]
+    pub kind: String,
+}
+
+/// The kinds of page an artifact can be, for the Artifacts screen's Type
+/// filter. `other` is the default.
+pub const KINDS: [&str; 6] = ["doc", "slides", "sheet", "design", "dashboard", "other"];
+
+fn other() -> String {
+    "other".into()
 }
 
 /// Where artifacts are kept: `artifacts/` in the data folder.
@@ -109,6 +120,8 @@ pub struct Publish<'a> {
     pub base: Option<u32>,
     pub title: &'a str,
     pub html: &'a str,
+    /// One of [`KINDS`]; a republish without one keeps the kind it had.
+    pub kind: Option<&'a str>,
 }
 
 fn io(err: std::io::Error) -> ArtifactError {
@@ -133,6 +146,14 @@ pub fn publish(root: &Path, page: Publish<'_>, now: i64) -> Result<Stored, Artif
     if title.is_empty() {
         return invalid("give the artifact a title".into());
     }
+    if let Some(kind) = page.kind {
+        if !KINDS.contains(&kind) {
+            return invalid(format!(
+                "{kind:?} is not a kind of artifact; use one of {}",
+                KINDS.join(", ")
+            ));
+        }
+    }
     let (id, before) = match page.id {
         Some(id) => (id.to_owned(), Some(current(root, id)?)),
         None => (new_id().map_err(ArtifactError::Io)?, None),
@@ -145,11 +166,17 @@ pub fn publish(root: &Path, page: Publish<'_>, now: i64) -> Result<Stored, Artif
             });
         }
     }
+    let kind = page
+        .kind
+        .map(str::to_owned)
+        .or_else(|| before.as_ref().map(|b| b.kind.clone()))
+        .unwrap_or_else(other);
     store(
         root,
         &id,
         before.as_ref(),
         title,
+        kind,
         page.html,
         Version {
             version: 0,
@@ -172,6 +199,7 @@ pub fn restore(root: &Path, id: &str, version: u32, now: i64) -> Result<Stored, 
         id,
         Some(&before),
         before.title.clone(),
+        before.kind.clone(),
         &html,
         Version {
             version: 0,
@@ -200,6 +228,7 @@ fn store(
     id: &str,
     before: Option<&Stored>,
     title: String,
+    kind: String,
     html: &str,
     mut entry: Version,
 ) -> Result<Stored, ArtifactError> {
@@ -218,6 +247,7 @@ fn store(
             .unwrap_or_default(),
         created_at: before.map_or(entry.created_at, |b| b.created_at),
         updated_at: entry.created_at,
+        kind,
     };
     let mut history = versions(root, id).unwrap_or_default();
     history.push(entry);
@@ -299,6 +329,8 @@ pub async fn index(pool: &SqlitePool, stored: &Stored) -> Result<(), db::DbError
             session_id: stored.session_id.clone(),
             created_at: stored.created_at,
             updated_at: stored.updated_at,
+            kind: stored.kind.clone(),
+            opened_at: None,
         },
     )
     .await
@@ -329,6 +361,7 @@ mod tests {
             base: None,
             title,
             html,
+            kind: None,
         }
     }
 
@@ -428,6 +461,33 @@ mod tests {
         assert!(matches!(
             restore(&root, &id, 9, 50),
             Err(ArtifactError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn a_kind_is_kept_across_versions_and_unknown_kinds_are_refused() {
+        let root = root();
+        let deck = Publish {
+            kind: Some("slides"),
+            ..page("s1", None, "Deck", "<p>1</p>")
+        };
+        let first = publish(&root, deck, 1).unwrap();
+        assert_eq!(first.kind, "slides");
+        let again = publish(&root, page("s1", Some(&first.id), "Deck", "<p>2</p>"), 2).unwrap();
+        assert_eq!(again.kind, "slides");
+        assert_eq!(
+            publish(&root, page("s1", None, "x", "<p>x</p>"), 3)
+                .unwrap()
+                .kind,
+            "other"
+        );
+        let odd = Publish {
+            kind: Some("poster"),
+            ..page("s1", None, "x", "<p>x</p>")
+        };
+        assert!(matches!(
+            publish(&root, odd, 4),
+            Err(ArtifactError::Invalid(_))
         ));
     }
 }

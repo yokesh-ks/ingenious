@@ -640,6 +640,7 @@ impl ToolBox {
                         "title": { "type": "string", "description": "A short title for the page." },
                         "html": { "type": "string", "description": "The whole page, as one HTML document." },
                         "artifact_id": { "type": "string", "description": "Optional id of an artifact you published before, to replace its page." },
+                        "kind": { "type": "string", "enum": ["doc", "slides", "sheet", "design", "dashboard", "other"], "description": "What kind of page it is, so the user can filter by it. Leave it out when republishing to keep the kind it has." },
                         "base_version": { "type": "integer", "minimum": 1, "description": "Optional version of the artifact your page was based on, as an earlier result gave it. If the artifact has a newer version, the publish is refused so you do not overwrite it." }
                     },
                     "required": ["title", "html"],

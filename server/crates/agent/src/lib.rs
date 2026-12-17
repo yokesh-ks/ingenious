@@ -3093,6 +3093,7 @@ impl Agent {
         let base = input["base_version"]
             .as_u64()
             .and_then(|v| u32::try_from(v).ok());
+        let kind = input["kind"].as_str().map(str::to_string);
         let (session, title, html, id) = (
             session_id.to_string(),
             title.to_string(),
@@ -3108,6 +3109,7 @@ impl Agent {
                     base,
                     title: &title,
                     html: &html,
+                    kind: kind.as_deref(),
                 },
                 services::log::now_ms() as i64,
             )

@@ -123,7 +123,19 @@ session_id: string,
 /**
  * Where the page is served: `/a/<id>`.
  */
-url: string, created_at: number, updated_at: number, };
+url: string, kind: ArtifactKind, created_at: number, updated_at: number, 
+/**
+ * When the user last opened it.
+ */
+opened_at: number | null, 
+/**
+ * Whether the user published it, as against one shared with them.
+ */
+owned: boolean, 
+/**
+ * Whether anyone else can open it by link.
+ */
+shared: boolean, };
 
 export type ArtifactVersion = { version: number, 
 /**
@@ -138,6 +150,8 @@ restored_from: number | null,
  * Where this version's page is served: `/a/<id>/v/<version>`.
  */
 url: string, };
+
+export type ArtifactKind = "doc" | "slides" | "sheet" | "design" | "dashboard" | "other";
 
 export type ModelOption = { id: string, name: string, 
 /**

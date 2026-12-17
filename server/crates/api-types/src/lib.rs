@@ -203,10 +203,45 @@ pub struct Artifact {
     pub session_id: String,
     /// Where the page is served: `/a/<id>`.
     pub url: String,
+    pub kind: ArtifactKind,
     #[ts(type = "number")]
     pub created_at: i64,
     #[ts(type = "number")]
     pub updated_at: i64,
+    /// When the user last opened it.
+    #[ts(type = "number | null")]
+    pub opened_at: Option<i64>,
+    /// Whether the user published it, as against one shared with them.
+    pub owned: bool,
+    /// Whether anyone else can open it by link.
+    pub shared: bool,
+}
+
+/// What kind of page an artifact is, for the Artifacts screen's Type
+/// filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ArtifactKind {
+    Doc,
+    Slides,
+    Sheet,
+    Design,
+    Dashboard,
+    Other,
+}
+
+impl ArtifactKind {
+    /// The kind a stored name stands for; anything unknown is `Other`.
+    pub fn parse(name: &str) -> Self {
+        match name {
+            "doc" => Self::Doc,
+            "slides" => Self::Slides,
+            "sheet" => Self::Sheet,
+            "design" => Self::Design,
+            "dashboard" => Self::Dashboard,
+            _ => Self::Other,
+        }
+    }
 }
 
 /// One version of an artifact, as `GET /api/artifacts/{id}/versions`
@@ -2178,6 +2213,7 @@ pub fn typescript_bindings() -> String {
         SetSessionModelRequest::decl(&cfg),
         Artifact::decl(&cfg),
         ArtifactVersion::decl(&cfg),
+        ArtifactKind::decl(&cfg),
         ModelOption::decl(&cfg),
         FigureSourceKind::decl(&cfg),
         FigureSource::decl(&cfg),
