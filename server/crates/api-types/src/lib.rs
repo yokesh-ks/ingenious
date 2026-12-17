@@ -1178,6 +1178,66 @@ pub enum KeySource {
     Environment,
 }
 
+/// What a local API key may do (Issue #479).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ApiKeyScope {
+    /// List the models (`GET /v1/models`).
+    Models,
+    /// Chat with them (`POST /v1/chat/completions`).
+    Chat,
+}
+
+impl ApiKeyScope {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Models => "models",
+            Self::Chat => "chat",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "models" => Some(Self::Models),
+            "chat" => Some(Self::Chat),
+            _ => None,
+        }
+    }
+}
+
+/// A key for the local OpenAI-compatible API, as Settings shows it: never
+/// the key itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ApiKey {
+    pub id: String,
+    pub name: String,
+    /// The key's first characters, to tell keys apart.
+    pub prefix: String,
+    pub scopes: Vec<ApiKeyScope>,
+    /// Requests allowed per minute.
+    pub rate_limit_per_minute: u32,
+    /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number | null")]
+    pub last_used_at: Option<i64>,
+}
+
+/// Body of `POST /api/settings/api-keys`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateApiKeyRequest {
+    pub name: String,
+    pub scopes: Vec<ApiKeyScope>,
+    pub rate_limit_per_minute: u32,
+}
+
+/// Answer to `POST /api/settings/api-keys`: the key, shown this once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreatedApiKey {
+    pub key: String,
+    pub record: ApiKey,
+}
+
 /// Body of `GET /api/settings/ollama`: where Ollama is and what it serves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct OllamaStatus {
@@ -2619,6 +2679,10 @@ pub fn typescript_bindings() -> String {
         KeySource::decl(&cfg),
         ProviderKeyStatus::decl(&cfg),
         OllamaStatus::decl(&cfg),
+        ApiKeyScope::decl(&cfg),
+        ApiKey::decl(&cfg),
+        CreateApiKeyRequest::decl(&cfg),
+        CreatedApiKey::decl(&cfg),
         UpdateOllamaRequest::decl(&cfg),
         ApiProtocol::decl(&cfg),
         FetchCustomModelsRequest::decl(&cfg),

@@ -254,7 +254,7 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "local-api",
         label: "settings.section.localApi",
-        coming: Some("settings.coming.localApi"),
+        coming: None,
     },
     SettingsPage {
         slug: "usage",

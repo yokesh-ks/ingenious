@@ -1513,8 +1513,24 @@
       "source": "56f4d26a1cfef2e8",
       "status": "draft"
     },
+    "hostError.apiKeyBadName": {
+      "source": "576101a35624137d",
+      "status": "draft"
+    },
+    "hostError.apiKeyBadRate": {
+      "source": "1e58465d7cb64c9a",
+      "status": "draft"
+    },
     "hostError.apiKeyMissing": {
       "source": "5c3e9ce34de39a8f",
+      "status": "draft"
+    },
+    "hostError.apiKeyNoScope": {
+      "source": "cce8ce276990e4a8",
+      "status": "draft"
+    },
+    "hostError.apiKeyUnknown": {
+      "source": "c2df4fb77b0699ed",
       "status": "draft"
     },
     "hostError.confirmRestore": {
@@ -3729,10 +3745,6 @@
       "source": "88fdc163157b259b",
       "status": "draft"
     },
-    "settings.coming.localApi": {
-      "source": "3223c6d4cb6011f5",
-      "status": "draft"
-    },
     "settings.coming.models": {
       "source": "b3cee7929e1d3dee",
       "status": "draft"
@@ -4051,6 +4063,82 @@
     },
     "settings.language.partial": {
       "source": "07a21d5c3f8c5510",
+      "status": "draft"
+    },
+    "settings.localApi.baseUrl": {
+      "source": "6827930ef1aeaf99",
+      "status": "draft"
+    },
+    "settings.localApi.confirmRevoke": {
+      "source": "0d06a99534935555",
+      "status": "draft"
+    },
+    "settings.localApi.copyNow": {
+      "source": "17e819545466963e",
+      "status": "draft"
+    },
+    "settings.localApi.create": {
+      "source": "9d785fdafb7bd6be",
+      "status": "draft"
+    },
+    "settings.localApi.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "settings.localApi.intro": {
+      "source": "b043649ddab7ef02",
+      "status": "draft"
+    },
+    "settings.localApi.keys": {
+      "source": "d5c688de734bde0d",
+      "status": "draft"
+    },
+    "settings.localApi.lastUsed": {
+      "source": "64f9b1287e744c9a",
+      "status": "draft"
+    },
+    "settings.localApi.name": {
+      "source": "ef49aec68fd1dc66",
+      "status": "draft"
+    },
+    "settings.localApi.namePlaceholder": {
+      "source": "d6fdb707a98db086",
+      "status": "draft"
+    },
+    "settings.localApi.neverUsed": {
+      "source": "fee2cdf4e2bd63ea",
+      "status": "draft"
+    },
+    "settings.localApi.newKey": {
+      "source": "15d64a0a6715285a",
+      "status": "draft"
+    },
+    "settings.localApi.noKeys": {
+      "source": "256fe8f55fcf5cce",
+      "status": "draft"
+    },
+    "settings.localApi.perMinute": {
+      "source": "b37f0fe285d967b9",
+      "status": "draft"
+    },
+    "settings.localApi.rateLimit": {
+      "source": "385c6aba5d0af290",
+      "status": "draft"
+    },
+    "settings.localApi.revoke": {
+      "source": "0e871352ba4b17d3",
+      "status": "draft"
+    },
+    "settings.localApi.scopeChat": {
+      "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "settings.localApi.scopeModels": {
+      "source": "a36aef46efe431eb",
+      "status": "draft"
+    },
+    "settings.localApi.scopes": {
+      "source": "3be7f9e932f476a3",
       "status": "draft"
     },
     "settings.mcpServersSection.aCommandOnThisComputer": {

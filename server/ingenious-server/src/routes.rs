@@ -29,6 +29,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/ws", get(ws_handler))
         .merge(crate::preview::router())
         .merge(crate::artifacts::router())
+        .merge(crate::local_api::public_router())
 }
 
 /// Projects are called Repositories (PRD 2.0 §8.1, #499): every
@@ -76,6 +77,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::inbox::router())
         .merge(crate::artifacts::api_router())
         .merge(crate::artifact_shares::router())
+        .merge(crate::local_api::router())
         .merge(crate::skills::router())
         .merge(crate::extensions::router())
         .merge(crate::package_grants::router())

@@ -8,6 +8,7 @@ pub mod defaults;
 pub mod details;
 pub mod export;
 pub mod extensions;
+pub mod local_api;
 pub mod logos;
 pub mod mcp;
 pub mod models;
@@ -153,6 +154,7 @@ pub fn SettingsView(section: String) -> Element {
         "github" => rsx! { basics::GitHub {} },
         "archived" => rsx! { archived::ArchivedSessions {} },
         "server" => rsx! { basics::Server {} },
+        "local-api" => rsx! { local_api::LocalApiSection {} },
         _ => match settings_page(&section).and_then(|page| page.coming) {
             Some(coming) => rsx! { NotBuiltYet { coming } },
             None => rsx! { ComingSoon {} },

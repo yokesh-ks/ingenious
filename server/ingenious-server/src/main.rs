@@ -11,6 +11,7 @@ mod extensions;
 mod github;
 mod highlight;
 mod inbox;
+mod local_api;
 mod onboarding;
 mod package_grants;
 mod packages_cli;

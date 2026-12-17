@@ -880,6 +880,26 @@ reachable: boolean,
  */
 models: Array<string>, };
 
+export type ApiKeyScope = "models" | "chat";
+
+export type ApiKey = { id: string, name: string, 
+/**
+ * The key's first characters, to tell keys apart.
+ */
+prefix: string, scopes: Array<ApiKeyScope>, 
+/**
+ * Requests allowed per minute.
+ */
+rate_limit_per_minute: number, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+created_at: number, last_used_at: number | null, };
+
+export type CreateApiKeyRequest = { name: string, scopes: Array<ApiKeyScope>, rate_limit_per_minute: number, };
+
+export type CreatedApiKey = { key: string, record: ApiKey, };
+
 export type UpdateOllamaRequest = { base_url: string, };
 
 export type ApiProtocol = "openai_chat" | "openai_responses" | "anthropic_messages";
