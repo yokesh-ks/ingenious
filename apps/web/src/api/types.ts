@@ -286,7 +286,11 @@ agent: string | null, created_at: bigint, updated_at: bigint,
  * Its custom properties' values, by property id (#485). Numbers,
  * dates and checkboxes are text too: `2.5`, `2027-01-31`, `true`.
  */
-properties: { [key in string]: string }, };
+properties: { [key in string]: string }, 
+/**
+ * The customers it is linked to, by id (#495).
+ */
+customer_ids: Array<string>, };
 
 export type WorkItemState = "backlog" | "todo" | "in_progress" | "done" | "cancelled";
 
@@ -365,7 +369,11 @@ agents: Array<string>,
 /**
  * An item shows when it passes every one of these (#485).
  */
-properties: Array<WorkPropertyFilter>, };
+properties: Array<WorkPropertyFilter>, 
+/**
+ * An item shows when it is linked to one of these customers (#495).
+ */
+customer_ids: Array<string>, };
 
 export type WorkGroupBy = "none" | "state" | "priority" | "label";
 
@@ -412,6 +420,16 @@ title: string, description: string, priority: WorkItemPriority, labels: Array<st
 export type SaveWorkTemplateRequest = { name: string, title: string, description: string, priority: WorkItemPriority, labels: Array<string>, item_type: string, };
 
 export type UseWorkTemplateRequest = { title: string | null, project_id: string | null, };
+
+export type Customer = { id: string, name: string, email: string, company: string, notes: string, 
+/**
+ * How many work items are linked to them.
+ */
+item_count: number, created_at: bigint, updated_at: bigint, };
+
+export type SaveCustomerRequest = { name: string, email: string, company: string, notes: string, };
+
+export type LinkCustomerRequest = { customer_id: string, };
 
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 

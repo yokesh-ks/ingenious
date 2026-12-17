@@ -227,6 +227,7 @@ mod tests {
                 created_at: 0,
                 updated_at: 0,
                 properties: Default::default(),
+                customer_ids: Vec::new(),
             },
             at: 0,
         }

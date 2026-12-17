@@ -61,6 +61,7 @@ fn item(row: WorkItemRow) -> WorkItem {
         created_at: row.created_at,
         updated_at: row.updated_at,
         properties: Default::default(),
+        customer_ids: Vec::new(),
     }
 }
 
@@ -70,6 +71,11 @@ async fn with_values(pool: &SqlitePool, mut item: WorkItem) -> Result<WorkItem, 
         .await?
         .into_iter()
         .map(|v| (v.property_id, v.value))
+        .collect();
+    item.customer_ids = db::customers::links(pool, Some(&item.id))
+        .await?
+        .into_iter()
+        .map(|(_, customer)| customer)
         .collect();
     Ok(item)
 }
@@ -314,12 +320,18 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<WorkItem>, WorkItemError> {
             .or_default()
             .insert(v.property_id, v.value);
     }
+    let mut customers: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    for (work_item, customer) in db::customers::links(pool, None).await? {
+        customers.entry(work_item).or_default().push(customer);
+    }
     Ok(store::list(pool)
         .await?
         .into_iter()
         .map(|row| {
             let mut found = item(row);
             found.properties = values.remove(&found.id).unwrap_or_default();
+            found.customer_ids = customers.remove(&found.id).unwrap_or_default();
             found
         })
         .collect())
@@ -366,6 +378,11 @@ pub fn matches(filters: &WorkItemFilters, item: &WorkItem) -> bool {
                     .iter()
                     .any(|want| agent.eq_ignore_ascii_case(want.trim()))
             }))
+        && (filters.customer_ids.is_empty()
+            || item
+                .customer_ids
+                .iter()
+                .any(|c| filters.customer_ids.contains(c)))
         && filters
             .search
             .as_deref()

@@ -37,6 +37,8 @@ pub struct WorkItemFilters {
     pub agents: Vec<String>,
     /// An item shows when it passes every one of these (#485).
     pub properties: Vec<WorkPropertyFilter>,
+    /// An item shows when it is linked to one of these customers (#495).
+    pub customer_ids: Vec<String>,
 }
 
 impl WorkItemFilters {

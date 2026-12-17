@@ -6,6 +6,7 @@ mod chat_folders;
 mod checkpoints;
 mod code_index;
 mod csrf;
+mod customers;
 mod documents;
 mod exec;
 mod export;

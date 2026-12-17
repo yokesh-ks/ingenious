@@ -4,9 +4,9 @@
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    CreateWorkViewRequest, Project, UpdateWorkViewRequest, WorkGroupBy, WorkItem, WorkItemFilters,
-    WorkItemPriority, WorkItemState, WorkLayout, WorkOrderBy, WorkProperty, WorkView,
-    WorkViewDisplay,
+    CreateWorkViewRequest, Customer, Project, UpdateWorkViewRequest, WorkGroupBy, WorkItem,
+    WorkItemFilters, WorkItemPriority, WorkItemState, WorkLayout, WorkOrderBy, WorkProperty,
+    WorkView, WorkViewDisplay,
 };
 
 use super::{date_value, priority_label, split_labels, state_label};
@@ -202,6 +202,15 @@ pub fn WorkControls(
         Some(Ok(all)) => all.clone(),
         _ => Vec::new(),
     };
+    let customer_host = use_host();
+    let customer_list = use_resource(move || {
+        let host = customer_host.clone();
+        async move { host.get::<Vec<Customer>>("/api/customers").await }
+    });
+    let customers = match &*customer_list.read() {
+        Some(Ok(all)) => all.clone(),
+        _ => Vec::new(),
+    };
     let active = !filters.is_empty();
     let f = filters.clone();
     let date = move |set: fn(&mut WorkItemFilters, Option<String>)| {
@@ -340,6 +349,34 @@ pub fn WorkControls(
                                 value: "{project.id}",
                                 selected: filters.project_ids.contains(&project.id),
                                 {project.name.clone()}
+                            }
+                        }
+                    }
+                }
+                if !customers.is_empty() || !filters.customer_ids.is_empty() {
+                    label { class: LABEL,
+                        {t("work.customers.customer")}
+                        select {
+                            class: INPUT,
+                            "data-filter": "customer",
+                            onchange: {
+                                let filters = filters.clone();
+                                move |e: FormEvent| {
+                                    let value = e.value();
+                                    onfilters.call(WorkItemFilters {
+                                        customer_ids: if value.is_empty() { Vec::new() } else { vec![value] },
+                                        ..filters.clone()
+                                    })
+                                }
+                            },
+                            option { value: "", selected: filters.customer_ids.is_empty(), {t("work.customers.anyCustomer")} }
+                            for customer in customers {
+                                option {
+                                    key: "{customer.id}",
+                                    value: "{customer.id}",
+                                    selected: filters.customer_ids.contains(&customer.id),
+                                    {customer.name.clone()}
+                                }
                             }
                         }
                     }
@@ -680,6 +717,7 @@ mod tests {
             created_at: 0,
             updated_at: 0,
             properties: Default::default(),
+            customer_ids: Vec::new(),
         }
     }
 

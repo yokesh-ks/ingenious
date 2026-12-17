@@ -7253,6 +7253,94 @@
       "source": "37643c19c348229c",
       "status": "draft"
     },
+    "work.customers.addFirst": {
+      "source": "58475aeeba489202",
+      "status": "draft"
+    },
+    "work.customers.anyCustomer": {
+      "source": "3e63fb61b16cf573",
+      "status": "draft"
+    },
+    "work.customers.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "work.customers.change": {
+      "source": "025f127c3ea40f43",
+      "status": "draft"
+    },
+    "work.customers.company": {
+      "source": "7cb4e55c59663b1c",
+      "status": "draft"
+    },
+    "work.customers.customer": {
+      "source": "97d7909785070c19",
+      "status": "draft"
+    },
+    "work.customers.delete": {
+      "source": "f690d23ad33332b3",
+      "status": "draft"
+    },
+    "work.customers.edit": {
+      "source": "3f396f23e45eb842",
+      "status": "draft"
+    },
+    "work.customers.email": {
+      "source": "d1f44f1a8bc20e67",
+      "status": "draft"
+    },
+    "work.customers.intro": {
+      "source": "3c6ef224dda1767b",
+      "status": "draft"
+    },
+    "work.customers.items.one": {
+      "source": "540e85ef7137855c",
+      "status": "draft"
+    },
+    "work.customers.items.other": {
+      "source": "0c32c4dd61574edd",
+      "status": "draft"
+    },
+    "work.customers.link": {
+      "source": "6c8d06992e808dba",
+      "status": "draft"
+    },
+    "work.customers.name": {
+      "source": "ef49aec68fd1dc66",
+      "status": "draft"
+    },
+    "work.customers.new": {
+      "source": "6f069e882aed2047",
+      "status": "draft"
+    },
+    "work.customers.none": {
+      "source": "06f2a08a35511e69",
+      "status": "draft"
+    },
+    "work.customers.noneLinked": {
+      "source": "362d724408aaea12",
+      "status": "draft"
+    },
+    "work.customers.notes": {
+      "source": "005053d82b712e0a",
+      "status": "draft"
+    },
+    "work.customers.reading": {
+      "source": "5360d33e7f91fb81",
+      "status": "draft"
+    },
+    "work.customers.save": {
+      "source": "3c759c5fd55066b0",
+      "status": "draft"
+    },
+    "work.customers.title": {
+      "source": "0a571b770afa181e",
+      "status": "draft"
+    },
+    "work.customers.unlink": {
+      "source": "ec06b98ee222da6b",
+      "status": "draft"
+    },
     "work.field.agent": {
       "source": "95416925fd51a346",
       "status": "draft"
@@ -7691,6 +7779,10 @@
     },
     "work.sidebar.automations": {
       "source": "cd420c6eabf1cf7b",
+      "status": "draft"
+    },
+    "work.sidebar.customers": {
+      "source": "0a571b770afa181e",
       "status": "draft"
     },
     "work.sidebar.dashboards": {

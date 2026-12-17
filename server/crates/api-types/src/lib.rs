@@ -1,5 +1,6 @@
 mod agents;
 mod backup;
+mod customers;
 mod export;
 mod inbox;
 mod onboarding;
@@ -24,6 +25,7 @@ use ts_rs::TS;
 
 pub use agents::*;
 pub use backup::*;
+pub use customers::*;
 pub use export::*;
 pub use inbox::*;
 pub use onboarding::*;
@@ -2824,6 +2826,9 @@ pub fn typescript_bindings() -> String {
         WorkTemplate::decl(&cfg),
         SaveWorkTemplateRequest::decl(&cfg),
         UseWorkTemplateRequest::decl(&cfg),
+        Customer::decl(&cfg),
+        SaveCustomerRequest::decl(&cfg),
+        LinkCustomerRequest::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

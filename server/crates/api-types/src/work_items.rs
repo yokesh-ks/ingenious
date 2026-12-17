@@ -215,6 +215,9 @@ pub struct WorkItem {
     /// dates and checkboxes are text too: `2.5`, `2027-01-31`, `true`.
     #[serde(default)]
     pub properties: std::collections::BTreeMap<String, String>,
+    /// The customers it is linked to, by id (#495).
+    #[serde(default)]
+    pub customer_ids: Vec<String>,
 }
 
 /// Body of `POST /api/work-items`. Only the title is needed.

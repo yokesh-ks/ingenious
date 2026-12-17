@@ -4,6 +4,7 @@
 pub mod automations;
 pub mod bin;
 pub mod board;
+pub mod customers;
 pub mod milestones;
 pub mod relations;
 pub mod sessions;
@@ -776,6 +777,11 @@ pub fn WorkItemPanel(
                 item: item.clone(),
                 onsaved: move |saved: WorkItem| onsaved.call(saved),
             }
+            customers::ItemCustomers {
+                key: "{item.id}",
+                item: item.clone(),
+                onsaved: move |saved: WorkItem| onsaved.call(saved),
+            }
             worklogs::ItemWorklogs { key: "{item.id}", item_id: item.id.clone() }
             div { class: "grid grid-cols-2 gap-3",
                 label { class: LABEL,
@@ -872,6 +878,7 @@ mod tests {
             created_at: 0,
             updated_at: 0,
             properties: Default::default(),
+            customer_ids: Vec::new(),
         }
     }
 
