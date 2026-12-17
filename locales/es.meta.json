@@ -2109,6 +2109,22 @@
       "source": "ffe567b9bce38e4a",
       "status": "draft"
     },
+    "palette.command.workbenchChanges": {
+      "source": "6c2ff3dc651ecc70",
+      "status": "draft"
+    },
+    "palette.command.workbenchFiles": {
+      "source": "ebe61759ff1d38de",
+      "status": "draft"
+    },
+    "palette.command.workbenchSearch": {
+      "source": "b9da26cf057e8e17",
+      "status": "draft"
+    },
+    "palette.command.workbenchTerminal": {
+      "source": "baabef2282cc21b8",
+      "status": "draft"
+    },
     "palette.commands": {
       "source": "ebf4dcb0999597b3",
       "status": "draft"
@@ -7595,6 +7611,22 @@
     },
     "work.worklog.total": {
       "source": "8655ca751a1207df",
+      "status": "draft"
+    },
+    "workbench.close": {
+      "source": "a6b44143fbd996fe",
+      "status": "draft"
+    },
+    "workbench.edit": {
+      "source": "64ef2a6c2dd1d3d1",
+      "status": "draft"
+    },
+    "workbench.label": {
+      "source": "28958cab917f71fe",
+      "status": "draft"
+    },
+    "workbench.pick": {
+      "source": "b23dcfec378a97fe",
       "status": "draft"
     },
     "workspacePanel.browserTab.aPage": {

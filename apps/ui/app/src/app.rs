@@ -135,8 +135,7 @@ fn Chat(session_id: ReadSignal<String>) -> Element {
 
 #[component]
 fn Project(id: String) -> Element {
-    let _ = id;
-    rsx! { ComingSoon {} }
+    rsx! { crate::workspace::workbench::Workbench { key: "{id}", project_id: id.clone() } }
 }
 
 #[component]

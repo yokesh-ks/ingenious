@@ -10,6 +10,7 @@ pub mod git;
 pub mod preview;
 pub mod search;
 pub mod tree;
+pub mod workbench;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;

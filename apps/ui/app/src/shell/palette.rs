@@ -11,6 +11,7 @@ use crate::host::use_host;
 use crate::i18n::{t, tf};
 use crate::messages::host_error;
 use crate::workspace::with_query;
+use crate::workspace::workbench::{WorkbenchBus, WorkbenchCommand};
 
 /// Something the palette can do without leaving the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub enum PaletteCommand {
     ToggleFocusMode,
     ToggleSidebar,
     Open(Section),
+    /// One of the open workbench's own commands (#501).
+    Workbench(WorkbenchCommand),
 }
 
 impl PaletteCommand {
@@ -47,6 +50,7 @@ impl PaletteCommand {
             PaletteCommand::Open(section) => {
                 tf("palette.command.open", &[("name", &t(section.label()))])
             }
+            PaletteCommand::Workbench(command) => command.label(),
         }
     }
 
@@ -56,15 +60,25 @@ impl PaletteCommand {
             PaletteCommand::ToggleFocusMode => IconType::Maximize2,
             PaletteCommand::ToggleSidebar => IconType::PanelLeft,
             PaletteCommand::Open(section) => section.icon(),
+            PaletteCommand::Workbench(command) => command.icon(),
         }
     }
 }
 
 /// The commands whose names hold every word of `query`, ignoring case.
 pub fn matching(query: &str) -> Vec<PaletteCommand> {
+    matching_with(query, false)
+}
+
+/// As [`matching`], with the workbench's commands first when one is open.
+pub fn matching_with(query: &str, workbench: bool) -> Vec<PaletteCommand> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
-    PaletteCommand::all()
-        .into_iter()
+    let mut all = Vec::new();
+    if workbench {
+        all.extend(WorkbenchCommand::ALL.map(PaletteCommand::Workbench));
+    }
+    all.extend(PaletteCommand::all());
+    all.into_iter()
         .filter(|command| {
             let label = command.label().to_lowercase();
             words.iter().all(|word| label.contains(word))
@@ -161,7 +175,7 @@ pub fn PaletteView(
 ) -> Element {
     let mut query = query;
     let mut selected = selected;
-    let commands = matching(&query());
+    let commands = matching_with(&query(), WorkbenchBus::is_open());
     let groups = match &found {
         Found::Done(results) => results.groups.clone(),
         _ => Vec::new(),
@@ -343,6 +357,13 @@ mod tests {
             [PaletteCommand::Open(Section::Artifacts)]
         );
         assert!(matching("zzz").is_empty());
+    }
+
+    #[test]
+    fn workbench_commands_show_only_while_a_workbench_is_open() {
+        let terminal = PaletteCommand::Workbench(WorkbenchCommand::ToggleTerminal);
+        assert!(!matching("terminal").contains(&terminal));
+        assert_eq!(matching_with("terminal", true), [terminal]);
     }
 
     #[test]

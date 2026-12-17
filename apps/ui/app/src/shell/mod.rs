@@ -31,6 +31,10 @@ pub fn Shell() -> Element {
     let section = section_for_path(&route.to_string());
     let prefs = use_shell_prefs();
     let mut palette = use_signal(|| false);
+    let mut workbench = use_context_provider(|| crate::workspace::workbench::WorkbenchBus {
+        open: Signal::new(false),
+        pending: Signal::new(None),
+    });
     use_shortcuts(move |command| match command {
         Command::ToggleSidebar => set_sidebar(prefs, !(prefs.sidebar)()),
         Command::ToggleFocusMode => set_focus(prefs, !(prefs.focus)()),
@@ -45,6 +49,7 @@ pub fn Shell() -> Element {
         PaletteCommand::Open(section) => {
             navigator().push(section.route());
         }
+        PaletteCommand::Workbench(command) => workbench.pending.set(Some(command)),
     };
     let open = move |path: String| {
         if let Ok(route) = path.parse::<Route>() {
