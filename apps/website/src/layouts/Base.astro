@@ -5,6 +5,8 @@
 import "../../../../docs/design/tokens.css";
 import "../styles/site.css";
 import icon from "../../../../docs/design/assets/Logos/clan-app-icon.svg?url";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 
 interface Props {
   title: string;
@@ -35,8 +37,10 @@ const fullTitle = title === "Ingenious" ? title : `${title} · Ingenious`;
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
+    <SiteHeader />
     <main id="main">
       <slot />
     </main>
+    <SiteFooter />
   </body>
 </html>

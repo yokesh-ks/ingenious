@@ -1,0 +1,69 @@
+---
+// The bar at the top of every page: the mark, the name and the sections.
+import mark from "../../../../docs/design/assets/Logos/clan-mark.svg?url";
+import markReversed from "../../../../docs/design/assets/Logos/clan-mark-reversed.svg?url";
+import { repository } from "../data/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href={base}>
+      <picture>
+        <source srcset={markReversed} media="(prefers-color-scheme: dark)" />
+        <img src={mark} alt="" width="28" height="28" />
+      </picture>
+      <span>Ingenious</span>
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href={`${base}#features`}>Features</a></li>
+        <li><a href={`${base}#surfaces`}>Surfaces</a></li>
+        <li><a href={repository}>GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 64px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink);
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: 0.02em;
+  }
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  nav a {
+    color: var(--ink-muted);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  nav a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+</style>

@@ -2,7 +2,7 @@
   "name": "ingenious-website",
   "version": "0.1.0",
   "private": true,
-  "description": "The public Ingenious website (PRD 2.0 §18), built with Astro",
+  "description": "The public Ingenious website (PRD 2.0 \u00a718), built with Astro",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -12,7 +12,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "lint": "astro check && node scripts/lint.mjs"
+    "lint": "astro check && node scripts/lint.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check-pages": "node scripts/check-pages.mjs"
   },
   "dependencies": {
     "astro": "7.5.2"
