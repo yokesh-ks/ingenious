@@ -111,6 +111,34 @@ export type SessionModel = { provider: string, model: string, effort: ReasoningE
 
 export type SetSessionModelRequest = { model: SessionModel, };
 
+export type Artifact = { id: string, title: string, 
+/**
+ * The current version.
+ */
+version: number, 
+/**
+ * The session that published it last.
+ */
+session_id: string, 
+/**
+ * Where the page is served: `/a/<id>`.
+ */
+url: string, created_at: number, updated_at: number, };
+
+export type ArtifactVersion = { version: number, 
+/**
+ * The session that published it; none when the user restored it.
+ */
+session_id: string | null, created_at: number, 
+/**
+ * The version it restored, when it is a restore.
+ */
+restored_from: number | null, 
+/**
+ * Where this version's page is served: `/a/<id>/v/<version>`.
+ */
+url: string, };
+
 export type ModelOption = { id: string, name: string, 
 /**
  * The efforts this model accepts; empty when it has no effort setting.

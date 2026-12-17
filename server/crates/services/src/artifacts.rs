@@ -60,63 +60,221 @@ fn read_meta(dir: &Path) -> Option<Stored> {
     serde_json::from_slice(&std::fs::read(dir.join("meta.json")).ok()?).ok()
 }
 
-/// Stores `html` as a new artifact, or as the next version of `id` when
-/// one is given. The page must be a single document under [`MAX_BYTES`].
-pub fn publish(
-    root: &Path,
-    session_id: &str,
-    id: Option<&str>,
-    title: &str,
-    html: &str,
-    now: i64,
-) -> Result<Stored, String> {
-    if html.trim().is_empty() {
-        return Err("the page is empty".into());
+/// Why a publish or a restore did not happen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ArtifactError {
+    /// The page, title or id cannot be stored.
+    Invalid(String),
+    /// No artifact or version by that id.
+    NotFound(String),
+    /// The publish was based on an older version than the current one.
+    Conflict { base: u32, current: u32 },
+    /// The data folder could not be written.
+    Io(String),
+}
+
+impl std::fmt::Display for ArtifactError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Invalid(why) | Self::NotFound(why) | Self::Io(why) => f.write_str(why),
+            Self::Conflict { base, current } => write!(
+                f,
+                "this publish is based on version {base}, but the artifact is at version \
+                 {current}; read the current page and publish again"
+            ),
+        }
     }
-    if html.len() > MAX_BYTES {
-        return Err(format!(
+}
+
+/// One version in an artifact's history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Version {
+    pub version: u32,
+    /// The session that published it; none when the user restored it.
+    pub session_id: Option<String>,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: i64,
+    /// The version it restored, when it is a restore.
+    pub restored_from: Option<u32>,
+}
+
+/// A page to publish.
+#[derive(Debug, Clone, Copy)]
+pub struct Publish<'a> {
+    pub session_id: &'a str,
+    /// The artifact to publish a new version of; none for a new artifact.
+    pub id: Option<&'a str>,
+    /// The version the page was based on. When given and no longer the
+    /// current version, the publish is refused as a conflict.
+    pub base: Option<u32>,
+    pub title: &'a str,
+    pub html: &'a str,
+}
+
+fn io(err: std::io::Error) -> ArtifactError {
+    ArtifactError::Io(format!("cannot store the artifact: {err}"))
+}
+
+/// Stores `page.html` as a new artifact, or as the next version of
+/// `page.id` when one is given. The page must be a single document under
+/// [`MAX_BYTES`].
+pub fn publish(root: &Path, page: Publish<'_>, now: i64) -> Result<Stored, ArtifactError> {
+    let invalid = |why: String| Err(ArtifactError::Invalid(why));
+    if page.html.trim().is_empty() {
+        return invalid("the page is empty".into());
+    }
+    if page.html.len() > MAX_BYTES {
+        return invalid(format!(
             "the page is {} bytes; an artifact holds at most {MAX_BYTES}",
-            html.len()
+            page.html.len()
         ));
     }
-    let title: String = title.trim().chars().take(MAX_TITLE).collect();
+    let title: String = page.title.trim().chars().take(MAX_TITLE).collect();
     if title.is_empty() {
-        return Err("give the artifact a title".into());
+        return invalid("give the artifact a title".into());
     }
-    let (id, before) = match id {
-        Some(id) => {
-            if !valid_id(id) {
-                return Err(format!("{id:?} is not an artifact id"));
-            }
-            let before = read_meta(&root.join(id)).ok_or_else(|| {
-                format!("there is no artifact {id}; leave the id out to publish a new one")
-            })?;
-            (id.to_owned(), Some(before))
+    let (id, before) = match page.id {
+        Some(id) => (id.to_owned(), Some(current(root, id)?)),
+        None => (new_id().map_err(ArtifactError::Io)?, None),
+    };
+    if let (Some(base), Some(before)) = (page.base, &before) {
+        if base != before.version {
+            return Err(ArtifactError::Conflict {
+                base,
+                current: before.version,
+            });
         }
-        None => (new_id()?, None),
-    };
-    let dir = root.join(&id);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("cannot store the artifact: {e}"))?;
-    let stored = Stored {
-        id: id.clone(),
+    }
+    store(
+        root,
+        &id,
+        before.as_ref(),
         title,
-        version: before.as_ref().map_or(1, |b| b.version + 1),
-        session_id: session_id.to_owned(),
-        created_at: before.as_ref().map_or(now, |b| b.created_at),
-        updated_at: now,
+        page.html,
+        Version {
+            version: 0,
+            session_id: Some(page.session_id.to_owned()),
+            created_at: now,
+            restored_from: None,
+        },
+    )
+}
+
+/// Makes version `version` of artifact `id` current again, as a new
+/// version.
+pub fn restore(root: &Path, id: &str, version: u32, now: i64) -> Result<Stored, ArtifactError> {
+    let before = current(root, id)?;
+    let html = read_version(root, id, version).ok_or_else(|| {
+        ArtifactError::NotFound(format!("artifact {id} has no version {version}"))
+    })?;
+    store(
+        root,
+        id,
+        Some(&before),
+        before.title.clone(),
+        &html,
+        Version {
+            version: 0,
+            session_id: None,
+            created_at: now,
+            restored_from: Some(version),
+        },
+    )
+}
+
+fn current(root: &Path, id: &str) -> Result<Stored, ArtifactError> {
+    if !valid_id(id) {
+        return Err(ArtifactError::Invalid(format!(
+            "{id:?} is not an artifact id"
+        )));
+    }
+    read_meta(&root.join(id)).ok_or_else(|| {
+        ArtifactError::NotFound(format!(
+            "there is no artifact {id}; leave the id out to publish a new one"
+        ))
+    })
+}
+
+fn store(
+    root: &Path,
+    id: &str,
+    before: Option<&Stored>,
+    title: String,
+    html: &str,
+    mut entry: Version,
+) -> Result<Stored, ArtifactError> {
+    let dir = root.join(id);
+    std::fs::create_dir_all(dir.join("versions")).map_err(io)?;
+    let version = before.map_or(1, |b| b.version + 1);
+    entry.version = version;
+    let stored = Stored {
+        id: id.to_owned(),
+        title,
+        version,
+        session_id: entry
+            .session_id
+            .clone()
+            .or_else(|| before.map(|b| b.session_id.clone()))
+            .unwrap_or_default(),
+        created_at: before.map_or(entry.created_at, |b| b.created_at),
+        updated_at: entry.created_at,
     };
-    // The page first, then its details, each written whole and renamed into
-    // place so a reader never sees half a page.
+    let mut history = versions(root, id).unwrap_or_default();
+    history.push(entry);
+    // The version's page, then the current page, the history and the
+    // details, each written whole and renamed into place so a reader never
+    // sees half a page.
+    write_whole(
+        &dir.join("versions").join(format!("{version}.html")),
+        html.as_bytes(),
+    )?;
     write_whole(&dir.join("index.html"), html.as_bytes())?;
-    let meta = serde_json::to_vec_pretty(&stored).map_err(|e| e.to_string())?;
+    let json = serde_json::to_vec_pretty(&history).map_err(|e| ArtifactError::Io(e.to_string()))?;
+    write_whole(&dir.join("history.json"), &json)?;
+    let meta = serde_json::to_vec_pretty(&stored).map_err(|e| ArtifactError::Io(e.to_string()))?;
     write_whole(&dir.join("meta.json"), &meta)?;
     Ok(stored)
 }
 
-fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
+/// Every version of artifact `id`, oldest first.
+pub fn versions(root: &Path, id: &str) -> Option<Vec<Version>> {
+    if !valid_id(id) {
+        return None;
+    }
+    let dir = root.join(id);
+    if let Ok(bytes) = std::fs::read(dir.join("history.json")) {
+        return serde_json::from_slice(&bytes).ok();
+    }
+    // Published before versions were kept: only the current one is known.
+    let stored = read_meta(&dir)?;
+    Some(vec![Version {
+        version: stored.version,
+        session_id: Some(stored.session_id),
+        created_at: stored.updated_at,
+        restored_from: None,
+    }])
+}
+
+/// The page of version `version` of artifact `id`.
+pub fn read_version(root: &Path, id: &str, version: u32) -> Option<String> {
+    if !valid_id(id) {
+        return None;
+    }
+    let dir = root.join(id);
+    std::fs::read_to_string(dir.join("versions").join(format!("{version}.html")))
+        .ok()
+        .or_else(|| {
+            let stored = read_meta(&dir)?;
+            (stored.version == version)
+                .then(|| std::fs::read_to_string(dir.join("index.html")).ok())
+                .flatten()
+        })
+}
+
+fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), ArtifactError> {
     let part = path.with_extension("part");
-    std::fs::write(&part, bytes).map_err(|e| format!("cannot store the artifact: {e}"))?;
-    std::fs::rename(&part, path).map_err(|e| format!("cannot store the artifact: {e}"))
+    std::fs::write(&part, bytes).map_err(io)?;
+    std::fs::rename(&part, path).map_err(io)
 }
 
 /// The artifact `id` and its page, if there is one.
@@ -159,6 +317,21 @@ pub const CONTENT_SECURITY_POLICY: &str = "sandbox allow-scripts allow-popups al
 mod tests {
     use super::*;
 
+    fn page<'a>(
+        session_id: &'a str,
+        id: Option<&'a str>,
+        title: &'a str,
+        html: &'a str,
+    ) -> Publish<'a> {
+        Publish {
+            session_id,
+            id,
+            base: None,
+            title,
+            html,
+        }
+    }
+
     fn root() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "ig-artifacts-{}-{}",
@@ -172,10 +345,15 @@ mod tests {
     #[test]
     fn a_republish_replaces_the_page_and_counts_the_version() {
         let root = root();
-        let first = publish(&root, "s1", None, " Report ", "<h1>v1</h1>", 10).unwrap();
+        let first = publish(&root, page("s1", None, " Report ", "<h1>v1</h1>"), 10).unwrap();
         assert_eq!((first.version, first.title.as_str()), (1, "Report"));
         assert!(valid_id(&first.id));
-        let again = publish(&root, "s2", Some(&first.id), "Report", "<h1>v2</h1>", 20).unwrap();
+        let again = publish(
+            &root,
+            page("s2", Some(&first.id), "Report", "<h1>v2</h1>"),
+            20,
+        )
+        .unwrap();
         assert_eq!(again.id, first.id);
         assert_eq!(
             (again.version, again.created_at, again.updated_at),
@@ -190,12 +368,66 @@ mod tests {
     #[test]
     fn bad_ids_empty_or_huge_pages_and_unknown_artifacts_are_refused() {
         let root = root();
-        assert!(publish(&root, "s", None, "t", "  ", 1).is_err());
-        assert!(publish(&root, "s", None, "", "<p>x</p>", 1).is_err());
-        assert!(publish(&root, "s", None, "t", &"x".repeat(MAX_BYTES + 1), 1).is_err());
-        assert!(publish(&root, "s", Some("../etc"), "t", "<p>x</p>", 1).is_err());
-        assert!(publish(&root, "s", Some("nope"), "t", "<p>x</p>", 1).is_err());
+        assert!(publish(&root, page("s", None, "t", "  "), 1).is_err());
+        assert!(publish(&root, page("s", None, "", "<p>x</p>"), 1).is_err());
+        assert!(publish(&root, page("s", None, "t", &"x".repeat(MAX_BYTES + 1)), 1).is_err());
+        assert!(publish(&root, page("s", Some("../etc"), "t", "<p>x</p>"), 1).is_err());
+        assert!(publish(&root, page("s", Some("nope"), "t", "<p>x</p>"), 1).is_err());
         assert!(read(&root, "../../x").is_none());
         assert!(read(&root, "missing").is_none());
+    }
+
+    #[test]
+    fn every_version_is_kept_restorable_and_a_stale_base_is_a_conflict() {
+        let root = root();
+        let first = publish(&root, page("s1", None, "Plan", "<p>one</p>"), 10).unwrap();
+        let id = first.id.clone();
+        publish(&root, page("s2", Some(&id), "Plan", "<p>two</p>"), 20).unwrap();
+        let stale = Publish {
+            base: Some(1),
+            ..page("s3", Some(&id), "Plan", "<p>three</p>")
+        };
+        assert_eq!(
+            publish(&root, stale, 30),
+            Err(ArtifactError::Conflict {
+                base: 1,
+                current: 2
+            })
+        );
+        let fresh = Publish {
+            base: Some(2),
+            ..stale
+        };
+        assert_eq!(publish(&root, fresh, 30).unwrap().version, 3);
+
+        let restored = restore(&root, &id, 1, 40).unwrap();
+        assert_eq!((restored.version, restored.session_id.as_str()), (4, "s3"));
+        assert_eq!(read(&root, &id).unwrap().1, "<p>one</p>");
+        assert_eq!(read_version(&root, &id, 2).as_deref(), Some("<p>two</p>"));
+        let history = versions(&root, &id).unwrap();
+        let summary: Vec<_> = history
+            .iter()
+            .map(|v| {
+                (
+                    v.version,
+                    v.session_id.as_deref(),
+                    v.created_at,
+                    v.restored_from,
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                (1, Some("s1"), 10, None),
+                (2, Some("s2"), 20, None),
+                (3, Some("s3"), 30, None),
+                (4, None, 40, Some(1)),
+            ]
+        );
+        assert!(matches!(
+            restore(&root, &id, 9, 50),
+            Err(ArtifactError::NotFound(_))
+        ));
     }
 }

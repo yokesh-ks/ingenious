@@ -24,6 +24,7 @@ pub fn router() -> Router<Arc<AppState>> {
                 .merge(crate::settings::router())
                 .merge(crate::github::router())
                 .merge(crate::inbox::router())
+                .merge(crate::artifacts::api_router())
                 .merge(crate::skills::router())
                 .merge(crate::extensions::router())
                 .merge(crate::package_grants::router())

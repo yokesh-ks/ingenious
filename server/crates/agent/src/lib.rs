@@ -3090,6 +3090,9 @@ impl Agent {
         let id = input["artifact_id"]
             .as_str()
             .filter(|id| !id.trim().is_empty());
+        let base = input["base_version"]
+            .as_u64()
+            .and_then(|v| u32::try_from(v).ok());
         let (session, title, html, id) = (
             session_id.to_string(),
             title.to_string(),
@@ -3099,12 +3102,16 @@ impl Agent {
         let stored = tokio::task::spawn_blocking(move || {
             services::artifacts::publish(
                 &services::artifacts::default_root(),
-                &session,
-                id.as_deref(),
-                &title,
-                &html,
+                services::artifacts::Publish {
+                    session_id: &session,
+                    id: id.as_deref(),
+                    base,
+                    title: &title,
+                    html: &html,
+                },
                 services::log::now_ms() as i64,
             )
+            .map_err(|err| err.to_string())
         })
         .await
         .unwrap_or_else(|err| Err(format!("cannot store the artifact: {err}")));

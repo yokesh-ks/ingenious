@@ -118,5 +118,18 @@ async fn a_page_is_published_and_republished_at_the_same_address() {
     assert_eq!(again, vec![(id.clone(), 2, url)]);
     let (_, html) = services::artifacts::read(&services::artifacts::default_root(), &id).unwrap();
     assert_eq!(html, "<h1>Two</h1>");
+
+    model.replies.lock().unwrap().extend([
+        call(
+            "a3",
+            json!({ "title": "Report", "html": "<h1>Stale</h1>", "artifact_id": id, "base_version": 1 }),
+        ),
+        vec![ModelEvent::TextDelta("refused".into())],
+    ]);
+    agent.send_message("s1", "change it again").unwrap();
+    let (none, results) = turn(&mut rx).await;
+    assert!(none.is_empty(), "a stale base publishes nothing");
+    assert_eq!(results.len(), 1);
+    assert!(results[0].0, "the stale publish is a tool error");
     let _ = std::fs::remove_dir_all(&data);
 }

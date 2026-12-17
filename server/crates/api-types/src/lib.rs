@@ -192,6 +192,38 @@ pub struct SetSessionModelRequest {
     pub model: SessionModel,
 }
 
+/// A published artifact (PRD 2.0 §11), as `GET /api/artifacts` lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Artifact {
+    pub id: String,
+    pub title: String,
+    /// The current version.
+    pub version: u32,
+    /// The session that published it last.
+    pub session_id: String,
+    /// Where the page is served: `/a/<id>`.
+    pub url: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+/// One version of an artifact, as `GET /api/artifacts/{id}/versions`
+/// lists them, oldest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ArtifactVersion {
+    pub version: u32,
+    /// The session that published it; none when the user restored it.
+    pub session_id: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    /// The version it restored, when it is a restore.
+    pub restored_from: Option<u32>,
+    /// Where this version's page is served: `/a/<id>/v/<version>`.
+    pub url: String,
+}
+
 /// A model offered by a provider.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ModelOption {
@@ -2144,6 +2176,8 @@ pub fn typescript_bindings() -> String {
         ReasoningEffort::decl(&cfg),
         SessionModel::decl(&cfg),
         SetSessionModelRequest::decl(&cfg),
+        Artifact::decl(&cfg),
+        ArtifactVersion::decl(&cfg),
         ModelOption::decl(&cfg),
         FigureSourceKind::decl(&cfg),
         FigureSource::decl(&cfg),

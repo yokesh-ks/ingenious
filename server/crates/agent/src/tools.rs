@@ -633,13 +633,14 @@ impl ToolBox {
             },
             ToolSpec {
                 name: PUBLISH_ARTIFACT,
-                description: "Publish a self-contained HTML page, such as a report, a dashboard or a small app, as an artifact the user can open. Put everything in the one page: its styles and scripts inline and its images as data URLs, since the page may load nothing over the network. Returns the artifact's id and its local URL. To change a page you published, call this again with its artifact_id: the new page replaces it at the same URL.",
+                description: "Publish a self-contained HTML page, such as a report, a dashboard or a small app, as an artifact the user can open. Put everything in the one page: its styles and scripts inline and its images as data URLs, since the page may load nothing over the network. Returns the artifact's id and its local URL. To change a page you published, call this again with its artifact_id: the new page becomes its next version at the same URL, and every earlier version is kept for the user to restore.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "title": { "type": "string", "description": "A short title for the page." },
                         "html": { "type": "string", "description": "The whole page, as one HTML document." },
-                        "artifact_id": { "type": "string", "description": "Optional id of an artifact you published before, to replace its page." }
+                        "artifact_id": { "type": "string", "description": "Optional id of an artifact you published before, to replace its page." },
+                        "base_version": { "type": "integer", "minimum": 1, "description": "Optional version of the artifact your page was based on, as an earlier result gave it. If the artifact has a newer version, the publish is refused so you do not overwrite it." }
                     },
                     "required": ["title", "html"],
                     "additionalProperties": false
