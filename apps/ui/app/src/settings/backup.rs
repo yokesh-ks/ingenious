@@ -1,6 +1,6 @@
 //! Settings → Backup & Export (PRD 2.0 §15): where encrypted backups go and
-//! how often, a backup now, the backups in the folder, and restoring one at
-//! the next start.
+//! how often, a backup now, the backups in the folder, restoring one at
+//! the next start, and a readable export.
 
 use dioxus::prelude::*;
 use protocol::types::{
@@ -90,6 +90,7 @@ pub fn BackupSection() -> Element {
             s3_on: state.settings.s3.enabled,
             again,
         }
+        super::export::ExportCard { failure }
     }
 }
 

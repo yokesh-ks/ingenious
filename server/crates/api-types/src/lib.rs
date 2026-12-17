@@ -1,5 +1,6 @@
 mod agents;
 mod backup;
+mod export;
 mod inbox;
 mod onboarding;
 mod packages;
@@ -14,6 +15,7 @@ use ts_rs::TS;
 
 pub use agents::*;
 pub use backup::*;
+pub use export::*;
 pub use inbox::*;
 pub use onboarding::*;
 pub use packages::*;
@@ -2280,6 +2282,10 @@ pub fn typescript_bindings() -> String {
         SaveBackupSettings::decl(&cfg),
         RunBackup::decl(&cfg),
         OpenBackup::decl(&cfg),
+        ExportFile::decl(&cfg),
+        ExportCounts::decl(&cfg),
+        ExportState::decl(&cfg),
+        ExportResult::decl(&cfg),
         PairedDevice::decl(&cfg),
         DeviceInfo::decl(&cfg),
         DeviceList::decl(&cfg),

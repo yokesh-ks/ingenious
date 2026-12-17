@@ -68,6 +68,25 @@ host starts again: before the database opens, the current data moves to
 `restore-previous-<time>` in the data folder and the backup's takes its
 place. A staged restore can be cancelled until then.
 
+## Export
+
+An export is a readable copy, not a backup: it cannot be restored. Settings
+→ Backup & Export → Export now writes a zip to `exports/` in the app data
+folder and keeps the last three. It holds:
+
+- `chats/` and `projects/<name>/sessions/`: each chat or session as Markdown
+  (what was said, tools and their results) and as its full event log in JSON.
+- `projects.json`, and each project's `AGENTS.md` under `projects/<name>/`.
+- `memory/rules.md` and `memory/preferences.md`.
+- `schedules.json`, `settings.json`, `manifest.json` and a `README.md`.
+- `secrets.json`: the names of stored secrets only.
+
+Every value in the secret store, and the value of any setting whose name
+says it holds a credential (token, password, key and the like), is replaced
+with `[redacted]` wherever it appears in the export. Secrets shorter than six
+characters are not searched for, so they cannot redact ordinary words.
+Artifacts join the export once the artifact store exists.
+
 ## Endpoints
 
 All are for this machine only; a paired device cannot reach them.
@@ -82,6 +101,10 @@ All are for this machine only; a paired device cannot reach them.
 | DELETE | `/api/settings/backup/restore` | Cancel a staged restore |
 | PUT | `/api/settings/backup/s3` | S3 storage settings; keys `null` keep them, `""` removes them |
 | POST | `/api/settings/backup/s3/test` | List the bucket with the saved settings |
+| GET | `/api/settings/export` | The exports kept on this machine |
+| POST | `/api/settings/export` | Write a new export |
+| GET | `/api/settings/export/{name}` | Download an export |
+| DELETE | `/api/settings/export/{name}` | Delete an export |
 
 `POST /api/settings/backup/restore` takes `"remote": true` to restore a key
 from S3 storage.

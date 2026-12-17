@@ -771,6 +771,15 @@ pub async fn get_setting(pool: &SqlitePool, name: &str) -> Result<Option<String>
     Ok(row.map(|(value,)| value))
 }
 
+/// Every stored setting, by name.
+pub async fn list_settings(pool: &SqlitePool) -> Result<Vec<(String, String)>, DbError> {
+    Ok(
+        sqlx::query_as("SELECT name, value FROM settings ORDER BY name")
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
 pub async fn set_setting(pool: &SqlitePool, name: &str, value: &str) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO settings (name, value) VALUES (?1, ?2)

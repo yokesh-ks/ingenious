@@ -3041,6 +3041,54 @@
       "source": "58495da591fc30d9",
       "status": "draft"
     },
+    "settings.export.delete": {
+      "source": "f690d23ad33332b3",
+      "status": "draft"
+    },
+    "settings.export.download": {
+      "source": "d3386a2ef42e80b9",
+      "status": "draft"
+    },
+    "settings.export.fileInfo": {
+      "source": "5a7f8404d3ef226f",
+      "status": "draft"
+    },
+    "settings.export.hint": {
+      "source": "29fb7884a35442a9",
+      "status": "draft"
+    },
+    "settings.export.made.one": {
+      "source": "8b3e0b875b18a641",
+      "status": "draft"
+    },
+    "settings.export.made.other": {
+      "source": "b3a623ffcb5eefb4",
+      "status": "draft"
+    },
+    "settings.export.none": {
+      "source": "cb6e5f4855b2bcde",
+      "status": "draft"
+    },
+    "settings.export.redacted.one": {
+      "source": "d93ba3c1a8a88b3f",
+      "status": "draft"
+    },
+    "settings.export.redacted.other": {
+      "source": "fe37d54c1a3b9d44",
+      "status": "draft"
+    },
+    "settings.export.run": {
+      "source": "5bf231c1468bf24b",
+      "status": "draft"
+    },
+    "settings.export.running": {
+      "source": "f60536648b6ce21b",
+      "status": "draft"
+    },
+    "settings.export.title": {
+      "source": "293aa6a6446fb153",
+      "status": "draft"
+    },
     "settings.extensionState.failed": {
       "source": "bf9c5c5a8e5efad4",
       "status": "draft"

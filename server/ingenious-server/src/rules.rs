@@ -40,7 +40,7 @@ fn failure(err: impl std::fmt::Display) -> ApiFailure {
 
 /// The folder sessions read the user's rules from; the app-data folder when
 /// the agent was built without one.
-fn rules(state: &AppState) -> UserRules {
+pub(crate) fn rules(state: &AppState) -> UserRules {
     state
         .agent
         .user_rules()

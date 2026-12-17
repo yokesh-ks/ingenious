@@ -3,6 +3,7 @@ mod backup;
 mod chat_folders;
 mod documents;
 mod exec;
+mod export;
 mod extensions;
 mod github;
 mod highlight;
@@ -165,6 +166,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(pairing::router())
         .merge(rules::router())
         .merge(backup::router())
+        .merge(export::router())
         .fallback_service(serve_dir)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

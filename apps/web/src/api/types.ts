@@ -1255,6 +1255,22 @@ confirm: boolean,
  */
 remote: boolean, };
 
+export type ExportFile = { name: string, 
+/**
+ * Where it is on this machine.
+ */
+path: string, size: number, 
+/**
+ * Unix milliseconds.
+ */
+created_at: number, };
+
+export type ExportCounts = { chats: number, projects: number, settings: number, secrets_redacted: number, };
+
+export type ExportState = { files: Array<ExportFile>, };
+
+export type ExportResult = { file: ExportFile, counts: ExportCounts, };
+
 export type PairedDevice = { device_id: string, token: string, };
 
 export type DeviceInfo = { id: string, name: string, 

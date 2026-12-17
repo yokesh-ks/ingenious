@@ -6,6 +6,7 @@ pub mod backup;
 pub mod basics;
 pub mod defaults;
 pub mod details;
+pub mod export;
 pub mod extensions;
 pub mod logos;
 pub mod mcp;

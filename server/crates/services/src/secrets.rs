@@ -105,6 +105,21 @@ impl SecretStore {
             .map_err(|_| format!("the stored {name} secret is damaged"))
     }
 
+    /// Every stored secret's name with its value, `None` where it cannot
+    /// be decrypted. Used to redact exports; never sent anywhere.
+    pub async fn all(&self) -> Result<Vec<(String, Option<String>)>, String> {
+        let names: Vec<(String,)> = sqlx::query_as("SELECT name FROM secrets ORDER BY name")
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::with_capacity(names.len());
+        for (name,) in names {
+            let value = self.get(&name).await.ok().flatten();
+            out.push((name, value));
+        }
+        Ok(out)
+    }
+
     /// Forgets `name`; false when it was not set.
     pub async fn remove(&self, name: &str) -> Result<bool, String> {
         let done = sqlx::query("DELETE FROM secrets WHERE name = ?1")
