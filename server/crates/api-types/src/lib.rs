@@ -1214,6 +1214,24 @@ pub struct SetWorkspaceRequest {
     pub repository_ids: Vec<String>,
 }
 
+/// Where a project's sessions run their commands (PRD 2.0 §8.2, #516):
+/// body of `GET /api/projects/{id}/execution`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ExecutionBackend {
+    /// The Docker image commands run in; `None` for the local sandbox.
+    pub docker_image: Option<String>,
+    /// Whether a Docker daemon answers on this host.
+    pub docker_available: bool,
+}
+
+/// Body of `PUT /api/projects/{id}/execution`: a Docker image, or `None`
+/// to go back to the local sandbox.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetExecutionBackendRequest {
+    #[serde(default)]
+    pub docker_image: Option<String>,
+}
+
 /// Body of `GET /api/projects/{id}/search?q=`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SearchResults {
@@ -2962,6 +2980,8 @@ pub fn typescript_bindings() -> String {
         SaveFileRequest::decl(&cfg),
         SearchMatch::decl(&cfg),
         SetWorkspaceRequest::decl(&cfg),
+        ExecutionBackend::decl(&cfg),
+        SetExecutionBackendRequest::decl(&cfg),
         SearchResults::decl(&cfg),
         CommitMessageDraft::decl(&cfg),
         PullRequestResult::decl(&cfg),

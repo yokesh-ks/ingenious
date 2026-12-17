@@ -17,6 +17,9 @@ pub struct Policy {
     /// Folders inside writable ones that the command may read but not
     /// change, such as a chat's `reference/` (PRD §6.2 Chats).
     pub read_only: Vec<PathBuf>,
+    /// Run commands in this Docker container instead of the local sandbox
+    /// (PRD 2.0 §8.2, #516).
+    pub docker: Option<crate::docker::DockerBackend>,
 }
 
 impl Policy {
@@ -26,6 +29,7 @@ impl Policy {
             writable: vec![root.canonicalize().unwrap_or_else(|_| root.to_path_buf())],
             network: false,
             read_only: Vec::new(),
+            docker: None,
         }
     }
 }
@@ -75,6 +79,10 @@ impl Sandbox {
         policy: &Policy,
         command: &str,
     ) -> Result<(PathBuf, Vec<String>), String> {
+        if let Some(backend) = &policy.docker {
+            // The container confines the command in place of the sandbox.
+            return Ok(crate::docker::command(backend, policy, command));
+        }
         let program = shell_program();
         let shell = || vec![program.to_string(), "-c".into(), command.into()];
         match self {

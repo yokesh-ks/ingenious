@@ -331,14 +331,19 @@ pub(crate) async fn apply_project_network(
     session_id: &str,
     folder: &std::path::Path,
 ) {
-    match projects::session_allows_network(&state.db, session_id).await {
-        Ok(true) => {
-            let mut policy = sandbox::Policy::project(folder);
-            policy.network = true;
-            state.agent.set_sandbox_policy(session_id, policy);
+    let network = match projects::session_allows_network(&state.db, session_id).await {
+        Ok(network) => network,
+        Err(err) => {
+            tracing::warn!(%err, %session_id, "cannot look up the project's network rule");
+            return;
         }
-        Ok(false) => {}
-        Err(err) => tracing::warn!(%err, %session_id, "cannot look up the project's network rule"),
+    };
+    let docker = crate::execution::session_backend(state, session_id).await;
+    if network || docker.is_some() {
+        let mut policy = sandbox::Policy::project(folder);
+        policy.network = network;
+        policy.docker = docker;
+        state.agent.set_sandbox_policy(session_id, policy);
     }
 }
 

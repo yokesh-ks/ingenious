@@ -1298,6 +1298,18 @@ repository?: string, };
 
 export type SetWorkspaceRequest = { repository_ids: Array<string>, };
 
+export type ExecutionBackend = { 
+/**
+ * The Docker image commands run in; `None` for the local sandbox.
+ */
+docker_image: string | null, 
+/**
+ * Whether a Docker daemon answers on this host.
+ */
+docker_available: boolean, };
+
+export type SetExecutionBackendRequest = { docker_image: string | null, };
+
 export type SearchResults = { matches: Array<SearchMatch>, 
 /**
  * True when more lines matched than were listed.

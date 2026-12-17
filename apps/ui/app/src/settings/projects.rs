@@ -102,6 +102,7 @@ pub fn ProjectsSection() -> Element {
                             }
                     }
                     }
+                    super::execution::ExecutionChoice { project_id: project.id.clone(), project_name: project.name.clone() }
                     RemoteDisclosure { project_id: project.id.clone(), project_name: project.name.clone() }
                 }
             }

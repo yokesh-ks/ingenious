@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod changes;
 pub mod commands;
 pub mod compaction;
+pub mod docker;
 pub mod extensions;
 pub mod hooks;
 pub mod images;
@@ -515,7 +516,10 @@ impl Agent {
 
     /// Closes a session that no longer exists, so nothing can use it again.
     pub fn close_session(&self, session_id: &str) {
-        self.sessions.lock().unwrap().remove(session_id);
+        let closed = self.sessions.lock().unwrap().remove(session_id);
+        if closed.is_some_and(|s| s.policy.is_some_and(|p| p.docker.is_some())) {
+            docker::stop_session(session_id);
+        }
         if let Ok(mut browsers) = self.browsers.try_lock() {
             browsers.remove(session_id);
         }
@@ -745,6 +749,13 @@ impl Agent {
             .clone()
             .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
         policy.read_only = tools.read_only_paths();
+        // Workspace repositories are read where they are on the host; a
+        // container needs them mounted to see them (#502, #516).
+        if policy.docker.is_some() {
+            policy
+                .read_only
+                .extend(tools.linked().iter().map(|root| root.path.clone()));
+        }
         Some(policy)
     }
 
@@ -753,13 +764,18 @@ impl Agent {
         session_id: &str,
         policy: &sandbox::Policy,
     ) -> api_types::SandboxInfo {
-        let (active, problem) = match &self.sandbox {
-            sandbox::Sandbox::Off => (false, None),
-            sandbox::Sandbox::Unavailable(reason) => (false, Some(reason.clone())),
+        let (active, problem) = match (&policy.docker, &self.sandbox) {
+            (Some(_), _) => (true, None),
+            (None, sandbox::Sandbox::Off) => (false, None),
+            (None, sandbox::Sandbox::Unavailable(reason)) => (false, Some(reason.clone())),
             _ => (true, None),
         };
+        let name = match &policy.docker {
+            Some(_) => "docker",
+            None => self.sandbox.name(),
+        };
         api_types::SandboxInfo {
-            name: self.sandbox.name().to_string(),
+            name: name.to_string(),
             active,
             writable: policy
                 .writable

@@ -3,6 +3,7 @@ pub mod artifacts;
 pub mod code_index;
 pub mod customers;
 pub mod devices;
+pub mod execution;
 pub mod inbox;
 pub mod packages;
 pub mod remote;

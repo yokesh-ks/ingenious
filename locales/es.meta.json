@@ -3981,6 +3981,38 @@
       "source": "58495da591fc30d9",
       "status": "draft"
     },
+    "settings.execution.docker": {
+      "source": "f6635a183927fd6c",
+      "status": "draft"
+    },
+    "settings.execution.hint": {
+      "source": "7e51d3425c996e6c",
+      "status": "draft"
+    },
+    "settings.execution.image": {
+      "source": "e4d76ea12ade43ec",
+      "status": "draft"
+    },
+    "settings.execution.label": {
+      "source": "5ca85501d21fa591",
+      "status": "draft"
+    },
+    "settings.execution.local": {
+      "source": "fd45f88c33b4c94a",
+      "status": "draft"
+    },
+    "settings.execution.noDocker": {
+      "source": "50db9df079446b2f",
+      "status": "draft"
+    },
+    "settings.execution.reading": {
+      "source": "74e4fb54ca235319",
+      "status": "draft"
+    },
+    "settings.execution.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
     "settings.export.delete": {
       "source": "f690d23ad33332b3",
       "status": "draft"

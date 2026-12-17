@@ -91,6 +91,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::work_automations::router())
         .merge(crate::customers::router())
         .merge(crate::workspaces::router())
+        .merge(crate::execution::router())
         .merge(crate::agents::router())
         .merge(crate::onboarding::router())
         .merge(crate::remote::router())
