@@ -43,4 +43,5 @@ A review of that repository uses the defaults with its overrides on top.
 configuration, and the repository name matches whatever its case.
 
 Reviews themselves are described in [Automatic reviews](reviews.md), and
-what they remember in [Review memory](memory.md).
+what they remember in [Review memory](memory.md). How reviews move week by
+week is in [Review metrics](metrics.md).

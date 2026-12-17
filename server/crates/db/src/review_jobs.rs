@@ -217,6 +217,43 @@ pub async fn reviewed_pulls(
     Ok(pulls)
 }
 
+/// A finished review, as throughput metrics read it (#543).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MetricJob {
+    pub repo: String,
+    pub number: i64,
+    pub head_sha: String,
+    pub finished_at: i64,
+    pub findings_json: Option<String>,
+}
+
+/// Every finished review of the pull requests with one finished since
+/// `from`, earlier ones included, oldest first (#543).
+pub async fn metric_jobs(pool: &SqlitePool, from: i64) -> Result<Vec<MetricJob>, DbError> {
+    let rows: Vec<(String, i64, String, i64, Option<String>)> = sqlx::query_as(
+        "SELECT repo, number, head_sha, finished_at, findings_json FROM review_jobs j \
+         WHERE state = 'done' AND finished_at IS NOT NULL AND EXISTS ( \
+           SELECT 1 FROM review_jobs k WHERE k.repo = j.repo AND k.number = j.number \
+           AND k.state = 'done' AND k.finished_at >= ?1) \
+         ORDER BY finished_at, rowid",
+    )
+    .bind(from)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(repo, number, head_sha, finished_at, findings_json)| MetricJob {
+                repo,
+                number,
+                head_sha,
+                finished_at,
+                findings_json,
+            },
+        )
+        .collect())
+}
+
 /// Every repository with a job, sorted (#542).
 pub async fn repos(pool: &SqlitePool) -> Result<Vec<String>, DbError> {
     let rows: Vec<(String,)> =

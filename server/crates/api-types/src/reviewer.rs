@@ -479,3 +479,37 @@ pub struct ReviewMemorySync {
     #[serde(default)]
     pub error: Option<String>,
 }
+
+/// One week of Reviewer's throughput (#543), Monday to Sunday in the
+/// host's time zone.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMetricsWeek {
+    /// When the week starts, in milliseconds.
+    pub start: i64,
+    /// Pull requests whose first review finished this week.
+    pub first_reviews: u32,
+    /// The median time from opening to the first review, in milliseconds,
+    /// over those with a known opening time.
+    pub first_review_ms: Option<i64>,
+    /// Reviewed pull requests merged this week.
+    pub merged: u32,
+    /// The median time from opening to merging, in milliseconds.
+    pub merge_ms: Option<i64>,
+    /// Findings posted in reviews finished this week.
+    pub findings_raised: u32,
+    /// Findings gone from a review of a newer commit finished this week.
+    pub findings_fixed: u32,
+}
+
+/// Reviewer's throughput over recent weeks (#543), oldest week first.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewMetrics {
+    pub weeks: Vec<ReviewMetricsWeek>,
+    /// Medians and totals over every week shown.
+    pub first_review_ms: Option<i64>,
+    pub merge_ms: Option<i64>,
+    pub first_reviews: u32,
+    pub merged: u32,
+    pub findings_raised: u32,
+    pub findings_fixed: u32,
+}

@@ -8,6 +8,7 @@ mod config;
 mod detail;
 mod jobs;
 mod memory;
+mod metrics;
 mod overrides;
 
 pub use config::ReviewerConfigSection;
@@ -35,6 +36,7 @@ enum Tab {
     Jobs,
     Config,
     Memory,
+    Metrics,
 }
 
 #[component]
@@ -51,6 +53,7 @@ fn ReviewerTabs() -> Element {
         (Tab::Jobs, "reviewer.jobs.title"),
         (Tab::Config, "reviewer.config.title"),
         (Tab::Memory, "reviewer.memory.title"),
+        (Tab::Metrics, "reviewer.metrics.title"),
     ];
     rsx! {
         div { role: "tablist", class: "flex gap-1 border-b",
@@ -69,6 +72,7 @@ fn ReviewerTabs() -> Element {
             Tab::Jobs => rsx! { jobs::JobsSection {} },
             Tab::Config => rsx! { ReviewerConfigSection {} },
             Tab::Memory => rsx! { memory::MemorySection {} },
+            Tab::Metrics => rsx! { metrics::MetricsSection {} },
         }
     }
 }

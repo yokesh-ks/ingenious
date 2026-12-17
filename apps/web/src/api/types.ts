@@ -976,6 +976,43 @@ threads_captured: number, threads_error: string | null,
  */
 error: string | null, };
 
+export type ReviewMetricsWeek = { 
+/**
+ * When the week starts, in milliseconds.
+ */
+start: bigint, 
+/**
+ * Pull requests whose first review finished this week.
+ */
+first_reviews: number, 
+/**
+ * The median time from opening to the first review, in milliseconds,
+ * over those with a known opening time.
+ */
+first_review_ms: bigint | null, 
+/**
+ * Reviewed pull requests merged this week.
+ */
+merged: number, 
+/**
+ * The median time from opening to merging, in milliseconds.
+ */
+merge_ms: bigint | null, 
+/**
+ * Findings posted in reviews finished this week.
+ */
+findings_raised: number, 
+/**
+ * Findings gone from a review of a newer commit finished this week.
+ */
+findings_fixed: number, };
+
+export type ReviewMetrics = { weeks: Array<ReviewMetricsWeek>, 
+/**
+ * Medians and totals over every week shown.
+ */
+first_review_ms: bigint | null, merge_ms: bigint | null, first_reviews: number, merged: number, findings_raised: number, findings_fixed: number, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

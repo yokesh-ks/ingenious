@@ -41,6 +41,7 @@ pub fn spawn(state: Arc<AppState>) {
             tick.tick().await;
             crate::reviewer_memory::prune(&state, services::projects::now_ms()).await;
             crate::memory_feed::sync_once(&state, services::projects::now_ms(), false).await;
+            crate::reviewer_metrics::refresh(&state, services::projects::now_ms()).await;
             if let Err(err) = watch_once(&state, services::projects::now_ms()).await {
                 tracing::warn!(%err, "Reviewer could not read pull requests");
             }
@@ -98,6 +99,8 @@ struct Pull {
     base: Branch,
     #[serde(default)]
     updated_at: String,
+    #[serde(default)]
+    created_at: String,
 }
 
 fn is_bot(user: &User) -> bool {
@@ -197,8 +200,21 @@ pub async fn watch_once(state: &AppState, now: i64) -> Result<usize, String> {
                 url: &pull.html_url,
                 head_sha: &pull.head.sha,
             };
-            if let Err(err) = review_jobs::add(&state.db, job, now).await {
-                tracing::warn!(%err, "could not queue a review job");
+            match review_jobs::add(&state.db, job, now).await {
+                // Its opening time, for the throughput metrics (#543).
+                Ok(Some(_)) => {
+                    let times = db::review_pulls::PullTimes {
+                        repo: repo.clone(),
+                        number: pull.number,
+                        opened_at: millis(&pull.created_at),
+                        ..Default::default()
+                    };
+                    if let Err(err) = db::review_pulls::record(&state.db, &times, now).await {
+                        tracing::warn!(%err, "could not keep a pull request's times");
+                    }
+                }
+                Ok(None) => {}
+                Err(err) => tracing::warn!(%err, "could not queue a review job"),
             }
         }
     }

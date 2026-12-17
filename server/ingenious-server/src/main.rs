@@ -36,6 +36,7 @@ mod remote_control;
 mod review_watch;
 mod reviewer;
 mod reviewer_memory;
+mod reviewer_metrics;
 mod routes;
 mod rules;
 mod s3;

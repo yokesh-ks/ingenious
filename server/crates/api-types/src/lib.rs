@@ -3072,6 +3072,8 @@ pub fn typescript_bindings() -> String {
         ReviewImportState::decl(&cfg),
         ReviewImport::decl(&cfg),
         ReviewMemorySync::decl(&cfg),
+        ReviewMetricsWeek::decl(&cfg),
+        ReviewMetrics::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

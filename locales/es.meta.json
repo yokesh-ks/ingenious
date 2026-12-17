@@ -3249,6 +3249,134 @@
       "source": "d3d3619040f38c8f",
       "status": "draft"
     },
+    "reviewer.metrics.about": {
+      "source": "d8d776374139a67e",
+      "status": "draft"
+    },
+    "reviewer.metrics.chart": {
+      "source": "8ecf8608e19a39bd",
+      "status": "draft"
+    },
+    "reviewer.metrics.days.one": {
+      "source": "3ab3c8c586f3ef86",
+      "status": "draft"
+    },
+    "reviewer.metrics.days.other": {
+      "source": "b36e1ca45080bd4f",
+      "status": "draft"
+    },
+    "reviewer.metrics.empty": {
+      "source": "ecbee91bd4703518",
+      "status": "draft"
+    },
+    "reviewer.metrics.emptyAbout": {
+      "source": "2851aa23fb0dd876",
+      "status": "draft"
+    },
+    "reviewer.metrics.findingsTrend": {
+      "source": "1f0ce57be30c855d",
+      "status": "draft"
+    },
+    "reviewer.metrics.firstReview": {
+      "source": "4a8fc71a14e0c31d",
+      "status": "draft"
+    },
+    "reviewer.metrics.firstReviewTrend": {
+      "source": "23652e93cd99656a",
+      "status": "draft"
+    },
+    "reviewer.metrics.fixed": {
+      "source": "248abe4233a73581",
+      "status": "draft"
+    },
+    "reviewer.metrics.fixedAbout": {
+      "source": "206d9651eb00a633",
+      "status": "draft"
+    },
+    "reviewer.metrics.fixedOf": {
+      "source": "5fd407dfdf5e1548",
+      "status": "draft"
+    },
+    "reviewer.metrics.fixedSeries": {
+      "source": "d319aae1401f1e19",
+      "status": "draft"
+    },
+    "reviewer.metrics.hours.one": {
+      "source": "85c2a980509188e2",
+      "status": "draft"
+    },
+    "reviewer.metrics.hours.other": {
+      "source": "db4e9608e74b0e63",
+      "status": "draft"
+    },
+    "reviewer.metrics.median": {
+      "source": "ac94bb71f7737997",
+      "status": "draft"
+    },
+    "reviewer.metrics.merge": {
+      "source": "30b828eaadaf4815",
+      "status": "draft"
+    },
+    "reviewer.metrics.mergeTrend": {
+      "source": "e4c565bc741c2682",
+      "status": "draft"
+    },
+    "reviewer.metrics.merged.one": {
+      "source": "8faf3a08f913983e",
+      "status": "draft"
+    },
+    "reviewer.metrics.merged.other": {
+      "source": "3a57ea3f3c4bcad7",
+      "status": "draft"
+    },
+    "reviewer.metrics.minutes.one": {
+      "source": "4c685acacab68dac",
+      "status": "draft"
+    },
+    "reviewer.metrics.minutes.other": {
+      "source": "8be02596743311ed",
+      "status": "draft"
+    },
+    "reviewer.metrics.noWeekData": {
+      "source": "9319ae2dec548922",
+      "status": "draft"
+    },
+    "reviewer.metrics.none": {
+      "source": "187528426100c44e",
+      "status": "draft"
+    },
+    "reviewer.metrics.pulls.one": {
+      "source": "addd6255017e7d76",
+      "status": "draft"
+    },
+    "reviewer.metrics.pulls.other": {
+      "source": "edab1b7189ee6f7f",
+      "status": "draft"
+    },
+    "reviewer.metrics.raised": {
+      "source": "db02f53e62c1da05",
+      "status": "draft"
+    },
+    "reviewer.metrics.range": {
+      "source": "acaad7f8f1fba4b7",
+      "status": "draft"
+    },
+    "reviewer.metrics.title": {
+      "source": "97aa76056a81bd36",
+      "status": "draft"
+    },
+    "reviewer.metrics.weekOf": {
+      "source": "575c0906c2f48c42",
+      "status": "draft"
+    },
+    "reviewer.metrics.weeks.one": {
+      "source": "23d7013f111c1140",
+      "status": "draft"
+    },
+    "reviewer.metrics.weeks.other": {
+      "source": "0268512a12b139a9",
+      "status": "draft"
+    },
     "reviewer.override.about": {
       "source": "00cb907b89947925",
       "status": "draft"
