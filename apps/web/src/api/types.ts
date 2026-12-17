@@ -224,9 +224,29 @@ export type ShareArtifactRequest = { role: ShareRole, };
 
 export type SharedArtifact = { title: string, kind: ArtifactKind, version: number, updated_at: number, role: ShareRole, };
 
-export type ArtifactComment = { id: number, author: string, body: string, created_at: number, };
+export type ArtifactComment = { id: number, author: string, body: string, created_at: number, parent_id?: number, 
+/**
+ * Whether the thread is resolved; set on its first comment.
+ */
+resolved: boolean, 
+/**
+ * Left by the owner in the app, as against through a link.
+ */
+by_owner: boolean, 
+/**
+ * The session the comment was sent to, once it was sent to the agent.
+ */
+sent_session_id?: string, };
 
-export type NewArtifactCommentRequest = { author: string, body: string, };
+export type NewArtifactCommentRequest = { author: string, body: string, 
+/**
+ * The comment this one answers, for a reply.
+ */
+parent_id?: number, };
+
+export type OwnerArtifactCommentRequest = { body: string, parent_id?: number, };
+
+export type ResolveArtifactCommentRequest = { resolved: boolean, };
 
 export type SharedArtifactSource = { html: string, version: number, };
 

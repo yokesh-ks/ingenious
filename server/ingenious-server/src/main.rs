@@ -1,5 +1,6 @@
 mod agent_events;
 mod agents;
+mod artifact_comments;
 mod artifact_shares;
 mod artifacts;
 mod backup;

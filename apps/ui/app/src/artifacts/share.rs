@@ -11,6 +11,7 @@ use protocol::types::{
     ShareArtifactRequest, ShareRole, SharedArtifact, SharedArtifactSource,
 };
 
+use super::comments::threads;
 use crate::host::use_host;
 use crate::i18n::{relative, t, tf};
 use crate::messages::host_error;
@@ -373,6 +374,7 @@ fn Comments(token: String) -> Element {
                 let request = NewArtifactCommentRequest {
                     author: author(),
                     body: body(),
+                    parent_id: None,
                 };
                 match host.post::<_, ArtifactComment>(&path, &request).await {
                     Ok(left) => {
@@ -393,12 +395,17 @@ fn Comments(token: String) -> Element {
                 p { class: "text-sm text-muted-foreground", {t("artifacts.share.comments.none")} }
             }
             ul { class: "flex flex-col gap-2",
-                for comment in list {
-                    li { key: "{comment.id}", class: "rounded-md border p-2 text-sm",
-                        p { class: "text-xs text-muted-foreground",
-                            {tf("artifacts.share.comments.by", &[("author", &comment.author), ("when", &relative(comment.created_at))])}
+                for thread in threads(&list) {
+                    li { key: "{thread.first.id}", class: "flex flex-col gap-2 rounded-md border p-2 text-sm",
+                        SharedComment { comment: thread.first.clone() }
+                        if thread.first.resolved {
+                            p { class: "text-xs text-muted-foreground", {t("artifacts.comments.resolved")} }
                         }
-                        p { class: "whitespace-pre-wrap", "{comment.body}" }
+                        for reply in thread.replies.iter() {
+                            div { key: "{reply.id}", class: "ml-3 border-l pl-2",
+                                SharedComment { comment: reply.clone() }
+                            }
+                        }
                     }
                 }
             }
@@ -419,6 +426,24 @@ fn Comments(token: String) -> Element {
                 }
             }
         }
+    }
+}
+
+/// One comment as the shared page shows it.
+#[component]
+fn SharedComment(comment: ArtifactComment) -> Element {
+    // Whoever opens the link is not the owner, so the owner's comments
+    // carry the owner's role, not "You".
+    let who = if comment.by_owner {
+        t("artifacts.comments.owner")
+    } else {
+        comment.author.clone()
+    };
+    rsx! {
+        p { class: "text-xs text-muted-foreground",
+            {tf("artifacts.share.comments.by", &[("author", &who), ("when", &relative(comment.created_at))])}
+        }
+        p { class: "whitespace-pre-wrap", "{comment.body}" }
     }
 }
 

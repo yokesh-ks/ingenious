@@ -264,6 +264,44 @@ mod tests {
         revoke_share(&pool, "a1").await.unwrap();
         assert!(share_by_token(&pool, &first.token).await.unwrap().is_none());
     }
+
+    #[tokio::test]
+    async fn replies_join_one_thread_that_is_resolved_on_its_first_comment() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        upsert(&pool, artifact("a1")).await.unwrap();
+        upsert(&pool, artifact("a2")).await.unwrap();
+        let first = add_comment(&pool, "a1", "Me", "Tighten the intro", 1)
+            .await
+            .unwrap();
+        let reply = add_reply(&pool, "a1", Some(first.id), "Sam", "Agreed", false, 2)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(reply.parent_id, Some(first.id));
+        let nested = add_reply(&pool, "a1", Some(reply.id), "Me", "On it", true, 3)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(nested.parent_id, Some(first.id), "a reply to a reply");
+        assert!(nested.by_owner);
+        let other = add_reply(&pool, "a2", Some(first.id), "Me", "No", true, 4)
+            .await
+            .unwrap();
+        assert!(other.is_none(), "a comment on another artifact");
+
+        let thread_of = thread(&pool, "a1", nested.id).await.unwrap();
+        let bodies: Vec<_> = thread_of.iter().map(|c| c.body.as_str()).collect();
+        assert_eq!(bodies, ["Tighten the intro", "Agreed", "On it"]);
+
+        assert!(set_resolved(&pool, "a1", reply.id, Some(9)).await.unwrap());
+        let got = comment(&pool, "a1", first.id).await.unwrap().unwrap();
+        assert_eq!(got.resolved_at, Some(9));
+        assert!(!set_resolved(&pool, "a2", reply.id, None).await.unwrap());
+
+        mark_sent(&pool, "a1", first.id, "s9").await.unwrap();
+        let got = comment(&pool, "a1", first.id).await.unwrap().unwrap();
+        assert_eq!(got.sent_session_id.as_deref(), Some("s9"));
+    }
 }
 
 /// An artifact's link and the role it gives.
@@ -365,6 +403,45 @@ pub struct CommentRow {
     pub author: String,
     pub body: String,
     pub created_at: i64,
+    /// The comment this one answers, for a reply.
+    pub parent_id: Option<i64>,
+    /// When the thread was resolved; kept on its first comment.
+    pub resolved_at: Option<i64>,
+    /// The session the comment was sent to, once the owner sent it.
+    pub sent_session_id: Option<String>,
+    /// Left by the owner in the app, as against through a link.
+    pub by_owner: bool,
+}
+
+type CommentTuple = (
+    i64,
+    String,
+    String,
+    String,
+    i64,
+    Option<i64>,
+    Option<i64>,
+    Option<String>,
+    bool,
+);
+
+const COMMENT_COLUMNS: &str =
+    "id, artifact_id, author, body, created_at, parent_id, resolved_at, sent_session_id, by_owner";
+
+fn comment_row(
+    (id, artifact_id, author, body, created_at, parent_id, resolved_at, sent_session_id, by_owner): CommentTuple,
+) -> CommentRow {
+    CommentRow {
+        id,
+        artifact_id,
+        author,
+        body,
+        created_at,
+        parent_id,
+        resolved_at,
+        sent_session_id,
+        by_owner,
+    }
 }
 
 /// Adds a comment and returns it.
@@ -375,42 +452,140 @@ pub async fn add_comment(
     body: &str,
     now: i64,
 ) -> Result<CommentRow, DbError> {
+    let added = add_reply(pool, artifact_id, None, author, body, false, now).await?;
+    Ok(added.expect("a comment with no parent is always added"))
+}
+
+/// Adds a comment, as a reply to `parent_id` when one is given, and returns
+/// it. A reply to a reply joins the thread of the comment it answers, so a
+/// thread is always one comment and its replies. Returns `None` when the
+/// comment it answers is not on this artifact.
+pub async fn add_reply(
+    pool: &SqlitePool,
+    artifact_id: &str,
+    parent_id: Option<i64>,
+    author: &str,
+    body: &str,
+    by_owner: bool,
+    now: i64,
+) -> Result<Option<CommentRow>, DbError> {
+    let parent_id = match parent_id {
+        Some(parent) => match comment(pool, artifact_id, parent).await? {
+            Some(found) => Some(found.parent_id.unwrap_or(found.id)),
+            None => return Ok(None),
+        },
+        None => None,
+    };
     let (id,): (i64,) = sqlx::query_as(
-        "INSERT INTO artifact_comments (artifact_id, author, body, created_at) \
-         VALUES (?1, ?2, ?3, ?4) RETURNING id",
+        "INSERT INTO artifact_comments (artifact_id, author, body, created_at, parent_id, by_owner) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
     )
     .bind(artifact_id)
     .bind(author)
     .bind(body)
     .bind(now)
+    .bind(parent_id)
+    .bind(by_owner)
     .fetch_one(pool)
     .await?;
-    Ok(CommentRow {
+    Ok(Some(CommentRow {
         id,
         artifact_id: artifact_id.to_owned(),
         author: author.to_owned(),
         body: body.to_owned(),
         created_at: now,
-    })
+        parent_id,
+        resolved_at: None,
+        sent_session_id: None,
+        by_owner,
+    }))
+}
+
+/// One comment on the artifact, if it is there.
+pub async fn comment(
+    pool: &SqlitePool,
+    artifact_id: &str,
+    id: i64,
+) -> Result<Option<CommentRow>, DbError> {
+    let row: Option<CommentTuple> = sqlx::query_as(&format!(
+        "SELECT {COMMENT_COLUMNS} FROM artifact_comments WHERE artifact_id = ?1 AND id = ?2"
+    ))
+    .bind(artifact_id)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(comment_row))
 }
 
 /// The artifact's comments, oldest first.
 pub async fn comments(pool: &SqlitePool, artifact_id: &str) -> Result<Vec<CommentRow>, DbError> {
-    let rows: Vec<(i64, String, String, String, i64)> = sqlx::query_as(
-        "SELECT id, artifact_id, author, body, created_at FROM artifact_comments \
-         WHERE artifact_id = ?1 ORDER BY created_at, id",
-    )
+    let rows: Vec<CommentTuple> = sqlx::query_as(&format!(
+        "SELECT {COMMENT_COLUMNS} FROM artifact_comments \
+         WHERE artifact_id = ?1 ORDER BY created_at, id"
+    ))
     .bind(artifact_id)
     .fetch_all(pool)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, artifact_id, author, body, created_at)| CommentRow {
-            id,
-            artifact_id,
-            author,
-            body,
-            created_at,
-        })
-        .collect())
+    Ok(rows.into_iter().map(comment_row).collect())
+}
+
+/// The thread a comment is in: its first comment, then the replies, oldest
+/// first.
+pub async fn thread(
+    pool: &SqlitePool,
+    artifact_id: &str,
+    id: i64,
+) -> Result<Vec<CommentRow>, DbError> {
+    let Some(found) = comment(pool, artifact_id, id).await? else {
+        return Ok(Vec::new());
+    };
+    let root = found.parent_id.unwrap_or(found.id);
+    let rows: Vec<CommentTuple> = sqlx::query_as(&format!(
+        "SELECT {COMMENT_COLUMNS} FROM artifact_comments \
+         WHERE artifact_id = ?1 AND (id = ?2 OR parent_id = ?2) ORDER BY created_at, id"
+    ))
+    .bind(artifact_id)
+    .bind(root)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(comment_row).collect())
+}
+
+/// Resolves the thread a comment is in, or opens it again. Returns false when
+/// there is no such comment.
+pub async fn set_resolved(
+    pool: &SqlitePool,
+    artifact_id: &str,
+    id: i64,
+    resolved_at: Option<i64>,
+) -> Result<bool, DbError> {
+    let Some(found) = comment(pool, artifact_id, id).await? else {
+        return Ok(false);
+    };
+    let root = found.parent_id.unwrap_or(found.id);
+    sqlx::query("UPDATE artifact_comments SET resolved_at = ?1 WHERE artifact_id = ?2 AND id = ?3")
+        .bind(resolved_at)
+        .bind(artifact_id)
+        .bind(root)
+        .execute(pool)
+        .await?;
+    Ok(true)
+}
+
+/// Notes the session a comment was sent to.
+pub async fn mark_sent(
+    pool: &SqlitePool,
+    artifact_id: &str,
+    id: i64,
+    session_id: &str,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE artifact_comments SET sent_session_id = ?1 WHERE artifact_id = ?2 AND id = ?3",
+    )
+    .bind(session_id)
+    .bind(artifact_id)
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
 }

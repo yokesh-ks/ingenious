@@ -261,6 +261,74 @@
       "source": "f7ba75ebed22afff",
       "status": "draft"
     },
+    "artifacts.comments.add": {
+      "source": "23397f48a14ed8d9",
+      "status": "draft"
+    },
+    "artifacts.comments.button": {
+      "source": "dc12d4d35420eeb7",
+      "status": "draft"
+    },
+    "artifacts.comments.couldNotSend": {
+      "source": "1699126e16ec91d7",
+      "status": "draft"
+    },
+    "artifacts.comments.heading": {
+      "source": "d1d85f938ada6d90",
+      "status": "draft"
+    },
+    "artifacts.comments.mentionHint": {
+      "source": "defed535e7c5f20b",
+      "status": "draft"
+    },
+    "artifacts.comments.newLabel": {
+      "source": "00c928e234124fa4",
+      "status": "draft"
+    },
+    "artifacts.comments.none": {
+      "source": "607c7678dadf5f9c",
+      "status": "draft"
+    },
+    "artifacts.comments.openChat": {
+      "source": "8739101d033ef475",
+      "status": "draft"
+    },
+    "artifacts.comments.owner": {
+      "source": "b971debc37bf0b54",
+      "status": "draft"
+    },
+    "artifacts.comments.reopen": {
+      "source": "d92f50233df5a438",
+      "status": "draft"
+    },
+    "artifacts.comments.reply": {
+      "source": "0b7ae9543c001867",
+      "status": "draft"
+    },
+    "artifacts.comments.replyLabel": {
+      "source": "399a79b5578bb9e2",
+      "status": "draft"
+    },
+    "artifacts.comments.resolve": {
+      "source": "4de430b40c94e903",
+      "status": "draft"
+    },
+    "artifacts.comments.resolved": {
+      "source": "efa828f161089a05",
+      "status": "draft"
+    },
+    "artifacts.comments.sendToAgent": {
+      "source": "d553d762bafe045d",
+      "status": "draft"
+    },
+    "artifacts.comments.sent": {
+      "source": "e701332d931c3c91",
+      "status": "draft"
+    },
+    "artifacts.comments.you": {
+      "source": "cb6a9c1a1757adbc",
+      "status": "draft"
+    },
     "artifacts.empty.body": {
       "source": "60fb6a5794b73147",
       "status": "draft"

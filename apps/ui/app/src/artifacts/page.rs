@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use protocol::types::{Artifact, ArtifactFolder, ArtifactKind, MoveArtifactRequest};
 
+use super::comments::ArtifactCommentsButton;
 use super::create::{NewArtifactForm, NewMenu, StartFromTemplate};
 use super::folders::{FolderBar, MoveTo, move_path};
 use super::share::ShareArtifactButton;
@@ -351,6 +352,10 @@ fn ArtifactCard(
     let share_id = artifact.id.clone();
     let menu = rsx! {
         div { class: "flex items-center gap-1",
+        ArtifactCommentsButton {
+            artifact_id: artifact.id.clone(),
+            title: artifact.title.clone(),
+        }
         ShareArtifactButton {
             artifact_id: artifact.id.clone(),
             title: artifact.title.clone(),

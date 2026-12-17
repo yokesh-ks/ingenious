@@ -2,6 +2,7 @@
 //! published, found by search, filtered by type and owner, shown as a grid
 //! or a list in the order the user chose.
 
+pub mod comments;
 pub mod create;
 pub mod folders;
 pub mod page;

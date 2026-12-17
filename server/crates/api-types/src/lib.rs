@@ -516,7 +516,8 @@ pub struct SharedArtifact {
     pub role: ShareRole,
 }
 
-/// A comment on an artifact.
+/// A comment on an artifact. A reply names the first comment of its thread
+/// in `parent_id`; a thread is resolved on its first comment (#459).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactComment {
     #[ts(type = "number")]
@@ -525,6 +526,19 @@ pub struct ArtifactComment {
     pub body: String,
     #[ts(type = "number")]
     pub created_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub parent_id: Option<i64>,
+    /// Whether the thread is resolved; set on its first comment.
+    #[serde(default)]
+    pub resolved: bool,
+    /// Left by the owner in the app, as against through a link.
+    #[serde(default)]
+    pub by_owner: bool,
+    /// The session the comment was sent to, once it was sent to the agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sent_session_id: Option<String>,
 }
 
 /// Body of `POST /api/shared/artifacts/{token}/comments`.
@@ -532,6 +546,26 @@ pub struct ArtifactComment {
 pub struct NewArtifactCommentRequest {
     pub author: String,
     pub body: String,
+    /// The comment this one answers, for a reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub parent_id: Option<i64>,
+}
+
+/// Body of `POST /api/artifacts/{id}/comments`: a comment the owner leaves
+/// in the app. One that mentions `@agent` is sent to the agent at once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct OwnerArtifactCommentRequest {
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub parent_id: Option<i64>,
+}
+
+/// Body of `POST /api/artifacts/{id}/comments/{comment_id}/resolve`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ResolveArtifactCommentRequest {
+    pub resolved: bool,
 }
 
 /// The page behind an editor link, as
@@ -2825,6 +2859,8 @@ pub fn typescript_bindings() -> String {
         SharedArtifact::decl(&cfg),
         ArtifactComment::decl(&cfg),
         NewArtifactCommentRequest::decl(&cfg),
+        OwnerArtifactCommentRequest::decl(&cfg),
+        ResolveArtifactCommentRequest::decl(&cfg),
         SharedArtifactSource::decl(&cfg),
         EditSharedArtifactRequest::decl(&cfg),
         ArtifactFolderRequest::decl(&cfg),

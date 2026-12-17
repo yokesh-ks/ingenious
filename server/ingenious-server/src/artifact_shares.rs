@@ -16,12 +16,13 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::Response,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use services::artifacts;
 
 use crate::{
+    artifact_comments::comment_of,
     artifacts::{blocking, db_failure, serve},
     projects::ApiFailure,
     state::AppState,
@@ -33,7 +34,18 @@ pub fn router() -> Router<Arc<AppState>> {
             "/artifacts/{id}/share",
             get(get_share).post(share).delete(revoke),
         )
-        .route("/artifacts/{id}/comments", get(owner_comments))
+        .route(
+            "/artifacts/{id}/comments",
+            get(owner_comments).post(crate::artifact_comments::owner_comment),
+        )
+        .route(
+            "/artifacts/{id}/comments/{comment_id}/resolve",
+            post(crate::artifact_comments::resolve),
+        )
+        .route(
+            "/artifacts/{id}/comments/{comment_id}/send",
+            post(crate::artifact_comments::send),
+        )
         .route("/shared/artifacts/{token}", get(shared))
         .route("/shared/artifacts/{token}/page", get(shared_page))
         .route(
@@ -44,22 +56,13 @@ pub fn router() -> Router<Arc<AppState>> {
 }
 
 /// The longest comment and author name a link takes.
-const BODY_LIMIT: usize = 4000;
+pub(crate) const BODY_LIMIT: usize = 4000;
 const AUTHOR_LIMIT: usize = 80;
 
 fn link(row: db::artifacts::ArtifactShareRow) -> ArtifactShare {
     ArtifactShare {
         token: row.token,
         role: ShareRole::parse(&row.role),
-        created_at: row.created_at,
-    }
-}
-
-fn comment_of(row: db::artifacts::CommentRow) -> ArtifactComment {
-    ArtifactComment {
-        id: row.id,
-        author: row.author,
-        body: row.body,
         created_at: row.created_at,
     }
 }
@@ -83,7 +86,10 @@ fn not_allowed(what: &str) -> ApiFailure {
         .code("share_role_forbids")
 }
 
-async fn existing(state: &AppState, id: &str) -> Result<db::artifacts::ArtifactRow, ApiFailure> {
+pub(crate) async fn existing(
+    state: &AppState,
+    id: &str,
+) -> Result<db::artifacts::ArtifactRow, ApiFailure> {
     db::artifacts::get(&state.db, id)
         .await
         .map_err(db_failure)?
@@ -230,9 +236,18 @@ async fn comment(
         ));
     }
     let now = services::projects::now_ms() as i64;
-    let saved = db::artifacts::add_comment(&state.db, &row.id, author, body, now)
-        .await
-        .map_err(db_failure)?;
+    let saved = db::artifacts::add_reply(
+        &state.db,
+        &row.id,
+        request.parent_id,
+        author,
+        body,
+        false,
+        now,
+    )
+    .await
+    .map_err(db_failure)?
+    .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, "there is no such comment to answer"))?;
     Ok((StatusCode::CREATED, Json(comment_of(saved))))
 }
 
@@ -350,6 +365,7 @@ mod tests {
         Json(NewArtifactCommentRequest {
             author: "Sam".into(),
             body: body.into(),
+            parent_id: None,
         })
     }
 
