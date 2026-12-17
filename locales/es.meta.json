@@ -2705,16 +2705,164 @@
       "source": "93a38013bc5704a0",
       "status": "draft"
     },
+    "settings.backup.backUpNow": {
+      "source": "848d09cac25757b3",
+      "status": "draft"
+    },
+    "settings.backup.cancelRestore": {
+      "source": "2943232fea977915",
+      "status": "draft"
+    },
+    "settings.backup.choose": {
+      "source": "b7b0f30bf8a9e8fc",
+      "status": "draft"
+    },
+    "settings.backup.fileMeta": {
+      "source": "a1d3259c20d77883",
+      "status": "draft"
+    },
+    "settings.backup.filesTitle": {
+      "source": "1ba9375fec1ee28c",
+      "status": "draft"
+    },
+    "settings.backup.folder": {
+      "source": "9434ea90b6fee97d",
+      "status": "draft"
+    },
+    "settings.backup.forgetPassphrase": {
+      "source": "b4df813de7a1b450",
+      "status": "draft"
+    },
+    "settings.backup.intro": {
+      "source": "2b5d10b0b078f916",
+      "status": "draft"
+    },
+    "settings.backup.keep": {
+      "source": "6cdf1cfd7063605e",
+      "status": "draft"
+    },
+    "settings.backup.kilobytes": {
+      "source": "fe86ddbdf5b5d687",
+      "status": "draft"
+    },
+    "settings.backup.lastAt": {
+      "source": "fe957621a3b88804",
+      "status": "draft"
+    },
+    "settings.backup.lastError": {
+      "source": "67e252205ca40d93",
+      "status": "draft"
+    },
+    "settings.backup.loading": {
+      "source": "4da1e52da729bca9",
+      "status": "draft"
+    },
+    "settings.backup.megabytes": {
+      "source": "fe8015bdf5b01701",
+      "status": "draft"
+    },
+    "settings.backup.needFolder": {
+      "source": "cff51d59b27e8c4a",
+      "status": "draft"
+    },
+    "settings.backup.never": {
+      "source": "9a9b8a508d5dcf82",
+      "status": "draft"
+    },
+    "settings.backup.noFiles": {
+      "source": "4f28ed0809aa1a04",
+      "status": "draft"
+    },
+    "settings.backup.nowTitle": {
+      "source": "848d09cac25757b3",
+      "status": "draft"
+    },
+    "settings.backup.oncePassphrase": {
+      "source": "1ea81dce1adcdc74",
+      "status": "draft"
+    },
+    "settings.backup.otherFile": {
+      "source": "99d9899d7c6ce1b8",
+      "status": "draft"
+    },
+    "settings.backup.passphrase": {
+      "source": "acd3b44b585cac25",
+      "status": "draft"
+    },
+    "settings.backup.passphraseHint": {
+      "source": "e01ebdf0b677744d",
+      "status": "draft"
+    },
+    "settings.backup.passphraseSaved": {
+      "source": "9a68aecc8414d333",
+      "status": "draft"
+    },
+    "settings.backup.pendingText": {
+      "source": "6f535a1541705ef6",
+      "status": "draft"
+    },
+    "settings.backup.pendingTitle": {
+      "source": "889fd139aa8b8ec3",
+      "status": "draft"
+    },
+    "settings.backup.restore": {
+      "source": "26f91b6796e33111",
+      "status": "draft"
+    },
+    "settings.backup.restoreConfirm": {
+      "source": "4c02d31c8521f797",
+      "status": "draft"
+    },
+    "settings.backup.restoreTitle": {
+      "source": "21683f57c695d654",
+      "status": "draft"
+    },
+    "settings.backup.restoreWarning": {
+      "source": "78ef56f847a4e892",
+      "status": "draft"
+    },
+    "settings.backup.running": {
+      "source": "25c4c3108be73fa1",
+      "status": "draft"
+    },
+    "settings.backup.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
+    "settings.backup.saved": {
+      "source": "44fa1773e1e78784",
+      "status": "draft"
+    },
+    "settings.backup.schedule": {
+      "source": "c935bd95adc58a4f",
+      "status": "draft"
+    },
+    "settings.backup.scheduleDaily": {
+      "source": "992097decb0f4c86",
+      "status": "draft"
+    },
+    "settings.backup.scheduleOff": {
+      "source": "302cbb19bf9a174a",
+      "status": "draft"
+    },
+    "settings.backup.scheduleWeekly": {
+      "source": "b217e92dcb9b1840",
+      "status": "draft"
+    },
+    "settings.backup.whereHint": {
+      "source": "06200160ecf81844",
+      "status": "draft"
+    },
+    "settings.backup.whereTitle": {
+      "source": "45ac2452138da377",
+      "status": "draft"
+    },
     "settings.coming.about": {
       "source": "64562c1648561037",
       "status": "draft"
     },
     "settings.coming.approvals": {
       "source": "5c9ba6be824ac0f5",
-      "status": "draft"
-    },
-    "settings.coming.backupExport": {
-      "source": "99674e50f3dd4cc0",
       "status": "draft"
     },
     "settings.coming.bots": {

@@ -284,7 +284,7 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "backup-export",
         label: "settings.section.backupExport",
-        coming: Some("settings.coming.backupExport"),
+        coming: None,
     },
 ];
 

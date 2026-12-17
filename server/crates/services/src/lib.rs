@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod chat_folders;
 pub mod chats;
 pub mod digest;

@@ -1,4 +1,5 @@
 mod agents;
+mod backup;
 mod inbox;
 mod onboarding;
 mod packages;
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use agents::*;
+pub use backup::*;
 pub use inbox::*;
 pub use onboarding::*;
 pub use packages::*;
@@ -2268,6 +2270,14 @@ pub fn typescript_bindings() -> String {
         MemorySettings::decl(&cfg),
         RulesSettings::decl(&cfg),
         SaveRule::decl(&cfg),
+        BackupSchedule::decl(&cfg),
+        BackupSettings::decl(&cfg),
+        BackupEntry::decl(&cfg),
+        BackupInfo::decl(&cfg),
+        BackupState::decl(&cfg),
+        SaveBackupSettings::decl(&cfg),
+        RunBackup::decl(&cfg),
+        OpenBackup::decl(&cfg),
         PairedDevice::decl(&cfg),
         DeviceInfo::decl(&cfg),
         DeviceList::decl(&cfg),

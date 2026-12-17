@@ -1,4 +1,5 @@
 mod agents;
+mod backup;
 mod chat_folders;
 mod documents;
 mod exec;
@@ -149,6 +150,8 @@ async fn main() -> anyhow::Result<()> {
     // Runs scheduled chats while the server is up (PRD §6.2 Scheduled chats).
     schedules::spawn(state.clone(), Arc::new(services::projects::now_ms));
     inbox::spawn(state.clone());
+    let backups = backup::Backups::for_db(&args.db_path);
+    backup::spawn(state.clone(), backups.clone());
 
     let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
     // Other devices reach the host only once the user turns on local
@@ -160,12 +163,14 @@ async fn main() -> anyhow::Result<()> {
         .merge(highlight::router())
         .merge(pairing::router())
         .merge(rules::router())
+        .merge(backup::router())
         .fallback_service(serve_dir)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             pairing::guard,
         ))
         .layer(axum::Extension(pairing.clone()))
+        .layer(axum::Extension(backups))
         .with_state(state.clone());
     pairing.set_app(app.clone());
     pairing::restore(&state, &pairing).await;
@@ -209,6 +214,9 @@ async fn build_state(
         warn!("failed to migrate forge.db: {e}; starting with a fresh database");
     }
 
+    // A restore staged before the last stop goes in place before the
+    // database opens (PRD 2.0 §15 Backup & Export).
+    backup::apply_pending(db_path);
     let pool = db::connect(db_path).await?;
     // Session logs live beside the database (ADR 0005).
     let data_dir = std::path::Path::new(db_path)

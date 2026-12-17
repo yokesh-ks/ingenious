@@ -19,6 +19,9 @@ git.workspace = true
 sqlx.workspace = true
 portable-pty.workspace = true
 aes-gcm.workspace = true
+ring.workspace = true
+flate2.workspace = true
+tar.workspace = true
 jiff.workspace = true
 packages.workspace = true
 

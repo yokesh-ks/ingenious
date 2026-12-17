@@ -2,6 +2,7 @@
 //! saving through the host. Shared pieces for the pages live here.
 
 pub mod archived;
+pub mod backup;
 pub mod basics;
 pub mod defaults;
 pub mod details;
@@ -143,6 +144,7 @@ pub fn SettingsView(section: String) -> Element {
         "pairing" => rsx! { pairing::PairingSection {} },
         "remote-control" => rsx! { remote_control::RemoteControlSection {} },
         "rules-memory" => rsx! { rules::RulesMemorySection {} },
+        "backup-export" => rsx! { backup::BackupSection {} },
         "defaults" => rsx! { defaults::SessionDefaultsForm {} },
         "shortcuts" => rsx! { basics::Shortcuts {} },
         "projects" => rsx! { projects::ProjectsSection {} },

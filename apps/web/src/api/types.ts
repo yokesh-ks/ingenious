@@ -1145,6 +1145,71 @@ projects: Array<ProjectRules>, memory: MemorySettings, };
 
 export type SaveRule = { text: string, enabled: boolean, };
 
+export type BackupSchedule = "off" | "daily" | "weekly";
+
+export type BackupSettings = { 
+/**
+ * The folder on the host, `None` until one is chosen.
+ */
+folder: string | null, schedule: BackupSchedule, 
+/**
+ * How many scheduled and manual backups the folder keeps.
+ */
+keep: number, 
+/**
+ * Whether a passphrase is saved for scheduled backups. The passphrase
+ * itself never leaves the host.
+ */
+has_passphrase: boolean, };
+
+export type BackupEntry = { name: string, path: string, size: bigint, 
+/**
+ * Unix milliseconds.
+ */
+modified: bigint, };
+
+export type BackupInfo = { format: number, 
+/**
+ * Unix milliseconds.
+ */
+created_at: bigint, app_version: string, };
+
+export type BackupState = { settings: BackupSettings, 
+/**
+ * When the last backup finished, Unix milliseconds.
+ */
+last_at: bigint | null, 
+/**
+ * Why the last backup failed, when it did.
+ */
+last_error: string | null, 
+/**
+ * Whether a backup is being written now.
+ */
+running: boolean, 
+/**
+ * The backups in the folder, newest first.
+ */
+files: Array<BackupEntry>, 
+/**
+ * A restore that waits for the next start.
+ */
+pending: BackupInfo | null, };
+
+export type SaveBackupSettings = { folder: string | null, schedule: BackupSchedule, keep: number, 
+/**
+ * `None` keeps the saved passphrase, an empty one removes it.
+ */
+passphrase: string | null, };
+
+export type RunBackup = { passphrase: string | null, };
+
+export type OpenBackup = { path: string, passphrase: string, 
+/**
+ * Must be true to restore, so a restore is never a side effect.
+ */
+confirm: boolean, };
+
 export type PairedDevice = { device_id: string, token: string, };
 
 export type DeviceInfo = { id: string, name: string, 
