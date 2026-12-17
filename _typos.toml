@@ -39,3 +39,5 @@ mis = "mis"
 # npm's own alias for install, and a typosquat the supply chain test types.
 isntall = "isntall"
 reqeusts = "reqeusts"
+# Windows tasklist's /FO (output format) flag, which the background host uses.
+FO = "FO"
