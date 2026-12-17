@@ -1,3 +1,4 @@
+pub mod artifacts;
 pub mod devices;
 pub mod inbox;
 pub mod packages;

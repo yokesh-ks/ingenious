@@ -689,6 +689,10 @@
       "source": "db67775a0ffdefd3",
       "status": "draft"
     },
+    "chat.toolName.publishArtifact": {
+      "source": "3b52bf6156d81fda",
+      "status": "draft"
+    },
     "chat.toolName.question": {
       "source": "b4f593d4c6b311a5",
       "status": "draft"

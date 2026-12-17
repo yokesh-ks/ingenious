@@ -36,6 +36,7 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/ws", get(ws_handler))
         .merge(crate::preview::router())
+        .merge(crate::artifacts::router())
 }
 
 /// The largest message the browser may send: room for a message's images

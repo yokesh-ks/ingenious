@@ -480,6 +480,7 @@ pub fn tool_display_name(name: &str) -> String {
         "ask_user_question" => "question",
         "present_files" => "presentFiles",
         "preview_open" => "openPreview",
+        "publish_artifact" => return t("chat.toolName.publishArtifact"),
         "subagent" => "helper",
         "skill_load" => "loadSkill",
         "skill_save" => "saveSkill",

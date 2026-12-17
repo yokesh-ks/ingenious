@@ -2490,6 +2490,11 @@ impl Agent {
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
+        if name == tools::PUBLISH_ARTIFACT {
+            let outcome = self.publish_artifact(session_id, &call_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if name == tools::ASK_USER_QUESTION {
             let outcome = self
                 .ask_questions(session_id, &call_id, &input, cancelled)
@@ -3067,6 +3072,74 @@ impl Agent {
                     "in_progress": in_progress,
                     "completed": completed,
                 },
+            })),
+        }
+    }
+
+    /// Stores a page the agent wrote as an artifact (`publish_artifact`,
+    /// PRD 2.0 §11), or as the next version of the artifact it names.
+    async fn publish_artifact(
+        &self,
+        session_id: &str,
+        call_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let (Some(title), Some(html)) = (input["title"].as_str(), input["html"].as_str()) else {
+            return tools::ToolOutcome::error("missing string arguments: title and html");
+        };
+        let id = input["artifact_id"]
+            .as_str()
+            .filter(|id| !id.trim().is_empty());
+        let (session, title, html, id) = (
+            session_id.to_string(),
+            title.to_string(),
+            html.to_string(),
+            id.map(str::to_string),
+        );
+        let stored = tokio::task::spawn_blocking(move || {
+            services::artifacts::publish(
+                &services::artifacts::default_root(),
+                &session,
+                id.as_deref(),
+                &title,
+                &html,
+                services::log::now_ms() as i64,
+            )
+        })
+        .await
+        .unwrap_or_else(|err| Err(format!("cannot store the artifact: {err}")));
+        let stored = match stored {
+            Ok(stored) => stored,
+            Err(err) => return tools::ToolOutcome::error(err),
+        };
+        let url = services::artifacts::url(&stored.id);
+        self.events.publish(SessionEvent::ArtifactPublished {
+            session_id: session_id.to_string(),
+            call_id: call_id.to_string(),
+            artifact_id: stored.id.clone(),
+            title: stored.title.clone(),
+            version: stored.version,
+            url: url.clone(),
+        });
+        let output = if stored.version == 1 {
+            format!(
+                "Published the artifact \"{}\" (id {}) at {url}. Call publish_artifact with this \
+                 artifact_id to replace the page.",
+                stored.title, stored.id
+            )
+        } else {
+            format!(
+                "Replaced the page of the artifact \"{}\" (id {}, version {}) at {url}.",
+                stored.title, stored.id, stored.version
+            )
+        };
+        tools::ToolOutcome {
+            output,
+            is_error: false,
+            meta: Some(serde_json::json!({
+                "artifact_id": stored.id,
+                "version": stored.version,
+                "url": url,
             })),
         }
     }
@@ -4110,6 +4183,7 @@ async fn run_subagent_tool(
             | tools::WEB_FETCH
             | tools::SUBAGENT
             | tools::PREVIEW_OPEN
+            | tools::PUBLISH_ARTIFACT
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);

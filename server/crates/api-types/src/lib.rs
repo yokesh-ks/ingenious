@@ -1725,6 +1725,17 @@ pub enum SessionEvent {
         port: u16,
         path: String,
     },
+    /// The agent published a self-contained page with `publish_artifact`
+    /// (tool call `call_id`, PRD 2.0 §11), or a new version of the artifact
+    /// `artifact_id`; the page is served at `url`.
+    ArtifactPublished {
+        session_id: String,
+        call_id: String,
+        artifact_id: String,
+        title: String,
+        version: u32,
+        url: String,
+    },
     /// The user took control of the agent's browser: its browser tools wait
     /// until it is handed back (PRD §6.2 Workspace panel).
     BrowserControlTaken {
@@ -2098,6 +2109,7 @@ impl SessionEvent {
             | Self::SandboxChanged { session_id, .. }
             | Self::TodosUpdated { session_id, .. }
             | Self::PreviewOpened { session_id, .. }
+            | Self::ArtifactPublished { session_id, .. }
             | Self::BrowserControlTaken { session_id }
             | Self::BrowserControlReturned { session_id }
             | Self::QuestionAsked { session_id, .. }

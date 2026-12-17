@@ -865,6 +865,7 @@ mod tests {
                 "ask_user_question",
                 "subagent",
                 "preview_open",
+                "publish_artifact",
                 "skill_save"
             ]
         );
