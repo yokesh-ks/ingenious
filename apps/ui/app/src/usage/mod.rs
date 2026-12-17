@@ -1,12 +1,17 @@
 //! The rail's Usage section: each provider account's meters, balances and
 //! counts as the provider last reported them (Issue #555), and their
-//! history (Issue #557).
+//! history (Issue #557), and the board that warns when a meter burns
+//! fast (Issue #558).
 
+mod board;
 mod history;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::{UsageAccount, UsageBalance, UsageHistory, UsageMeter, UsageProviderKind};
+use protocol::types::{
+    InboxEvent, InboxKind, UsageAccount, UsageBalance, UsageBoardRow, UsageHistory, UsageMeter,
+    UsageProviderKind,
+};
 
 use crate::app::Route;
 use crate::host::use_host;
@@ -23,6 +28,8 @@ const LIST: &str = "/api/usage";
 const REFRESH: &str = "/api/usage/refresh";
 // i18n: not translatable (host paths).
 const HISTORY: &str = "/api/usage/history";
+// i18n: not translatable
+const BOARD: &str = "/api/usage/board";
 /// The account the host files a provider's single key under.
 // i18n: not translatable (the host's account id).
 const DEFAULT_ACCOUNT: &str = "default";
@@ -131,6 +138,13 @@ fn kind_name(kind: UsageProviderKind) -> String {
     }
 }
 
+/// The system notification for a usage alert, when notifications are on;
+/// other inbox events keep to the inbox.
+pub fn alert_notification(event: &InboxEvent, stored: Option<&str>) -> Option<(String, String)> {
+    (event.kind == InboxKind::UsageAlert && crate::settings::basics::notifications_on(stored))
+        .then(|| crate::messages::inbox_notification(event))
+}
+
 #[component]
 pub fn UsagePage() -> Element {
     let host = use_host();
@@ -138,6 +152,7 @@ pub fn UsagePage() -> Element {
     let mut refreshing = use_signal(|| false);
     let mut refresh_error = use_signal(|| None::<String>);
     let mut history = use_signal(|| Load::<Vec<UsageHistory>>::Reading);
+    let mut board = use_signal(|| Load::<Vec<UsageBoardRow>>::Reading);
     // Bumped after a refresh, so the history is read again.
     let mut readings = use_signal(|| 0u32);
 
@@ -164,6 +179,18 @@ pub fn UsagePage() -> Element {
         }
     });
 
+    let board_host = host.clone();
+    let _board = use_resource(move || {
+        let host = board_host.clone();
+        let _ = readings();
+        async move {
+            board.set(match host.get::<Vec<UsageBoardRow>>(BOARD).await {
+                Ok(found) => Load::Ready(found),
+                Err(e) => Load::Failed(host_error(&e)),
+            });
+        }
+    });
+
     let refresh_host = host.clone();
     let refresh = move |_| {
         let host = refresh_host.clone();
@@ -183,6 +210,11 @@ pub fn UsagePage() -> Element {
 
     let list = accounts();
     let failed = match &list {
+        Load::Failed(e) => Some(e.clone()),
+        _ => None,
+    };
+    let ranked = board();
+    let board_failed = match &ranked {
         Load::Failed(e) => Some(e.clone()),
         _ => None,
     };
@@ -221,6 +253,18 @@ pub fn UsagePage() -> Element {
                 Load::Failed(_) => rsx! {},
                 Load::Ready(all) => rsx! {
                     Summary { accounts: all.clone() }
+                    Failure { text: board_failed.clone() }
+                    if let Load::Ready(rows) = &ranked {
+                        if !rows.is_empty() {
+                            board::Board {
+                                rows: rows.clone(),
+                                on_checked: move |found: Vec<UsageAccount>| {
+                                    accounts.set(Load::Ready(found));
+                                    readings += 1;
+                                },
+                            }
+                        }
+                    }
                     for account in all.iter() {
                         AccountCard {
                             key: "{account.provider}/{account.account}",
@@ -388,6 +432,25 @@ fn BalanceRow(balance: UsageBalance) -> Element {
 mod tests {
     use super::*;
     use protocol::types::UsageReport;
+
+    #[test]
+    fn only_usage_alerts_become_notifications_and_only_when_they_are_on() {
+        let mut event = InboxEvent {
+            id: "e1".into(),
+            kind: InboxKind::UsageAlert,
+            title: "Codex: weekly passed 90%".into(),
+            link: Some("/usage".into()),
+            session_id: None,
+            call_id: None,
+            read: false,
+            created_at: 0,
+        };
+        let (_, body) = alert_notification(&event, None).unwrap();
+        assert_eq!(body, event.title);
+        assert!(alert_notification(&event, Some("off")).is_none());
+        event.kind = InboxKind::RunFinished;
+        assert!(alert_notification(&event, None).is_none());
+    }
 
     fn account(name: &str, meters: &[f64]) -> UsageAccount {
         UsageAccount {

@@ -2912,6 +2912,8 @@ pub fn typescript_bindings() -> String {
         UsagePeriod::decl(&cfg),
         UsageDay::decl(&cfg),
         UsageHistory::decl(&cfg),
+        UsagePace::decl(&cfg),
+        UsageBoardRow::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

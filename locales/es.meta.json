@@ -7069,6 +7069,46 @@
       "source": "80bea0406ebc341e",
       "status": "draft"
     },
+    "usage.board.about": {
+      "source": "cbd550ec3e83ce90",
+      "status": "draft"
+    },
+    "usage.board.askNow": {
+      "source": "e7e728e82b237756",
+      "status": "draft"
+    },
+    "usage.board.burning": {
+      "source": "713e3d5e8512e97e",
+      "status": "draft"
+    },
+    "usage.board.checkReset": {
+      "source": "6f110f7fed7a2f77",
+      "status": "draft"
+    },
+    "usage.board.confirmCheck": {
+      "source": "bb7373857ed7e003",
+      "status": "draft"
+    },
+    "usage.board.resetDue": {
+      "source": "859d640f2ef88414",
+      "status": "draft"
+    },
+    "usage.board.resetSeen": {
+      "source": "0a32257a46cbccad",
+      "status": "draft"
+    },
+    "usage.board.rising": {
+      "source": "1cb4968de1a8a56a",
+      "status": "draft"
+    },
+    "usage.board.runsOut": {
+      "source": "52f328b9eb1d7809",
+      "status": "draft"
+    },
+    "usage.board.title": {
+      "source": "241c01d61de85e4b",
+      "status": "draft"
+    },
     "usage.history.column.model": {
       "source": "5da52af9b083c29a",
       "status": "draft"

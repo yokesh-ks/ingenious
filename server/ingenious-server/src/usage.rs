@@ -9,14 +9,15 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use api_types::{UsageAccount, UsageHistory};
+use api_types::{InboxKind, UsageAccount, UsageBoardRow, UsageHistory, UsageReport};
 use axum::{
-    extract::State,
+    extract::{Query, State},
     routing::{get, post},
     Extension, Json, Router,
 };
 use services::usage::{self, UsageError, UsageProvider};
 use services::usage_history;
+use services::usage_pace;
 use services::usage_spec::{self, Skipped};
 
 use crate::{projects::ApiFailure, state::AppState};
@@ -51,7 +52,13 @@ pub struct Usage {
     packages: PathBuf,
     /// The packaged providers last left out, so each is logged once.
     skipped: Mutex<Vec<Skipped>>,
+    /// Meters already reported as burning fast, by provider, account,
+    /// meter and reset time, so each reset window is reported once.
+    warned: Mutex<BTreeSet<Warned>>,
 }
+
+/// A burning meter's provider, account, label and reset time.
+type Warned = (String, String, String, Option<i64>);
 
 /// The account every provider's single key is read as, until a provider
 /// can have several (#556).
@@ -71,6 +78,7 @@ impl Usage {
             client,
             packages: services::packages::installed_dir(),
             skipped: Mutex::new(Vec::new()),
+            warned: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -194,8 +202,6 @@ impl Usage {
         Ok(accounts)
     }
 
-    /// Asks every provider that has a key and is due; how many readings
-    /// were stored.
     /// Each account's history from its stored readings (#557), with days
     /// counted in `tz`.
     pub async fn history(
@@ -222,18 +228,105 @@ impl Usage {
         Ok(out)
     }
 
+    /// The priority board (#558): accounts with meters, the most pressing
+    /// first.
+    pub async fn board(
+        &self,
+        state: &AppState,
+        now: i64,
+    ) -> Result<Vec<UsageBoardRow>, db::DbError> {
+        let readings = usage::since(&state.db, now - usage_pace::LOOK_BACK_MS).await?;
+        let names: BTreeMap<String, String> = self
+            .providers(state)
+            .await
+            .iter()
+            .map(|p| (p.id().to_string(), p.name().to_string()))
+            .collect();
+        let mut rows = usage_pace::board(readings, now);
+        for row in &mut rows {
+            if let Some(name) = names.get(&row.provider) {
+                row.provider_name.clone_from(name);
+            }
+        }
+        Ok(rows)
+    }
+
+    /// Asks every provider that has a key and is due; how many readings
+    /// were stored.
     pub async fn poll_due(&self, state: &AppState, now: i64) -> usize {
-        self.poll(state, now, false).await
+        self.poll(state, now, false, None).await
     }
 
-    /// Asks every provider that has a key, due or not (#555's Refresh).
-    pub async fn poll_now(&self, state: &AppState, now: i64) -> usize {
-        self.poll(state, now, true).await
+    /// Asks every provider that has a key, due or not (#555's Refresh), or
+    /// only `provider` when one is named (#558's reset check).
+    pub async fn poll_now(&self, state: &AppState, now: i64, provider: Option<&str>) -> usize {
+        self.poll(state, now, true, provider).await
     }
 
-    async fn poll(&self, state: &AppState, now: i64, every: bool) -> usize {
+    /// Puts threshold and burning-fast alerts in the inbox for a reading
+    /// just stored, after `previous`.
+    async fn alert(
+        &self,
+        state: &AppState,
+        name: &str,
+        previous: Option<&UsageReport>,
+        report: &UsageReport,
+        now: i64,
+    ) {
+        let mut titles = Vec::new();
+        for crossing in usage_pace::crossings(previous, report) {
+            let meter = crossing.label.replace('_', " ");
+            titles.push(if crossing.threshold >= 100.0 {
+                format!("{name}: {meter} reached its limit")
+            } else {
+                format!("{name}: {meter} passed {}%", crossing.threshold as u32)
+            });
+        }
+        let since = report.fetched_at - usage_pace::RATE_WINDOW_MS;
+        let recent: Vec<UsageReport> = match usage::since(&state.db, since).await {
+            Ok(all) => all
+                .into_iter()
+                .filter(|r| r.provider == report.provider && r.account == report.account)
+                .collect(),
+            Err(err) => {
+                tracing::warn!(%err, "could not read recent usage for its pace");
+                Vec::new()
+            }
+        };
+        for meter in &report.meters {
+            let Some(pace) = usage_pace::pace(&recent, &meter.label, now) else {
+                continue;
+            };
+            let key = (
+                report.provider.clone(),
+                report.account.clone(),
+                meter.label.clone(),
+                meter.resets_at,
+            );
+            if pace.burning && self.warned.lock().unwrap().insert(key) {
+                let meter = meter.label.replace('_', " ");
+                titles.push(format!("{name}: {meter} may run out before it resets"));
+            }
+        }
+        let about = services::inbox::About {
+            link: Some("/usage"),
+            ..Default::default()
+        };
+        for title in titles {
+            if let Err(err) =
+                services::inbox::add(&state.db, InboxKind::UsageAlert, &title, about, now).await
+            {
+                tracing::warn!(%err, "could not add a usage alert to the inbox");
+            }
+        }
+    }
+
+    async fn poll(&self, state: &AppState, now: i64, every: bool, only: Option<&str>) -> usize {
         let mut stored = 0;
         for provider in &self.providers(state).await {
+            if only.is_some_and(|only| only != provider.id()) {
+                continue;
+            }
             let Some(key) = state.settings.key(provider.key_provider()) else {
                 continue;
             };
@@ -246,10 +339,16 @@ impl Usage {
             }
             match self.fetch(state, provider.as_ref(), &key, now).await {
                 Ok(report) => {
+                    let previous = usage::latest(&state.db).await.ok().and_then(|all| {
+                        all.into_iter()
+                            .find(|r| r.provider == report.provider && r.account == report.account)
+                    });
                     if let Err(err) = usage::record(&state.db, &report).await {
                         tracing::error!(%err, provider = provider.id(), "could not store usage");
                     } else {
                         stored += 1;
+                        self.alert(state, provider.name(), previous.as_ref(), &report, now)
+                            .await;
                     }
                     self.status.lock().unwrap().insert(
                         provider.id().to_string(),
@@ -281,6 +380,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/usage", get(list))
         .route("/api/usage/refresh", post(refresh))
         .route("/api/usage/history", get(history))
+        .route("/api/usage/board", get(board))
 }
 
 fn failure(err: db::DbError) -> ApiFailure {
@@ -298,16 +398,32 @@ async fn list(
     Ok(Json(usage.accounts(&state).await.map_err(failure)?))
 }
 
+/// Which provider to ask, when only one.
+#[derive(Debug, Default, serde::Deserialize)]
+struct RefreshQuery {
+    provider: Option<String>,
+}
+
 async fn refresh(
     State(state): State<Arc<AppState>>,
     Extension(usage): Extension<Arc<Usage>>,
+    Query(query): Query<RefreshQuery>,
 ) -> Result<Json<Vec<UsageAccount>>, ApiFailure> {
-    usage.poll_now(&state, services::projects::now_ms()).await;
+    let now = services::projects::now_ms();
+    usage.poll_now(&state, now, query.provider.as_deref()).await;
     Ok(Json(usage.accounts(&state).await.map_err(failure)?))
 }
 
 fn millis(wait: Duration) -> i64 {
     i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
+}
+
+async fn board(
+    State(state): State<Arc<AppState>>,
+    Extension(usage): Extension<Arc<Usage>>,
+) -> Result<Json<Vec<UsageBoardRow>>, ApiFailure> {
+    let now = services::projects::now_ms();
+    Ok(Json(usage.board(&state, now).await.map_err(failure)?))
 }
 
 async fn history(
@@ -446,7 +562,13 @@ mod tests {
         assert_eq!(before.len(), 2);
         assert!(before[0].configured && before[0].report.is_none());
         assert!(!before[1].configured);
-        let Json(after) = refresh(State(state), Extension(usage)).await.unwrap();
+        let Json(after) = refresh(
+            State(state),
+            Extension(usage),
+            Query(RefreshQuery::default()),
+        )
+        .await
+        .unwrap();
         let openrouter = &after[0];
         assert_eq!(openrouter.provider_name, "OpenRouter");
         assert_eq!(openrouter.account, DEFAULT_ACCOUNT);
@@ -490,6 +612,105 @@ mod tests {
         // A provider no longer loaded keeps its id as its name.
         let retired = history.iter().find(|h| h.provider == "retired").unwrap();
         assert_eq!(retired.provider_name, "retired");
+    }
+
+    fn plan(at: i64, percent: f64, resets_at: Option<i64>) -> UsageReport {
+        UsageReport {
+            provider: "openrouter".into(),
+            account: DEFAULT_ACCOUNT.into(),
+            meters: vec![api_types::UsageMeter {
+                label: "key_limit".into(),
+                percent,
+                resets_at,
+            }],
+            balances: Vec::new(),
+            requests: None,
+            tokens: None,
+            models: Vec::new(),
+            fetched_at: at,
+        }
+    }
+
+    async fn alerts(state: &AppState) -> Vec<String> {
+        let mut titles: Vec<String> = services::inbox::list(&state.db)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.kind == InboxKind::UsageAlert)
+            .map(|e| e.title)
+            .collect();
+        titles.sort();
+        titles
+    }
+
+    #[tokio::test]
+    async fn crossing_a_threshold_or_burning_fast_reaches_the_inbox_once() {
+        let state = state(Some("good")).await;
+        let usage = Usage::new(vec![Arc::new(OpenRouterKey)]);
+        let hour = 60 * 60 * 1000;
+        let reset = Some(20 * hour);
+        let first = plan(0, 40.0, reset);
+        let second = plan(hour, 80.0, reset);
+        for reading in [&first, &second] {
+            usage::record(&state.db, reading).await.unwrap();
+        }
+        usage
+            .alert(&state, "OpenRouter", Some(&first), &second, hour)
+            .await;
+        assert_eq!(
+            alerts(&state).await,
+            [
+                "OpenRouter: key limit may run out before it resets",
+                "OpenRouter: key limit passed 75%",
+            ]
+        );
+        // The same window, still burning and below the next level: nothing new.
+        let third = plan(hour + 60_000, 81.0, reset);
+        usage::record(&state.db, &third).await.unwrap();
+        usage
+            .alert(&state, "OpenRouter", Some(&second), &third, hour + 60_000)
+            .await;
+        assert_eq!(alerts(&state).await.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn the_board_ranks_accounts_by_their_most_pressing_meter() {
+        let state = Arc::new(state(Some("good")).await);
+        let usage = Arc::new(Usage::new(vec![Arc::new(OpenRouterKey)]));
+        let now = services::projects::now_ms();
+        let mut calm = plan(now - 60_000, 20.0, None);
+        calm.provider = "calm".into();
+        for reading in [&calm, &plan(now - 60_000, 95.0, None)] {
+            usage::record(&state.db, reading).await.unwrap();
+        }
+        let Json(rows) = board(State(state), Extension(usage)).await.unwrap();
+        let order: Vec<&str> = rows.iter().map(|r| r.provider_name.as_str()).collect();
+        assert_eq!(order, ["OpenRouter", "calm"]);
+        assert_eq!(rows[0].meters[0].percent, 95.0);
+    }
+
+    #[tokio::test]
+    async fn a_refresh_can_ask_one_provider() {
+        let base = provider().await;
+        let state = Arc::new(state(Some("good")).await);
+        let usage = Arc::new(
+            Usage::new(vec![Arc::new(OpenRouterKey), Arc::new(DeepSeekBalance)])
+                .with_base_url("openrouter", &base),
+        );
+        let query = RefreshQuery {
+            provider: Some("deepseek".into()),
+        };
+        let Json(after) = refresh(State(state.clone()), Extension(usage.clone()), Query(query))
+            .await
+            .unwrap();
+        assert!(after[0].report.is_none(), "OpenRouter was not asked");
+        let query = RefreshQuery {
+            provider: Some("openrouter".into()),
+        };
+        let Json(after) = refresh(State(state), Extension(usage), Query(query))
+            .await
+            .unwrap();
+        assert!(after[0].report.is_some());
     }
 
     const PACKAGE: &str = "dev.example.usage-gateway";

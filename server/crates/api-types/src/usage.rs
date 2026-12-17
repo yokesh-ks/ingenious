@@ -186,3 +186,42 @@ pub struct UsageHistory {
     pub periods: Vec<UsagePeriod>,
     pub days: Vec<UsageDay>,
 }
+
+/// How fast a meter is filling, and whether its reset has been seen (#558).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsagePace {
+    /// The meter's stable id, as in [`UsageMeter::label`].
+    pub label: String,
+    /// Percent used in the newest reading.
+    pub percent: f64,
+    /// When the provider says the meter resets.
+    #[ts(type = "number | null")]
+    pub resets_at: Option<i64>,
+    /// Percentage points used per hour over the last few hours of
+    /// readings, when there are enough of them.
+    pub per_hour: Option<f64>,
+    /// When the meter reaches 100 percent if it keeps filling at
+    /// `per_hour`. This is the one projection the Usage page shows; it is
+    /// worked out from provider-reported readings.
+    #[ts(type = "number | null")]
+    pub runs_out_at: Option<i64>,
+    /// True when, at this pace, the meter fills before it resets.
+    pub burning: bool,
+    /// True when the reset time has passed and no reading has shown the
+    /// reset yet.
+    pub reset_due: bool,
+    /// When a reading last showed the meter reset, within the last day.
+    #[ts(type = "number | null")]
+    pub reset_seen_at: Option<i64>,
+}
+
+/// One account on the priority board (#558): its meters, the most pressing
+/// first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsageBoardRow {
+    pub provider: String,
+    /// The provider's name, shown to the user.
+    pub provider_name: String,
+    pub account: String,
+    pub meters: Vec<UsagePace>,
+}

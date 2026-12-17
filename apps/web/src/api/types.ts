@@ -617,6 +617,50 @@ export type UsageHistory = { provider: string,
  */
 provider_name: string, account: string, periods: Array<UsagePeriod>, days: Array<UsageDay>, };
 
+export type UsagePace = { 
+/**
+ * The meter's stable id, as in [`UsageMeter::label`].
+ */
+label: string, 
+/**
+ * Percent used in the newest reading.
+ */
+percent: number, 
+/**
+ * When the provider says the meter resets.
+ */
+resets_at: number | null, 
+/**
+ * Percentage points used per hour over the last few hours of
+ * readings, when there are enough of them.
+ */
+per_hour: number | null, 
+/**
+ * When the meter reaches 100 percent if it keeps filling at
+ * `per_hour`. This is the one projection the Usage page shows; it is
+ * worked out from provider-reported readings.
+ */
+runs_out_at: number | null, 
+/**
+ * True when, at this pace, the meter fills before it resets.
+ */
+burning: boolean, 
+/**
+ * True when the reset time has passed and no reading has shown the
+ * reset yet.
+ */
+reset_due: boolean, 
+/**
+ * When a reading last showed the meter reset, within the last day.
+ */
+reset_seen_at: number | null, };
+
+export type UsageBoardRow = { provider: string, 
+/**
+ * The provider's name, shown to the user.
+ */
+provider_name: string, account: string, meters: Array<UsagePace>, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

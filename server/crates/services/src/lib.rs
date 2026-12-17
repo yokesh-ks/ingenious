@@ -24,6 +24,7 @@ pub mod stats;
 pub mod terminal;
 pub mod usage;
 pub mod usage_history;
+pub mod usage_pace;
 pub mod usage_spec;
 pub mod wiki;
 pub mod work_automations;

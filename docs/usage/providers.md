@@ -36,6 +36,26 @@ highest reading of each day on a 0 to 100 percent scale, or, for an account
 without meters, its first balance as the day's last reading had it. Days
 without readings are left as gaps.
 
+## Warnings and alerts
+
+The page's **What needs watching** board lists each account by its fullest
+meter. A meter is **burning fast** when, at the rate it rose over the last
+three hours (at least 15 minutes of readings), it would reach 100% before its
+reset time. This is the one projection the Usage page makes; everything else
+shows only what the provider reported. A meter that is rising slowly shows its
+rate in points an hour.
+
+When a reading takes a meter past 75%, 90% or 100%, or a meter starts burning
+fast, the host adds one Usage alert to the inbox for that reset window. If
+notifications are on in Settings, the alert also shows as a system
+notification.
+
+When a meter's reset time has passed but the last reading still shows it
+full, the board says the reset is due and offers **Check now**. After you
+confirm, Ingenious asks only that provider again
+(`POST /api/usage/refresh?provider=ID`); once a reading shows the meter
+dropped, the board says when the reset was seen.
+
 ## Packages
 
 Other providers come as packages, so they can be added without a new host.

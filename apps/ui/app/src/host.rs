@@ -92,6 +92,7 @@ pub fn use_host_provider() -> Host {
         if !cfg!(feature = "server") {
             spawn(driver);
             let shaker = host.clone();
+            let notifier = platform.clone();
             spawn(async move {
                 while let Some(event) = events.next().await {
                     if let Some(state) = next_link(&event) {
@@ -125,6 +126,17 @@ pub fn use_host_provider() -> Host {
                                 message.as_ref()
                             {
                                 inbox.arrived(event.clone());
+                                let stored = notifier
+                                    .preferences
+                                    .get(crate::settings::basics::NOTIFICATIONS);
+                                if let Some((title, body)) =
+                                    crate::usage::alert_notification(event, stored.as_deref())
+                                {
+                                    let notifier = notifier.clone();
+                                    spawn(async move {
+                                        let _ = notifier.notifications.notify(&title, &body).await;
+                                    });
+                                }
                             }
                         }
                         _ => {}
