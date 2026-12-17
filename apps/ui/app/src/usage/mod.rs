@@ -2,7 +2,8 @@
 //! counts as the provider last reported them (Issue #555), and their
 //! history (Issue #557), and the board that warns when a meter burns
 //! fast (Issue #558), agent spend against its caps (Issue #559), and the
-//! memory that local models need (Issue #560).
+//! memory that local models need (Issue #560), and a share card image of
+//! the meters (Issue #561).
 
 mod board;
 mod budget;
@@ -37,6 +38,10 @@ const BOARD: &str = "/api/usage/board";
 const BUDGET: &str = "/api/usage/budget";
 // i18n: not translatable
 const LOCAL: &str = "/api/usage/local";
+// i18n: not translatable (the host path and the saved file's name).
+const CARD: &str = "/api/usage/card.png";
+// i18n: not translatable
+const CARD_FILE: &str = "ingenious-usage.png";
 /// The account the host files a provider's single key under.
 // i18n: not translatable (the host's account id).
 const DEFAULT_ACCOUNT: &str = "default";
@@ -50,6 +55,11 @@ pub enum Tone {
     Watch,
     /// 90 percent or more.
     Near,
+}
+
+/// Where the host serves the share card.
+pub fn card_url(base: &str) -> String {
+    format!("{}{CARD}", base.trim_end_matches('/'))
 }
 
 /// The tone of a meter at `percent` (0 to 100).
@@ -237,6 +247,7 @@ pub fn UsagePage() -> Element {
         });
     };
 
+    let card_href = card_url(host.base());
     let list = accounts();
     let failed = match &list {
         Load::Failed(e) => Some(e.clone()),
@@ -260,6 +271,15 @@ pub fn UsagePage() -> Element {
                     h2 { class: "text-xl font-semibold", {t("layout.section.usage")} }
                     p { class: NOTE, {t("usage.page.about")} }
                 }
+                div { class: "flex items-center gap-2",
+                a {
+                    class: OUTLINE,
+                    href: "{card_href}",
+                    download: CARD_FILE,
+                    title: t("usage.card.about"),
+                    Icon { icon: IconType::Download, class: "size-4" }
+                    {t("usage.card.download")}
+                }
                 button {
                     r#type: "button",
                     class: OUTLINE,
@@ -271,6 +291,7 @@ pub fn UsagePage() -> Element {
                     } else {
                         {t("usage.page.refresh")}
                     }
+                }
                 }
             }
             Failure { text: failed }
@@ -467,6 +488,14 @@ fn BalanceRow(balance: UsageBalance) -> Element {
 mod tests {
     use super::*;
     use protocol::types::UsageReport;
+
+    #[test]
+    fn the_share_card_comes_from_the_host() {
+        assert_eq!(
+            card_url("http://127.0.0.1:3000/"),
+            "http://127.0.0.1:3000/api/usage/card.png"
+        );
+    }
 
     #[test]
     fn only_usage_alerts_become_notifications_and_only_when_they_are_on() {

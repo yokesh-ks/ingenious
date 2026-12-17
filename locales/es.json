@@ -1818,6 +1818,8 @@
   "usage.budget.spentOf": "{spent} de {cap}",
   "usage.budget.title": "Gasto de los agentes",
   "usage.budget.week": "Esta semana",
+  "usage.card.about": "Descarga una imagen de los medidores para compartir. Solo muestra proveedores y medidores, sin cuenta, saldo ni error.",
+  "usage.card.download": "Tarjeta para compartir",
   "usage.history.column.model": "Modelo",
   "usage.history.column.requests": "Solicitudes",
   "usage.history.column.spent": "Gastado",

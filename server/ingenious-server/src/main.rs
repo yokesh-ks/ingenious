@@ -43,6 +43,7 @@ mod skills;
 mod state;
 mod terminal;
 mod usage;
+mod usage_cli;
 mod web_fetch;
 mod work_automations;
 mod work_items;
@@ -130,6 +131,9 @@ enum Command {
         #[command(subcommand)]
         action: daemon::ServiceAction,
     },
+    // PRD 2.0 §14 Usage.
+    /// Print each usage account's meters, balances and resets
+    Usage(usage_cli::UsageArgs),
 }
 
 #[tokio::main]
@@ -138,6 +142,20 @@ async fn main() -> anyhow::Result<()> {
 
     if let Some(Command::Package(command)) = &args.command {
         match packages_cli::run(command, &utils::data_dir()) {
+            Ok(text) => {
+                println!("{text}");
+                std::process::exit(0);
+            }
+            Err(why) => {
+                eprintln!("error: {why}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    if let Some(Command::Usage(usage_args)) = &args.command {
+        let base = usage_cli::host_url(usage_args.host.as_deref(), &utils::data_dir(), args.port);
+        match usage_cli::run(usage_args, &base).await {
             Ok(text) => {
                 println!("{text}");
                 std::process::exit(0);

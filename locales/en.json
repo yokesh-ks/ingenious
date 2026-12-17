@@ -1869,6 +1869,8 @@
   "usage.budget.spentOf": "{spent} of {cap}",
   "usage.budget.title": "Agent spend",
   "usage.budget.week": "This week",
+  "usage.card.about": "Download a picture of the meters to share. It shows providers and meters only, with no account, balance or error.",
+  "usage.card.download": "Share card",
   "usage.history.column.model": "Model",
   "usage.history.column.requests": "Requests",
   "usage.history.column.spent": "Spent",

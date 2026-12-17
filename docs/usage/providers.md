@@ -90,6 +90,20 @@ at once). When an agent turn starts on a local model that may not fit, a
 Usage alert goes to the inbox, at most once an hour for each model. The run
 still starts, since the estimate is rough and the runtime may manage.
 
+## From the command line and as a picture
+
+`ingenious-server usage` prints each account's meters with when they reset,
+its balances and counts, and when it was read, as the running host last
+read them. `--refresh` asks every provider again first, `--json` prints the
+accounts as JSON, and `--host URL` names a host other than the background
+host (or `--port` on this machine).
+
+Share card on the Usage page downloads `ingenious-usage.png`
+(`GET /api/usage/card.png`): each provider with its meters, how full they
+are and when they reset. It never shows an account name, a balance or an
+error, so it can be posted anywhere. The card is drawn in English with a
+built-in Latin font; other characters show as `?`.
+
 ## Packages
 
 Other providers come as packages, so they can be added without a new host.

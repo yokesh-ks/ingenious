@@ -381,6 +381,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/usage/refresh", post(refresh))
         .route("/api/usage/history", get(history))
         .route("/api/usage/board", get(board))
+        .route("/api/usage/card.png", get(card))
 }
 
 fn failure(err: db::DbError) -> ApiFailure {
@@ -413,6 +414,36 @@ async fn refresh(
     usage.poll_now(&state, now, query.provider.as_deref()).await;
     Ok(Json(usage.accounts(&state).await.map_err(failure)?))
 }
+
+/// `GET /api/usage/card.png`: the share card (#561), which names
+/// providers and their meters but no account, balance or error.
+async fn card(
+    State(state): State<Arc<AppState>>,
+    Extension(usage): Extension<Arc<Usage>>,
+) -> Result<axum::response::Response, ApiFailure> {
+    use axum::http::{header, HeaderValue};
+    use axum::response::IntoResponse;
+
+    let accounts = usage.accounts(&state).await.map_err(failure)?;
+    let now = services::projects::now_ms();
+    let pdf = services::usage_card::card_pdf(&accounts, now, &services::schedules::local_zone());
+    let png = tokio::task::spawn_blocking(move || {
+        crate::documents::render_page(Arc::new(pdf), 1, Some(CARD_SCALE))
+    })
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))??;
+    let mut response = png.into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"ingenious-usage.png\""),
+    );
+    Ok(response)
+}
+
+/// The share card is drawn at twice its size in points, for sharp text.
+const CARD_SCALE: f32 = 2.0;
 
 fn millis(wait: Duration) -> i64 {
     i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
@@ -711,6 +742,29 @@ mod tests {
             .await
             .unwrap();
         assert!(after[0].report.is_some());
+    }
+
+    #[tokio::test]
+    async fn the_share_card_downloads_as_a_png() {
+        let base = provider().await;
+        let state = Arc::new(state(Some("good")).await);
+        let usage =
+            Arc::new(Usage::new(vec![Arc::new(OpenRouterKey)]).with_base_url("openrouter", &base));
+        usage
+            .poll_now(&state, services::projects::now_ms(), None)
+            .await;
+        let response = card(State(state), Extension(usage)).await.unwrap();
+        assert_eq!(response.headers()["content-type"], "image/png");
+        assert!(response.headers()["content-disposition"]
+            .to_str()
+            .unwrap()
+            .contains("ingenious-usage.png"));
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&body[..8], b"\x89PNG\r\n\x1a\n");
+        let width = u32::from_be_bytes(body[16..20].try_into().unwrap());
+        assert_eq!(width, 960, "the card is drawn at twice its size");
     }
 
     const PACKAGE: &str = "dev.example.usage-gateway";
