@@ -13,6 +13,7 @@ mod reviewer;
 mod rules;
 mod schedules;
 mod search;
+mod security;
 mod sharing;
 mod usage;
 mod wiki;
@@ -42,6 +43,7 @@ pub use reviewer::*;
 pub use rules::*;
 pub use schedules::*;
 pub use search::*;
+pub use security::*;
 pub use sharing::*;
 pub use usage::*;
 pub use wiki::*;
@@ -3108,6 +3110,8 @@ pub fn typescript_bindings() -> String {
         ReviewMemorySync::decl(&cfg),
         ReviewMetricsWeek::decl(&cfg),
         ReviewMetrics::decl(&cfg),
+        SeverityCounts::decl(&cfg),
+        SecurityOverview::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

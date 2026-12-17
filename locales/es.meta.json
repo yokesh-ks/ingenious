@@ -4025,6 +4025,162 @@
       "source": "8be02596743311ed",
       "status": "draft"
     },
+    "security.about.connections": {
+      "source": "04fbabf67297a390",
+      "status": "draft"
+    },
+    "security.about.findings": {
+      "source": "5a881000b55c3bf9",
+      "status": "draft"
+    },
+    "security.about.overview": {
+      "source": "2a5c17acc73ff759",
+      "status": "draft"
+    },
+    "security.about.redTeaming": {
+      "source": "3f82f3262c7a8a6e",
+      "status": "draft"
+    },
+    "security.about.scans": {
+      "source": "44e89a817aa1a178",
+      "status": "draft"
+    },
+    "security.about.securityBot": {
+      "source": "1974734eb767efe5",
+      "status": "draft"
+    },
+    "security.about.sessions": {
+      "source": "f35efa468d2e54b2",
+      "status": "draft"
+    },
+    "security.about.threats": {
+      "source": "280bcbc8dee89ae4",
+      "status": "draft"
+    },
+    "security.empty.connections": {
+      "source": "10d0bde73d643376",
+      "status": "draft"
+    },
+    "security.empty.findings": {
+      "source": "1ca866d6765f73b3",
+      "status": "draft"
+    },
+    "security.empty.overview": {
+      "source": "85220d9d3cc4106e",
+      "status": "draft"
+    },
+    "security.empty.redTeaming": {
+      "source": "0853dcc63d6dbcb6",
+      "status": "draft"
+    },
+    "security.empty.scans": {
+      "source": "ead03e00a1ec20cb",
+      "status": "draft"
+    },
+    "security.empty.securityBot": {
+      "source": "6b95aa731377b2db",
+      "status": "draft"
+    },
+    "security.empty.sessions": {
+      "source": "973cc8b018c3c1f8",
+      "status": "draft"
+    },
+    "security.empty.threats": {
+      "source": "a4c7df753bca9cff",
+      "status": "draft"
+    },
+    "security.overview.criticalThreats.one": {
+      "source": "860f5e1e7dbcaa52",
+      "status": "draft"
+    },
+    "security.overview.criticalThreats.other": {
+      "source": "860f5e1e7dbcaa52",
+      "status": "draft"
+    },
+    "security.overview.findings": {
+      "source": "cff2b3c2cf75d04d",
+      "status": "draft"
+    },
+    "security.overview.lastScan": {
+      "source": "b41ed9d26aa6a330",
+      "status": "draft"
+    },
+    "security.overview.noScanYet": {
+      "source": "cc20ef1b14a89a99",
+      "status": "draft"
+    },
+    "security.overview.openFindings.one": {
+      "source": "6568a5963df9d861",
+      "status": "draft"
+    },
+    "security.overview.openFindings.other": {
+      "source": "4aa9704b4f8a2696",
+      "status": "draft"
+    },
+    "security.overview.scans": {
+      "source": "26ffab6226463941",
+      "status": "draft"
+    },
+    "security.overview.threats": {
+      "source": "32374b91b33ca4e0",
+      "status": "draft"
+    },
+    "security.page.sections": {
+      "source": "f7e1e304bfe99949",
+      "status": "draft"
+    },
+    "security.section.connections": {
+      "source": "5c18f85cda6e89be",
+      "status": "draft"
+    },
+    "security.section.findings": {
+      "source": "2812f9df9146890f",
+      "status": "draft"
+    },
+    "security.section.overview": {
+      "source": "3d197283cb019b5a",
+      "status": "draft"
+    },
+    "security.section.redTeaming": {
+      "source": "9077a1744ee9736b",
+      "status": "draft"
+    },
+    "security.section.scans": {
+      "source": "26ffab6226463941",
+      "status": "draft"
+    },
+    "security.section.securityBot": {
+      "source": "a61d9e0c40079ee2",
+      "status": "draft"
+    },
+    "security.section.sessions": {
+      "source": "5c18cae48b93138c",
+      "status": "draft"
+    },
+    "security.section.threats": {
+      "source": "8b96bf2db1859276",
+      "status": "draft"
+    },
+    "security.severity.critical": {
+      "source": "a45f3300b97dabe8",
+      "status": "draft"
+    },
+    "security.severity.high": {
+      "source": "9deeefd89ca8a81d",
+      "status": "draft"
+    },
+    "security.severity.info": {
+      "source": "2063a9d17c280fe5",
+      "status": "draft"
+    },
+    "security.severity.low": {
+      "source": "24f3a319b88552c1",
+      "status": "draft"
+    },
+    "security.severity.medium": {
+      "source": "ac6bdc71f750ac96",
+      "status": "draft"
+    },
     "session.approvalNotification.approvalNeeded": {
       "source": "af4293e102a82d93",
       "status": "draft"

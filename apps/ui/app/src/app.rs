@@ -59,6 +59,8 @@ pub enum Route {
         Reviewer {},
         #[route("/security")]
         Security {},
+        #[route("/security/:section")]
+        SecuritySection { section: String },
         #[route("/usage")]
         Usage {},
         #[route("/settings")]
@@ -167,7 +169,12 @@ fn Reviewer() -> Element {
 
 #[component]
 fn Security() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::security::SecurityPage { section: crate::security::overview_slug() } }
+}
+
+#[component]
+fn SecuritySection(section: String) -> Element {
+    rsx! { crate::security::SecurityPage { section } }
 }
 
 #[component]
@@ -227,6 +234,12 @@ mod tests {
             ("/artifacts", Route::Artifacts {}),
             ("/reviewer", Route::Reviewer {}),
             ("/security", Route::Security {}),
+            (
+                "/security/threats",
+                Route::SecuritySection {
+                    section: "threats".into(),
+                },
+            ),
             ("/usage", Route::Usage {}),
             ("/settings", Route::SettingsIndex {}),
             (

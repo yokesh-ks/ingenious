@@ -1028,6 +1028,30 @@ export type ReviewMetrics = { weeks: Array<ReviewMetricsWeek>,
  */
 first_review_ms: bigint | null, merge_ms: bigint | null, first_reviews: number, merged: number, findings_raised: number, findings_fixed: number, };
 
+export type SeverityCounts = { critical: bigint, high: bigint, medium: bigint, low: bigint, info: bigint, };
+
+export type SecurityOverview = { 
+/**
+ * Open findings.
+ */
+findings: SeverityCounts, 
+/**
+ * Open threats.
+ */
+threats: SeverityCounts, 
+/**
+ * Scans run so far.
+ */
+scans: bigint, 
+/**
+ * Scans queued or running.
+ */
+running: bigint, 
+/**
+ * When the latest scan started, in milliseconds.
+ */
+last_scan_at: bigint | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };
