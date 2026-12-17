@@ -53,6 +53,22 @@ pub async fn latest(pool: &SqlitePool) -> Result<Vec<UsageRow>, DbError> {
     Ok(rows.into_iter().map(row).collect())
 }
 
+/// The last reading of each account taken before `before`.
+pub async fn last_before(pool: &SqlitePool, before: i64) -> Result<Vec<UsageRow>, DbError> {
+    let rows: Vec<Tuple> = sqlx::query_as(
+        "SELECT provider, account, fetched_at, report FROM usage_reports r \
+         WHERE id = (SELECT id FROM usage_reports n \
+                     WHERE n.provider = r.provider AND n.account = r.account \
+                       AND n.fetched_at < ?1 \
+                     ORDER BY fetched_at DESC, id DESC LIMIT 1) \
+         ORDER BY provider, account",
+    )
+    .bind(before)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(row).collect())
+}
+
 /// Every reading taken at or after `since`, oldest first.
 pub async fn since(pool: &SqlitePool, since: i64) -> Result<Vec<UsageRow>, DbError> {
     let rows: Vec<Tuple> = sqlx::query_as(

@@ -7069,6 +7069,106 @@
       "source": "80bea0406ebc341e",
       "status": "draft"
     },
+    "usage.history.column.model": {
+      "source": "5da52af9b083c29a",
+      "status": "draft"
+    },
+    "usage.history.column.requests": {
+      "source": "8f83b5cb52f62fd3",
+      "status": "draft"
+    },
+    "usage.history.column.spent": {
+      "source": "e23042f112270c03",
+      "status": "draft"
+    },
+    "usage.history.column.tokens": {
+      "source": "78fd8c03f8c967f3",
+      "status": "draft"
+    },
+    "usage.history.decrease": {
+      "source": "f47cbe691b248de7",
+      "status": "draft"
+    },
+    "usage.history.empty": {
+      "source": "6f194c5efe3ffcbe",
+      "status": "draft"
+    },
+    "usage.history.fromTo": {
+      "source": "70fab77f1fd2d6cb",
+      "status": "draft"
+    },
+    "usage.history.increase": {
+      "source": "5a19bd99b433aa0e",
+      "status": "draft"
+    },
+    "usage.history.models": {
+      "source": "bfd44bdbaf19b969",
+      "status": "draft"
+    },
+    "usage.history.noModels": {
+      "source": "2f5cdcf2ef83b08f",
+      "status": "draft"
+    },
+    "usage.history.noReadings": {
+      "source": "7cea58f3d8b5117f",
+      "status": "draft"
+    },
+    "usage.history.partial": {
+      "source": "4f892781f9140cc2",
+      "status": "draft"
+    },
+    "usage.history.period.month": {
+      "source": "26156a5bcb44ac99",
+      "status": "draft"
+    },
+    "usage.history.period.today": {
+      "source": "63d040e37887f17e",
+      "status": "draft"
+    },
+    "usage.history.period.week": {
+      "source": "d636599a979f0d59",
+      "status": "draft"
+    },
+    "usage.history.period.yesterday": {
+      "source": "5b4abc92ede53bc7",
+      "status": "draft"
+    },
+    "usage.history.periods": {
+      "source": "ea2adb1f2047d144",
+      "status": "draft"
+    },
+    "usage.history.readings.one": {
+      "source": "26c4f0e5e260fb88",
+      "status": "draft"
+    },
+    "usage.history.readings.other": {
+      "source": "41a1519faacc2b81",
+      "status": "draft"
+    },
+    "usage.history.requests.one": {
+      "source": "512e37d445ecdc10",
+      "status": "draft"
+    },
+    "usage.history.requests.other": {
+      "source": "de6540b2d17a7c39",
+      "status": "draft"
+    },
+    "usage.history.title": {
+      "source": "58c754018ec47b5f",
+      "status": "draft"
+    },
+    "usage.history.tokens.one": {
+      "source": "e830d20a2c1db144",
+      "status": "draft"
+    },
+    "usage.history.tokens.other": {
+      "source": "a8a61e48f6742075",
+      "status": "draft"
+    },
+    "usage.history.unchanged": {
+      "source": "702880469d70023a",
+      "status": "draft"
+    },
     "usage.kind.apiKey": {
       "source": "ffc7a064de65d42c",
       "status": "draft"
@@ -7127,6 +7227,34 @@
     },
     "usage.page.tone.watch": {
       "source": "6d8700a3fe73c6e0",
+      "status": "draft"
+    },
+    "usage.trend.chart.one": {
+      "source": "8c715073fa8c77a9",
+      "status": "draft"
+    },
+    "usage.trend.chart.other": {
+      "source": "669dcbc02e32cc3b",
+      "status": "draft"
+    },
+    "usage.trend.month": {
+      "source": "5728391822489d96",
+      "status": "draft"
+    },
+    "usage.trend.noData": {
+      "source": "279711a09d33bf3b",
+      "status": "draft"
+    },
+    "usage.trend.range": {
+      "source": "539efd1cc0e445e5",
+      "status": "draft"
+    },
+    "usage.trend.title": {
+      "source": "bf9d150d494dd1b0",
+      "status": "draft"
+    },
+    "usage.trend.week": {
+      "source": "07f23207b4b4f9d6",
       "status": "draft"
     },
     "wiki.body": {

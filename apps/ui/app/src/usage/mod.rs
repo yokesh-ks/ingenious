@@ -1,9 +1,12 @@
 //! The rail's Usage section: each provider account's meters, balances and
-//! counts as the provider last reported them (Issue #555).
+//! counts as the provider last reported them (Issue #555), and their
+//! history (Issue #557).
+
+mod history;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::{UsageAccount, UsageBalance, UsageMeter, UsageProviderKind};
+use protocol::types::{UsageAccount, UsageBalance, UsageHistory, UsageMeter, UsageProviderKind};
 
 use crate::app::Route;
 use crate::host::use_host;
@@ -18,6 +21,8 @@ const BADGE: &str = "inline-flex items-center rounded-md bg-secondary px-1.5 py-
 const LIST: &str = "/api/usage";
 // i18n: not translatable (host paths).
 const REFRESH: &str = "/api/usage/refresh";
+// i18n: not translatable (host paths).
+const HISTORY: &str = "/api/usage/history";
 /// The account the host files a provider's single key under.
 // i18n: not translatable (the host's account id).
 const DEFAULT_ACCOUNT: &str = "default";
@@ -105,6 +110,19 @@ fn balance_name(label: &str) -> String {
     }
 }
 
+/// An account's heading: the provider's name, with the account's own name
+/// when it is not the provider's single account.
+fn account_title(provider_name: &str, account: &str) -> String {
+    if account == DEFAULT_ACCOUNT {
+        provider_name.to_owned()
+    } else {
+        tf(
+            "usage.account.named",
+            &[("provider", provider_name), ("account", account)],
+        )
+    }
+}
+
 fn kind_name(kind: UsageProviderKind) -> String {
     match kind {
         UsageProviderKind::ApiKey => t("usage.kind.apiKey"),
@@ -119,12 +137,27 @@ pub fn UsagePage() -> Element {
     let mut accounts = use_signal(|| Load::<Vec<UsageAccount>>::Reading);
     let mut refreshing = use_signal(|| false);
     let mut refresh_error = use_signal(|| None::<String>);
+    let mut history = use_signal(|| Load::<Vec<UsageHistory>>::Reading);
+    // Bumped after a refresh, so the history is read again.
+    let mut readings = use_signal(|| 0u32);
 
     let read_host = host.clone();
     let _read = use_resource(move || {
         let host = read_host.clone();
         async move {
             accounts.set(match host.get::<Vec<UsageAccount>>(LIST).await {
+                Ok(found) => Load::Ready(found),
+                Err(e) => Load::Failed(host_error(&e)),
+            });
+        }
+    });
+
+    let history_host = host.clone();
+    let _history = use_resource(move || {
+        let host = history_host.clone();
+        let _ = readings();
+        async move {
+            history.set(match host.get::<Vec<UsageHistory>>(HISTORY).await {
                 Ok(found) => Load::Ready(found),
                 Err(e) => Load::Failed(host_error(&e)),
             });
@@ -138,7 +171,10 @@ pub fn UsagePage() -> Element {
         refresh_error.set(None);
         spawn(async move {
             match host.post_for::<Vec<UsageAccount>>(REFRESH).await {
-                Ok(found) => accounts.set(Load::Ready(found)),
+                Ok(found) => {
+                    accounts.set(Load::Ready(found));
+                    readings += 1;
+                }
                 Err(e) => refresh_error.set(Some(host_error(&e))),
             }
             refreshing.set(false);
@@ -147,6 +183,11 @@ pub fn UsagePage() -> Element {
 
     let list = accounts();
     let failed = match &list {
+        Load::Failed(e) => Some(e.clone()),
+        _ => None,
+    };
+    let past = history();
+    let history_failed = match &past {
         Load::Failed(e) => Some(e.clone()),
         _ => None,
     };
@@ -188,6 +229,10 @@ pub fn UsagePage() -> Element {
                     }
                 },
             }
+            Failure { text: history_failed }
+            if let Load::Ready(past) = &past {
+                history::HistorySection { history: past.clone() }
+            }
         }
     }
 }
@@ -226,17 +271,7 @@ fn Summary(accounts: Vec<UsageAccount>) -> Element {
 
 #[component]
 fn AccountCard(account: UsageAccount) -> Element {
-    let title = if account.account == DEFAULT_ACCOUNT {
-        account.provider_name.clone()
-    } else {
-        tf(
-            "usage.account.named",
-            &[
-                ("provider", &account.provider_name),
-                ("account", &account.account),
-            ],
-        )
-    };
+    let title = account_title(&account.provider_name, &account.account);
     let body = if !account.configured {
         rsx! {
             div { class: "flex flex-col gap-2",
@@ -375,6 +410,7 @@ mod tests {
                 balances: Vec::new(),
                 requests: None,
                 tokens: None,
+                models: Vec::new(),
                 fetched_at: 0,
             }),
             last_error: None,

@@ -56,9 +56,30 @@ pub struct UsageReport {
     /// Tokens the provider counted, when it reports them.
     #[ts(type = "number | null")]
     pub tokens: Option<u64>,
+    /// Running totals for each model, when the provider reports them
+    /// (#557).
+    #[serde(default)]
+    pub models: Vec<UsageModel>,
     /// When the reading was taken, in milliseconds since the Unix epoch.
     #[ts(type = "number")]
     pub fetched_at: i64,
+}
+
+/// One model's usage as the provider counts it (#557). In a reading these
+/// are running totals, like the reading's own requests and tokens; in a
+/// [`UsagePeriod`] they are how much each total grew over the period.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsageModel {
+    /// The model's name as the provider gives it.
+    pub model: String,
+    #[ts(type = "number | null")]
+    pub requests: Option<u64>,
+    #[ts(type = "number | null")]
+    pub tokens: Option<u64>,
+    /// Money spent on the model, in [`UsageModel::currency`].
+    pub spent: Option<f64>,
+    /// An ISO 4217 code such as `USD`, or `credits`.
+    pub currency: Option<String>,
 }
 
 /// One account on the Usage page (#555): its newest reading, if any, and
@@ -81,4 +102,87 @@ pub struct UsageAccount {
     /// When the host asks again, in milliseconds since the Unix epoch.
     #[ts(type = "number | null")]
     pub next_poll_at: Option<i64>,
+}
+
+/// A stretch of history on the Usage page (#557).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum UsagePeriodKind {
+    Today,
+    Yesterday,
+    /// The last seven days, today included.
+    Week,
+    /// The last thirty days, today included.
+    Month,
+}
+
+/// How an amount moved over a period: its value in the reading just
+/// before the period and in the period's last reading.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsageBalanceChange {
+    /// The balance's stable id, as in [`UsageBalance::label`].
+    pub label: String,
+    pub currency: String,
+    pub start: f64,
+    pub end: f64,
+}
+
+/// One account's usage over one period, worked out from stored readings
+/// only: each figure is the difference between two numbers the provider
+/// reported.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsagePeriod {
+    pub kind: UsagePeriodKind,
+    /// Where the period starts, in milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub from: i64,
+    /// Where the period ends, in milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub to: i64,
+    /// How many readings were taken in the period.
+    pub readings: u32,
+    /// False when the stored readings start after the period does, so the
+    /// figures cover only part of it.
+    pub complete: bool,
+    /// How many more requests the provider counted.
+    #[ts(type = "number | null")]
+    pub requests: Option<u64>,
+    /// How many more tokens the provider counted.
+    #[ts(type = "number | null")]
+    pub tokens: Option<u64>,
+    pub balances: Vec<UsageBalanceChange>,
+    /// What each model added over the period, largest spend first.
+    pub models: Vec<UsageModel>,
+}
+
+/// One day of an account's trend (#557).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsageDay {
+    /// The day in the host's time zone, as `YYYY-MM-DD`.
+    pub date: String,
+    /// Where the day starts, in milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub from: i64,
+    /// How many readings were taken that day.
+    pub readings: u32,
+    /// Each meter's highest reading that day.
+    pub meters: Vec<UsageMeter>,
+    /// Each balance as the day's last reading had it.
+    pub balances: Vec<UsageBalance>,
+    #[ts(type = "number | null")]
+    pub requests: Option<u64>,
+    #[ts(type = "number | null")]
+    pub tokens: Option<u64>,
+}
+
+/// One account's history: the four periods and the last thirty days,
+/// oldest first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsageHistory {
+    pub provider: String,
+    /// The provider's name, shown to the user.
+    pub provider_name: String,
+    pub account: String,
+    pub periods: Vec<UsagePeriod>,
+    pub days: Vec<UsageDay>,
 }

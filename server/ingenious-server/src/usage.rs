@@ -9,13 +9,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use api_types::UsageAccount;
+use api_types::{UsageAccount, UsageHistory};
 use axum::{
     extract::State,
     routing::{get, post},
     Extension, Json, Router,
 };
 use services::usage::{self, UsageError, UsageProvider};
+use services::usage_history;
 use services::usage_spec::{self, Skipped};
 
 use crate::{projects::ApiFailure, state::AppState};
@@ -195,6 +196,32 @@ impl Usage {
 
     /// Asks every provider that has a key and is due; how many readings
     /// were stored.
+    /// Each account's history from its stored readings (#557), with days
+    /// counted in `tz`.
+    pub async fn history(
+        &self,
+        state: &AppState,
+        now: i64,
+        tz: &jiff::tz::TimeZone,
+    ) -> Result<Vec<UsageHistory>, db::DbError> {
+        let from = usage_history::window_start(now, tz);
+        let mut readings = usage::last_before(&state.db, from).await?;
+        readings.extend(usage::since(&state.db, from).await?);
+        let names: BTreeMap<String, String> = self
+            .providers(state)
+            .await
+            .iter()
+            .map(|p| (p.id().to_string(), p.name().to_string()))
+            .collect();
+        let mut out = usage_history::history(readings, now, tz);
+        for account in &mut out {
+            if let Some(name) = names.get(&account.provider) {
+                account.provider_name.clone_from(name);
+            }
+        }
+        Ok(out)
+    }
+
     pub async fn poll_due(&self, state: &AppState, now: i64) -> usize {
         self.poll(state, now, false).await
     }
@@ -253,6 +280,7 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/usage", get(list))
         .route("/api/usage/refresh", post(refresh))
+        .route("/api/usage/history", get(history))
 }
 
 fn failure(err: db::DbError) -> ApiFailure {
@@ -280,6 +308,17 @@ async fn refresh(
 
 fn millis(wait: Duration) -> i64 {
     i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
+}
+
+async fn history(
+    State(state): State<Arc<AppState>>,
+    Extension(usage): Extension<Arc<Usage>>,
+) -> Result<Json<Vec<UsageHistory>>, ApiFailure> {
+    let now = services::projects::now_ms();
+    let tz = services::schedules::local_zone();
+    Ok(Json(
+        usage.history(&state, now, &tz).await.map_err(failure)?,
+    ))
 }
 
 /// Polls in the background while the server runs.
@@ -419,12 +458,49 @@ mod tests {
         assert_eq!(after[1].next_poll_at, None);
     }
 
+    #[tokio::test]
+    async fn history_names_each_account_and_covers_thirty_days() {
+        let state = Arc::new(state(Some("good")).await);
+        let usage = Arc::new(Usage::new(vec![Arc::new(OpenRouterKey)]));
+        let tz = jiff::tz::TimeZone::UTC;
+        let day = 24 * 60 * 60 * 1000;
+        let now = 1_797_508_800_000; // 2026-12-17 12:00 UTC
+        let mut old = OpenRouterKey
+            .parse(DEFAULT_ACCOUNT, ANSWER, now - 40 * day)
+            .unwrap();
+        old.balances[0].amount = 1.0;
+        let mut recent = old.clone();
+        recent.fetched_at = now - 60_000;
+        recent.balances[0].amount = 4.5;
+        let mut lost = old.clone();
+        lost.provider = "retired".into();
+        for reading in [&old, &recent, &lost] {
+            usage::record(&state.db, reading).await.unwrap();
+        }
+        let history = usage.history(&state, now, &tz).await.unwrap();
+        assert_eq!(history.len(), 2);
+        let openrouter = history.iter().find(|h| h.provider == "openrouter").unwrap();
+        assert_eq!(openrouter.provider_name, "OpenRouter");
+        assert_eq!(openrouter.days.len(), usage_history::DAYS);
+        let month = openrouter.periods.last().unwrap();
+        // The reading from before the thirty days opens the month.
+        assert!(month.complete);
+        assert_eq!(month.readings, 1);
+        assert_eq!((month.balances[0].start, month.balances[0].end), (1.0, 4.5));
+        // A provider no longer loaded keeps its id as its name.
+        let retired = history.iter().find(|h| h.provider == "retired").unwrap();
+        assert_eq!(retired.provider_name, "retired");
+    }
+
     const PACKAGE: &str = "dev.example.usage-gateway";
 
     /// Installs a usage-provider package for the `gateway` model provider.
     fn install(permissions: &str) -> std::path::PathBuf {
+        // Tests run side by side, so each install gets its own folder.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "ig-usage-packages-{}-{}",
+            "ig-usage-packages-{}-{}-{n}",
             std::process::id(),
             services::projects::now_ms()
         ));

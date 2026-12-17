@@ -497,6 +497,11 @@ requests: number | null,
  */
 tokens: number | null, 
 /**
+ * Running totals for each model, when the provider reports them
+ * (#557).
+ */
+models: Array<UsageModel>, 
+/**
  * When the reading was taken, in milliseconds since the Unix epoch.
  */
 fetched_at: number, };
@@ -530,6 +535,87 @@ last_error: string | null,
  * When the host asks again, in milliseconds since the Unix epoch.
  */
 next_poll_at: number | null, };
+
+export type UsageModel = { 
+/**
+ * The model's name as the provider gives it.
+ */
+model: string, requests: number | null, tokens: number | null, 
+/**
+ * Money spent on the model, in [`UsageModel::currency`].
+ */
+spent: number | null, 
+/**
+ * An ISO 4217 code such as `USD`, or `credits`.
+ */
+currency: string | null, };
+
+export type UsagePeriodKind = "today" | "yesterday" | "week" | "month";
+
+export type UsageBalanceChange = { 
+/**
+ * The balance's stable id, as in [`UsageBalance::label`].
+ */
+label: string, currency: string, start: number, end: number, };
+
+export type UsagePeriod = { kind: UsagePeriodKind, 
+/**
+ * Where the period starts, in milliseconds since the Unix epoch.
+ */
+from: number, 
+/**
+ * Where the period ends, in milliseconds since the Unix epoch.
+ */
+to: number, 
+/**
+ * How many readings were taken in the period.
+ */
+readings: number, 
+/**
+ * False when the stored readings start after the period does, so the
+ * figures cover only part of it.
+ */
+complete: boolean, 
+/**
+ * How many more requests the provider counted.
+ */
+requests: number | null, 
+/**
+ * How many more tokens the provider counted.
+ */
+tokens: number | null, balances: Array<UsageBalanceChange>, 
+/**
+ * What each model added over the period, largest spend first.
+ */
+models: Array<UsageModel>, };
+
+export type UsageDay = { 
+/**
+ * The day in the host's time zone, as `YYYY-MM-DD`.
+ */
+date: string, 
+/**
+ * Where the day starts, in milliseconds since the Unix epoch.
+ */
+from: number, 
+/**
+ * How many readings were taken that day.
+ */
+readings: number, 
+/**
+ * Each meter's highest reading that day.
+ */
+meters: Array<UsageMeter>, 
+/**
+ * Each balance as the day's last reading had it.
+ */
+balances: Array<UsageBalance>, requests: number | null, tokens: number | null, };
+
+export type UsageHistory = { provider: string, 
+/**
+ * The provider's name, shown to the user.
+ */
+provider_name: string, account: string, periods: Array<UsagePeriod>, days: Array<UsageDay>, };
 
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 

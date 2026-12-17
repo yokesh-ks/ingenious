@@ -164,6 +164,7 @@ impl UsageProvider for OpenRouterKey {
             balances,
             requests: None,
             tokens: None,
+            models: Vec::new(),
             fetched_at: now,
         })
     }
@@ -245,6 +246,7 @@ impl UsageProvider for DeepSeekBalance {
             balances,
             requests: None,
             tokens: None,
+            models: Vec::new(),
             fetched_at: now,
         })
     }
@@ -297,6 +299,11 @@ fn read(rows: Vec<UsageRow>) -> Vec<UsageReport> {
 /// The newest reading of each account.
 pub async fn latest(pool: &SqlitePool) -> Result<Vec<UsageReport>, DbError> {
     Ok(read(store::latest(pool).await?))
+}
+
+/// The last reading of each account taken before `before`.
+pub async fn last_before(pool: &SqlitePool, before: i64) -> Result<Vec<UsageReport>, DbError> {
+    Ok(read(store::last_before(pool, before).await?))
 }
 
 /// Every reading taken at or after `since`, oldest first.
@@ -414,6 +421,16 @@ mod tests {
         let latest = latest(&pool).await.unwrap();
         assert_eq!(latest, vec![other.clone(), newer.clone()]);
         let recent = since(&pool, 15).await.unwrap();
-        assert_eq!(recent, vec![other, newer]);
+        assert_eq!(recent, vec![other.clone(), newer]);
+        assert_eq!(last_before(&pool, 20).await.unwrap(), vec![other, first]);
+        assert!(last_before(&pool, 10).await.unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_reading_stored_before_models_were_kept_still_reads() {
+        let old = r#"{"provider":"openrouter","account":"default","meters":[],
+            "balances":[],"requests":null,"tokens":null,"fetched_at":5}"#;
+        let report: UsageReport = serde_json::from_str(old).unwrap();
+        assert!(report.models.is_empty());
     }
 }

@@ -16,6 +16,26 @@ to an hour. Readings are kept for 400 days.
 | OpenRouter | `GET /api/v1/key` | Spend today, this week, this month and in total; what is left of the key's limit; the limit as a meter | The **OpenRouter** model provider's |
 | DeepSeek | `GET /user/balance` | Balance, granted and topped-up amounts, per currency | The **DeepSeek** model provider's |
 
+## History
+
+Below the accounts, the Usage page shows each account's history for today,
+yesterday, the last 7 days and the last 30 days, in the host's time zone.
+Each figure is the difference between two stored readings: the last one
+before the period and the last one in it. A balance shows how it moved and
+its value at both ends; requests, tokens and each model's totals show how
+much they grew. A total that went down, as when a provider starts counting
+again, shows no figure. When the stored readings start partway through a
+period, the page says so.
+
+The breakdown by model needs a provider that reports totals for each model.
+Neither built-in provider does yet, so their accounts say so; a package can
+add them with `models` (below).
+
+Each account also has a trend chart of the last 7 or 30 days: every meter's
+highest reading of each day on a 0 to 100 percent scale, or, for an account
+without meters, its first balance as the day's last reading had it. Days
+without readings are left as gaps.
+
 ## Packages
 
 Other providers come as packages, so they can be added without a new host.
@@ -76,6 +96,7 @@ and may be a JSON number or a string that holds one.
 | `meters[]` | `label`, and either `percent`, or `limit` with one of `used` and `remaining`. Optional `resets_at`: an RFC 3339 time or seconds since 1970. A meter whose limit is 0 is left out. |
 | `balances[]` | `label`, `amount` and `currency`, an ISO 4217 code. |
 | `requests`, `tokens` | Optional pointers to counts. |
+| `models` | Optional. `list` points at an array; inside each item, `model` points at the model's name and `requests`, `tokens` and `spent` (at least one) at its running totals. `currency`, an ISO 4217 code, goes with `spent`. A model listed twice is added up. |
 | `optional` | On a meter or balance: leave it out when its numbers are missing or null, rather than failing the reading. |
 
 Labels are ids that the Usage page names in the reader's language. It knows
@@ -85,6 +106,10 @@ Labels are ids that the Usage page names in the reader's language. It knows
 written.
 
 A file with a problem is left out, and the host log says why.
+
+`requests`, `tokens` and the `models` figures are running totals, such as
+the requests counted since the key was made. The history works out each
+period from how much they grew.
 
 ### Where the key may go
 

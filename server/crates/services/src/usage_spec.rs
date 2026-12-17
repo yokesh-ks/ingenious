@@ -11,7 +11,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use api_types::{InstalledPackage, UsageBalance, UsageMeter, UsageProviderKind, UsageReport};
+use api_types::{
+    InstalledPackage, UsageBalance, UsageMeter, UsageModel, UsageProviderKind, UsageReport,
+};
 use packages::Manifest;
 use serde::Deserialize;
 use serde_json::Value;
@@ -48,6 +50,22 @@ pub struct UsageSpec {
     pub requests: Option<String>,
     /// A JSON pointer to a token count.
     pub tokens: Option<String>,
+    /// Running totals for each model (#557), when the answer lists them.
+    pub models: Option<ModelsSpec>,
+}
+
+/// Where the answer lists models: `list` points at an array, and the other
+/// pointers are read inside each of its items.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelsSpec {
+    pub list: String,
+    pub model: String,
+    pub requests: Option<String>,
+    pub tokens: Option<String>,
+    pub spent: Option<String>,
+    /// The ISO 4217 code `spent` is in, such as `USD`.
+    pub currency: Option<String>,
 }
 
 /// One meter: either a percent, or a limit with what is used or left of it.
@@ -198,10 +216,34 @@ impl UsageSpec {
                 out.push(format!("{field}: pointers start with `/`"));
             }
         }
+        if let Some(models) = &self.models {
+            let pointers = [
+                Some(&models.list),
+                Some(&models.model),
+                models.requests.as_ref(),
+                models.tokens.as_ref(),
+                models.spent.as_ref(),
+            ];
+            if pointers.iter().flatten().any(|p| !pointer_ok(p)) {
+                out.push("models: pointers start with `/`".into());
+            }
+            if models.requests.is_none() && models.tokens.is_none() && models.spent.is_none() {
+                out.push("models: give `requests`, `tokens` or `spent`".into());
+            }
+            let currency_ok = |c: &str| c.len() == 3 && c.chars().all(|c| c.is_ascii_uppercase());
+            match (&models.spent, &models.currency) {
+                (Some(_), Some(c)) if currency_ok(c) => {}
+                (None, None) => {}
+                _ => out.push(
+                    "models.currency: give an ISO 4217 code, such as `USD`, with `spent`".into(),
+                ),
+            }
+        }
         if self.meters.is_empty()
             && self.balances.is_empty()
             && self.requests.is_none()
             && self.tokens.is_none()
+            && self.models.is_none()
         {
             out.push("the file keeps no number: add a meter, a balance, requests or tokens".into());
         }
@@ -299,6 +341,60 @@ fn count(body: &Value, pointer: &Option<String>) -> Result<Option<u64>, UsageErr
     })
 }
 
+fn models(body: &Value, spec: &Option<ModelsSpec>) -> Result<Vec<UsageModel>, UsageError> {
+    let Some(spec) = spec else {
+        return Ok(Vec::new());
+    };
+    let items = match body.pointer(&spec.list) {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(items)) => items,
+        Some(_) => {
+            return Err(UsageError::Unreadable(format!(
+                "{} is not a list",
+                spec.list
+            )))
+        }
+    };
+    let mut out: Vec<UsageModel> = Vec::new();
+    for item in items {
+        let Some(name) = item.pointer(&spec.model).and_then(Value::as_str) else {
+            return Err(UsageError::Unreadable(format!(
+                "{}{} is not a model name",
+                spec.list, spec.model
+            )));
+        };
+        let spent = match &spec.spent {
+            Some(p) => number(item, p)?,
+            None => None,
+        };
+        let model = UsageModel {
+            model: name.to_string(),
+            requests: count(item, &spec.requests)?,
+            tokens: count(item, &spec.tokens)?,
+            currency: spent.and(spec.currency.clone()),
+            spent,
+        };
+        // A provider that lists a model twice is added up, so no count is lost.
+        match out.iter_mut().find(|m| m.model == model.model) {
+            Some(seen) => {
+                let add = |a: Option<u64>, b: Option<u64>| match (a, b) {
+                    (None, None) => None,
+                    (a, b) => Some(a.unwrap_or(0) + b.unwrap_or(0)),
+                };
+                seen.requests = add(seen.requests, model.requests);
+                seen.tokens = add(seen.tokens, model.tokens);
+                seen.spent = match (seen.spent, model.spent) {
+                    (None, None) => None,
+                    (a, b) => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)),
+                };
+                seen.currency = seen.currency.take().or(model.currency);
+            }
+            None => out.push(model),
+        }
+    }
+    Ok(out)
+}
+
 /// A usage provider read from a package's usage file.
 pub struct PackagedProvider {
     pub package: String,
@@ -364,6 +460,7 @@ impl UsageProvider for PackagedProvider {
             balances,
             requests: count(&body, &self.spec.requests)?,
             tokens: count(&body, &self.spec.tokens)?,
+            models: models(&body, &self.spec.models)?,
             fetched_at: now,
         })
     }
@@ -465,6 +562,56 @@ mod tests {
             package: "dev.ingenious.usage-vercel".into(),
             spec: spec(VERCEL),
         }
+    }
+
+    const BY_MODEL: &str = r#"{
+        "provider": "gateway", "name": "Gateway", "kind": "api_key",
+        "key_provider": "gateway", "base_url": "https://gateway.example/v1",
+        "path": "/usage",
+        "models": { "list": "/data", "model": "/model", "requests": "/requests",
+                    "tokens": "/tokens", "spent": "/cost", "currency": "USD" }
+    }"#;
+
+    #[test]
+    fn models_are_read_from_a_list_and_repeats_added_up() {
+        let provider = PackagedProvider {
+            package: "dev.example.gateway".into(),
+            spec: spec(BY_MODEL),
+        };
+        let body = r#"{"data":[
+            {"model":"a","requests":2,"tokens":"300","cost":0.5},
+            {"model":"b","requests":1,"tokens":10},
+            {"model":"a","requests":3,"tokens":200,"cost":"0.25"}]}"#;
+        let report = provider.parse("default", body, 1).unwrap();
+        assert_eq!(report.models.len(), 2);
+        let a = &report.models[0];
+        assert_eq!(
+            (a.model.as_str(), a.requests, a.tokens),
+            ("a", Some(5), Some(500))
+        );
+        assert_eq!((a.spent, a.currency.as_deref()), (Some(0.75), Some("USD")));
+        let b = &report.models[1];
+        assert_eq!((b.spent, b.currency.as_deref()), (None, None));
+        let empty = provider.parse("default", r#"{"data":null}"#, 1).unwrap();
+        assert!(empty.models.is_empty());
+        assert!(provider
+            .parse("default", r#"{"data":[{"requests":1}]}"#, 1)
+            .is_err());
+    }
+
+    #[test]
+    fn a_models_section_needs_a_figure_and_a_currency_for_spend() {
+        let bad = BY_MODEL
+            .replace(r#""currency": "USD""#, r#""currency": "usd""#)
+            .replace(r#""list": "/data""#, r#""list": "data""#);
+        let problems = UsageSpec::parse(&bad).unwrap_err();
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        let bare = r#"{
+            "provider": "gateway", "name": "Gateway", "kind": "api_key",
+            "key_provider": "gateway", "base_url": "https://gateway.example/v1",
+            "path": "/usage", "models": { "list": "/data", "model": "/model" }
+        }"#;
+        assert_eq!(UsageSpec::parse(bare).unwrap_err().len(), 1);
     }
 
     #[test]
