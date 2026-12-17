@@ -239,6 +239,10 @@ pub fn installed(dir: &Path) -> Result<Vec<Manifest>, RegistryError> {
     };
     let mut found = Vec::new();
     for entry in entries.flatten() {
+        // Folders being prepared or kept aside start with a dot.
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
         let path = entry.path().join(MANIFEST_FILE);
         if !path.is_file() {
             continue;
@@ -259,6 +263,6 @@ fn read(path: &Path) -> Result<String, RegistryError> {
 }
 
 /// Whether `id` can name a folder: no separators, no `..`.
-fn safe_segment(id: &str) -> bool {
+pub(crate) fn safe_segment(id: &str) -> bool {
     !id.is_empty() && !id.contains(['/', '\\']) && id != "." && id != ".." && !id.contains("..")
 }

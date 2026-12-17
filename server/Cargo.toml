@@ -31,6 +31,11 @@ portable-pty = "0.9"
 aes-gcm = "0.10"
 jiff = "1"
 semver = { version = "1", features = ["serde"] }
+# Package archives (PRD 2.0 §4.1): digest, encoding and unpacking.
+sha2 = "0.10"
+base64 = "0.22"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
 
 api-types = { path = "crates/api-types" }
 # The versioned host protocol, shared with the UI (ADR 0025).

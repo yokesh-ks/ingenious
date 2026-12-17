@@ -1,15 +1,18 @@
-//! `ingenious search`, `info` and `list` (PRD 2.0 §4.1): read a package
-//! registry and the installed packages from the command line.
+//! `ingenious search`, `info`, `list`, `install`, `update` and `remove`
+//! (PRD 2.0 §4.1): read a package registry and manage the installed
+//! packages from the command line.
 //!
 //! The registry is `--registry <folder or git URL>`, or the
 //! `INGENIOUS_REGISTRY` environment variable. A git URL is cloned once into
 //! the data folder and brought up to date on each use. Installed packages
-//! live in `<data folder>/packages`.
+//! live in `<data folder>/packages`, with the `ingenious.lock` of what is
+//! installed; every archive is checked against its published integrity.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use packages::{installed, Manifest, PackageInfo, Registry, Summary};
+use packages::{installed, Change, Manifest, PackageInfo, Registry, Store, Summary};
+use semver::VersionReq;
 
 /// The environment variable that names the registry when `--registry` is
 /// not given.
@@ -40,6 +43,26 @@ pub enum PackageCommand {
     },
     /// List the installed packages
     List,
+    /// Install a package and what it needs, checking each archive
+    Install {
+        /// The package's id or name, optionally with a version range after
+        /// `@`, such as `dev.ingenious.dot-matrix@^1.2`
+        package: String,
+        #[command(flatten)]
+        source: Source,
+    },
+    /// Move installed packages to their newest compatible version
+    Update {
+        /// One package's id or name; every installed package when left out
+        package: Option<String>,
+        #[command(flatten)]
+        source: Source,
+    },
+    /// Remove an installed package
+    Remove {
+        /// The package's id
+        package: String,
+    },
 }
 
 /// The installed packages' folder.
@@ -65,7 +88,73 @@ pub fn run(command: &PackageCommand, data_dir: &Path) -> Result<String, String> 
             let found = installed(&installed_dir(data_dir)).map_err(|e| e.to_string())?;
             Ok(render_list(&found))
         }
+        PackageCommand::Install { package, source } => {
+            let registry = open(source, data_dir)?;
+            let (name, req) = parse_spec(package)?;
+            let id = registry.info(name).map_err(|e| e.to_string())?.id;
+            let store = Store::new(&installed_dir(data_dir));
+            let changes = store
+                .install(&registry, &id, &req)
+                .map_err(|e| e.to_string())?;
+            Ok(render_changes(
+                &changes,
+                &format!("{id} is already installed."),
+            ))
+        }
+        PackageCommand::Update { package, source } => {
+            let registry = open(source, data_dir)?;
+            let id = match package {
+                Some(name) => Some(registry.info(name).map_err(|e| e.to_string())?.id),
+                None => None,
+            };
+            let store = Store::new(&installed_dir(data_dir));
+            let changes = store
+                .update(&registry, id.as_deref())
+                .map_err(|e| e.to_string())?;
+            Ok(render_changes(&changes, "Everything is up to date."))
+        }
+        PackageCommand::Remove { package } => {
+            let store = Store::new(&installed_dir(data_dir));
+            let changes = store.remove(package).map_err(|e| e.to_string())?;
+            Ok(render_changes(&changes, ""))
+        }
     }
+}
+
+/// Splits `id@range` into the package and its range; `*` when no range is
+/// given. A leading `@` belongs to a scoped name.
+pub fn parse_spec(spec: &str) -> Result<(&str, VersionReq), String> {
+    let split = spec
+        .char_indices()
+        .skip(1)
+        .filter(|(_, c)| *c == '@')
+        .map(|(i, _)| i)
+        .last();
+    match split {
+        None => Ok((spec, VersionReq::STAR)),
+        Some(at) => {
+            let range = &spec[at + 1..];
+            let req = VersionReq::parse(range)
+                .map_err(|e| format!("`{range}` is not a version range: {e}"))?;
+            Ok((&spec[..at], req))
+        }
+    }
+}
+
+/// One line per change, or `nothing` when there were none.
+pub fn render_changes(changes: &[Change], nothing: &str) -> String {
+    if changes.is_empty() {
+        return nothing.to_owned();
+    }
+    changes
+        .iter()
+        .map(|change| match change {
+            Change::Added { id, version } => format!("added    {id} {version}"),
+            Change::Updated { id, from, to } => format!("updated  {id} {from} -> {to}"),
+            Change::Removed { id, version } => format!("removed  {id} {version}"),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Opens the registry `source` names, fetching a git one first.
@@ -326,6 +415,86 @@ mod tests {
             run(&PackageCommand::List, &data).unwrap(),
             "dev.ingenious.dot-matrix  1.0.0"
         );
+    }
+
+    /// Publishes a real archive for `version` of dot-matrix in `root`,
+    /// with the manifest's integrity set to match.
+    fn publish_archive(root: &Path, version: &str) {
+        let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut builder = tar::Builder::new(gz);
+        let text = format!("export const v = '{version}';");
+        let mut header = tar::Header::new_gnu();
+        header.set_size(text.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, "dist/index.js", text.as_bytes())
+            .unwrap();
+        let bytes = builder.into_inner().unwrap().finish().unwrap();
+        let dir = root.join(format!("packages/dev.ingenious.dot-matrix/{version}"));
+        std::fs::write(dir.join("package.tar.gz"), &bytes).unwrap();
+        let mut m = manifest("dev.ingenious.dot-matrix", version, json!({}));
+        m["integrity"] = json!(packages::digest("sha256-", &bytes).unwrap());
+        write(&dir.join("ingenious.package.json"), m);
+    }
+
+    #[test]
+    fn install_update_and_remove_from_the_command_line() {
+        let root = registry("manage");
+        publish_archive(&root, "1.0.0");
+        publish_archive(&root, "1.1.0");
+        let data = folder("manage-data");
+        let install = |package: &str| {
+            run(
+                &PackageCommand::Install {
+                    package: package.into(),
+                    source: source(&root),
+                },
+                &data,
+            )
+        };
+        assert_eq!(
+            install("@ingenious/dot-matrix@=1.0.0").unwrap(),
+            "added    dev.ingenious.dot-matrix 1.0.0"
+        );
+        assert_eq!(
+            install("dev.ingenious.dot-matrix@=1.0.0").unwrap(),
+            "dev.ingenious.dot-matrix is already installed."
+        );
+        assert!(install("dev.ingenious.dot-matrix@one")
+            .unwrap_err()
+            .contains("is not a version range"));
+        let update = PackageCommand::Update {
+            package: None,
+            source: source(&root),
+        };
+        assert_eq!(
+            run(&update, &data).unwrap(),
+            "updated  dev.ingenious.dot-matrix 1.0.0 -> 1.1.0"
+        );
+        assert_eq!(run(&update, &data).unwrap(), "Everything is up to date.");
+        assert_eq!(
+            run(&PackageCommand::List, &data).unwrap(),
+            "dev.ingenious.dot-matrix  1.1.0"
+        );
+        let remove = PackageCommand::Remove {
+            package: "dev.ingenious.dot-matrix".into(),
+        };
+        assert_eq!(
+            run(&remove, &data).unwrap(),
+            "removed  dev.ingenious.dot-matrix 1.1.0"
+        );
+        assert!(run(&remove, &data)
+            .unwrap_err()
+            .contains("is not installed"));
+    }
+
+    #[test]
+    fn a_spec_splits_at_the_last_at_sign() {
+        assert_eq!(parse_spec("a.b").unwrap(), ("a.b", VersionReq::STAR));
+        assert_eq!(parse_spec("@scope/x").unwrap().0, "@scope/x");
+        let (name, req) = parse_spec("@scope/x@^1.2").unwrap();
+        assert_eq!((name, req.to_string()), ("@scope/x", "^1.2".to_owned()));
     }
 
     #[test]

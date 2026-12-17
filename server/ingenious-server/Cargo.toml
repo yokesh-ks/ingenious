@@ -31,6 +31,7 @@ agent.workspace = true
 reqwest.workspace = true
 utils.workspace = true
 packages.workspace = true
+semver.workspace = true
 futures-util.workspace = true
 tokio-tungstenite.workspace = true
 two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
@@ -42,3 +43,6 @@ csv = "1"
 [dev-dependencies]
 jiff.workspace = true
 reqwest.workspace = true
+# Building package archives for the install tests.
+flate2.workspace = true
+tar.workspace = true

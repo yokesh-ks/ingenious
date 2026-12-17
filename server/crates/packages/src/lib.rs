@@ -7,15 +7,18 @@
 //! documented in `docs/packages/manifest.md`.
 //!
 //! [`resolve`] turns dependency ranges into exact versions, and
-//! [`Lockfile`] records them in `ingenious.lock`.
+//! [`Lockfile`] records them in `ingenious.lock`. [`Store`] installs,
+//! updates and removes packages, checking each archive's integrity.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod install;
 pub mod lock;
 pub mod registry;
 pub mod resolve;
 
+pub use install::{digest, Change, InstallError, Store, ARCHIVE_FILE};
 pub use lock::{LockError, LockedPackage, Lockfile, LOCK_FILE};
 pub use registry::{installed, PackageInfo, Registry, RegistryError, Summary};
 pub use resolve::{resolve, Index, MemoryIndex, Release, ResolveError};
