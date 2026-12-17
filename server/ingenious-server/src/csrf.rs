@@ -45,6 +45,12 @@ fn verdict(method: &Method, path: &str, headers: &HeaderMap) -> Result<(), &'sta
     if !writes(method, headers) || path.starts_with(PREVIEW_PREFIX) {
         return Ok(());
     }
+    // A claim is only as good as the one-time pairing code in it, which
+    // another site cannot know. The browser extension sends it from its
+    // own origin, before it has a token (#580).
+    if *method == Method::POST && path == crate::pairing::CLAIM_PATH {
+        return Ok(());
+    }
     // A browser cannot add this header to a cross-site request without a
     // preflight. The host grants one only for the agent event routes,
     // which check the token themselves; elsewhere the guard checks it.
@@ -173,6 +179,16 @@ mod tests {
         ];
         assert!(verdict(&Method::GET, "/api/sessions", &headers(&evil)).is_ok());
         assert!(verdict(&post, "/preview/s/3000/api", &headers(&evil)).is_ok());
+        // A pairing claim carries its own one-time code.
+        let extension = [
+            ("host", "127.0.0.1:7777"),
+            (
+                "origin",
+                "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+            ),
+        ];
+        assert!(verdict(&post, "/api/pairing/claim", &headers(&extension)).is_ok());
+        assert!(verdict(&post, "/api/pairing/refresh", &headers(&extension)).is_err());
         let mut ws = evil.to_vec();
         ws.push(("upgrade", "websocket"));
         assert!(verdict(&Method::GET, "/api/ws", &headers(&ws)).is_err());

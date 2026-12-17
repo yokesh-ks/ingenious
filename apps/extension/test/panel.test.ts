@@ -33,5 +33,8 @@ test("a refused panel setting is reported, not thrown", async () => {
 test("an unpaired panel says how to pair", () => {
   const text = statusText({ kind: "unpaired" });
   assert.equal(text.title, "Not paired yet");
-  assert.ok(text.detail.includes("Pair this browser"));
+  assert.ok(text.detail.includes("Settings → Pairing"));
+  const pairing = { host: "http://127.0.0.1:3000", deviceId: "d1", token: "t1", pairedAt: 0 };
+  assert.ok(statusText({ kind: "paired", pairing, granted: [] }).detail.includes("Remote Control"));
+  assert.equal(statusText({ kind: "revoked", host: pairing.host }).title, "Unpaired on the host");
 });

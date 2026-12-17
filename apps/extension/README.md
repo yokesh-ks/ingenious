@@ -8,8 +8,9 @@ with the local host through Settings → Pairing. Work is tracked by Epic
 It is a Manifest V3 extension written in TypeScript with no framework and
 no runtime dependencies, compiled by `tsc` alone
 ([ADR 0031](../../docs/decisions/0031-build-the-chrome-extension-with-typescript-and-no-framework.md)).
-So far it has a toolbar button that opens a side panel; pairing, chat,
-capture and browser actions come with the stories under the epic.
+So far it has a toolbar button that opens a side panel, and pairing with
+the host; chat, capture and browser actions come with the stories under
+the epic.
 
 ## Build and load it
 
@@ -29,6 +30,24 @@ npm run build
 3. Choose **Load unpacked** and pick `apps/extension/dist`.
 4. Pin Ingenious from the extensions menu, then click its toolbar button.
    The side panel opens and says that this browser isn't paired yet.
+
+## Pair it with the host
+
+1. In Ingenious, open Settings → Pairing.
+2. Copy the pairing link, or just the code, into the side panel and
+   choose **Pair**. A code alone goes to the host on this computer at
+   `http://127.0.0.1:3000`; paste the whole link for another port or
+   computer. For another computer, Chrome first asks to let the extension
+   reach that address.
+3. The panel says **Paired**, and Settings → Pairing lists the browser as
+   "Chrome on" its system, with the kind **Browser extension**.
+
+The device token stays in `chrome.storage.local`, which only the
+extension reads; the host keeps only its hash. The panel checks the token
+when it opens and every minute while it stays open, so revoking the
+browser in Settings → Pairing disconnects it: the panel forgets the token
+and says the browser was revoked. See
+[docs/pairing.md](../../docs/pairing.md#the-chrome-extension).
 
 After a rebuild, click the reload button on the extension's card.
 
@@ -52,7 +71,7 @@ files, and it may ask only for the permissions on the allow-list in
 | `src/manifest.json` | The manifest, copied into `dist/` |
 | `src/background.ts` | The service worker |
 | `src/sidepanel/` | The side panel page, its script and its style |
-| `src/lib/` | Logic shared by the pages, tested without Chrome |
+| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage and the panel's state |
 | `src/chrome.d.ts` | The Chrome API calls the extension makes |
 | `tools/manifest-check.ts` | The build's manifest check and permission allow-list |
 | `scripts/` | The build and lint scripts |

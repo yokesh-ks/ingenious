@@ -11,6 +11,9 @@ Ingenious host on this machine (PRD 2.0 §15).
 - The device posts the code and a name to `POST /api/pairing/claim`. The
   host answers with a device id and a token, shown only this once. The
   host keeps only the token's SHA-256.
+- The claim is the one write the host takes from another site's page
+  without a token, since the one-time code is its proof. The Chrome
+  extension claims from its own origin this way.
 
 ## Paired devices
 
@@ -22,6 +25,17 @@ Ingenious host on this machine (PRD 2.0 §15).
   closes its open connections at once, WebSockets and event streams
   included. A revoked device stays in the list so you can see it was
   revoked; pairing it again gives it a new token.
+
+## The Chrome extension
+
+Paste the link, or the code alone for the host on this computer, into the
+extension's side panel. It claims the code with the platform `extension`,
+keeps the token in the extension's own storage, and shakes hands with it
+when the panel opens and every minute while it stays open. When the host
+answers 401 (from another computer) or answers for no device (from this
+one), the extension forgets the token and says the browser was revoked.
+Unpair in the panel revokes the device on the host when the panel can
+reach the host on its own computer, and forgets it either way.
 
 ## Network access
 

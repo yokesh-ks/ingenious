@@ -46,7 +46,7 @@ pub const CODE_TTL_MS: i64 = 10 * 60 * 1000;
 const NETWORK_SETTING: &str = "pairing.network";
 
 /// The path a device posts its code to.
-const CLAIM_PATH: &str = "/api/pairing/claim";
+pub(crate) const CLAIM_PATH: &str = "/api/pairing/claim";
 
 struct Code {
     secret: String,

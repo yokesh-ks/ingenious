@@ -16,7 +16,17 @@
       <section id="status" aria-live="polite">
         <h2 id="status-title"></h2>
         <p id="status-detail"></p>
+        <div class="actions">
+          <button id="retry" type="button" hidden>Try again</button>
+          <button id="unpair" type="button" hidden>Unpair</button>
+        </div>
       </section>
+      <form id="pair" hidden>
+        <label for="pair-input">Pairing link or code</label>
+        <input id="pair-input" name="pairing" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:3000/pair?code=…" />
+        <button id="pair-button" type="submit">Pair</button>
+        <p id="pair-error" role="alert" hidden></p>
+      </form>
     </main>
   </body>
 </html>

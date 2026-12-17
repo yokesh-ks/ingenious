@@ -3,8 +3,11 @@
 // permissions on the allow-list, and whose pages load only their own
 // scripts and styles. A new permission is added here, in review.
 
-export const ALLOWED_PERMISSIONS: readonly string[] = ["sidePanel"];
-export const ALLOWED_HOST_PERMISSIONS: readonly string[] = [];
+export const ALLOWED_PERMISSIONS: readonly string[] = ["sidePanel", "storage"];
+/** The host on this computer, on any port (docs/pairing.md). */
+export const ALLOWED_HOST_PERMISSIONS: readonly string[] = ["http://127.0.0.1/*", "http://localhost/*"];
+/** A host on another computer, asked for one origin at a time when pairing. */
+export const ALLOWED_OPTIONAL_HOST_PERMISSIONS: readonly string[] = ["http://*/*", "https://*/*"];
 
 export interface Files {
   exists(path: string): boolean;
@@ -75,11 +78,18 @@ export function checkManifest(manifest: unknown, files: Files): string[] {
       problems.push(`permission "${permission}" is not on the allow-list in tools/manifest-check.ts`);
     }
   }
-  const hosts = strings(manifest.host_permissions);
-  if (hosts === undefined) problems.push("host_permissions must be a list of strings");
-  for (const host of hosts ?? []) {
-    if (!ALLOWED_HOST_PERMISSIONS.includes(host)) {
-      problems.push(`host permission "${host}" is not on the allow-list in tools/manifest-check.ts`);
+  const lists: [string, string, readonly string[]][] = [
+    ["host_permissions", "host permission", ALLOWED_HOST_PERMISSIONS],
+    ["optional_host_permissions", "optional host permission", ALLOWED_OPTIONAL_HOST_PERMISSIONS],
+    ["optional_permissions", "optional permission", []],
+  ];
+  for (const [key, label, allowed] of lists) {
+    const hosts = strings(manifest[key]);
+    if (hosts === undefined) problems.push(`${key} must be a list of strings`);
+    for (const host of hosts ?? []) {
+      if (!allowed.includes(host)) {
+        problems.push(`${label} "${host}" is not on the allow-list in tools/manifest-check.ts`);
+      }
     }
   }
 

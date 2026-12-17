@@ -22,4 +22,28 @@ declare namespace chrome {
     }
     function setPanelBehavior(behavior: PanelBehavior): Promise<void>;
   }
+
+  namespace storage {
+    interface StorageArea {
+      get(key: string): Promise<Record<string, unknown>>;
+      set(items: Record<string, unknown>): Promise<void>;
+      remove(key: string): Promise<void>;
+    }
+    interface StorageChange {
+      oldValue?: unknown;
+      newValue?: unknown;
+    }
+    const local: StorageArea;
+    const onChanged: {
+      addListener(callback: (changes: Record<string, StorageChange>, areaName: string) => void): void;
+    };
+  }
+
+  namespace permissions {
+    interface Permissions {
+      origins?: string[];
+      permissions?: string[];
+    }
+    function request(permissions: Permissions): Promise<boolean>;
+  }
 }
