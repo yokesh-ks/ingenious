@@ -31,6 +31,8 @@ pub enum Route {
         Home {},
         #[route("/work")]
         Work {},
+        #[route("/work/views/:id")]
+        WorkView { id: String },
         #[route("/work/:page")]
         WorkSpace { page: String },
         #[route("/chat")]
@@ -98,6 +100,11 @@ fn Home() -> Element {
 #[component]
 fn Work() -> Element {
     rsx! { crate::work::WorkPage {} }
+}
+
+#[component]
+fn WorkView(id: String) -> Element {
+    rsx! { crate::work::WorkViewPage { id } }
 }
 
 #[component]

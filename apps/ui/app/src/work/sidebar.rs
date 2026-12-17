@@ -3,7 +3,7 @@
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::Project;
+use protocol::types::{Project, WorkView};
 
 use crate::app::Route;
 use crate::host::use_host;
@@ -78,11 +78,18 @@ pub fn WorkSidebar() -> Element {
             (Some(id.clone()), Some(session_id.clone()), None)
         }
         Route::WorkSpace { page } => (None, None, Some(page.clone())),
+        Route::WorkView { .. } => (None, None, Some(WORKSPACE[1].slug.to_owned())),
         _ => (None, None, None),
     };
+    let open_view = match &route {
+        Route::WorkView { id } => Some(id.clone()),
+        _ => None,
+    };
     let list = projects.read().clone().flatten().unwrap_or_default();
+    let saved = super::views::use_views();
+    let views = saved.read().clone().flatten().unwrap_or_default();
     rsx! {
-        WorkSidebarView { projects: list, current, open_session, page }
+        WorkSidebarView { projects: list, current, open_session, page, views, open_view }
     }
 }
 
@@ -93,6 +100,8 @@ pub fn WorkSidebarView(
     current: Option<String>,
     open_session: Option<String>,
     page: Option<String>,
+    #[props(default)] views: Vec<WorkView>,
+    #[props(default)] open_view: Option<String>,
 ) -> Element {
     let mut workspace_open = use_signal(|| true);
     let mut repositories_open = use_signal(|| true);
@@ -119,6 +128,19 @@ pub fn WorkSidebarView(
                                     to: Route::WorkSpace { page: entry.slug.to_owned() },
                                     class: if page.as_deref() == Some(entry.slug) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
                                     {t(entry.label)}
+                                }
+                                if entry.slug == WORKSPACE[1].slug && !views.is_empty() {
+                                    ul { class: "ml-4 border-l pl-2", "data-block": "views",
+                                        for view in views.iter() {
+                                            li { key: "{view.id}",
+                                                Link {
+                                                    to: Route::WorkView { id: view.id.clone() },
+                                                    class: if open_view.as_deref() == Some(view.id.as_str()) { NAV_ITEM_ACTIVE } else { NAV_ITEM },
+                                                    {view.name.clone()}
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -274,6 +296,8 @@ pub fn WorkspacePageView(page: String) -> Element {
             h1 { class: "font-display text-2xl font-bold", {t(entry.label)} }
             if entry.slug == WORKSPACE[0].slug {
                 super::workflow::RepositoriesPage {}
+            } else if entry.slug == WORKSPACE[1].slug {
+                super::views::ViewsPage {}
             } else {
                 p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }
             }
@@ -318,6 +342,15 @@ mod tests {
                 current: None,
                 open_session: None,
                 page: Some("milestones".into()),
+                views: vec![WorkView {
+                    id: "v1".into(),
+                    name: "Bugs this week".into(),
+                    filters: Default::default(),
+                    display: Default::default(),
+                    created_at: 0,
+                    updated_at: 0,
+                }],
+                open_view: None,
             }
         }
     }
@@ -352,6 +385,12 @@ mod tests {
         assert!(html.contains("data-repository=\"p1\""));
         assert!(html.contains("data-repository=\"p2\""));
         assert!(html.contains(">alpha<") && html.contains(">beta<"));
+        let views = html.find("data-block=\"views\"").expect("saved views");
+        assert!(views > html.find("href=\"/work/views\"").unwrap() && views < repositories);
+        assert!(html.contains("href=\"/work/views/v1\""), "{html}");
+        assert!(html.contains(">Bugs this week<"), "{html}");
+        let route: Route = "/work/views/v1".parse().expect("routes");
+        assert_eq!(route, Route::WorkView { id: "v1".into() });
     }
 
     #[test]

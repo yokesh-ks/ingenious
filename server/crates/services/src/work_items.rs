@@ -2,8 +2,8 @@
 //! tracker's tasks, recording each change in the item's activity.
 
 use api_types::{
-    CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemPriority,
-    WorkItemState, WorkStateGroup,
+    CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemFilters,
+    WorkItemPriority, WorkItemQuery, WorkItemState, WorkOrderBy, WorkStateGroup,
 };
 use db::work_items::{self as store, ActivityRow, Change, WorkItemRow};
 use db::DbError;
@@ -109,7 +109,7 @@ fn clean_labels(labels: &[String]) -> Result<String, WorkItemError> {
     Ok(serde_json::to_string(&kept).unwrap_or_else(|_| "[]".into()))
 }
 
-fn clean_date(date: Option<String>) -> Result<Option<String>, WorkItemError> {
+pub(crate) fn clean_date(date: Option<String>) -> Result<Option<String>, WorkItemError> {
     let Some(date) = date.map(|d| d.trim().to_owned()).filter(|d| !d.is_empty()) else {
         return Ok(None);
     };
@@ -273,6 +273,95 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<WorkItem, WorkItemError>
 /// Every work item, most recently changed first.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<WorkItem>, WorkItemError> {
     Ok(store::list(pool).await?.into_iter().map(item).collect())
+}
+
+/// Whether `item` passes every filter set in `filters`.
+pub fn matches(filters: &WorkItemFilters, item: &WorkItem) -> bool {
+    let within = |date: &Option<String>, from: &Option<String>, to: &Option<String>| {
+        if from.is_none() && to.is_none() {
+            return true;
+        }
+        let Some(date) = date else {
+            return false;
+        };
+        from.as_ref().is_none_or(|from| date >= from) && to.as_ref().is_none_or(|to| date <= to)
+    };
+    (filters.states.is_empty() || filters.states.contains(&item.state))
+        && (filters.priorities.is_empty() || filters.priorities.contains(&item.priority))
+        && (filters.labels.is_empty()
+            || filters.labels.iter().any(|want| {
+                item.labels
+                    .iter()
+                    .any(|l| l.eq_ignore_ascii_case(want.trim()))
+            }))
+        && (filters.item_types.is_empty()
+            || filters
+                .item_types
+                .iter()
+                .any(|t| t.trim().eq_ignore_ascii_case(&item.item_type)))
+        && (filters.project_ids.is_empty()
+            || item
+                .project_id
+                .as_ref()
+                .is_some_and(|p| filters.project_ids.contains(p)))
+        && within(&item.start_date, &filters.start_from, &filters.start_to)
+        && within(&item.due_date, &filters.due_from, &filters.due_to)
+}
+
+/// How urgent a priority is: smaller is more urgent.
+fn urgency(priority: WorkItemPriority) -> usize {
+    WorkItemPriority::ALL
+        .iter()
+        .position(|p| *p == priority)
+        .unwrap_or(usize::MAX)
+}
+
+/// Puts `items` in the order `by` names. Ties fall back to the item's
+/// number, so the order is stable.
+pub fn order(items: &mut [WorkItem], by: WorkOrderBy) {
+    items.sort_by(|a, b| {
+        let first = match by {
+            WorkOrderBy::Updated => b.updated_at.cmp(&a.updated_at),
+            WorkOrderBy::Created => b.created_at.cmp(&a.created_at),
+            WorkOrderBy::Priority => urgency(a.priority).cmp(&urgency(b.priority)),
+            WorkOrderBy::DueDate => match (&a.due_date, &b.due_date) {
+                (Some(x), Some(y)) => x.cmp(y),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => std::cmp::Ordering::Equal,
+            },
+            WorkOrderBy::Number => a.number.cmp(&b.number),
+        };
+        first.then(a.number.cmp(&b.number))
+    });
+}
+
+/// Checks that each date in `filters` is a date.
+pub fn check_filters(filters: &WorkItemFilters) -> Result<(), WorkItemError> {
+    for date in [
+        &filters.start_from,
+        &filters.start_to,
+        &filters.due_from,
+        &filters.due_to,
+    ] {
+        clean_date(date.clone())?;
+    }
+    Ok(())
+}
+
+/// The work items that pass `query.filters`, in its order.
+pub async fn query(
+    pool: &SqlitePool,
+    query: WorkItemQuery,
+) -> Result<Vec<WorkItem>, WorkItemError> {
+    check_filters(&query.filters)?;
+    let mut items: Vec<WorkItem> = list(pool)
+        .await?
+        .into_iter()
+        .filter(|item| matches(&query.filters, item))
+        .collect();
+    order(&mut items, query.order_by);
+    Ok(items)
 }
 
 /// Notes a change of `field` from `old` to `new` when they differ.
@@ -684,5 +773,125 @@ mod tests {
         )
         .await;
         assert!(matches!(elsewhere, Err(WorkItemError::Invalid(_))));
+    }
+
+    #[tokio::test]
+    async fn filters_combine_and_the_order_is_chosen() {
+        let pool = pool().await;
+        let project = db::upsert_project(&pool, "/tmp/q", "q", 1)
+            .await
+            .unwrap()
+            .id;
+        let make = |title: &str,
+                    state: WorkItemState,
+                    priority: WorkItemPriority,
+                    labels: &[&str],
+                    due: Option<&str>,
+                    in_repo: bool| CreateWorkItemRequest {
+            title: title.into(),
+            state: Some(state),
+            priority: Some(priority),
+            labels: Some(labels.iter().map(|l| l.to_string()).collect()),
+            due_date: due.map(String::from),
+            project_id: in_repo.then(|| project.clone()),
+            item_type: Some(
+                if labels.contains(&"bug") {
+                    "bug"
+                } else {
+                    "task"
+                }
+                .into(),
+            ),
+            ..Default::default()
+        };
+        use WorkItemPriority as P;
+        use WorkItemState as S;
+        for (n, request) in [
+            make("one", S::Todo, P::Low, &["api"], Some("2027-01-10"), true),
+            make(
+                "two",
+                S::Todo,
+                P::Urgent,
+                &["bug", "api"],
+                Some("2027-01-05"),
+                false,
+            ),
+            make("three", S::Done, P::High, &["ui"], None, true),
+            make(
+                "four",
+                S::InProgress,
+                P::Medium,
+                &[],
+                Some("2027-02-01"),
+                true,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            create(&pool, request, n as i64).await.unwrap();
+        }
+        let titles = |items: Vec<WorkItem>| items.into_iter().map(|i| i.title).collect::<Vec<_>>();
+
+        let all = query(&pool, WorkItemQuery::default()).await.unwrap();
+        assert_eq!(titles(all), vec!["four", "three", "two", "one"]);
+
+        let todo_api = WorkItemQuery {
+            filters: WorkItemFilters {
+                states: vec![S::Todo],
+                labels: vec!["API".into()],
+                ..Default::default()
+            },
+            order_by: WorkOrderBy::Priority,
+        };
+        assert_eq!(
+            titles(query(&pool, todo_api).await.unwrap()),
+            vec!["two", "one"]
+        );
+
+        let in_repo_due = WorkItemQuery {
+            filters: WorkItemFilters {
+                project_ids: vec![project.clone()],
+                due_from: Some("2027-01-06".into()),
+                due_to: Some("2027-01-31".into()),
+                ..Default::default()
+            },
+            order_by: WorkOrderBy::DueDate,
+        };
+        assert_eq!(
+            titles(query(&pool, in_repo_due).await.unwrap()),
+            vec!["one"]
+        );
+
+        let bugs = WorkItemQuery {
+            filters: WorkItemFilters {
+                item_types: vec!["bug".into()],
+                priorities: vec![P::Urgent, P::High],
+                ..Default::default()
+            },
+            order_by: WorkOrderBy::Number,
+        };
+        assert_eq!(titles(query(&pool, bugs).await.unwrap()), vec!["two"]);
+
+        let by_due = WorkItemQuery {
+            order_by: WorkOrderBy::DueDate,
+            ..Default::default()
+        };
+        assert_eq!(
+            titles(query(&pool, by_due).await.unwrap()),
+            vec!["two", "one", "four", "three"]
+        );
+
+        let bad = WorkItemQuery {
+            filters: WorkItemFilters {
+                due_to: Some("soon".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(matches!(
+            query(&pool, bad).await,
+            Err(WorkItemError::Invalid(_))
+        ));
     }
 }

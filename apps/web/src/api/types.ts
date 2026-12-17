@@ -247,6 +247,32 @@ export type UpdateWorkStateRequest = { name?: string, group?: WorkStateGroup, };
 
 export type ReorderWorkStatesRequest = { ids: Array<string>, };
 
+export type WorkItemFilters = { states: Array<WorkItemState>, priorities: Array<WorkItemPriority>, 
+/**
+ * An item shows when it has any of these labels.
+ */
+labels: Array<string>, item_types: Array<string>, 
+/**
+ * Repositories, by project id.
+ */
+project_ids: Array<string>, start_from: string | null, start_to: string | null, due_from: string | null, due_to: string | null, };
+
+export type WorkGroupBy = "none" | "state" | "priority" | "label";
+
+export type WorkOrderBy = "updated" | "created" | "priority" | "due_date" | "number";
+
+export type WorkProperty = "state" | "priority" | "labels" | "item_type" | "start_date" | "due_date" | "estimate";
+
+export type WorkViewDisplay = { group_by: WorkGroupBy, order_by: WorkOrderBy, properties: Array<WorkProperty>, };
+
+export type WorkItemQuery = { filters: WorkItemFilters, order_by: WorkOrderBy, };
+
+export type WorkView = { id: string, name: string, filters: WorkItemFilters, display: WorkViewDisplay, created_at: bigint, updated_at: bigint, };
+
+export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
+
+export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };
+
 export type CreateWorkItemRequest = { title: string, description?: string, state?: WorkItemState, priority?: WorkItemPriority, labels?: Array<string>, start_date?: string, due_date?: string, estimate?: number, item_type?: string, project_id?: string, 
 /**
  * A state of the repository's workflow; without one, the item takes

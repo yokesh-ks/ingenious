@@ -193,6 +193,18 @@ pub fn crumbs(route: &Route, section: Option<Section>, project: Option<String>) 
                     .then(|| Route::Project { id: id.clone() }),
             },
         ],
+        Route::WorkView { .. } => vec![
+            Crumb {
+                text: t(Section::Work.label()),
+                to: Some(Route::Work {}),
+            },
+            Crumb {
+                text: t(crate::work::sidebar::WORKSPACE[1].label),
+                to: Some(Route::WorkSpace {
+                    page: crate::work::sidebar::WORKSPACE[1].slug.to_owned(),
+                }),
+            },
+        ],
         Route::WorkSpace { page } => {
             let mut out = vec![Crumb {
                 text: t(Section::Work.label()),

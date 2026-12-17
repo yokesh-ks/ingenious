@@ -1,21 +1,23 @@
 //! HTTP API for work items (PRD 2.0 §8.1): list, create, read, change and
 //! delete them, and read what changed; and each repository's workflow of
-//! states (#484).
+//! states (#484); filtered queries and saved Views (#487).
 
 use std::sync::Arc;
 
 use api_types::{
-    CreateWorkItemRequest, CreateWorkStateRequest, ReorderWorkStatesRequest, UpdateWorkItemRequest,
-    UpdateWorkStateRequest, WorkItem, WorkItemActivity, WorkState,
+    CreateWorkItemRequest, CreateWorkStateRequest, CreateWorkViewRequest, ReorderWorkStatesRequest,
+    UpdateWorkItemRequest, UpdateWorkStateRequest, UpdateWorkViewRequest, WorkItem,
+    WorkItemActivity, WorkItemQuery, WorkState, WorkView,
 };
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, patch, put},
+    routing::{get, patch, post, put},
     Json, Router,
 };
 use services::work_items::{self, WorkItemError};
 use services::work_states::{self, WorkStateError};
+use services::work_views::{self, WorkViewError};
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -30,6 +32,26 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/projects/{id}/work-states/order", put(reorder_states))
         .route("/work-states/{id}", patch(update_state))
+        .route("/work-items/query", post(query))
+        .route("/work-views", get(list_views).post(create_view))
+        .route(
+            "/work-views/{id}",
+            get(read_view).patch(update_view).delete(delete_view),
+        )
+}
+
+impl From<WorkViewError> for ApiFailure {
+    fn from(err: WorkViewError) -> Self {
+        let status = match &err {
+            WorkViewError::NotFound => StatusCode::NOT_FOUND,
+            WorkViewError::Invalid(_) => StatusCode::BAD_REQUEST,
+            WorkViewError::Db(e) => {
+                tracing::error!(error = %e, "database error");
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+        };
+        ApiFailure::new(status, err.to_string())
+    }
 }
 
 impl From<WorkStateError> for ApiFailure {
@@ -104,6 +126,52 @@ async fn activity(
     Path(id): Path<String>,
 ) -> ApiResult<Vec<WorkItemActivity>> {
     Ok(Json(work_items::activity(&state.db, &id).await?))
+}
+
+/// The items that pass the filters, in the order asked for.
+async fn query(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<WorkItemQuery>,
+) -> ApiResult<Vec<WorkItem>> {
+    Ok(Json(work_items::query(&state.db, body).await?))
+}
+
+async fn list_views(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkView>> {
+    Ok(Json(work_views::list(&state.db).await?))
+}
+
+async fn read_view(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkView> {
+    Ok(Json(work_views::get(&state.db, &id).await?))
+}
+
+async fn create_view(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWorkViewRequest>,
+) -> ApiResult<WorkView> {
+    Ok(Json(
+        work_views::create(&state.db, body, services::projects::now_ms()).await?,
+    ))
+}
+
+async fn update_view(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<UpdateWorkViewRequest>,
+) -> ApiResult<WorkView> {
+    Ok(Json(
+        work_views::update(&state.db, &id, body, services::projects::now_ms()).await?,
+    ))
+}
+
+async fn delete_view(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_views::delete(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The repository's workflow in order; the default one on first read.
@@ -257,5 +325,55 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(bad.into_response().status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn the_api_queries_items_and_keeps_views() {
+        let state = state().await;
+        for title in ["Write docs", "Fix bug"] {
+            let _ = create(
+                State(state.clone()),
+                Json(CreateWorkItemRequest {
+                    title: title.into(),
+                    item_type: Some(if title.contains("bug") { "bug" } else { "task" }.into()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap();
+        }
+        let body: WorkItemQuery =
+            serde_json::from_str(r#"{"filters": {"item_types": ["bug"]}, "order_by": "number"}"#)
+                .unwrap();
+        let Json(found) = query(State(state.clone()), Json(body)).await.unwrap();
+        assert_eq!(
+            found.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(),
+            vec!["Fix bug"]
+        );
+
+        let made: CreateWorkViewRequest = serde_json::from_str(
+            r#"{"name": "Bugs", "filters": {"item_types": ["bug"]}, "display": {"group_by": "state"}}"#,
+        )
+        .unwrap();
+        let Json(view) = create_view(State(state.clone()), Json(made)).await.unwrap();
+        let Json(views) = list_views(State(state.clone())).await.unwrap();
+        assert_eq!(views, vec![view.clone()]);
+        let Json(read) = read_view(State(state.clone()), Path(view.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(read.display.group_by, api_types::WorkGroupBy::State);
+        let patch: UpdateWorkViewRequest = serde_json::from_str(r#"{"name": "All bugs"}"#).unwrap();
+        let Json(renamed) = update_view(State(state.clone()), Path(view.id.clone()), Json(patch))
+            .await
+            .unwrap();
+        assert_eq!(renamed.name, "All bugs");
+        assert_eq!(
+            delete_view(State(state.clone()), Path(view.id.clone()))
+                .await
+                .unwrap(),
+            StatusCode::NO_CONTENT
+        );
+        let gone = read_view(State(state), Path(view.id)).await.unwrap_err();
+        assert_eq!(gone.into_response().status(), StatusCode::NOT_FOUND);
     }
 }

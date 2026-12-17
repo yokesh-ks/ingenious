@@ -11,6 +11,7 @@ mod schedules;
 mod search;
 mod sharing;
 mod work_items;
+mod work_views;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -28,6 +29,7 @@ pub use schedules::*;
 pub use search::*;
 pub use sharing::*;
 pub use work_items::*;
+pub use work_views::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
@@ -2344,6 +2346,15 @@ pub fn typescript_bindings() -> String {
         CreateWorkStateRequest::decl(&cfg),
         UpdateWorkStateRequest::decl(&cfg),
         ReorderWorkStatesRequest::decl(&cfg),
+        WorkItemFilters::decl(&cfg),
+        WorkGroupBy::decl(&cfg),
+        WorkOrderBy::decl(&cfg),
+        WorkProperty::decl(&cfg),
+        WorkViewDisplay::decl(&cfg),
+        WorkItemQuery::decl(&cfg),
+        WorkView::decl(&cfg),
+        CreateWorkViewRequest::decl(&cfg),
+        UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),
         UpdateWorkItemRequest::decl(&cfg),
         WorkItemActivity::decl(&cfg),

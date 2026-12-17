@@ -2,13 +2,14 @@
 //! and a panel to change an item's fields and read what changed (#483).
 
 pub mod sidebar;
+pub mod views;
 pub mod workflow;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemPriority,
-    WorkItemState,
+    CreateWorkItemRequest, UpdateWorkItemRequest, WorkItem, WorkItemActivity, WorkItemFilters,
+    WorkItemPriority, WorkItemQuery, WorkItemState, WorkProperty, WorkView, WorkViewDisplay,
 };
 
 use crate::host::use_host;
@@ -101,7 +102,7 @@ pub fn split_labels(text: &str) -> Vec<String> {
 }
 
 /// A date box's value: an empty box clears the date.
-fn date_value(text: String) -> Option<String> {
+pub(crate) fn date_value(text: String) -> Option<String> {
     let text = text.trim().to_owned();
     (!text.is_empty()).then_some(text)
 }
@@ -120,10 +121,24 @@ fn item_path(id: &str) -> String {
     format!("/api/work-items/{}", encode(id))
 }
 
+/// A saved View: read it, then show the list as it was saved.
 #[component]
-pub fn WorkPage() -> Element {
+pub fn WorkViewPage(id: String) -> Element {
+    let found = views::use_view(Some(id.clone()));
+    match found() {
+        Load::Reading => rsx! { p { class: "px-4 py-6 {NOTE}", {t("work.views.reading")} } },
+        Load::Failed(why) => rsx! { div { class: "px-4 py-6", Failure { text: Some(why) } } },
+        Load::Ready(view) => rsx! { WorkPage { key: "{id}", view } },
+    }
+}
+
+#[component]
+pub fn WorkPage(#[props(default)] view: Option<WorkView>) -> Element {
     let host = use_host();
     let mut items = use_signal(|| Load::<Vec<WorkItem>>::Reading);
+    let mut open_view = use_signal(|| view.clone());
+    let mut filters = use_signal(|| view.as_ref().map(|v| v.filters.clone()).unwrap_or_default());
+    let mut display = use_signal(|| view.as_ref().map(|v| v.display.clone()).unwrap_or_default());
     let mut selected = use_signal(|| None::<String>);
     let mut title = use_signal(String::new);
     let mut creating = use_signal(|| false);
@@ -132,11 +147,20 @@ pub fn WorkPage() -> Element {
     let read_host = host.clone();
     let _read = use_resource(move || {
         let host = read_host.clone();
+        let query = WorkItemQuery {
+            filters: filters(),
+            order_by: display().order_by,
+        };
         async move {
-            items.set(match host.get::<Vec<WorkItem>>("/api/work-items").await {
-                Ok(found) => Load::Ready(found),
-                Err(e) => Load::Failed(host_error(&e)),
-            });
+            items.set(
+                match host
+                    .post::<_, Vec<WorkItem>>("/api/work-items/query", &query)
+                    .await
+                {
+                    Ok(found) => Load::Ready(found),
+                    Err(e) => Load::Failed(host_error(&e)),
+                },
+            );
         }
     });
 
@@ -178,7 +202,21 @@ pub fn WorkPage() -> Element {
     rsx! {
         div { class: "flex h-full min-h-0 w-full",
             main { class: "mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-6",
-                h2 { class: "text-xl font-semibold", {t("work.page.title")} }
+                h2 { class: "text-xl font-semibold",
+                    {open_view().map(|v| v.name).unwrap_or_else(|| t("work.page.title"))}
+                }
+                views::WorkControls {
+                    filters: filters(),
+                    display: display(),
+                    onfilters: move |next: WorkItemFilters| filters.set(next),
+                    ondisplay: move |next: WorkViewDisplay| display.set(next),
+                }
+                views::SaveView {
+                    open: open_view(),
+                    filters: filters(),
+                    display: display(),
+                    onsaved: move |saved: WorkView| open_view.set(Some(saved)),
+                }
                 form {
                     class: "flex gap-2",
                     onsubmit: move |e| {
@@ -211,6 +249,7 @@ pub fn WorkPage() -> Element {
                 Failure { text: create_error() }
                 WorkList {
                     items: items(),
+                    display: display(),
                     selected: selected(),
                     onselect: move |id: String| selected.set(Some(id)),
                 }
@@ -278,9 +317,12 @@ fn RepositoryPicker(current: Option<String>, onpick: EventHandler<Option<String>
 #[component]
 pub fn WorkList(
     items: Load<Vec<WorkItem>>,
+    #[props(default)] display: WorkViewDisplay,
     selected: Option<String>,
     onselect: EventHandler<String>,
 ) -> Element {
+    let columns = display.properties.clone();
+    let span = (columns.len() + 2).to_string();
     match items {
         Load::Reading => rsx! { p { class: NOTE, {t("work.page.reading")} } },
         Load::Failed(why) => rsx! { Failure { text: Some(why) } },
@@ -291,19 +333,31 @@ pub fn WorkList(
                     tr {
                         th { class: "w-16 py-1 font-normal", {t("work.column.number")} }
                         th { class: "py-1 font-normal", {t("work.field.title")} }
-                        th { class: "py-1 font-normal", {t("work.field.state")} }
-                        th { class: "py-1 font-normal", {t("work.field.priority")} }
-                        th { class: "py-1 font-normal", {t("work.field.labels")} }
-                        th { class: "py-1 font-normal", {t("work.field.dueDate")} }
+                        for property in columns.iter().copied() {
+                            th { key: "{property.as_str()}", class: "py-1 font-normal", {views::property_label(property)} }
+                        }
                     }
                 }
-                tbody {
-                    for item in all {
-                        WorkRow {
-                            key: "{item.id}",
-                            open: selected.as_deref() == Some(item.id.as_str()),
-                            item,
-                            onselect,
+                for group in views::group_items(&all, display.group_by) {
+                    tbody { key: "{group.key}", "data-group": "{group.key}",
+                        if !group.heading.is_empty() {
+                            tr {
+                                th {
+                                    colspan: "{span}",
+                                    class: "pt-4 pb-1 text-xs font-semibold uppercase text-muted-foreground",
+                                    {group.heading.clone()}
+                                    span { class: "ml-2 font-normal", {group.items.len().to_string()} }
+                                }
+                            }
+                        }
+                        for item in group.items {
+                            WorkRow {
+                                key: "{group.key}-{item.id}",
+                                open: selected.as_deref() == Some(item.id.as_str()),
+                                columns: columns.clone(),
+                                item,
+                                onselect,
+                            }
                         }
                     }
                 }
@@ -313,7 +367,12 @@ pub fn WorkList(
 }
 
 #[component]
-fn WorkRow(item: WorkItem, open: bool, onselect: EventHandler<String>) -> Element {
+fn WorkRow(
+    item: WorkItem,
+    open: bool,
+    columns: Vec<WorkProperty>,
+    onselect: EventHandler<String>,
+) -> Element {
     let id = item.id.clone();
     rsx! {
         tr {
@@ -322,17 +381,35 @@ fn WorkRow(item: WorkItem, open: bool, onselect: EventHandler<String>) -> Elemen
             onclick: move |_| onselect.call(id.clone()),
             td { class: "py-2 {SMALL}", {tf("work.item.number", &[("number", &item.number.to_string())])} }
             td { class: "py-2 font-medium", "{item.title}" }
-            td { class: "py-2", {state_label(item.state)} }
-            td { class: "py-2", {priority_label(item.priority)} }
-            td { class: "py-2",
-                div { class: "flex flex-wrap gap-1",
-                    for label in item.labels.iter() {
-                        span { key: "{label}", class: CHIP, "{label}" }
-                    }
+            for property in columns.iter().copied() {
+                td { key: "{property.as_str()}", class: "py-2", {cell(&item, property)} }
+            }
+        }
+    }
+}
+
+/// What one column shows for an item.
+fn cell(item: &WorkItem, property: WorkProperty) -> Element {
+    match property {
+        WorkProperty::State => rsx! { {state_label(item.state)} },
+        WorkProperty::Priority => rsx! { {priority_label(item.priority)} },
+        WorkProperty::Labels => rsx! {
+            div { class: "flex flex-wrap gap-1",
+                for label in item.labels.iter() {
+                    span { key: "{label}", class: CHIP, "{label}" }
                 }
             }
-            td { class: "py-2 {SMALL}", {item.due_date.clone().unwrap_or_default()} }
+        },
+        WorkProperty::ItemType => rsx! { span { class: SMALL, "{item.item_type}" } },
+        WorkProperty::StartDate => {
+            rsx! { span { class: SMALL, {item.start_date.clone().unwrap_or_default()} } }
         }
+        WorkProperty::DueDate => {
+            rsx! { span { class: SMALL, {item.due_date.clone().unwrap_or_default()} } }
+        }
+        WorkProperty::Estimate => rsx! {
+            span { class: SMALL, {item.estimate.map(|e| e.to_string()).unwrap_or_default()} }
+        },
     }
 }
 
@@ -633,6 +710,49 @@ mod tests {
         }
         let empty = render_list(Load::Ready(vec![]));
         assert!(empty.contains("No work items yet"), "{empty}");
+    }
+
+    #[test]
+    fn the_list_groups_items_and_shows_the_chosen_columns() {
+        #[derive(Props, Clone, PartialEq)]
+        struct P {
+            items: Vec<WorkItem>,
+        }
+        fn app(p: P) -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            let display = WorkViewDisplay {
+                group_by: protocol::types::WorkGroupBy::State,
+                properties: vec![WorkProperty::ItemType, WorkProperty::Estimate],
+                ..Default::default()
+            };
+            rsx! { WorkList { items: Load::Ready(p.items), display, selected: None, onselect: |_| {} } }
+        }
+        let mut done = item(8, "Write the notes");
+        done.state = WorkItemState::Done;
+        done.estimate = Some(3.0);
+        let mut dom = VirtualDom::new_with_props(
+            app,
+            P {
+                items: vec![item(7, "Ship the board"), done],
+            },
+        );
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        for text in [
+            "data-group=\"in_progress\"",
+            "data-group=\"done\"",
+            "Type",
+            "Estimate",
+            ">3<",
+        ] {
+            assert!(html.contains(text), "{text} missing from {html}");
+        }
+        assert!(!html.contains("Due date"), "{html}");
+        assert!(
+            html.find("Ship the board") < html.find("Write the notes"),
+            "{html}"
+        );
     }
 
     #[test]
