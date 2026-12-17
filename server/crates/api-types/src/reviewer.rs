@@ -240,3 +240,50 @@ pub struct ReviewJob {
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
 }
+
+/// How serious a review finding is (#540).
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewSeverity {
+    Critical,
+    High,
+    Medium,
+    #[default]
+    Low,
+}
+
+/// One problem a review found, with the diff lines around it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ReviewFinding {
+    pub severity: ReviewSeverity,
+    pub path: Option<String>,
+    /// A line of the new file.
+    pub line: Option<u32>,
+    pub title: String,
+    pub body: String,
+    /// True when it was posted as an inline comment on that line.
+    pub inline: bool,
+    /// The diff lines around `line`, as the diff shows them.
+    #[serde(default)]
+    pub excerpt: Vec<String>,
+}
+
+/// One job with everything Reviewer → Jobs shows when it is opened
+/// (`GET /api/reviewer/jobs/{id}`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct ReviewJobDetail {
+    pub job: ReviewJob,
+    pub findings: Vec<ReviewFinding>,
+    /// From start to finish, in milliseconds.
+    pub duration_ms: Option<i64>,
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    /// In US dollars, when the model's prices are known.
+    pub cost_usd: Option<f64>,
+    /// What the job did, step by step, with secrets masked.
+    pub log: String,
+    /// The job a retry or re-run repeats.
+    pub retry_of: Option<String>,
+}

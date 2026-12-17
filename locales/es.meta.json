@@ -2485,6 +2485,102 @@
       "source": "5eae3374370389df",
       "status": "draft"
     },
+    "reviewer.detail.copyLogs": {
+      "source": "4fa71cd3a32bee27",
+      "status": "draft"
+    },
+    "reviewer.detail.cost": {
+      "source": "367d079d1aed1358",
+      "status": "draft"
+    },
+    "reviewer.detail.duration": {
+      "source": "92921878e886e36d",
+      "status": "draft"
+    },
+    "reviewer.detail.failure": {
+      "source": "b321b42673b9a343",
+      "status": "draft"
+    },
+    "reviewer.detail.findings": {
+      "source": "2812f9df9146890f",
+      "status": "draft"
+    },
+    "reviewer.detail.hide": {
+      "source": "d685c85b245c6e9f",
+      "status": "draft"
+    },
+    "reviewer.detail.inline": {
+      "source": "2a81731909f7a703",
+      "status": "draft"
+    },
+    "reviewer.detail.log": {
+      "source": "24f39319b8853791",
+      "status": "draft"
+    },
+    "reviewer.detail.model": {
+      "source": "5da52af9b083c29a",
+      "status": "draft"
+    },
+    "reviewer.detail.noFindings": {
+      "source": "bc3cb3b3893cf2d0",
+      "status": "draft"
+    },
+    "reviewer.detail.openPull": {
+      "source": "ea5bccb97f273bc9",
+      "status": "draft"
+    },
+    "reviewer.detail.openReview": {
+      "source": "1bf62ac76b24dcf3",
+      "status": "draft"
+    },
+    "reviewer.detail.queued": {
+      "source": "94573615aa71ccc9",
+      "status": "draft"
+    },
+    "reviewer.detail.reading": {
+      "source": "71ad7172de5121ed",
+      "status": "draft"
+    },
+    "reviewer.detail.rerun": {
+      "source": "af7414294de57fa0",
+      "status": "draft"
+    },
+    "reviewer.detail.retry": {
+      "source": "2c8189544e3ea679",
+      "status": "draft"
+    },
+    "reviewer.detail.severity.critical": {
+      "source": "a45f3300b97dabe8",
+      "status": "draft"
+    },
+    "reviewer.detail.severity.high": {
+      "source": "9deeefd89ca8a81d",
+      "status": "draft"
+    },
+    "reviewer.detail.severity.low": {
+      "source": "24f3a319b88552c1",
+      "status": "draft"
+    },
+    "reviewer.detail.severity.medium": {
+      "source": "ac6bdc71f750ac96",
+      "status": "draft"
+    },
+    "reviewer.detail.show": {
+      "source": "355b21b89ce5d9c5",
+      "status": "draft"
+    },
+    "reviewer.detail.tokens": {
+      "source": "78fd8c03f8c967f3",
+      "status": "draft"
+    },
+    "reviewer.detail.tokensValue": {
+      "source": "32bd6870e12bd153",
+      "status": "draft"
+    },
+    "reviewer.detail.unknown": {
+      "source": "86da092828cd4dd5",
+      "status": "draft"
+    },
     "reviewer.gate.critical": {
       "source": "e267e797e08137c2",
       "status": "draft"

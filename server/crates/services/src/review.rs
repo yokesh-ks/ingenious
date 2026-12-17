@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use api_types::{ReviewDefaults, ReviewGate, ReviewStyle};
+use api_types::{ReviewDefaults, ReviewFinding, ReviewGate, ReviewSeverity, ReviewStyle};
 use serde::Deserialize;
 
 /// Characters of diff sent at most; the rest is cut with a note.
@@ -37,6 +37,17 @@ impl Severity {
             Self::High => "high",
             Self::Medium => "medium",
             Self::Low => "low",
+        }
+    }
+}
+
+impl From<Severity> for ReviewSeverity {
+    fn from(severity: Severity) -> Self {
+        match severity {
+            Severity::Critical => Self::Critical,
+            Severity::High => Self::High,
+            Severity::Medium => Self::Medium,
+            Severity::Low => Self::Low,
         }
     }
 }
@@ -284,6 +295,73 @@ pub fn commentable(diff: &str) -> HashSet<(String, u32)> {
     lines
 }
 
+/// The diff lines of `path` within `around` lines of `line` in the new
+/// file, removed lines included, as the diff shows them.
+pub fn excerpt(diff: &str, path: &str, line: u32, around: u32) -> Vec<String> {
+    let low = line.saturating_sub(around);
+    let high = line.saturating_add(around);
+    let mut found = Vec::new();
+    let mut current: Option<&str> = None;
+    let mut next: u32 = 0;
+    for text in diff.lines() {
+        if let Some(rest) = text.strip_prefix("+++ ") {
+            current = rest.strip_prefix("b/");
+            continue;
+        }
+        if text.starts_with("--- ") || text.starts_with("diff --git") {
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("@@ ") {
+            next = rest
+                .split_whitespace()
+                .find_map(|part| part.strip_prefix('+'))
+                .and_then(|part| part.split(',').next())
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0);
+            continue;
+        }
+        if current != Some(path) || next == 0 {
+            continue;
+        }
+        let inside = (low..=high).contains(&next);
+        if text.starts_with('-') {
+            if inside {
+                found.push(text.to_string());
+            }
+        } else if text.starts_with('+') || text.starts_with(' ') || text.is_empty() {
+            if inside {
+                found.push(text.to_string());
+            }
+            next += 1;
+        }
+    }
+    found
+}
+
+/// The findings as a job's detail shows them, each with the diff lines
+/// around it and whether it went on the line itself.
+pub fn detail_findings(review: &ModelReview, diff: &str) -> Vec<ReviewFinding> {
+    let lines = commentable(diff);
+    review
+        .findings
+        .iter()
+        .map(|f| {
+            let at = f.path.clone().zip(f.line);
+            ReviewFinding {
+                severity: f.severity.into(),
+                path: f.path.clone(),
+                line: f.line,
+                title: f.title.clone(),
+                body: f.body.clone(),
+                inline: at.as_ref().is_some_and(|at| lines.contains(at)),
+                excerpt: at
+                    .map(|(path, line)| excerpt(diff, &path, line, 3))
+                    .unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
 /// What a review posts: its event, its body and its inline comments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
@@ -394,6 +472,43 @@ mod tests {
         found.sort();
         let want: Vec<(String, u32)> = (10..=13).map(|n| ("src/app.rs".to_string(), n)).collect();
         assert_eq!(found, want);
+    }
+
+    #[test]
+    fn a_finding_carries_the_diff_lines_around_it() {
+        assert_eq!(
+            excerpt(DIFF, "src/app.rs", 12, 1),
+            vec!["-let b = 2;", "+let b = 3;", "+let c = b / 0;", " done();"]
+        );
+        assert!(excerpt(DIFF, "src/other.rs", 12, 1).is_empty());
+        let review = ModelReview {
+            summary: String::new(),
+            findings: vec![
+                Finding {
+                    severity: Severity::High,
+                    path: Some("src/app.rs".into()),
+                    line: Some(12),
+                    title: "Divides by zero".into(),
+                    body: "Guard it.".into(),
+                },
+                Finding {
+                    severity: Severity::Low,
+                    path: None,
+                    line: None,
+                    title: "Tests".into(),
+                    body: "Add one.".into(),
+                },
+            ],
+        };
+        let shown = detail_findings(&review, DIFF);
+        assert!(shown[0].inline && !shown[1].inline);
+        assert_eq!(shown[0].severity, ReviewSeverity::High);
+        assert_eq!(
+            shown[0].excerpt.len(),
+            5,
+            "the whole hunk is within three lines"
+        );
+        assert!(shown[1].excerpt.is_empty());
     }
 
     #[test]

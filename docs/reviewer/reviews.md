@@ -52,3 +52,23 @@ running the list reads again every five seconds, otherwise every thirty.
 `GET /api/reviewer/jobs` returns the same list, newest first, and takes
 `repo=owner/name`, `state=queued|running|done|failed` and `limit` (up to
 500, 200 by default).
+
+## A job's detail
+
+Open **Details** on a job to see its summary, every finding with its
+severity, file and line and the diff lines around it, whether the finding
+was posted as an inline comment, the model, how long the review took, the
+tokens it used and what it cost when the model's prices are known. A failed
+job shows why it failed.
+
+**Retry** (after a failure) and **Re-run** (after a review) queue a new job
+for the same commit and start it straight away; the new job records the one
+it repeats. A job that is still queued or running cannot be run again.
+**Open PR** and **Open review** go to GitHub, and **Copy logs** copies the
+steps the job took. Secrets in the log are masked when it is written and
+again when it is read, so a token added later is hidden too.
+
+`GET /api/reviewer/jobs/{id}` returns the detail, and
+`POST /api/reviewer/jobs/{id}/retry` runs the job again: it answers `201`
+with the new job, `409` while the job is queued or running, and `404` for a
+job that does not exist.

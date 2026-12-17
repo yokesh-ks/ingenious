@@ -848,6 +848,40 @@ repo: string, number: bigint, title: string, author: string, url: string, head_s
  */
 created_at: bigint, started_at: bigint | null, finished_at: bigint | null, };
 
+export type ReviewSeverity = "critical" | "high" | "medium" | "low";
+
+export type ReviewFinding = { severity: ReviewSeverity, path: string | null, 
+/**
+ * A line of the new file.
+ */
+line: number | null, title: string, body: string, 
+/**
+ * True when it was posted as an inline comment on that line.
+ */
+inline: boolean, 
+/**
+ * The diff lines around `line`, as the diff shows them.
+ */
+excerpt: Array<string>, };
+
+export type ReviewJobDetail = { job: ReviewJob, findings: Array<ReviewFinding>, 
+/**
+ * From start to finish, in milliseconds.
+ */
+duration_ms: bigint | null, input_tokens: bigint | null, output_tokens: bigint | null, 
+/**
+ * In US dollars, when the model's prices are known.
+ */
+cost_usd: number | null, 
+/**
+ * What the job did, step by step, with secrets masked.
+ */
+log: string, 
+/**
+ * The job a retry or re-run repeats.
+ */
+retry_of: string | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

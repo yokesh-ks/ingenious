@@ -200,20 +200,101 @@ pub async fn watch_once(state: &AppState, now: i64) -> Result<usize, String> {
             }
         }
     }
+    run_queued(state).await
+}
+
+/// Runs every queued job, as after a retry or re-run (#540). Returns how
+/// many it ran; a job another run already took is skipped.
+pub async fn run_queued(state: &AppState) -> Result<usize, String> {
+    let config = crate::reviewer::load(state).await;
+    let token = github::token(state).await;
+    let api = api(state);
     let queued = review_jobs::queued(&state.db)
         .await
         .map_err(|e| e.to_string())?;
-    let ran = queued.len();
+    let mut ran = 0;
     for job in queued {
-        run(state, &config, &api, &token, job).await;
+        if run(state, &config, &api, token.as_deref(), job).await {
+            ran += 1;
+        }
     }
     Ok(ran)
 }
 
-/// Runs one job, recording its outcome.
-async fn run(state: &AppState, config: &ReviewerConfig, api: &str, token: &str, job: ReviewJobRow) {
+/// The steps a job took, for its log.
+#[derive(Default)]
+struct Steps(Vec<String>);
+
+impl Steps {
+    fn add(&mut self, step: impl Into<String>) {
+        self.0.push(step.into());
+    }
+}
+
+/// Runs one job, recording its outcome. False when another run took it.
+async fn run(
+    state: &AppState,
+    config: &ReviewerConfig,
+    api: &str,
+    token: Option<&str>,
+    job: ReviewJobRow,
+) -> bool {
     let settings = services::reviewer::effective(config, &job.repo);
-    let outcome = review(state, &settings, api, token, &job).await;
+    let choice = choice_for(state, &settings);
+    let (provider, model) = match &choice {
+        Ok(c) => (Some(c.provider.clone()), Some(c.model.clone())),
+        Err(_) => (None, None),
+    };
+    let (provider, model) = (provider.as_deref(), model.as_deref());
+    let now = services::projects::now_ms();
+    match review_jobs::start(&state.db, &job.id, provider, model, now).await {
+        Ok(true) => {}
+        Ok(false) => return false,
+        Err(err) => {
+            tracing::warn!(%err, "could not start a review job");
+            return false;
+        }
+    }
+    let mut steps = Steps::default();
+    steps.add(format!(
+        "Reviewing {}#{} at {}",
+        job.repo, job.number, job.head_sha
+    ));
+    let mut usage = None;
+    let outcome = match (choice, token) {
+        (Err(why), _) => Err(why),
+        (Ok(_), None) => Err("GitHub is not connected".to_string()),
+        (Ok(choice), Some(token)) => {
+            steps.add(format!("Model: {}/{}", choice.provider, choice.model));
+            review(
+                state, &settings, &choice, api, token, &job, &mut steps, &mut usage,
+            )
+            .await
+        }
+    };
+    if let Err(why) = &outcome {
+        steps.add(format!("Failed: {why}"));
+    }
+    let mut log = steps.0.join("\n");
+    if let Some(token) = token {
+        log = log.replace(token, services::mask::MASK);
+    }
+    let cost = usage.as_ref().and_then(|u| {
+        let details = state
+            .agent
+            .providers()
+            .details(provider.unwrap_or_default(), model.unwrap_or_default());
+        services::stats::estimate_cost([(u, &details)]).and_then(|m| i64::try_from(m).ok())
+    });
+    let record = review_jobs::Record {
+        input_tokens: usage.as_ref().and_then(|u| i64::try_from(u.input).ok()),
+        output_tokens: usage.as_ref().and_then(|u| i64::try_from(u.output).ok()),
+        cost_micros: cost,
+        log: &log,
+    };
+    if let Err(err) = review_jobs::record(&state.db, &job.id, record).await {
+        tracing::warn!(%err, "could not keep a review job's log");
+    }
     let now = services::projects::now_ms();
     let saved = match outcome {
         Ok(posted) => {
@@ -226,6 +307,7 @@ async fn run(state: &AppState, config: &ReviewerConfig, api: &str, token: &str, 
                 findings: posted.findings,
                 summary: &posted.summary,
                 review_url: posted.url.as_deref(),
+                findings_json: &posted.findings_json,
             };
             review_jobs::finish(&state.db, &job.id, row, now).await
         }
@@ -234,6 +316,7 @@ async fn run(state: &AppState, config: &ReviewerConfig, api: &str, token: &str, 
     if let Err(err) = saved {
         tracing::warn!(%err, "could not save a review job's outcome");
     }
+    true
 }
 
 struct Done {
@@ -241,6 +324,7 @@ struct Done {
     findings: i64,
     summary: String,
     url: Option<String>,
+    findings_json: String,
 }
 
 fn choice_for(state: &AppState, settings: &ReviewDefaults) -> Result<ModelChoice, String> {
@@ -255,28 +339,22 @@ fn choice_for(state: &AppState, settings: &ReviewDefaults) -> Result<ModelChoice
     Ok(choice)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn review(
     state: &AppState,
     settings: &ReviewDefaults,
+    choice: &ModelChoice,
     api: &str,
     token: &str,
     job: &ReviewJobRow,
+    steps: &mut Steps,
+    usage: &mut Option<api_types::Usage>,
 ) -> Result<Done, String> {
-    let choice = choice_for(state, settings)?;
     let client = state
         .agent
         .providers()
-        .resolve(&choice)
+        .resolve(choice)
         .map_err(|e| e.to_string())?;
-    review_jobs::start(
-        &state.db,
-        &job.id,
-        &choice.provider,
-        &choice.model,
-        services::projects::now_ms(),
-    )
-    .await
-    .map_err(|e| e.to_string())?;
 
     let repo = &job.repo;
     let number = job.number;
@@ -295,6 +373,10 @@ async fn review(
     if pull.state == "closed" {
         return Err("the pull request was closed before the review ran".into());
     }
+    steps.add(format!(
+        "Read the pull request: {} into {}",
+        pull.head.name, pull.base.name
+    ));
     let diff = get(
         token,
         format!("{api}/repos/{repo}/pulls/{number}"),
@@ -313,22 +395,40 @@ async fn review(
     .text()
     .await
     .map_err(|e| format!("the diff could not be read: {}", e.without_url()))?;
+    let files = diff.lines().filter(|l| l.starts_with("diff --git")).count();
+    steps.add(format!(
+        "Read the diff: {files} files, {} lines{}",
+        diff.lines().count(),
+        if diff.len() > review::MAX_DIFF {
+            ", cut short for the model"
+        } else {
+            ""
+        }
+    ));
 
     let mut guides = Vec::new();
     if settings.use_review_md {
-        if let Some(text) = review_md(api, token, repo, Some(&job.head_sha)).await {
-            guides.push(Guide {
-                source: format!("{repo}/REVIEW.md"),
-                text,
-            });
+        match review_md(api, token, repo, Some(&job.head_sha)).await {
+            Some(text) => {
+                steps.add(format!("Following {repo}/REVIEW.md"));
+                guides.push(Guide {
+                    source: format!("{repo}/REVIEW.md"),
+                    text,
+                });
+            }
+            None => steps.add("No REVIEW.md in the repository"),
         }
     }
     for other in &settings.guideline_repos {
-        if let Some(text) = review_md(api, token, other, None).await {
-            guides.push(Guide {
-                source: format!("{other}/REVIEW.md"),
-                text,
-            });
+        match review_md(api, token, other, None).await {
+            Some(text) => {
+                steps.add(format!("Following {other}/REVIEW.md"));
+                guides.push(Guide {
+                    source: format!("{other}/REVIEW.md"),
+                    text,
+                });
+            }
+            None => steps.add(format!("No REVIEW.md in {other}")),
         }
     }
 
@@ -341,7 +441,8 @@ async fn review(
         head_branch: pull.head.name.clone(),
         base_branch: pull.base.name.clone(),
     };
-    let answer = tokio::time::timeout(
+    steps.add("Asked the model for a review");
+    let (answer, used) = tokio::time::timeout(
         REVIEW_TIMEOUT,
         ask(
             client,
@@ -352,14 +453,29 @@ async fn review(
     )
     .await
     .map_err(|_| "the model took too long to review".to_string())??;
+    *usage = used;
+    if let Some(u) = usage.as_ref() {
+        steps.add(format!(
+            "The model answered: {} tokens in, {} out",
+            u.input, u.output
+        ));
+    }
     let found = review::parse_review(&answer)?;
     let outcome = review::outcome(&found, settings.gate, &diff);
-    let url = post(api, token, repo, number, &job.head_sha, &outcome).await?;
+    steps.add(format!(
+        "Found {} problems; {} go on their lines",
+        found.findings.len(),
+        outcome.comments.len()
+    ));
+    let url = post(api, token, repo, number, &job.head_sha, &outcome, steps).await?;
+    let findings_json = serde_json::to_string(&review::detail_findings(&found, &diff))
+        .unwrap_or_else(|_| "[]".into());
     Ok(Done {
         changes_requested: outcome.changes_requested,
         findings: found.findings.len() as i64,
         summary: found.summary,
         url,
+        findings_json,
     })
 }
 
@@ -388,7 +504,7 @@ async fn ask(
     effort: Option<api_types::ReasoningEffort>,
     system: String,
     request: String,
-) -> Result<String, String> {
+) -> Result<(String, Option<api_types::Usage>), String> {
     let mut rx = client.stream(ModelRequest {
         messages: vec![ChatMessage::user_text(request)],
         tools: Vec::new(),
@@ -398,10 +514,12 @@ async fn ask(
     });
     let mut text = String::new();
     let mut whole = None;
+    let mut usage = None;
     while let Some(item) = rx.recv().await {
         match item.map_err(|e| format!("the model failed: {e}"))? {
             ModelEvent::TextDelta(chunk) => text.push_str(&chunk),
             ModelEvent::Message(content) => whole = Some(content),
+            ModelEvent::Usage(used) => usage = Some(used),
             _ => {}
         }
     }
@@ -420,7 +538,7 @@ async fn ask(
     if text.trim().is_empty() {
         return Err("the model returned an empty review".into());
     }
-    Ok(text)
+    Ok((text, usage))
 }
 
 #[derive(Deserialize)]
@@ -439,6 +557,7 @@ async fn post(
     number: i64,
     sha: &str,
     outcome: &review::Outcome,
+    steps: &mut Steps,
 ) -> Result<Option<String>, String> {
     let comments: Vec<Value> = outcome
         .comments
@@ -474,10 +593,17 @@ async fn post(
             .await
             .map_err(|e| format!("cannot reach GitHub: {}", e.without_url()))?;
         let status = res.status();
+        let inline = comments.len();
         if status.is_success() {
+            steps.add(format!(
+                "Posted the review as {event} with {inline} inline comments"
+            ));
             let posted: PostedReview = res.json().await.unwrap_or(PostedReview { html_url: None });
             return Ok(posted.html_url);
         }
+        steps.add(format!(
+            "GitHub refused {event} with {inline} inline comments ({status})"
+        ));
         last = format!("GitHub refused the review ({status})");
         if status != reqwest::StatusCode::UNPROCESSABLE_ENTITY {
             break;
@@ -663,6 +789,14 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("pullrequestreview"));
+        let log = job.log.as_deref().unwrap();
+        assert!(log.contains("Following acme/web/REVIEW.md"), "{log}");
+        assert!(log.contains("Posted the review as REQUEST_CHANGES with 1 inline comments"));
+        assert!(!log.contains("ghp_good"));
+        let findings: Vec<api_types::ReviewFinding> =
+            serde_json::from_str(job.findings_json.as_deref().unwrap()).unwrap();
+        assert!(findings[0].inline);
+        assert!(findings[0].excerpt.contains(&"+let c = a / 0;".to_string()));
 
         assert!(seen
             .lock()

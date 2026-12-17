@@ -9,6 +9,7 @@ use dioxus::prelude::*;
 use protocol::types::{ReviewJob, ReviewJobState, ReviewTrigger, ReviewVerdict};
 use transport::{Connector, DefaultConnector};
 
+use super::detail::JobDetail;
 use crate::host::use_host;
 use crate::i18n::{count, relative, t, tf, tn};
 use crate::messages::host_error;
@@ -249,6 +250,12 @@ fn PullGroup(jobs: Vec<ReviewJob>) -> Element {
 
 #[component]
 fn JobRow(job: ReviewJob) -> Element {
+    let mut open = use_signal(|| false);
+    let toggle_key = if open() {
+        "reviewer.detail.hide"
+    } else {
+        "reviewer.detail.show"
+    };
     let model = model_text(&job).unwrap_or_else(|| t("reviewer.jobs.noModel"));
     let short_sha: String = job.head_sha.chars().take(7).collect();
     let verdict = match (job.state, job.verdict) {
@@ -279,12 +286,22 @@ fn JobRow(job: ReviewJob) -> Element {
                 span { class: "font-mono text-xs text-muted-foreground", {short_sha} }
                 span { class: SMALL, {model} }
                 span { class: "{SMALL} ms-auto", {relative(job.created_at)} }
+                button {
+                    r#type: "button",
+                    class: "text-xs underline-offset-2 hover:underline",
+                    "aria-expanded": open(),
+                    onclick: move |_| open.set(!open()),
+                    {t(toggle_key)}
+                }
             }
             if let Some(outcome) = outcome {
                 p { class: SMALL, {outcome} }
             }
             if let Some(why) = job.error.clone() {
                 p { class: "text-xs text-destructive", {why} }
+            }
+            if open() {
+                JobDetail { id: job.id.clone() }
             }
         }
     }

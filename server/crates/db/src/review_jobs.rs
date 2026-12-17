@@ -33,11 +33,21 @@ pub struct ReviewJobRow {
     pub created_at: i64,
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
+    /// The findings as JSON.
+    pub findings_json: Option<String>,
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    /// Millionths of a US dollar.
+    pub cost_micros: Option<i64>,
+    /// What the job did, step by step.
+    pub log: Option<String>,
+    /// The job a retry or re-run repeats.
+    pub retry_of: Option<String>,
 }
 
 const COLUMNS: &str = "id, repo, number, title, author, url, head_sha, state, verdict, \
      findings, summary, review_url, error, provider, model, created_at, started_at, finished_at, \
-     trigger";
+     trigger, findings_json, input_tokens, output_tokens, cost_micros, log, retry_of";
 
 struct Read(ReviewJobRow);
 
@@ -64,6 +74,12 @@ impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for Read {
             started_at: row.try_get(16)?,
             finished_at: row.try_get(17)?,
             trigger: row.try_get(18)?,
+            findings_json: row.try_get(19)?,
+            input_tokens: row.try_get(20)?,
+            output_tokens: row.try_get(21)?,
+            cost_micros: row.try_get(22)?,
+            log: row.try_get(23)?,
+            retry_of: row.try_get(24)?,
         }))
     }
 }
@@ -88,12 +104,12 @@ pub async fn add(
     now: i64,
 ) -> Result<Option<ReviewJobRow>, DbError> {
     let read: Option<Read> = sqlx::query_as(&format!(
-        "INSERT INTO review_jobs \
+        "INSERT OR IGNORE INTO review_jobs \
          (id, repo, number, title, author, url, head_sha, state, created_at, trigger) \
          VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, 'queued', ?7, \
          CASE WHEN EXISTS (SELECT 1 FROM review_jobs WHERE repo = ?1 AND number = ?2) \
          THEN 'pushed' ELSE 'opened' END) \
-         ON CONFLICT (repo, number, head_sha) DO NOTHING RETURNING {COLUMNS}"
+         RETURNING {COLUMNS}"
     ))
     .bind(job.repo)
     .bind(job.number)
@@ -159,22 +175,66 @@ pub async fn queued(pool: &SqlitePool) -> Result<Vec<ReviewJobRow>, DbError> {
     Ok(read.into_iter().map(|r| r.0).collect())
 }
 
-/// Marks a job running with the model it uses.
+/// Queues `id`'s commit again: a retry of a failed job or a re-run of a
+/// finished one. `None` when `id` is unknown, queued or running.
+pub async fn again(pool: &SqlitePool, id: &str, now: i64) -> Result<Option<ReviewJobRow>, DbError> {
+    let read: Option<Read> = sqlx::query_as(&format!(
+        "INSERT INTO review_jobs \
+         (id, repo, number, title, author, url, head_sha, state, created_at, trigger, retry_of) \
+         SELECT lower(hex(randomblob(16))), repo, number, title, author, url, head_sha, 'queued', \
+         ?2, CASE state WHEN 'failed' THEN 'retry' ELSE 'rerun' END, id \
+         FROM review_jobs WHERE id = ?1 AND state IN ('done', 'failed') \
+         RETURNING {COLUMNS}"
+    ))
+    .bind(id)
+    .bind(now)
+    .fetch_optional(pool)
+    .await?;
+    Ok(read.map(|r| r.0))
+}
+
+/// Marks a queued job running with the model it uses, when one could be
+/// chosen. False when another run already took it.
 pub async fn start(
     pool: &SqlitePool,
     id: &str,
-    provider: &str,
-    model: &str,
+    provider: Option<&str>,
+    model: Option<&str>,
     now: i64,
-) -> Result<(), DbError> {
-    sqlx::query(
+) -> Result<bool, DbError> {
+    let done = sqlx::query(
         "UPDATE review_jobs SET state = 'running', provider = ?2, model = ?3, started_at = ?4, \
-         error = NULL WHERE id = ?1",
+         error = NULL WHERE id = ?1 AND state = 'queued'",
     )
     .bind(id)
     .bind(provider)
     .bind(model)
     .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// What a job spent and did, kept whether it finished or failed.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Record<'a> {
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    pub cost_micros: Option<i64>,
+    pub log: &'a str,
+}
+
+/// Keeps what a job spent and did.
+pub async fn record(pool: &SqlitePool, id: &str, record: Record<'_>) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE review_jobs SET input_tokens = ?2, output_tokens = ?3, cost_micros = ?4, \
+         log = ?5 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(record.input_tokens)
+    .bind(record.output_tokens)
+    .bind(record.cost_micros)
+    .bind(record.log)
     .execute(pool)
     .await?;
     Ok(())
@@ -187,6 +247,8 @@ pub struct Posted<'a> {
     pub findings: i64,
     pub summary: &'a str,
     pub review_url: Option<&'a str>,
+    /// The findings as JSON.
+    pub findings_json: &'a str,
 }
 
 /// Marks a job done with what it posted.
@@ -198,7 +260,7 @@ pub async fn finish(
 ) -> Result<(), DbError> {
     sqlx::query(
         "UPDATE review_jobs SET state = 'done', verdict = ?2, findings = ?3, summary = ?4, \
-         review_url = ?5, finished_at = ?6 WHERE id = ?1",
+         review_url = ?5, finished_at = ?6, findings_json = ?7 WHERE id = ?1",
     )
     .bind(id)
     .bind(posted.verdict)
@@ -206,6 +268,7 @@ pub async fn finish(
     .bind(posted.summary)
     .bind(posted.review_url)
     .bind(now)
+    .bind(posted.findings_json)
     .execute(pool)
     .await?;
     Ok(())
@@ -261,7 +324,7 @@ mod tests {
         let second = add(&pool, job("bbb"), 3).await.unwrap().unwrap();
         assert_eq!(queued(&pool).await.unwrap().len(), 2);
 
-        start(&pool, &first.id, "anthropic", "claude", 4)
+        start(&pool, &first.id, Some("anthropic"), Some("claude"), 4)
             .await
             .unwrap();
         let posted = Posted {
@@ -269,9 +332,10 @@ mod tests {
             findings: 2,
             summary: "Two problems",
             review_url: Some("https://github.com/acme/web/pull/7#r1"),
+            findings_json: "[]",
         };
         finish(&pool, &first.id, posted, 5).await.unwrap();
-        start(&pool, &second.id, "anthropic", "claude", 6)
+        start(&pool, &second.id, Some("anthropic"), Some("claude"), 6)
             .await
             .unwrap();
         assert_eq!(fail_running(&pool, "stopped", 7).await.unwrap(), 1);
@@ -304,5 +368,37 @@ mod tests {
         };
         assert!(list_where(&pool, elsewhere, 10).await.unwrap().is_empty());
         assert!(queued(&pool).await.unwrap().is_empty());
+
+        // A failed job is retried and a finished one re-run, on the same
+        // commit; the watcher still queues nothing new for it.
+        let retry = again(&pool, &second.id, 8).await.unwrap().unwrap();
+        assert_eq!(
+            (retry.trigger.as_str(), retry.head_sha.as_str()),
+            ("retry", "bbb")
+        );
+        assert_eq!(retry.retry_of.as_deref(), Some(second.id.as_str()));
+        let rerun = again(&pool, &first.id, 9).await.unwrap().unwrap();
+        assert_eq!(rerun.trigger, "rerun");
+        assert!(
+            again(&pool, &rerun.id, 10).await.unwrap().is_none(),
+            "still queued"
+        );
+        assert!(add(&pool, job("aaa"), 11).await.unwrap().is_none());
+
+        let record_row = Record {
+            input_tokens: Some(1200),
+            output_tokens: Some(300),
+            cost_micros: Some(4500),
+            log: "Read the diff",
+        };
+        record(&pool, &retry.id, record_row).await.unwrap();
+        let kept = get(&pool, &retry.id).await.unwrap().unwrap();
+        assert_eq!(
+            (kept.input_tokens, kept.cost_micros),
+            (Some(1200), Some(4500))
+        );
+        assert_eq!(kept.log.as_deref(), Some("Read the diff"));
+        let done = get(&pool, &first.id).await.unwrap().unwrap();
+        assert_eq!(done.findings_json.as_deref(), Some("[]"));
     }
 }

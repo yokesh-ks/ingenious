@@ -4,6 +4,7 @@
 //! Jobs (#539) lists the reviews.
 
 mod config;
+mod detail;
 mod jobs;
 mod overrides;
 

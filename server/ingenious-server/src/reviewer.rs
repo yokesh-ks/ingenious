@@ -1,17 +1,18 @@
 //! Reviewer (PRD 2.0 §12). R1 (#536): its configuration, kept in the
 //! settings table, and the repositories the GitHub connection can reach.
-//! R4 (#539): the review jobs.
+//! R4 (#539): the review jobs. R5 (#540): a job's detail, and running it
+//! again.
 
 use std::sync::Arc;
 
 use api_types::{
-    ReviewDefaults, ReviewJob, ReviewJobState, ReviewRepo, ReviewRepos, ReviewTrigger,
-    ReviewVerdict, ReviewerConfig,
+    ReviewDefaults, ReviewFinding, ReviewJob, ReviewJobDetail, ReviewJobState, ReviewRepo,
+    ReviewRepos, ReviewTrigger, ReviewVerdict, ReviewerConfig,
 };
 use axum::{
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::StatusCode,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use db::review_jobs::{self, ReviewJobRow};
@@ -29,6 +30,8 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/reviewer/repos", get(repos))
         .route("/api/reviewer/effective", get(effective))
         .route("/api/reviewer/jobs", get(jobs))
+        .route("/api/reviewer/jobs/{id}", get(job_detail))
+        .route("/api/reviewer/jobs/{id}/retry", post(retry))
 }
 
 /// Jobs listed at most.
@@ -66,6 +69,80 @@ pub fn job_from_row(row: ReviewJobRow) -> ReviewJob {
         started_at: row.started_at,
         finished_at: row.finished_at,
     }
+}
+
+/// A stored job with everything its detail shows. The log is masked again
+/// as it is read, so a secret added since the job ran is hidden too.
+pub fn detail_from_row(row: ReviewJobRow, masker: &services::mask::Masker) -> ReviewJobDetail {
+    let findings: Vec<ReviewFinding> = row
+        .findings_json
+        .as_deref()
+        .and_then(|json| serde_json::from_str(json).ok())
+        .unwrap_or_default();
+    let duration_ms = match (row.started_at, row.finished_at) {
+        (Some(start), Some(end)) if end >= start => Some(end - start),
+        _ => None,
+    };
+    let log = masker.text(row.log.as_deref().unwrap_or("")).into_owned();
+    let error = row.error.as_deref().map(|e| masker.text(e).into_owned());
+    let input_tokens = row.input_tokens;
+    let output_tokens = row.output_tokens;
+    let cost_usd = row.cost_micros.map(|m| m as f64 / 1_000_000.0);
+    let retry_of = row.retry_of.clone();
+    let mut job = job_from_row(row);
+    job.error = error;
+    ReviewJobDetail {
+        job,
+        findings,
+        duration_ms,
+        input_tokens,
+        output_tokens,
+        cost_usd,
+        log,
+        retry_of,
+    }
+}
+
+/// `GET /api/reviewer/jobs/{id}`: one job's detail (#540).
+async fn job_detail(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<ReviewJobDetail>, ApiFailure> {
+    let row = review_jobs::get(&state.db, &id)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?
+        .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, "no such review job"))?;
+    let masker = state.events.masker().read().unwrap();
+    Ok(Json(detail_from_row(row, &masker)))
+}
+
+/// `POST /api/reviewer/jobs/{id}/retry`: queues a new job for the same
+/// commit, a retry after a failure or a re-run after a review, and starts
+/// it (#540).
+async fn retry(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<(StatusCode, Json<ReviewJob>), ApiFailure> {
+    let now = services::projects::now_ms();
+    let Some(row) = review_jobs::again(&state.db, &id, now)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?
+    else {
+        let known = review_jobs::get(&state.db, &id)
+            .await
+            .map_err(|e| ApiFailure::internal(e.to_string()))?;
+        return Err(match known {
+            Some(_) => ApiFailure::new(StatusCode::CONFLICT, "this job is still queued or running"),
+            None => ApiFailure::new(StatusCode::NOT_FOUND, "no such review job"),
+        });
+    };
+    let runner = state.clone();
+    tokio::spawn(async move {
+        if let Err(err) = crate::review_watch::run_queued(&runner).await {
+            tracing::warn!(%err, "a retried review job did not run");
+        }
+    });
+    Ok((StatusCode::CREATED, Json(job_from_row(row))))
 }
 
 #[derive(Deserialize)]
@@ -295,6 +372,110 @@ mod tests {
         let app = router().with_state(state.clone());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         (format!("http://{addr}/api/reviewer"), state)
+    }
+
+    #[tokio::test]
+    async fn a_job_s_detail_shows_its_log_masked_and_it_can_run_again() {
+        let (base, state) = start_with(None, "http://127.0.0.1:9".into()).await;
+        let client = reqwest::Client::new();
+        let job = review_jobs::NewJob {
+            repo: "acme/web",
+            number: 7,
+            title: "Fix the login",
+            author: "dev",
+            url: "https://github.com/acme/web/pull/7",
+            head_sha: "a1",
+        };
+        let row = review_jobs::add(&state.db, job, 1).await.unwrap().unwrap();
+        assert!(
+            review_jobs::start(&state.db, &row.id, Some("default"), Some("default"), 1_000)
+                .await
+                .unwrap()
+        );
+        let findings = json!([{
+            "severity": "high", "path": "src/a.rs", "line": 3, "title": "Divides by zero",
+            "body": "b is zero", "inline": true, "excerpt": ["+let c = a / 0;"]
+        }])
+        .to_string();
+        state
+            .events
+            .masker()
+            .write()
+            .unwrap()
+            .add("sk-later-secret");
+        let record = review_jobs::Record {
+            input_tokens: Some(1200),
+            output_tokens: Some(300),
+            cost_micros: Some(4_500),
+            log: "Asked the model with sk-later-secret\nPosted the review",
+        };
+        review_jobs::record(&state.db, &row.id, record)
+            .await
+            .unwrap();
+        let posted = review_jobs::Posted {
+            verdict: "changes_requested",
+            findings: 1,
+            summary: "One bug",
+            review_url: Some("https://github.com/acme/web/pull/7#pullrequestreview-1"),
+            findings_json: &findings,
+        };
+        review_jobs::finish(&state.db, &row.id, posted, 3_500)
+            .await
+            .unwrap();
+
+        let detail: ReviewJobDetail = client
+            .get(format!("{base}/jobs/{}", row.id))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(detail.duration_ms, Some(2_500));
+        assert_eq!(detail.input_tokens, Some(1200));
+        assert_eq!(detail.cost_usd, Some(0.0045));
+        assert_eq!(detail.findings.len(), 1);
+        assert_eq!(detail.findings[0].excerpt, vec!["+let c = a / 0;"]);
+        assert!(detail.log.contains("Posted the review"));
+        assert!(!detail.log.contains("sk-later-secret"), "{}", detail.log);
+        assert_eq!(detail.job.summary.as_deref(), Some("One bug"));
+
+        let missing = client
+            .get(format!("{base}/jobs/nope"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        let again = client
+            .post(format!("{base}/jobs/{}/retry", row.id))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(again.status(), StatusCode::CREATED);
+        let rerun: ReviewJob = again.json().await.unwrap();
+        assert_eq!(rerun.trigger, ReviewTrigger::Rerun);
+        assert_eq!(rerun.head_sha, "a1");
+        let stored = review_jobs::get(&state.db, &rerun.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.retry_of.as_deref(), Some(row.id.as_str()));
+
+        let twice = client
+            .post(format!("{base}/jobs/{}/retry", rerun.id))
+            .send()
+            .await
+            .unwrap();
+        // The new job is queued or already running, or failed quickly
+        // without a GitHub connection: never a 404.
+        assert_ne!(twice.status(), StatusCode::NOT_FOUND);
+        let unknown = client
+            .post(format!("{base}/jobs/nope/retry"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
