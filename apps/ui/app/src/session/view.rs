@@ -9,6 +9,7 @@ use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use transport::{Connector, DefaultConnector};
 
+use super::branches::{EditBranch, EditMessage};
 use super::cards::ToolBody;
 use super::chat::{
     self, Category, ChatNode, ChatTurn, Group, TurnNode, context_summary, first_line,
@@ -224,6 +225,22 @@ fn UserMessage(index: usize, state: Signal<SessionState>) -> Element {
         .copied();
     drop(read);
     let branch = try_use_context::<BranchFrom>().and_then(|b| b.0).zip(seq);
+    let edit = try_use_context::<EditBranch>().map(|e| e.0).zip(seq);
+    let mut editing = use_signal(|| false);
+    if let Some((edit, seq)) = edit.filter(|_| editing()) {
+        return rsx! {
+            div { class: "flex flex-col items-end gap-1",
+                EditMessage {
+                    text: text.clone(),
+                    onsave: move |edited: String| {
+                        editing.set(false);
+                        edit.call((seq, Some(edited)));
+                    },
+                    oncancel: move |_| editing.set(false),
+                }
+            }
+        };
+    }
     let names = images
         .into_iter()
         .map(|image| image.name)
@@ -238,6 +255,26 @@ fn UserMessage(index: usize, state: Signal<SessionState>) -> Element {
                         span { class: "tabular-nums", {time(at as i64)} }
                     }
                     CopyButton { text, label: t("session.sessionView.copyMessage") }
+                    if let Some((edit, seq)) = edit {
+                        button {
+                            r#type: "button",
+                            class: "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground",
+                            title: t("session.branches.editHint"),
+                            "data-action": "edit-message",
+                            onclick: move |_| editing.set(true),
+                            Icon { icon: IconType::Pencil, class: "size-3.5" }
+                            {t("session.branches.edit")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground",
+                            title: t("session.branches.regenerateHint"),
+                            "data-action": "regenerate-reply",
+                            onclick: move |_| edit.call((seq, None)),
+                            Icon { icon: IconType::RefreshCw, class: "size-3.5" }
+                            {t("session.branches.regenerate")}
+                        }
+                    }
                     if let Some((branch, seq)) = branch {
                         button {
                             r#type: "button",

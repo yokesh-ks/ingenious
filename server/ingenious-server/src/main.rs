@@ -4,6 +4,7 @@ mod artifact_comments;
 mod artifact_shares;
 mod artifacts;
 mod backup;
+mod branches;
 mod chat_folders;
 mod checkpoints;
 mod code_index;

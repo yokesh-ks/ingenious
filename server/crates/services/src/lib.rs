@@ -1,5 +1,6 @@
 pub mod artifacts;
 pub mod backup;
+pub mod branches;
 pub mod chat_folders;
 pub mod chats;
 pub mod code_index;

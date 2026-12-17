@@ -811,6 +811,37 @@ pub enum SessionKind {
     Chat,
 }
 
+/// Body of `POST /api/sessions/{id}/branch` (#462): carry on from just
+/// before the user's message `seq` in a new session, with `text` in its
+/// place, or the same message again for another reply when `text` is absent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BranchSessionRequest {
+    #[ts(type = "number")]
+    pub seq: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub text: Option<String>,
+}
+
+/// One session of a conversation's branches, as
+/// `GET /api/sessions/{id}/branches` lists them: the first session, then
+/// each branch in the order it was made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SessionBranch {
+    pub session_id: String,
+    /// The project it is in; absent for a chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_id: Option<String>,
+    pub title: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    /// The user's message it split at; absent for the first session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub seq: Option<u64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Session {
     pub id: String,
@@ -2861,6 +2892,8 @@ pub fn typescript_bindings() -> String {
         NewArtifactCommentRequest::decl(&cfg),
         OwnerArtifactCommentRequest::decl(&cfg),
         ResolveArtifactCommentRequest::decl(&cfg),
+        BranchSessionRequest::decl(&cfg),
+        SessionBranch::decl(&cfg),
         SharedArtifactSource::decl(&cfg),
         EditSharedArtifactRequest::decl(&cfg),
         ArtifactFolderRequest::decl(&cfg),

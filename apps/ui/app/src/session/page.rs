@@ -8,6 +8,7 @@ use protocol::types::{
     SetSessionModelRequest, SetWorkModeRequest, WorkMode,
 };
 
+use super::branches::{BranchSwitcher, use_edit_branch_provider};
 use super::composer::{Composer, ModelControl, Outgoing};
 use super::live::use_live_session;
 use super::run_panel::{RunPanel, use_branch_provider};
@@ -38,6 +39,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let models = use_session_model(session_id);
     let context = live.state.read().context;
     let branch_error = use_branch_provider(session_id, !chat);
+    use_edit_branch_provider(session_id, branch_error);
     let stop_host = host.clone();
     let retry_host = host.clone();
     rsx! {
@@ -65,6 +67,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                             }
                         }
                     }
+                    BranchSwitcher { key: "{session_id}", session_id }
                     div { class: "ml-auto flex min-w-0 items-center gap-2",
                         RunPanel {
                             key: "{session_id}",

@@ -1,3 +1,4 @@
+pub mod branches;
 pub mod cards;
 pub mod chat;
 pub mod checkpoints;

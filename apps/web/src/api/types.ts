@@ -248,6 +248,18 @@ export type OwnerArtifactCommentRequest = { body: string, parent_id?: number, };
 
 export type ResolveArtifactCommentRequest = { resolved: boolean, };
 
+export type BranchSessionRequest = { seq: number, text?: string, };
+
+export type SessionBranch = { session_id: string, 
+/**
+ * The project it is in; absent for a chat.
+ */
+project_id?: string, title: string, created_at: number, 
+/**
+ * The user's message it split at; absent for the first session.
+ */
+seq?: number, };
+
 export type SharedArtifactSource = { html: string, version: number, };
 
 export type EditSharedArtifactRequest = { html: string, base_version: number, };

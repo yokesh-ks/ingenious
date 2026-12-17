@@ -424,7 +424,11 @@ async fn open_folder_in(root: String, body: OpenInRequest) -> Result<(), ApiFail
 }
 
 /// Refuses work that needs the session idle.
-fn ensure_idle(state: &AppState, session_id: &str, action: &str) -> Result<(), ApiFailure> {
+pub(crate) fn ensure_idle(
+    state: &AppState,
+    session_id: &str,
+    action: &str,
+) -> Result<(), ApiFailure> {
     if state.agent.is_running(session_id) {
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
@@ -3962,6 +3966,68 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(body["error"].as_str().unwrap().contains("branch"));
+    }
+
+    #[tokio::test]
+    async fn an_edit_branches_before_the_message_and_another_reply_branches_again() {
+        let (api, state) = start_with(Arc::new(HangModel::default())).await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let sid = sessions[0]["id"].as_str().unwrap().to_string();
+        let log = state.events.log().unwrap();
+        let said = |text: &str| SessionEvent::UserMessage {
+            session_id: sid.clone(),
+            text: text.to_string(),
+            source: MessageSource::Human,
+            images: Vec::new(),
+        };
+        log.append_event(&said("one")).unwrap();
+        let second = log.append_event(&said("two")).unwrap().unwrap();
+        let typed = |id: &str| -> Vec<String> {
+            log.read(id)
+                .unwrap()
+                .into_iter()
+                .filter_map(|record| match record {
+                    LogRecord::Event {
+                        event: SessionEvent::UserMessage { text, .. },
+                        ..
+                    } => Some(text),
+                    _ => None,
+                })
+                .collect()
+        };
+
+        let Json(edited) = crate::branches::branch(
+            State(state.clone()),
+            Path(sid.clone()),
+            Json(api_types::BranchSessionRequest {
+                seq: second,
+                text: Some("two, edited".into()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_ne!(edited.id, sid);
+        assert_eq!(typed(&edited.id), ["one", "two, edited"]);
+        assert_eq!(typed(&sid), ["one", "two"], "the original stays");
+
+        let Json(again) = crate::branches::branch(
+            State(state.clone()),
+            Path(sid.clone()),
+            Json(api_types::BranchSessionRequest {
+                seq: second,
+                text: None,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(typed(&again.id), ["one", "two"]);
+
+        let Json(group) = crate::branches::branches(State(state.clone()), Path(again.id.clone()))
+            .await
+            .unwrap();
+        let ids: Vec<_> = group.iter().map(|b| b.session_id.as_str()).collect();
+        assert_eq!(ids, [sid.as_str(), edited.id.as_str(), again.id.as_str()]);
+        assert_eq!(group[1].seq, Some(second));
     }
 
     #[tokio::test]

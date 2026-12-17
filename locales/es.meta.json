@@ -2873,6 +2873,54 @@
       "source": "af4293e102a82d93",
       "status": "draft"
     },
+    "session.branches.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "session.branches.couldNotBranch": {
+      "source": "0529c0051b562a62",
+      "status": "draft"
+    },
+    "session.branches.edit": {
+      "source": "64ef2a6c2dd1d3d1",
+      "status": "draft"
+    },
+    "session.branches.editHint": {
+      "source": "02849927acbd1ec0",
+      "status": "draft"
+    },
+    "session.branches.editLabel": {
+      "source": "3467c70321dd9b97",
+      "status": "draft"
+    },
+    "session.branches.next": {
+      "source": "bd54e19d15b03268",
+      "status": "draft"
+    },
+    "session.branches.position": {
+      "source": "e932a3f080f3e01a",
+      "status": "draft"
+    },
+    "session.branches.previous": {
+      "source": "3899a3491fceae08",
+      "status": "draft"
+    },
+    "session.branches.regenerate": {
+      "source": "80908076f581f5cf",
+      "status": "draft"
+    },
+    "session.branches.regenerateHint": {
+      "source": "16fa6c19aac87cdf",
+      "status": "draft"
+    },
+    "session.branches.saveAndBranch": {
+      "source": "2f6f658c3af0ee7b",
+      "status": "draft"
+    },
+    "session.branches.switcher": {
+      "source": "6f005b70a6a6eb55",
+      "status": "draft"
+    },
     "session.chatFolderDialog.addFiles": {
       "source": "9252c3f0ce55297b",
       "status": "draft"

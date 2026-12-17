@@ -1,5 +1,6 @@
 pub mod api_keys;
 pub mod artifacts;
+pub mod branches;
 pub mod code_index;
 pub mod customers;
 pub mod devices;
