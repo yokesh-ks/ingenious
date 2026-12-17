@@ -1,0 +1,42 @@
+---
+// Every page sits in this layout, which loads the shared design tokens
+// from docs/design so the site and the app share one palette, spacing
+// scale and type (#597).
+import "../../../../docs/design/tokens.css";
+import "../styles/site.css";
+import icon from "../../../../docs/design/assets/Logos/clan-app-icon.svg?url";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const fullTitle = title === "Ingenious" ? title : `${title} · Ingenious`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href={icon} />
+    <title>{fullTitle}</title>
+    <script is:inline>
+      // Follow the reader's light or dark setting before the page paints.
+      const dark = window.matchMedia("(prefers-color-scheme: dark)");
+      const apply = () =>
+        document.documentElement.setAttribute("data-theme", dark.matches ? "dark" : "light");
+      apply();
+      dark.addEventListener("change", apply);
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <main id="main">
+      <slot />
+    </main>
+  </body>
+</html>
