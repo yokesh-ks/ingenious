@@ -94,6 +94,18 @@ impl Settings {
         agent::providers::current_key(&providers.get(id)?.handle)
     }
 
+    /// The address provider `id`'s clients use now: the user's own, or
+    /// the one it ships with.
+    pub fn base_url(&self, id: &str) -> Option<String> {
+        let providers = self.providers.read().unwrap();
+        let provider = providers.get(id)?;
+        provider
+            .customization
+            .base_url
+            .clone()
+            .or_else(|| provider.adapter.as_ref().map(|a| a.default_base_url()))
+    }
+
     fn snapshot(&self) -> Vec<(String, ProviderKey)> {
         let providers = self.providers.read().unwrap();
         providers

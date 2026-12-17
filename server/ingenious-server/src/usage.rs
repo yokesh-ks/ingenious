@@ -1,9 +1,11 @@
 //! Polls usage providers in the background (PRD 2.0 §14, #554). Each
 //! provider whose model provider has a key is asked every few minutes;
 //! after a failure the wait doubles, up to an hour. Readings are stored as
-//! the provider reported them.
+//! the provider reported them. Loaded packages can add providers (#556);
+//! they may only ask the host their model provider already talks to.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,6 +16,7 @@ use axum::{
     Extension, Json, Router,
 };
 use services::usage::{self, UsageError, UsageProvider};
+use services::usage_spec::{self, Skipped};
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -43,6 +46,10 @@ pub struct Usage {
     base_urls: BTreeMap<String, String>,
     status: Mutex<BTreeMap<String, AccountStatus>>,
     client: reqwest::Client,
+    /// Where installed packages are, for the providers they bring.
+    packages: PathBuf,
+    /// The packaged providers last left out, so each is logged once.
+    skipped: Mutex<Vec<Skipped>>,
 }
 
 /// The account every provider's single key is read as, until a provider
@@ -61,7 +68,39 @@ impl Usage {
             base_urls: BTreeMap::new(),
             status: Mutex::new(BTreeMap::new()),
             client,
+            packages: services::packages::installed_dir(),
+            skipped: Mutex::new(Vec::new()),
         }
+    }
+
+    #[cfg(test)]
+    fn with_packages(mut self, dir: &std::path::Path) -> Self {
+        self.packages = dir.to_owned();
+        self
+    }
+
+    /// The built-in providers, then those of loaded packages, read afresh
+    /// so a package switched on or off counts at once.
+    async fn providers(&self, state: &AppState) -> Vec<Arc<dyn UsageProvider>> {
+        let mut all = self.providers.clone();
+        let taken: BTreeSet<String> = all.iter().map(|p| p.id().to_string()).collect();
+        let loaded = match services::packages::loadable(&state.db, &self.packages).await {
+            Ok(loaded) => loaded,
+            Err(err) => {
+                tracing::warn!(%err, "could not read packages for usage providers");
+                return all;
+            }
+        };
+        let (found, skipped) = usage_spec::load(&self.packages, &loaded, &taken);
+        let mut last = self.skipped.lock().unwrap();
+        if *last != skipped {
+            for skip in &skipped {
+                tracing::warn!(package = %skip.package, reason = %skip.reason, "usage provider not loaded");
+            }
+            *last = skipped;
+        }
+        all.extend(found);
+        all
     }
 
     #[cfg(test)]
@@ -77,6 +116,7 @@ impl Usage {
 
     async fn fetch(
         &self,
+        state: &AppState,
         provider: &dyn UsageProvider,
         key: &str,
         now: i64,
@@ -86,6 +126,20 @@ impl Usage {
             .get(provider.id())
             .map(String::as_str)
             .unwrap_or(provider.default_base_url());
+        if provider.package().is_some() {
+            // A package may only send the key where its model provider
+            // already sends it.
+            let allowed = state
+                .settings
+                .base_url(provider.key_provider())
+                .is_some_and(|known| usage_spec::same_host(&known, base));
+            if !allowed {
+                return Err(UsageError::Refused(format!(
+                    "its address is not on the host the `{}` model provider uses",
+                    provider.key_provider()
+                )));
+            }
+        }
         let request = provider.request(base, key);
         let mut call = self.client.get(&request.url);
         for (name, value) in &request.headers {
@@ -112,7 +166,7 @@ impl Usage {
         let latest = usage::latest(&state.db).await?;
         let status = self.status.lock().unwrap().clone();
         let mut accounts = Vec::new();
-        for provider in &self.providers {
+        for provider in &self.providers(state).await {
             let configured = state.settings.key(provider.key_provider()).is_some();
             let polled = status.get(provider.id());
             let account = |name: &str, report| UsageAccount {
@@ -152,7 +206,7 @@ impl Usage {
 
     async fn poll(&self, state: &AppState, now: i64, every: bool) -> usize {
         let mut stored = 0;
-        for provider in &self.providers {
+        for provider in &self.providers(state).await {
             let Some(key) = state.settings.key(provider.key_provider()) else {
                 continue;
             };
@@ -163,7 +217,7 @@ impl Usage {
             if !due {
                 continue;
             }
-            match self.fetch(provider.as_ref(), &key, now).await {
+            match self.fetch(state, provider.as_ref(), &key, now).await {
                 Ok(report) => {
                     if let Err(err) = usage::record(&state.db, &report).await {
                         tracing::error!(%err, provider = provider.id(), "could not store usage");
@@ -363,6 +417,131 @@ mod tests {
         // DeepSeek has no key, so it was not asked.
         assert_eq!(after[1].report, None);
         assert_eq!(after[1].next_poll_at, None);
+    }
+
+    const PACKAGE: &str = "dev.example.usage-gateway";
+
+    /// Installs a usage-provider package for the `gateway` model provider.
+    fn install(permissions: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "ig-usage-packages-{}-{}",
+            std::process::id(),
+            services::projects::now_ms()
+        ));
+        let folder = dir.join(PACKAGE);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("ingenious.package.json"),
+            format!(
+                r#"{{"name":"@example/usage-gateway","id":"{PACKAGE}","version":"1.0.0",
+                "description":"Gateway credits","author":"Example","license":"Apache-2.0",
+                "capabilities":["provider"],"permissions":{permissions},"dependencies":{{}},
+                "entrypoints":{{"usage":"usage.json"}},"compatibility":{{"ingenious":">=2.0.0"}},
+                "integrity":"sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="}}"#
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("usage.json"),
+            r#"{"provider":"gateway","name":"Gateway","kind":"credits","key_provider":"gateway",
+               "base_url":"https://gateway.example/v1","path":"/credits",
+               "balances":[{"label":"balance","amount":"/balance","currency":"USD"}]}"#,
+        )
+        .unwrap();
+        dir
+    }
+
+    /// A gateway that answers its credits for the right key.
+    async fn gateway() -> String {
+        let app = Router::new().route(
+            "/credits",
+            get(|headers: HeaderMap| async move {
+                match headers.get("authorization").and_then(|v| v.to_str().ok()) {
+                    Some("Bearer good") => (StatusCode::OK, r#"{"balance":"3.5"}"#),
+                    _ => (StatusCode::UNAUTHORIZED, "{}"),
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    /// A state whose `gateway` model provider has a key and talks to
+    /// `model_base`.
+    async fn gateway_state(model_base: &str) -> AppState {
+        let state = state(None).await;
+        state.settings.providers.write().unwrap().insert(
+            "gateway".into(),
+            ProviderKey {
+                name: "Gateway".into(),
+                handle: Arc::new(std::sync::RwLock::new(Some("good".into()))),
+                customization: api_types::ProviderCustomization {
+                    base_url: Some(model_base.into()),
+                    models: None,
+                },
+                ..Default::default()
+            },
+        );
+        state
+    }
+
+    async fn grant(state: &AppState, dir: &std::path::Path) {
+        services::packages::answer(&state.db, dir, PACKAGE, "network", true, 0)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_loaded_package_adds_a_provider_that_is_polled() {
+        let base = gateway().await;
+        let dir = install(r#"["network"]"#);
+        let state = gateway_state(&base).await;
+        let usage = Usage::new(vec![Arc::new(OpenRouterKey)])
+            .with_packages(&dir)
+            .with_base_url("gateway", &base);
+        // Not loaded until the user allows the network.
+        assert_eq!(usage.accounts(&state).await.unwrap().len(), 1);
+        grant(&state, &dir).await;
+        assert_eq!(usage.poll_due(&state, 0).await, 1);
+        let accounts = usage.accounts(&state).await.unwrap();
+        let gateway = accounts.iter().find(|a| a.provider == "gateway").unwrap();
+        assert_eq!(gateway.provider_name, "Gateway");
+        assert!(gateway.configured);
+        assert_eq!(gateway.report.as_ref().unwrap().balances[0].amount, 3.5);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_package_may_not_send_the_key_to_another_host() {
+        let base = gateway().await;
+        let dir = install(r#"["network"]"#);
+        let state = gateway_state("https://api.gateway.example/v1").await;
+        grant(&state, &dir).await;
+        let usage = Usage::new(Vec::new())
+            .with_packages(&dir)
+            .with_base_url("gateway", &base);
+        assert_eq!(usage.poll_due(&state, 0).await, 0);
+        let status = usage.status("gateway").unwrap();
+        assert!(
+            status
+                .last_error
+                .as_deref()
+                .unwrap()
+                .starts_with("the request was not sent"),
+            "{status:?}"
+        );
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_package_without_the_network_permission_adds_nothing() {
+        let dir = install("[]");
+        let state = gateway_state("https://gateway.example").await;
+        let usage = Usage::new(Vec::new()).with_packages(&dir);
+        assert!(usage.accounts(&state).await.unwrap().is_empty());
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[tokio::test]

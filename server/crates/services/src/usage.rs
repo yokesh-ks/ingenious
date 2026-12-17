@@ -32,6 +32,9 @@ pub enum UsageError {
     /// The request did not reach the provider.
     #[error("could not reach the provider: {0}")]
     Unreachable(String),
+    /// The host would not send the request.
+    #[error("the request was not sent: {0}")]
+    Refused(String),
     /// The answer was not what the provider documents.
     #[error("the provider's answer could not be read: {0}")]
     Unreadable(String),
@@ -47,14 +50,18 @@ pub struct UsageRequest {
 /// One source of usage numbers.
 pub trait UsageProvider: Send + Sync {
     /// A stable id, such as `openrouter`.
-    fn id(&self) -> &'static str;
+    fn id(&self) -> &str;
     /// The provider's name, shown to the user.
-    fn name(&self) -> &'static str;
+    fn name(&self) -> &str;
     fn kind(&self) -> UsageProviderKind;
     /// The model provider whose saved key this provider uses.
-    fn key_provider(&self) -> &'static str;
+    fn key_provider(&self) -> &str;
     /// Where requests go unless the user changed the model provider's.
-    fn default_base_url(&self) -> &'static str;
+    fn default_base_url(&self) -> &str;
+    /// The package that brought it, for one that is not built in.
+    fn package(&self) -> Option<&str> {
+        None
+    }
     /// The request for `key`'s usage, at `base_url`.
     fn request(&self, base_url: &str, key: &str) -> UsageRequest;
     /// Reads a successful answer about `account`, taken at `now`.

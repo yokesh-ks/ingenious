@@ -6965,6 +6965,10 @@
       "source": "b8a3d4df7d1c5e6b",
       "status": "draft"
     },
+    "usage.balance.cash": {
+      "source": "dfeb5d9ce9e7e832",
+      "status": "draft"
+    },
     "usage.balance.granted": {
       "source": "ee4e21f60d66f454",
       "status": "draft"
@@ -6993,6 +6997,10 @@
       "source": "a75480ab60f4e63a",
       "status": "draft"
     },
+    "usage.balance.voucher": {
+      "source": "80bea0406ebc341e",
+      "status": "draft"
+    },
     "usage.kind.apiKey": {
       "source": "ffc7a064de65d42c",
       "status": "draft"
@@ -7011,6 +7019,10 @@
     },
     "usage.meter.resets": {
       "source": "ddc42d834fbefbef",
+      "status": "draft"
+    },
+    "usage.meter.tokenPass": {
+      "source": "2bc75a0744615b24",
       "status": "draft"
     },
     "usage.page.about": {

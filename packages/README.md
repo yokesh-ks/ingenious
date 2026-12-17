@@ -6,6 +6,7 @@ Packages that ship outside the host binary and the web app.
 | --- | --- | --- |
 | `launcher/` | The `ingenious` npm package that starts the host (`npx ingenious`) | Appendix A §6.2 |
 | `placeholder/` | A reserved npm name that prints "coming soon" | — |
+| `usage-providers/` | Usage-provider packages the host loads for the Usage page ([docs/usage/providers.md](../docs/usage/providers.md)) | §14 |
 
 Ingenious 2.0 adds shared packages here, each its own npm project with its
 own lockfile, like `apps/web` (PRD Part I §4, §19, §20):

@@ -83,6 +83,7 @@ fn tone_label(tone: Tone) -> String {
 fn meter_name(label: &str) -> String {
     match label {
         "key_limit" => t("usage.meter.keyLimit"),
+        "token_pass" => t("usage.meter.tokenPass"),
         other => other.to_owned(),
     }
 }
@@ -98,6 +99,8 @@ fn balance_name(label: &str) -> String {
         "balance" => t("usage.balance.balance"),
         "granted" => t("usage.balance.granted"),
         "topped_up" => t("usage.balance.toppedUp"),
+        "cash" => t("usage.balance.cash"),
+        "voucher" => t("usage.balance.voucher"),
         other => other.to_owned(),
     }
 }

@@ -1,0 +1,14 @@
+{
+  "name": "@ingenious/usage-provider-moonshot",
+  "id": "dev.ingenious.usage-provider-moonshot",
+  "version": "1.0.0",
+  "description": "Moonshot AI (Kimi) API balance, cash and vouchers for the Usage page",
+  "author": "Ingenious",
+  "license": "Apache-2.0",
+  "capabilities": ["provider"],
+  "permissions": ["network"],
+  "dependencies": {},
+  "entrypoints": { "usage": "usage.json" },
+  "compatibility": { "ingenious": ">=2.0.0, <3.0.0" },
+  "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+}
