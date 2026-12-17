@@ -106,6 +106,24 @@ pub fn resolve(id: &str) -> Locale {
         .unwrap_or(CATALOGUES[0])
 }
 
+/// The catalogue for `id`, offered or not, so a person can pick a language
+/// that is still partly translated (issue #642). A regional id falls back
+/// to its language.
+pub fn find(id: &str) -> Option<Locale> {
+    let language = id.split('-').next().unwrap_or(id);
+    CATALOGUES
+        .iter()
+        .find(|locale| locale.id == id)
+        .or_else(|| CATALOGUES.iter().find(|locale| locale.id == language))
+        .copied()
+}
+
+/// Whether `id` translates less than [`OFFER_AT`] of the English text, so
+/// the picker marks it as partly translated.
+pub fn partial(id: &str) -> bool {
+    id != SOURCE && id != PSEUDO.id && coverage(id) < OFFER_AT
+}
+
 /// Whether the English catalogue holds `key`.
 pub fn has(key: &str) -> bool {
     messages(SOURCE).contains_key(key)
@@ -421,6 +439,18 @@ mod tests {
         assert_eq!(plural("zh-Hans", 1), "other");
         assert_eq!(plural("hi", 0), "one");
         assert_eq!(plural("not a locale", 1), "one");
+    }
+
+    #[test]
+    fn any_catalogue_can_be_found_and_partial_ones_are_marked() {
+        assert_eq!(find("ja").map(|l| l.name), Some("日本語"));
+        assert_eq!(find("zh-Hans").map(|l| l.id), Some("zh-Hans"));
+        assert_eq!(find("de-AT").map(|l| l.id), Some("de"));
+        assert_eq!(find("xx"), None);
+        assert!(!partial("en"));
+        assert!(!partial("es"));
+        assert!(!partial(PSEUDO.id));
+        assert!(partial("kn"));
     }
 
     #[test]

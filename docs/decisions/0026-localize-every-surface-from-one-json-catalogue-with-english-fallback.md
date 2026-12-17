@@ -54,8 +54,9 @@ in the browser and on the desktop, and turned into both of those.
   catalogue exists), then English. The English catalogue holds every key,
   and CI fails if any code asks for a key English does not have. A
   language is offered once it covers at least 90% of the English keys;
-  its missing keys show in English. A language below that is offered only
-  in the pseudo-localization and QA mode.
+  its missing keys show in English. A language below that is never picked
+  from the system's language, but the selector still lists it, marked with
+  how much is translated, so a reader can choose it (amended by #642).
 - **Metadata lives beside the strings.** Each catalogue has a sidecar
   `locales/<code>.meta.json` that gives the language's own name for
   itself and records, per key, the version of the English text it

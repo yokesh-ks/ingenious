@@ -195,6 +195,10 @@ pub fn OnboardingGuide(ondismiss: EventHandler<()>, onstarted: EventHandler<()>)
                     }
                 }
                 ol { class: "flex flex-col divide-y rounded-lg border",
+                    Step { title: t("onboarding.onboardingGuide.chooseYourLanguage"), done: true,
+                        crate::settings::basics::LanguagePicker {}
+                        p { class: NOTE, {t("onboarding.onboardingGuide.languageHint")} }
+                    }
                     PrerequisitesStep {
                         prerequisites: setup.prerequisites.clone(),
                         onchecked: move |found: Vec<Prerequisite>| update(&|s| s.prerequisites = found.clone()),

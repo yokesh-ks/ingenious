@@ -20,12 +20,37 @@ pub fn notifications_on(stored: Option<&str>) -> bool {
     stored != Some("off")
 }
 
+/// The language selector, in Settings and on the first step of the
+/// first-run guide (issue #642). Each language is named in its own script,
+/// and a partly translated one says how much is done.
 #[component]
-pub fn Appearance() -> Element {
-    let prefs = use_shell_prefs();
+pub fn LanguagePicker() -> Element {
     let language = i18n::use_language();
     let platform = use_platform();
     let languages = i18n::languages(i18n::qa_mode(&platform));
+    rsx! {
+        label { class: "flex max-w-xs flex-col gap-1 text-sm",
+            {t("settings.appearanceSection.language")}
+            select {
+                class: SELECT,
+                onchange: move |e| i18n::choose(language, &e.value()),
+                for locale in languages {
+                    option {
+                        key: "{locale.id}",
+                        value: "{locale.id}",
+                        lang: "{locale.id}",
+                        selected: locale.id == language(),
+                        {i18n::language_label(&locale)}
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Appearance() -> Element {
+    let prefs = use_shell_prefs();
     let chosen = (prefs.theme)();
     let options = [
         (Theme::Light, "settings.theme.light", IconType::Sun),
@@ -53,22 +78,7 @@ pub fn Appearance() -> Element {
                     }
                 }
             }
-            label { class: "flex max-w-xs flex-col gap-1 text-sm",
-                {t("settings.appearanceSection.language")}
-                select {
-                    class: SELECT,
-                    onchange: move |e| i18n::choose(language, &e.value()),
-                    for locale in languages {
-                        option {
-                            key: "{locale.id}",
-                            value: "{locale.id}",
-                            lang: "{locale.id}",
-                            selected: locale.id == language(),
-                            "{locale.name}"
-                        }
-                    }
-                }
-            }
+            LanguagePicker {}
             crate::shell::pomodoro::PomodoroSettings {}
         }
     }
@@ -359,5 +369,29 @@ mod tests {
             ]
         );
         assert_eq!(code_parts("plain"), vec![(false, "plain".to_owned())]);
+    }
+
+    #[test]
+    fn the_language_picker_names_each_language_in_its_own_script() {
+        fn app() -> Element {
+            crate::capabilities::use_platform_provider();
+            i18n::use_language_provider();
+            rsx! { LanguagePicker {} }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        for name in [
+            "தமிழ்",
+            "తెలుగు",
+            "ಕನ್ನಡ",
+            "हिन्दी",
+            "日本語",
+            "Deutsch",
+            "Français",
+        ] {
+            assert!(html.contains(name), "{name} missing from {html}");
+        }
+        assert!(html.contains("lang=\"ta\""), "{html}");
     }
 }

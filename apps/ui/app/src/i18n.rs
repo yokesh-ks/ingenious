@@ -27,10 +27,11 @@ pub fn qa_mode(platform: &platform::Platform) -> bool {
     platform.preferences.get(QA).as_deref() == Some("on")
 }
 
-/// The languages a person can pick: the offered catalogues, and the
-/// pseudo-locale in QA mode.
+/// The languages a person can pick: every catalogue, English first, the
+/// partly translated ones too (issue #642), and the pseudo-locale in QA
+/// mode.
 pub fn languages(qa: bool) -> Vec<i18n::Locale> {
-    let mut all = i18n::offered();
+    let mut all = i18n::CATALOGUES.to_vec();
     if qa {
         all.push(i18n::PSEUDO);
     }
@@ -40,15 +41,38 @@ pub fn languages(qa: bool) -> Vec<i18n::Locale> {
 /// Where the host keeps the preferences every surface shares.
 pub const INTERFACE_PATH: &str = "/api/settings/interface";
 
-/// The language to start in: the one chosen on this device, else the one
-/// the browser or system asks for, each only when the catalogue has it;
-/// otherwise English.
+/// The language to start in: the one chosen on this device, even a partly
+/// translated one; else the one the browser or system asks for, when that
+/// catalogue is complete enough to offer; otherwise English.
 pub fn initial(stored: Option<String>, system: Option<String>, qa: bool) -> &'static str {
-    [stored, system]
-        .into_iter()
-        .flatten()
-        .find_map(|id| offered(&id, qa))
+    stored
+        .and_then(|id| pickable(&id, qa))
+        .or_else(|| system.and_then(|id| offered(&id, qa)))
         .unwrap_or(i18n::SOURCE)
+}
+
+/// The catalogue's id for `id`, if a person may pick it, partial or not.
+fn pickable(id: &str, qa: bool) -> Option<&'static str> {
+    if id == i18n::PSEUDO.id {
+        return qa.then_some(i18n::PSEUDO.id);
+    }
+    i18n::find(id).map(|locale| locale.id)
+}
+
+/// How the picker names a language: its own name, and for a partly
+/// translated one, how much of it is translated.
+pub fn language_label(locale: &i18n::Locale) -> String {
+    if i18n::partial(locale.id) {
+        tf(
+            "settings.language.partial",
+            &[
+                ("name", locale.name),
+                ("percent", &percent(i18n::coverage(locale.id))),
+            ],
+        )
+    } else {
+        locale.name.to_owned()
+    }
 }
 
 /// The catalogue's id for `id`, if that language can be picked.
@@ -125,14 +149,14 @@ pub fn apply(language: Signal<&'static str>, shared: &InterfacePreferences) {
     if let Some(id) = shared
         .language
         .as_deref()
-        .and_then(|id| offered(id, qa_here()))
+        .and_then(|id| pickable(id, qa_here()))
     {
         set_here(language, id);
     }
 }
 
 fn set_here(mut language: Signal<&'static str>, id: &str) -> &'static str {
-    let id = i18n::resolve(id).id;
+    let id = pickable(id, true).unwrap_or_else(|| i18n::resolve(id).id);
     if *language.peek() != id {
         language.set(id);
     }
@@ -264,6 +288,19 @@ mod tests {
         assert_eq!(initial(None, Some("xx-YY".into()), false), "en");
         assert_eq!(initial(Some("en".into()), Some("es".into()), false), "en");
         assert_eq!(initial(Some("xx".into()), Some("es".into()), false), "es");
+    }
+
+    #[test]
+    fn a_partly_translated_language_can_be_chosen_but_is_not_guessed() {
+        assert_eq!(initial(Some("ta".into()), None, false), "ta");
+        assert_eq!(initial(None, Some("ta-IN".into()), false), "en");
+        let tamil = i18n::find("ta").unwrap();
+        assert_eq!(tamil.name, "தமிழ்");
+        let label = language_label(&tamil);
+        assert!(label.starts_with("தமிழ் · "), "{label}");
+        assert!(label.contains('%'), "{label}");
+        assert_eq!(language_label(&i18n::find("es").unwrap()), "Español");
+        assert_eq!(language_label(&i18n::find("en").unwrap()), "English");
     }
 
     #[test]

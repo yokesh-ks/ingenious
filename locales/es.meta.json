@@ -1621,6 +1621,10 @@
       "source": "4505c7ba8e628b89",
       "status": "draft"
     },
+    "onboarding.onboardingGuide.chooseYourLanguage": {
+      "source": "da156f1d88233f57",
+      "status": "draft"
+    },
     "onboarding.onboardingGuide.colon": {
       "source": "081e0407b4d9e697",
       "status": "draft"
@@ -1655,6 +1659,10 @@
     },
     "onboarding.onboardingGuide.getReadyForYourFirst": {
       "source": "b9b87f2c925cd995",
+      "status": "draft"
+    },
+    "onboarding.onboardingGuide.languageHint": {
+      "source": "03ffd91e00999d10",
       "status": "draft"
     },
     "onboarding.onboardingGuide.missingColon": {
@@ -3639,6 +3647,10 @@
     },
     "settings.gitHubSection.pasteAToken": {
       "source": "cb165969d5508df1",
+      "status": "draft"
+    },
+    "settings.language.partial": {
+      "source": "07a21d5c3f8c5510",
       "status": "draft"
     },
     "settings.mcpServersSection.aCommandOnThisComputer": {
