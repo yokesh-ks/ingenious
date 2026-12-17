@@ -9,6 +9,7 @@ use protocol::types::{Artifact, ArtifactFolder, ArtifactKind, MoveArtifactReques
 
 use super::create::{NewArtifactForm, NewMenu, StartFromTemplate};
 use super::folders::{FolderBar, MoveTo, move_path};
+use super::share::ShareArtifactButton;
 use super::{Anyone, Filters, KINDS, Layout, SORT, Sort, VIEW, kind_value, seen_at, visible};
 use crate::capabilities::use_platform;
 use crate::host::use_host;
@@ -109,6 +110,8 @@ pub fn ArtifactsView(
     let mut changed_folders = use_signal(|| None::<Vec<ArtifactFolder>>);
     // Artifacts moved here, by id, to the folder they moved to.
     let mut moved = use_signal(HashMap::<String, Option<String>>::new);
+    // Artifacts whose link was made or revoked here, by id.
+    let mut sharing = use_signal(HashMap::<String, bool>::new);
     let mut folder = use_signal(move || open_folder.clone());
     let mut move_error = use_signal(|| None::<String>);
     let mut creating = use_signal(|| None::<ArtifactKind>);
@@ -138,12 +141,16 @@ pub fn ArtifactsView(
     let (all, error) = match &artifacts {
         Load::Ready(found) => {
             let moves = moved();
+            let links = sharing();
             let found: Vec<Artifact> = found
                 .iter()
                 .cloned()
                 .map(|mut a| {
                     if let Some(to) = moves.get(&a.id) {
                         a.folder_id = to.clone();
+                    }
+                    if let Some(shared) = links.get(&a.id) {
+                        a.shared = *shared;
                     }
                     a
                 })
@@ -315,6 +322,9 @@ pub fn ArtifactsView(
                                     grid,
                                     folders: folders.clone(),
                                     onmove: move_artifact.clone(),
+                                    onshared: move |(id, shared)| {
+                                        sharing.write().insert(id, shared);
+                                    },
                                 }
                             }
                         }
@@ -333,11 +343,20 @@ fn ArtifactCard(
     grid: bool,
     folders: Vec<ArtifactFolder>,
     onmove: EventHandler<(String, Option<String>)>,
+    onshared: EventHandler<(String, bool)>,
 ) -> Element {
     let href = format!("{base}{}", artifact.url);
     // Moving needs a folder to move to, or one to move out of.
     let movable = !folders.is_empty() || artifact.folder_id.is_some();
+    let share_id = artifact.id.clone();
     let menu = rsx! {
+        div { class: "flex items-center gap-1",
+        ShareArtifactButton {
+            artifact_id: artifact.id.clone(),
+            title: artifact.title.clone(),
+            shared: artifact.shared,
+            onshared: move |shared| onshared.call((share_id.clone(), shared)),
+        }
         if movable {
             MoveTo {
                 artifact_id: artifact.id.clone(),
@@ -346,6 +365,7 @@ fn ArtifactCard(
                 folders: folders.clone(),
                 onmove: move |picked| onmove.call(picked),
             }
+        }
         }
     };
     let meta = when(&artifact);

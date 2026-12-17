@@ -208,6 +208,26 @@ export type ArtifactKind = "doc" | "slides" | "sheet" | "design" | "dashboard" |
 
 export type ArtifactFolder = { id: string, name: string, created_at: number, updated_at: number, };
 
+export type ShareRole = "viewer" | "commenter" | "editor";
+
+export type ArtifactShare = { 
+/**
+ * The secret part of the link, `/shared/a/<token>` in the app.
+ */
+token: string, role: ShareRole, created_at: number, };
+
+export type ShareArtifactRequest = { role: ShareRole, };
+
+export type SharedArtifact = { title: string, kind: ArtifactKind, version: number, updated_at: number, role: ShareRole, };
+
+export type ArtifactComment = { id: number, author: string, body: string, created_at: number, };
+
+export type NewArtifactCommentRequest = { author: string, body: string, };
+
+export type SharedArtifactSource = { html: string, version: number, };
+
+export type EditSharedArtifactRequest = { html: string, base_version: number, };
+
 export type ArtifactFolderRequest = { name: string, };
 
 export type MoveArtifactRequest = { folder_id: string | null, };

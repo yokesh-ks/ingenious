@@ -359,6 +359,113 @@ pub struct MoveArtifactRequest {
     pub folder_id: Option<String>,
 }
 
+/// What a link to an artifact lets whoever opens it do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ShareRole {
+    /// Can open the page and nothing more.
+    Viewer,
+    /// Can open the page and leave comments.
+    Commenter,
+    /// Can open the page, leave comments and publish a new version.
+    Editor,
+}
+
+impl ShareRole {
+    /// The name the role is stored under.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Viewer => "viewer",
+            Self::Commenter => "commenter",
+            Self::Editor => "editor",
+        }
+    }
+
+    /// The role a stored name stands for; anything unknown is `Viewer`,
+    /// the role that allows least.
+    pub fn parse(name: &str) -> Self {
+        match name {
+            "commenter" => Self::Commenter,
+            "editor" => Self::Editor,
+            _ => Self::Viewer,
+        }
+    }
+
+    /// Whether the role may leave comments.
+    pub fn can_comment(self) -> bool {
+        matches!(self, Self::Commenter | Self::Editor)
+    }
+
+    /// Whether the role may publish a new version.
+    pub fn can_edit(self) -> bool {
+        matches!(self, Self::Editor)
+    }
+}
+
+/// An artifact's link, as `GET /api/artifacts/{id}/share` returns it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ArtifactShare {
+    /// The secret part of the link, `/shared/a/<token>` in the app.
+    pub token: String,
+    pub role: ShareRole,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/artifacts/{id}/share`: the role the link gives. A
+/// link that exists keeps its token and takes the new role.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ShareArtifactRequest {
+    pub role: ShareRole,
+}
+
+/// What a link to an artifact shows, as
+/// `GET /api/shared/artifacts/{token}` returns it. The artifact's own id
+/// stays out of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SharedArtifact {
+    pub title: String,
+    pub kind: ArtifactKind,
+    pub version: u32,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+    pub role: ShareRole,
+}
+
+/// A comment on an artifact.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ArtifactComment {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub author: String,
+    pub body: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/shared/artifacts/{token}/comments`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct NewArtifactCommentRequest {
+    pub author: String,
+    pub body: String,
+}
+
+/// The page behind an editor link, as
+/// `GET /api/shared/artifacts/{token}/source` returns it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SharedArtifactSource {
+    pub html: String,
+    pub version: u32,
+}
+
+/// Body of `PUT /api/shared/artifacts/{token}/source`: a new version from
+/// an editor link. It is refused when `base_version` is no longer current.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct EditSharedArtifactRequest {
+    pub html: String,
+    pub base_version: u32,
+}
+
 /// What kind of page an artifact is, for the Artifacts screen's Type
 /// filter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -2392,6 +2499,14 @@ pub fn typescript_bindings() -> String {
         ArtifactVersion::decl(&cfg),
         ArtifactKind::decl(&cfg),
         ArtifactFolder::decl(&cfg),
+        ShareRole::decl(&cfg),
+        ArtifactShare::decl(&cfg),
+        ShareArtifactRequest::decl(&cfg),
+        SharedArtifact::decl(&cfg),
+        ArtifactComment::decl(&cfg),
+        NewArtifactCommentRequest::decl(&cfg),
+        SharedArtifactSource::decl(&cfg),
+        EditSharedArtifactRequest::decl(&cfg),
         ArtifactFolderRequest::decl(&cfg),
         MoveArtifactRequest::decl(&cfg),
         CreateArtifactFromTemplateRequest::decl(&cfg),

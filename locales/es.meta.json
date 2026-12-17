@@ -481,6 +481,126 @@
       "source": "d2223afb7d6b100d",
       "status": "draft"
     },
+    "artifacts.share.comments.by": {
+      "source": "20980a5f3ccda3cc",
+      "status": "draft"
+    },
+    "artifacts.share.comments.comment": {
+      "source": "af84ec86139d349e",
+      "status": "draft"
+    },
+    "artifacts.share.comments.heading": {
+      "source": "dc12d4d35420eeb7",
+      "status": "draft"
+    },
+    "artifacts.share.comments.name": {
+      "source": "a9d1dd5d6142477d",
+      "status": "draft"
+    },
+    "artifacts.share.comments.needed": {
+      "source": "3cdd7915f1c66ab1",
+      "status": "draft"
+    },
+    "artifacts.share.comments.none": {
+      "source": "607c7678dadf5f9c",
+      "status": "draft"
+    },
+    "artifacts.share.comments.send": {
+      "source": "23397f48a14ed8d9",
+      "status": "draft"
+    },
+    "artifacts.share.copy": {
+      "source": "19172ed3838854fc",
+      "status": "draft"
+    },
+    "artifacts.share.couldNotRevoke": {
+      "source": "8f398bebe0d788fa",
+      "status": "draft"
+    },
+    "artifacts.share.couldNotShare": {
+      "source": "527e01fbed7f89ea",
+      "status": "draft"
+    },
+    "artifacts.share.create": {
+      "source": "1bb47213a314465b",
+      "status": "draft"
+    },
+    "artifacts.share.explain": {
+      "source": "d89d43b1d68fedf4",
+      "status": "draft"
+    },
+    "artifacts.share.heading": {
+      "source": "275bea08d2292ac8",
+      "status": "draft"
+    },
+    "artifacts.share.link": {
+      "source": "38eb2c68fdad0ad8",
+      "status": "draft"
+    },
+    "artifacts.share.page.edited": {
+      "source": "7e18ccc816985b78",
+      "status": "draft"
+    },
+    "artifacts.share.page.gone": {
+      "source": "b431f32dee62b595",
+      "status": "draft"
+    },
+    "artifacts.share.page.reading": {
+      "source": "ea536ecac29bb481",
+      "status": "draft"
+    },
+    "artifacts.share.revoke": {
+      "source": "ace009997cd3e3fd",
+      "status": "draft"
+    },
+    "artifacts.share.revoked": {
+      "source": "a1e5e0a2df059221",
+      "status": "draft"
+    },
+    "artifacts.share.role.commenter": {
+      "source": "b8dc9e7ab5d0fe14",
+      "status": "draft"
+    },
+    "artifacts.share.role.editor": {
+      "source": "6d84324217e6cb38",
+      "status": "draft"
+    },
+    "artifacts.share.role.viewer": {
+      "source": "7f59f507e02a2f38",
+      "status": "draft"
+    },
+    "artifacts.share.roleLabel": {
+      "source": "5911babba8915afc",
+      "status": "draft"
+    },
+    "artifacts.share.share": {
+      "source": "2df075aface0dab8",
+      "status": "draft"
+    },
+    "artifacts.share.shared": {
+      "source": "f072d582c213e3d4",
+      "status": "draft"
+    },
+    "artifacts.share.source.explain": {
+      "source": "c60f170bc28ecb22",
+      "status": "draft"
+    },
+    "artifacts.share.source.heading": {
+      "source": "0dac30c4c029bb5f",
+      "status": "draft"
+    },
+    "artifacts.share.source.publish": {
+      "source": "8bccdd748d6aa36e",
+      "status": "draft"
+    },
+    "artifacts.share.source.published": {
+      "source": "5422b38629e4b5eb",
+      "status": "draft"
+    },
+    "artifacts.share.update": {
+      "source": "056cd04ae6c2bb24",
+      "status": "draft"
+    },
     "artifacts.sort.opened": {
       "source": "1b73d93966e88d86",
       "status": "draft"
@@ -1431,6 +1551,10 @@
     },
     "hostError.shareLinkRevoked": {
       "source": "e3f95660852317ee",
+      "status": "draft"
+    },
+    "hostError.shareRoleForbids": {
+      "source": "444091cd7b52b6c9",
       "status": "draft"
     },
     "hostError.skillNotFound": {

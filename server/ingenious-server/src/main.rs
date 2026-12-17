@@ -1,4 +1,5 @@
 mod agents;
+mod artifact_shares;
 mod artifacts;
 mod backup;
 mod chat_folders;

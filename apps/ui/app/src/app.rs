@@ -18,6 +18,9 @@ pub enum Route {
     /// A shared session opens without the shell.
     #[route("/shared/:token")]
     Shared { token: String },
+    /// An artifact opened through its link (issue #458).
+    #[route("/shared/a/:token")]
+    SharedArtifact { token: String },
     /// A pairing link opened in a browser (issue #635).
     #[route("/pair?:code")]
     Pair { code: String },
@@ -88,6 +91,11 @@ fn GalleryIndex() -> Element {
 #[component]
 fn Shared(token: ReadSignal<String>) -> Element {
     rsx! { crate::share::SharedSessionPage { token } }
+}
+
+#[component]
+fn SharedArtifact(token: ReadSignal<String>) -> Element {
+    rsx! { crate::artifacts::share::SharedArtifactPage { token } }
 }
 
 #[component]
@@ -228,6 +236,7 @@ mod tests {
                 },
             ),
             ("/shared/t1", Route::Shared { token: "t1".into() }),
+            ("/shared/a/t1", Route::SharedArtifact { token: "t1".into() }),
         ];
         for (path, route) in cases {
             assert_eq!(path.parse::<Route>().ok(), Some(route.clone()), "{path}");

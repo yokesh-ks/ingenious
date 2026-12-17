@@ -5,6 +5,7 @@
 pub mod create;
 pub mod folders;
 pub mod page;
+pub mod share;
 
 use protocol::types::{Artifact, ArtifactKind};
 

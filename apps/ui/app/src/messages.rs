@@ -25,6 +25,7 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("pdf_unreadable", "hostError.pdfUnreadable"),
     ("table_unreadable", "hostError.tableUnreadable"),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
+    ("share_role_forbids", "hostError.shareRoleForbids"),
 ];
 
 /// Why a call to the host failed, for the user to read.

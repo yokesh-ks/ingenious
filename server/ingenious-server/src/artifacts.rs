@@ -58,7 +58,7 @@ impl From<ArtifactError> for ApiFailure {
     }
 }
 
-fn summary(row: db::artifacts::ArtifactRow) -> Artifact {
+fn summary(row: db::artifacts::ArtifactRow, shared: bool) -> Artifact {
     Artifact {
         url: artifacts::url(&row.id),
         kind: ArtifactKind::parse(&row.kind),
@@ -69,15 +69,15 @@ fn summary(row: db::artifacts::ArtifactRow) -> Artifact {
         created_at: row.created_at,
         updated_at: row.updated_at,
         opened_at: row.opened_at,
-        // Every artifact here was published on this host; sharing by link
-        // and artifacts shared with the user come with issue #458.
+        // Every artifact here was published on this host; artifacts others
+        // share with the user are not listed here.
         owned: true,
-        shared: false,
+        shared,
         folder_id: row.folder_id,
     }
 }
 
-fn db_failure(err: db::DbError) -> ApiFailure {
+pub(crate) fn db_failure(err: db::DbError) -> ApiFailure {
     ApiFailure::internal(err.to_string())
 }
 
@@ -276,7 +276,7 @@ async fn from_template(
     Ok((
         StatusCode::CREATED,
         Json(ArtifactFromTemplate {
-            artifact: summary(row),
+            artifact: summary(row, false),
             session,
         }),
     ))
@@ -305,10 +305,10 @@ async fn move_artifact(
         .await
         .map_err(db_failure)?
         .ok_or_else(missing)?;
-    Ok(Json(summary(row)))
+    Ok(Json(described(&state, row).await?))
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, ApiFailure> {
     tokio::task::spawn_blocking(job)
@@ -321,7 +321,37 @@ async fn list(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Artifact>>,
     let rows = db::artifacts::list(&state.db)
         .await
         .map_err(|err| ApiFailure::internal(err.to_string()))?;
-    Ok(Json(rows.into_iter().map(summary).collect()))
+    let shared: std::collections::HashSet<String> = db::artifacts::shared_ids(&state.db)
+        .await
+        .map_err(db_failure)?
+        .into_iter()
+        .collect();
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| {
+                let is_shared = shared.contains(&row.id);
+                summary(row, is_shared)
+            })
+            .collect(),
+    ))
+}
+
+/// The listing, for other modules' tests.
+#[cfg(test)]
+pub(crate) async fn tests_list(state: Arc<AppState>) -> Json<Vec<Artifact>> {
+    list(State(state)).await.unwrap()
+}
+
+/// The artifact as the API shows it, with whether it has a link.
+pub(crate) async fn described(
+    state: &AppState,
+    row: db::artifacts::ArtifactRow,
+) -> Result<Artifact, ApiFailure> {
+    let shared = db::artifacts::share_of(&state.db, &row.id)
+        .await
+        .map_err(db_failure)?
+        .is_some();
+    Ok(summary(row, shared))
 }
 
 /// The versions of artifact `id`, oldest first.
@@ -360,7 +390,7 @@ async fn restore(
         .await
         .map_err(failed)?
         .ok_or_else(|| ApiFailure::internal("the restored artifact is not indexed"))?;
-    Ok(Json(summary(row)))
+    Ok(Json(described(&state, row).await?))
 }
 
 /// The current page of artifact `id`, or 404. Opening it is noted for the
@@ -393,7 +423,7 @@ async fn version_page(Path((id, version)): Path<(String, u32)>) -> Response {
     serve(found)
 }
 
-fn serve(html: Option<String>) -> Response {
+pub(crate) fn serve(html: Option<String>) -> Response {
     let Some(html) = html else {
         return (StatusCode::NOT_FOUND, "no such artifact").into_response();
     };
