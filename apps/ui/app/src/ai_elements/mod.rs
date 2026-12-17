@@ -1,40 +1,27 @@
 //! The agent's own components (PRD 2.0 §19), rebuilt in Rust from the
-//! React app's `ai-elements` (issue #622): the DotMatrix state indicator,
-//! the shared step shape every agent step renders through, and the
-//! session indicator.
+//! React app's `ai-elements` (issue #622). Most live in the copy-in
+//! `ai-elements` package (#446); the ones tied to this app's settings,
+//! markdown and clipboard stay here.
 
-pub mod chain_of_thought;
-pub mod checkpoint;
 pub mod confirmation;
-pub mod context;
-pub mod dot_matrix;
-pub mod file_tree;
 pub mod model_selector;
 pub mod prompt_input;
-pub mod questionnaire;
-pub mod queue;
-pub mod session_indicator;
 pub mod sources;
-pub mod stack_trace;
-pub mod suggestion;
 pub mod terminal;
-pub mod test_results;
-pub mod trace;
 
-pub use chain_of_thought::{ChainOfThought, Thought, ThoughtState};
-pub use checkpoint::Checkpoint;
+pub use ai_elements::{
+    chain_of_thought, checkpoint, context, dot_matrix, file_tree, questionnaire, queue,
+    session_indicator, stack_trace, suggestion, test_results, trace,
+};
+
+pub use ai_elements::{
+    ChainOfThought, Checkpoint, ContextUsage, DotMatrix, DotMatrixState, FileTree, Questionnaire,
+    QuestionnaireState, Queue, QueueItem, QueueState, SessionActivity, SessionIndicator,
+    StackTrace, StackTraceView, StepKind, StepState, Suggestions, TestResults, TestSummary,
+    Thought, ThoughtState, Trace, TraceStep, TreeNode,
+};
 pub use confirmation::{ActionStyle, ConfirmAction, Confirmation, ConfirmationState};
-pub use context::ContextUsage;
-pub use dot_matrix::{DotMatrix, DotMatrixState};
-pub use file_tree::{FileTree, TreeNode};
 pub use model_selector::ModelSelector;
 pub use prompt_input::PromptInput;
-pub use questionnaire::{Questionnaire, QuestionnaireState};
-pub use queue::{Queue, QueueItem, QueueState};
-pub use session_indicator::{SessionActivity, SessionIndicator};
 pub use sources::{InlineCitation, Source, Sources};
-pub use stack_trace::{StackTrace, StackTraceView};
-pub use suggestion::Suggestions;
 pub use terminal::{RunState, Terminal, TerminalLine};
-pub use test_results::{TestResults, TestSummary};
-pub use trace::{StepKind, StepState, Trace, TraceStep};

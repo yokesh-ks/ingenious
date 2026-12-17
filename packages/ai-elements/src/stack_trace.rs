@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Stack Trace (PRD 2.0 §19.1, Issue #442): an error's message and its
 //! frames, read from Rust panics and backtraces, Python tracebacks and
 //! JavaScript stacks, with the frames folded behind the message.
@@ -90,7 +91,7 @@ fn python_frame(line: &str) -> Option<Frame> {
 pub fn parse(text: &str) -> Option<StackTrace> {
     let lines: Vec<String> = text
         .lines()
-        .map(|line| super::terminal::strip_ansi(line).into_owned())
+        .map(|line| crate::ansi::strip_ansi(line).into_owned())
         .collect();
     // Rust: `thread 'main' panicked at src/main.rs:4:5:` then the message,
     // and in a backtrace `  3: name` followed by `at path:line:col`.

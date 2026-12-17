@@ -127,6 +127,7 @@ pub fn add(
             return Err(missing());
         }
         let bytes = std::fs::read(&from).map_err(|e| io(&from, e))?;
+        let bytes = with_licence(&relative, bytes, &manifest, pattern);
         let to = project.join(&relative);
         match std::fs::symlink_metadata(&to) {
             Ok(meta) if !meta.is_file() => {
@@ -135,11 +136,13 @@ pub fn add(
                     error: "is not a plain file, so it is left alone".into(),
                 })
             }
+            // A file another pattern already copied, unchanged, is shared,
+            // not in the way.
+            Ok(_) if std::fs::read(&to).is_ok_and(|there| there == bytes) => {}
             Ok(_) => taken.push(relative.clone()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(io(&to, e)),
         }
-        let bytes = with_licence(&relative, bytes, &manifest, pattern);
         copies.push((relative, bytes));
     }
     if !taken.is_empty() && !force {

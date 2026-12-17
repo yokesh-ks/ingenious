@@ -22,6 +22,8 @@ it:
   iframe embed and an MCP Apps view, for any web page
 - [agent-sdk-js](packages/agent-sdk-js/README.md): a TypeScript SDK for
   apps outside Ingenious
+- [ai-elements](packages/ai-elements/README.md): Dioxus patterns such as
+  DotMatrix, to depend on or copy in with `ingenious add`
 
 [packages/README.md](packages/README.md) lists every package.
 

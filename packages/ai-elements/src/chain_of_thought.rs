@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Chain of Thought (PRD 2.0 §19.1, Issue #442): the agent's reasoning as
 //! numbered steps joined by a line, folded to its first step until opened.
 

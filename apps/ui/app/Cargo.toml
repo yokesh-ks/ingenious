@@ -20,6 +20,7 @@ components = { path = "../crates/components" }
 i18n = { path = "../crates/i18n" }
 protocol = { path = "../crates/protocol" }
 agent-ui = { path = "../../../packages/agent-ui" }
+ai-elements = { path = "../../../packages/ai-elements" }
 futures = "0.3"
 serde = "1"
 serde_json = "1"

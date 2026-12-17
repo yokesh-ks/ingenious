@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! DotMatrix: a 5×5 dot indicator with one blink pattern per agent state
 //! (PRD Part I §19.2). It inherits `currentColor`; outcome states take their
 //! colour from `--dot-matrix-<tone>`, which falls back to the theme tokens.

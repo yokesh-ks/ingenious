@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Suggestion (Issue #445): prompts offered as chips; picking one sends
 //! it as the user's message. Modelled on ai-elements' Suggestion.
 

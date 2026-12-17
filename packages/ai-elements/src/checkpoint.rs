@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Checkpoint (Issue #445): a mark in the conversation that the user can
 //! go back to. Modelled on ai-elements' Checkpoint.
 

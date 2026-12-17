@@ -39,6 +39,8 @@ jobs:
             server:
               - "server/**"
               - "apps/ui/crates/protocol/**"
+              - "packages/ai-elements/ingenious.package.json"
+              - "packages/ai-elements/src/**"
               - "scripts/check-server.sh"
               - "Cargo.toml"
               - "Cargo.lock"
@@ -50,6 +52,7 @@ jobs:
               - "packages/agent-client/**"
               - "packages/agent-ui/**"
               - "packages/agent-bridge/**"
+              - "packages/ai-elements/**"
               - "server/crates/api-types/**"
               - "scripts/check-ui.sh"
             agent-sdk:

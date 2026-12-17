@@ -1,10 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
 //! A session's DotMatrix (PRD 2.0 §19.2): waiting while a card needs the
 //! user, working while the agent works, offline without a connection, and
 //! nothing for an idle session.
 
 use dioxus::prelude::*;
 
-use super::dot_matrix::{DotMatrix, DotMatrixState};
+use crate::dot_matrix::{DotMatrix, DotMatrixState};
 use crate::i18n::t;
 
 /// What a session is doing, as far as its indicator needs to know.

@@ -28,7 +28,11 @@ own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
 - `agent-sdk-js/`: a TypeScript SDK for the agent event protocol, for apps
   outside Ingenious only; the shipped app never uses it. Test it with
   `scripts/check-agent-sdk.sh` ([README](agent-sdk-js/README.md), Epic #418)
-- `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
+- `ai-elements/`: Dioxus patterns for an agent at work (`DotMatrix`,
+  traces, queues, test results and more), as a crate `apps/ui` uses or
+  copied into a project with `ingenious add ai-elements/<pattern>`. Test it
+  with `cargo test -p ai-elements` from `apps/ui`
+  ([README](ai-elements/README.md), Epic #403)
 
 Rust packages that the host loads (manifests, registry, lockfile) live in
 `server/crates/packages/` (Epic #401); the manifest format is in

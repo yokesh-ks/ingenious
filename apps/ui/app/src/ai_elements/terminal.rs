@@ -2,53 +2,12 @@
 //! a terminal shows it, with stderr marked, earlier lines counted, the exit
 //! code when it failed and colour codes taken out.
 
-use std::borrow::Cow;
-
 use dioxus::prelude::*;
+
+pub use ai_elements::ansi::strip_ansi;
 
 use crate::i18n::{t, tf};
 use crate::views::copy_button::CopyButton;
-
-/// `text` without ANSI escape sequences.
-pub fn strip_ansi(text: &str) -> Cow<'_, str> {
-    if !text.contains('\u{1b}') {
-        return Cow::Borrowed(text);
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\u{1b}' {
-            out.push(c);
-            continue;
-        }
-        match chars.peek() {
-            Some('[') => {
-                chars.next();
-                for c in chars.by_ref() {
-                    if ('@'..='~').contains(&c) {
-                        break;
-                    }
-                }
-            }
-            Some(']') => {
-                chars.next();
-                while let Some(c) = chars.next() {
-                    if c == '\u{7}' {
-                        break;
-                    }
-                    if c == '\u{1b}' && chars.peek() == Some(&'\\') {
-                        chars.next();
-                        break;
-                    }
-                }
-            }
-            _ => {
-                chars.next();
-            }
-        }
-    }
-    Cow::Owned(out)
-}
 
 /// One output line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,17 +88,5 @@ pub fn Terminal(
                 }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn colour_codes_are_taken_out() {
-        assert_eq!(strip_ansi("\u{1b}[32mok\u{1b}[0m done"), "ok done");
-        assert_eq!(strip_ansi("\u{1b}]0;title\u{7}after"), "after");
-        assert!(matches!(strip_ansi("plain"), Cow::Borrowed("plain")));
     }
 }

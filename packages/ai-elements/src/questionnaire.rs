@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Questionnaire (Issue #444): the agent's questions as a form, with
 //! choices and a free-text answer for each, then what was answered.
 //! Modelled on ai-elements' Questionnaire. The agent asks with
@@ -8,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
 use protocol::types::{Question, QuestionAnswer};
 
-use super::confirmation::{GHOST, PRIMARY};
 use crate::i18n::t;
+use agent_ui::confirmation::{GHOST, PRIMARY};
 
 /// Where a set of questions stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

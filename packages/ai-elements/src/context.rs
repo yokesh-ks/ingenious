@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Context (Issue #445): how much of the model's context the conversation
 //! fills, as a small ring with the figures on hover. Modelled on
 //! ai-elements' Context.

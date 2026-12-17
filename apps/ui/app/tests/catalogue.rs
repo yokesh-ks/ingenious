@@ -295,6 +295,11 @@ fn every_key_the_app_looks_up_is_in_the_catalogue() {
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
     sources(
+        &root().join("packages/ai-elements/src"),
+        &[".rs"],
+        &mut files,
+    );
+    sources(
         &root().join("packages/agent-bridge/src"),
         &[".rs"],
         &mut files,
@@ -325,6 +330,11 @@ fn every_key_in_the_catalogue_is_used() {
     let mut files = Vec::new();
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
+    sources(
+        &root().join("packages/ai-elements/src"),
+        &[".rs"],
+        &mut files,
+    );
     sources(
         &root().join("packages/agent-bridge/src"),
         &[".rs"],
@@ -381,6 +391,11 @@ fn views_write_no_words_in_place() {
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
     sources(
+        &root().join("packages/ai-elements/src"),
+        &[".rs"],
+        &mut files,
+    );
+    sources(
         &root().join("packages/agent-bridge/src"),
         &[".rs"],
         &mut files,
@@ -427,6 +442,11 @@ fn views_format_numbers_and_dates_through_i18n() {
     let mut files = Vec::new();
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
+    sources(
+        &root().join("packages/ai-elements/src"),
+        &[".rs"],
+        &mut files,
+    );
     sources(
         &root().join("packages/agent-bridge/src"),
         &[".rs"],

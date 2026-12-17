@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Trace: the one shape every agent step renders through (PRD 2.0 §19.1).
 //! Reasoning, tool, plan, task and subagent steps share the same states,
 //! so a transcript, a session card or a bot's log can show any of them

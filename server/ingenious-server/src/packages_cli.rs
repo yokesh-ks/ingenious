@@ -859,6 +859,9 @@ mod tests {
             run(&add(false), &data).unwrap(),
             "Copied @ingenious/ai-elements 1.0.0 pattern `dot-matrix`:\n  src/dot_matrix.rs"
         );
+        // The same file again is not in the way; one changed since is.
+        run(&add(false), &data).unwrap();
+        std::fs::write(project.join("src/dot_matrix.rs"), "// mine\n").unwrap();
         assert!(run(&add(false), &data)
             .unwrap_err()
             .contains("already exists in the project; add --force"));

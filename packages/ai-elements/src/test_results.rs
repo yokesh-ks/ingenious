@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Test Results (PRD 2.0 §19.1, Issue #442): a test runner's output read
 //! into counts and cases, drawn as a summary with the failures first.
 //! Recognised runners: `cargo test`, `cargo nextest`, Jest, Vitest,
@@ -158,7 +159,7 @@ pub fn parse(output: &str) -> Option<TestSummary> {
     let mut counted = false;
     let mut go_package = (0u32, 0u32);
     for line in output.lines() {
-        let line = crate::ai_elements::terminal::strip_ansi(line);
+        let line = crate::ansi::strip_ansi(line);
         if read_counts(&line, &mut sum) {
             counted = true;
             continue;

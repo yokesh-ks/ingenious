@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! File Tree (PRD 2.0 §19.1, Issue #443): folders and files drawn as a
 //! tree, from a list of paths or from the `├──` drawing `tree` prints. A
 //! fenced block marked `tree` or `filetree` in an answer draws as one.

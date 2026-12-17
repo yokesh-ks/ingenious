@@ -61,7 +61,9 @@ installed package into the project, at the same relative paths. The
 package can be named by its id, its name, or the last part of either.
 
 - Every file is checked first, so a refused copy writes nothing.
-- A file already in the project is replaced only with `--force`.
+- A file already in the project is replaced only with `--force`, unless it
+  is the same as the copy, so patterns can share a file such as a string
+  helper.
 - Copied files keep their licence header. A source file without one gets a
   two-line header naming the package's licence and where it came from.
 - `ingenious lint` reports a pattern file that is not in the package.

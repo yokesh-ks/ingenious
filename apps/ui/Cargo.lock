@@ -60,6 +60,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai-elements"
+version = "0.1.0"
+dependencies = [
+ "agent-ui",
+ "components",
+ "dioxus",
+ "dioxus-ssr",
+ "i18n",
+ "protocol",
+ "tw_merge",
+]
+
+[[package]]
 name = "aligned"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3365,6 +3378,7 @@ name = "ingenious-ui"
 version = "0.1.0"
 dependencies = [
  "agent-ui",
+ "ai-elements",
  "components",
  "dioxus",
  "dioxus-ssr",

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Queue (PRD 2.0 §19.1, Issue #442): work lined up for the agent, such as
 //! messages sent while a turn runs or the next steps of a plan, each with
 //! where it stands.
