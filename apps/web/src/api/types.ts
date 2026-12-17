@@ -1037,6 +1037,38 @@ export type PackageList = { packages: Array<InstalledPackage>, };
 
 export type EnableRequest = { enabled: boolean, };
 
+export type NetworkAccess = "loopback" | "lan";
+
+export type PairingStatus = { 
+/**
+ * The address another device opens to pair; it carries a one-time
+ * code.
+ */
+link: string, 
+/**
+ * When the code in `link` stops working, in milliseconds since the
+ * Unix epoch.
+ */
+expires_at: bigint, network: NetworkAccess, 
+/**
+ * The addresses the host listens on, such as `http://127.0.0.1:3000`.
+ */
+addresses: Array<string>, 
+/**
+ * How many devices are paired and not revoked.
+ */
+devices: number, };
+
+export type NetworkRequest = { network: NetworkAccess, };
+
+export type PairRequest = { code: string, 
+/**
+ * What the user calls the device, such as `Ana's phone`.
+ */
+name: string, };
+
+export type PairedDevice = { device_id: string, token: string, };
+
 export type GrantRequest = { granted: boolean, };
 
 export type ReloadedExtensions = { mcp_servers: Array<McpServer>, plugins: PluginList, };

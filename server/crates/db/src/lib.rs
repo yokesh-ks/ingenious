@@ -1,3 +1,4 @@
+pub mod devices;
 pub mod inbox;
 pub mod packages;
 pub mod remote;

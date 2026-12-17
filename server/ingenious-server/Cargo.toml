@@ -39,6 +39,9 @@ syntect = { version = "5.3.0", default-features = false, features = ["parsing", 
 hayro = "0.10"
 calamine = "0.40"
 csv = "1"
+# Pairing codes and device tokens.
+ring.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true

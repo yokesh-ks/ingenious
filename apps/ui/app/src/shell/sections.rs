@@ -184,7 +184,7 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "pairing",
         label: "settings.section.pairing",
-        coming: Some("settings.coming.pairing"),
+        coming: None,
     },
     SettingsPage {
         slug: "remote-control",

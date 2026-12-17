@@ -2,6 +2,7 @@ mod agents;
 mod inbox;
 mod onboarding;
 mod packages;
+mod pairing;
 mod remote;
 mod schedules;
 mod sharing;
@@ -13,6 +14,7 @@ pub use agents::*;
 pub use inbox::*;
 pub use onboarding::*;
 pub use packages::*;
+pub use pairing::*;
 pub use remote::*;
 pub use schedules::*;
 pub use sharing::*;
@@ -2249,6 +2251,11 @@ pub fn typescript_bindings() -> String {
         InstalledPackage::decl(&cfg),
         PackageList::decl(&cfg),
         EnableRequest::decl(&cfg),
+        NetworkAccess::decl(&cfg),
+        PairingStatus::decl(&cfg),
+        NetworkRequest::decl(&cfg),
+        PairRequest::decl(&cfg),
+        PairedDevice::decl(&cfg),
         GrantRequest::decl(&cfg),
         ReloadedExtensions::decl(&cfg),
         SkillVersion::decl(&cfg),

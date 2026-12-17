@@ -2745,10 +2745,6 @@
       "source": "32eccc86be1bcee1",
       "status": "draft"
     },
-    "settings.coming.pairing": {
-      "source": "70f6c28f374e67d8",
-      "status": "draft"
-    },
     "settings.coming.preferences": {
       "source": "d083aa55217d54d0",
       "status": "draft"
@@ -3227,6 +3223,86 @@
     },
     "settings.notificationsSection.whenYouAreAwayFrom": {
       "source": "dd316de38f167c20",
+      "status": "draft"
+    },
+    "settings.pairing.addresses": {
+      "source": "039219da36931f93",
+      "status": "draft"
+    },
+    "settings.pairing.codeHint": {
+      "source": "5d1cb62faa7f17c6",
+      "status": "draft"
+    },
+    "settings.pairing.codeTitle": {
+      "source": "a4829cebe7a04d3c",
+      "status": "draft"
+    },
+    "settings.pairing.confirmHint": {
+      "source": "73f8172c367c8647",
+      "status": "draft"
+    },
+    "settings.pairing.confirmLan": {
+      "source": "265d2865953c885f",
+      "status": "draft"
+    },
+    "settings.pairing.confirmTitle": {
+      "source": "099baae5b7761222",
+      "status": "draft"
+    },
+    "settings.pairing.copyLink": {
+      "source": "19172ed3838854fc",
+      "status": "draft"
+    },
+    "settings.pairing.devices.one": {
+      "source": "2010abbe97ae6093",
+      "status": "draft"
+    },
+    "settings.pairing.devices.other": {
+      "source": "96b555a573d74330",
+      "status": "draft"
+    },
+    "settings.pairing.expired": {
+      "source": "da1b29d8400a6741",
+      "status": "draft"
+    },
+    "settings.pairing.expiresIn": {
+      "source": "4183a80153415065",
+      "status": "draft"
+    },
+    "settings.pairing.intro": {
+      "source": "b562f11600c9c9d7",
+      "status": "draft"
+    },
+    "settings.pairing.lanOn": {
+      "source": "e20d1113530b297e",
+      "status": "draft"
+    },
+    "settings.pairing.loading": {
+      "source": "dc836dfa697df5af",
+      "status": "draft"
+    },
+    "settings.pairing.loopbackOn": {
+      "source": "2d7328083e3b0cc8",
+      "status": "draft"
+    },
+    "settings.pairing.networkSwitch": {
+      "source": "1ca1ffad3b64854c",
+      "status": "draft"
+    },
+    "settings.pairing.networkTitle": {
+      "source": "5ad9e7eb0fcb18cd",
+      "status": "draft"
+    },
+    "settings.pairing.qrAria": {
+      "source": "666e79b5a8594571",
+      "status": "draft"
+    },
+    "settings.pairing.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "settings.pairing.serverTitle": {
+      "source": "5afcaa918bbb91b2",
       "status": "draft"
     },
     "settings.pluginsSection.intro": {

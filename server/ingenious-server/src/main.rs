@@ -9,6 +9,7 @@ mod inbox;
 mod onboarding;
 mod package_grants;
 mod packages_cli;
+mod pairing;
 mod preview;
 mod projects;
 mod remote;
@@ -148,11 +149,23 @@ async fn main() -> anyhow::Result<()> {
     inbox::spawn(state.clone());
 
     let serve_dir = ServeDir::new(&args.static_dir).fallback(ServeFile::new(&index_html));
+    // Other devices reach the host only once the user turns on local
+    // network access, and then only with a paired device's token (PRD 2.0
+    // §15 Settings → Pairing).
+    let pairing = pairing::Pairing::new(args.port);
     let app = routes::router()
         .merge(server_info::router(server_info::info(&args.db_path)))
         .merge(highlight::router())
+        .merge(pairing::router())
         .fallback_service(serve_dir)
-        .with_state(state);
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            pairing::guard,
+        ))
+        .layer(axum::Extension(pairing.clone()))
+        .with_state(state.clone());
+    pairing.set_app(app.clone());
+    pairing::restore(&state, &pairing).await;
 
     let addr = SocketAddr::from(([127, 0, 0, 1], args.port));
     let listener = match tokio::net::TcpListener::bind(addr).await {
@@ -165,7 +178,8 @@ async fn main() -> anyhow::Result<()> {
 
     info!("ingenious server listening on http://{addr}");
 
-    let serve = axum::serve(listener, app).with_graceful_shutdown(async {
+    let service = app.into_make_service_with_connect_info::<SocketAddr>();
+    let serve = axum::serve(listener, service).with_graceful_shutdown(async {
         tokio::signal::ctrl_c().await.ok();
     });
 

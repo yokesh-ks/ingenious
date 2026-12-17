@@ -9,6 +9,7 @@ pub mod extensions;
 pub mod logos;
 pub mod mcp;
 pub mod models;
+pub mod pairing;
 pub mod plugins;
 pub mod projects;
 pub mod providers;
@@ -137,6 +138,7 @@ pub fn SettingsView(section: String) -> Element {
         "mcp" => rsx! { mcp::McpServersSection {} },
         "plugins" => rsx! { plugins::PluginsSection {} },
         "extensions" => rsx! { extensions::ExtensionsSection {} },
+        "pairing" => rsx! { pairing::PairingSection {} },
         "defaults" => rsx! { defaults::SessionDefaultsForm {} },
         "shortcuts" => rsx! { basics::Shortcuts {} },
         "projects" => rsx! { projects::ProjectsSection {} },
