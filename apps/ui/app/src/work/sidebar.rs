@@ -19,7 +19,7 @@ pub struct WorkspacePage {
 }
 
 /// The Workspace pages, in the order the sidebar lists them.
-pub const WORKSPACE: [WorkspacePage; 9] = [
+pub const WORKSPACE: [WorkspacePage; 10] = [
     WorkspacePage {
         slug: "repositories",
         label: "work.sidebar.repositories",
@@ -55,6 +55,10 @@ pub const WORKSPACE: [WorkspacePage; 9] = [
     WorkspacePage {
         slug: "wiki",
         label: "work.sidebar.wiki",
+    },
+    WorkspacePage {
+        slug: "automations",
+        label: "work.sidebar.automations",
     },
 ];
 
@@ -312,6 +316,8 @@ pub fn WorkspacePageView(page: String) -> Element {
                 super::bin::BinPage { trash: true }
             } else if entry.slug == WORKSPACE[8].slug {
                 super::wiki::WikiView {}
+            } else if entry.slug == WORKSPACE[9].slug {
+                super::automations::AutomationsPage {}
             } else {
                 p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }
             }

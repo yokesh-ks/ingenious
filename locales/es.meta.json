@@ -6981,6 +6981,222 @@
       "source": "e42ac0ff3e8f07f7",
       "status": "draft"
     },
+    "work.automations.action.addLabel": {
+      "source": "3bb61a7159d5279d",
+      "status": "draft"
+    },
+    "work.automations.action.archiveSessions": {
+      "source": "0b5c6d49c2b5a078",
+      "status": "draft"
+    },
+    "work.automations.action.setPriority": {
+      "source": "c6636b2983560c00",
+      "status": "draft"
+    },
+    "work.automations.action.setState": {
+      "source": "ceba9466b369166d",
+      "status": "draft"
+    },
+    "work.automations.addAction": {
+      "source": "fc2e7fd59b366203",
+      "status": "draft"
+    },
+    "work.automations.addCondition": {
+      "source": "ded19bcf5bf0c1be",
+      "status": "draft"
+    },
+    "work.automations.archived.one": {
+      "source": "4d06acf810773844",
+      "status": "draft"
+    },
+    "work.automations.archived.other": {
+      "source": "59902083fa948575",
+      "status": "draft"
+    },
+    "work.automations.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "work.automations.delete": {
+      "source": "f690d23ad33332b3",
+      "status": "draft"
+    },
+    "work.automations.description": {
+      "source": "63d894b1ddb06289",
+      "status": "draft"
+    },
+    "work.automations.edit": {
+      "source": "3f396f23e45eb842",
+      "status": "draft"
+    },
+    "work.automations.editRule": {
+      "source": "7e10d721ca951219",
+      "status": "draft"
+    },
+    "work.automations.editTemplate": {
+      "source": "11bcb89ab0c04a45",
+      "status": "draft"
+    },
+    "work.automations.field.itemType": {
+      "source": "d2223afb7d6b100d",
+      "status": "draft"
+    },
+    "work.automations.field.label": {
+      "source": "5590dbf7e425789d",
+      "status": "draft"
+    },
+    "work.automations.field.priority": {
+      "source": "a4e407b3a0fe4669",
+      "status": "draft"
+    },
+    "work.automations.field.project": {
+      "source": "2ad009915a807c75",
+      "status": "draft"
+    },
+    "work.automations.field.state": {
+      "source": "ae239213b7c70376",
+      "status": "draft"
+    },
+    "work.automations.intro": {
+      "source": "a497423ac94055e8",
+      "status": "draft"
+    },
+    "work.automations.itemTitle": {
+      "source": "1b9bb5b3818760d4",
+      "status": "draft"
+    },
+    "work.automations.labels": {
+      "source": "bfecd4181bee61fd",
+      "status": "draft"
+    },
+    "work.automations.made": {
+      "source": "b454b54a8db439c5",
+      "status": "draft"
+    },
+    "work.automations.name": {
+      "source": "ef49aec68fd1dc66",
+      "status": "draft"
+    },
+    "work.automations.newItem": {
+      "source": "c1b6cdbe946ba044",
+      "status": "draft"
+    },
+    "work.automations.newRule": {
+      "source": "739672f9af67463d",
+      "status": "draft"
+    },
+    "work.automations.newTemplate": {
+      "source": "25dc985631db5871",
+      "status": "draft"
+    },
+    "work.automations.noRules": {
+      "source": "8b03ae9282bdcb43",
+      "status": "draft"
+    },
+    "work.automations.noRuns": {
+      "source": "ab0b714028221a57",
+      "status": "draft"
+    },
+    "work.automations.noTemplates": {
+      "source": "82932a73b56997cb",
+      "status": "draft"
+    },
+    "work.automations.on": {
+      "source": "091d5807b5b33550",
+      "status": "draft"
+    },
+    "work.automations.onlyIf": {
+      "source": "076ed0011e3d0bb6",
+      "status": "draft"
+    },
+    "work.automations.pick": {
+      "source": "7c38db7ccc18571c",
+      "status": "draft"
+    },
+    "work.automations.reading": {
+      "source": "5360d33e7f91fb81",
+      "status": "draft"
+    },
+    "work.automations.removeAction": {
+      "source": "a31ffdf65f98d07d",
+      "status": "draft"
+    },
+    "work.automations.removeCondition": {
+      "source": "462d2e8b05655f00",
+      "status": "draft"
+    },
+    "work.automations.rules": {
+      "source": "26d236d09a66a620",
+      "status": "draft"
+    },
+    "work.automations.runs": {
+      "source": "1e18f425f38d0878",
+      "status": "draft"
+    },
+    "work.automations.saveRule": {
+      "source": "753c3a3dda15a806",
+      "status": "draft"
+    },
+    "work.automations.saveTemplate": {
+      "source": "1630ea05ec9895a2",
+      "status": "draft"
+    },
+    "work.automations.says.addLabel": {
+      "source": "d062f10f5ed057e5",
+      "status": "draft"
+    },
+    "work.automations.says.archiveSessions": {
+      "source": "53f9deacf0652298",
+      "status": "draft"
+    },
+    "work.automations.says.condition": {
+      "source": "c65299d0792901f2",
+      "status": "draft"
+    },
+    "work.automations.says.setPriority": {
+      "source": "49e32002ac96bf2f",
+      "status": "draft"
+    },
+    "work.automations.says.setState": {
+      "source": "0b430aac2f6651ef",
+      "status": "draft"
+    },
+    "work.automations.summary": {
+      "source": "50f73531635d370a",
+      "status": "draft"
+    },
+    "work.automations.summaryIf": {
+      "source": "80c5e05982ed91ec",
+      "status": "draft"
+    },
+    "work.automations.templates": {
+      "source": "a9c80640d9dc5c88",
+      "status": "draft"
+    },
+    "work.automations.then": {
+      "source": "5007c8fb33ad8176",
+      "status": "draft"
+    },
+    "work.automations.trigger.itemCreated": {
+      "source": "9acc19fd7d43ac6a",
+      "status": "draft"
+    },
+    "work.automations.trigger.itemUpdated": {
+      "source": "d129aaac96ca6bb2",
+      "status": "draft"
+    },
+    "work.automations.trigger.stateChanged": {
+      "source": "a77308b81722ad74",
+      "status": "draft"
+    },
+    "work.automations.value": {
+      "source": "41f7dca46d3f1b4a",
+      "status": "draft"
+    },
+    "work.automations.when": {
+      "source": "c683c10250a1b719",
+      "status": "draft"
+    },
     "work.bin.archiveEmpty": {
       "source": "4f172ff8c3f871aa",
       "status": "draft"
@@ -7471,6 +7687,10 @@
     },
     "work.sidebar.archives": {
       "source": "4bfc62609ee1cee2",
+      "status": "draft"
+    },
+    "work.sidebar.automations": {
+      "source": "cd420c6eabf1cf7b",
       "status": "draft"
     },
     "work.sidebar.dashboards": {

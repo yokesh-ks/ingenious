@@ -1,6 +1,7 @@
 //! The rail's Work section: every work item in a list, a box to create one,
 //! and a panel to change an item's fields and read what changed (#483).
 
+pub mod automations;
 pub mod bin;
 pub mod board;
 pub mod milestones;

@@ -33,6 +33,7 @@ mod skills;
 mod state;
 mod terminal;
 mod web_fetch;
+mod work_automations;
 mod work_items;
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ pub mod session_text;
 pub mod shares;
 pub mod web_fetch;
 pub mod wiki;
+pub mod work_automations;
 pub mod work_groups;
 pub mod work_items;
 pub mod work_relations;

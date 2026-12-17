@@ -381,6 +381,38 @@ export type WorkItemQuery = { filters: WorkItemFilters, order_by: WorkOrderBy, }
 
 export type WorkView = { id: string, name: string, filters: WorkItemFilters, display: WorkViewDisplay, created_at: bigint, updated_at: bigint, };
 
+export type AutomationTrigger = "item_created" | "item_updated" | "state_changed";
+
+export type AutomationField = "state" | "priority" | "item_type" | "label" | "project";
+
+export type AutomationCondition = { field: AutomationField, value: string, };
+
+export type AutomationAction = { "kind": "set_state", state: WorkItemState, } | { "kind": "set_priority", priority: WorkItemPriority, } | { "kind": "add_label", label: string, } | { "kind": "archive_sessions" };
+
+export type WorkAutomation = { id: string, name: string, enabled: boolean, trigger: AutomationTrigger, conditions: Array<AutomationCondition>, actions: Array<AutomationAction>, created_at: bigint, };
+
+export type SaveWorkAutomationRequest = { name: string, enabled: boolean, trigger: AutomationTrigger, conditions: Array<AutomationCondition>, actions: Array<AutomationAction>, };
+
+export type WorkAutomationRun = { id: bigint, automation_id: string, automation_name: string, work_item_id: string, at: bigint, 
+/**
+ * Sessions the run archived.
+ */
+archived_sessions: number, 
+/**
+ * Why the run could not finish, if it failed.
+ */
+error: string | null, };
+
+export type WorkTemplate = { id: string, name: string, 
+/**
+ * The new item's title; the person may give another.
+ */
+title: string, description: string, priority: WorkItemPriority, labels: Array<string>, item_type: string, created_at: bigint, };
+
+export type SaveWorkTemplateRequest = { name: string, title: string, description: string, priority: WorkItemPriority, labels: Array<string>, item_type: string, };
+
+export type UseWorkTemplateRequest = { title: string | null, project_id: string | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

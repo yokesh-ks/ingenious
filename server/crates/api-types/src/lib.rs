@@ -11,6 +11,7 @@ mod schedules;
 mod search;
 mod sharing;
 mod wiki;
+mod work_automations;
 mod work_groups;
 mod work_items;
 mod work_relations;
@@ -34,6 +35,7 @@ pub use schedules::*;
 pub use search::*;
 pub use sharing::*;
 pub use wiki::*;
+pub use work_automations::*;
 pub use work_groups::*;
 pub use work_items::*;
 pub use work_relations::*;
@@ -2812,6 +2814,16 @@ pub fn typescript_bindings() -> String {
         WorkViewDisplay::decl(&cfg),
         WorkItemQuery::decl(&cfg),
         WorkView::decl(&cfg),
+        AutomationTrigger::decl(&cfg),
+        AutomationField::decl(&cfg),
+        AutomationCondition::decl(&cfg),
+        AutomationAction::decl(&cfg),
+        WorkAutomation::decl(&cfg),
+        SaveWorkAutomationRequest::decl(&cfg),
+        WorkAutomationRun::decl(&cfg),
+        WorkTemplate::decl(&cfg),
+        SaveWorkTemplateRequest::decl(&cfg),
+        UseWorkTemplateRequest::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

@@ -403,19 +403,26 @@ impl From<WorkItemError> for ApiFailure {
     }
 }
 
-type ApiResult<T> = Result<Json<T>, ApiFailure>;
+pub(crate) type ApiResult<T> = Result<Json<T>, ApiFailure>;
 
 /// Every work item, most recently changed first.
 async fn list(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkItem>> {
     Ok(Json(work_items::list(&state.db).await?))
 }
 
-async fn create(
+/// Creates an item; the rules for new items then run on it (#494).
+pub(crate) async fn create(
     State(state): State<Arc<AppState>>,
     Json(body): Json<CreateWorkItemRequest>,
 ) -> ApiResult<WorkItem> {
+    let made = work_items::create(&state.db, body, services::projects::now_ms()).await?;
     Ok(Json(
-        work_items::create(&state.db, body, services::projects::now_ms()).await?,
+        crate::work_automations::after(
+            &state,
+            services::work_automations::Change::Created,
+            &made.id,
+        )
+        .await?,
     ))
 }
 
@@ -423,14 +430,20 @@ async fn read(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Api
     Ok(Json(work_items::get(&state.db, &id).await?))
 }
 
-async fn update(
+/// Changes an item; the rules its change sets off then run (#494).
+pub(crate) async fn update(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Json(body): Json<UpdateWorkItemRequest>,
 ) -> ApiResult<WorkItem> {
-    Ok(Json(
-        work_items::update(&state.db, &id, body, services::projects::now_ms()).await?,
-    ))
+    let before = work_items::get(&state.db, &id).await?;
+    let after = work_items::update(&state.db, &id, body, services::projects::now_ms()).await?;
+    match services::work_automations::Change::between(&before, &after) {
+        Some(change) => Ok(Json(
+            crate::work_automations::after(&state, change, &id).await?,
+        )),
+        None => Ok(Json(after)),
+    }
 }
 
 /// Deleting an item moves it to Trash (#500).
