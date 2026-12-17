@@ -14,6 +14,7 @@ pub mod views;
 pub mod wiki;
 pub mod workflow;
 pub mod worklogs;
+pub mod workspace;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;

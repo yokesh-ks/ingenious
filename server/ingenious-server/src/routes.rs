@@ -89,6 +89,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::work_items::router())
         .merge(crate::work_automations::router())
         .merge(crate::customers::router())
+        .merge(crate::workspaces::router())
         .merge(crate::agents::router())
         .merge(crate::onboarding::router())
         .merge(crate::remote::router())
@@ -224,23 +225,25 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         crate::remote::reconnect_in_background(state, row);
         return;
     }
-    let (mode, work_mode, chat, agent) =
+    let (mode, work_mode, chat, agent, project_id) =
         match services::projects::get_session(&state.db, session_id).await {
             Ok(session) => (
                 session.approval_mode,
                 session.work_mode,
                 session.kind == api_types::SessionKind::Chat,
                 session.agent,
+                session.project_id,
             ),
             Err(_) => return,
         };
+    let project_id = project_id.as_deref();
     let tools_in = |folder: &std::path::Path| {
         let folder = folder.to_path_buf();
         async move {
             if chat {
                 crate::chat_folders::chat_tools(state, session_id, &folder).await
             } else {
-                ToolBox::new(folder)
+                crate::workspaces::with_workspace(state, project_id, ToolBox::new(folder)).await
             }
         }
     };

@@ -849,7 +849,10 @@ impl Agent {
             self.user_rules
                 .as_ref()
                 .and_then(user_rules::UserRules::prompt),
-            instructions::system_prompt(&tools),
+            instructions::with_workspace(
+                instructions::system_prompt(&tools),
+                instructions::workspace_note(&tools),
+            ),
         );
         let skills = self.skills_for(&tools);
         let mut sessions = self.sessions.lock().unwrap();

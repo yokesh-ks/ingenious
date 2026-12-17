@@ -19,6 +19,7 @@ pub mod work_states;
 pub mod work_types;
 pub mod work_views;
 pub mod worklogs;
+pub mod workspaces;
 
 use std::str::FromStr;
 

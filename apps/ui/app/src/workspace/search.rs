@@ -10,13 +10,23 @@ use crate::i18n::{count, t, tn};
 use crate::messages::host_error;
 use crate::views::virtual_list::VirtualList;
 
+/// The file a match is in, named with its workspace repository when it is
+/// not in the folder's own (#502).
+pub fn file_label(found: &SearchMatch) -> String {
+    match &found.repository {
+        Some(repository) => format!("{repository}: {}", found.path),
+        None => found.path.clone(),
+    }
+}
+
 /// Matches grouped under their file, in the order they came.
 pub fn by_file(matches: &[SearchMatch]) -> Vec<(String, Vec<SearchMatch>)> {
     let mut groups: Vec<(String, Vec<SearchMatch>)> = Vec::new();
     for found in matches {
+        let label = file_label(found);
         match groups.last_mut() {
-            Some((path, list)) if *path == found.path => list.push(found.clone()),
-            _ => groups.push((found.path.clone(), vec![found.clone()])),
+            Some((path, list)) if *path == label => list.push(found.clone()),
+            _ => groups.push((label, vec![found.clone()])),
         }
     }
     groups
@@ -33,7 +43,7 @@ impl ResultRow {
     fn key(&self) -> String {
         match self {
             Self::File(path) => format!("f:{path}"),
-            Self::Hit(found) => format!("h:{}:{}", found.path, found.line),
+            Self::Hit(found) => format!("h:{}:{}", file_label(found), found.line),
         }
     }
 }
@@ -147,6 +157,13 @@ fn Results(results: SearchResults, onopen: EventHandler<String>) -> Element {
                 Some(ResultRow::File(path)) => rsx! {
                     p { class: "truncate px-3 pt-1 font-mono text-xs font-medium", title: "{path}", "{path}" }
                 },
+                Some(ResultRow::Hit(found)) if found.repository.is_some() => rsx! {
+                    // A file in another workspace repository cannot open here.
+                    p { class: "flex w-full gap-2 px-3 py-0.5 text-xs",
+                        span { class: "w-10 shrink-0 text-right tabular-nums text-muted-foreground", "{found.line}" }
+                        span { class: "truncate font-mono", "{found.text}" }
+                    }
+                },
                 Some(ResultRow::Hit(found)) => rsx! {
                     button {
                         class: "flex w-full gap-2 px-3 py-0.5 text-left text-xs hover:bg-accent/60",
@@ -180,7 +197,17 @@ mod tests {
             path: path.into(),
             line,
             text: format!("line {line}"),
+            repository: None,
         }
+    }
+
+    #[test]
+    fn a_match_in_another_workspace_repository_is_grouped_under_its_name() {
+        let mut other = hit("a", 3);
+        other.repository = Some("lib".into());
+        let groups = by_file(&[hit("a", 1), other]);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[1].0, "lib: a");
     }
 
     #[test]

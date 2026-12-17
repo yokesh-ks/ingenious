@@ -29,6 +29,34 @@ pub fn system_prompt(tools: &ToolBox) -> Option<String> {
     ))
 }
 
+/// A note naming the other repositories in the session's workspace and
+/// where they are, or `None` when it has none (#502).
+pub fn workspace_note(tools: &ToolBox) -> Option<String> {
+    if tools.linked().is_empty() {
+        return None;
+    }
+    let list = tools
+        .linked()
+        .iter()
+        .map(|root| format!("- {}: {}", root.name, root.path.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some(format!(
+        "This repository is in a workspace with other repositories. You can read, glob \
+         and grep their files by giving a full path inside them; you can change files \
+         only in this repository.\n\n<workspace_repositories>\n{list}\n\
+         </workspace_repositories>"
+    ))
+}
+
+/// The project's instructions, then the workspace note, as one prompt.
+pub fn with_workspace(project: Option<String>, workspace: Option<String>) -> Option<String> {
+    match (project, workspace) {
+        (Some(project), Some(workspace)) => Some(format!("{project}\n\n{workspace}")),
+        (project, workspace) => project.or(workspace),
+    }
+}
+
 /// The user's own rules, then the project's or chat folder's instructions,
 /// as one system prompt; `None` when there are neither (PRD 2.0 §15 Rules &
 /// Memory).

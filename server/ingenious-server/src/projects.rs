@@ -968,15 +968,47 @@ async fn search_files<const BY_SESSION: bool>(
         ));
     }
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
-    tokio::task::spawn_blocking(move || search_folder(std::path::Path::new(&root), &needle))
-        .await
-        .map_err(|e| ApiFailure::internal(e.to_string()))
-        .map(Json)
+    let project_id = if BY_SESSION {
+        projects::get_session(&state.db, &id).await?.project_id
+    } else {
+        Some(id.clone())
+    };
+    let members = crate::workspaces::roots(&state, project_id.as_deref()).await;
+    tokio::task::spawn_blocking(move || {
+        search_workspace(std::path::Path::new(&root), &members, &needle)
+    })
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))
+    .map(Json)
 }
 
-fn search_folder(root: &std::path::Path, needle: &str) -> SearchResults {
-    let list = services::workspace::list_files(root, MAX_LISTED_FILES);
+/// Searches the folder, then each other repository in its workspace,
+/// naming the repository on their matches (#502).
+fn search_workspace(
+    root: &std::path::Path,
+    members: &[(String, std::path::PathBuf)],
+    needle: &str,
+) -> SearchResults {
     let mut matches = Vec::new();
+    let mut truncated = search_into(root, None, needle, &mut matches);
+    for (name, folder) in members {
+        if truncated {
+            break;
+        }
+        truncated = search_into(folder, Some(name), needle, &mut matches);
+    }
+    SearchResults { matches, truncated }
+}
+
+/// Adds the folder's matching lines to `matches`; true when it stopped at
+/// the most a search lists or the folder held more files than are read.
+fn search_into(
+    root: &std::path::Path,
+    repository: Option<&str>,
+    needle: &str,
+    matches: &mut Vec<SearchMatch>,
+) -> bool {
+    let list = services::workspace::list_files(root, MAX_LISTED_FILES);
     for path in list.files {
         let full = root.join(&path);
         let Ok(meta) = std::fs::symlink_metadata(&full) else {
@@ -996,22 +1028,17 @@ fn search_folder(root: &std::path::Path, needle: &str) -> SearchResults {
                 continue;
             }
             if matches.len() == MAX_SEARCH_MATCHES {
-                return SearchResults {
-                    matches,
-                    truncated: true,
-                };
+                return true;
             }
             matches.push(SearchMatch {
                 path: path.clone(),
                 line: u32::try_from(index + 1).unwrap_or(u32::MAX),
                 text: line.trim().chars().take(MAX_MATCH_CHARS).collect(),
+                repository: repository.map(str::to_string),
             });
         }
     }
-    SearchResults {
-        matches,
-        truncated: list.truncated,
-    }
+    list.truncated
 }
 
 /// The programs that can open a project file.
@@ -1420,6 +1447,8 @@ pub(crate) async fn start_session(
     }
     let folder = tools.root().to_path_buf();
     let cwd = folder.to_string_lossy().into_owned();
+    let tools =
+        crate::workspaces::with_workspace(state, session.project_id.as_deref(), tools).await;
     state
         .agent
         .open_session_with(&session.id, tools, &choice.into())
@@ -3500,6 +3529,35 @@ mod tests {
 
         let (status, _) = get_json(&format!("{api}/projects/{pid}/search?q=%20")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_search_covers_the_other_repositories_in_the_workspace() {
+        let (api, state) = start().await;
+        let dir = folders();
+        let (repo, lib) = (dir.join("repo"), dir.join("lib"));
+        fs::create_dir_all(lib.join(".git")).unwrap();
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+        let (_, other) = post_json(&format!("{api}/projects"), json!({ "path": lib })).await;
+        let lib_id = other["id"].as_str().unwrap();
+        fs::write(repo.join("app.rs"), "use lib::greet;\n").unwrap();
+        fs::write(lib.join("lib.rs"), "pub fn greet() {}\n").unwrap();
+
+        let members = services::workspaces::set(&state.db, pid, &[lib_id.to_string()])
+            .await
+            .unwrap();
+        assert_eq!(members[0].name, "lib");
+
+        let (status, body) = get_json(&format!("{api}/projects/{pid}/search?q=greet")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body["matches"],
+            json!([
+                { "path": "app.rs", "line": 1, "text": "use lib::greet;" },
+                { "path": "lib.rs", "line": 1, "text": "pub fn greet() {}", "repository": "lib" }
+            ])
+        );
     }
 
     #[tokio::test]

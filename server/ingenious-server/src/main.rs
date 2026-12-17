@@ -36,6 +36,7 @@ mod terminal;
 mod web_fetch;
 mod work_automations;
 mod work_items;
+mod workspaces;
 
 #[cfg(test)]
 mod test_support {

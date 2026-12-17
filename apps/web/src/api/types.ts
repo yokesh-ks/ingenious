@@ -1239,7 +1239,14 @@ line: number,
 /**
  * The line, cut to a readable length.
  */
-text: string, };
+text: string, 
+/**
+ * The workspace repository the file is in, by name, when it is not the
+ * project's own folder (#502).
+ */
+repository?: string, };
+
+export type SetWorkspaceRequest = { repository_ids: Array<string>, };
 
 export type SearchResults = { matches: Array<SearchMatch>, 
 /**

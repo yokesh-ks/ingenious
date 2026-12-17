@@ -408,3 +408,21 @@ async fn the_users_rules_come_before_the_projects_and_a_repository_can_be_switch
     assert!(!system.contains("French"), "{system}");
     assert!(system.contains("British"));
 }
+
+#[test]
+fn a_workspace_names_its_other_repositories_in_the_prompt() {
+    let tools = ToolBox::new(std::env::temp_dir()).with_linked(vec![agent::tools::LinkedRoot {
+        name: "api".into(),
+        path: "/repos/api".into(),
+    }]);
+    let note = instructions::workspace_note(&tools).unwrap();
+    assert!(note.contains("- api: /repos/api"), "{note}");
+    assert_eq!(
+        instructions::workspace_note(&ToolBox::new(std::env::temp_dir())),
+        None
+    );
+    assert_eq!(
+        instructions::with_workspace(Some("a".into()), Some("b".into())),
+        Some("a\n\nb".into())
+    );
+}

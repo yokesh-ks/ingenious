@@ -66,7 +66,7 @@ pub fn RepositoriesPage() -> Element {
     };
     rsx! {
         div { class: "flex flex-col gap-2",
-            match list {
+            match list.clone() {
                 Load::Reading => rsx! { p { class: NOTE, {t("work.workflow.reading")} } },
                 Load::Failed(text) => rsx! { Failure { text: Some(text) } },
                 Load::Ready(all) if all.is_empty() => rsx! {
@@ -92,7 +92,10 @@ pub fn RepositoriesPage() -> Element {
                 },
             }
             if let Some(project) = picked {
-                WorkflowEditor { key: "{project}", project }
+                WorkflowEditor { key: "{project}", project: project.clone() }
+                if let Load::Ready(all) = list {
+                    crate::work::workspace::WorkspaceEditor { key: "ws-{project}", project, all }
+                }
             }
         }
     }

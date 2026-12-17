@@ -1196,6 +1196,18 @@ pub struct SearchMatch {
     pub line: u32,
     /// The line, cut to a readable length.
     pub text: String,
+    /// The workspace repository the file is in, by name, when it is not the
+    /// project's own folder (#502).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub repository: Option<String>,
+}
+
+/// Body of `PUT /api/projects/{id}/workspace`: the other repositories in the
+/// project's workspace, in order (#502).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetWorkspaceRequest {
+    pub repository_ids: Vec<String>,
 }
 
 /// Body of `GET /api/projects/{id}/search?q=`.
@@ -2941,6 +2953,7 @@ pub fn typescript_bindings() -> String {
         DiscardRequest::decl(&cfg),
         SaveFileRequest::decl(&cfg),
         SearchMatch::decl(&cfg),
+        SetWorkspaceRequest::decl(&cfg),
         SearchResults::decl(&cfg),
         CommitMessageDraft::decl(&cfg),
         PullRequestResult::decl(&cfg),

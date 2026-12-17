@@ -5,8 +5,8 @@ use std::{
 };
 
 use agent::tools::{
-    html_to_text, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP, PRESENT_FILES,
-    READ, SUBAGENT, TODO_WRITE, WEB_FETCH, WRITE,
+    html_to_text, LinkedRoot, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP,
+    PRESENT_FILES, READ, SUBAGENT, TODO_WRITE, WEB_FETCH, WRITE,
 };
 use serde_json::json;
 
@@ -258,6 +258,39 @@ fn symlinks_cannot_escape_the_project() {
         .run(READ, &json!({ "file_path": "link/secret.txt" }));
     assert!(out.is_error);
     assert!(out.output.contains("outside the project"), "{}", out.output);
+}
+
+#[test]
+fn a_workspace_repository_is_read_and_searched_by_full_path_but_not_changed() {
+    let project = Project::new();
+    let other = Project::new();
+    other.write("src/lib.rs", "pub fn shared() {}\n");
+    let tools = project.tools().with_linked(vec![LinkedRoot {
+        name: "shared".into(),
+        path: other.path().to_path_buf(),
+    }]);
+    let file = other.path().join("src/lib.rs").display().to_string();
+    let read = tools.run(READ, &json!({ "file_path": file }));
+    assert!(!read.is_error, "{}", read.output);
+    assert!(read.output.contains("pub fn shared"), "{}", read.output);
+    let base = other.path().display().to_string();
+    let grep = tools.run(GREP, &json!({ "pattern": "shared", "path": base }));
+    assert!(!grep.is_error, "{}", grep.output);
+    assert!(grep.output.contains("lib.rs"), "{}", grep.output);
+    let glob = tools.run(GLOB, &json!({ "pattern": "*.rs", "path": base }));
+    assert!(glob.output.contains("lib.rs"), "{}", glob.output);
+    let write = tools.run(WRITE, &json!({ "file_path": file, "content": "changed" }));
+    assert!(write.is_error, "{}", write.output);
+    assert_eq!(other.read("src/lib.rs"), "pub fn shared() {}\n");
+    let elsewhere = tools.run(READ, &json!({ "file_path": "/etc/hosts" }));
+    assert!(elsewhere.is_error);
+    assert!(
+        elsewhere.output.contains("its workspace"),
+        "{}",
+        elsewhere.output
+    );
+    let unlinked = project.tools().run(READ, &json!({ "file_path": file }));
+    assert!(unlinked.is_error, "{}", unlinked.output);
 }
 
 #[test]

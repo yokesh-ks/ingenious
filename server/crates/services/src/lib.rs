@@ -32,6 +32,7 @@ pub mod work_types;
 pub mod work_views;
 pub mod worklogs;
 pub mod workspace;
+pub mod workspaces;
 
 use std::{
     collections::HashMap,

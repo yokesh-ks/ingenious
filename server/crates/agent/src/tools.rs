@@ -146,6 +146,16 @@ pub struct ToolBox {
     agent: Option<String>,
     /// The tools that agent may use; `None` for every tool.
     agent_tools: Option<Vec<String>>,
+    /// The other repositories in the session's workspace, which the read,
+    /// glob and grep tools reach by absolute path (#502).
+    linked: Vec<LinkedRoot>,
+}
+
+/// Another repository in a session's workspace: its name, and where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkedRoot {
+    pub name: String,
+    pub path: PathBuf,
 }
 
 impl ToolBox {
@@ -163,7 +173,23 @@ impl ToolBox {
             read_only_dirs: Vec::new(),
             agent: None,
             agent_tools: None,
+            linked: Vec::new(),
         }
+    }
+
+    /// The same tools, also reading the repositories in `roots`: the read,
+    /// glob and grep tools take a path inside any of them, given in full.
+    /// Writes and edits stay inside the session's own folder.
+    pub fn with_linked(&self, roots: Vec<LinkedRoot>) -> Self {
+        Self {
+            linked: roots,
+            ..self.clone()
+        }
+    }
+
+    /// The other repositories in the session's workspace.
+    pub fn linked(&self) -> &[LinkedRoot] {
+        &self.linked
     }
 
     /// The same tools for a session acting as the project agent `name`,
@@ -864,7 +890,7 @@ impl ToolBox {
         let limit = count_arg(input, "limit")?
             .unwrap_or(DEFAULT_READ_LINES)
             .max(1);
-        let path = self.resolve(rel)?;
+        let path = self.resolve_readable(rel)?;
         let bytes = fs::read(&path).map_err(|e| format!("cannot read {rel}: {e}"))?;
         let text =
             String::from_utf8(bytes).map_err(|_| format!("{rel} is not a UTF-8 text file"))?;
@@ -1028,7 +1054,7 @@ impl ToolBox {
             Value::String(s) => s.as_str(),
             _ => return Err("path must be a string".into()),
         };
-        Ok((rel.to_string(), self.resolve(rel)?))
+        Ok((rel.to_string(), self.resolve_readable(rel)?))
     }
 
     /// A path found under the project root, as the tools show it.
@@ -1206,30 +1232,55 @@ impl ToolBox {
     /// Resolves `rel` inside the project root, refusing `..` escapes,
     /// absolute paths elsewhere and symlinks that lead out of the project.
     fn resolve(&self, rel: &str) -> Result<PathBuf, String> {
-        let outside = || format!("{rel} is outside the project folder");
-        let root = std::path::absolute(&self.root)
-            .map(|p| normalize(&p))
-            .map_err(|e| format!("project folder is not accessible: {e}"))?;
-        let joined = normalize(&root.join(rel));
-        if !joined.starts_with(&root) {
-            return Err(outside());
-        }
-        let real_root = self
-            .root
-            .canonicalize()
-            .map_err(|e| format!("project folder is not accessible: {e}"))?;
-        let mut existing = joined.as_path();
-        while !existing.exists() {
-            existing = existing.parent().ok_or_else(outside)?;
-        }
-        let real = existing
-            .canonicalize()
-            .map_err(|e| format!("cannot resolve {rel}: {e}"))?;
-        if !real.starts_with(&real_root) {
-            return Err(outside());
-        }
-        Ok(joined)
+        resolve_under(&self.root, rel)
     }
+
+    /// Resolves `rel` as [`ToolBox::resolve`] does, or, for a path given
+    /// in full, inside one of the workspace's other repositories, for a
+    /// tool that only reads.
+    fn resolve_readable(&self, rel: &str) -> Result<PathBuf, String> {
+        let own = self.resolve(rel);
+        if own.is_ok() || !Path::new(rel).is_absolute() {
+            return own;
+        }
+        self.linked
+            .iter()
+            .find_map(|linked| resolve_under(&linked.path, rel).ok())
+            .ok_or_else(|| {
+                if self.linked.is_empty() {
+                    format!("{rel} is outside the project folder")
+                } else {
+                    format!("{rel} is outside the project folder and its workspace")
+                }
+            })
+    }
+}
+
+/// Resolves `rel` inside `root`, refusing `..` escapes, absolute paths
+/// elsewhere and symlinks that lead out of `root`.
+fn resolve_under(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let outside = || format!("{rel} is outside the project folder");
+    let base = std::path::absolute(root)
+        .map(|p| normalize(&p))
+        .map_err(|e| format!("project folder is not accessible: {e}"))?;
+    let joined = normalize(&base.join(rel));
+    if !joined.starts_with(&base) {
+        return Err(outside());
+    }
+    let real_root = root
+        .canonicalize()
+        .map_err(|e| format!("project folder is not accessible: {e}"))?;
+    let mut existing = joined.as_path();
+    while !existing.exists() {
+        existing = existing.parent().ok_or_else(outside)?;
+    }
+    let real = existing
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve {rel}: {e}"))?;
+    if !real.starts_with(&real_root) {
+        return Err(outside());
+    }
+    Ok(joined)
 }
 
 /// A checked `write` or `edit`: where it writes, the content before and

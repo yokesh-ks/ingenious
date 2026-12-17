@@ -8149,6 +8149,26 @@
       "source": "8655ca751a1207df",
       "status": "draft"
     },
+    "work.workspace.hint": {
+      "source": "39c479f21bb4de5c",
+      "status": "draft"
+    },
+    "work.workspace.label": {
+      "source": "3cb20b3450cbe796",
+      "status": "draft"
+    },
+    "work.workspace.missing": {
+      "source": "b6a87a8729f491fe",
+      "status": "draft"
+    },
+    "work.workspace.none": {
+      "source": "e90bd83b5ca4fb43",
+      "status": "draft"
+    },
+    "work.workspace.reading": {
+      "source": "2cb2aed90526a8c3",
+      "status": "draft"
+    },
     "workbench.close": {
       "source": "a6b44143fbd996fe",
       "status": "draft"
