@@ -441,10 +441,24 @@ mod tests {
     }
 
     #[test]
+    fn an_unbuilt_settings_section_says_what_it_will_hold() {
+        for page in SETTINGS {
+            let Some(coming) = page.coming else { continue };
+            let html = render(&format!("/settings/{}", page.slug), None, None);
+            assert!(html.contains(&t(coming)), "{}: {html}", page.slug);
+            assert!(html.contains(&t("settings.coming.notYet")), "{}", page.slug);
+        }
+        // A built page keeps its own content.
+        let html = render("/settings/appearance", None, None);
+        assert!(!html.contains(&t("settings.coming.notYet")), "{html}");
+    }
+
+    #[test]
     fn the_settings_sidebar_lists_every_page() {
         let html = render("/settings/appearance", None, None);
         for page in SETTINGS {
-            assert!(html.contains(&t(page.label)), "{}", page.label);
+            let label = t(page.label).replace('&', "&#38;");
+            assert!(html.contains(&label), "{}", page.label);
         }
     }
 

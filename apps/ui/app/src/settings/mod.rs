@@ -115,6 +115,17 @@ pub fn Failure(text: Option<String>) -> Element {
     }
 }
 
+/// A settings section that is not built yet: what it will hold.
+#[component]
+pub fn NotBuiltYet(coming: &'static str) -> Element {
+    rsx! {
+        section { class: "flex flex-col gap-2 rounded-lg border border-dashed p-6",
+            p { class: "text-sm", {t(coming)} }
+            p { class: "text-xs text-muted-foreground", {t("settings.coming.notYet")} }
+        }
+    }
+}
+
 /// One settings page, by its address.
 #[component]
 pub fn SettingsView(section: String) -> Element {
@@ -132,7 +143,10 @@ pub fn SettingsView(section: String) -> Element {
         "github" => rsx! { basics::GitHub {} },
         "archived" => rsx! { archived::ArchivedSessions {} },
         "server" => rsx! { basics::Server {} },
-        _ => rsx! { ComingSoon {} },
+        _ => match settings_page(&section).and_then(|page| page.coming) {
+            Some(coming) => rsx! { NotBuiltYet { coming } },
+            None => rsx! { ComingSoon {} },
+        },
     };
     let title = settings_page(&section).map(|page| t(page.label));
     rsx! {

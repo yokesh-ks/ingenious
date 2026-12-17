@@ -2705,6 +2705,90 @@
       "source": "93a38013bc5704a0",
       "status": "draft"
     },
+    "settings.coming.about": {
+      "source": "64562c1648561037",
+      "status": "draft"
+    },
+    "settings.coming.approvals": {
+      "source": "5c9ba6be824ac0f5",
+      "status": "draft"
+    },
+    "settings.coming.backupExport": {
+      "source": "99674e50f3dd4cc0",
+      "status": "draft"
+    },
+    "settings.coming.bots": {
+      "source": "1b08266c3a27adfb",
+      "status": "draft"
+    },
+    "settings.coming.browser": {
+      "source": "c7e046dd4ee26915",
+      "status": "draft"
+    },
+    "settings.coming.connectedApps": {
+      "source": "ac0930a0c3842b8f",
+      "status": "draft"
+    },
+    "settings.coming.experimental": {
+      "source": "88fdc163157b259b",
+      "status": "draft"
+    },
+    "settings.coming.localApi": {
+      "source": "3223c6d4cb6011f5",
+      "status": "draft"
+    },
+    "settings.coming.models": {
+      "source": "b3cee7929e1d3dee",
+      "status": "draft"
+    },
+    "settings.coming.notYet": {
+      "source": "32eccc86be1bcee1",
+      "status": "draft"
+    },
+    "settings.coming.pairing": {
+      "source": "70f6c28f374e67d8",
+      "status": "draft"
+    },
+    "settings.coming.preferences": {
+      "source": "d083aa55217d54d0",
+      "status": "draft"
+    },
+    "settings.coming.remoteControl": {
+      "source": "d1b77e7959e87735",
+      "status": "draft"
+    },
+    "settings.coming.reviewer": {
+      "source": "2dc6c5617b23ac07",
+      "status": "draft"
+    },
+    "settings.coming.rulesMemory": {
+      "source": "b56b7c20a4452377",
+      "status": "draft"
+    },
+    "settings.coming.scheduler": {
+      "source": "d9eec092094952e0",
+      "status": "draft"
+    },
+    "settings.coming.security": {
+      "source": "936c1db2ab953da5",
+      "status": "draft"
+    },
+    "settings.coming.storage": {
+      "source": "ea3378b3f670d678",
+      "status": "draft"
+    },
+    "settings.coming.usage": {
+      "source": "285d2b52f5cf0038",
+      "status": "draft"
+    },
+    "settings.coming.webfetch": {
+      "source": "3879480f0883c60c",
+      "status": "draft"
+    },
+    "settings.coming.worktrees": {
+      "source": "57a0efa6ae2b3612",
+      "status": "draft"
+    },
     "settings.customProviderPanel.acmeGateway": {
       "source": "37a88801f017b418",
       "status": "draft"
@@ -3505,12 +3589,40 @@
       "source": "597467263b7058c8",
       "status": "draft"
     },
+    "settings.section.about": {
+      "source": "0487f33d9ddaabde",
+      "status": "draft"
+    },
     "settings.section.appearance": {
       "source": "f0e261e04eda82ff",
       "status": "draft"
     },
+    "settings.section.approvals": {
+      "source": "3bfc8abea9ce7baf",
+      "status": "draft"
+    },
     "settings.section.archivedSessions": {
       "source": "63510ea11922af08",
+      "status": "draft"
+    },
+    "settings.section.backupExport": {
+      "source": "57daa88dc550b059",
+      "status": "draft"
+    },
+    "settings.section.bots": {
+      "source": "f7a5eea7c80c2137",
+      "status": "draft"
+    },
+    "settings.section.browser": {
+      "source": "6607f3c90e5c7daf",
+      "status": "draft"
+    },
+    "settings.section.connectedApps": {
+      "source": "7a4f90e37f050c58",
+      "status": "draft"
+    },
+    "settings.section.experimental": {
+      "source": "409f5bb84b5c115f",
       "status": "draft"
     },
     "settings.section.extensions": {
@@ -3521,16 +3633,32 @@
       "source": "a8c3b80277455232",
       "status": "draft"
     },
+    "settings.section.localApi": {
+      "source": "71c930fd43e87a28",
+      "status": "draft"
+    },
     "settings.section.mcpServers": {
       "source": "108e409cdcc73ff7",
+      "status": "draft"
+    },
+    "settings.section.models": {
+      "source": "a36aef46efe431eb",
       "status": "draft"
     },
     "settings.section.notifications": {
       "source": "5be3c6d61cd9182f",
       "status": "draft"
     },
+    "settings.section.pairing": {
+      "source": "aadba46653e4ffef",
+      "status": "draft"
+    },
     "settings.section.plugins": {
       "source": "2462044f08a1be2b",
+      "status": "draft"
+    },
+    "settings.section.preferences": {
+      "source": "2b5047d39b9baf3d",
       "status": "draft"
     },
     "settings.section.projects": {
@@ -3539,6 +3667,26 @@
     },
     "settings.section.providers": {
       "source": "b0b86b8ca6ab13bd",
+      "status": "draft"
+    },
+    "settings.section.remoteControl": {
+      "source": "db70a5f223e3cc62",
+      "status": "draft"
+    },
+    "settings.section.reviewer": {
+      "source": "b89da38bc0c0b3fa",
+      "status": "draft"
+    },
+    "settings.section.rulesMemory": {
+      "source": "898d0b542ee75e91",
+      "status": "draft"
+    },
+    "settings.section.scheduler": {
+      "source": "f2d615b20d62225a",
+      "status": "draft"
+    },
+    "settings.section.security": {
+      "source": "01a8d45397ec133b",
       "status": "draft"
     },
     "settings.section.server": {
@@ -3555,6 +3703,26 @@
     },
     "settings.section.skills": {
       "source": "01b09ac2bd6fcb1f",
+      "status": "draft"
+    },
+    "settings.section.storage": {
+      "source": "f49525241bba3b06",
+      "status": "draft"
+    },
+    "settings.section.usage": {
+      "source": "345be9d2d7ce0228",
+      "status": "draft"
+    },
+    "settings.section.webfetch": {
+      "source": "47f1c56a3741a96f",
+      "status": "draft"
+    },
+    "settings.section.workSessions": {
+      "source": "d7d211a7220e0bed",
+      "status": "draft"
+    },
+    "settings.section.worktrees": {
+      "source": "c0f4254f45363d61",
       "status": "draft"
     },
     "settings.serverSection.address": {

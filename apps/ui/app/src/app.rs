@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use crate::pages::{ComingSoon, PageNotFound};
 use crate::session::page::SessionPage;
 use crate::shell::Shell;
-use crate::shell::sections::SETTINGS;
+use crate::shell::sections::DEFAULT_SETTINGS;
 use crate::views::Gallery;
 
 const TAILWIND: Asset = asset!("/assets/tailwind.css");
@@ -148,7 +148,7 @@ fn SettingsIndex() -> Element {
     let nav = navigator();
     use_effect(move || {
         nav.replace(Route::Settings {
-            section: SETTINGS[0].slug.to_owned(),
+            section: DEFAULT_SETTINGS.to_owned(),
         });
     });
     rsx! {}

@@ -76,7 +76,7 @@ impl Section {
             Section::Security => Route::Security {},
             Section::Usage => Route::Usage {},
             Section::Settings => Route::Settings {
-                section: SETTINGS[0].slug.to_owned(),
+                section: DEFAULT_SETTINGS.to_owned(),
             },
         }
     }
@@ -105,66 +105,186 @@ pub fn section_for_path(path: &str) -> Option<Section> {
     })
 }
 
-/// One settings page: its address and its label key.
+/// One settings page: its address, its label key, and for a page not
+/// built yet, the key that says what it will hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SettingsPage {
     pub slug: &'static str,
     pub label: &'static str,
+    pub coming: Option<&'static str>,
 }
 
-/// The settings pages, in sidebar order.
-pub const SETTINGS: [SettingsPage; 13] = [
+/// The page `/settings` opens: the first one that is built.
+pub const DEFAULT_SETTINGS: &str = "appearance";
+
+/// The settings pages, in sidebar order: the sections of PRD 2.0 §15, with
+/// the pages that predate it (skills, plugins, GitHub, archived sessions)
+/// beside the section they belong to.
+pub const SETTINGS: [SettingsPage; 33] = [
+    SettingsPage {
+        slug: "preferences",
+        label: "settings.section.preferences",
+        coming: Some("settings.coming.preferences"),
+    },
     SettingsPage {
         slug: "appearance",
         label: "settings.section.appearance",
+        coming: None,
     },
     SettingsPage {
         slug: "notifications",
         label: "settings.section.notifications",
-    },
-    SettingsPage {
-        slug: "providers",
-        label: "settings.section.providers",
-    },
-    SettingsPage {
-        slug: "defaults",
-        label: "settings.section.sessionDefaults",
+        coming: None,
     },
     SettingsPage {
         slug: "shortcuts",
         label: "settings.section.shortcuts",
+        coming: None,
     },
     SettingsPage {
-        slug: "projects",
-        label: "settings.section.projects",
+        slug: "providers",
+        label: "settings.section.providers",
+        coming: None,
     },
     SettingsPage {
-        slug: "skills",
-        label: "settings.section.skills",
-    },
-    SettingsPage {
-        slug: "mcp",
-        label: "settings.section.mcpServers",
-    },
-    SettingsPage {
-        slug: "plugins",
-        label: "settings.section.plugins",
+        slug: "models",
+        label: "settings.section.models",
+        coming: Some("settings.coming.models"),
     },
     SettingsPage {
         slug: "extensions",
         label: "settings.section.extensions",
+        coming: None,
     },
     SettingsPage {
-        slug: "github",
-        label: "settings.section.github",
+        slug: "skills",
+        label: "settings.section.skills",
+        coming: None,
     },
     SettingsPage {
-        slug: "archived",
-        label: "settings.section.archivedSessions",
+        slug: "plugins",
+        label: "settings.section.plugins",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "projects",
+        label: "settings.section.projects",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "worktrees",
+        label: "settings.section.worktrees",
+        coming: Some("settings.coming.worktrees"),
     },
     SettingsPage {
         slug: "server",
         label: "settings.section.server",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "pairing",
+        label: "settings.section.pairing",
+        coming: Some("settings.coming.pairing"),
+    },
+    SettingsPage {
+        slug: "remote-control",
+        label: "settings.section.remoteControl",
+        coming: Some("settings.coming.remoteControl"),
+    },
+    SettingsPage {
+        slug: "browser",
+        label: "settings.section.browser",
+        coming: Some("settings.coming.browser"),
+    },
+    SettingsPage {
+        slug: "experimental",
+        label: "settings.section.experimental",
+        coming: Some("settings.coming.experimental"),
+    },
+    SettingsPage {
+        slug: "about",
+        label: "settings.section.about",
+        coming: Some("settings.coming.about"),
+    },
+    SettingsPage {
+        slug: "bots",
+        label: "settings.section.bots",
+        coming: Some("settings.coming.bots"),
+    },
+    SettingsPage {
+        slug: "reviewer",
+        label: "settings.section.reviewer",
+        coming: Some("settings.coming.reviewer"),
+    },
+    SettingsPage {
+        slug: "security",
+        label: "settings.section.security",
+        coming: Some("settings.coming.security"),
+    },
+    SettingsPage {
+        slug: "scheduler",
+        label: "settings.section.scheduler",
+        coming: Some("settings.coming.scheduler"),
+    },
+    SettingsPage {
+        slug: "approvals",
+        label: "settings.section.approvals",
+        coming: Some("settings.coming.approvals"),
+    },
+    SettingsPage {
+        slug: "connected-apps",
+        label: "settings.section.connectedApps",
+        coming: Some("settings.coming.connectedApps"),
+    },
+    SettingsPage {
+        slug: "github",
+        label: "settings.section.github",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "mcp",
+        label: "settings.section.mcpServers",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "storage",
+        label: "settings.section.storage",
+        coming: Some("settings.coming.storage"),
+    },
+    SettingsPage {
+        slug: "local-api",
+        label: "settings.section.localApi",
+        coming: Some("settings.coming.localApi"),
+    },
+    SettingsPage {
+        slug: "usage",
+        label: "settings.section.usage",
+        coming: Some("settings.coming.usage"),
+    },
+    SettingsPage {
+        slug: "defaults",
+        label: "settings.section.workSessions",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "archived",
+        label: "settings.section.archivedSessions",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "webfetch",
+        label: "settings.section.webfetch",
+        coming: Some("settings.coming.webfetch"),
+    },
+    SettingsPage {
+        slug: "rules-memory",
+        label: "settings.section.rulesMemory",
+        coming: Some("settings.coming.rulesMemory"),
+    },
+    SettingsPage {
+        slug: "backup-export",
+        label: "settings.section.backupExport",
+        coming: Some("settings.coming.backupExport"),
     },
 ];
 
@@ -210,6 +330,50 @@ mod tests {
         for page in SETTINGS {
             assert!(i18n::has(page.label), "{}", page.label);
             assert_eq!(settings_page(page.slug), Some(page));
+            if let Some(coming) = page.coming {
+                assert!(i18n::has(coming), "{coming}");
+            }
+        }
+        assert_eq!(settings_page(DEFAULT_SETTINGS).unwrap().coming, None);
+    }
+
+    #[test]
+    fn the_prd_sections_come_in_order() {
+        // PRD 2.0 §15, in its order.
+        const PRD: [&str; 29] = [
+            "preferences",
+            "appearance",
+            "notifications",
+            "shortcuts",
+            "providers",
+            "models",
+            "extensions",
+            "projects",
+            "worktrees",
+            "server",
+            "pairing",
+            "remote-control",
+            "browser",
+            "experimental",
+            "about",
+            "bots",
+            "reviewer",
+            "security",
+            "scheduler",
+            "approvals",
+            "connected-apps",
+            "mcp",
+            "storage",
+            "local-api",
+            "usage",
+            "defaults",
+            "webfetch",
+            "rules-memory",
+            "backup-export",
+        ];
+        let at = |slug: &str| SETTINGS.iter().position(|p| p.slug == slug).unwrap();
+        for pair in PRD.windows(2) {
+            assert!(at(pair[0]) < at(pair[1]), "{} before {}", pair[0], pair[1]);
         }
     }
 }
