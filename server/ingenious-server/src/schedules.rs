@@ -1136,6 +1136,55 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn a_waypoints_task_delivers_into_a_chat_started_from_it() {
+        let state = state_with(Arc::new(WritesAndPresents(Default::default()))).await;
+        let tz = new_york();
+        let nine = june_first(&tz, 9, 0);
+        let (_, clock) = fake_clock(nine);
+        let waypoint = services::chat_folders::create_of_kind(
+            &state.db,
+            "Garden",
+            "Be brief.",
+            api_types::ChatFolderKind::Waypoint,
+            "I grow tomatoes.",
+        )
+        .await
+        .unwrap();
+        let api = serve(state.clone()).await;
+        let (status, created) = send(
+            reqwest::Method::POST,
+            &format!("{api}/schedules"),
+            json!({
+                "name": "Watering",
+                "prompt": "Remind me to water",
+                "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+                "model": model(),
+                "folder_id": waypoint.id,
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{created}");
+        let id = created["id"].as_str().unwrap().to_string();
+        let schedule = schedules::get_schedule(&state.db, &id).await.unwrap();
+        let run = start_run(&state, &clock, &schedule, nine, false)
+            .await
+            .unwrap();
+        let session_id = run.session_id.clone().unwrap();
+        let chat = services::projects::get_session(&state.db, &session_id)
+            .await
+            .unwrap();
+        assert_eq!(chat.chat_folder_id.as_deref(), Some(waypoint.id.as_str()));
+        assert_eq!(
+            services::chats::instruction_snapshot(&state.db, &session_id)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("Be brief.\n\nContext:\nI grow tomatoes.")
+        );
+        finished(&state, &id, &run.id).await;
+    }
+
+    #[tokio::test]
     async fn a_delivery_into_one_session_coalesces_while_the_last_is_going() {
         let release = Arc::new(tokio::sync::Notify::new());
         let state = state_with(Arc::new(Waits(release.clone()))).await;

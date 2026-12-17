@@ -2,10 +2,15 @@
 //! instruction and reference files. A chat started in a folder keeps a copy
 //! of the instruction and of the files as they were then, so changing the
 //! folder changes only chats started afterwards.
+//!
+//! A waypoint (PRD 2.0 §7, issue #473) is a chat folder of kind
+//! `waypoint`: it adds context, which a chat started from it reads after
+//! the instruction, and it owns the scheduled tasks that deliver into it,
+//! so it cannot be deleted while any of them has not ended.
 
 use std::path::{Path, PathBuf};
 
-use api_types::{ChatFolder, SessionModel};
+use api_types::{ChatFolder, ChatFolderKind, SessionModel};
 use db::{ChatFolderRow, DbError};
 use sqlx::SqlitePool;
 
@@ -21,6 +26,10 @@ pub enum ChatFolderError {
     BadFileName(String),
     #[error("no file named {0} in this folder")]
     FileNotFound(String),
+    #[error("only a waypoint has context")]
+    ContextOnWaypoint,
+    #[error("the waypoint owns {0} scheduled tasks that have not ended")]
+    OwnsTasks(i64),
     #[error("cannot store the folder's files: {0}")]
     Files(#[from] std::io::Error),
     #[error(transparent)]
@@ -53,6 +62,8 @@ fn folder(row: ChatFolderRow) -> ChatFolder {
             .model
             .as_deref()
             .and_then(|json| serde_json::from_str(json).ok()),
+        kind: ChatFolderKind::parse(&row.kind),
+        context: row.context,
     }
 }
 
@@ -161,8 +172,31 @@ pub async fn create(
     name: &str,
     instruction: &str,
 ) -> Result<ChatFolder, ChatFolderError> {
+    create_of_kind(pool, name, instruction, ChatFolderKind::Project, "").await
+}
+
+/// Creates a project or a waypoint; only a waypoint takes context.
+pub async fn create_of_kind(
+    pool: &SqlitePool,
+    name: &str,
+    instruction: &str,
+    kind: ChatFolderKind,
+    context: &str,
+) -> Result<ChatFolder, ChatFolderError> {
     let name = clean_name(name)?;
-    let row = db::create_chat_folder(pool, name, instruction.trim_end(), now_ms()).await?;
+    let context = context.trim();
+    if kind == ChatFolderKind::Project && !context.is_empty() {
+        return Err(ChatFolderError::ContextOnWaypoint);
+    }
+    let row = db::create_chat_folder_of_kind(
+        pool,
+        name,
+        instruction.trim_end(),
+        now_ms(),
+        kind.as_str(),
+        context,
+    )
+    .await?;
     Ok(folder(row))
 }
 
@@ -174,9 +208,25 @@ pub async fn update(
     name: Option<&str>,
     instruction: Option<&str>,
 ) -> Result<ChatFolder, ChatFolderError> {
+    update_with_context(pool, id, name, instruction, None).await
+}
+
+/// Like [`update`], also changing a waypoint's context; refused for a
+/// project. Chats already started keep the context they started with.
+pub async fn update_with_context(
+    pool: &SqlitePool,
+    id: &str,
+    name: Option<&str>,
+    instruction: Option<&str>,
+    context: Option<&str>,
+) -> Result<ChatFolder, ChatFolderError> {
     let name = name.map(clean_name).transpose()?;
     let instruction = instruction.map(str::trim_end);
-    if !db::update_chat_folder(pool, id, name, instruction).await? {
+    let context = context.map(str::trim);
+    if context.is_some() && get(pool, id).await?.kind != ChatFolderKind::Waypoint {
+        return Err(ChatFolderError::ContextOnWaypoint);
+    }
+    if !db::update_chat_folder_context(pool, id, name, instruction, context).await? {
         return Err(ChatFolderError::NotFound);
     }
     get(pool, id).await
@@ -197,8 +247,15 @@ pub async fn set_model(
 }
 
 /// Deletes a folder and its files; its chats stay, outside any folder,
-/// each with the instruction and reference copies it started with.
+/// each with the instruction and reference copies it started with. A
+/// waypoint is refused while it owns scheduled tasks that have not ended.
 pub async fn delete(pool: &SqlitePool, id: &str) -> Result<(), ChatFolderError> {
+    if get(pool, id).await?.kind == ChatFolderKind::Waypoint {
+        let open = db::open_schedules_in_folder(pool, id).await?;
+        if open > 0 {
+            return Err(ChatFolderError::OwnsTasks(open));
+        }
+    }
     if !db::delete_chat_folder(pool, id).await? {
         return Err(ChatFolderError::NotFound);
     }

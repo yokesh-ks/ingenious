@@ -2009,6 +2009,10 @@
       "source": "c83a3fc7695c4c04",
       "status": "draft"
     },
+    "hostError.waypointOwnsTasks": {
+      "source": "648052b5044ab58b",
+      "status": "draft"
+    },
     "inbox.inboxBell.approve": {
       "source": "e5d01bef737e2e3a",
       "status": "draft"
@@ -3778,7 +3782,7 @@
       "status": "draft"
     },
     "scheduled.scheduleForm.chatFolder": {
-      "source": "58e8bd93d2e9333a",
+      "source": "c86f14813b4f9b9e",
       "status": "draft"
     },
     "scheduled.scheduleForm.createSchedule": {
@@ -5035,6 +5039,70 @@
     },
     "session.useSession.notConnected": {
       "source": "60cd6e3c632afc29",
+      "status": "draft"
+    },
+    "session.waypoints.actions": {
+      "source": "54e803a75a2971d5",
+      "status": "draft"
+    },
+    "session.waypoints.actionsFor": {
+      "source": "3102080d833239af",
+      "status": "draft"
+    },
+    "session.waypoints.context": {
+      "source": "63e03c70f67ebf9c",
+      "status": "draft"
+    },
+    "session.waypoints.contextNote": {
+      "source": "33e832351315a6d9",
+      "status": "draft"
+    },
+    "session.waypoints.contextPlaceholder": {
+      "source": "9d43541c85fdf020",
+      "status": "draft"
+    },
+    "session.waypoints.create": {
+      "source": "ac451451f17acea0",
+      "status": "draft"
+    },
+    "session.waypoints.delete": {
+      "source": "3e5fed2554c9be11",
+      "status": "draft"
+    },
+    "session.waypoints.deleteNote": {
+      "source": "0f1415ef51812bad",
+      "status": "draft"
+    },
+    "session.waypoints.deleteQuestion": {
+      "source": "c19a4f95bc509b1d",
+      "status": "draft"
+    },
+    "session.waypoints.dialogDescription": {
+      "source": "1bf3e162dfa20737",
+      "status": "draft"
+    },
+    "session.waypoints.edit": {
+      "source": "b0e7ef1898a2900c",
+      "status": "draft"
+    },
+    "session.waypoints.heading": {
+      "source": "9400ff259b5dd00b",
+      "status": "draft"
+    },
+    "session.waypoints.new": {
+      "source": "40c54b8e2d77044c",
+      "status": "draft"
+    },
+    "session.waypoints.newChat": {
+      "source": "6043b52332618308",
+      "status": "draft"
+    },
+    "session.waypoints.none": {
+      "source": "1521a2cc98abedd2",
+      "status": "draft"
+    },
+    "session.waypoints.scheduledTasks": {
+      "source": "5deb85d4129f26da",
       "status": "draft"
     },
     "session.workMode.build": {

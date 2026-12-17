@@ -568,7 +568,11 @@ pub async fn create_chat_session_as(
         "INSERT INTO sessions (id, project_id, kind, folder, title, created_at, updated_at,
                                provider, model, effort, chat_folder_id, instruction_snapshot)
          VALUES (?1, NULL, 'chat', ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8,
-                 (SELECT instruction FROM chat_folders WHERE id = ?8))
+                 (SELECT CASE WHEN context = '' THEN instruction
+                         ELSE trim(instruction || char(10) || char(10) || 'Context:' || char(10)
+                                   || context, char(10))
+                         END
+                  FROM chat_folders WHERE id = ?8))
          RETURNING {SESSION_COLUMNS}"
     ))
     .bind(id)
@@ -623,17 +627,28 @@ pub struct ChatFolderRow {
     /// The model a new chat in it starts with, as JSON; none for the
     /// saved default.
     pub model: Option<String>,
+    /// `project` or `waypoint`.
+    pub kind: String,
+    /// A waypoint's context, which chats started from it read; empty for
+    /// a project.
+    pub context: String,
 }
 
-type ChatFolderTuple = (String, String, String, i64, Option<String>);
+type ChatFolderTuple = (String, String, String, i64, Option<String>, String, String);
 
-fn chat_folder((id, name, instruction, created_at, model): ChatFolderTuple) -> ChatFolderRow {
+const CHAT_FOLDER_COLUMNS: &str = "id, name, instruction, created_at, model, kind, context";
+
+fn chat_folder(
+    (id, name, instruction, created_at, model, kind, context): ChatFolderTuple,
+) -> ChatFolderRow {
     ChatFolderRow {
         id,
         name,
         instruction,
         created_at,
         model,
+        kind,
+        context,
     }
 }
 
@@ -643,14 +658,29 @@ pub async fn create_chat_folder(
     instruction: &str,
     now: i64,
 ) -> Result<ChatFolderRow, DbError> {
-    let row: ChatFolderTuple = sqlx::query_as(
-        "INSERT INTO chat_folders (id, name, instruction, created_at)
-         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3)
-         RETURNING id, name, instruction, created_at, model",
-    )
+    create_chat_folder_of_kind(pool, name, instruction, now, "project", "").await
+}
+
+/// Like [`create_chat_folder`], of kind `kind` (`project` or `waypoint`)
+/// with context `context`.
+pub async fn create_chat_folder_of_kind(
+    pool: &SqlitePool,
+    name: &str,
+    instruction: &str,
+    now: i64,
+    kind: &str,
+    context: &str,
+) -> Result<ChatFolderRow, DbError> {
+    let row: ChatFolderTuple = sqlx::query_as(&format!(
+        "INSERT INTO chat_folders (id, name, instruction, created_at, kind, context)
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5)
+         RETURNING {CHAT_FOLDER_COLUMNS}"
+    ))
     .bind(name)
     .bind(instruction)
     .bind(now)
+    .bind(kind)
+    .bind(context)
     .fetch_one(pool)
     .await?;
     Ok(chat_folder(row))
@@ -658,10 +688,9 @@ pub async fn create_chat_folder(
 
 /// Every chat folder, by name.
 pub async fn list_chat_folders(pool: &SqlitePool) -> Result<Vec<ChatFolderRow>, DbError> {
-    let rows: Vec<ChatFolderTuple> = sqlx::query_as(
-        "SELECT id, name, instruction, created_at, model FROM chat_folders
-         ORDER BY lower(name), created_at",
-    )
+    let rows: Vec<ChatFolderTuple> = sqlx::query_as(&format!(
+        "SELECT {CHAT_FOLDER_COLUMNS} FROM chat_folders ORDER BY lower(name), created_at"
+    ))
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(chat_folder).collect())
@@ -671,9 +700,9 @@ pub async fn get_chat_folder(
     pool: &SqlitePool,
     id: &str,
 ) -> Result<Option<ChatFolderRow>, DbError> {
-    let row: Option<ChatFolderTuple> = sqlx::query_as(
-        "SELECT id, name, instruction, created_at, model FROM chat_folders WHERE id = ?1",
-    )
+    let row: Option<ChatFolderTuple> = sqlx::query_as(&format!(
+        "SELECT {CHAT_FOLDER_COLUMNS} FROM chat_folders WHERE id = ?1"
+    ))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -689,16 +718,41 @@ pub async fn update_chat_folder(
     name: Option<&str>,
     instruction: Option<&str>,
 ) -> Result<bool, DbError> {
+    update_chat_folder_context(pool, id, name, instruction, None).await
+}
+
+/// Like [`update_chat_folder`], also changing a waypoint's context when
+/// `context` is given.
+pub async fn update_chat_folder_context(
+    pool: &SqlitePool,
+    id: &str,
+    name: Option<&str>,
+    instruction: Option<&str>,
+    context: Option<&str>,
+) -> Result<bool, DbError> {
     let done = sqlx::query(
-        "UPDATE chat_folders SET name = coalesce(?2, name), instruction = coalesce(?3, instruction)
+        "UPDATE chat_folders SET name = coalesce(?2, name), instruction = coalesce(?3, instruction),
+                                 context = coalesce(?4, context)
          WHERE id = ?1",
     )
     .bind(id)
     .bind(name)
     .bind(instruction)
+    .bind(context)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// How many scheduled tasks that have not ended deliver into chat folder
+/// `id`: the tasks a waypoint owns.
+pub async fn open_schedules_in_folder(pool: &SqlitePool, id: &str) -> Result<i64, DbError> {
+    let (count,): (i64,) =
+        sqlx::query_as("SELECT count(*) FROM schedules WHERE folder_id = ?1 AND ended_at IS NULL")
+            .bind(id)
+            .fetch_one(pool)
+            .await?;
+    Ok(count)
 }
 
 /// Sets the model, as JSON, that a new chat in the folder starts with, or

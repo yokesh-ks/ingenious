@@ -1012,6 +1012,41 @@ pub struct ChatFolder {
     /// The model a new chat in it starts with; none for the saved default.
     #[serde(default)]
     pub model: Option<SessionModel>,
+    /// A chat project, or a waypoint (PRD 2.0 §7).
+    #[serde(default)]
+    pub kind: ChatFolderKind,
+    /// A waypoint's context: notes every chat started from it reads after
+    /// the instruction. Empty for a project.
+    #[serde(default)]
+    pub context: String,
+}
+
+/// What a [`ChatFolder`] is (PRD 2.0 §7). A waypoint is a personal space:
+/// a project with context, which can own scheduled tasks that deliver
+/// into chats started from it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatFolderKind {
+    #[default]
+    Project,
+    Waypoint,
+}
+
+impl ChatFolderKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::Waypoint => "waypoint",
+        }
+    }
+
+    /// The kind stored as `text`; anything unknown reads as a project.
+    pub fn parse(text: &str) -> Self {
+        match text {
+            "waypoint" => Self::Waypoint,
+            _ => Self::Project,
+        }
+    }
 }
 
 /// Body of `POST /api/chat-folders`.
@@ -1023,6 +1058,14 @@ pub struct CreateChatFolderRequest {
     #[serde(default)]
     #[ts(optional)]
     pub model: Option<SessionModel>,
+    /// A project unless given.
+    #[serde(default)]
+    #[ts(optional)]
+    pub kind: Option<ChatFolderKind>,
+    /// A waypoint's context; refused for a project.
+    #[serde(default)]
+    #[ts(optional)]
+    pub context: Option<String>,
 }
 
 /// Body of `PATCH /api/chat-folders/{id}`: what to change.
@@ -1042,6 +1085,10 @@ pub struct UpdateChatFolderRequest {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub clear_model: bool,
+    /// A waypoint's new context; refused for a project.
+    #[serde(default)]
+    #[ts(optional)]
+    pub context: Option<String>,
 }
 
 /// A session found by `GET /api/sessions/search`, with the name of its
@@ -3165,6 +3212,7 @@ pub fn typescript_bindings() -> String {
         Session::decl(&cfg),
         SessionWorktree::decl(&cfg),
         ChatFolder::decl(&cfg),
+        ChatFolderKind::decl(&cfg),
         CreateChatFolderRequest::decl(&cfg),
         UpdateChatFolderRequest::decl(&cfg),
         FoundSession::decl(&cfg),

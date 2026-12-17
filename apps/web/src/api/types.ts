@@ -1432,9 +1432,28 @@ files: Array<string>,
 /**
  * The model a new chat in it starts with; none for the saved default.
  */
-model: SessionModel | null, };
+model: SessionModel | null, 
+/**
+ * A chat project, or a waypoint (PRD 2.0 §7).
+ */
+kind: ChatFolderKind, 
+/**
+ * A waypoint's context: notes every chat started from it reads after
+ * the instruction. Empty for a project.
+ */
+context: string, };
 
-export type CreateChatFolderRequest = { name: string, instruction: string, model?: SessionModel, };
+export type ChatFolderKind = "project" | "waypoint";
+
+export type CreateChatFolderRequest = { name: string, instruction: string, model?: SessionModel, 
+/**
+ * A project unless given.
+ */
+kind?: ChatFolderKind, 
+/**
+ * A waypoint's context; refused for a project.
+ */
+context?: string, };
 
 export type UpdateChatFolderRequest = { name?: string, instruction?: string, 
 /**
@@ -1444,7 +1463,11 @@ model?: SessionModel,
 /**
  * Go back to the saved default model.
  */
-clear_model?: boolean, };
+clear_model?: boolean, 
+/**
+ * A waypoint's new context; refused for a project.
+ */
+context?: string, };
 
 export type FoundSession = { project_name: string | null, id: string, 
 /**

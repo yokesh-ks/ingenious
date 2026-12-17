@@ -1,13 +1,14 @@
 //! The sidebar's chat and project session lists (Issue #624): start a chat
 //! or session, open one, and pin, rename, file, archive or delete it.
 //! Chat folders group chats under a shared instruction; archived chats
-//! fold away until restored.
+//! fold away until restored. Waypoints (issue #473) are chat folders kept as
+//! personal spaces, with context their chats read.
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    ChatFolder, CreateChatFolderRequest, ModelCatalog, Session, UpdateChatFolderRequest,
-    UpdateSessionRequest,
+    ChatFolder, ChatFolderKind, CreateChatFolderRequest, ModelCatalog, Session,
+    UpdateChatFolderRequest, UpdateSessionRequest,
 };
 
 use super::lists::{self, ChatGroups, ListsVersion, group_chats, use_lists};
@@ -28,6 +29,24 @@ const NEW_ROW: &str = "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ho
 const HEADING: &str = "px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground";
 const ICON_BUTTON: &str = "flex size-6 items-center justify-center rounded-md hover:bg-sidebar-accent disabled:opacity-50";
 
+/// The string `project` names for a chat project, or `waypoint` for a
+/// waypoint.
+fn by_kind(kind: ChatFolderKind, project: &str, waypoint: &str) -> String {
+    match kind {
+        ChatFolderKind::Project => t(project),
+        ChatFolderKind::Waypoint => t(waypoint),
+    }
+}
+
+/// Like [`by_kind`], filling in `{name}`.
+fn by_kind_named(kind: ChatFolderKind, project: &str, waypoint: &str, name: &str) -> String {
+    let key = match kind {
+        ChatFolderKind::Project => project,
+        ChatFolderKind::Waypoint => waypoint,
+    };
+    tf(key, &[("name", name)])
+}
+
 /// The Chat sidebar (issue #461): New chat and New project, then the
 /// projects with their chats, then the recent chats outside any project.
 #[component]
@@ -36,7 +55,8 @@ pub fn ChatsNav() -> Element {
     let version = use_lists();
     let mut error = use_signal(|| None::<String>);
     let mut creating = use_signal(|| false);
-    let mut editing = use_signal(|| None::<Option<ChatFolder>>);
+    // The folder being edited, or none for a new one, and its kind.
+    let mut editing = use_signal(|| None::<(Option<ChatFolder>, ChatFolderKind)>);
     let mut deleting = use_signal(|| None::<ChatFolder>);
     let loaded = use_resource({
         let host = host.clone();
@@ -116,9 +136,17 @@ pub fn ChatsNav() -> Element {
                 r#type: "button",
                 class: NEW_ROW,
                 "data-action": "new-project",
-                onclick: move |_| editing.set(Some(None)),
+                onclick: move |_| editing.set(Some((None, ChatFolderKind::Project))),
                 Icon { icon: IconType::FolderPlus, class: "size-4" }
                 {t("session.chatsNav.newFolder")}
+            }
+            button {
+                r#type: "button",
+                class: NEW_ROW,
+                "data-action": "new-waypoint",
+                onclick: move |_| editing.set(Some((None, ChatFolderKind::Waypoint))),
+                Icon { icon: IconType::Compass, class: "size-4" }
+                {t("session.waypoints.new")}
             }
         }
         if let Some(message) = shown_error {
@@ -130,36 +158,41 @@ pub fn ChatsNav() -> Element {
             },
             Some(groups) => {
                 rsx! {
-                    h3 { class: HEADING, "data-section": "projects", {t("session.chatsNav.projects")} }
-                    if groups.folders.is_empty() {
-                        p { class: "px-2 py-1 text-xs text-muted-foreground", {t("session.chatsNav.noProjects")} }
-                    }
-                    for (folder, chats) in groups.folders.clone() {
-                        FolderGroup {
-                            key: "{folder.id}",
-                            folder: folder.clone(),
-                            creating: creating(),
-                            onnew: {
-                                let new_chat = new_chat.clone();
-                                let id = folder.id.clone();
-                                move |_| new_chat(Some(id.clone()))
-                            },
-                            onedit: {
-                                let folder = folder.clone();
-                                move |_| editing.set(Some(Some(folder.clone())))
-                            },
-                            ondelete: {
-                                let folder = folder.clone();
-                                move |_| deleting.set(Some(folder.clone()))
-                            },
-                            for chat in chats {
-                                SessionRow {
-                                    key: "{chat.id}",
-                                    session: chat.clone(),
-                                    active: active.as_deref() == Some(chat.id.as_str()),
-                                    next: next_of(&groups, &chat.id),
-                                    folders: folders.clone(),
-                                    onerror: move |message| error.set(Some(message)),
+                    for (kind, section, heading, empty) in [
+                        (ChatFolderKind::Project, "projects", "session.chatsNav.projects", "session.chatsNav.noProjects"),
+                        (ChatFolderKind::Waypoint, "waypoints", "session.waypoints.heading", "session.waypoints.none"),
+                    ] {
+                        h3 { class: HEADING, "data-section": section, {t(heading)} }
+                        if !groups.folders.iter().any(|(f, _)| f.kind == kind) {
+                            p { class: "px-2 py-1 text-xs text-muted-foreground", {t(empty)} }
+                        }
+                        for (folder, chats) in groups.folders.iter().filter(|(f, _)| f.kind == kind).cloned() {
+                            FolderGroup {
+                                key: "{folder.id}",
+                                folder: folder.clone(),
+                                creating: creating(),
+                                onnew: {
+                                    let new_chat = new_chat.clone();
+                                    let id = folder.id.clone();
+                                    move |_| new_chat(Some(id.clone()))
+                                },
+                                onedit: {
+                                    let folder = folder.clone();
+                                    move |_| editing.set(Some((Some(folder.clone()), folder.kind)))
+                                },
+                                ondelete: {
+                                    let folder = folder.clone();
+                                    move |_| deleting.set(Some(folder.clone()))
+                                },
+                                for chat in chats {
+                                    SessionRow {
+                                        key: "{chat.id}",
+                                        session: chat.clone(),
+                                        active: active.as_deref() == Some(chat.id.as_str()),
+                                        next: next_of(&groups, &chat.id),
+                                        folders: folders.clone(),
+                                        onerror: move |message| error.set(Some(message)),
+                                    }
                                 }
                             }
                         }
@@ -190,9 +223,10 @@ pub fn ChatsNav() -> Element {
                 }
             }
         }
-        if let Some(folder) = editing() {
+        if let Some((folder, kind)) = editing() {
             FolderDialog {
                 folder,
+                kind,
                 onclose: move |_| editing.set(None),
             }
         }
@@ -219,6 +253,8 @@ fn FolderGroup(
     let mut open = use_signal(|| true);
     let mut menu = use_signal(|| false);
     let name = folder.name.clone();
+    let kind = folder.kind;
+    let waypoint = kind == ChatFolderKind::Waypoint;
     rsx! {
         div { class: "flex flex-col",
             div { class: ROW,
@@ -227,7 +263,10 @@ fn FolderGroup(
                     aria_expanded: if open() { "true" } else { "false" },
                     class: "flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 pr-14",
                     onclick: move |_| open.toggle(),
-                    Icon { icon: IconType::Folder, class: "size-3.5 shrink-0" }
+                    Icon {
+                        icon: if waypoint { IconType::Compass } else { IconType::Folder },
+                        class: "size-3.5 shrink-0",
+                    }
                     span { class: "truncate", "{name}" }
                     Icon {
                         icon: if open() { IconType::ChevronDown } else { IconType::ChevronRight },
@@ -239,8 +278,13 @@ fn FolderGroup(
                         button {
                             r#type: "button",
                             class: ICON_BUTTON,
-                            title: t("session.chatsNav.folderActions"),
-                            aria_label: tf("session.chatsNav.actionsForFolder", &[("name", &folder.name)]),
+                            title: by_kind(kind, "session.chatsNav.folderActions", "session.waypoints.actions"),
+                            aria_label: by_kind_named(
+                                kind,
+                                "session.chatsNav.actionsForFolder",
+                                "session.waypoints.actionsFor",
+                                &folder.name,
+                            ),
                             aria_expanded: if menu() { "true" } else { "false" },
                             onclick: move |_| menu.toggle(),
                             Icon { icon: IconType::Ellipsis, class: "size-3.5" }
@@ -253,7 +297,17 @@ fn FolderGroup(
                                         menu.set(false);
                                         onedit.call(());
                                     },
-                                    {t("session.chatsNav.editFolder")}
+                                    {by_kind(kind, "session.chatsNav.editFolder", "session.waypoints.edit")}
+                                }
+                                if waypoint {
+                                    MenuItem {
+                                        icon: IconType::CalendarClock,
+                                        onclick: move |_| {
+                                            menu.set(false);
+                                            navigator().push(Route::Scheduled {});
+                                        },
+                                        {t("session.waypoints.scheduledTasks")}
+                                    }
                                 }
                                 MenuItem {
                                     icon: IconType::Trash2,
@@ -262,7 +316,7 @@ fn FolderGroup(
                                         menu.set(false);
                                         ondelete.call(());
                                     },
-                                    {t("session.chatsNav.deleteFolder2")}
+                                    {by_kind(kind, "session.chatsNav.deleteFolder2", "session.waypoints.delete")}
                                 }
                             }
                         }
@@ -270,7 +324,7 @@ fn FolderGroup(
                     button {
                         r#type: "button",
                         class: ICON_BUTTON,
-                        title: t("session.chatsNav.newChatInThisFolder"),
+                        title: by_kind(kind, "session.chatsNav.newChatInThisFolder", "session.waypoints.newChat"),
                         aria_label: tf("session.chatsNav.newChatIn", &[("name", &folder.name)]),
                         disabled: creating,
                         onclick: move |_| onnew.call(()),
@@ -698,7 +752,13 @@ fn RenameDialog(
 /// model new chats in it start with, and its reference files. Files can be
 /// picked for a new project too; they are added once it exists.
 #[component]
-fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Element {
+fn FolderDialog(
+    folder: Option<ChatFolder>,
+    #[props(default)] kind: ChatFolderKind,
+    onclose: EventHandler<()>,
+) -> Element {
+    let kind = folder.as_ref().map_or(kind, |f| f.kind);
+    let waypoint = kind == ChatFolderKind::Waypoint;
     let host = use_host();
     let version = use_lists();
     let (catalog, _) = use_load::<ModelCatalog>("/api/models");
@@ -707,6 +767,12 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
         folder
             .as_ref()
             .map(|f| f.instruction.clone())
+            .unwrap_or_default()
+    });
+    let mut context = use_signal(|| {
+        folder
+            .as_ref()
+            .map(|f| f.context.clone())
             .unwrap_or_default()
     });
     let mut model = use_signal(|| folder.as_ref().and_then(|f| f.model.clone()));
@@ -726,6 +792,7 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
                 error.set(None);
                 let name = name.peek().trim().to_string();
                 let instruction = instruction.peek().trim().to_string();
+                let context = waypoint.then(|| context.peek().trim().to_string());
                 let chosen = model.peek().clone();
                 let saved = match editing {
                     Some(folder) => {
@@ -737,6 +804,7 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
                                 instruction: Some(instruction),
                                 clear_model: chosen.is_none(),
                                 model: chosen,
+                                context,
                             },
                         )
                         .await
@@ -748,6 +816,8 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
                                 name,
                                 instruction,
                                 model: chosen,
+                                kind: Some(kind),
+                                context,
                             },
                         )
                         .await
@@ -813,9 +883,17 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
         }
     };
     let heading = if folder.is_some() {
-        t("session.chatFolderDialog.editFolder")
+        by_kind(
+            kind,
+            "session.chatFolderDialog.editFolder",
+            "session.waypoints.edit",
+        )
     } else {
-        t("session.chatFolderDialog.newFolder")
+        by_kind(
+            kind,
+            "session.chatFolderDialog.newFolder",
+            "session.waypoints.new",
+        )
     };
     let catalog = match catalog() {
         Load::Ready(found) => Some(found),
@@ -826,7 +904,11 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
     rsx! {
         Modal {
             title: heading,
-            description: t("session.chatFolderDialog.everyChatStartedInThis"),
+            description: by_kind(
+                kind,
+                "session.chatFolderDialog.everyChatStartedInThis",
+                "session.waypoints.dialogDescription",
+            ),
             onclose,
             footer: rsx! {
                 button { r#type: "button", class: BUTTON, onclick: move |_| onclose.call(()),
@@ -840,7 +922,7 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
                     if folder.is_some() {
                         {t("common.save")}
                     } else {
-                        {t("session.chatFolderDialog.createFolder")}
+                        {by_kind(kind, "session.chatFolderDialog.createFolder", "session.waypoints.create")}
                     }
                 }
             },
@@ -860,6 +942,18 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
                     placeholder: t("session.chatFolderDialog.forExampleAnswerInFrench"),
                     value: "{instruction}",
                     oninput: move |event: FormEvent| instruction.set(event.value()),
+                }
+            }
+            if waypoint {
+                label { class: "flex flex-col gap-1 text-sm", "data-field": "context",
+                    span { {t("session.waypoints.context")} }
+                    textarea {
+                        class: "{FIELD} min-h-24",
+                        placeholder: t("session.waypoints.contextPlaceholder"),
+                        value: "{context}",
+                        oninput: move |event: FormEvent| context.set(event.value()),
+                    }
+                    span { class: "text-xs text-muted-foreground", {t("session.waypoints.contextNote")} }
                 }
             }
             div { class: "flex flex-col gap-1.5 text-sm", "data-field": "model",
@@ -963,10 +1057,16 @@ fn DeleteFolderDialog(
     let host = use_host();
     let version: ListsVersion = use_lists();
     let id = folder.id.clone();
+    let kind = folder.kind;
     rsx! {
         Modal {
-            title: tf("session.chatsNav.deleteFolder", &[("name", &folder.name)]),
-            description: t("session.chatsNav.itsChatsStayInThe"),
+            title: by_kind_named(
+                kind,
+                "session.chatsNav.deleteFolder",
+                "session.waypoints.deleteQuestion",
+                &folder.name,
+            ),
+            description: by_kind(kind, "session.chatsNav.itsChatsStayInThe", "session.waypoints.deleteNote"),
             onclose,
             footer: rsx! {
                 button { r#type: "button", class: BUTTON, onclick: move |_| onclose.call(()),
@@ -986,7 +1086,7 @@ fn DeleteFolderDialog(
                             }
                         }
                     },
-                    {t("session.chatsNav.deleteFolder2")}
+                    {by_kind(kind, "session.chatsNav.deleteFolder2", "session.waypoints.delete")}
                 }
             },
         }
@@ -1104,6 +1204,8 @@ mod tests {
                         created_at: 0,
                         files: vec!["brief.pdf".into()],
                         model: None,
+                        kind: ChatFolderKind::Project,
+                        context: String::new(),
                     }),
                     onclose: |_| {},
                 }
@@ -1115,5 +1217,24 @@ mod tests {
         assert!(html.contains("data-field=\"model\""));
         assert!(html.contains(&t("session.chatFolderDialog.defaultModelNote")));
         assert!(html.contains("type=\"file\""));
+        assert!(!html.contains("data-field=\"context\""));
+    }
+
+    #[test]
+    fn a_new_waypoint_asks_for_its_context() {
+        fn app() -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            use_context_provider(crate::host::offline_host);
+            lists::use_lists_provider();
+            rsx! {
+                FolderDialog { folder: None, kind: ChatFolderKind::Waypoint, onclose: |_| {} }
+            }
+        }
+        let html = render(app);
+        assert!(html.contains(&t("session.waypoints.new")));
+        assert!(html.contains("data-field=\"context\""));
+        assert!(html.contains(&t("session.waypoints.create")));
+        assert!(html.contains(&t("session.waypoints.dialogDescription")));
     }
 }
