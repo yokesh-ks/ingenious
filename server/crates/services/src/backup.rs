@@ -454,6 +454,7 @@ pub async fn create(
     folder: &Path,
     passphrase: &str,
     now: i64,
+    secrets: Option<&crate::secrets::SecretStore>,
 ) -> Result<BackupFile, BackupError> {
     if passphrase.is_empty() {
         return Err(BackupError::NoPassphrase);
@@ -467,6 +468,25 @@ pub async fn create(
         .execute(pool)
         .await
         .map_err(|e| BackupError::Io(format!("could not copy the database: {e}")))?;
+    // Values kept in the OS keychain go into the copy, encrypted, so the
+    // backup restores every secret (ADR 0028).
+    if let Some(store) = secrets {
+        let sealed = async {
+            let copy = db::connect(&snapshot.to_string_lossy())
+                .await
+                .map_err(|e| e.to_string())?;
+            let done = store.seal_into(&copy).await;
+            copy.close().await;
+            done
+        }
+        .await;
+        if let Err(err) = sealed {
+            let _ = fs::remove_file(&snapshot);
+            return Err(BackupError::Io(format!(
+                "could not copy the secrets: {err}"
+            )));
+        }
+    }
     let sources = sources.clone();
     let folder = folder.to_path_buf();
     let passphrase = passphrase.to_string();
@@ -878,9 +898,16 @@ mod tests {
         let pool = pool_at(&db_path).await;
         let folder = root.join("backups");
 
-        let made = create(&pool, &sources, &folder, "pass phrase", 1_700_000_000_000)
-            .await
-            .unwrap();
+        let made = create(
+            &pool,
+            &sources,
+            &folder,
+            "pass phrase",
+            1_700_000_000_000,
+            None,
+        )
+        .await
+        .unwrap();
         assert!(made.name.ends_with(".ingbak"));
         assert_eq!(list(&folder), vec![made.clone()]);
         let manifest = inspect(Path::new(&made.path), "pass phrase").unwrap();

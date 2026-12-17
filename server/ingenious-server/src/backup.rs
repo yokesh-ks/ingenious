@@ -413,7 +413,15 @@ pub async fn back_up(
     let folder = local
         .clone()
         .unwrap_or_else(|| backups.sources.data_dir.join(archive::OUTBOX));
-    let made = archive::create(&state.db, &backups.sources, &folder, &passphrase, now).await;
+    let made = archive::create(
+        &state.db,
+        &backups.sources,
+        &folder,
+        &passphrase,
+        now,
+        state.settings.secrets.as_ref(),
+    )
+    .await;
     let pool = &state.db;
     let file = match made {
         Ok(file) => file,

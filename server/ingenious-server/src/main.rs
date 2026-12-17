@@ -237,10 +237,14 @@ async fn build_state(
     let env_key = |name: &str| std::env::var(name).ok().filter(|k| !k.trim().is_empty());
     let anthropic_key = env_key("ANTHROPIC_API_KEY");
     let anthropic = AnthropicProvider::new(anthropic_key.clone());
-    let secrets = services::secrets::SecretStore::open(pool.clone(), &data_dir.join("secret.key"))
-        .map_err(anyhow::Error::msg)?
-        .mask_with(events.masker().clone())
-        .await;
+    let mut secrets =
+        services::secrets::SecretStore::open(pool.clone(), &data_dir.join("secret.key"))
+            .map_err(anyhow::Error::msg)?;
+    // Secrets live in the OS keychain where one answers (ADR 0028).
+    if let Some(keychain) = services::secrets::os_keychain() {
+        secrets.use_keychain(keychain).await;
+    }
+    let secrets = secrets.mask_with(events.masker().clone()).await;
     // Keys from the environment are masked in session events too.
     let mask_env = |key: &Option<String>| {
         if let Some(key) = key {

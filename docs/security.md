@@ -33,3 +33,20 @@ Values shorter than six characters are not masked, so they cannot hide
 ordinary words. The model is not affected while a turn runs; what is
 recorded and shown is masked. Exports redact the same secrets again
 (see [backup.md](backup.md#export)).
+
+## Where secrets are kept
+
+On macOS and Windows, provider keys, connector secrets and other stored
+secrets live in the macOS Keychain or the Windows Credential Manager, under
+the service `Ingenious` (ADR 0028). At start the host checks the keychain
+and moves secrets from the encrypted store into it, reading each one back
+before it forgets the encrypted copy. When the keychain is missing or
+refuses a value, the value stays in the encrypted store (ADR 0008), so a
+saved key is never lost. Linux keeps the encrypted store for now.
+
+The database keeps a row for every secret, wherever its value lives, so
+names can be listed. Backups copy keychain values into the backup,
+encrypted, and a restored host moves them back into its keychain at the
+next start. Tools such as connectors receive their secrets only when they
+are launched, as environment variables; secrets are never written to a
+configuration file.
