@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Ingenious",
+  "version": "0.1.0",
+  "description": "Use Ingenious beside the page you are on.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Open Ingenious"
+  },
+  "side_panel": {
+    "default_path": "sidepanel/index.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["sidePanel"]
+}

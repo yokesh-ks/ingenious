@@ -1,7 +1,8 @@
 # Build checks for the shipped code: the Rust server, the web SPA and the
 # shared Pure-Rust UI, plus supply-chain and spelling checks. All logic
 # lives in scripts/check-server.sh, scripts/check-rust.sh,
-# scripts/check-web.sh, scripts/check-ui.sh and scripts/check-agent-sdk.sh.
+# scripts/check-web.sh, scripts/check-ui.sh, scripts/check-agent-sdk.sh and
+# scripts/check-extension.sh.
 # Uses the Rust and Node toolchains preinstalled on the runner.
 #
 # A paths-filter job detects which areas changed so the server and web
@@ -28,6 +29,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       ui: ${{ steps.filter.outputs.ui }}
       agent-sdk: ${{ steps.filter.outputs.agent-sdk }}
+      extension: ${{ steps.filter.outputs.extension }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -60,6 +62,9 @@ jobs:
               - "docs/protocol/agent-events.schema.json"
               - "apps/ui/**"
               - "scripts/check-agent-sdk.sh"
+            extension:
+              - "apps/extension/**"
+              - "scripts/check-extension.sh"
 
   server:
     name: server
@@ -116,6 +121,22 @@ jobs:
       - run: npm ci
         working-directory: packages/agent-sdk-js
       - run: scripts/check-agent-sdk.sh
+
+  # The Chrome extension: type check, lint, build to dist/ and test
+  # (#579, ADR 0031).
+  extension:
+    name: extension
+    needs: paths-filter
+    if: needs.paths-filter.outputs.extension == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: apps/extension
+      - run: scripts/check-extension.sh
 
   # Licences, bans, sources and advisories for both Rust workspaces, and
   # spelling across the repository (Issue #637). It runs on every change,

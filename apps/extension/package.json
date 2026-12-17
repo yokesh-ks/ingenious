@@ -1,0 +1,19 @@
+{
+  "name": "ingenious-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Ingenious Chrome extension: a Manifest V3 side panel that pairs with the local host",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "tsc -p tsconfig.json --noEmit && node scripts/lint.mjs",
+    "test": "npm run build && node --test \".build/test/*.test.js\""
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

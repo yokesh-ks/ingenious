@@ -38,3 +38,4 @@ new ADR that supersedes the old one. See
 | [0028](0028-keep-secrets-in-the-os-keychain-with-the-encrypted-store-as-fallback.md) | Keep secrets in the OS keychain with the encrypted store as fallback | Proposed | 2026-12-17 |
 | [0029](0029-render-chat-maths-as-mathml-with-math-core.md) | Render chat maths as MathML with math-core | Proposed | 2026-12-17 |
 | [0030](0030-index-repositories-with-line-patterns-not-a-parser.md) | Index repositories with line patterns, not a parser | Proposed | 2026-12-17 |
+| [0031](0031-build-the-chrome-extension-with-typescript-and-no-framework.md) | Build the Chrome extension with TypeScript and no framework | Proposed | 2026-12-17 |
