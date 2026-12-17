@@ -481,6 +481,36 @@ tokens: number | null,
  */
 fetched_at: number, };
 
+export type UsageAccount = { 
+/**
+ * The usage provider's id, such as `openrouter`.
+ */
+provider: string, 
+/**
+ * The provider's name, shown to the user.
+ */
+provider_name: string, kind: UsageProviderKind, 
+/**
+ * Which of the provider's accounts this is.
+ */
+account: string, 
+/**
+ * True when the provider has a key, so the host asks it.
+ */
+configured: boolean, 
+/**
+ * The newest reading, if one was taken.
+ */
+report: UsageReport | null, 
+/**
+ * Why the last request failed, if it did.
+ */
+last_error: string | null, 
+/**
+ * When the host asks again, in milliseconds since the Unix epoch.
+ */
+next_poll_at: number | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

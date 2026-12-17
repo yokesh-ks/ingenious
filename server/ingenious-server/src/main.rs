@@ -249,7 +249,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(pairing::router())
         .merge(rules::router())
         .merge(backup::router())
-        .merge(export::router());
+        .merge(export::router())
+        .merge(usage::router());
     let app = if args.no_ui {
         app
     } else {
@@ -263,6 +264,7 @@ async fn main() -> anyhow::Result<()> {
         .layer(axum::middleware::from_fn(csrf::check))
         .layer(axum::Extension(pairing.clone()))
         .layer(axum::Extension(backups))
+        .layer(axum::Extension(usage))
         .with_state(state.clone());
     pairing.set_app(app.clone());
     pairing::restore(&state, &pairing).await;

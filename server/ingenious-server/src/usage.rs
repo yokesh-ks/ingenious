@@ -7,9 +7,15 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use api_types::UsageAccount;
+use axum::{
+    extract::State,
+    routing::{get, post},
+    Extension, Json, Router,
+};
 use services::usage::{self, UsageError, UsageProvider};
 
-use crate::state::AppState;
+use crate::{projects::ApiFailure, state::AppState};
 
 /// How often the poller looks for an account that is due.
 const TICK: Duration = Duration::from_secs(30);
@@ -100,17 +106,60 @@ impl Usage {
         provider.parse(DEFAULT_ACCOUNT, &body, now)
     }
 
+    /// Every provider's accounts: each one with a reading, or one
+    /// account for a provider that has none yet.
+    pub async fn accounts(&self, state: &AppState) -> Result<Vec<UsageAccount>, db::DbError> {
+        let latest = usage::latest(&state.db).await?;
+        let status = self.status.lock().unwrap().clone();
+        let mut accounts = Vec::new();
+        for provider in &self.providers {
+            let configured = state.settings.key(provider.key_provider()).is_some();
+            let polled = status.get(provider.id());
+            let account = |name: &str, report| UsageAccount {
+                provider: provider.id().into(),
+                provider_name: provider.name().into(),
+                kind: provider.kind(),
+                account: name.into(),
+                configured,
+                report,
+                last_error: polled.and_then(|s| s.last_error.clone()),
+                next_poll_at: polled.filter(|_| configured).map(|s| s.next_at),
+            };
+            let readings: Vec<_> = latest
+                .iter()
+                .filter(|r| r.provider == provider.id())
+                .collect();
+            if readings.is_empty() {
+                accounts.push(account(DEFAULT_ACCOUNT, None));
+            }
+            for reading in readings {
+                accounts.push(account(&reading.account, Some(reading.clone())));
+            }
+        }
+        Ok(accounts)
+    }
+
     /// Asks every provider that has a key and is due; how many readings
     /// were stored.
     pub async fn poll_due(&self, state: &AppState, now: i64) -> usize {
+        self.poll(state, now, false).await
+    }
+
+    /// Asks every provider that has a key, due or not (#555's Refresh).
+    pub async fn poll_now(&self, state: &AppState, now: i64) -> usize {
+        self.poll(state, now, true).await
+    }
+
+    async fn poll(&self, state: &AppState, now: i64, every: bool) -> usize {
         let mut stored = 0;
         for provider in &self.providers {
             let Some(key) = state.settings.key(provider.key_provider()) else {
                 continue;
             };
-            let due = self
-                .status(provider.id())
-                .is_none_or(|status| status.next_at <= now);
+            let due = every
+                || self
+                    .status(provider.id())
+                    .is_none_or(|status| status.next_at <= now);
             if !due {
                 continue;
             }
@@ -144,6 +193,37 @@ impl Usage {
     }
 }
 
+/// `GET /api/usage` and `POST /api/usage/refresh`; the [`Usage`] comes
+/// as an extension.
+pub fn router() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/api/usage", get(list))
+        .route("/api/usage/refresh", post(refresh))
+}
+
+fn failure(err: db::DbError) -> ApiFailure {
+    tracing::error!(error = %err, "database error");
+    ApiFailure::new(
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+        err.to_string(),
+    )
+}
+
+async fn list(
+    State(state): State<Arc<AppState>>,
+    Extension(usage): Extension<Arc<Usage>>,
+) -> Result<Json<Vec<UsageAccount>>, ApiFailure> {
+    Ok(Json(usage.accounts(&state).await.map_err(failure)?))
+}
+
+async fn refresh(
+    State(state): State<Arc<AppState>>,
+    Extension(usage): Extension<Arc<Usage>>,
+) -> Result<Json<Vec<UsageAccount>>, ApiFailure> {
+    usage.poll_now(&state, services::projects::now_ms()).await;
+    Ok(Json(usage.accounts(&state).await.map_err(failure)?))
+}
+
 fn millis(wait: Duration) -> i64 {
     i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
 }
@@ -171,7 +251,7 @@ mod tests {
     use crate::settings::{ProviderKey, Settings};
     use agent::Agent;
     use axum::{http::HeaderMap, http::StatusCode, routing::get, Router};
-    use services::usage::OpenRouterKey;
+    use services::usage::{DeepSeekBalance, OpenRouterKey};
     use services::EventService;
     use std::collections::BTreeMap;
     use std::sync::RwLock;
@@ -257,6 +337,32 @@ mod tests {
         assert_eq!(second.failures, 2);
         assert_eq!(second.next_at, 60_000 + 120_000);
         assert!(services::usage::latest(&state.db).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_page_lists_each_provider_with_its_newest_reading() {
+        let base = provider().await;
+        let state = Arc::new(state(Some("good")).await);
+        let usage = Arc::new(
+            Usage::new(vec![Arc::new(OpenRouterKey), Arc::new(DeepSeekBalance)])
+                .with_base_url("openrouter", &base),
+        );
+        let Json(before) = list(State(state.clone()), Extension(usage.clone()))
+            .await
+            .unwrap();
+        assert_eq!(before.len(), 2);
+        assert!(before[0].configured && before[0].report.is_none());
+        assert!(!before[1].configured);
+        let Json(after) = refresh(State(state), Extension(usage)).await.unwrap();
+        let openrouter = &after[0];
+        assert_eq!(openrouter.provider_name, "OpenRouter");
+        assert_eq!(openrouter.account, DEFAULT_ACCOUNT);
+        assert_eq!(openrouter.report.as_ref().unwrap().balances[0].amount, 4.5);
+        assert_eq!(openrouter.last_error, None);
+        assert!(openrouter.next_poll_at.is_some());
+        // DeepSeek has no key, so it was not asked.
+        assert_eq!(after[1].report, None);
+        assert_eq!(after[1].next_poll_at, None);
     }
 
     #[tokio::test]

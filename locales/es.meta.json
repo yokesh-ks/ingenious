@@ -6917,6 +6917,138 @@
       "source": "b59d68ed12d46377",
       "status": "draft"
     },
+    "usage.account.addKey": {
+      "source": "6b626cabf21e584c",
+      "status": "draft"
+    },
+    "usage.account.lastError": {
+      "source": "64723909cddea425",
+      "status": "draft"
+    },
+    "usage.account.named": {
+      "source": "ed75bd1534f62be2",
+      "status": "draft"
+    },
+    "usage.account.nextCheck": {
+      "source": "7f8483c551035320",
+      "status": "draft"
+    },
+    "usage.account.noKey": {
+      "source": "30426e17fe709fdd",
+      "status": "draft"
+    },
+    "usage.account.notYet": {
+      "source": "15270d7f005d61e1",
+      "status": "draft"
+    },
+    "usage.account.requests.one": {
+      "source": "b53de3fd7447d5b5",
+      "status": "draft"
+    },
+    "usage.account.requests.other": {
+      "source": "40002dac96103f72",
+      "status": "draft"
+    },
+    "usage.account.tokens.one": {
+      "source": "c344409f0a698a89",
+      "status": "draft"
+    },
+    "usage.account.tokens.other": {
+      "source": "3684c83eb15726ce",
+      "status": "draft"
+    },
+    "usage.account.updated": {
+      "source": "819bacf1bc1e8470",
+      "status": "draft"
+    },
+    "usage.balance.balance": {
+      "source": "b8a3d4df7d1c5e6b",
+      "status": "draft"
+    },
+    "usage.balance.granted": {
+      "source": "ee4e21f60d66f454",
+      "status": "draft"
+    },
+    "usage.balance.remaining": {
+      "source": "39aa925ceff83d31",
+      "status": "draft"
+    },
+    "usage.balance.spent": {
+      "source": "67464517188e32a0",
+      "status": "draft"
+    },
+    "usage.balance.spentThisMonth": {
+      "source": "e36d5e1477563b53",
+      "status": "draft"
+    },
+    "usage.balance.spentThisWeek": {
+      "source": "3c53340e2daf533f",
+      "status": "draft"
+    },
+    "usage.balance.spentToday": {
+      "source": "062d75c61a70b7b2",
+      "status": "draft"
+    },
+    "usage.balance.toppedUp": {
+      "source": "a75480ab60f4e63a",
+      "status": "draft"
+    },
+    "usage.kind.apiKey": {
+      "source": "ffc7a064de65d42c",
+      "status": "draft"
+    },
+    "usage.kind.credits": {
+      "source": "7a391ae3182a86b5",
+      "status": "draft"
+    },
+    "usage.kind.subscription": {
+      "source": "6d7efb5ab40b33b4",
+      "status": "draft"
+    },
+    "usage.meter.keyLimit": {
+      "source": "9ec8117541c48257",
+      "status": "draft"
+    },
+    "usage.meter.resets": {
+      "source": "ddc42d834fbefbef",
+      "status": "draft"
+    },
+    "usage.page.about": {
+      "source": "cbf318a80eae588d",
+      "status": "draft"
+    },
+    "usage.page.noMeters": {
+      "source": "230ed6293e058a90",
+      "status": "draft"
+    },
+    "usage.page.noneConfigured": {
+      "source": "6aa12e7e889387be",
+      "status": "draft"
+    },
+    "usage.page.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "usage.page.refreshing": {
+      "source": "2c42ca72bb73dc70",
+      "status": "draft"
+    },
+    "usage.page.summary": {
+      "source": "0eb57cd56846d8dc",
+      "status": "draft"
+    },
+    "usage.page.tone.fine": {
+      "source": "519d5524c389f810",
+      "status": "draft"
+    },
+    "usage.page.tone.near": {
+      "source": "5f2fba71fd88fcc1",
+      "status": "draft"
+    },
+    "usage.page.tone.watch": {
+      "source": "6d8700a3fe73c6e0",
+      "status": "draft"
+    },
     "wiki.body": {
       "source": "2e192b19ed15fcf6",
       "status": "draft"

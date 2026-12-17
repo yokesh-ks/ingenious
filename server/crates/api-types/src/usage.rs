@@ -60,3 +60,25 @@ pub struct UsageReport {
     #[ts(type = "number")]
     pub fetched_at: i64,
 }
+
+/// One account on the Usage page (#555): its newest reading, if any, and
+/// how polling it stands.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct UsageAccount {
+    /// The usage provider's id, such as `openrouter`.
+    pub provider: String,
+    /// The provider's name, shown to the user.
+    pub provider_name: String,
+    pub kind: UsageProviderKind,
+    /// Which of the provider's accounts this is.
+    pub account: String,
+    /// True when the provider has a key, so the host asks it.
+    pub configured: bool,
+    /// The newest reading, if one was taken.
+    pub report: Option<UsageReport>,
+    /// Why the last request failed, if it did.
+    pub last_error: Option<String>,
+    /// When the host asks again, in milliseconds since the Unix epoch.
+    #[ts(type = "number | null")]
+    pub next_poll_at: Option<i64>,
+}

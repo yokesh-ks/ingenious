@@ -171,7 +171,7 @@ fn Security() -> Element {
 
 #[component]
 fn Usage() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::usage::UsagePage {} }
 }
 
 /// `/settings` opens the first settings page.

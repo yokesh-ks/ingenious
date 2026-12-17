@@ -2867,6 +2867,7 @@ pub fn typescript_bindings() -> String {
         UsageMeter::decl(&cfg),
         UsageBalance::decl(&cfg),
         UsageReport::decl(&cfg),
+        UsageAccount::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

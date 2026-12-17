@@ -27,6 +27,7 @@ pub mod shell;
 pub mod stats;
 pub mod terminal;
 pub mod trajectory;
+pub mod usage;
 pub mod views;
 pub mod work;
 pub mod workspace;
