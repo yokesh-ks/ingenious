@@ -93,3 +93,73 @@ pre {
     scroll-behavior: auto !important;
   }
 }
+
+/* Rendered Markdown, for the docs (#600). */
+.prose h1 {
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+}
+.prose h2 {
+  font-size: 1.75rem;
+  margin-top: var(--space-6);
+}
+.prose h3 {
+  margin-top: var(--space-5);
+}
+.prose ul,
+.prose ol {
+  padding-left: var(--space-5);
+  margin: 0 0 var(--space-4);
+}
+.prose li + li {
+  margin-top: var(--space-1);
+}
+.prose :not(pre) > code {
+  padding: 0 var(--space-1);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375em;
+}
+.prose pre {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 var(--space-5);
+  display: block;
+  overflow-x: auto;
+}
+.prose th,
+.prose td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  border-bottom-color: var(--line-strong);
+}
+.prose blockquote {
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-muted);
+}
+
+/* Code colours: Shiki writes both themes as variables, and the page's
+   theme picks one. */
+.astro-code,
+.astro-code span {
+  color: var(--shiki-light);
+  background-color: var(--shiki-light-bg);
+}
+[data-theme="dark"] .astro-code,
+[data-theme="dark"] .astro-code span {
+  color: var(--shiki-dark);
+  background-color: var(--shiki-dark-bg);
+}

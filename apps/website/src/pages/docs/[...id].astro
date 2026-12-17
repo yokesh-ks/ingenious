@@ -1,0 +1,72 @@
+---
+// One page per published doc (#600), rendered from its Markdown in docs/.
+// The doc's own first heading is the page's h1.
+import type { GetStaticPaths } from "astro";
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { publishedDocs, repository, sourceBranch } from "../../data/docs.mjs";
+import { withBase } from "../../data/site";
+import { rewriteDocHtml } from "../../markdown/links.mjs";
+
+export const getStaticPaths = (async () => {
+  const entries = await getCollection("docs");
+  return entries.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  entry: CollectionEntry<"docs">;
+}
+
+const { entry } = Astro.props;
+const { headings } = await render(entry);
+const html = rewriteDocHtml(entry.rendered?.html ?? "", entry.filePath ?? "", withBase("/"), {
+  published: publishedDocs,
+  repository,
+  branch: sourceBranch,
+});
+const title = headings.find((h) => h.depth === 1)?.text ?? entry.id;
+const firstParagraph = entry.body?.split(/\n\s*\n/).find((p) => p.trim() && !p.startsWith("#")) ?? title;
+const description = firstParagraph
+  .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+  .replace(/\(PRD[^)]*\)/g, "")
+  .replace(/[`*_]/g, "")
+  .replace(/\s+/g, " ")
+  .replace(/\s+([.,;:])/g, "$1")
+  .trim()
+  .slice(0, 160);
+---
+
+<Base title={title} description={description}>
+  <div class="wrap page">
+    <nav aria-label="Breadcrumb" class="crumbs">
+      <a href={withBase("/docs/")}>Docs</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{title}</span>
+    </nav>
+    <article class="prose">
+      <Fragment set:html={html} />
+    </article>
+    <p class="source">
+      <a href={`${repository}/blob/${sourceBranch}/docs/${entry.id}.md`}>View this page's source on GitHub</a>
+    </p>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-block: var(--space-6);
+    max-width: 820px;
+  }
+  .crumbs {
+    display: flex;
+    gap: var(--space-2);
+    color: var(--ink-muted);
+    margin-bottom: var(--space-5);
+  }
+  .source {
+    margin-top: var(--space-7);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line);
+    color: var(--ink-muted);
+  }
+</style>

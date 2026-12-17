@@ -6,4 +6,12 @@ export default defineConfig({
   output: "static",
   trailingSlash: "ignore",
   build: { format: "directory" },
+  markdown: {
+    // Both themes are written into the page; site.css shows the one that
+    // matches the reader's setting.
+    shikiConfig: {
+      themes: { light: "github-light", dark: "github-dark" },
+      defaultColor: false,
+    },
+  },
 });

@@ -32,11 +32,27 @@ share one palette. Styles take colours only from those tokens: the lint
 step rejects colour literals in pages and styles. The theme follows the
 reader's light or dark setting.
 
+## Docs and downloads
+
+The docs pages are rendered from the Markdown in `docs/` at the
+repository root; `src/data/docs.mjs` lists which files are published and
+how the docs index groups them. A link in a published doc to another
+published doc becomes its page, and any other relative link points at the
+file on GitHub.
+
+The download page reads the latest release from GitHub when the site is
+built and lists only the installers that release has. With no release, or
+when GitHub can't be reached, it says there is no release yet. Set
+`GITHUB_TOKEN` when building to raise GitHub's rate limit.
+
 ## Layout
 
 - `src/layouts/` — the page layout.
 - `src/components/` — the header, footer and copyable command.
-- `src/data/` — the areas, surfaces and links the pages share.
+- `src/data/` — the areas, surfaces, docs list, downloads and links the
+  pages share.
+- `src/markdown/` — how links in the published docs are rewritten.
+- `src/content.config.ts` — the docs collection.
 - `src/pages/` — one file per page; `features/[slug].astro` builds one
   page per SideRail area from `src/data/areas.ts`.
 - `src/styles/` — the site's base styles, built on the tokens.

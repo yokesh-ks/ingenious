@@ -68,7 +68,7 @@ jobs:
               - "scripts/check-extension.sh"
             website:
               - "apps/website/**"
-              - "docs/design/**"
+              - "docs/**"
               - "scripts/check-website.sh"
 
   server:

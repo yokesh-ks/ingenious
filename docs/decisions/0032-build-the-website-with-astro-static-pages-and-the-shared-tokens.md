@@ -51,6 +51,13 @@ radii and self-hosted fonts as `tokens.css`, which the app uses too.
   installs them there.
 - The site is in English. The shared catalogue (ADR 0026) covers the app
   and its companions; translating the website would need its own story.
+- The docs pages are the repository's own Markdown, read from `docs/` at
+  build time (#600), so a doc is written once. Links between published
+  docs become site pages and other relative links point at GitHub; the
+  rewrite works on the rendered HTML, since Astro's default Markdown
+  processor no longer takes remark plugins without another package.
+- The download page asks GitHub for the latest release at build time, so
+  it changes only when the site is rebuilt after a release.
 - `npm audit` reports a moderate advisory in `css-what` through `svgo`,
   which Astro uses at build time only to optimise SVGs; nothing from it
   ships in the pages.
