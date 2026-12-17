@@ -137,8 +137,8 @@ working.
 ## Repository layout
 
 - `apps/web/`: the React + TypeScript SPA (Vite, Tailwind CSS, Shadcn UI
-  conventions, Biome for lint/format). Builds to `apps/web/dist`, served by
-  the Rust server. `src/` is organized feature-first: each domain lives
+  conventions, Biome for lint/format), being replaced by `apps/ui/`. Builds
+  to `apps/web/dist`; pass that as `--static-dir` to serve it. `src/` is organized feature-first: each domain lives
   under `src/features/<domain>/` (currently `session`, `chat`, `stats`, `trajectory`, `workspace-panel`,
   `git`, `sandbox`, `terminal`), holding that domain's `components/`, `hooks/`, `api/`,
   `store/` (session's paged event store) and `model/` (chat's pure
@@ -167,7 +167,10 @@ working.
 - `apps/ui/`: the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
   `tw_merge`, Lucide icons) that builds as both the desktop app and the
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
-  target. It replaces `apps/web/` feature by feature (Epic #615, ADR
+  target. `scripts/build-ui-web.sh` builds the web bundle into
+  `apps/ui/dist`, which `ingenious-server` serves by default, and
+  `./dev-start.sh` runs the host with `dx serve` for hot reload. It
+  replaces `apps/web/` feature by feature (Epic #615, ADR
   [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
   Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
   and never write words in place; the test `app/tests/catalogue.rs`

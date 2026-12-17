@@ -18,6 +18,9 @@ pub enum Route {
     /// A shared session opens without the shell.
     #[route("/shared/:token")]
     Shared { token: String },
+    /// A pairing link opened in a browser (issue #635).
+    #[route("/pair?:code")]
+    Pair { code: String },
     /// The component gallery (Issue #620).
     #[route("/gallery")]
     GalleryIndex {},
@@ -58,8 +61,8 @@ pub enum Route {
 
 #[component]
 pub fn App() -> Element {
-    crate::host::use_host_provider();
     crate::capabilities::use_platform_provider();
+    crate::host::use_host_provider();
     crate::i18n::use_language_provider();
     crate::shell::prefs::use_shell_prefs_provider();
     rsx! {
@@ -78,6 +81,11 @@ fn GalleryIndex() -> Element {
 #[component]
 fn Shared(token: ReadSignal<String>) -> Element {
     rsx! { crate::share::SharedSessionPage { token } }
+}
+
+#[component]
+fn Pair(code: String) -> Element {
+    rsx! { crate::pairing::PairPage { code } }
 }
 
 #[component]

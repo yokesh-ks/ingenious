@@ -84,6 +84,30 @@ pub fn socket_url(base: &str) -> String {
     ws_url(base, SOCKET_PATH)
 }
 
+/// The socket address for a paired device: the host checks its `token`
+/// on the address, since a browser cannot set headers on a WebSocket.
+pub fn socket_url_as(base: &str, token: Option<&str>) -> String {
+    let url = socket_url(base);
+    match token {
+        Some(token) => format!("{url}?access_token={}", urlencoding_min(token)),
+        None => url,
+    }
+}
+
+/// Escapes what a query value cannot hold as it is. Tokens are hex, so
+/// this is only a guard.
+fn urlencoding_min(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
 /// The WebSocket address of `path` on the host at `base`.
 pub fn ws_url(base: &str, path: &str) -> String {
     let base = base.trim_end_matches('/');
@@ -120,8 +144,24 @@ impl Host {
         mpsc::UnboundedReceiver<HostEvent>,
         LocalBoxFuture<'static, ()>,
     ) {
+        Self::connect_as(connector, base, None, backoff)
+    }
+
+    /// Like [`Host::connect`], as the paired device `token` names when one
+    /// is given: every request and the socket carry it.
+    pub fn connect_as<C: Connector>(
+        connector: C,
+        base: impl Into<String>,
+        token: Option<String>,
+        backoff: Backoff,
+    ) -> (
+        Self,
+        mpsc::UnboundedReceiver<HostEvent>,
+        LocalBoxFuture<'static, ()>,
+    ) {
         let base = base.into().trim_end_matches('/').to_owned();
-        let (socket, raw, driver) = connection::connect(connector, socket_url(&base), backoff);
+        let (socket, raw, driver) =
+            connection::connect(connector, socket_url_as(&base, token.as_deref()), backoff);
         let (events, rx) = mpsc::unbounded();
         let forward = async move {
             let mut raw = raw;
@@ -139,7 +179,7 @@ impl Host {
                 base,
                 http: reqwest::Client::new(),
                 socket,
-                token: None,
+                token,
             },
             rx,
             driver,
@@ -350,6 +390,19 @@ mod tests {
         assert_eq!(
             ws_url("http://h:1", "/api/sessions/s/terminal"),
             "ws://h:1/api/sessions/s/terminal"
+        );
+    }
+
+    #[test]
+    fn a_paired_device_names_its_token_on_the_socket_address() {
+        assert_eq!(socket_url_as("http://h:1", None), "ws://h:1/ws");
+        assert_eq!(
+            socket_url_as("https://h", Some("ab12")),
+            "wss://h/ws?access_token=ab12"
+        );
+        assert_eq!(
+            socket_url_as("http://h", Some("a b")),
+            "ws://h/ws?access_token=a%20b"
         );
     }
 

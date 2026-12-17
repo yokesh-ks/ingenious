@@ -1773,6 +1773,30 @@
       "source": "7b5e3abb6921b0f4",
       "status": "draft"
     },
+    "pairing.page.cannotKeep": {
+      "source": "22c638a4917e0d2f",
+      "status": "draft"
+    },
+    "pairing.page.noCode": {
+      "source": "1e099d08441977e3",
+      "status": "draft"
+    },
+    "pairing.page.paired": {
+      "source": "73d66b0f8489ddef",
+      "status": "draft"
+    },
+    "pairing.page.pairing": {
+      "source": "bc831ca278f3f008",
+      "status": "draft"
+    },
+    "pairing.page.title": {
+      "source": "970ee9fc98e3f73b",
+      "status": "draft"
+    },
+    "pairing.page.tryAgain": {
+      "source": "b36286a03251a955",
+      "status": "draft"
+    },
     "palette.command.open": {
       "source": "ffe567b9bce38e4a",
       "status": "draft"

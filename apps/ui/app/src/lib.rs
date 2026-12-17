@@ -17,6 +17,7 @@ pub mod markdown;
 pub mod messages;
 pub mod onboarding;
 pub mod pages;
+pub mod pairing;
 pub mod remote;
 pub mod scheduled;
 pub mod session;

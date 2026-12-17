@@ -69,8 +69,9 @@ struct Args {
     #[arg(long, default_value_t = 3000)]
     port: u16,
 
-    /// Directory holding the built web SPA (index.html and assets)
-    #[arg(long, default_value = "apps/web/dist")]
+    /// Directory holding the built web UI bundle (index.html and assets),
+    /// as scripts/build-ui-web.sh writes it
+    #[arg(long, default_value = "apps/ui/dist")]
     static_dir: PathBuf,
 
     /// A git repository to add to the recent projects at startup
@@ -135,7 +136,7 @@ async fn main() -> anyhow::Result<()> {
             index_html.display(),
             args.static_dir.display()
         );
-        eprintln!("Pass --static-dir pointing at the built web SPA, or run from the directory that contains it.");
+        eprintln!("Build the web UI with scripts/build-ui-web.sh, or pass --static-dir pointing at a built bundle.");
         std::process::exit(1);
     }
 

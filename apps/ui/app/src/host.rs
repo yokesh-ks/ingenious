@@ -15,6 +15,10 @@ use transport::{Backoff, DefaultConnector, Host, host::HostEvent};
 #[cfg(not(target_arch = "wasm32"))]
 pub const LOCAL_HOST: &str = "http://127.0.0.1:3000";
 
+/// The preference that holds this browser's paired device token, once it
+/// paired with a host through a pairing link (PRD 2.0 §15, issue #635).
+pub const PAIRING_TOKEN: &str = "pairingToken";
+
 /// Whether the socket to the host is up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Link {
@@ -67,9 +71,19 @@ pub fn use_host_provider() -> Host {
     let feed = use_context_provider(crate::session::feed::SessionFeed::default);
     let lists = crate::session::lists::use_lists_provider();
     let inbox = crate::inbox::use_inbox_provider();
+    let platform = crate::capabilities::use_platform();
     use_context_provider(move || {
-        let (host, mut events, driver) =
-            Host::connect(DefaultConnector::default(), host_base(), Backoff::default());
+        // A browser that paired with the host names itself with its token.
+        let token = platform
+            .preferences
+            .get(PAIRING_TOKEN)
+            .filter(|token| !token.is_empty());
+        let (host, mut events, driver) = Host::connect_as(
+            DefaultConnector::default(),
+            host_base(),
+            token,
+            Backoff::default(),
+        );
         // A server-side render has no socket to keep open.
         if !cfg!(feature = "server") {
             spawn(driver);
