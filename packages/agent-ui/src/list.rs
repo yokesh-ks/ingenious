@@ -6,23 +6,25 @@ use agent_client::{
     AgentStore, ApprovalDecision, ClientEvent, HttpConnector, Item, Options, Run, TurnEndReason,
     events,
 };
-use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use futures::StreamExt;
 
 use crate::{
+    cards::{ApprovalCard, ToolCard},
     i18n::{t, tf},
     message::{StreamingText, UserBubble},
 };
 
 /// Every run in `store`, oldest first. `render_text` draws the assistant's
 /// text (apps/ui passes its Markdown); [`StreamingText`] otherwise. Tool
-/// calls and approvals show as one line each here; their full cards are
-/// [`crate::ToolCard`] and [`crate::ApprovalCard`].
+/// calls show as a [`ToolCard`] and approvals as an [`ApprovalCard`];
+/// `on_approval` gets the call id and the user's answer, and without it the
+/// approvals only show what is asked.
 #[component]
 pub fn MessageList(
     store: AgentStore,
     #[props(default)] render_text: Option<Callback<(String, bool), Element>>,
+    #[props(default)] on_approval: Option<EventHandler<(String, ApprovalDecision)>>,
 ) -> Element {
     if store.runs.is_empty() && store.errors.is_empty() {
         return rsx! {
@@ -38,7 +40,7 @@ pub fn MessageList(
             aria_live: "polite",
             class: "flex flex-col gap-4",
             for (i, run) in store.runs.iter().enumerate() {
-                RunView { key: "{i}", run: run.clone(), render_text }
+                RunView { key: "{i}", run: run.clone(), render_text, on_approval }
             }
             for message in store.errors.iter() {
                 p { role: "alert", class: "text-sm text-destructive", "{message}" }
@@ -48,7 +50,11 @@ pub fn MessageList(
 }
 
 #[component]
-fn RunView(run: Run, render_text: Option<Callback<(String, bool), Element>>) -> Element {
+fn RunView(
+    run: Run,
+    render_text: Option<Callback<(String, bool), Element>>,
+    on_approval: Option<EventHandler<(String, ApprovalDecision)>>,
+) -> Element {
     let running = run.is_running();
     let last = run.items.len().saturating_sub(1);
     rsx! {
@@ -71,15 +77,31 @@ fn RunView(run: Run, render_text: Option<Callback<(String, bool), Element>>) -> 
                             p { class: "mt-1 whitespace-pre-wrap", "{text}" }
                         }
                     },
-                    Item::Tool { name, result, .. } => rsx! {
-                        ToolLine { name: name.clone(), result: result.clone() }
+                    Item::Tool { name, args, result, .. } => rsx! {
+                        ToolCard { name: name.clone(), args: args.clone(), result: result.clone() }
                     },
-                    Item::Approval { kind, command, path, decision, .. } => rsx! {
-                        ApprovalLine {
-                            what: command.clone().or(path.clone()).unwrap_or_else(|| format!("{kind:?}")),
-                            decision: *decision,
+                    Item::Approval { call_id, kind, command, path, diff, decision } => {
+                        let call_id = call_id.clone();
+                        rsx! {
+                            ApprovalCard {
+                                kind: *kind,
+                                command: command.clone(),
+                                path: path.clone(),
+                                decision: *decision,
+                                onanswer: on_approval.map(|on_approval| {
+                                    EventHandler::new(move |decision: ApprovalDecision| {
+                                        on_approval.call((call_id.clone(), decision))
+                                    })
+                                }),
+                                if let Some(diff) = diff.clone() {
+                                    pre { "data-slot": "approval-diff",
+                                        class: "max-h-56 overflow-auto rounded bg-muted px-2 py-1 font-mono text-[11px]",
+                                        "{diff}"
+                                    }
+                                }
+                            }
                         }
-                    },
+                    }
                 }
             }
             match &run.ended {
@@ -93,49 +115,6 @@ fn RunView(run: Run, render_text: Option<Callback<(String, bool), Element>>) -> 
                 },
                 _ => rsx! {},
             }
-        }
-    }
-}
-
-/// A tool call as one line: its name and whether it finished.
-#[component]
-fn ToolLine(name: String, result: Option<(String, bool)>) -> Element {
-    let (icon, state, tone) = match &result {
-        None => (
-            IconType::Loader,
-            t("agentUi.tool.running"),
-            "text-muted-foreground",
-        ),
-        Some((_, false)) => (
-            IconType::Check,
-            t("agentUi.tool.done"),
-            "text-muted-foreground",
-        ),
-        Some((_, true)) => (IconType::X, t("agentUi.tool.failed"), "text-destructive"),
-    };
-    rsx! {
-        div { "data-slot": "tool-line", class: "flex items-center gap-2 text-xs {tone}",
-            Icon { icon, class: "size-3.5" }
-            span { class: "font-mono", "{name}" }
-            span { "{state}" }
-        }
-    }
-}
-
-/// An approval as one line: what it asks about and the answer, if any.
-#[component]
-fn ApprovalLine(what: String, decision: Option<ApprovalDecision>) -> Element {
-    let state = match decision {
-        None => t("agentUi.approval.waiting"),
-        Some(ApprovalDecision::Approve) => t("agentUi.approval.approved"),
-        Some(ApprovalDecision::AlwaysAllow) => t("agentUi.approval.alwaysAllowed"),
-        Some(ApprovalDecision::Deny) => t("agentUi.approval.denied"),
-    };
-    rsx! {
-        div { "data-slot": "approval-line", class: "flex items-center gap-2 text-xs text-muted-foreground",
-            Icon { icon: IconType::ShieldQuestion, class: "size-3.5" }
-            span { class: "truncate font-mono", "{what}" }
-            span { "{state}" }
         }
     }
 }
@@ -159,6 +138,7 @@ pub fn AgentChat(
     session_id: String,
     #[props(default)] token: Option<String>,
     #[props(default)] render_text: Option<Callback<(String, bool), Element>>,
+    #[props(default)] on_approval: Option<EventHandler<(String, ApprovalDecision)>>,
 ) -> Element {
     let mut store = use_signal(AgentStore::new);
     let mut connection = use_signal(|| Connection::Connecting);
@@ -185,7 +165,7 @@ pub fn AgentChat(
     rsx! {
         div { "data-slot": "agent-chat", class: "flex flex-col gap-3",
             ConnectionNote { connection: connection() }
-            MessageList { store: store(), render_text }
+            MessageList { store: store(), render_text, on_approval }
         }
     }
 }

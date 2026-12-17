@@ -18,9 +18,7 @@ use super::live::LiveSession;
 use super::state::{
     Approval, HelperRun, QuestionCard, QuestionStatus, SessionState, ToolItem, ToolStatus,
 };
-use crate::ai_elements::confirmation::{
-    ActionStyle, ConfirmAction, Confirmation, ConfirmationState,
-};
+use crate::ai_elements::confirmation::{ActionStyle, ConfirmAction};
 use crate::ai_elements::questionnaire::{Questionnaire, QuestionnaireState};
 use crate::i18n::{t, tf};
 use crate::views::CopyButton;
@@ -28,8 +26,7 @@ use crate::views::diff::DiffView;
 use crate::views::modal::Modal;
 
 /// The rounded grey box tool cards share.
-pub const CARD: &str =
-    "overflow-hidden rounded-2xl border border-black/5 bg-muted/50 dark:border-white/5";
+pub use agent_ui::cards::CARD;
 
 /// What a tool does, by its name. Sessions logged before the tools were
 /// renamed map to the same kinds, so old sessions keep their cards.
@@ -150,16 +147,10 @@ fn ToolCard(tool: ToolItem) -> Element {
         .clone()
         .filter(|_| tool.status != ToolStatus::Running)
     else {
-        return rsx! {
-            p { role: "status", class: "text-xs text-muted-foreground", {t("chat.toolBody.running")} }
-        };
+        return rsx! { agent_ui::ToolOutput { output: None } };
     };
     if tool.status == ToolStatus::Error {
-        return rsx! {
-            p { "data-testid": "tool-output", class: "text-xs whitespace-pre-wrap text-destructive",
-                "{output}"
-            }
-        };
+        return rsx! { agent_ui::ToolOutput { output, is_error: true } };
     }
     match kind {
         ToolKind::Read => return rsx! { ReadCard { tool } },
@@ -174,13 +165,7 @@ fn ToolCard(tool: ToolItem) -> Element {
     if let Some(src) = screenshot_src(tool.meta.as_ref()) {
         return rsx! { ScreenshotCard { src } };
     }
-    rsx! {
-        pre {
-            "data-testid": "tool-output",
-            class: "{CARD} max-h-56 overflow-auto px-4 py-3 font-mono text-[11px] leading-4 whitespace-pre-wrap",
-            "{output}"
-        }
-    }
+    rsx! { agent_ui::ToolOutput { output } }
 }
 
 /// The approval card: the exact command or diff, and the answer buttons.
@@ -192,38 +177,23 @@ pub fn ApprovalPanel(
     approval: Approval,
     onanswer: Option<EventHandler<(ApprovalDecision, Option<SkillSource>)>>,
 ) -> Element {
-    let state = match approval.decision {
-        None => ConfirmationState::Requested,
-        Some(ApprovalDecision::Approve) => {
-            ConfirmationState::Accepted(t("chat.approvalPanel.approved"))
-        }
-        Some(ApprovalDecision::AlwaysAllow) => {
-            ConfirmationState::Accepted(t("chat.approvalPanel.alwaysAllowed"))
-        }
-        Some(ApprovalDecision::Deny) => ConfirmationState::Rejected(t("chat.approvalPanel.denied")),
-    };
-    let title = if approval.skill_update {
+    let title = approval.skill_update.then(|| {
         tf(
             "chat.approvalPanel.updateSkillName",
             &[("name", approval.path.as_deref().unwrap_or_default())],
         )
-    } else {
-        t(match approval.kind {
-            ApprovalKind::Command => "chat.approvalPanel.runThisCommand",
-            ApprovalKind::Edit => "chat.approvalPanel.applyThisEdit",
-            ApprovalKind::Skill => "chat.approvalPanel.saveThisSkill",
-            ApprovalKind::BrowserTab => "chat.approvalPanel.openATabInYourBrowser",
-            ApprovalKind::WebFetch => "chat.approvalPanel.fetchThisPage",
-        })
-    };
+    });
     let answers = approval_answers(&approval);
     let actions = answers.iter().map(|(action, _)| action.clone()).collect();
     let browser = approval.kind == ApprovalKind::BrowserTab;
     rsx! {
-        Confirmation {
+        agent_ui::ApprovalCard {
+            kind: approval.kind,
             title,
-            state,
-            actions,
+            command: approval.command.clone().filter(|_| !browser),
+            path: approval.path.clone(),
+            decision: approval.decision,
+            answers: Some(actions),
             onaction: onanswer.map(|onanswer| {
                 EventHandler::new(move |i: usize| {
                     if let Some((_, answer)) = answers.get(i) {
@@ -234,20 +204,11 @@ pub fn ApprovalPanel(
             if !approval.package_warnings.is_empty() {
                 PackageWarnings { warnings: approval.package_warnings.clone() }
             }
-            if let Some(command) = approval.command.clone() {
-                if browser {
-                    div { class: "space-y-1 text-xs",
-                        p { class: "font-medium", "{command}." }
-                        p { class: "text-muted-foreground", {t("chat.approvalPanel.theAgentWillActThere")} }
-                    }
-                } else {
-                    pre { class: "overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs",
-                        "{command}"
-                    }
+            if let Some(command) = approval.command.clone().filter(|_| browser) {
+                div { class: "space-y-1 text-xs",
+                    p { class: "font-medium", "{command}." }
+                    p { class: "text-muted-foreground", {t("chat.approvalPanel.theAgentWillActThere")} }
                 }
-            }
-            if let Some(path) = approval.path.clone() {
-                code { class: "block font-mono text-xs text-muted-foreground", "{path}" }
             }
             if let Some(diff) = approval.diff.clone() {
                 DiffView { diff }

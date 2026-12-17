@@ -33,11 +33,11 @@ fn a_session_shows_its_runs_tools_and_approvals() {
     assert_eq!(html.matches(r#"data-slot="run""#).count(), 2, "{html}");
     assert!(html.contains("Fix the failing date test"), "{html}");
     assert!(
-        html.contains("tool-line") && html.contains("shell"),
+        html.contains("tool-card") && html.contains("shell"),
         "{html}"
     );
     assert!(
-        html.contains("approval-line") && html.contains("src/dates.rs"),
+        html.contains(r#"data-state="accepted""#) && html.contains("Approved"),
         "{html}"
     );
     assert!(html.contains("dates now format in UTC"), "{html}");

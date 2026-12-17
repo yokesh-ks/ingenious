@@ -1,8 +1,4 @@
 {
-  "agentUi.approval.alwaysAllowed": "always allowed",
-  "agentUi.approval.approved": "approved",
-  "agentUi.approval.denied": "denied",
-  "agentUi.approval.waiting": "waiting for your approval",
   "agentUi.connection.connecting": "Connecting…",
   "agentUi.connection.retrying": "Connection lost. Reconnecting…",
   "agentUi.connection.stopped": "Can't show this session: {why}",
