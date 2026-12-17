@@ -1706,7 +1706,7 @@ async fn a_closed_gate_refuses_new_turns_but_lets_a_running_turn_be_steered() {
     let (agent, model, mut rx) = setup(model);
     let closed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let gate_closed = closed.clone();
-    agent.set_turn_gate(Arc::new(move |request: agent::TurnRequest<'_>| {
+    agent.add_turn_gate(Arc::new(move |request: agent::TurnRequest<'_>| {
         assert_eq!(request.session_id, "s1");
         gate_closed
             .load(std::sync::atomic::Ordering::SeqCst)

@@ -1,17 +1,19 @@
 //! The rail's Usage section: each provider account's meters, balances and
 //! counts as the provider last reported them (Issue #555), and their
 //! history (Issue #557), and the board that warns when a meter burns
-//! fast (Issue #558), and agent spend against its caps (Issue #559).
+//! fast (Issue #558), agent spend against its caps (Issue #559), and the
+//! memory that local models need (Issue #560).
 
 mod board;
 mod budget;
 mod history;
+mod local;
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    BudgetStatus, InboxEvent, InboxKind, UsageAccount, UsageBalance, UsageBoardRow, UsageHistory,
-    UsageMeter, UsageProviderKind,
+    BudgetStatus, InboxEvent, InboxKind, LocalMemory, UsageAccount, UsageBalance, UsageBoardRow,
+    UsageHistory, UsageMeter, UsageProviderKind,
 };
 
 use crate::app::Route;
@@ -33,6 +35,8 @@ const HISTORY: &str = "/api/usage/history";
 const BOARD: &str = "/api/usage/board";
 // i18n: not translatable
 const BUDGET: &str = "/api/usage/budget";
+// i18n: not translatable
+const LOCAL: &str = "/api/usage/local";
 /// The account the host files a provider's single key under.
 // i18n: not translatable (the host's account id).
 const DEFAULT_ACCOUNT: &str = "default";
@@ -157,6 +161,7 @@ pub fn UsagePage() -> Element {
     let mut history = use_signal(|| Load::<Vec<UsageHistory>>::Reading);
     let mut board = use_signal(|| Load::<Vec<UsageBoardRow>>::Reading);
     let mut spend = use_signal(|| None::<BudgetStatus>);
+    let mut local_memory = use_signal(|| None::<LocalMemory>);
     // Bumped after a refresh, so the history is read again.
     let mut readings = use_signal(|| 0u32);
 
@@ -202,6 +207,16 @@ pub fn UsagePage() -> Element {
         async move {
             // Without caps, or when the host cannot say, the page shows none.
             spend.set(host.get::<BudgetStatus>(BUDGET).await.ok());
+        }
+    });
+
+    let local_host = host.clone();
+    let _local = use_resource(move || {
+        let host = local_host.clone();
+        let _ = readings();
+        async move {
+            // Shown only when the host can read the memory or has a runtime.
+            local_memory.set(host.get::<LocalMemory>(LOCAL).await.ok());
         }
     });
 
@@ -262,6 +277,9 @@ pub fn UsagePage() -> Element {
             Failure { text: refresh_error() }
             if let Some(status) = spend().filter(|s| !s.lines.is_empty()) {
                 budget::BudgetSection { status }
+            }
+            if let Some(memory) = local_memory().filter(|m| m.ram.is_some() || !m.runtimes.is_empty()) {
+                local::LocalSection { memory }
             }
             match &list {
                 Load::Reading => rsx! {

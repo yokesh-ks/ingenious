@@ -21,6 +21,7 @@ mod github;
 mod highlight;
 mod inbox;
 mod local_api;
+mod local_memory;
 mod logs;
 mod onboarding;
 mod package_grants;
@@ -244,6 +245,9 @@ async fn main() -> anyhow::Result<()> {
     // Spend caps that warn near the cap and hold agents at it (#559).
     let budget = budget::Budget::load(&state).await;
     budget::spawn(state.clone(), budget.clone());
+    // RAM and GPU memory beside the local model runtimes (#560).
+    let local = Arc::new(local_memory::Local::default());
+    local_memory::spawn(state.clone(), local.clone());
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
 
@@ -259,7 +263,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(backup::router())
         .merge(export::router())
         .merge(usage::router())
-        .merge(budget::router());
+        .merge(budget::router())
+        .merge(local_memory::router());
     let app = if args.no_ui {
         app
     } else {
@@ -275,6 +280,7 @@ async fn main() -> anyhow::Result<()> {
         .layer(axum::Extension(backups))
         .layer(axum::Extension(usage))
         .layer(axum::Extension(budget))
+        .layer(axum::Extension(local))
         .with_state(state.clone());
     pairing.set_app(app.clone());
     pairing::restore(&state, &pairing).await;

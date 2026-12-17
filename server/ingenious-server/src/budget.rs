@@ -235,7 +235,7 @@ pub fn spawn(state: Arc<AppState>, budget: Arc<Budget>) {
     let gate_budget = budget.clone();
     state
         .agent
-        .set_turn_gate(Arc::new(move |request: agent::TurnRequest<'_>| {
+        .add_turn_gate(Arc::new(move |request: agent::TurnRequest<'_>| {
             gate_budget.refusal(&providers, request.model)
         }));
     let mut rx = state.events.subscribe();

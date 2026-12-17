@@ -12,6 +12,7 @@ pub mod file_apps;
 pub mod folders;
 pub mod inbox;
 pub mod interface;
+pub mod local_memory;
 pub mod log;
 pub mod mask;
 pub mod office;

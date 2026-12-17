@@ -63,6 +63,41 @@ struct Tags {
 #[derive(Deserialize)]
 struct Tag {
     name: String,
+    /// The model file's size in bytes.
+    #[serde(default)]
+    size: u64,
+}
+
+#[derive(Deserialize)]
+struct Running {
+    #[serde(default)]
+    models: Vec<RunningModel>,
+}
+
+#[derive(Deserialize)]
+struct RunningModel {
+    name: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    size_vram: u64,
+}
+
+/// An installed model and the size of its file, in bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledModel {
+    pub name: String,
+    pub size: u64,
+}
+
+/// A model Ollama holds in memory now, and how much of it is on the GPU.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedModel {
+    pub name: String,
+    /// Bytes in memory, GPU and system together.
+    pub size: u64,
+    /// Bytes of that on the GPU.
+    pub size_vram: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -112,10 +147,43 @@ impl OllamaProvider {
         found
     }
 
-    async fn tags(&self, base: &str) -> Result<Vec<String>, OllamaError> {
+    /// The installed models with their sizes (PRD 2.0 §14, #560).
+    pub async fn installed(&self) -> Result<Vec<InstalledModel>, OllamaError> {
+        let base = self.base_url();
+        let tags: Tags = self.read(&base, "tags").await?;
+        Ok(tags
+            .models
+            .into_iter()
+            .map(|tag| InstalledModel {
+                name: tag.name,
+                size: tag.size,
+            })
+            .collect())
+    }
+
+    /// The models Ollama holds in memory now.
+    pub async fn loaded(&self) -> Result<Vec<LoadedModel>, OllamaError> {
+        let base = self.base_url();
+        let running: Running = self.read(&base, "ps").await?;
+        Ok(running
+            .models
+            .into_iter()
+            .map(|m| LoadedModel {
+                name: m.name,
+                size: m.size,
+                size_vram: m.size_vram,
+            })
+            .collect())
+    }
+
+    async fn read<T: serde::de::DeserializeOwned>(
+        &self,
+        base: &str,
+        path: &str,
+    ) -> Result<T, OllamaError> {
         let response = self
             .http
-            .get(format!("{base}/api/tags"))
+            .get(format!("{base}/api/{path}"))
             .send()
             .await
             .map_err(|_| OllamaError::Unreachable(base.to_string()))?;
@@ -125,10 +193,14 @@ impl OllamaProvider {
                 status: response.status().as_u16(),
             });
         }
-        let tags: Tags = response
+        response
             .json()
             .await
-            .map_err(|_| OllamaError::Unreachable(base.to_string()))?;
+            .map_err(|_| OllamaError::Unreachable(base.to_string()))
+    }
+
+    async fn tags(&self, base: &str) -> Result<Vec<String>, OllamaError> {
+        let tags: Tags = self.read(base, "tags").await?;
         Ok(tags.models.into_iter().map(|tag| tag.name).collect())
     }
 }

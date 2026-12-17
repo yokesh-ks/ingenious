@@ -709,6 +709,54 @@ export type BudgetStatus = { caps: BudgetCaps, lines: Array<BudgetLine>,
  */
 reached: BudgetPeriod | null, };
 
+export type MemoryAmount = { total: number, 
+/**
+ * Bytes free for a new process, page cache that can be dropped
+ * included.
+ */
+available: number, };
+
+export type GpuMemory = { name: string, memory: MemoryAmount, 
+/**
+ * True when the GPU shares system memory, as on Apple silicon, so its
+ * memory is the RAM shown beside it, not more.
+ */
+shared: boolean, };
+
+export type LocalModelFit = { model: string, 
+/**
+ * The model file's size in bytes.
+ */
+size: number, 
+/**
+ * About how many bytes a run needs: the file plus room for its context.
+ */
+needs: number, 
+/**
+ * True while the runtime holds it in memory already.
+ */
+loaded: boolean, fits: boolean, };
+
+export type LocalRuntime = { provider: string, name: string, 
+/**
+ * False when it did not answer; its models are then unknown.
+ */
+reachable: boolean, models: Array<LocalModelFit>, };
+
+export type LocalMemory = { 
+/**
+ * `None` where the host cannot read it.
+ */
+ram: MemoryAmount | null, 
+/**
+ * Empty without a GPU the host can read.
+ */
+gpus: Array<GpuMemory>, runtimes: Array<LocalRuntime>, 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+read_at: number, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

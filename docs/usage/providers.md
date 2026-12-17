@@ -73,6 +73,23 @@ or, if you choose, turns may still run on local or free models. A message
 sent to a turn that is already running still reaches it. Raising the cap
 lets agents go on at once. The Usage page shows each cap's spend so far.
 
+## Local model memory
+
+When a local runtime is set up (Ollama for now), the Usage page shows this
+computer's RAM and any GPU memory, and each installed model with about how
+much memory a run needs: the model file plus a fifth more for its context
+and half a gigabyte for the runtime. A model fits when that is no more than
+the free RAM, or free GPU memory where it is larger; a model the runtime
+already holds in memory always fits. Without a GPU only RAM counts. On Apple
+silicon the GPU shares system memory.
+
+Ingenious reads RAM from `/proc/meminfo` on Linux, `sysctl` and `vm_stat` on
+macOS and `Get-CimInstance` on Windows, and GPU memory from `nvidia-smi`,
+every 30 seconds while a runtime is set up (`GET /api/usage/local` reads it
+at once). When an agent turn starts on a local model that may not fit, a
+Usage alert goes to the inbox, at most once an hour for each model. The run
+still starts, since the estimate is rough and the runtime may manage.
+
 ## Packages
 
 Other providers come as packages, so they can be added without a new host.

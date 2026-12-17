@@ -321,3 +321,62 @@ pub struct BudgetStatus {
     /// The cap that holds agents now, if any.
     pub reached: Option<BudgetPeriod>,
 }
+
+/// Total and free bytes of one kind of memory (#560).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MemoryAmount {
+    #[ts(type = "number")]
+    pub total: u64,
+    /// Bytes free for a new process, page cache that can be dropped
+    /// included.
+    #[ts(type = "number")]
+    pub available: u64,
+}
+
+/// One GPU's memory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GpuMemory {
+    pub name: String,
+    pub memory: MemoryAmount,
+    /// True when the GPU shares system memory, as on Apple silicon, so its
+    /// memory is the RAM shown beside it, not more.
+    pub shared: bool,
+}
+
+/// An installed local model and whether a run of it should fit in memory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct LocalModelFit {
+    pub model: String,
+    /// The model file's size in bytes.
+    #[ts(type = "number")]
+    pub size: u64,
+    /// About how many bytes a run needs: the file plus room for its context.
+    #[ts(type = "number")]
+    pub needs: u64,
+    /// True while the runtime holds it in memory already.
+    pub loaded: bool,
+    pub fits: bool,
+}
+
+/// A local model runtime, such as Ollama, and its models.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct LocalRuntime {
+    pub provider: String,
+    pub name: String,
+    /// False when it did not answer; its models are then unknown.
+    pub reachable: bool,
+    pub models: Vec<LocalModelFit>,
+}
+
+/// This computer's memory and its local model runtimes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct LocalMemory {
+    /// `None` where the host cannot read it.
+    pub ram: Option<MemoryAmount>,
+    /// Empty without a GPU the host can read.
+    pub gpus: Vec<GpuMemory>,
+    pub runtimes: Vec<LocalRuntime>,
+    /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub read_at: i64,
+}

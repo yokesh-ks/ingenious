@@ -362,9 +362,9 @@ pub struct Agent {
     web: Arc<web::Fetcher>,
     /// What `session_search` searches (#507); `None` finds nothing.
     recall: Option<services::session_search::Recall>,
-    /// Checked before each new turn a message starts; `None` lets every
-    /// turn start.
-    turn_gate: Arc<Mutex<Option<TurnGate>>>,
+    /// Checked in order before each new turn a message starts; the first
+    /// to refuse stops it.
+    turn_gates: Arc<Mutex<Vec<TurnGate>>>,
 }
 
 impl Agent {
@@ -399,14 +399,23 @@ impl Agent {
             user_browser: browser::user_tab::Locator::default(),
             web: Arc::default(),
             recall: None,
-            turn_gate: Arc::default(),
+            turn_gates: Arc::default(),
         }
     }
 
-    /// Checks `gate` before each new turn a message starts. A message that
-    /// steers a running turn is not a new turn, so the gate never stops it.
-    pub fn set_turn_gate(&self, gate: TurnGate) {
-        *self.turn_gate.lock().unwrap() = Some(gate);
+    /// Checks `gate`, after any added before it, before each new turn a
+    /// message starts. A message that steers a running turn is not a new
+    /// turn, so no gate stops it. A gate may also only take note of the
+    /// turn, such as to warn about it, and let it start.
+    pub fn add_turn_gate(&self, gate: TurnGate) {
+        self.turn_gates.lock().unwrap().push(gate);
+    }
+
+    /// Runs the turn gates for `request` in order, and gives the first
+    /// refusal, or `None` when the turn may start.
+    pub fn check_turn(&self, request: TurnRequest<'_>) -> Option<String> {
+        let gates = self.turn_gates.lock().unwrap().clone();
+        gates.iter().find_map(|gate| gate(request))
     }
 
     /// Fetches pages for web_fetch within `limits` instead of the defaults.
@@ -1535,15 +1544,11 @@ impl Agent {
                 session.model_ref.clone(),
             )
         };
-        let gate = self.turn_gate.lock().unwrap().clone();
-        if let Some(gate) = gate {
-            let request = TurnRequest {
-                session_id,
-                model: model_ref.as_ref().map(|(p, m)| (p.as_str(), m.as_str())),
-            };
-            if let Some(reason) = gate(request) {
-                return Err(AgentError::Refused(reason));
-            }
+        if let Some(reason) = self.check_turn(TurnRequest {
+            session_id,
+            model: model_ref.as_ref().map(|(p, m)| (p.as_str(), m.as_str())),
+        }) {
+            return Err(AgentError::Refused(reason));
         }
         // The agent's file is read again, so an edit to it applies from this
         // message; a file broken since keeps the version last read.

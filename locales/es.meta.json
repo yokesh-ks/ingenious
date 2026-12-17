@@ -7365,6 +7365,62 @@
       "source": "6d7efb5ab40b33b4",
       "status": "draft"
     },
+    "usage.local.estimate": {
+      "source": "66600ad42d7c8497",
+      "status": "draft"
+    },
+    "usage.local.fits": {
+      "source": "d1a61884ee71b50d",
+      "status": "draft"
+    },
+    "usage.local.free": {
+      "source": "4574e4c7aee249c0",
+      "status": "draft"
+    },
+    "usage.local.gigabytes": {
+      "source": "fe93f5bdf5c089ab",
+      "status": "draft"
+    },
+    "usage.local.loaded": {
+      "source": "9388a164976d0160",
+      "status": "draft"
+    },
+    "usage.local.needs": {
+      "source": "633e521bc23d317a",
+      "status": "draft"
+    },
+    "usage.local.noGpu": {
+      "source": "ded8b22d81c3685b",
+      "status": "draft"
+    },
+    "usage.local.noModels": {
+      "source": "f2ada7d98738a2ad",
+      "status": "draft"
+    },
+    "usage.local.notReachable": {
+      "source": "58bafaf45d27b523",
+      "status": "draft"
+    },
+    "usage.local.ram": {
+      "source": "a06cc719ff1503a3",
+      "status": "draft"
+    },
+    "usage.local.shared": {
+      "source": "7c8316be1708e095",
+      "status": "draft"
+    },
+    "usage.local.title": {
+      "source": "aec56ac6f4f99c08",
+      "status": "draft"
+    },
+    "usage.local.tooBig": {
+      "source": "f406c572c15a4fe4",
+      "status": "draft"
+    },
+    "usage.local.unknown": {
+      "source": "87a9f0a6e0aeb68e",
+      "status": "draft"
+    },
     "usage.meter.keyLimit": {
       "source": "9ec8117541c48257",
       "status": "draft"
