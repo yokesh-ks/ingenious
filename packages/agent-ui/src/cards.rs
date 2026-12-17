@@ -11,8 +11,7 @@ use crate::{
 };
 
 /// The rounded grey box tool cards share.
-pub const CARD: &str =
-    "overflow-hidden rounded-2xl border border-black/5 bg-muted/50 dark:border-white/5";
+pub const CARD: &str = "overflow-hidden rounded-2xl border border-border/50 bg-muted/50";
 
 /// The answers an approval of `kind` offers, with what each sends:
 /// Approve and Deny, and Always allow except for a tab in the user's own

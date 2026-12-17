@@ -80,8 +80,8 @@ pub fn Confirmation(
                 "data-state": "requested",
                 role: "region",
                 aria_label: t("chat.approvalPanel.approvalNeeded"),
-                class: "mb-1.5 flex flex-col gap-4 overflow-hidden rounded-sm border border-[#e5ad1c] bg-card",
-                header { class: "bg-[#e5ad1c] px-4 py-2 text-xs font-medium text-black", "{title}" }
+                class: "mb-1.5 flex flex-col gap-4 overflow-hidden rounded-sm border border-gate bg-card",
+                header { class: "bg-gate px-4 py-2 text-xs font-medium text-on-gate", "{title}" }
                 div { class: "flex flex-col gap-2 px-4", {children} }
                 if let Some(onaction) = onaction {
                     div { class: "mb-4 flex flex-wrap gap-2 px-4",
