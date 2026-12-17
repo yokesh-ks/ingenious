@@ -69,6 +69,7 @@ pub fn Appearance() -> Element {
                     }
                 }
             }
+            crate::shell::pomodoro::PomodoroSettings {}
         }
     }
 }

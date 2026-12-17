@@ -5,6 +5,7 @@
 
 pub mod keys;
 pub mod palette;
+pub mod pomodoro;
 pub mod prefs;
 pub mod sections;
 
@@ -322,6 +323,9 @@ fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -
                         }
                     }
                 }
+            }
+            if focus {
+                pomodoro::PomodoroTimer {}
             }
             button {
                 r#type: "button",

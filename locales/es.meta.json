@@ -869,6 +869,62 @@
       "source": "cb489a1a173ac3f0",
       "status": "draft"
     },
+    "focus.pomodoro.about": {
+      "source": "373e2b37a03c433b",
+      "status": "draft"
+    },
+    "focus.pomodoro.backToWork": {
+      "source": "2bbd2c2881fb117a",
+      "status": "draft"
+    },
+    "focus.pomodoro.break": {
+      "source": "501040845af84498",
+      "status": "draft"
+    },
+    "focus.pomodoro.breakDone": {
+      "source": "901d4e385a8ef602",
+      "status": "draft"
+    },
+    "focus.pomodoro.breakMinutes": {
+      "source": "ba6ab52ffb9f7cdc",
+      "status": "draft"
+    },
+    "focus.pomodoro.pause": {
+      "source": "061cc20e3432dead",
+      "status": "draft"
+    },
+    "focus.pomodoro.reset": {
+      "source": "255857544a9d5ec0",
+      "status": "draft"
+    },
+    "focus.pomodoro.start": {
+      "source": "ae1c7f13b7c0c47f",
+      "status": "draft"
+    },
+    "focus.pomodoro.takeABreak": {
+      "source": "56650549486018e6",
+      "status": "draft"
+    },
+    "focus.pomodoro.timer": {
+      "source": "7a6a0fe7d7e0b037",
+      "status": "draft"
+    },
+    "focus.pomodoro.title": {
+      "source": "7a6a0fe7d7e0b037",
+      "status": "draft"
+    },
+    "focus.pomodoro.work": {
+      "source": "9ae6ef0237d899a0",
+      "status": "draft"
+    },
+    "focus.pomodoro.workDone": {
+      "source": "c100be50a6982aaf",
+      "status": "draft"
+    },
+    "focus.pomodoro.workMinutes": {
+      "source": "392a4097b642a1d4",
+      "status": "draft"
+    },
     "git.changedFilesPanel.changedFiles": {
       "source": "b48d48d9dfa432ae",
       "status": "draft"
