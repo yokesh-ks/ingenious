@@ -294,6 +294,11 @@ fn every_key_the_app_looks_up_is_in_the_catalogue() {
     let mut files = Vec::new();
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
+    sources(
+        &root().join("packages/agent-bridge/src"),
+        &[".rs"],
+        &mut files,
+    );
     let mut missing = Vec::new();
     for (path, text) in &files {
         let keys = lookups(text).into_iter().chain(
@@ -320,6 +325,11 @@ fn every_key_in_the_catalogue_is_used() {
     let mut files = Vec::new();
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
+    sources(
+        &root().join("packages/agent-bridge/src"),
+        &[".rs"],
+        &mut files,
+    );
     sources(&root().join("apps/web/src"), &[".ts", ".tsx"], &mut files);
     let used: BTreeSet<String> = files
         .iter()
@@ -370,6 +380,11 @@ fn views_write_no_words_in_place() {
     let mut files = Vec::new();
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
+    sources(
+        &root().join("packages/agent-bridge/src"),
+        &[".rs"],
+        &mut files,
+    );
     let mut found = Vec::new();
     for (path, text) in &files {
         for (line, literal) in hard_coded(text) {
@@ -412,6 +427,11 @@ fn views_format_numbers_and_dates_through_i18n() {
     let mut files = Vec::new();
     sources(&root().join("apps/ui/app/src"), &[".rs"], &mut files);
     sources(&root().join("packages/agent-ui/src"), &[".rs"], &mut files);
+    sources(
+        &root().join("packages/agent-bridge/src"),
+        &[".rs"],
+        &mut files,
+    );
     let mut found = Vec::new();
     for (path, text) in &files {
         if path.ends_with("i18n.rs") {

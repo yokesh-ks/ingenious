@@ -20,6 +20,11 @@ own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
   `apps/ui` uses them, and the gallery shows them under `message_list`,
   `streaming_text` and `user_bubble`. Test it with `cargo test -p agent-ui`
   from `apps/ui` (Epic #418)
+- `agent-bridge/`: `agent-ui` for any web page, built to WASM: a
+  `<ingenious-agent>` web component, an iframe embed that a page drives
+  with `postMessage`, and an MCP Apps view of a tool result. Build it with
+  `./build.sh` and test it with `cargo test -p agent-bridge` from `apps/ui`
+  ([README](agent-bridge/README.md), Epic #418)
 - `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
 
 Rust packages that the host loads (manifests, registry, lockfile) live in

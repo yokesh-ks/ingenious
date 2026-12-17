@@ -30,6 +30,46 @@ The stream first replays the session's logged events, then sends new ones
 as they happen. Every 15 seconds without an event it sends a comment line
 (`: keep-alive`), which clients ignore.
 
+## Answering an approval
+
+```
+POST /api/sessions/{id}/agent-events/approvals/{call_id}
+Content-Type: application/json
+
+{"decision": "approve"}
+```
+
+`decision` is one of the `ApprovalDecision` values (`approve`, `deny`,
+`always_allow`). The host answers the approval the agent waits on for that
+tool call, the same way the app's socket does (issue #658).
+
+- `204` when the agent was waiting on it. The answer shows on the stream
+  as `approval_resolved`.
+- `404` with code `approval_not_found` when nothing waits on that call.
+- Another device needs a token with the Chat capability, as for the stream.
+
+## Pages on another origin
+
+The bridges in `packages/agent-bridge` run on web pages that are not the
+host's own. Both routes above answer such a page (issue #658):
+
+- A preflight (`OPTIONS`) gets `Access-Control-Allow-Origin` for the page's
+  origin, methods `GET, POST` and headers `authorization, content-type,
+  last-event-id`. It needs no token and shows nothing.
+- The request itself needs a paired device's token with the Chat
+  capability, in `Authorization: Bearer` or `?access_token=`, **even from
+  this machine**, where the host otherwise asks for no token. Without one
+  it is refused with `401` and code `token_required`, and has no
+  `Access-Control-Allow-Origin`, so the page can't read anything. This is
+  what keeps any site open in the user's browser from reading their
+  sessions or answering an approval on this machine.
+- With a token, the response carries `Access-Control-Allow-Origin` for
+  that origin and `Vary: Origin`.
+
+Requests with no `Origin`, and those from the host's own pages, the
+desktop app or an origin in `INGENIOUS_ALLOWED_ORIGINS`, are unchanged.
+Every other `/api` route still refuses pages on another origin.
+
 ## Resuming
 
 Every event carries its sequence number as the SSE `id`. To resume after a

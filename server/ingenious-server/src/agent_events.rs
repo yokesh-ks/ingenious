@@ -7,11 +7,11 @@ use std::{collections::VecDeque, sync::Arc, time::Duration};
 use api_types::{AgentEventMapper, SessionEnvelope};
 use axum::{
     body::Body,
-    extract::{Path, Query, State},
-    http::{header, HeaderMap, HeaderValue, StatusCode},
+    extract::{FromRequestParts, Path, Query, State},
+    http::{header, request::Parts, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::get,
-    Router,
+    routing::{get, post},
+    Json, Router,
 };
 use futures_util::stream;
 use serde::Deserialize;
@@ -25,7 +25,147 @@ use crate::{projects::ApiFailure, state::AppState};
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 
 pub fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/sessions/{id}/agent-events", get(agent_events))
+    Router::new()
+        .route(
+            "/sessions/{id}/agent-events",
+            get(agent_events).options(preflight),
+        )
+        .route(
+            "/sessions/{id}/agent-events/approvals/{call_id}",
+            post(answer_approval).options(preflight),
+        )
+}
+
+/// Whether `path` is one of this module's routes, under `/api`.
+pub(crate) fn is_agent_events(path: &str) -> bool {
+    path.strip_prefix("/api/sessions/")
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(_, rest)| {
+            rest == "agent-events" || rest.starts_with("agent-events/approvals/")
+        })
+}
+
+/// The `Origin` of a request a page on another site sent, when it did.
+/// The host's own pages, the desktop app and origins the user allowed are
+/// not other sites.
+fn foreign_origin(headers: &HeaderMap) -> Option<HeaderValue> {
+    let origin = headers.get(header::ORIGIN)?;
+    let text = origin.to_str().ok()?;
+    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok());
+    if crate::csrf::same_origin(text, host) || crate::csrf::allowed(text) {
+        None
+    } else {
+        Some(origin.clone())
+    }
+}
+
+/// A page on another origin that may read these routes (#658), so a
+/// bridge on any web page can show a run. This machine trusts itself
+/// without a token, so a page here could otherwise read every session and
+/// answer approvals; another origin needs a paired device's token that
+/// may chat, from this machine too. Requests without an `Origin`, and
+/// from the host's own pages, are unchanged.
+#[derive(Debug, Default)]
+struct CrossOrigin(Option<HeaderValue>);
+
+impl CrossOrigin {
+    /// Lets the page that asked read `response`.
+    fn expose(self, mut response: Response) -> Response {
+        if let Some(origin) = self.0 {
+            let headers = response.headers_mut();
+            headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+            headers.insert(header::VARY, HeaderValue::from_static("origin"));
+        }
+        response
+    }
+}
+
+impl FromRequestParts<Arc<AppState>> for CrossOrigin {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &Arc<AppState>,
+    ) -> Result<Self, Response> {
+        let Some(origin) = foreign_origin(&parts.headers) else {
+            return Ok(Self(None));
+        };
+        let token = crate::pairing::token_of(&parts.headers, &parts.uri);
+        let paired = match token {
+            Some(token) => crate::pairing::may_chat(state, &token).await,
+            None => false,
+        };
+        if paired {
+            Ok(Self(Some(origin)))
+        } else {
+            Err(ApiFailure::new(
+                StatusCode::UNAUTHORIZED,
+                "another site needs a paired device's token that may chat",
+            )
+            .code("token_required")
+            .into_response())
+        }
+    }
+}
+
+/// Answers a browser's preflight. It carries no token, so it shows
+/// nothing: the request it asks about is checked when it comes.
+async fn preflight(headers: HeaderMap) -> Response {
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    if let Some(origin) = foreign_origin(&headers) {
+        let out = response.headers_mut();
+        out.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        out.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST"),
+        );
+        out.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("authorization, content-type, last-event-id"),
+        );
+        out.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("600"),
+        );
+        out.insert(header::VARY, HeaderValue::from_static("origin"));
+    }
+    response
+}
+
+/// The body of an approval answer.
+#[derive(Debug, Deserialize)]
+struct Answer {
+    decision: api_types::ApprovalDecision,
+}
+
+/// Answers the approval the agent waits on for `call_id` (#658), the way
+/// the app's socket does, so a client of the stream alone can answer one.
+/// 204 when it was waiting; 404 `approval_not_found` otherwise. The answer
+/// shows on the stream as `approval_resolved`.
+async fn answer_approval(
+    State(state): State<Arc<AppState>>,
+    cross: CrossOrigin,
+    Path((id, call_id)): Path<(String, String)>,
+    Json(answer): Json<Answer>,
+) -> Response {
+    cross.expose(answer_to(&state, &id, &call_id, answer.decision).into_response())
+}
+
+fn answer_to(
+    state: &AppState,
+    id: &str,
+    call_id: &str,
+    decision: api_types::ApprovalDecision,
+) -> Result<StatusCode, ApiFailure> {
+    if state.agent.answer_approval_to(id, call_id, decision, None) {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiFailure::new(
+            StatusCode::NOT_FOUND,
+            "no approval is waiting for that call",
+        )
+        .code("approval_not_found"))
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -50,8 +190,21 @@ fn resume_after(query: &StreamQuery, headers: &HeaderMap) -> u64 {
 
 async fn agent_events(
     State(state): State<Arc<AppState>>,
+    cross: CrossOrigin,
     Path(id): Path<String>,
     Query(query): Query<StreamQuery>,
+    headers: HeaderMap,
+) -> Response {
+    cross.expose(match stream_of(state, id, query, headers).await {
+        Ok(response) => response,
+        Err(failure) => failure.into_response(),
+    })
+}
+
+async fn stream_of(
+    state: Arc<AppState>,
+    id: String,
+    query: StreamQuery,
     headers: HeaderMap,
 ) -> Result<Response, ApiFailure> {
     let known = db::get_session(&state.db, &id)
@@ -234,15 +387,16 @@ mod tests {
         query: StreamQuery,
         headers: HeaderMap,
     ) -> Response {
-        agent_events(
+        let response = agent_events(
             State(state.clone()),
+            CrossOrigin::default(),
             Path(id.to_string()),
             Query(query),
             headers,
         )
-        .await
-        .map_err(|_| "refused")
-        .unwrap()
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        response
     }
 
     /// The next `n` events of a stream, skipping keep-alives.
@@ -309,12 +463,187 @@ mod tests {
         let (state, _) = state().await;
         let refused = agent_events(
             State(state),
+            CrossOrigin::default(),
             Path("nope".into()),
             Query(StreamQuery::default()),
             HeaderMap::new(),
         )
-        .await
-        .unwrap_err();
-        assert_eq!(refused.into_response().status(), StatusCode::NOT_FOUND);
+        .await;
+        assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn answering_an_approval_nothing_waits_on_is_not_found() {
+        let (state, id) = state().await;
+        let app = router().with_state(state);
+        let request = |body: &str| {
+            axum::http::Request::post(format!("/sessions/{id}/agent-events/approvals/c1"))
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap()
+        };
+        use tower::ServiceExt;
+        let response = app
+            .clone()
+            .oneshot(request(r#"{"decision":"approve"}"#))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("approval_not_found"));
+        let response = app
+            .oneshot(request(r#"{"decision":"maybe"}"#))
+            .await
+            .unwrap();
+        assert!(response.status().is_client_error());
+    }
+
+    /// A request to `app` from a page at `origin`, as a browser sends it.
+    fn from_page(method: &str, uri: &str, origin: Option<&str>) -> axum::http::Request<Body> {
+        let mut request = axum::http::Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::HOST, "127.0.0.1:4317");
+        if let Some(origin) = origin {
+            request = request.header(header::ORIGIN, origin);
+        }
+        request.body(Body::empty()).unwrap()
+    }
+
+    async fn paired(state: &AppState, capabilities: &str) -> String {
+        let token = crate::pairing::random_hex(32);
+        let hash = crate::pairing::token_hash(&token);
+        db::devices::add_device(&state.db, "d1", "Laptop", "web", &hash, 1)
+            .await
+            .unwrap();
+        db::devices::set_capabilities(&state.db, "d1", capabilities)
+            .await
+            .unwrap();
+        token
+    }
+
+    fn allowed_origin(response: &Response) -> Option<&str> {
+        response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .and_then(|v| v.to_str().ok())
+    }
+
+    #[tokio::test]
+    async fn another_site_needs_a_paired_token_that_may_chat() {
+        use tower::ServiceExt;
+        let (state, id) = state().await;
+        let app = router().with_state(state.clone());
+        let page = Some("https://docs.example.com");
+        let stream = format!("/sessions/{id}/agent-events");
+
+        let refused = app
+            .clone()
+            .oneshot(from_page("GET", &stream, page))
+            .await
+            .unwrap();
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(allowed_origin(&refused), None);
+
+        let token = paired(&state, "workbench_view").await;
+        let with = format!("{stream}?access_token={token}");
+        let refused = app
+            .clone()
+            .oneshot(from_page("GET", &with, page))
+            .await
+            .unwrap();
+        assert_eq!(
+            refused.status(),
+            StatusCode::UNAUTHORIZED,
+            "no chat, no stream"
+        );
+
+        db::devices::set_capabilities(&state.db, "d1", "chat")
+            .await
+            .unwrap();
+        let read = app
+            .clone()
+            .oneshot(from_page("GET", &with, page))
+            .await
+            .unwrap();
+        assert_eq!(read.status(), StatusCode::OK);
+        assert_eq!(allowed_origin(&read), page);
+
+        let mut answer = from_page(
+            "POST",
+            &format!("/sessions/{id}/agent-events/approvals/c1"),
+            page,
+        );
+        answer.headers_mut().insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer not-a-device"),
+        );
+        answer.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        *answer.body_mut() = Body::from(r#"{"decision":"approve"}"#);
+        let refused = app.oneshot(answer).await.unwrap();
+        assert_eq!(
+            refused.status(),
+            StatusCode::UNAUTHORIZED,
+            "no forged answers"
+        );
+        assert_eq!(allowed_origin(&refused), None);
+    }
+
+    #[tokio::test]
+    async fn the_hosts_own_pages_and_tools_need_no_token() {
+        use tower::ServiceExt;
+        let (state, id) = state().await;
+        let app = router().with_state(state);
+        let stream = format!("/sessions/{id}/agent-events");
+        for origin in [None, Some("http://127.0.0.1:4317")] {
+            let read = app
+                .clone()
+                .oneshot(from_page("GET", &stream, origin))
+                .await
+                .unwrap();
+            assert_eq!(read.status(), StatusCode::OK);
+            assert_eq!(allowed_origin(&read), None);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_preflight_shows_nothing_but_what_may_be_asked() {
+        use tower::ServiceExt;
+        let (state, id) = state().await;
+        let app = router().with_state(state);
+        let path = format!("/sessions/{id}/agent-events/approvals/c1");
+        let page = Some("https://docs.example.com");
+        let answer = app
+            .clone()
+            .oneshot(from_page("OPTIONS", &path, page))
+            .await
+            .unwrap();
+        assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+        assert_eq!(allowed_origin(&answer), page);
+        let allowed = answer.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS]
+            .to_str()
+            .unwrap();
+        assert!(allowed.contains("authorization") && allowed.contains("last-event-id"));
+        let own = app
+            .oneshot(from_page("OPTIONS", &path, None))
+            .await
+            .unwrap();
+        assert_eq!(allowed_origin(&own), None);
+    }
+
+    #[test]
+    fn only_the_agent_event_routes_are_named() {
+        assert!(is_agent_events("/api/sessions/s1/agent-events"));
+        assert!(is_agent_events(
+            "/api/sessions/s1/agent-events/approvals/c1"
+        ));
+        assert!(!is_agent_events("/api/sessions/s1/messages"));
+        assert!(!is_agent_events("/api/sessions/s1/agent-events-x"));
+        assert!(!is_agent_events("/api/settings"));
     }
 }

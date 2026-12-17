@@ -351,7 +351,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// The SHA-256 of a device token, as stored.
-fn token_hash(token: &str) -> String {
+pub(crate) fn token_hash(token: &str) -> String {
     hex(&Sha256::digest(token.as_bytes()))
 }
 
@@ -666,7 +666,8 @@ pub async fn restore(state: &AppState, pairing: &Pairing) {
 
 /// Whether a request from another device may go through without a token:
 /// the app's own files, pairing itself, the protocol handshake and shared
-/// sessions, which carry their own secret.
+/// sessions, which carry their own secret. A browser's preflight for the
+/// agent event stream carries no token either, and answers nothing.
 fn open(method: &Method, path: &str) -> bool {
     let guarded = path == "/ws" || path.starts_with("/api/") || path.starts_with("/preview/");
     !guarded
@@ -674,10 +675,17 @@ fn open(method: &Method, path: &str) -> bool {
         || path == protocol::PROTOCOL_PATH
         || path == protocol::HANDSHAKE_PATH
         || path.starts_with("/api/shared/")
+        || (method == Method::OPTIONS && crate::agent_events::is_agent_events(path))
 }
 
 fn bearer(req: &Request) -> Option<String> {
-    if let Some(value) = req.headers().get(AUTHORIZATION) {
+    token_of(req.headers(), req.uri())
+}
+
+/// The device token a request carries, in its `Authorization` header or,
+/// where a browser cannot set one, its `access_token` query parameter.
+pub(crate) fn token_of(headers: &axum::http::HeaderMap, uri: &axum::http::Uri) -> Option<String> {
+    if let Some(value) = headers.get(AUTHORIZATION) {
         return value
             .to_str()
             .ok()
@@ -685,10 +693,19 @@ fn bearer(req: &Request) -> Option<String> {
             .map(str::to_owned);
     }
     // A browser cannot set headers on a WebSocket or an event stream.
-    req.uri()
-        .query()?
+    uri.query()?
         .split('&')
         .find_map(|pair| pair.strip_prefix("access_token=").map(str::to_owned))
+}
+
+/// Whether `token` belongs to a paired device that may chat. The agent
+/// event stream asks before a page on another origin may read it (#658),
+/// even from this machine, where the guard asks for no token.
+pub(crate) async fn may_chat(state: &AppState, token: &str) -> bool {
+    matches!(
+        db::devices::device_by_token(&state.db, &token_hash(token)).await,
+        Ok(Some(device)) if capabilities_of(&device.capabilities).contains(&RemoteCapability::Chat)
+    )
 }
 
 /// The address of whoever sent `req`, on either listener.

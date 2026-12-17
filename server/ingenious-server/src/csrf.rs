@@ -46,7 +46,8 @@ fn verdict(method: &Method, path: &str, headers: &HeaderMap) -> Result<(), &'sta
         return Ok(());
     }
     // A browser cannot add this header to a cross-site request without a
-    // preflight, which the host never grants; the guard checks the token.
+    // preflight. The host grants one only for the agent event routes,
+    // which check the token themselves; elsewhere the guard checks it.
     if headers.contains_key(header::AUTHORIZATION) {
         return Ok(());
     }
@@ -73,7 +74,7 @@ fn verdict(method: &Method, path: &str, headers: &HeaderMap) -> Result<(), &'sta
 }
 
 /// Whether `origin` names the host the request was sent to.
-fn same_origin(origin: &str, host: Option<&str>) -> bool {
+pub(crate) fn same_origin(origin: &str, host: Option<&str>) -> bool {
     let Some(host) = host else {
         return false;
     };
@@ -98,7 +99,7 @@ fn same_origin(origin: &str, host: Option<&str>) -> bool {
     with_port(rest) == with_port(host)
 }
 
-fn allowed(origin: &str) -> bool {
+pub(crate) fn allowed(origin: &str) -> bool {
     let origin = origin.trim_end_matches('/');
     DESKTOP_ORIGINS.contains(&origin)
         || std::env::var(ALLOWED_ORIGINS_ENV).is_ok_and(|list| {

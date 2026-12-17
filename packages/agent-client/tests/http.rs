@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use agent_client::{
-    AGENT_EVENTS_VERSION, AgentEvent, AgentEventEnvelope, AgentStore, ClientError, ClientEvent,
-    HttpConnector, Options, TurnEndReason, events,
+    AGENT_EVENTS_VERSION, AgentEvent, AgentEventEnvelope, AgentStore, ApprovalDecision,
+    ClientError, ClientEvent, HttpConnector, Options, TurnEndReason, events,
 };
 use futures::StreamExt;
 use tokio::{
@@ -25,6 +25,35 @@ fn sse(seq: u64, event: AgentEvent) -> String {
     .to_sse()
 }
 
+/// One request's head and body, read up to its content-length.
+async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
+    let mut bytes = Vec::new();
+    let mut buf = vec![0; 4096];
+    loop {
+        let n = socket.read(&mut buf).await.unwrap();
+        bytes.extend_from_slice(&buf[..n]);
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let Some(end) = text.find("\r\n\r\n") else {
+            if n == 0 {
+                return text;
+            }
+            continue;
+        };
+        let length = text[..end]
+            .lines()
+            .find_map(|l| {
+                l.to_lowercase()
+                    .strip_prefix("content-length:")
+                    .map(|v| v.trim().to_string())
+            })
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        if n == 0 || text.len() >= end + 4 + length {
+            return text;
+        }
+    }
+}
+
 /// Answers each connection with the next body, recording request lines.
 async fn host(bodies: Vec<(u16, String)>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -33,10 +62,7 @@ async fn host(bodies: Vec<(u16, String)>) -> (String, tokio::task::JoinHandle<Ve
         let mut requests = Vec::new();
         for (status, body) in bodies {
             let (mut socket, _) = listener.accept().await.unwrap();
-            let mut buf = vec![0; 4096];
-            let n = socket.read(&mut buf).await.unwrap();
-            let head = String::from_utf8_lossy(&buf[..n]).into_owned();
-            requests.push(head);
+            requests.push(read_request(&mut socket).await);
             let reply = format!(
                 "HTTP/1.1 {status} X\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                 body.len()
@@ -97,5 +123,41 @@ async fn it_streams_resumes_and_stops_on_a_missing_session() {
         requests[0]
             .to_lowercase()
             .contains("authorization: bearer tok")
+    );
+}
+
+#[tokio::test]
+async fn an_approval_answer_is_posted_with_the_token() {
+    let (base, host) = host(vec![(204, String::new()), (404, String::new())]).await;
+    let mut options = Options::new(base, "s 1");
+    options.token = Some("tok".into());
+    let connector = HttpConnector::default();
+    connector
+        .answer_approval(&options, "c1", ApprovalDecision::Deny)
+        .await
+        .unwrap();
+    let missing = connector
+        .answer_approval(&options, "c2", ApprovalDecision::Approve)
+        .await;
+    assert!(
+        matches!(missing, Err(ClientError::Status(404))),
+        "{missing:?}"
+    );
+    let requests = host.await.unwrap();
+    assert!(
+        requests[0].starts_with("POST /api/sessions/s%201/agent-events/approvals/c1 "),
+        "{}",
+        requests[0]
+    );
+    let lower = requests[0].to_lowercase();
+    assert!(
+        lower.contains("authorization: bearer tok"),
+        "{}",
+        requests[0]
+    );
+    assert!(
+        requests[0].ends_with(r#"{"decision":"deny"}"#),
+        "{}",
+        requests[0]
     );
 }

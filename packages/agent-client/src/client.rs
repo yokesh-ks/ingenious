@@ -4,7 +4,7 @@
 
 use std::{collections::VecDeque, time::Duration};
 
-use api_types::{AGENT_EVENTS_PATH, AgentEventEnvelope};
+use api_types::{AGENT_APPROVAL_PATH, AGENT_EVENTS_PATH, AgentEventEnvelope, ApprovalDecision};
 use futures::{
     FutureExt, StreamExt,
     future::{Either, LocalBoxFuture, select},
@@ -143,6 +143,14 @@ impl Options {
     }
 
     /// The stream's address, resuming after `after`.
+    /// Where to answer the approval for `call_id`.
+    pub fn approval_url(&self, call_id: &str) -> String {
+        let path = AGENT_APPROVAL_PATH
+            .replace("{id}", &encode(&self.session_id))
+            .replace("{call_id}", &encode(call_id));
+        format!("{}{path}", self.base_url.trim_end_matches('/'))
+    }
+
     pub fn url(&self, after: u64) -> String {
         let path = AGENT_EVENTS_PATH.replace("{id}", &encode(&self.session_id));
         format!(
@@ -290,6 +298,37 @@ pub struct HttpConnector {
 impl HttpConnector {
     pub fn new(client: reqwest::Client) -> Self {
         Self { client }
+    }
+}
+
+impl HttpConnector {
+    /// Answers the approval the agent waits on for `call_id`; the answer
+    /// then arrives on the stream as `approval_resolved`.
+    pub async fn answer_approval(
+        &self,
+        options: &Options,
+        call_id: &str,
+        decision: ApprovalDecision,
+    ) -> Result<(), ClientError> {
+        let body = serde_json::json!({ "decision": decision }).to_string();
+        let mut request = self
+            .client
+            .post(options.approval_url(call_id))
+            .header("content-type", "application/json")
+            .body(body);
+        if let Some(token) = &options.token {
+            request = request.bearer_auth(token);
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(|e| ClientError::Network(e.to_string()))?;
+        let status = response.status();
+        if status.is_success() {
+            Ok(())
+        } else {
+            Err(ClientError::Status(status.as_u16()))
+        }
     }
 }
 

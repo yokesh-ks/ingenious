@@ -32,8 +32,8 @@ mod sse;
 mod store;
 
 pub use api_types::{
-    AGENT_EVENTS_VERSION, AgentEvent, AgentEventEnvelope, ApprovalDecision, ApprovalKind,
-    TurnEndReason,
+    AGENT_APPROVAL_PATH, AGENT_EVENTS_PATH, AGENT_EVENTS_VERSION, AgentEvent, AgentEventEnvelope,
+    ApprovalDecision, ApprovalKind, TurnEndReason,
 };
 pub use client::{
     Backoff, ByteStream, ClientError, ClientEvent, Connector, HttpConnector, Options, events,

@@ -131,7 +131,8 @@ pub enum Connection {
 }
 
 /// A session's chat, live from the host at `base_url`: it connects to the
-/// agent event stream, resumes after drops, and shows the runs.
+/// agent event stream, resumes after drops, and shows the runs. Approvals
+/// are answered on the host unless `on_approval` takes them.
 #[component]
 pub fn AgentChat(
     base_url: String,
@@ -139,25 +140,51 @@ pub fn AgentChat(
     #[props(default)] token: Option<String>,
     #[props(default)] render_text: Option<Callback<(String, bool), Element>>,
     #[props(default)] on_approval: Option<EventHandler<(String, ApprovalDecision)>>,
+    /// Told each time the connection changes.
+    #[props(default)]
+    on_connection: Option<EventHandler<Connection>>,
 ) -> Element {
     let mut store = use_signal(AgentStore::new);
     let mut connection = use_signal(|| Connection::Connecting);
-    use_future(move || {
+    let options = use_hook(|| {
         let mut options = Options::new(base_url.clone(), session_id.clone());
         options.token = token.clone();
+        options
+    });
+    // Without a handler of the app's own, answers go to the host, and come
+    // back on the stream as `approval_resolved`.
+    let answer = options.clone();
+    let on_approval = on_approval.or_else(|| {
+        Some(EventHandler::new(
+            move |(call_id, decision): (String, ApprovalDecision)| {
+                let options = answer.clone();
+                spawn(async move {
+                    let _ = HttpConnector::default()
+                        .answer_approval(&options, &call_id, decision)
+                        .await;
+                });
+            },
+        ))
+    });
+    use_future(move || {
+        let options = options.clone();
         async move {
             let mut stream = events(HttpConnector::default(), options);
+            let mut set = move |state: Connection| {
+                if let Some(on_connection) = on_connection {
+                    on_connection.call(state.clone());
+                }
+                connection.set(state);
+            };
             while let Some(event) = stream.next().await {
                 match event {
-                    ClientEvent::Connected => connection.set(Connection::Open),
+                    ClientEvent::Connected => set(Connection::Open),
                     ClientEvent::Event(event) => {
                         store.write().apply(&event);
                     }
                     ClientEvent::Ignored { .. } => {}
-                    ClientEvent::Disconnected { .. } => connection.set(Connection::Retrying),
-                    ClientEvent::Stopped(why) => {
-                        connection.set(Connection::Stopped(why.to_string()))
-                    }
+                    ClientEvent::Disconnected { .. } => set(Connection::Retrying),
+                    ClientEvent::Stopped(why) => set(Connection::Stopped(why.to_string())),
                 }
             }
         }

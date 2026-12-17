@@ -18,6 +18,10 @@ pub const AGENT_EVENTS_VERSION: &str = "1.0";
 /// The SSE path of a session's agent events, with `{id}` for the session.
 pub const AGENT_EVENTS_PATH: &str = "/api/sessions/{id}/agent-events";
 
+/// Where a client of the stream answers the approval for `{call_id}`: a
+/// POST with `{"decision": "approve" | "deny" | "always_allow"}`.
+pub const AGENT_APPROVAL_PATH: &str = "/api/sessions/{id}/agent-events/approvals/{call_id}";
+
 /// One event of an agent run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]

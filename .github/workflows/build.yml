@@ -48,6 +48,7 @@ jobs:
               - "apps/ui/**"
               - "packages/agent-client/**"
               - "packages/agent-ui/**"
+              - "packages/agent-bridge/**"
               - "server/crates/api-types/**"
               - "scripts/check-ui.sh"
 

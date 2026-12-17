@@ -156,6 +156,9 @@ pub fn ToolCard(
     /// The output and whether it is an error, once the call returned.
     #[props(default)]
     result: Option<(String, bool)>,
+    /// Shows the arguments and output without a click.
+    #[props(default)]
+    open: bool,
 ) -> Element {
     let (icon, state, tone) = match &result {
         None => (
@@ -176,7 +179,7 @@ pub fn ToolCard(
         None => (None, false),
     };
     rsx! {
-        details { "data-slot": "tool-card", class: "group text-xs",
+        details { "data-slot": "tool-card", class: "group text-xs", open,
             summary { class: "flex cursor-pointer select-none items-center gap-2 {tone}",
                 Icon { icon, class: "size-3.5" }
                 span { class: "font-mono", "{name}" }

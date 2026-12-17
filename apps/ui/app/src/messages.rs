@@ -32,6 +32,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("share_role_forbids", "hostError.shareRoleForbids"),
     ("ollama_bad_url", "hostError.ollamaBadUrl"),
     ("ollama_unavailable", "hostError.ollamaUnavailable"),
+    ("approval_not_found", "hostError.approvalNotFound"),
+    ("token_required", "hostError.tokenRequired"),
 ];
 
 /// Why a call to the host failed, for the user to read.
