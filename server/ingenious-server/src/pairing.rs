@@ -623,6 +623,7 @@ fn needs(method: &Method, path: &str) -> Needs {
             | "fs"
             | "prerequisites"
             | "skills"
+            | "logs"
     ) {
         return Needs::ThisMachine;
     }
@@ -1169,6 +1170,7 @@ mod tests {
             (&get, "/api/settings/providers", Needs::ThisMachine),
             (&post, "/api/devices/d1/revoke", Needs::ThisMachine),
             (&get, "/api/pairing", Needs::ThisMachine),
+            (&get, "/api/logs", Needs::ThisMachine),
         ];
         for (method, path, expected) in cases {
             assert_eq!(needs(method, path), expected, "{method} {path}");

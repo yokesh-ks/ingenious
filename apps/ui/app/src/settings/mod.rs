@@ -7,6 +7,7 @@ pub mod basics;
 pub mod checkpoints;
 pub mod defaults;
 pub mod details;
+pub mod diagnostics;
 pub mod execution;
 pub mod export;
 pub mod extensions;
@@ -162,6 +163,7 @@ pub fn SettingsView(section: String) -> Element {
         "server" => rsx! { basics::Server {} },
         "local-api" => rsx! { local_api::LocalApiSection {} },
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
+        "diagnostics" => rsx! { diagnostics::DiagnosticsSection {} },
         _ => match settings_page(&section).and_then(|page| page.coming) {
             Some(coming) => rsx! { NotBuiltYet { coming } },
             None => rsx! { ComingSoon {} },

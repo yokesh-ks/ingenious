@@ -120,7 +120,7 @@ pub const DEFAULT_SETTINGS: &str = "appearance";
 /// The settings pages, in sidebar order: the sections of PRD 2.0 §15, with
 /// the pages that predate it (skills, plugins, GitHub, archived sessions)
 /// beside the section they belong to.
-pub const SETTINGS: [SettingsPage; 33] = [
+pub const SETTINGS: [SettingsPage; 34] = [
     SettingsPage {
         slug: "preferences",
         label: "settings.section.preferences",
@@ -284,6 +284,11 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "backup-export",
         label: "settings.section.backupExport",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "diagnostics",
+        label: "settings.section.diagnostics",
         coming: None,
     },
 ];

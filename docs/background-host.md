@@ -52,3 +52,16 @@ and `ingenious service status` says `installed, running`,
   Provider keys are never written to it; save them in Settings.
 - A host already started by hand is stopped first, since the service needs
   its port.
+
+## Logs
+
+The host writes JSON lines to `<data folder>/logs/host.log` (issue #574).
+Before the file passes 10 MB it moves aside to `host.log.1`, and the five
+newest old files are kept. Keys with a well-known shape and the values in
+the secret store are written as `[redacted]`, on standard error too.
+
+- `INGENIOUS_LOG` sets what the file keeps, in `RUST_LOG` syntax; the
+  default is `info`. `RUST_LOG` still sets what standard error shows.
+- Settings → Diagnostics shows the newest lines, filtered by level,
+  module and text. It reads `GET /api/logs?level=&module=&q=&limit=`,
+  which only this machine may call, not a paired device.

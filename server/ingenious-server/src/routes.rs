@@ -73,6 +73,7 @@ async fn repositories_alias(State(state): State<Arc<AppState>>, mut req: Request
 fn api() -> Router<Arc<AppState>> {
     crate::projects::router()
         .merge(crate::agent_events::router())
+        .merge(crate::logs::router())
         .merge(crate::settings::router())
         .merge(crate::github::router())
         .merge(crate::inbox::router())

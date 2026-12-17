@@ -18,7 +18,7 @@ serde_json = "1"
 thiserror = "1"
 anyhow = "1"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "migrate"] }
 ts-rs = { version = "12", features = ["serde-json-impl"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }

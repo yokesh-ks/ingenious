@@ -89,5 +89,18 @@ fn the_daemon_starts_writes_a_pid_file_and_stops_cleanly() {
     }
     let out = daemon(&data, port, "status");
     assert!(text(&out).contains("stopped"), "{}", text(&out));
+    // The host wrote its structured log in the data folder (#574).
+    let log = std::fs::read_to_string(data.join("logs/host.log")).unwrap();
+    let listening = log
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find(|l| {
+            l["fields"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("listening")
+        })
+        .expect("a JSON line saying the host listens");
+    assert_eq!(listening["level"], "INFO");
     let _ = std::fs::remove_dir_all(&data);
 }

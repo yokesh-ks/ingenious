@@ -18,6 +18,7 @@ mod github;
 mod highlight;
 mod inbox;
 mod local_api;
+mod logs;
 mod onboarding;
 mod package_grants;
 mod packages_cli;
@@ -201,7 +202,7 @@ async fn main() -> anyhow::Result<()> {
         std::process::exit(code);
     }
 
-    tracing_subscriber::fmt::init();
+    logs::init();
 
     let index_html = args.static_dir.join("index.html");
     if !args.no_ui && !index_html.is_file() {
@@ -215,6 +216,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let state = build_state(&args.db_path, args.builtin_skills_dir.clone()).await?;
+    logs::mask_with(state.events.masker().clone());
     if let Some(dir) = &args.project_dir {
         let path = dir.canonicalize().unwrap_or_else(|_| dir.clone());
         match services::projects::open_project(&state.db, &path.to_string_lossy()).await {
