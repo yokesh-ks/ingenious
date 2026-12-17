@@ -31,6 +31,7 @@ mod preview;
 mod projects;
 mod remote;
 mod remote_control;
+mod review_watch;
 mod reviewer;
 mod routes;
 mod rules;
@@ -269,6 +270,7 @@ async fn main() -> anyhow::Result<()> {
     // RAM and GPU memory beside the local model runtimes (#560).
     let local = Arc::new(local_memory::Local::default());
     local_memory::spawn(state.clone(), local.clone());
+    review_watch::spawn(state.clone());
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
 

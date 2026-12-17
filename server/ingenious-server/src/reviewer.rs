@@ -82,7 +82,7 @@ struct Repo {
 }
 
 /// Every repository the token can reach, by name.
-async fn reachable(api: &str, token: &str) -> Result<Vec<ReviewRepo>, String> {
+pub(crate) async fn reachable(api: &str, token: &str) -> Result<Vec<ReviewRepo>, String> {
     let client = reqwest::Client::new();
     let mut found = Vec::new();
     for page in 1..=MAX_PAGES {

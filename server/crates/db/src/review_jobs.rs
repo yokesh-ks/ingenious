@@ -1,0 +1,263 @@
+//! Reviewer's jobs (PRD 2.0 §12, #538): one review of one pull request at
+//! one head commit.
+
+use sqlx::SqlitePool;
+
+use crate::DbError;
+
+/// One stored job.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReviewJobRow {
+    pub id: String,
+    /// `owner/name`.
+    pub repo: String,
+    pub number: i64,
+    pub title: String,
+    /// The pull request author's login.
+    pub author: String,
+    pub url: String,
+    pub head_sha: String,
+    /// `queued`, `running`, `done` or `failed`.
+    pub state: String,
+    /// `commented` or `changes_requested`, once the review is posted.
+    pub verdict: Option<String>,
+    pub findings: i64,
+    pub summary: Option<String>,
+    pub review_url: Option<String>,
+    pub error: Option<String>,
+    pub provider: Option<String>,
+    pub model: Option<String>,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
+}
+
+const COLUMNS: &str = "id, repo, number, title, author, url, head_sha, state, verdict, \
+     findings, summary, review_url, error, provider, model, created_at, started_at, finished_at";
+
+struct Read(ReviewJobRow);
+
+impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for Read {
+    fn from_row(row: &'r sqlx::sqlite::SqliteRow) -> Result<Self, sqlx::Error> {
+        use sqlx::Row;
+        Ok(Self(ReviewJobRow {
+            id: row.try_get(0)?,
+            repo: row.try_get(1)?,
+            number: row.try_get(2)?,
+            title: row.try_get(3)?,
+            author: row.try_get(4)?,
+            url: row.try_get(5)?,
+            head_sha: row.try_get(6)?,
+            state: row.try_get(7)?,
+            verdict: row.try_get(8)?,
+            findings: row.try_get(9)?,
+            summary: row.try_get(10)?,
+            review_url: row.try_get(11)?,
+            error: row.try_get(12)?,
+            provider: row.try_get(13)?,
+            model: row.try_get(14)?,
+            created_at: row.try_get(15)?,
+            started_at: row.try_get(16)?,
+            finished_at: row.try_get(17)?,
+        }))
+    }
+}
+
+/// A pull request at one head commit, to review.
+#[derive(Debug, Clone, Copy)]
+pub struct NewJob<'a> {
+    pub repo: &'a str,
+    pub number: i64,
+    pub title: &'a str,
+    pub author: &'a str,
+    pub url: &'a str,
+    pub head_sha: &'a str,
+}
+
+/// Queues a job for `job`, unless that commit already has one. Returns
+/// the new job, or `None` when it was already queued.
+pub async fn add(
+    pool: &SqlitePool,
+    job: NewJob<'_>,
+    now: i64,
+) -> Result<Option<ReviewJobRow>, DbError> {
+    let read: Option<Read> = sqlx::query_as(&format!(
+        "INSERT INTO review_jobs (id, repo, number, title, author, url, head_sha, state, created_at) \
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, 'queued', ?7) \
+         ON CONFLICT (repo, number, head_sha) DO NOTHING RETURNING {COLUMNS}"
+    ))
+    .bind(job.repo)
+    .bind(job.number)
+    .bind(job.title)
+    .bind(job.author)
+    .bind(job.url)
+    .bind(job.head_sha)
+    .bind(now)
+    .fetch_optional(pool)
+    .await?;
+    Ok(read.map(|r| r.0))
+}
+
+/// The job with `id`.
+pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<ReviewJobRow>, DbError> {
+    let read: Option<Read> =
+        sqlx::query_as(&format!("SELECT {COLUMNS} FROM review_jobs WHERE id = ?1"))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(read.map(|r| r.0))
+}
+
+/// The newest jobs first, at most `limit`.
+pub async fn list(pool: &SqlitePool, limit: i64) -> Result<Vec<ReviewJobRow>, DbError> {
+    let read: Vec<Read> = sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM review_jobs ORDER BY created_at DESC, rowid DESC LIMIT ?1"
+    ))
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(read.into_iter().map(|r| r.0).collect())
+}
+
+/// The queued jobs, oldest first.
+pub async fn queued(pool: &SqlitePool) -> Result<Vec<ReviewJobRow>, DbError> {
+    let read: Vec<Read> = sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM review_jobs WHERE state = 'queued' ORDER BY created_at, rowid"
+    ))
+    .fetch_all(pool)
+    .await?;
+    Ok(read.into_iter().map(|r| r.0).collect())
+}
+
+/// Marks a job running with the model it uses.
+pub async fn start(
+    pool: &SqlitePool,
+    id: &str,
+    provider: &str,
+    model: &str,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE review_jobs SET state = 'running', provider = ?2, model = ?3, started_at = ?4, \
+         error = NULL WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(provider)
+    .bind(model)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// What a finished review posted.
+#[derive(Debug, Clone, Copy)]
+pub struct Posted<'a> {
+    pub verdict: &'a str,
+    pub findings: i64,
+    pub summary: &'a str,
+    pub review_url: Option<&'a str>,
+}
+
+/// Marks a job done with what it posted.
+pub async fn finish(
+    pool: &SqlitePool,
+    id: &str,
+    posted: Posted<'_>,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE review_jobs SET state = 'done', verdict = ?2, findings = ?3, summary = ?4, \
+         review_url = ?5, finished_at = ?6 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(posted.verdict)
+    .bind(posted.findings)
+    .bind(posted.summary)
+    .bind(posted.review_url)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Marks a job failed with why.
+pub async fn fail(pool: &SqlitePool, id: &str, why: &str, now: i64) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE review_jobs SET state = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(why)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Fails every job left running, as when the host stopped mid-review.
+pub async fn fail_running(pool: &SqlitePool, why: &str, now: i64) -> Result<u64, DbError> {
+    let done = sqlx::query(
+        "UPDATE review_jobs SET state = 'failed', error = ?1, finished_at = ?2 \
+         WHERE state = 'running'",
+    )
+    .bind(why)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job(sha: &str) -> NewJob<'_> {
+        NewJob {
+            repo: "acme/web",
+            number: 7,
+            title: "Fix the login",
+            author: "dev",
+            url: "https://github.com/acme/web/pull/7",
+            head_sha: sha,
+        }
+    }
+
+    #[tokio::test]
+    async fn each_head_commit_gets_one_job() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        let first = add(&pool, job("aaa"), 1).await.unwrap().unwrap();
+        assert_eq!(first.state, "queued");
+        assert!(add(&pool, job("aaa"), 2).await.unwrap().is_none());
+        let second = add(&pool, job("bbb"), 3).await.unwrap().unwrap();
+        assert_eq!(queued(&pool).await.unwrap().len(), 2);
+
+        start(&pool, &first.id, "anthropic", "claude", 4)
+            .await
+            .unwrap();
+        let posted = Posted {
+            verdict: "changes_requested",
+            findings: 2,
+            summary: "Two problems",
+            review_url: Some("https://github.com/acme/web/pull/7#r1"),
+        };
+        finish(&pool, &first.id, posted, 5).await.unwrap();
+        start(&pool, &second.id, "anthropic", "claude", 6)
+            .await
+            .unwrap();
+        assert_eq!(fail_running(&pool, "stopped", 7).await.unwrap(), 1);
+
+        let done = get(&pool, &first.id).await.unwrap().unwrap();
+        assert_eq!(done.state, "done");
+        assert_eq!(done.verdict.as_deref(), Some("changes_requested"));
+        assert_eq!((done.findings, done.finished_at), (2, Some(5)));
+        let failed = get(&pool, &second.id).await.unwrap().unwrap();
+        assert_eq!(
+            (failed.state.as_str(), failed.error.as_deref()),
+            ("failed", Some("stopped"))
+        );
+        let all = list(&pool, 10).await.unwrap();
+        assert_eq!(all[0].id, second.id);
+        assert!(queued(&pool).await.unwrap().is_empty());
+    }
+}
