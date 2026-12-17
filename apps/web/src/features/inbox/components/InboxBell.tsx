@@ -19,6 +19,7 @@ const KIND_LABELS: Record<InboxKind, MessageKey> = {
   scan_completed: "inbox.inboxBell.kindScan",
   routine_delivered: "inbox.inboxBell.kindRoutine",
   usage_alert: "inbox.inboxBell.kindUsage",
+  capture: "inbox.inboxBell.kindCapture",
 };
 
 const FILTER_LABELS: Record<InboxFilter, MessageKey> = {

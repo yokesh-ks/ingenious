@@ -35,7 +35,7 @@ impl Filter {
             InboxKind::ApprovalRequested | InboxKind::AgentQuestion => Self::Attention,
             InboxKind::RunFinished | InboxKind::RunFailed => Self::Runs,
             InboxKind::ReviewCompleted | InboxKind::ScanCompleted => Self::Reviews,
-            InboxKind::RoutineDelivered | InboxKind::UsageAlert => Self::Other,
+            InboxKind::RoutineDelivered | InboxKind::UsageAlert | InboxKind::Capture => Self::Other,
         }
     }
 
@@ -61,6 +61,7 @@ pub fn kind_label(kind: InboxKind) -> &'static str {
         InboxKind::ScanCompleted => "inbox.inboxBell.kindScan",
         InboxKind::RoutineDelivered => "inbox.inboxBell.kindRoutine",
         InboxKind::UsageAlert => "inbox.inboxBell.kindUsage",
+        InboxKind::Capture => "inbox.inboxBell.kindCapture",
     }
 }
 

@@ -182,3 +182,70 @@ textarea {
   margin: 0;
   color: #dc2626;
 }
+
+#capture {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 8px;
+}
+
+#capture h2 {
+  font-size: 14px;
+  margin: 0 0 2px;
+}
+
+#capture-source {
+  margin: 0 0 8px;
+  opacity: 0.7;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#capture-image {
+  display: block;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 4px;
+}
+
+#capture-text {
+  max-height: 8em;
+  overflow: hidden;
+  white-space: pre-wrap;
+  opacity: 0.85;
+  margin: 0;
+}
+
+#capture-targets {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 4px;
+}
+
+#capture-targets legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+#capture-targets label {
+  font-weight: normal;
+}
+
+#capture-error {
+  color: #dc2626;
+  margin: 8px 0 0;
+}
+
+#capture-saved {
+  margin: 8px 0 0;
+}
+
+#capture-send {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+}

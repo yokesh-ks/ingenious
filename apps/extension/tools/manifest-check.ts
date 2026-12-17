@@ -5,9 +5,10 @@
 
 /**
  * activeTab and scripting read the current page only when the user asks
- * (Attach this page); there is no passive capture (PRD §16).
+ * (Attach this page, or a right-click capture from contextMenus); there is
+ * no passive capture (PRD §16).
  */
-export const ALLOWED_PERMISSIONS: readonly string[] = ["sidePanel", "storage", "activeTab", "scripting"];
+export const ALLOWED_PERMISSIONS: readonly string[] = ["sidePanel", "storage", "activeTab", "scripting", "contextMenus"];
 /** The host on this computer, on any port (docs/pairing.md). */
 export const ALLOWED_HOST_PERMISSIONS: readonly string[] = ["http://127.0.0.1/*", "http://localhost/*"];
 /** A host on another computer, asked for one origin at a time when pairing. */

@@ -62,11 +62,16 @@ Content-Type: application/json
 
 Sends the user's message to the session, the same way the app's socket
 does: it starts a run, or steers the running one (issue #581). `tools` is
-optional; `false` sends a quick answer, with no tools offered.
+optional; `false` sends a quick answer, with no tools offered. `images` is
+optional too: a list of `{"name", "media_type", "data"}` objects, with the
+image's bytes base64-encoded, that reach the model as image parts, such as
+a screenshot the Chrome extension captured (#582). The body may be up to
+8 MiB.
 
 - `202` once the session has it. The run shows on the stream, starting
   with `run_started`, or `error` when it can't start.
-- `400` with code `empty_message` when `text` is blank.
+- `400` with code `empty_message` when `text` is blank and there are no
+  images.
 - `404` with code `session_not_found` when the session doesn't exist.
 - Another device needs a token with the Chat capability, as for the stream.
 

@@ -1,6 +1,8 @@
 // The side panel page: draws the pairing state and the chat, and wires
 // their buttons.
 
+import { CAPTURE_KEY, type Target } from "../lib/capture.js";
+import { CaptureState, type CaptureView } from "../lib/capture-state.js";
 import { ChatState, type ChatView } from "../lib/chat-state.js";
 import { PanelState, type View } from "../lib/controller.js";
 import { readPage, readable, splitPage, type PageContext } from "../lib/page.js";
@@ -31,6 +33,17 @@ const message = element<HTMLTextAreaElement>("message");
 const attach = element<HTMLInputElement>("attach");
 const send = element<HTMLButtonElement>("send");
 const newChat = element<HTMLButtonElement>("new-chat");
+const captureSection = element("capture");
+const captureTitle = element("capture-title");
+const captureSource = element("capture-source");
+const captureImage = element<HTMLImageElement>("capture-image");
+const captureText = element("capture-text");
+const captureError = element("capture-error");
+const captureTargets = element<HTMLFieldSetElement>("capture-targets");
+const captureSaved = element("capture-saved");
+const captureOpen = element<HTMLButtonElement>("capture-open");
+const captureDiscard = element<HTMLButtonElement>("capture-discard");
+const captureSend = element<HTMLButtonElement>("capture-send");
 
 async function readCurrentPage(): Promise<PageContext | { error: string }> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -88,6 +101,62 @@ const chat = new ChatState(
   renderChat,
 );
 
+const KIND_TITLES = { page: "Page", selection: "Selection", screenshot: "Screenshot" } as const;
+
+function chosenTarget(): Target {
+  const checked = captureTargets.querySelector<HTMLInputElement>("input[name=capture-target]:checked");
+  const value = checked?.value;
+  return value === "artifact" || value === "inbox" ? value : "chat";
+}
+
+function pairedPairing() {
+  const link = state.view.link;
+  return link.kind === "paired" ? link : undefined;
+}
+
+function renderCapture(view: CaptureView): void {
+  const capture = view.capture;
+  captureSection.hidden = !capture && !view.error && !view.saved;
+  captureTitle.textContent = capture ? `${KIND_TITLES[capture.kind]}: ${capture.title || capture.url}` : "";
+  captureSource.textContent = capture ? capture.url : "";
+  captureSource.hidden = !capture;
+  captureImage.hidden = !capture?.image;
+  if (capture?.image) {
+    captureImage.src = `data:${capture.image.media_type};base64,${capture.image.data}`;
+    captureImage.alt = `Screenshot of ${capture.title || capture.url}`;
+  } else {
+    captureImage.removeAttribute("src");
+  }
+  captureText.hidden = !capture?.text;
+  captureText.textContent = capture?.text ? capture.text.slice(0, 600) : "";
+  captureError.hidden = !view.error;
+  captureError.textContent = view.error ?? "";
+  captureTargets.hidden = !capture;
+  const linked = pairedPairing();
+  const chatInput = captureTargets.querySelector<HTMLInputElement>("input[value=chat]");
+  if (chatInput) chatInput.disabled = !linked?.granted.includes("chat");
+  captureSaved.hidden = !view.saved;
+  captureSaved.textContent = view.saved
+    ? view.saved.inbox
+      ? "Saved in Ingenious and added to the inbox."
+      : "Saved in Ingenious as an artifact."
+    : "";
+  captureOpen.hidden = !view.saved;
+  captureSend.hidden = !capture;
+  captureSend.disabled = view.busy || !linked;
+  captureDiscard.disabled = view.busy;
+  captureDiscard.textContent = capture ? "Discard" : "Close";
+}
+
+const captures = new CaptureState(
+  {
+    storage: chrome.storage.session,
+    fetch: (url, init) => fetch(url, init),
+    sendToChat: (text, images) => chat.sendCapture(text, images),
+  },
+  renderCapture,
+);
+
 function render(view: View): void {
   const text = statusText(view.link);
   title.textContent = text.title;
@@ -103,6 +172,7 @@ function render(view: View): void {
   chatSection.hidden = !canChat;
   if (canChat) void chat.open(link.pairing);
   else if (link.kind === "unpaired" || link.kind === "revoked") chat.close();
+  renderCapture(captures.view);
 }
 
 const agent = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
@@ -144,12 +214,23 @@ message.addEventListener("keydown", (event) => {
 });
 newChat.addEventListener("click", () => void chat.newChat());
 
+captureSend.addEventListener("click", () => {
+  void captures.send(chosenTarget(), pairedPairing()?.pairing);
+});
+captureDiscard.addEventListener("click", () => void captures.discard());
+captureOpen.addEventListener("click", () => {
+  const saved = captures.view.saved;
+  if (saved) void chrome.tabs.create({ url: saved.url });
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && PAIRING_KEY in changes) void state.refresh();
+  if (area === "session" && CAPTURE_KEY in changes) captures.show(changes[CAPTURE_KEY]!.newValue);
 });
 
 element("version").textContent = `v${chrome.runtime.getManifest().version}`;
 render(state.view);
 renderChat(chat.view);
+void captures.load();
 void state.refresh();
 setInterval(() => void state.refresh(), CHECK_EVERY_MS);

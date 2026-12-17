@@ -122,7 +122,7 @@ export type SessionShare = { token: string,
  */
 created_at: number, };
 
-export type InboxKind = "approval_requested" | "agent_question" | "run_finished" | "run_failed" | "review_completed" | "scan_completed" | "routine_delivered" | "usage_alert";
+export type InboxKind = "approval_requested" | "agent_question" | "run_finished" | "run_failed" | "review_completed" | "scan_completed" | "routine_delivered" | "usage_alert" | "capture";
 
 export type InboxEvent = { id: string, kind: InboxKind, title: string, 
 /**

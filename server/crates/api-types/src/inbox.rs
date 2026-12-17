@@ -16,6 +16,8 @@ pub enum InboxKind {
     ScanCompleted,
     RoutineDelivered,
     UsageAlert,
+    /// A page, selection or screenshot sent from the browser extension.
+    Capture,
 }
 
 impl InboxKind {
@@ -30,6 +32,7 @@ impl InboxKind {
             Self::ScanCompleted => "scan_completed",
             Self::RoutineDelivered => "routine_delivered",
             Self::UsageAlert => "usage_alert",
+            Self::Capture => "capture",
         }
     }
 

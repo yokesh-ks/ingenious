@@ -9,8 +9,8 @@ It is a Manifest V3 extension written in TypeScript with no framework and
 no runtime dependencies, compiled by `tsc` alone
 ([ADR 0031](../../docs/decisions/0031-build-the-chrome-extension-with-typescript-and-no-framework.md)).
 So far it has a toolbar button that opens a side panel, pairing with the
-host, and chat in the panel; capture and browser actions come with the
-stories under the epic.
+host, chat in the panel, and captures from the right-click menu; browser
+actions come with the stories under the epic.
 
 ## Build and load it
 
@@ -74,6 +74,31 @@ Reading the page uses Chrome's `activeTab` grant from clicking the
 toolbar button; if Chrome hasn't granted it for the tab, the panel asks
 you to click the Ingenious button on that page and send again.
 
+## Capture a page, selection or screenshot
+
+Right-click on a page for three menu items:
+
+- **Send selection to Ingenious**, on selected text.
+- **Send page to Ingenious**: the page's title, address and text.
+- **Send screenshot to Ingenious**: the visible part of the tab, as a
+  JPEG.
+
+The click opens the side panel with the capture, where you choose where
+it goes:
+
+- **This chat**: sent as a message to the panel's chat, with the source
+  address and, for a screenshot, the image. Needs Chat turned on.
+- **A new artifact**: kept on the host as an artifact page that links to
+  the source, in a new chat named after it.
+- **The inbox**: kept the same way, and added to the Activity Inbox as a
+  Capture item that opens that chat.
+
+Nothing is captured without the click: Chrome grants the extension the
+tab through `activeTab` for that click only. The capture waits in
+`chrome.storage.session`, which Chrome clears when it closes, until you
+send or discard it. Saving uses `POST /api/captures` on the host with the
+device token, so it needs Chat turned on too.
+
 ## Checks
 
 ```sh
@@ -92,9 +117,9 @@ files, and it may ask only for the permissions on the allow-list in
 | Path | What it holds |
 | --- | --- |
 | `src/manifest.json` | The manifest, copied into `dist/` |
-| `src/background.ts` | The service worker |
+| `src/background.ts` | The service worker: the toolbar button and the right-click captures |
 | `src/sidepanel/` | The side panel page, its script and its style |
-| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream and page context |
+| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream, page context and captures |
 | `src/chrome.d.ts` | The Chrome API calls the extension makes |
 | `tools/manifest-check.ts` | The build's manifest check and permission allow-list |
 | `scripts/` | The build and lint scripts |

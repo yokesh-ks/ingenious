@@ -58,6 +58,7 @@ export async function sendMessage(
   pairing: Pairing,
   session: string,
   text: string,
+  images: readonly { name: string; media_type: string; data: string }[] = [],
 ): Promise<{ ok: true } | Failure> {
   try {
     const response = await fetcher(
@@ -65,7 +66,7 @@ export async function sendMessage(
       {
         method: "POST",
         headers: { ...auth(pairing), "content-type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(images.length > 0 ? { text, images } : { text }),
       },
     );
     if (!response.ok) return refusal(response);

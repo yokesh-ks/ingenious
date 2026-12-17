@@ -4,6 +4,7 @@
 
 import { backoff, createChat, follow, sendMessage, type StreamEnd } from "./chat.js";
 import type { Fetch, Pairing } from "./pairing.js";
+import type { Image } from "./capture.js";
 import { withPage, type PageContext } from "./page.js";
 import type { Storage } from "./store.js";
 import { EMPTY, apply, sent, unsent, type Transcript } from "./transcript.js";
@@ -94,6 +95,18 @@ export class ChatState {
       }
       page = read;
     }
+    return this.deliver(pairing, withPage(text.trim(), page), []);
+  }
+
+  /** Sends a capture to the chat (#582), as text and any screenshot. */
+  async sendCapture(text: string, images: Image[]): Promise<boolean> {
+    const pairing = this.pairing;
+    if (!pairing) return false;
+    this.set({ busy: true, error: undefined });
+    return this.deliver(pairing, text, images);
+  }
+
+  private async deliver(pairing: Pairing, message: string, images: Image[]): Promise<boolean> {
     if (!this.session) {
       const made = await createChat(this.deps.fetch, pairing);
       if (!made.ok) {
@@ -103,9 +116,8 @@ export class ChatState {
       await this.deps.storage.set({ [CHAT_KEY]: { host: pairing.host, session: made.id } });
       this.watch(made.id);
     }
-    const message = withPage(text.trim(), page);
     this.set({ transcript: sent(this.view.transcript, message) });
-    const result = await sendMessage(this.deps.fetch, pairing, this.session!, message);
+    const result = await sendMessage(this.deps.fetch, pairing, this.session!, message, images);
     if (!result.ok) {
       this.set({ busy: false, error: result.error, transcript: unsent(this.view.transcript, message) });
       return false;

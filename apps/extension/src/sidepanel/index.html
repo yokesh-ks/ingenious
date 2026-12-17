@@ -21,6 +21,25 @@
           <button id="unpair" type="button" hidden>Unpair</button>
         </div>
       </section>
+      <section id="capture" hidden aria-live="polite">
+        <h2 id="capture-title"></h2>
+        <p id="capture-source"></p>
+        <img id="capture-image" alt="" hidden />
+        <p id="capture-text" hidden></p>
+        <p id="capture-error" role="alert" hidden></p>
+        <fieldset id="capture-targets">
+          <legend>Send it to</legend>
+          <label><input type="radio" name="capture-target" value="chat" checked /> This chat</label>
+          <label><input type="radio" name="capture-target" value="artifact" /> A new artifact</label>
+          <label><input type="radio" name="capture-target" value="inbox" /> The inbox</label>
+        </fieldset>
+        <p id="capture-saved" role="status" hidden></p>
+        <div class="actions">
+          <button id="capture-open" type="button" hidden>Open it</button>
+          <button id="capture-discard" type="button">Discard</button>
+          <button id="capture-send" type="button">Send</button>
+        </div>
+      </section>
       <section id="chat" hidden>
         <ol id="messages" aria-live="polite"></ol>
         <p id="chat-error" role="alert" hidden></p>

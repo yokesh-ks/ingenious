@@ -640,7 +640,7 @@ fn needs(method: &Method, path: &str) -> Needs {
         return Needs::Capability(BotApprovals);
     }
     let reading = method == Method::GET || method == Method::HEAD;
-    if path == "/ws" || matches!(first, "chats" | "chat-folders") {
+    if path == "/ws" || matches!(first, "chats" | "chat-folders" | "captures") {
         return Needs::Capability(Chat);
     }
     if first == "sessions" && !has(&["git", "changes", "worktree", "open-in", "preview"]) {

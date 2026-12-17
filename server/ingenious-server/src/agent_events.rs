@@ -7,7 +7,7 @@ use std::{collections::VecDeque, sync::Arc, time::Duration};
 use api_types::{AgentEventMapper, SessionEnvelope};
 use axum::{
     body::Body,
-    extract::{FromRequestParts, Path, Query, State},
+    extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State},
     http::{header, request::Parts, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -24,6 +24,9 @@ use crate::{projects::ApiFailure, state::AppState};
 /// connection open.
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 
+/// The largest message body taken, room for a screenshot or two (#582).
+const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
+
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route(
@@ -36,7 +39,9 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route(
             "/sessions/{id}/agent-events/messages",
-            post(send_message).options(preflight),
+            post(send_message)
+                .options(preflight)
+                .layer(DefaultBodyLimit::max(MAX_MESSAGE_BYTES)),
         )
 }
 
@@ -72,11 +77,11 @@ fn foreign_origin(headers: &HeaderMap) -> Option<HeaderValue> {
 /// may chat, from this machine too. Requests without an `Origin`, and
 /// from the host's own pages, are unchanged.
 #[derive(Debug, Default)]
-struct CrossOrigin(Option<HeaderValue>);
+pub(crate) struct CrossOrigin(Option<HeaderValue>);
 
 impl CrossOrigin {
     /// Lets the page that asked read `response`.
-    fn expose(self, mut response: Response) -> Response {
+    pub(crate) fn expose(self, mut response: Response) -> Response {
         if let Some(origin) = self.0 {
             let headers = response.headers_mut();
             headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
@@ -116,7 +121,7 @@ impl FromRequestParts<Arc<AppState>> for CrossOrigin {
 
 /// Answers a browser's preflight. It carries no token, so it shows
 /// nothing: the request it asks about is checked when it comes.
-async fn preflight(headers: HeaderMap) -> Response {
+pub(crate) async fn preflight(headers: HeaderMap) -> Response {
     let mut response = StatusCode::NO_CONTENT.into_response();
     if let Some(origin) = foreign_origin(&headers) {
         let out = response.headers_mut();
@@ -181,6 +186,9 @@ struct Message {
     /// False sends a quick answer, with no tools offered (PRD §6.2 Chats).
     #[serde(default = "offer_tools")]
     tools: bool,
+    /// Images sent with the message, such as a captured screenshot (#582).
+    #[serde(default)]
+    images: Vec<api_types::ImageAttachment>,
 }
 
 fn offer_tools() -> bool {
@@ -200,7 +208,7 @@ async fn send_message(
 }
 
 async fn send_to(state: &AppState, id: String, message: Message) -> Result<StatusCode, ApiFailure> {
-    if message.text.trim().is_empty() {
+    if message.text.trim().is_empty() && message.images.is_empty() {
         return Err(
             ApiFailure::new(StatusCode::BAD_REQUEST, "the message is empty").code("empty_message"),
         );
@@ -213,7 +221,7 @@ async fn send_to(state: &AppState, id: String, message: Message) -> Result<Statu
             text: message.text,
             tools: message.tools,
             skill: None,
-            images: Vec::new(),
+            images: message.images,
         },
     )
     .await;
@@ -749,6 +757,21 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(empty.status(), StatusCode::BAD_REQUEST);
+        let image_only = app
+            .clone()
+            .oneshot(post_json(
+                &uri,
+                r#"{"text":"","images":[{"name":"shot.png","media_type":"image/png","data":"iVBORw0KGgo="}]}"#,
+                None,
+                None,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            image_only.status(),
+            StatusCode::ACCEPTED,
+            "a screenshot alone is a message"
+        );
         let unknown = app
             .oneshot(post_json(
                 "/sessions/nope/agent-events/messages",

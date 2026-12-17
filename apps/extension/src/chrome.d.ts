@@ -21,6 +21,8 @@ declare namespace chrome {
       openPanelOnActionClick?: boolean;
     }
     function setPanelBehavior(behavior: PanelBehavior): Promise<void>;
+    /** Must be called inside a user gesture, such as a menu click. */
+    function open(options: { windowId?: number; tabId?: number }): Promise<void>;
   }
 
   namespace storage {
@@ -34,6 +36,8 @@ declare namespace chrome {
       newValue?: unknown;
     }
     const local: StorageArea;
+    /** Kept in memory until the browser closes. */
+    const session: StorageArea;
     const onChanged: {
       addListener(callback: (changes: Record<string, StorageChange>, areaName: string) => void): void;
     };
@@ -50,10 +54,13 @@ declare namespace chrome {
   namespace tabs {
     interface Tab {
       id?: number;
+      windowId?: number;
       url?: string;
       title?: string;
     }
     function query(query: { active?: boolean; lastFocusedWindow?: boolean }): Promise<Tab[]>;
+    function captureVisibleTab(windowId: number, options: { format: "jpeg" | "png"; quality?: number }): Promise<string>;
+    function create(properties: { url: string }): Promise<Tab>;
   }
 
   namespace scripting {
@@ -64,5 +71,18 @@ declare namespace chrome {
       target: { tabId: number };
       func: () => T;
     }): Promise<InjectionResult<T>[]>;
+  }
+
+  namespace contextMenus {
+    interface OnClickData {
+      menuItemId: string | number;
+      selectionText?: string;
+      pageUrl?: string;
+    }
+    function create(properties: { id: string; title: string; contexts: string[] }): void;
+    function removeAll(): Promise<void>;
+    const onClicked: {
+      addListener(callback: (info: OnClickData, tab?: tabs.Tab) => void): void;
+    };
   }
 }

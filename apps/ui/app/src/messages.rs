@@ -34,6 +34,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("ollama_unavailable", "hostError.ollamaUnavailable"),
     ("approval_not_found", "hostError.approvalNotFound"),
     ("token_required", "hostError.tokenRequired"),
+    ("empty_message", "hostError.emptyMessage"),
+    ("invalid_capture", "hostError.invalidCapture"),
 ];
 
 /// Why a call to the host failed, for the user to read.
@@ -77,6 +79,7 @@ pub fn inbox_kind(kind: InboxKind) -> String {
         InboxKind::ScanCompleted => "inbox.inboxBell.kindScan",
         InboxKind::RoutineDelivered => "inbox.inboxBell.kindRoutine",
         InboxKind::UsageAlert => "inbox.inboxBell.kindUsage",
+        InboxKind::Capture => "inbox.inboxBell.kindCapture",
     })
 }
 

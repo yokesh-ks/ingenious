@@ -6,6 +6,7 @@ mod artifacts;
 mod backup;
 mod branches;
 mod budget;
+mod captures;
 mod chat_folders;
 mod checkpoints;
 mod code_index;

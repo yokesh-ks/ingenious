@@ -13,6 +13,7 @@ const GROUP: Record<InboxKind, Exclude<InboxFilter, "all">> = {
   scan_completed: "reviews",
   routine_delivered: "other",
   usage_alert: "other",
+  capture: "other",
 };
 
 /** The events that pass the kind filter and, when asked, are unread. */
