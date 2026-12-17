@@ -5,13 +5,21 @@ use ts_rs::TS;
 
 use crate::SessionModel;
 
-/// When a schedule repeats, in the local time zone of the machine running
-/// Ingenious. Hours run 0–23, minutes 0–59, weekdays 0 (Sunday) to 6.
+/// When a schedule runs: one of seven kinds (PRD 2.0 §10), kept as given
+/// and never turned into another kind. Times of day are in the local time
+/// zone of the machine running Ingenious. Hours run 0–23, minutes 0–59,
+/// weekdays 0 (Sunday) to 6. A value a kind does not accept is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScheduleRule {
-    /// Every hour, at `minute` past.
-    Hourly { minute: u8 },
+    /// Once, `seconds` after the rule was set.
+    After { seconds: u32 },
+    /// Once, at `at`: an RFC 3339 time with an offset
+    /// (`2027-01-05T09:00:00+05:30`), or a local date and time
+    /// (`2027-01-05T09:00`).
+    At { at: String },
+    /// Every `seconds` (60 at least), counted from when the rule was set.
+    Every { seconds: u32 },
     /// Every day at `hour`:`minute`.
     Daily { hour: u8, minute: u8 },
     /// Every week on `weekday` at `hour`:`minute`.
@@ -19,6 +27,10 @@ pub enum ScheduleRule {
     /// A standard five-field cron expression: minute, hour, day of month,
     /// month and day of week.
     Cron { expression: String },
+    /// An iCalendar (RFC 5545) recurrence rule such as
+    /// `FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0`, starting at `start`,
+    /// a local date and time (`2027-01-04T09:00`).
+    Rrule { rrule: String, start: String },
 }
 
 /// A prompt that runs as a new chat at each due time. Times are
@@ -35,7 +47,11 @@ pub struct Schedule {
     pub paused: bool,
     #[ts(type = "number")]
     pub created_at: i64,
-    /// When it next runs; `None` while paused.
+    /// When the rule was last set, which `after` and `every` count from.
+    #[ts(type = "number")]
+    pub rule_set_at: i64,
+    /// When it next runs; `None` while paused or once a rule that runs
+    /// once (`after`, `at`, or an `rrule` that ends) has no time left.
     #[ts(type = "number | null")]
     pub next_run_at: Option<i64>,
 }

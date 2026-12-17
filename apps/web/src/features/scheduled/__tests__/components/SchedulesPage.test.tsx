@@ -20,6 +20,7 @@ const digest: Schedule = {
   folder_id: null,
   paused: false,
   created_at: 1,
+  rule_set_at: 1,
   next_run_at: NEXT,
 };
 

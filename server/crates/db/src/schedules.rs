@@ -16,6 +16,8 @@ pub struct ScheduleRow {
     pub paused: bool,
     /// Milliseconds since the Unix epoch.
     pub created_at: i64,
+    /// When the rule was last set, in milliseconds since the Unix epoch.
+    pub rule_set_at: i64,
     /// `None` while paused.
     pub next_run_at: Option<i64>,
 }
@@ -41,11 +43,12 @@ type ScheduleTuple = (
     Option<String>,
     bool,
     i64,
+    i64,
     Option<i64>,
 );
 
 const SCHEDULE_COLUMNS: &str = "id, name, prompt, rule, provider, model, effort, folder_id, \
-     paused, created_at, next_run_at";
+     paused, created_at, rule_set_at, next_run_at";
 
 fn schedule(row: ScheduleTuple) -> ScheduleRow {
     let (
@@ -59,6 +62,7 @@ fn schedule(row: ScheduleTuple) -> ScheduleRow {
         folder_id,
         paused,
         created_at,
+        rule_set_at,
         next_run_at,
     ) = row;
     ScheduleRow {
@@ -74,6 +78,7 @@ fn schedule(row: ScheduleTuple) -> ScheduleRow {
         folder_id,
         paused,
         created_at,
+        rule_set_at,
         next_run_at,
     }
 }
@@ -86,8 +91,8 @@ pub async fn create_schedule(
 ) -> Result<ScheduleRow, DbError> {
     let row: ScheduleTuple = sqlx::query_as(&format!(
         "INSERT INTO schedules (id, name, prompt, rule, provider, model, effort, folder_id,
-                                paused, created_at, next_run_at)
-         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?9)
+                                paused, created_at, rule_set_at, next_run_at)
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?8, ?9)
          RETURNING {SCHEDULE_COLUMNS}"
     ))
     .bind(fields.name)
@@ -124,17 +129,18 @@ pub async fn get_schedule(pool: &SqlitePool, id: &str) -> Result<Option<Schedule
     Ok(row.map(schedule))
 }
 
-/// Replaces a schedule's fields and next run time; false when it does not
-/// exist.
+/// Replaces a schedule's fields, when its rule was set and its next run
+/// time; false when it does not exist.
 pub async fn update_schedule(
     pool: &SqlitePool,
     id: &str,
     fields: ScheduleFields<'_>,
+    rule_set_at: i64,
     next_run_at: Option<i64>,
 ) -> Result<bool, DbError> {
     let done = sqlx::query(
         "UPDATE schedules SET name = ?2, prompt = ?3, rule = ?4, provider = ?5, model = ?6,
-                              effort = ?7, folder_id = ?8, next_run_at = ?9
+                              effort = ?7, folder_id = ?8, next_run_at = ?9, rule_set_at = ?10
          WHERE id = ?1",
     )
     .bind(id)
@@ -146,6 +152,7 @@ pub async fn update_schedule(
     .bind(&fields.model.effort)
     .bind(fields.folder_id)
     .bind(next_run_at)
+    .bind(rule_set_at)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() == 1)

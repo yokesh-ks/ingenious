@@ -225,6 +225,28 @@ pub fn relative(millis: i64) -> String {
     i18n::formats::relative(current(), (millis - now_millis()).div_euclid(1000))
 }
 
+/// A time a person typed or a rule holds, either an RFC 3339 time with an
+/// offset or a local date and time, as a date and time input holds it in
+/// this device's time zone (`2027-01-05T09:00`).
+pub fn input_date_time(text: &str) -> Option<String> {
+    let text = text.trim();
+    let local = match text.parse::<jiff::Timestamp>() {
+        Ok(instant) => jiff::tz::TimeZone::system().to_datetime(instant),
+        Err(_) => text.parse::<jiff::civil::DateTime>().ok()?,
+    };
+    Some(local.strftime("%Y-%m-%dT%H:%M").to_string())
+}
+
+/// The host time (milliseconds since 1970 UTC) of a time
+/// [`input_date_time`] reads.
+pub fn input_millis(text: &str) -> Option<i64> {
+    let local: jiff::civil::DateTime = input_date_time(text)?.parse().ok()?;
+    local
+        .to_zoned(jiff::tz::TimeZone::system())
+        .ok()
+        .map(|zoned| zoned.timestamp().as_millisecond())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

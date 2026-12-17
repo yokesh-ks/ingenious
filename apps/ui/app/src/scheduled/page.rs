@@ -351,7 +351,8 @@ fn ScheduleItem(
                     p { class: SMALL, "{describe_rule(&schedule.rule)} · {model}" }
                     p { class: "text-xs",
                         match schedule.next_run_at {
-                            None => rsx! { {t("scheduled.schedulesPage.noNextRunWhilePaused")} },
+                            None if schedule.paused => rsx! { {t("scheduled.schedulesPage.noNextRunWhilePaused")} },
+                            None => rsx! { {t("scheduled.schedulesPage.noMoreRuns")} },
                             Some(at) => rsx! {
                                 {t("scheduled.schedulesPage.nextRun")}
                                 " "

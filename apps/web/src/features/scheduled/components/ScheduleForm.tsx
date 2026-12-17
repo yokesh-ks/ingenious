@@ -12,13 +12,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClass } from "@/features/sandbox/components/ModelFields";
 import ModelPicker from "@/features/sandbox/components/ModelPicker";
-import { type MessageKey, t } from "@/i18n";
-import { clockTime, weekdays } from "../model/rules";
+import { type MessageKey, t, tCount } from "@/i18n";
+import { clockTime, describeRule, weekdays } from "../model/rules";
 
 type RuleKind = ScheduleRule["kind"];
 
+/** The kinds this form edits. A schedule of another kind keeps its rule
+ * as it is unless another kind is picked. */
 const KINDS: { kind: RuleKind; label: MessageKey }[] = [
-  { kind: "hourly", label: "scheduled.kind.hourly" },
+  { kind: "every", label: "scheduled.kind.every" },
   { kind: "daily", label: "scheduled.kind.daily" },
   { kind: "weekly", label: "scheduled.kind.weekly" },
   { kind: "cron", label: "scheduled.kind.cron" },
@@ -47,10 +49,17 @@ interface ScheduleFormProps {
 /** The fields of a rule's form, kept for every kind so switching back and
  * forth loses nothing. */
 function ruleFields(rule: ScheduleRule | undefined) {
-  const fields = { kind: "daily" as RuleKind, minute: 0, time: "09:00", weekday: 1, cron: "" };
+  const fields = {
+    kind: "daily" as RuleKind,
+    minutes: 60,
+    time: "09:00",
+    weekday: 1,
+    cron: "",
+    original: rule,
+  };
   if (!rule) return fields;
   fields.kind = rule.kind;
-  if (rule.kind === "hourly") fields.minute = rule.minute;
+  if (rule.kind === "every") fields.minutes = Math.max(1, Math.round(rule.seconds / 60));
   if (rule.kind === "daily" || rule.kind === "weekly") {
     fields.time = clockTime(rule.hour, rule.minute);
   }
@@ -62,14 +71,17 @@ function ruleFields(rule: ScheduleRule | undefined) {
 function buildRule(fields: ReturnType<typeof ruleFields>): ScheduleRule {
   const [hour, minute] = fields.time.split(":").map(Number);
   switch (fields.kind) {
-    case "hourly":
-      return { kind: "hourly", minute: fields.minute };
+    case "every":
+      return { kind: "every", seconds: fields.minutes * 60 };
     case "daily":
       return { kind: "daily", hour, minute };
     case "weekly":
       return { kind: "weekly", weekday: fields.weekday, hour, minute };
     case "cron":
       return { kind: "cron", expression: fields.cron.trim() };
+    default:
+      // A kind this form does not edit: the rule stays as it was.
+      return fields.original as ScheduleRule;
   }
 }
 
@@ -98,7 +110,8 @@ export default function ScheduleForm({
     prompt.trim() !== "" &&
     model !== null &&
     (rule.kind !== "cron" || rule.cron.trim() !== "") &&
-    (rule.kind === "hourly" || rule.kind === "cron" || rule.time !== "");
+    (rule.kind === "every" ? rule.minutes >= 1 : true) &&
+    (rule.kind !== "daily" && rule.kind !== "weekly" ? true : rule.time !== "");
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -143,6 +156,9 @@ export default function ScheduleForm({
             value={rule.kind}
             onChange={(e) => setRule({ ...rule, kind: e.target.value as RuleKind })}
           >
+            {rule.original && !KINDS.some((k) => k.kind === rule.original?.kind) && (
+              <option value={rule.original.kind}>{describeRule(rule.original)}</option>
+            )}
             {KINDS.map(({ kind, label }) => (
               <option key={kind} value={kind}>
                 {t(label)}
@@ -150,20 +166,20 @@ export default function ScheduleForm({
             ))}
           </select>
         </label>
-        {rule.kind === "hourly" && (
+        {rule.kind === "every" && (
           <div className="flex flex-col gap-1 text-sm">
-            <label htmlFor={`${id}-minute`}>{t("scheduled.scheduleForm.minutesPastTheHour")}</label>
+            <label htmlFor={`${id}-minutes`}>{t("scheduled.scheduleForm.interval")}</label>
             <Input
-              id={`${id}-minute`}
+              id={`${id}-minutes`}
               type="number"
-              min={0}
-              max={59}
+              min={1}
               className="w-24"
-              value={rule.minute}
-              onChange={(e) =>
-                setRule({ ...rule, minute: Math.min(59, Math.max(0, Number(e.target.value))) })
-              }
+              value={rule.minutes}
+              onChange={(e) => setRule({ ...rule, minutes: Math.max(0, Number(e.target.value)) })}
             />{" "}
+            <span className="text-xs text-muted-foreground">
+              {tCount("scheduled.unit.minutes", rule.minutes)}
+            </span>
           </div>
         )}
         {rule.kind === "weekly" && (

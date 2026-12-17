@@ -7,7 +7,7 @@ pub mod page;
 
 use protocol::types::{ModelCatalog, ScheduleRule, SessionModel};
 
-use crate::i18n::{date, date_time, t, tf, time};
+use crate::i18n::{date, date_time, input_date_time, input_millis, t, tf, time, tn};
 
 const WEEKDAY_KEYS: [&str; 7] = [
     "common.weekday.sunday",
@@ -29,14 +29,26 @@ pub fn clock_time(hour: u8, minute: u8) -> String {
     format!("{hour:02}:{minute:02}")
 }
 
-/// A repeat rule in words, such as "Every day at 09:00".
+/// A length of time in its largest whole unit, such as "90 minutes" or
+/// "2 days".
+pub fn span(seconds: u32) -> String {
+    let (unit, amount) = Unit::largest(seconds);
+    tn(unit.key(), i64::from(amount), &[])
+}
+
+/// A timing rule in words, such as "Every day at 09:00".
 pub fn describe_rule(rule: &ScheduleRule) -> String {
     match rule {
-        ScheduleRule::Hourly { minute: 0 } => t("scheduled.rule.everyHourOnTheHour"),
-        ScheduleRule::Hourly { minute } => tf(
-            "scheduled.rule.everyHourAt",
-            &[("minute", &minute.to_string())],
-        ),
+        ScheduleRule::After { seconds } => {
+            tf("scheduled.rule.after", &[("delay", &span(*seconds))])
+        }
+        ScheduleRule::At { at } => {
+            let when = input_millis(at).map_or_else(|| at.clone(), date_time);
+            tf("scheduled.rule.at", &[("time", &when)])
+        }
+        ScheduleRule::Every { seconds } => {
+            tf("scheduled.rule.every", &[("interval", &span(*seconds))])
+        }
         ScheduleRule::Daily { hour, minute } => tf(
             "scheduled.rule.everyDayAt",
             &[("time", &clock_time(*hour, *minute))],
@@ -58,6 +70,7 @@ pub fn describe_rule(rule: &ScheduleRule) -> String {
         ScheduleRule::Cron { expression } => {
             tf("scheduled.rule.cron", &[("expression", expression)])
         }
+        ScheduleRule::Rrule { rrule, .. } => tf("scheduled.rule.rrule", &[("rrule", rrule)]),
     }
 }
 
@@ -110,30 +123,47 @@ pub fn model_name(catalog: Option<&ModelCatalog>, model: &SessionModel) -> Strin
 /// A rule's kind, as the form's picker names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleKind {
-    Hourly,
+    After,
+    At,
+    Every,
     Daily,
     Weekly,
     Cron,
+    Rrule,
 }
 
 impl RuleKind {
-    pub const ALL: [RuleKind; 4] = [Self::Hourly, Self::Daily, Self::Weekly, Self::Cron];
+    pub const ALL: [RuleKind; 7] = [
+        Self::After,
+        Self::At,
+        Self::Every,
+        Self::Daily,
+        Self::Weekly,
+        Self::Cron,
+        Self::Rrule,
+    ];
 
     pub fn value(self) -> &'static str {
         match self {
-            Self::Hourly => "hourly",
+            Self::After => "after",
+            Self::At => "at",
+            Self::Every => "every",
             Self::Daily => "daily",
             Self::Weekly => "weekly",
             Self::Cron => "cron",
+            Self::Rrule => "rrule",
         }
     }
 
     pub fn label(self) -> String {
         t(match self {
-            Self::Hourly => "scheduled.kind.hourly",
+            Self::After => "scheduled.kind.after",
+            Self::At => "scheduled.kind.at",
+            Self::Every => "scheduled.kind.every",
             Self::Daily => "scheduled.kind.daily",
             Self::Weekly => "scheduled.kind.weekly",
             Self::Cron => "scheduled.kind.cron",
+            Self::Rrule => "scheduled.kind.rrule",
         })
     }
 
@@ -142,32 +172,106 @@ impl RuleKind {
     }
 }
 
+/// The unit a delay or an interval is given in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    Minutes,
+    Hours,
+    Days,
+}
+
+impl Unit {
+    pub const ALL: [Unit; 3] = [Self::Minutes, Self::Hours, Self::Days];
+
+    pub fn seconds(self) -> u32 {
+        match self {
+            Self::Minutes => 60,
+            Self::Hours => 3_600,
+            Self::Days => 86_400,
+        }
+    }
+
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::Minutes => "minutes",
+            Self::Hours => "hours",
+            Self::Days => "days",
+        }
+    }
+
+    /// The counted text's base key, such as `scheduled.unit.minutes`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Minutes => "scheduled.unit.minutes",
+            Self::Hours => "scheduled.unit.hours",
+            Self::Days => "scheduled.unit.days",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|unit| unit.value() == value)
+    }
+
+    /// The largest unit `seconds` is a whole number of, and that number; a
+    /// length under a minute, or not in whole minutes, counts in minutes
+    /// rounded up.
+    pub fn largest(seconds: u32) -> (Self, u32) {
+        for unit in [Self::Days, Self::Hours] {
+            if seconds >= unit.seconds() && seconds.is_multiple_of(unit.seconds()) {
+                return (unit, seconds / unit.seconds());
+            }
+        }
+        (Self::Minutes, seconds.div_ceil(60).max(1))
+    }
+}
+
 /// A rule's form fields, kept for every kind so switching back and forth
 /// loses nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuleFields {
     pub kind: RuleKind,
-    pub minute: u8,
+    /// How many `unit`s a delay or an interval lasts.
+    pub amount: u32,
+    pub unit: Unit,
+    /// `YYYY-MM-DDTHH:MM`, as a date and time input holds it.
+    pub at: String,
     /// `HH:MM`, as a time input holds it.
     pub time: String,
     pub weekday: u8,
     pub cron: String,
+    pub rrule: String,
+    /// When the recurrence starts, as `at` is held.
+    pub start: String,
 }
 
 impl RuleFields {
     pub fn of(rule: Option<&ScheduleRule>) -> Self {
         let mut fields = Self {
             kind: RuleKind::Daily,
-            minute: 0,
+            amount: 1,
+            unit: Unit::Hours,
+            at: String::new(),
             time: "09:00".into(),
             weekday: 1,
             cron: String::new(),
+            rrule: String::new(),
+            start: String::new(),
         };
         match rule {
             None => {}
-            Some(ScheduleRule::Hourly { minute }) => {
-                fields.kind = RuleKind::Hourly;
-                fields.minute = *minute;
+            Some(ScheduleRule::After { seconds }) | Some(ScheduleRule::Every { seconds }) => {
+                fields.kind = if matches!(rule, Some(ScheduleRule::After { .. })) {
+                    RuleKind::After
+                } else {
+                    RuleKind::Every
+                };
+                let (unit, amount) = Unit::largest(*seconds);
+                fields.unit = unit;
+                fields.amount = amount;
+            }
+            Some(ScheduleRule::At { at }) => {
+                fields.kind = RuleKind::At;
+                fields.at = input_date_time(at).unwrap_or_else(|| at.clone());
             }
             Some(ScheduleRule::Daily { hour, minute }) => {
                 fields.time = clock_time(*hour, *minute);
@@ -185,6 +289,11 @@ impl RuleFields {
                 fields.kind = RuleKind::Cron;
                 fields.cron = expression.clone();
             }
+            Some(ScheduleRule::Rrule { rrule, start }) => {
+                fields.kind = RuleKind::Rrule;
+                fields.rrule = rrule.clone();
+                fields.start = input_date_time(start).unwrap_or_else(|| start.clone());
+            }
         }
         fields
     }
@@ -197,12 +306,29 @@ impl RuleFields {
         Some((hour, minute))
     }
 
-    /// The rule the fields make, when they make one.
+    fn seconds(&self) -> Option<u32> {
+        self.amount
+            .checked_mul(self.unit.seconds())
+            .filter(|s| *s > 0)
+    }
+
+    /// A date and time field's text, when it holds one.
+    fn local(text: &str) -> Option<String> {
+        let text = text.trim();
+        (input_date_time(text).as_deref() == Some(text)).then(|| text.to_owned())
+    }
+
+    /// The rule the fields make, when they make one. The host checks the
+    /// values and refuses any its kind does not accept.
     pub fn rule(&self) -> Option<ScheduleRule> {
         match self.kind {
-            RuleKind::Hourly => Some(ScheduleRule::Hourly {
-                minute: self.minute.min(59),
-            }),
+            RuleKind::After => self
+                .seconds()
+                .map(|seconds| ScheduleRule::After { seconds }),
+            RuleKind::Every => self
+                .seconds()
+                .map(|seconds| ScheduleRule::Every { seconds }),
+            RuleKind::At => Self::local(&self.at).map(|at| ScheduleRule::At { at }),
             RuleKind::Daily => self
                 .clock()
                 .map(|(hour, minute)| ScheduleRule::Daily { hour, minute }),
@@ -217,6 +343,14 @@ impl RuleFields {
                     expression: expression.to_owned(),
                 })
             }
+            RuleKind::Rrule => {
+                let rrule = self.rrule.trim();
+                let start = Self::local(&self.start)?;
+                (!rrule.is_empty()).then(|| ScheduleRule::Rrule {
+                    rrule: rrule.to_owned(),
+                    start,
+                })
+            }
         }
     }
 }
@@ -228,12 +362,16 @@ mod tests {
     #[test]
     fn rules_read_as_words() {
         assert_eq!(
-            describe_rule(&ScheduleRule::Hourly { minute: 0 }),
-            "Every hour, on the hour"
+            describe_rule(&ScheduleRule::After { seconds: 5_400 }),
+            "Once, 90 minutes after it was set"
         );
         assert_eq!(
-            describe_rule(&ScheduleRule::Hourly { minute: 15 }),
-            "Every hour at 15 past"
+            describe_rule(&ScheduleRule::Every { seconds: 7_200 }),
+            "Every 2 hours"
+        );
+        assert_eq!(
+            describe_rule(&ScheduleRule::Every { seconds: 86_400 }),
+            "Every 1 day"
         );
         assert_eq!(
             describe_rule(&ScheduleRule::Daily { hour: 9, minute: 5 }),
@@ -253,6 +391,19 @@ mod tests {
             }),
             "Cron: */30 * * * *"
         );
+        assert_eq!(
+            describe_rule(&ScheduleRule::Rrule {
+                rrule: "FREQ=WEEKLY;BYDAY=MO".into(),
+                start: "2027-01-04T09:00".into()
+            }),
+            "Recurrence: FREQ=WEEKLY;BYDAY=MO"
+        );
+        assert!(
+            describe_rule(&ScheduleRule::At {
+                at: "2027-01-05T09:00".into()
+            })
+            .starts_with("Once, on ")
+        );
     }
 
     #[test]
@@ -266,7 +417,13 @@ mod tests {
     #[test]
     fn the_fields_round_trip_every_rule() {
         for rule in [
-            ScheduleRule::Hourly { minute: 30 },
+            ScheduleRule::After { seconds: 1_800 },
+            ScheduleRule::Every {
+                seconds: 3 * 86_400,
+            },
+            ScheduleRule::At {
+                at: "2027-01-05T09:00".into(),
+            },
             ScheduleRule::Daily {
                 hour: 7,
                 minute: 45,
@@ -279,9 +436,21 @@ mod tests {
             ScheduleRule::Cron {
                 expression: "0 9 * * 1-5".into(),
             },
+            ScheduleRule::Rrule {
+                rrule: "FREQ=MONTHLY;BYDAY=-1FR".into(),
+                start: "2027-01-29T17:00".into(),
+            },
         ] {
             assert_eq!(RuleFields::of(Some(&rule)).rule(), Some(rule));
         }
+    }
+
+    #[test]
+    fn a_length_is_shown_in_its_largest_whole_unit() {
+        assert_eq!(Unit::largest(90 * 60), (Unit::Minutes, 90));
+        assert_eq!(Unit::largest(7_200), (Unit::Hours, 2));
+        assert_eq!(Unit::largest(2 * 86_400), (Unit::Days, 2));
+        assert_eq!(Unit::largest(30), (Unit::Minutes, 1));
     }
 
     #[test]
@@ -296,7 +465,16 @@ mod tests {
         fields.kind = RuleKind::Cron;
         fields.cron = "   ".into();
         assert_eq!(fields.rule(), None);
+        fields.kind = RuleKind::Every;
+        fields.amount = 0;
+        assert_eq!(fields.rule(), None);
+        fields.kind = RuleKind::At;
+        fields.at = "tomorrow".into();
+        assert_eq!(fields.rule(), None);
+        fields.kind = RuleKind::Rrule;
+        fields.rrule = "FREQ=DAILY".into();
+        assert_eq!(fields.rule(), None, "a recurrence needs its start");
         assert_eq!(RuleKind::parse("weekly"), Some(RuleKind::Weekly));
-        assert_eq!(RuleKind::parse("yearly"), None);
+        assert_eq!(RuleKind::parse("hourly"), None);
     }
 }

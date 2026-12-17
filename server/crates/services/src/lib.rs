@@ -7,6 +7,7 @@ pub mod interface;
 pub mod log;
 pub mod office;
 pub mod projects;
+pub mod rrule;
 pub mod schedules;
 pub mod secrets;
 pub mod stats;

@@ -3,8 +3,8 @@
 use dioxus::prelude::*;
 use protocol::types::{ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule};
 
-use super::{RuleFields, RuleKind, weekdays};
-use crate::i18n::{t, tf};
+use super::{RuleFields, RuleKind, Unit, weekdays};
+use crate::i18n::{t, tf, tn};
 use crate::settings::models::ModelFields;
 use crate::settings::{Failure, INPUT, OUTLINE, PRIMARY, SELECT};
 
@@ -112,19 +112,49 @@ pub fn ScheduleForm(
                         }
                     }
                 }
-                if kind == RuleKind::Hourly {
+                if matches!(kind, RuleKind::After | RuleKind::Every) {
                     label { class: FIELD,
-                        {t("scheduled.scheduleForm.minutesPastTheHour")}
+                        if kind == RuleKind::After {
+                            {t("scheduled.scheduleForm.delay")}
+                        } else {
+                            {t("scheduled.scheduleForm.interval")}
+                        }
                         input {
                             class: NARROW,
                             r#type: "number",
-                            min: 0,
-                            max: 59,
-                            value: "{fields.minute}",
+                            min: 1,
+                            value: "{fields.amount}",
                             oninput: move |e| {
-                                let minute = e.value().trim().parse::<u8>().unwrap_or(0).min(59);
-                                rule.write().minute = minute;
+                                rule.write().amount = e.value().trim().parse::<u32>().unwrap_or(0);
                             },
+                        }
+                    }
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.unit")}
+                        select {
+                            class: SELECT,
+                            value: fields.unit.value(),
+                            onchange: move |e| {
+                                if let Some(unit) = Unit::parse(&e.value()) {
+                                    rule.write().unit = unit;
+                                }
+                            },
+                            for unit in Unit::ALL {
+                                option { key: "{unit.value()}", value: unit.value(),
+                                    {tn(unit.key(), 2, &[])}
+                                }
+                            }
+                        }
+                    }
+                }
+                if kind == RuleKind::At {
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.dateAndTime")}
+                        input {
+                            class: INPUT,
+                            r#type: "datetime-local",
+                            value: "{fields.at}",
+                            oninput: move |e| rule.write().at = e.value(),
                         }
                     }
                 }
@@ -156,6 +186,27 @@ pub fn ScheduleForm(
                         }
                     }
                 }
+                if kind == RuleKind::Rrule {
+                    label { class: "flex min-w-60 flex-1 flex-col gap-1 text-sm",
+                        {t("scheduled.scheduleForm.recurrenceRule")}
+                        input {
+                            class: MONO,
+                            // i18n: not translatable (an iCalendar rule).
+                            placeholder: "FREQ=WEEKLY;BYDAY=MO,WE",
+                            value: "{fields.rrule}",
+                            oninput: move |e| rule.write().rrule = e.value(),
+                        }
+                    }
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.starts")}
+                        input {
+                            class: INPUT,
+                            r#type: "datetime-local",
+                            value: "{fields.start}",
+                            oninput: move |e| rule.write().start = e.value(),
+                        }
+                    }
+                }
                 if kind == RuleKind::Cron {
                     label { class: "flex min-w-60 flex-1 flex-col gap-1 text-sm",
                         {t("scheduled.scheduleForm.cronExpression")}
@@ -170,6 +221,12 @@ pub fn ScheduleForm(
             }
             if kind == RuleKind::Cron {
                 p { class: HINT, {t("scheduled.scheduleForm.fiveFieldsMinuteHourDay")} }
+            }
+            if kind == RuleKind::Rrule {
+                p { class: HINT, {t("scheduled.scheduleForm.recurrenceHint")} }
+            }
+            if kind == RuleKind::Every {
+                p { class: HINT, {t("scheduled.scheduleForm.intervalHint")} }
             }
             if let Some(value) = model() {
                 div { class: "flex flex-col gap-1.5 text-sm",

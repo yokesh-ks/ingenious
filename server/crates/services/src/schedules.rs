@@ -1,11 +1,14 @@
-//! Scheduled chats (PRD §6.2 Scheduled chats): schedules, their repeat
-//! rules and when each next runs.
+//! Scheduled chats (PRD §6.2 Scheduled chats, PRD 2.0 §10): schedules,
+//! their timing rules and when each next runs.
 //!
-//! Every rule is a five-field cron expression in the local time zone; the
-//! presets (hourly, daily, weekly) are written as one. Around a change of
-//! the clocks, a time that does not exist (clocks go forward) runs as soon
-//! as the clocks have gone forward, at the same distance past, and a time
-//! that happens twice (clocks go back) runs once, the first time.
+//! A rule is one of seven kinds, kept as given: `after` and `at` run once,
+//! `every` repeats at a fixed interval from when the rule was set, `daily`
+//! and `weekly` at a time of day, `cron` by a five-field expression and
+//! `rrule` by an iCalendar recurrence rule. Times of day are in the local
+//! time zone. Around a change of the clocks, a time that does not exist
+//! (clocks go forward) runs as soon as the clocks have gone forward, at the
+//! same distance past, and a time that happens twice (clocks go back) runs
+//! once, the first time.
 
 use api_types::{
     CreateScheduleRequest, PresentedFile, ReasoningEffort, Schedule, ScheduleRule, ScheduleRun,
@@ -19,6 +22,8 @@ use jiff::civil::DateTime;
 pub use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use sqlx::SqlitePool;
+
+use crate::rrule::Rrule;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ScheduleError {
@@ -239,11 +244,27 @@ fn next_minute(dt: DateTime) -> Option<DateTime> {
     }
 }
 
-/// A rule as the cron expression it stands for.
-pub fn rule_cron(rule: &ScheduleRule) -> Result<Cron, String> {
+/// The shortest gap between two runs of an `every` rule.
+pub const MIN_INTERVAL_SECONDS: u32 = 60;
+
+fn time_of_day(hour: u8, minute: u8) -> Result<(), String> {
+    if hour > 23 {
+        return Err(format!("hour {hour} is out of range 0–23"));
+    }
+    if minute > 59 {
+        return Err(format!("minute {minute} is out of range 0–59"));
+    }
+    Ok(())
+}
+
+/// The cron expression a `daily` or `weekly` rule's times are worked out
+/// with; the rule itself stays as given.
+fn clock_cron(rule: &ScheduleRule) -> Result<Option<Cron>, String> {
     let expression = match rule {
-        ScheduleRule::Hourly { minute } => format!("{minute} * * * *"),
-        ScheduleRule::Daily { hour, minute } => format!("{minute} {hour} * * *"),
+        ScheduleRule::Daily { hour, minute } => {
+            time_of_day(*hour, *minute)?;
+            format!("{minute} {hour} * * *")
+        }
         ScheduleRule::Weekly {
             weekday,
             hour,
@@ -254,29 +275,110 @@ pub fn rule_cron(rule: &ScheduleRule) -> Result<Cron, String> {
                     "weekday {weekday} is out of range 0–6 (Sunday to Saturday)"
                 ));
             }
+            time_of_day(*hour, *minute)?;
             format!("{minute} {hour} * * {weekday}")
         }
         ScheduleRule::Cron { expression } => expression.clone(),
+        _ => return Ok(None),
     };
-    Cron::parse(&expression)
+    Cron::parse(&expression).map(Some)
 }
 
-/// When a schedule with `rule` next runs after `after_ms`.
-pub fn next_run(rule: &ScheduleRule, after_ms: i64, tz: &TimeZone) -> Result<i64, ScheduleError> {
-    rule_cron(rule)
-        .map_err(ScheduleError::Invalid)?
-        .next_after(after_ms, tz)
-        .ok_or_else(|| ScheduleError::Invalid("this repeat rule never runs".into()))
+/// An `at` time: an RFC 3339 time with an offset, or a local date and time.
+pub fn at_time(text: &str, tz: &TimeZone) -> Result<i64, String> {
+    let text = text.trim();
+    if let Ok(instant) = text.parse::<Timestamp>() {
+        return Ok(instant.as_millisecond());
+    }
+    let local: DateTime = text.parse().map_err(|_| {
+        format!(
+            "\"{text}\" is not a time: give a date and time such as 2027-01-05T09:00, with an \
+             offset such as +05:30 if it is not local"
+        )
+    })?;
+    tz.to_ambiguous_timestamp(local)
+        .compatible()
+        .map(|t| t.as_millisecond())
+        .map_err(|e| e.to_string())
 }
 
-fn schedule(row: ScheduleRow) -> Schedule {
-    let rule = serde_json::from_str(&row.rule).unwrap_or_else(|err| {
-        tracing::warn!(%err, id = %row.id, "a stored schedule has an unreadable rule");
-        ScheduleRule::Cron {
-            expression: row.rule.clone(),
+fn rrule_parts(rrule: &str, start: &str) -> Result<(Rrule, DateTime), String> {
+    let rule: Rrule = rrule.parse()?;
+    let start: DateTime = start.trim().parse().map_err(|_| {
+        format!("the start \"{start}\" is not a local date and time such as 2027-01-04T09:00")
+    })?;
+    Ok((rule, start))
+}
+
+/// Checks that a rule's values are ones its kind accepts. A value it does
+/// not accept is refused, never turned into another kind.
+pub fn check_rule(rule: &ScheduleRule, tz: &TimeZone) -> Result<(), String> {
+    match rule {
+        ScheduleRule::After { seconds } if *seconds == 0 => {
+            Err("an after rule needs at least one second".into())
         }
-    });
-    Schedule {
+        ScheduleRule::Every { seconds } if *seconds < MIN_INTERVAL_SECONDS => Err(format!(
+            "an every rule repeats at most once a minute ({MIN_INTERVAL_SECONDS} seconds), not \
+             every {seconds}"
+        )),
+        ScheduleRule::After { .. } | ScheduleRule::Every { .. } => Ok(()),
+        ScheduleRule::At { at } => at_time(at, tz).map(|_| ()),
+        ScheduleRule::Rrule { rrule, start } => rrule_parts(rrule, start).map(|_| ()),
+        _ => clock_cron(rule).map(|_| ()),
+    }
+}
+
+/// When a schedule with `rule`, set at `set_at`, next runs after
+/// `after_ms`; `None` when it has no time left (a rule that runs once and
+/// has, or an `rrule` that has ended).
+pub fn next_run(
+    rule: &ScheduleRule,
+    set_at: i64,
+    after_ms: i64,
+    tz: &TimeZone,
+) -> Result<Option<i64>, ScheduleError> {
+    check_rule(rule, tz).map_err(ScheduleError::Invalid)?;
+    let later = |at: i64| (at > after_ms).then_some(at);
+    Ok(match rule {
+        ScheduleRule::After { seconds } => later(set_at + i64::from(*seconds) * 1000),
+        ScheduleRule::At { at } => later(at_time(at, tz).map_err(ScheduleError::Invalid)?),
+        ScheduleRule::Every { seconds } => {
+            let step = i64::from(*seconds) * 1000;
+            let steps = if after_ms < set_at {
+                1
+            } else {
+                (after_ms - set_at) / step + 1
+            };
+            Some(set_at + steps * step)
+        }
+        ScheduleRule::Rrule { rrule, start } => {
+            let (rule, start) = rrule_parts(rrule, start).map_err(ScheduleError::Invalid)?;
+            rule.next_after(start, after_ms, tz)
+        }
+        // A clock rule repeats for ever, so no next time means none at all.
+        _ => {
+            match clock_cron(rule).map_err(ScheduleError::Invalid)? {
+                Some(cron) => Some(cron.next_after(after_ms, tz).ok_or_else(|| {
+                    ScheduleError::Invalid("this cron expression never runs".into())
+                })?),
+                None => None,
+            }
+        }
+    })
+}
+
+/// The first run of a rule set at `now`; refused when it would never run.
+fn first_run(rule: &ScheduleRule, now: i64, tz: &TimeZone) -> Result<i64, ScheduleError> {
+    next_run(rule, now, now, tz)?
+        .ok_or_else(|| ScheduleError::Invalid("this rule has no time left to run".into()))
+}
+
+fn schedule(row: ScheduleRow) -> Result<Schedule, ScheduleError> {
+    let rule = serde_json::from_str(&row.rule).map_err(|err| {
+        tracing::warn!(%err, id = %row.id, "a stored schedule has an unreadable rule");
+        ScheduleError::Invalid(format!("the schedule's stored rule cannot be read: {err}"))
+    })?;
+    Ok(Schedule {
         id: row.id,
         name: row.name,
         prompt: row.prompt,
@@ -293,8 +395,9 @@ fn schedule(row: ScheduleRow) -> Schedule {
         folder_id: row.folder_id,
         paused: row.paused,
         created_at: row.created_at,
+        rule_set_at: row.rule_set_at,
         next_run_at: row.next_run_at,
-    }
+    })
 }
 
 fn stored_model(model: &SessionModel) -> SessionModelRow {
@@ -328,7 +431,7 @@ pub async fn create_schedule(
 ) -> Result<Schedule, ScheduleError> {
     let name = required(&request.name, "name")?;
     let prompt = required(&request.prompt, "prompt")?;
-    let next = next_run(&request.rule, now, tz)?;
+    let next = first_run(&request.rule, now, tz)?;
     let model = stored_model(&request.model);
     let rule = rule_json(&request.rule);
     let row = db::schedules::create_schedule(
@@ -344,20 +447,24 @@ pub async fn create_schedule(
         next,
     )
     .await?;
-    Ok(schedule(row))
+    schedule(row)
 }
 
-/// Every schedule, oldest first.
+/// Every schedule, oldest first. One whose stored rule cannot be read is
+/// left out.
 pub async fn list_schedules(pool: &SqlitePool) -> Result<Vec<Schedule>, ScheduleError> {
     let rows = db::schedules::list_schedules(pool).await?;
-    Ok(rows.into_iter().map(schedule).collect())
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| schedule(row).ok())
+        .collect())
 }
 
 pub async fn get_schedule(pool: &SqlitePool, id: &str) -> Result<Schedule, ScheduleError> {
     db::schedules::get_schedule(pool, id)
         .await?
         .map(schedule)
-        .ok_or(ScheduleError::NotFound)
+        .ok_or(ScheduleError::NotFound)?
 }
 
 /// Changes a schedule. Unless it is paused, its next run is worked out
@@ -378,8 +485,14 @@ pub async fn update_schedule(
         Some(prompt) => required(prompt, "prompt")?,
         None => current.prompt,
     };
-    let rule = request.rule.clone().unwrap_or(current.rule);
-    let next = next_run(&rule, now, tz)?;
+    // A new rule counts from now; the same rule keeps its time.
+    let (rule, set_at, next) = match &request.rule {
+        Some(rule) => (rule.clone(), now, Some(first_run(rule, now, tz)?)),
+        None => {
+            let next = next_run(&current.rule, current.rule_set_at, now, tz)?;
+            (current.rule, current.rule_set_at, next)
+        }
+    };
     let model = stored_model(request.model.as_ref().unwrap_or(&current.model));
     let rule = rule_json(&rule);
     let updated = db::schedules::update_schedule(
@@ -395,7 +508,8 @@ pub async fn update_schedule(
                 None => current.folder_id.as_deref(),
             },
         },
-        (!current.paused).then_some(next),
+        set_at,
+        next.filter(|_| !current.paused),
     )
     .await?;
     if !updated {
@@ -421,8 +535,8 @@ pub async fn resume_schedule(
     tz: &TimeZone,
 ) -> Result<Schedule, ScheduleError> {
     let current = get_schedule(pool, id).await?;
-    let next = next_run(&current.rule, now, tz)?;
-    if !db::schedules::set_schedule_paused(pool, id, false, Some(next)).await? {
+    let next = next_run(&current.rule, current.rule_set_at, now, tz)?;
+    if !db::schedules::set_schedule_paused(pool, id, false, next).await? {
         return Err(ScheduleError::NotFound);
     }
     get_schedule(pool, id).await
@@ -462,10 +576,19 @@ pub async fn list_runs(pool: &SqlitePool, id: &str) -> Result<Vec<ScheduleRun>, 
     Ok(rows.into_iter().map(run).collect())
 }
 
-/// Every unpaused schedule due at `now`.
+/// Every unpaused schedule due at `now`. One whose stored rule cannot be
+/// read loses its next run, so it is not due again.
 pub async fn due_schedules(pool: &SqlitePool, now: i64) -> Result<Vec<Schedule>, ScheduleError> {
     let rows = db::schedules::due_schedules(pool, now).await?;
-    Ok(rows.into_iter().map(schedule).collect())
+    let mut due = Vec::with_capacity(rows.len());
+    for row in rows {
+        let id = row.id.clone();
+        match schedule(row) {
+            Ok(found) => due.push(found),
+            Err(_) => db::schedules::set_next_run(pool, &id, None).await?,
+        }
+    }
+    Ok(due)
 }
 
 /// The soonest next run of any unpaused schedule.
@@ -481,8 +604,8 @@ pub async fn advance(
     now: i64,
     tz: &TimeZone,
 ) -> Result<Option<i64>, ScheduleError> {
-    let next = match next_run(&schedule.rule, now, tz) {
-        Ok(next) => Some(next),
+    let next = match next_run(&schedule.rule, schedule.rule_set_at, now, tz) {
+        Ok(next) => next,
         Err(ScheduleError::Invalid(why)) => {
             tracing::warn!(%why, id = %schedule.id, "a schedule has no next run");
             None
@@ -559,14 +682,172 @@ mod tests {
         show(tz, cron.next_after(at(tz, after), tz).unwrap())
     }
 
+    /// The next run of `rule`, set at `set` and asked after `after`.
+    fn run(rule: &ScheduleRule, tz: &TimeZone, set: &str, after: &str) -> Option<String> {
+        next_run(rule, at(tz, set), at(tz, after), tz)
+            .unwrap()
+            .map(|ms| show(tz, ms))
+    }
+
+    fn refused(rule: &ScheduleRule) -> String {
+        match next_run(rule, 0, 0, &new_york()) {
+            Err(ScheduleError::Invalid(why)) => why,
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
     #[test]
     fn a_daily_rule_runs_at_its_time_today_or_tomorrow() {
         let tz = new_york();
         let rule = ScheduleRule::Daily { hour: 9, minute: 0 };
-        let morning = next_run(&rule, at(&tz, "2026-06-01T08:00"), &tz).unwrap();
-        assert_eq!(show(&tz, morning), "2026-06-01T09:00:00 -04");
-        let evening = next_run(&rule, at(&tz, "2026-06-01T09:00"), &tz).unwrap();
-        assert_eq!(show(&tz, evening), "2026-06-02T09:00:00 -04");
+        let set = "2026-05-01T00:00";
+        assert_eq!(
+            run(&rule, &tz, set, "2026-06-01T08:00").unwrap(),
+            "2026-06-01T09:00:00 -04"
+        );
+        assert_eq!(
+            run(&rule, &tz, set, "2026-06-01T09:00").unwrap(),
+            "2026-06-02T09:00:00 -04"
+        );
+    }
+
+    #[test]
+    fn an_after_rule_runs_once_its_delay_after_it_was_set() {
+        let tz = new_york();
+        let rule = ScheduleRule::After { seconds: 90 * 60 };
+        assert_eq!(
+            run(&rule, &tz, "2026-06-01T08:00", "2026-06-01T08:00").unwrap(),
+            "2026-06-01T09:30:00 -04"
+        );
+        // Once that time has passed it has no time left.
+        assert_eq!(
+            run(&rule, &tz, "2026-06-01T08:00", "2026-06-01T09:30"),
+            None
+        );
+    }
+
+    #[test]
+    fn an_at_rule_runs_once_at_a_local_or_offset_time() {
+        let tz = new_york();
+        let local = ScheduleRule::At {
+            at: "2026-07-04T12:00".into(),
+        };
+        assert_eq!(
+            run(&local, &tz, "2026-06-01T08:00", "2026-06-01T08:00").unwrap(),
+            "2026-07-04T12:00:00 -04"
+        );
+        assert_eq!(
+            run(&local, &tz, "2026-06-01T08:00", "2026-07-04T12:00"),
+            None
+        );
+        let offset = ScheduleRule::At {
+            at: "2026-07-04T12:00:00+05:30".into(),
+        };
+        assert_eq!(
+            run(&offset, &tz, "2026-06-01T08:00", "2026-06-01T08:00").unwrap(),
+            "2026-07-04T02:30:00 -04"
+        );
+    }
+
+    #[test]
+    fn an_every_rule_counts_its_interval_from_when_it_was_set() {
+        let tz = new_york();
+        let rule = ScheduleRule::Every { seconds: 45 * 60 };
+        let set = "2026-06-01T08:10";
+        assert_eq!(
+            run(&rule, &tz, set, set).unwrap(),
+            "2026-06-01T08:55:00 -04"
+        );
+        assert_eq!(
+            run(&rule, &tz, set, "2026-06-01T08:55").unwrap(),
+            "2026-06-01T09:40:00 -04"
+        );
+        // A run missed while the computer slept is not made up twice.
+        assert_eq!(
+            run(&rule, &tz, set, "2026-06-01T12:00").unwrap(),
+            "2026-06-01T12:40:00 -04"
+        );
+    }
+
+    #[test]
+    fn an_rrule_runs_on_its_recurrence_in_local_time() {
+        let tz = new_york();
+        let rule = ScheduleRule::Rrule {
+            rrule: "FREQ=WEEKLY;BYDAY=MO,TH;BYHOUR=9;BYMINUTE=30".into(),
+            start: "2026-03-02T09:30".into(),
+        };
+        let set = "2026-03-01T00:00";
+        // 2026-03-05 is a Thursday, before the clocks go forward.
+        assert_eq!(
+            run(&rule, &tz, set, "2026-03-03T00:00").unwrap(),
+            "2026-03-05T09:30:00 -05"
+        );
+        // The Monday after the change keeps 09:30 local.
+        assert_eq!(
+            run(&rule, &tz, set, "2026-03-06T00:00").unwrap(),
+            "2026-03-09T09:30:00 -04"
+        );
+        let ended = ScheduleRule::Rrule {
+            rrule: "FREQ=DAILY;COUNT=2".into(),
+            start: "2026-03-02T09:30".into(),
+        };
+        assert_eq!(run(&ended, &tz, set, "2026-03-03T10:00"), None);
+    }
+
+    #[test]
+    fn a_value_a_kind_does_not_accept_is_refused_not_converted() {
+        assert!(refused(&ScheduleRule::Daily {
+            hour: 24,
+            minute: 0
+        })
+        .contains("hour 24"));
+        assert!(refused(&ScheduleRule::Daily {
+            hour: 9,
+            minute: 60
+        })
+        .contains("minute 60"));
+        assert!(refused(&ScheduleRule::Weekly {
+            weekday: 7,
+            hour: 9,
+            minute: 0
+        })
+        .contains("weekday 7"));
+        assert!(refused(&ScheduleRule::Every { seconds: 30 }).contains("once a minute"));
+        assert!(refused(&ScheduleRule::After { seconds: 0 }).contains("one second"));
+        assert!(refused(&ScheduleRule::At {
+            at: "next tuesday".into()
+        })
+        .contains("is not a time"));
+        assert!(!refused(&ScheduleRule::Cron {
+            expression: "61 * * * *".into()
+        })
+        .is_empty());
+        assert!(refused(&ScheduleRule::Rrule {
+            rrule: "FREQ=DAILY;BYSETPOS=1".into(),
+            start: "2026-03-02T09:30".into(),
+        })
+        .contains("BYSETPOS"));
+        assert!(refused(&ScheduleRule::Rrule {
+            rrule: "FREQ=DAILY".into(),
+            start: "soon".into(),
+        })
+        .contains("start"));
+    }
+
+    #[test]
+    fn an_unknown_kind_is_refused_when_read() {
+        for text in [
+            r#"{"kind":"hourly","minute":15}"#,
+            r#"{"kind":"daily","hour":9,"minute":0,"weekday":1}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<ScheduleRule>(text).is_err(),
+                "{text}"
+            );
+        }
+        let kept: ScheduleRule =
+            serde_json::from_str(r#"{"kind":"every","seconds":3600}"#).unwrap();
+        assert_eq!(kept, ScheduleRule::Every { seconds: 3600 });
     }
 
     #[test]
@@ -583,27 +864,18 @@ mod tests {
     }
 
     #[test]
-    fn hourly_and_weekly_presets_become_cron_rules() {
+    fn a_weekly_rule_runs_on_its_weekday() {
         let tz = new_york();
-        let hourly = next_run(
-            &ScheduleRule::Hourly { minute: 15 },
-            at(&tz, "2026-06-01T08:20"),
-            &tz,
-        )
-        .unwrap();
-        assert_eq!(show(&tz, hourly), "2026-06-01T09:15:00 -04");
         // 2026-06-01 is a Monday; Friday is 5.
-        let weekly = next_run(
-            &ScheduleRule::Weekly {
-                weekday: 5,
-                hour: 17,
-                minute: 30,
-            },
-            at(&tz, "2026-06-01T08:00"),
-            &tz,
-        )
-        .unwrap();
-        assert_eq!(show(&tz, weekly), "2026-06-05T17:30:00 -04");
+        let rule = ScheduleRule::Weekly {
+            weekday: 5,
+            hour: 17,
+            minute: 30,
+        };
+        assert_eq!(
+            run(&rule, &tz, "2026-05-01T00:00", "2026-06-01T08:00").unwrap(),
+            "2026-06-05T17:30:00 -04"
+        );
     }
 
     #[test]
@@ -687,6 +959,7 @@ mod tests {
                 expression: "0 0 30 2 *".into(),
             },
             0,
+            0,
             &new_york(),
         );
         assert!(matches!(never, Err(ScheduleError::Invalid(m)) if m.contains("never runs")));
@@ -697,6 +970,7 @@ mod tests {
                     hour: 0,
                     minute: 0
                 },
+                0,
                 0,
                 &new_york()
             ),

@@ -1729,6 +1729,14 @@
       "source": "933a365628b7136e",
       "status": "draft"
     },
+    "scheduled.kind.after": {
+      "source": "c27d22eff43299ee",
+      "status": "draft"
+    },
+    "scheduled.kind.at": {
+      "source": "a5bfcc98c9e97cff",
+      "status": "draft"
+    },
     "scheduled.kind.cron": {
       "source": "399d6e9c8b38a349",
       "status": "draft"
@@ -1737,32 +1745,44 @@
       "source": "4d1422b9bc3d0a7e",
       "status": "draft"
     },
-    "scheduled.kind.hourly": {
-      "source": "dc476c951152e1e0",
+    "scheduled.kind.every": {
+      "source": "e5ee84818ad77220",
+      "status": "draft"
+    },
+    "scheduled.kind.rrule": {
+      "source": "7bc9d4eef395dacb",
       "status": "draft"
     },
     "scheduled.kind.weekly": {
       "source": "1ed5bb575207cece",
       "status": "draft"
     },
+    "scheduled.rule.after": {
+      "source": "ec15db5e066c5a93",
+      "status": "draft"
+    },
+    "scheduled.rule.at": {
+      "source": "ef2e7b8ab7e3c8b4",
+      "status": "draft"
+    },
     "scheduled.rule.cron": {
       "source": "f720cfd17dca04bd",
+      "status": "draft"
+    },
+    "scheduled.rule.every": {
+      "source": "7f8735638b19ae4f",
       "status": "draft"
     },
     "scheduled.rule.everyDayAt": {
       "source": "3e4aee2dc4cdc552",
       "status": "draft"
     },
-    "scheduled.rule.everyHourAt": {
-      "source": "9e0eb3458e74c6cb",
-      "status": "draft"
-    },
-    "scheduled.rule.everyHourOnTheHour": {
-      "source": "97dba368cfb84fda",
-      "status": "draft"
-    },
     "scheduled.rule.everyWeekdayAt": {
       "source": "1c8e35f27fa43ec0",
+      "status": "draft"
+    },
+    "scheduled.rule.rrule": {
+      "source": "84670773f5de6269",
       "status": "draft"
     },
     "scheduled.rule.week": {
@@ -1833,8 +1853,16 @@
       "source": "0a6e2bfcd881949d",
       "status": "draft"
     },
+    "scheduled.scheduleForm.dateAndTime": {
+      "source": "4d1fe77d90575785",
+      "status": "draft"
+    },
     "scheduled.scheduleForm.day": {
       "source": "e0955919920ee87d",
+      "status": "draft"
+    },
+    "scheduled.scheduleForm.delay": {
+      "source": "118631dc5df12c98",
       "status": "draft"
     },
     "scheduled.scheduleForm.edit": {
@@ -1845,8 +1873,12 @@
       "source": "297c089a8bb7938d",
       "status": "draft"
     },
-    "scheduled.scheduleForm.minutesPastTheHour": {
-      "source": "43e44943bd2e66d9",
+    "scheduled.scheduleForm.interval": {
+      "source": "d1137e66ebe71bc4",
+      "status": "draft"
+    },
+    "scheduled.scheduleForm.intervalHint": {
+      "source": "b7c4b5831a73bb56",
       "status": "draft"
     },
     "scheduled.scheduleForm.newSchedule": {
@@ -1861,12 +1893,28 @@
       "source": "54393bfa280ea55b",
       "status": "draft"
     },
+    "scheduled.scheduleForm.recurrenceHint": {
+      "source": "bbe9220218e86af8",
+      "status": "draft"
+    },
+    "scheduled.scheduleForm.recurrenceRule": {
+      "source": "7bc9d4eef395dacb",
+      "status": "draft"
+    },
     "scheduled.scheduleForm.repeat": {
-      "source": "44f87c21d186fcea",
+      "source": "ea7bdd2b70c8c2bb",
+      "status": "draft"
+    },
+    "scheduled.scheduleForm.starts": {
+      "source": "9b2ffa813c8d2064",
       "status": "draft"
     },
     "scheduled.scheduleForm.time": {
       "source": "48e186fb300e5464",
+      "status": "draft"
+    },
+    "scheduled.scheduleForm.unit": {
+      "source": "8f26e0f086cc2787",
       "status": "draft"
     },
     "scheduled.schedulesPage.delete": {
@@ -1907,6 +1955,10 @@
     },
     "scheduled.schedulesPage.nextRun": {
       "source": "f92789320708efed",
+      "status": "draft"
+    },
+    "scheduled.schedulesPage.noMoreRuns": {
+      "source": "d3d182d67e4c0243",
       "status": "draft"
     },
     "scheduled.schedulesPage.noNextRunWhilePaused": {
@@ -1955,6 +2007,30 @@
     },
     "scheduled.schedulesPage.schedules": {
       "source": "f2d616b20d62240d",
+      "status": "draft"
+    },
+    "scheduled.unit.days.one": {
+      "source": "3ab3c8c586f3ef86",
+      "status": "draft"
+    },
+    "scheduled.unit.days.other": {
+      "source": "b36e1ca45080bd4f",
+      "status": "draft"
+    },
+    "scheduled.unit.hours.one": {
+      "source": "85c2a980509188e2",
+      "status": "draft"
+    },
+    "scheduled.unit.hours.other": {
+      "source": "db4e9608e74b0e63",
+      "status": "draft"
+    },
+    "scheduled.unit.minutes.one": {
+      "source": "4c685acacab68dac",
+      "status": "draft"
+    },
+    "scheduled.unit.minutes.other": {
+      "source": "8be02596743311ed",
       "status": "draft"
     },
     "session.approvalNotification.approvalNeeded": {

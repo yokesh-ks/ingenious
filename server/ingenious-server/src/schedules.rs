@@ -556,7 +556,10 @@ mod tests {
         let rule = api_types::ScheduleRule::Daily { hour: 9, minute: 0 };
         let next = daily["next_run_at"].as_i64().unwrap();
         assert!(next > before);
-        assert_eq!(next, schedules::next_run(&rule, before, &tz).unwrap());
+        assert_eq!(
+            Some(next),
+            schedules::next_run(&rule, before, before, &tz).unwrap()
+        );
 
         let (status, cron) = send(
             reqwest::Method::POST,
@@ -593,22 +596,32 @@ mod tests {
         let (status, edited) = send(
             reqwest::Method::PATCH,
             &format!("{api}/schedules/{id}"),
-            json!({ "rule": { "kind": "hourly", "minute": 5 } }),
+            json!({ "rule": { "kind": "every", "seconds": 5400 } }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(edited["rule"], json!({ "kind": "hourly", "minute": 5 }));
+        assert_eq!(edited["rule"], json!({ "kind": "every", "seconds": 5400 }));
         assert_eq!(edited["prompt"], "Check the build");
-        let next = edited["next_run_at"].as_i64().unwrap();
-        assert_eq!(
-            next,
-            schedules::next_run(
-                &api_types::ScheduleRule::Hourly { minute: 5 },
-                next - 3_600_000,
-                &tz
-            )
-            .unwrap()
-        );
+        // A new rule counts from when it was set.
+        let set_at = edited["rule_set_at"].as_i64().unwrap();
+        assert!(set_at >= before);
+        assert_eq!(edited["next_run_at"].as_i64().unwrap(), set_at + 5_400_000);
+
+        // A kind the schedule does not know is refused, not converted.
+        let (status, _) = send(
+            reqwest::Method::PATCH,
+            &format!("{api}/schedules/{id}"),
+            json!({ "rule": { "kind": "hourly", "minute": 5 } }),
+        )
+        .await;
+        assert!(status.is_client_error(), "{status}");
+        let (status, refused) = send(
+            reqwest::Method::PATCH,
+            &format!("{api}/schedules/{id}"),
+            json!({ "rule": { "kind": "daily", "hour": 25, "minute": 0 } }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
 
         let (status, _) = send(
             reqwest::Method::DELETE,
@@ -1103,6 +1116,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_rule_that_runs_once_has_no_next_run_after_it_has() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let request: CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Reminder",
+            "prompt": "Remind me",
+            "rule": { "kind": "after", "seconds": 1800 },
+            "model": model(),
+        }))
+        .unwrap();
+        let set = june_first(&tz, 8, 0);
+        let schedule = schedules::create_schedule(&state.db, &request, set, &tz)
+            .await
+            .unwrap();
+        assert_eq!(schedule.next_run_at, Some(set + 1_800_000));
+        let (_, clock) = fake_clock(june_first(&tz, 8, 30));
+        let runs = tick(&state, &clock, &tz, false).await;
+        assert_eq!(runs.len(), 1);
+        let after = schedules::get_schedule(&state.db, &schedule.id)
+            .await
+            .unwrap();
+        assert_eq!(after.next_run_at, None);
+    }
+
+    #[tokio::test]
     async fn a_run_on_time_is_not_late() {
         let state = state_with(Arc::new(Done)).await;
         let tz = new_york();
@@ -1120,7 +1158,7 @@ mod tests {
         let request: CreateScheduleRequest = serde_json::from_value(json!({
             "name": "Hourly",
             "prompt": "go",
-            "rule": { "kind": "hourly", "minute": 0 },
+            "rule": { "kind": "cron", "expression": "0 * * * *" },
             "model": model(),
         }))
         .unwrap();

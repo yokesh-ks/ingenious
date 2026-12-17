@@ -351,7 +351,7 @@ path: string,
  */
 name: string, };
 
-export type ScheduleRule = { "kind": "hourly", minute: number, } | { "kind": "daily", hour: number, minute: number, } | { "kind": "weekly", weekday: number, hour: number, minute: number, } | { "kind": "cron", expression: string, };
+export type ScheduleRule = { "kind": "after", seconds: number, } | { "kind": "at", at: string, } | { "kind": "every", seconds: number, } | { "kind": "daily", hour: number, minute: number, } | { "kind": "weekly", weekday: number, hour: number, minute: number, } | { "kind": "cron", expression: string, } | { "kind": "rrule", rrule: string, start: string, };
 
 export type Schedule = { id: string, name: string, prompt: string, rule: ScheduleRule, model: SessionModel, 
 /**
@@ -359,7 +359,12 @@ export type Schedule = { id: string, name: string, prompt: string, rule: Schedul
  */
 folder_id: string | null, paused: boolean, created_at: number, 
 /**
- * When it next runs; `None` while paused.
+ * When the rule was last set, which `after` and `every` count from.
+ */
+rule_set_at: number, 
+/**
+ * When it next runs; `None` while paused or once a rule that runs
+ * once (`after`, `at`, or an `rrule` that ends) has no time left.
  */
 next_run_at: number | null, };
 

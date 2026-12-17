@@ -1,5 +1,5 @@
 import type { ScheduleRule } from "@/api/types";
-import { type MessageKey, t } from "@/i18n";
+import { type MessageKey, t, tCount } from "@/i18n";
 
 const WEEKDAY_KEYS: MessageKey[] = [
   "common.weekday.sunday",
@@ -23,13 +23,30 @@ export function clockTime(hour: number, minute: number): string {
   return `${pad(hour)}:${pad(minute)}`;
 }
 
-/** A repeat rule in words, such as "Every day at 09:00". */
+/** A length of time in its largest whole unit, such as "90 minutes". */
+export function span(seconds: number): string {
+  if (seconds >= 86_400 && seconds % 86_400 === 0) {
+    return tCount("scheduled.unit.days", seconds / 86_400);
+  }
+  if (seconds >= 3_600 && seconds % 3_600 === 0) {
+    return tCount("scheduled.unit.hours", seconds / 3_600);
+  }
+  return tCount("scheduled.unit.minutes", Math.max(1, Math.ceil(seconds / 60)));
+}
+
+/** A timing rule in words, such as "Every day at 09:00". */
 export function describeRule(rule: ScheduleRule): string {
   switch (rule.kind) {
-    case "hourly":
-      return rule.minute === 0
-        ? t("scheduled.rule.everyHourOnTheHour")
-        : t("scheduled.rule.everyHourAt", { minute: rule.minute });
+    case "after":
+      return t("scheduled.rule.after", { delay: span(rule.seconds) });
+    case "at": {
+      const ms = Date.parse(rule.at);
+      return t("scheduled.rule.at", { time: Number.isNaN(ms) ? rule.at : formatWhen(ms) });
+    }
+    case "every":
+      return t("scheduled.rule.every", { interval: span(rule.seconds) });
+    case "rrule":
+      return t("scheduled.rule.rrule", { rrule: rule.rrule });
     case "daily":
       return t("scheduled.rule.everyDayAt", { time: clockTime(rule.hour, rule.minute) });
     case "weekly":
