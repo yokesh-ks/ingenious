@@ -117,6 +117,33 @@ function main() {
     return;
   }
 
+  // `ingenious daemon` and `ingenious service` run the host in the
+  // background (PRD 2.0 §5, §22): they answer and exit, and the host they
+  // start serves this package's web UI with its skills.
+  if (process.argv[2] === "daemon" || process.argv[2] === "service") {
+    const args = process.argv.slice(2);
+    const hasStaticDir = args.some(
+      (a) => a === "--static-dir" || a.startsWith("--static-dir="),
+    );
+    const withUi = hasStaticDir || args.includes("--no-ui")
+      ? args
+      : [...args, "--static-dir", path.join(__dirname, "web")];
+    const child = spawn(bin, withBuiltinSkills(withUi), {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        INGENIOUS_OFFICE_HELPER: path.join(__dirname, "office-to-pdf.mjs"),
+        INGENIOUS_NODE: process.execPath,
+      },
+    });
+    child.on("error", (err) => {
+      console.error(`error: failed to start ingenious ${args[0]}: ${err.message}`);
+      process.exit(1);
+    });
+    child.on("close", (code, signal) => process.exit(signal ? 1 : (code ?? 0)));
+    return;
+  }
+
   const { noOpen, serverArgs } = parseArgs(process.argv);
 
   // The built web UI bundle (apps/ui/dist, from scripts/build-ui-web.sh)

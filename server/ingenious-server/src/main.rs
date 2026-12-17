@@ -7,6 +7,7 @@ mod checkpoints;
 mod code_index;
 mod csrf;
 mod customers;
+mod daemon;
 mod documents;
 mod exec;
 mod export;
@@ -75,17 +76,17 @@ struct Args {
     command: Option<Command>,
 
     /// Port to listen on
-    #[arg(long, default_value_t = 3000)]
+    #[arg(long, default_value_t = 3000, global = true)]
     port: u16,
 
     /// Directory holding the built web UI bundle (index.html and assets),
     /// as scripts/build-ui-web.sh writes it
-    #[arg(long, default_value = "apps/ui/dist")]
+    #[arg(long, default_value = "apps/ui/dist", global = true)]
     static_dir: PathBuf,
 
     /// Serve only the API and socket, with no web UI bundle. The desktop
     /// app starts the host this way, since it draws its own UI.
-    #[arg(long)]
+    #[arg(long, global = true)]
     no_ui: bool,
 
     /// A git repository to add to the recent projects at startup
@@ -109,11 +110,22 @@ enum Command {
     // PRD 2.0 §4.1 Packages.
     #[command(flatten)]
     Package(packages_cli::PackageCommand),
+    // PRD 2.0 §5, §22 Background host.
+    /// Run the host in the background: start, run, stop or status
+    Daemon {
+        #[command(subcommand)]
+        action: Option<daemon::DaemonAction>,
+    },
+    /// Keep the host running as a service: install, uninstall or status
+    Service {
+        #[command(subcommand)]
+        action: daemon::ServiceAction,
+    },
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let args = Args::parse();
+    let mut args = Args::parse();
 
     if let Some(Command::Package(command)) = &args.command {
         match packages_cli::run(command, &utils::data_dir()) {
@@ -126,6 +138,51 @@ async fn main() -> anyhow::Result<()> {
                 std::process::exit(1);
             }
         }
+    }
+
+    // The background host (#573). `daemon run` falls through to the server
+    // below with a pid file; the rest answer and exit.
+    let mut pid_file_path = None;
+    let mut db_path_for_run = None;
+    if let Some(command @ (Command::Daemon { .. } | Command::Service { .. })) = &args.command {
+        let data_dir = utils::data_dir();
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let options = daemon::HostOptions::resolve(
+            args.port,
+            &args.db_path,
+            &args.static_dir,
+            args.no_ui,
+            args.builtin_skills_dir.as_deref(),
+            &data_dir,
+            &cwd,
+        );
+        let answer = match command {
+            Command::Daemon { action } => match action.unwrap_or(daemon::DaemonAction::Start) {
+                daemon::DaemonAction::Run => {
+                    pid_file_path = Some(daemon::pid_path(&data_dir));
+                    // A relative database is the one in the data folder.
+                    db_path_for_run = Some(options.db_path.to_string_lossy().into_owned());
+                    None
+                }
+                action => Some(daemon::daemon(action, &options, &data_dir)),
+            },
+            Command::Service { action } => Some(daemon::service(*action, &options, &data_dir)),
+            _ => None,
+        };
+        match answer {
+            Some(Ok(text)) => {
+                println!("{text}");
+                std::process::exit(0);
+            }
+            Some(Err(why)) => {
+                eprintln!("error: {why}");
+                std::process::exit(1);
+            }
+            None => {}
+        }
+    }
+    if let Some(db_path) = db_path_for_run {
+        args.db_path = db_path;
     }
 
     if let Some(Command::Exec(exec_args)) = args.command {
@@ -213,14 +270,25 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
+    // A background host records itself once it listens (#573).
+    let pid_file = match pid_file_path {
+        Some(path) => match daemon::PidFile::claim(path, args.port) {
+            Ok(file) => Some(file),
+            Err(why) => {
+                eprintln!("error: {why}");
+                std::process::exit(1);
+            }
+        },
+        None => None,
+    };
+
     info!("ingenious server listening on http://{addr}");
 
     let service = app.into_make_service_with_connect_info::<SocketAddr>();
-    let serve = axum::serve(listener, service).with_graceful_shutdown(async {
-        tokio::signal::ctrl_c().await.ok();
-    });
+    let serve = axum::serve(listener, service).with_graceful_shutdown(daemon::shutdown_signal());
 
     let served = serve.await;
+    drop(pid_file);
     // SSH tunnels to other machines close with the server.
     remote::close_tunnels().await;
     if let Err(e) = served {
