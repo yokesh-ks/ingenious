@@ -15,7 +15,7 @@ fn invalid(text: impl Into<String>) -> WorkItemError {
     WorkItemError::Invalid(text.into())
 }
 
-fn link(item: &WorkItem) -> WorkItemLink {
+pub(crate) fn link(item: &WorkItem) -> WorkItemLink {
     WorkItemLink {
         id: item.id.clone(),
         number: item.number,
@@ -30,7 +30,7 @@ fn named(item: &WorkItem) -> String {
     format!("#{} {}", item.number, item.title)
 }
 
-async fn by_id(pool: &SqlitePool) -> Result<HashMap<String, WorkItem>, WorkItemError> {
+pub(crate) async fn by_id(pool: &SqlitePool) -> Result<HashMap<String, WorkItem>, WorkItemError> {
     Ok(work_items::list(pool)
         .await?
         .into_iter()
@@ -38,7 +38,10 @@ async fn by_id(pool: &SqlitePool) -> Result<HashMap<String, WorkItem>, WorkItemE
         .collect())
 }
 
-fn by_number(items: &HashMap<String, WorkItem>, number: i64) -> Result<&WorkItem, WorkItemError> {
+pub(crate) fn by_number(
+    items: &HashMap<String, WorkItem>,
+    number: i64,
+) -> Result<&WorkItem, WorkItemError> {
     items
         .values()
         .find(|i| i.number == number)

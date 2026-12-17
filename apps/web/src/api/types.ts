@@ -456,6 +456,32 @@ export type SetWorkItemParentRequest = { number: number | null, };
 
 export type AddWorkRelationRequest = { kind: WorkRelationKind, number: bigint, };
 
+export type WorkCycle = { id: string, name: string, 
+/**
+ * The first day, as YYYY-MM-DD.
+ */
+start_date: string, 
+/**
+ * The last day, as YYYY-MM-DD.
+ */
+end_date: string, items: Array<WorkItemLink>, 
+/**
+ * How many of `items` are done or cancelled.
+ */
+done: number, };
+
+export type WorkModule = { id: string, name: string, description: string, items: Array<WorkItemLink>, 
+/**
+ * How many of `items` are done or cancelled.
+ */
+done: number, };
+
+export type CreateWorkCycleRequest = { name: string, start_date: string, end_date: string, };
+
+export type CreateWorkModuleRequest = { name: string, description: string, };
+
+export type AddWorkGroupItemRequest = { number: bigint, };
+
 export type ModelOption = { id: string, name: string, 
 /**
  * The efforts this model accepts; empty when it has no effort setting.

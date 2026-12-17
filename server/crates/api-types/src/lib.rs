@@ -10,6 +10,7 @@ mod rules;
 mod schedules;
 mod search;
 mod sharing;
+mod work_groups;
 mod work_items;
 mod work_relations;
 mod work_types;
@@ -30,6 +31,7 @@ pub use rules::*;
 pub use schedules::*;
 pub use search::*;
 pub use sharing::*;
+pub use work_groups::*;
 pub use work_items::*;
 pub use work_relations::*;
 pub use work_types::*;
@@ -2643,6 +2645,11 @@ pub fn typescript_bindings() -> String {
         WorkItemRelations::decl(&cfg),
         SetWorkItemParentRequest::decl(&cfg),
         AddWorkRelationRequest::decl(&cfg),
+        WorkCycle::decl(&cfg),
+        WorkModule::decl(&cfg),
+        CreateWorkCycleRequest::decl(&cfg),
+        CreateWorkModuleRequest::decl(&cfg),
+        AddWorkGroupItemRequest::decl(&cfg),
         ModelOption::decl(&cfg),
         FigureSourceKind::decl(&cfg),
         FigureSource::decl(&cfg),

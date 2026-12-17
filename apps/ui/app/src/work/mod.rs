@@ -2,6 +2,7 @@
 //! and a panel to change an item's fields and read what changed (#483).
 
 pub mod board;
+pub mod milestones;
 pub mod relations;
 pub mod sessions;
 pub mod sidebar;

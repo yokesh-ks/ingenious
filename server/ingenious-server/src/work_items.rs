@@ -6,6 +6,9 @@
 use std::sync::Arc;
 
 use api_types::{
+    AddWorkGroupItemRequest, CreateWorkCycleRequest, CreateWorkModuleRequest, WorkCycle, WorkModule,
+};
+use api_types::{
     AddWorkRelationRequest, SetWorkItemParentRequest, WorkItemRelations, WorkRelationKind,
 };
 use api_types::{
@@ -23,6 +26,7 @@ use axum::{
     routing::{get, patch, post, put},
     Json, Router,
 };
+use services::work_groups;
 use services::work_items::{self, WorkItemError};
 use services::work_relations;
 use services::work_states::{self, WorkStateError};
@@ -70,6 +74,100 @@ pub fn router() -> Router<Arc<AppState>> {
             "/work-items/{id}/relations/{kind}/{other}",
             axum::routing::delete(remove_relation),
         )
+        .route("/work-cycles", get(list_cycles).post(create_cycle))
+        .route("/work-cycles/{id}", axum::routing::delete(delete_cycle))
+        .route("/work-cycles/{id}/items", post(add_to_cycle))
+        .route(
+            "/work-cycles/{id}/items/{item}",
+            axum::routing::delete(remove_from_cycle),
+        )
+        .route("/work-modules", get(list_modules).post(create_module))
+        .route("/work-modules/{id}", axum::routing::delete(delete_module))
+        .route("/work-modules/{id}/items", post(add_to_module))
+        .route(
+            "/work-modules/{id}/items/{item}",
+            axum::routing::delete(remove_from_module),
+        )
+}
+
+async fn list_cycles(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkCycle>> {
+    Ok(Json(work_groups::cycles(&state.db).await?))
+}
+
+async fn create_cycle(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWorkCycleRequest>,
+) -> ApiResult<WorkCycle> {
+    let now = services::projects::now_ms();
+    Ok(Json(work_groups::create_cycle(&state.db, body, now).await?))
+}
+
+async fn delete_cycle(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_groups::delete_cycle(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_to_cycle(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<AddWorkGroupItemRequest>,
+) -> ApiResult<WorkCycle> {
+    Ok(Json(
+        work_groups::add_to_cycle(&state.db, &id, body.number).await?,
+    ))
+}
+
+async fn remove_from_cycle(
+    State(state): State<Arc<AppState>>,
+    Path((id, item)): Path<(String, String)>,
+) -> ApiResult<WorkCycle> {
+    Ok(Json(
+        work_groups::remove_from_cycle(&state.db, &id, &item).await?,
+    ))
+}
+
+async fn list_modules(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkModule>> {
+    Ok(Json(work_groups::modules(&state.db).await?))
+}
+
+async fn create_module(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWorkModuleRequest>,
+) -> ApiResult<WorkModule> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_groups::create_module(&state.db, body, now).await?,
+    ))
+}
+
+async fn delete_module(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_groups::delete_module(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_to_module(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<AddWorkGroupItemRequest>,
+) -> ApiResult<WorkModule> {
+    Ok(Json(
+        work_groups::add_to_module(&state.db, &id, body.number).await?,
+    ))
+}
+
+async fn remove_from_module(
+    State(state): State<Arc<AppState>>,
+    Path((id, item)): Path<(String, String)>,
+) -> ApiResult<WorkModule> {
+    Ok(Json(
+        work_groups::remove_from_module(&state.db, &id, &item).await?,
+    ))
 }
 
 async fn read_relations(
@@ -673,6 +771,94 @@ mod tests {
             api_types::WorkSessionStatus::Review | api_types::WorkSessionStatus::Running
         )));
         std::fs::remove_dir_all(folder).ok();
+    }
+
+    #[tokio::test]
+    async fn cycles_and_modules_hold_items_by_number() {
+        let state = state().await;
+        let Json(item) = create(
+            State(state.clone()),
+            Json(CreateWorkItemRequest {
+                title: "Ship".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(sprint) = create_cycle(
+            State(state.clone()),
+            Json(CreateWorkCycleRequest {
+                name: "Sprint 1".into(),
+                start_date: "2027-01-01".into(),
+                end_date: "2027-01-14".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        let backwards = create_cycle(
+            State(state.clone()),
+            Json(CreateWorkCycleRequest {
+                name: "Back".into(),
+                start_date: "2027-01-14".into(),
+                end_date: "2027-01-01".into(),
+            }),
+        )
+        .await;
+        assert_eq!(
+            backwards.unwrap_err().into_response().status(),
+            StatusCode::BAD_REQUEST
+        );
+        let Json(sprint) = add_to_cycle(
+            State(state.clone()),
+            Path(sprint.id.clone()),
+            Json(AddWorkGroupItemRequest {
+                number: item.number,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sprint.items[0].id, item.id);
+        let Json(module) = create_module(
+            State(state.clone()),
+            Json(CreateWorkModuleRequest {
+                name: "Billing".into(),
+                description: String::new(),
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(added) = add_to_module(
+            State(state.clone()),
+            Path(module.id.clone()),
+            Json(AddWorkGroupItemRequest {
+                number: item.number,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(added.done, 0);
+        let Json(modules) = list_modules(State(state.clone())).await.unwrap();
+        assert_eq!(modules[0].items.len(), 1);
+        let Json(left) = remove_from_cycle(
+            State(state.clone()),
+            Path((sprint.id.clone(), item.id.clone())),
+        )
+        .await
+        .unwrap();
+        assert!(left.items.is_empty());
+        assert_eq!(
+            delete_module(State(state.clone()), Path(module.id.clone()))
+                .await
+                .unwrap(),
+            StatusCode::NO_CONTENT
+        );
+        let gone = delete_module(State(state.clone()), Path(module.id.clone())).await;
+        assert_eq!(
+            gone.unwrap_err().into_response().status(),
+            StatusCode::NOT_FOUND
+        );
+        let Json(cycles) = list_cycles(State(state.clone())).await.unwrap();
+        assert_eq!(cycles.len(), 1);
     }
 
     #[tokio::test]

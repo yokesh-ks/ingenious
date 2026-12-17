@@ -6769,6 +6769,82 @@
       "source": "2492f5fb1b05b45e",
       "status": "draft"
     },
+    "work.milestones.addCycle": {
+      "source": "860a1b39f095a5a2",
+      "status": "draft"
+    },
+    "work.milestones.addItem": {
+      "source": "e8e6a39f5369c253",
+      "status": "draft"
+    },
+    "work.milestones.addModule": {
+      "source": "493c275ff6a4ea94",
+      "status": "draft"
+    },
+    "work.milestones.cycles": {
+      "source": "bfefec98d6c617a6",
+      "status": "draft"
+    },
+    "work.milestones.dates": {
+      "source": "70fab77f1fd2d6cb",
+      "status": "draft"
+    },
+    "work.milestones.delete": {
+      "source": "f690d23ad33332b3",
+      "status": "draft"
+    },
+    "work.milestones.description": {
+      "source": "63d894b1ddb06289",
+      "status": "draft"
+    },
+    "work.milestones.end": {
+      "source": "1d449f9f444e532a",
+      "status": "draft"
+    },
+    "work.milestones.intro": {
+      "source": "c5c4580619fabfe7",
+      "status": "draft"
+    },
+    "work.milestones.modules": {
+      "source": "3d45160c8fa41e0a",
+      "status": "draft"
+    },
+    "work.milestones.name": {
+      "source": "ef49aec68fd1dc66",
+      "status": "draft"
+    },
+    "work.milestones.newCycle": {
+      "source": "0c3e9d8dad9f640b",
+      "status": "draft"
+    },
+    "work.milestones.newModule": {
+      "source": "a7cb67ef70dc10af",
+      "status": "draft"
+    },
+    "work.milestones.noCycles": {
+      "source": "f8a12900605df94b",
+      "status": "draft"
+    },
+    "work.milestones.noItems": {
+      "source": "d6eb42c5b74e3ac6",
+      "status": "draft"
+    },
+    "work.milestones.noModules": {
+      "source": "9b0f76c4e4c0a035",
+      "status": "draft"
+    },
+    "work.milestones.reading": {
+      "source": "5360d33e7f91fb81",
+      "status": "draft"
+    },
+    "work.milestones.removeItem": {
+      "source": "d3176dc780ff2118",
+      "status": "draft"
+    },
+    "work.milestones.start": {
+      "source": "5d4fae688db06a41",
+      "status": "draft"
+    },
     "work.page.create": {
       "source": "382a2aa3984474dd",
       "status": "draft"
