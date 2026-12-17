@@ -21,6 +21,7 @@ pub mod projects;
 pub mod rrule;
 pub mod schedules;
 pub mod search;
+pub mod search_settings;
 pub mod secrets;
 pub mod session_search;
 pub mod stats;

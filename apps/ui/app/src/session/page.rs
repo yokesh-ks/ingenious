@@ -37,6 +37,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
     let browser = use_memo(move || live.state.read().browser.clone());
     let mut tab = use_signal(|| 0u8);
     let models = use_session_model(session_id);
+    let search = super::search_mode::use_session_search(session_id, chat);
     let context = live.state.read().context;
     let branch_error = use_branch_provider(session_id, !chat);
     use_edit_branch_provider(session_id, branch_error);
@@ -96,7 +97,11 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                             onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
                             onstop: move |_| live.stop(&host),
                             model: models.control(),
+                            search: search.control(),
                             context,
+                        }
+                        if let Some(why) = search.error.read().clone() {
+                            p { role: "alert", class: "px-2 pt-1 text-xs text-destructive", "{why}" }
                         }
                         if let Some(why) = models.error.read().clone() {
                             p { role: "alert", class: "px-2 pt-1 text-xs text-destructive", "{why}" }

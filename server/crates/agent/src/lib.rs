@@ -182,6 +182,11 @@ struct SessionState {
     /// Plan or Build (PRD 2.0 §8.2): a turn started in Plan mode offers and
     /// runs only tools that change nothing.
     work_mode: api_types::WorkMode,
+    /// A chat's search mode (issue #465): it caps the pages one answer may
+    /// fetch and their tokens. `None` fetches without a cap.
+    search_mode: Option<api_types::SearchMode>,
+    /// Pages the current turn fetched and the tokens they added.
+    search_used: (u32, u64),
     /// Approval cards waiting for an answer, by tool call id.
     approvals: HashMap<String, tokio::sync::oneshot::Sender<ApprovalDecision>>,
     /// The folder the user chose for a drafted skill, by tool call id.
@@ -1090,6 +1095,30 @@ impl Agent {
         }
     }
 
+    /// The search mode of an open session; `None` when it has none or is
+    /// not open.
+    pub fn search_mode(&self, session_id: &str) -> Option<api_types::SearchMode> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .filter(|s| s.tools.is_some())
+            .and_then(|s| s.search_mode)
+    }
+
+    /// Sets how much an open session's answers may fetch from the web
+    /// (issue #465); `None` lifts the cap. It applies from the next turn.
+    /// False when the session is not open.
+    pub fn set_search_mode(&self, session_id: &str, mode: Option<api_types::SearchMode>) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+            Some(session) => {
+                session.search_mode = mode;
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Makes `session_id` act as the project agent `agent` from its next
     /// request, or as the default agent for `None` (PRD §6.2 Composer): the
     /// agent's instructions join the system prompt and only the tools it
@@ -1934,8 +1963,10 @@ impl Agent {
         session.running = true;
         session.cancel = Some(cancel);
         session.turns += 1;
-        // A plan belongs to the turn that wrote it.
+        // A plan belongs to the turn that wrote it, and so does what the
+        // search mode allows.
         session.todos.clear();
+        session.search_used = (0, 0);
         let turn = session.turns;
         let agent = self.clone();
         tokio::spawn(async move {
@@ -1953,11 +1984,13 @@ impl Agent {
         cancelled: watch::Receiver<bool>,
         tools: ToolBox,
     ) {
+        let search_mode = self.search_mode(&session_id);
         self.events.publish(SessionEvent::TurnStarted {
             session_id: session_id.clone(),
             turn,
             quick_answer: !tools.offers_tools(),
             agent: tools.agent().map(str::to_string),
+            search_mode,
         });
         let result = self
             .run_steps(&session_id, turn, &mut conversation, cancelled, &tools)
@@ -3789,6 +3822,10 @@ impl Agent {
                 ),
                 None,
             ),
+            Some(_) if !self.take_search_fetch(session_id) => (
+                tools::ToolOutcome::error(self.search_spent_note(session_id)),
+                None,
+            ),
             Some(url) => {
                 use api_types::WebFetchOutcome as Outcome;
                 match self.web.decide(url) {
@@ -3807,7 +3844,7 @@ impl Agent {
                             Outcome::Fetched
                         };
                         self.web.record(session_id, url, done);
-                        (outcome, meta)
+                        (self.within_search_tokens(session_id, outcome), meta)
                     }
                 }
             }
@@ -3829,6 +3866,71 @@ impl Agent {
             content: outcome.output,
             is_error: outcome.is_error,
         }
+    }
+
+    /// Counts one page fetch against the turn's search mode; false, and
+    /// nothing counted, when the mode allows no more (issue #465).
+    fn take_search_fetch(&self, session_id: &str) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        let Some(session) = sessions.get_mut(session_id) else {
+            return true;
+        };
+        let Some(mode) = session.search_mode else {
+            return true;
+        };
+        let (fetches, tokens) = session.search_used;
+        if fetches >= mode.fetch_limit() || tokens >= mode.token_limit() {
+            return false;
+        }
+        session.search_used.0 += 1;
+        true
+    }
+
+    /// What the model reads when the search mode has no fetches left.
+    fn search_spent_note(&self, session_id: &str) -> String {
+        let mode = self.search_mode(session_id).unwrap_or_default();
+        format!(
+            "This chat's {} search mode allows {} page fetches and about {} tokens of pages \
+             per answer, and this answer has used them. Answer from what you have read.",
+            mode.as_str(),
+            mode.fetch_limit(),
+            mode.token_limit()
+        )
+    }
+
+    /// Cuts a fetched page to the tokens the search mode has left, at
+    /// about four characters a token, and counts what it keeps.
+    fn within_search_tokens(
+        &self,
+        session_id: &str,
+        mut outcome: tools::ToolOutcome,
+    ) -> tools::ToolOutcome {
+        if outcome.is_error {
+            return outcome;
+        }
+        let mut sessions = self.sessions.lock().unwrap();
+        let Some(session) = sessions.get_mut(session_id) else {
+            return outcome;
+        };
+        let Some(mode) = session.search_mode else {
+            return outcome;
+        };
+        let left = mode.token_limit().saturating_sub(session.search_used.1);
+        let tokens = (outcome.output.chars().count() as u64).div_ceil(4);
+        if tokens > left {
+            let keep = usize::try_from(left * 4).unwrap_or(usize::MAX);
+            let cut: String = outcome.output.chars().take(keep).collect();
+            outcome.output = format!(
+                "{cut}\n\n[The rest of the page was left out: this chat's {} search mode \
+                 allows about {} tokens of pages per answer.]",
+                mode.as_str(),
+                mode.token_limit()
+            );
+            session.search_used.1 = mode.token_limit();
+        } else {
+            session.search_used.1 += tokens;
+        }
+        outcome
     }
 
     /// Runs a shell command, publishing each output line as it arrives.

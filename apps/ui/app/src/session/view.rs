@@ -450,6 +450,12 @@ fn TurnControl(turn: ChatTurn, record: Turn, folded: bool, ontoggle: EventHandle
         .agent
         .clone()
         .map(|agent| tf("chat.turnControl.agent", &[("agent", &agent)]));
+    let search = record.search_mode.map(|mode| {
+        tf(
+            "chat.turnControl.searchMode",
+            &[("mode", &super::search_mode::mode_label(mode))],
+        )
+    });
     let (state_label, failed) = match &record.status {
         TurnStatus::Failed { .. } => (t("chat.turnControl.failed"), true),
         TurnStatus::Stopped => (t("chat.turnControl.stopped"), false),
@@ -474,6 +480,10 @@ fn TurnControl(turn: ChatTurn, record: Turn, folded: bool, ontoggle: EventHandle
         }
         if let Some(agent) = agent.clone() {
             span { "data-testid": "turn-agent", class: "shrink-0", "{agent}" }
+            span { "aria-hidden": "true", {separator()} }
+        }
+        if let Some(search) = search.clone() {
+            span { "data-testid": "turn-search-mode", class: "shrink-0", "{search}" }
             span { "aria-hidden": "true", {separator()} }
         }
         span { class: if failed { "shrink-0 text-destructive" } else { "shrink-0" }, "{state_label}" }
@@ -803,6 +813,48 @@ mod tests {
             "{saving}"
         );
         assert!(!notice_text(&Notice::ApprovalMode(protocol::types::ApprovalMode::Ask)).is_empty());
+    }
+
+    #[test]
+    fn a_finished_answer_names_the_search_mode_it_used() {
+        fn app() -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            let ev = super::super::state::tests::ev;
+            let state = SessionState::from_events(&[
+                ev(1, serde_json::json!({"type":"user_message","text":"news?"})),
+                ev(
+                    2,
+                    serde_json::json!({"type":"turn_started","turn":1,"search_mode":"speed"}),
+                ),
+                ev(
+                    3,
+                    serde_json::json!({"type":"assistant_message","turn":1,"step":1,"content":[{"type":"text","text":"Here."}],"provider":"p","model":"m"}),
+                ),
+                ev(
+                    4,
+                    serde_json::json!({"type":"turn_ended","turn":1,"reason":{"kind":"completed"}}),
+                ),
+            ]);
+            assert_eq!(
+                state.turns[0].search_mode,
+                Some(protocol::types::SearchMode::Speed)
+            );
+            let turn = super::super::chat::build(&state)
+                .into_iter()
+                .find_map(|node| match node {
+                    ChatNode::Turn(turn) => Some(turn),
+                    _ => None,
+                })
+                .unwrap();
+            let record = state.turns[0].clone();
+            rsx! { TurnControl { turn, record, folded: false, ontoggle: |_| {} } }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("turn-search-mode"), "{html}");
+        assert!(html.contains("Speed search"), "{html}");
     }
 
     #[test]

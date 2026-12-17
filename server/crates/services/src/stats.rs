@@ -167,6 +167,7 @@ mod tests {
                 turn: 1,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             },
             SessionEvent::RequestContext {
                 session_id: "s".into(),
@@ -337,6 +338,7 @@ mod tests {
                 turn: 0,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             },
             SessionEvent::Output {
                 session_id: "s".into(),

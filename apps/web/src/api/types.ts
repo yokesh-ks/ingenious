@@ -22,6 +22,10 @@ export type WorkMode = "plan" | "build";
 
 export type SetWorkModeRequest = { mode: WorkMode, };
 
+export type SearchMode = "speed" | "balanced" | "quality";
+
+export type SearchSettings = { mode: SearchMode, };
+
 export type Checkpoint = { 
 /**
  * Its place among the session's checkpoints, from 1.
@@ -2345,7 +2349,12 @@ quick_answer?: boolean,
  * The project agent the turn runs as (PRD §6.2 Composer); absent
  * for the default agent.
  */
-agent?: string, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
+agent?: string, 
+/**
+ * The chat's search mode for this answer (issue #465); absent
+ * outside chats.
+ */
+search_mode?: SearchMode, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
 /**
  * Token usage the provider reported; `None` when it reported none.
  */
@@ -2443,7 +2452,12 @@ quick_answer?: boolean,
  * The project agent the turn runs as (PRD §6.2 Composer); absent
  * for the default agent.
  */
-agent?: string, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
+agent?: string, 
+/**
+ * The chat's search mode for this answer (issue #465); absent
+ * outside chats.
+ */
+search_mode?: SearchMode, } | { "type": "step_started", session_id: string, turn: number, step: number, } | { "type": "step_ended", session_id: string, turn: number, step: number, 
 /**
  * Token usage the provider reported; `None` when it reported none.
  */

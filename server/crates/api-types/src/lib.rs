@@ -174,6 +174,70 @@ impl std::str::FromStr for WorkMode {
     }
 }
 
+/// How hard a chat searches the web for an answer (PRD 2.0 §7, issue
+/// #465): each mode caps the pages the agent may fetch in one answer and
+/// the tokens those pages may add to its context.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchMode {
+    /// A quick answer from a couple of pages.
+    Speed,
+    /// A few pages, for most questions.
+    #[default]
+    Balanced,
+    /// Many pages, for a thorough answer.
+    Quality,
+}
+
+impl SearchMode {
+    pub const ALL: [Self; 3] = [Self::Speed, Self::Balanced, Self::Quality];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Speed => "speed",
+            Self::Balanced => "balanced",
+            Self::Quality => "quality",
+        }
+    }
+
+    /// The pages the agent may fetch in one answer.
+    pub fn fetch_limit(self) -> u32 {
+        match self {
+            Self::Speed => 2,
+            Self::Balanced => 5,
+            Self::Quality => 12,
+        }
+    }
+
+    /// The tokens, about four characters each, that fetched pages may add
+    /// to one answer's context.
+    pub fn token_limit(self) -> u64 {
+        match self {
+            Self::Speed => 8_000,
+            Self::Balanced => 30_000,
+            Self::Quality => 100_000,
+        }
+    }
+}
+
+impl std::str::FromStr for SearchMode {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|m| m.as_str() == s)
+            .ok_or_else(|| format!("unknown search mode: {s}"))
+    }
+}
+
+/// A chat's search settings, read with `GET` and saved with `PUT
+/// /api/sessions/{id}/search-mode`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SearchSettings {
+    pub mode: SearchMode,
+}
+
 /// Body of `PUT /api/sessions/{id}/work-mode`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetWorkModeRequest {
@@ -2187,6 +2251,11 @@ pub enum SessionEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         agent: Option<String>,
+        /// The chat's search mode for this answer (issue #465); absent
+        /// outside chats.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        search_mode: Option<SearchMode>,
     },
     /// One model request of a turn began; steps are numbered from 1.
     StepStarted {
@@ -2860,6 +2929,8 @@ pub fn typescript_bindings() -> String {
         SetApprovalModeRequest::decl(&cfg),
         WorkMode::decl(&cfg),
         SetWorkModeRequest::decl(&cfg),
+        SearchMode::decl(&cfg),
+        SearchSettings::decl(&cfg),
         Checkpoint::decl(&cfg),
         CreateCheckpointRequest::decl(&cfg),
         CheckpointChange::decl(&cfg),

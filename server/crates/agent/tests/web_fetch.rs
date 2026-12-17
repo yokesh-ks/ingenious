@@ -79,6 +79,7 @@ async fn serve() -> String {
             }),
         )
         .route("/large", get(|| async { "x".repeat(10_000) }))
+        .route("/huge", get(|| async { "y".repeat(40_000) }))
         .route(
             "/slow",
             get(|| async {
@@ -524,4 +525,93 @@ async fn an_ask_first_domain_waits_for_the_user_and_each_answer_is_audited() {
         assert_eq!(is_error, answer == ApprovalDecision::Deny, "{output}");
         assert_eq!(outcomes(&kept), vec![expected]);
     }
+}
+
+/// Runs one turn in which the model fetches each of `urls` in its own
+/// step, in a chat set to `mode`, and returns each result and the mode the
+/// turn started with.
+async fn fetch_in_mode(
+    urls: &[String],
+    mode: api_types::SearchMode,
+) -> (Vec<(String, bool)>, Option<api_types::SearchMode>) {
+    let root = std::env::temp_dir();
+    let mut steps: VecDeque<Vec<ModelEvent>> = urls
+        .iter()
+        .enumerate()
+        .map(|(i, url)| {
+            vec![ModelEvent::Message(vec![ContentBlock::ToolUse {
+                id: format!("t{i}"),
+                name: WEB_FETCH.into(),
+                input: json!({ "url": url }),
+            }])]
+        })
+        .collect();
+    steps.push_back(vec![ModelEvent::TextDelta("ok".into())]);
+    let model = Arc::new(FakeModel {
+        replies: Mutex::new(steps),
+    });
+    let events = EventService::new();
+    let mut rx = events.subscribe();
+    let agent = Agent::new(model, events).with_web_limits(local());
+    agent.open_session("s1", ToolBox::new(&root));
+    let mut policy = Policy::project(&root);
+    policy.network = true;
+    assert!(agent.set_sandbox_policy("s1", policy));
+    assert!(agent.set_search_mode("s1", Some(mode)));
+    assert_eq!(agent.search_mode("s1"), Some(mode));
+
+    agent.send_message("s1", "search").unwrap();
+    let mut started = None;
+    let mut results = Vec::new();
+    while results.len() < urls.len() {
+        let event = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .expect("timed out waiting for a result")
+            .unwrap()
+            .event;
+        match event {
+            SessionEvent::TurnStarted { search_mode, .. } => started = search_mode,
+            SessionEvent::ToolResult {
+                output, is_error, ..
+            } => results.push((output, is_error)),
+            _ => {}
+        }
+    }
+    (results, started)
+}
+
+#[tokio::test]
+async fn the_search_mode_caps_the_pages_one_answer_fetches() {
+    let base = serve().await;
+    let urls: Vec<String> = ["plain", "page", "article"]
+        .iter()
+        .map(|p| format!("{base}/{p}"))
+        .collect();
+    let (results, started) = fetch_in_mode(&urls, api_types::SearchMode::Speed).await;
+    assert_eq!(started, Some(api_types::SearchMode::Speed));
+    assert!(!results[0].1 && !results[1].1, "{results:?}");
+    assert!(results[2].1, "the third fetch is over Speed's two");
+    assert!(
+        results[2].0.contains("speed search mode"),
+        "{}",
+        results[2].0
+    );
+
+    let (results, _) = fetch_in_mode(&urls, api_types::SearchMode::Balanced).await;
+    assert!(results.iter().all(|(_, error)| !error), "{results:?}");
+}
+
+#[tokio::test]
+async fn the_search_mode_cuts_pages_past_its_token_budget() {
+    let base = serve().await;
+    let urls = vec![format!("{base}/huge"), format!("{base}/plain")];
+    let (results, _) = fetch_in_mode(&urls, api_types::SearchMode::Speed).await;
+    let (page, error) = &results[0];
+    assert!(!error);
+    assert!(page.contains("The rest of the page was left out"), "{page}");
+    assert!(
+        page.matches('y').count() <= 32_000,
+        "Speed keeps about 8,000 tokens"
+    );
+    assert!(results[1].1, "nothing is left for another page");
 }

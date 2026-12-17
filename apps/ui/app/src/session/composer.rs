@@ -9,6 +9,7 @@ use dioxus::prelude::*;
 
 use protocol::types::{ModelCatalog, SessionModel};
 
+use super::search_mode::{SearchControl, SearchModePicker};
 use super::state::ContextUse;
 use crate::ai_elements::{ContextUsage, ModelSelector, PromptInput};
 use crate::i18n::t;
@@ -43,6 +44,9 @@ pub fn Composer(
     quick_answer: bool,
     #[props(default)] disabled: bool,
     #[props(default)] model: Option<ModelControl>,
+    /// A chat's search mode, in the tool row (issue #465).
+    #[props(default)]
+    search: Option<SearchControl>,
     #[props(default)] context: ContextUse,
 ) -> Element {
     let value = use_signal(String::new);
@@ -74,6 +78,9 @@ pub fn Composer(
                         onchange: model.onchange,
                         disabled: busy,
                     }
+                }
+                if let Some(search) = search {
+                    SearchModePicker { value: search.value, onchange: search.onchange, disabled: busy }
                 }
                 ContextUsage { tokens: context.tokens, window: context.window }
             },

@@ -5,8 +5,8 @@
 
 use protocol::types::{
     ApprovalDecision, ApprovalKind, ApprovalMode, CompactionTrigger, FileChange, ImageInfo,
-    MessageSource, OutputStream, PackageWarning, Question, QuestionAnswer, SessionEnvelope,
-    SessionEvent, SkillSource, TodoItem, TurnEndReason, Usage, WorkMode,
+    MessageSource, OutputStream, PackageWarning, Question, QuestionAnswer, SearchMode,
+    SessionEnvelope, SessionEvent, SkillSource, TodoItem, TurnEndReason, Usage, WorkMode,
 };
 use serde_json::Value;
 
@@ -197,6 +197,8 @@ pub struct Turn {
     pub usage: Option<Usage>,
     /// The project agent the turn ran as; none for the default agent.
     pub agent: Option<String>,
+    /// The chat's search mode for the turn (issue #465); none outside chats.
+    pub search_mode: Option<SearchMode>,
 }
 
 /// A session as its events have built it.
@@ -335,7 +337,12 @@ impl SessionState {
                 });
                 self.streaming = None;
             }
-            SessionEvent::TurnStarted { turn, agent, .. } => {
+            SessionEvent::TurnStarted {
+                turn,
+                agent,
+                search_mode,
+                ..
+            } => {
                 self.running = true;
                 self.streaming = None;
                 self.turns.push(Turn {
@@ -347,6 +354,7 @@ impl SessionState {
                     steps: 0,
                     usage: None,
                     agent: agent.clone(),
+                    search_mode: *search_mode,
                 });
             }
             SessionEvent::StepEnded { usage, .. } => {

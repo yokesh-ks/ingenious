@@ -9,6 +9,7 @@ pub mod inbox;
 pub mod packages;
 pub mod remote;
 pub mod schedules;
+pub mod search_settings;
 pub mod session_text;
 pub mod shares;
 pub mod spend;

@@ -259,6 +259,7 @@ mod tests {
                 turn: 1,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             },
             SessionEvent::Output {
                 session_id: sid(),

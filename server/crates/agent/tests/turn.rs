@@ -1160,6 +1160,7 @@ mod restart {
             turn: 0,
             quick_answer: false,
             agent: None,
+            search_mode: None,
         })
         .unwrap();
         drop(log);
@@ -1220,6 +1221,7 @@ mod restart {
                 turn,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             })
             .unwrap();
             log.append_event(&SessionEvent::TurnEnded {

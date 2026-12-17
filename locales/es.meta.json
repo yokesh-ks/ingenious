@@ -1213,6 +1213,10 @@
       "source": "0d65a37bdb21a312",
       "status": "draft"
     },
+    "chat.turnControl.searchMode": {
+      "source": "1206c2b515411620",
+      "status": "draft"
+    },
     "chat.turnControl.stopped": {
       "source": "c5fcb9351a03ab2e",
       "status": "draft"
@@ -3459,6 +3463,26 @@
     },
     "session.runPanel.toolsUsed": {
       "source": "d1ea15332e8782e1",
+      "status": "draft"
+    },
+    "session.search.balanced": {
+      "source": "dac0c6c19733d37d",
+      "status": "draft"
+    },
+    "session.search.hint": {
+      "source": "173e41d2918c9823",
+      "status": "draft"
+    },
+    "session.search.label": {
+      "source": "bcae51a6f06e53d4",
+      "status": "draft"
+    },
+    "session.search.quality": {
+      "source": "f675f879b1c892c6",
+      "status": "draft"
+    },
+    "session.search.speed": {
+      "source": "e24130f1123560a0",
       "status": "draft"
     },
     "session.sessionIndicator.offline": {

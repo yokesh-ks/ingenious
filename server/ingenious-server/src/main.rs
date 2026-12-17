@@ -35,6 +35,7 @@ mod routes;
 mod rules;
 mod s3;
 mod schedules;
+mod search_settings;
 mod server_info;
 mod settings;
 mod share;

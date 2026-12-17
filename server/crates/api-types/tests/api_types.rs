@@ -96,6 +96,7 @@ fn a_quick_answer_message_offers_no_tools_and_its_turn_says_so() {
         turn: 2,
         quick_answer: true,
         agent: None,
+        search_mode: None,
     };
     assert_eq!(
         serde_json::to_value(&quick).unwrap(),
@@ -107,6 +108,7 @@ fn a_quick_answer_message_offers_no_tools_and_its_turn_says_so() {
         turn: 2,
         quick_answer: false,
         agent: None,
+        search_mode: None,
     };
     assert_eq!(
         serde_json::to_value(&ordinary).unwrap(),
@@ -118,6 +120,7 @@ fn a_quick_answer_message_offers_no_tools_and_its_turn_says_so() {
         turn: 3,
         quick_answer: false,
         agent: Some("reviewer".into()),
+        search_mode: None,
     };
     assert_eq!(
         serde_json::to_value(&as_agent).unwrap(),
@@ -164,6 +167,7 @@ fn event_session_id_accessor_covers_every_variant() {
             turn: 1,
             quick_answer: false,
             agent: None,
+            search_mode: None,
         },
         SessionEvent::StepStarted {
             session_id: "a".into(),
