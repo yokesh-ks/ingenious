@@ -172,14 +172,28 @@ pub fn lint(dir: &Path) -> Vec<String> {
     };
     // Read the entry paths from the JSON itself, so they are checked even
     // when another field is wrong.
-    let entries = serde_json::from_str::<Value>(&text)
-        .ok()
-        .and_then(|v| v.get("entrypoints").and_then(Value::as_object).cloned())
-        .unwrap_or_default();
-    for (name, path) in entries {
+    let raw = serde_json::from_str::<Value>(&text).ok();
+    let field = |name: &str| {
+        raw.as_ref()
+            .and_then(|v| v.get(name).and_then(Value::as_object).cloned())
+            .unwrap_or_default()
+    };
+    for (name, path) in field("entrypoints") {
         if let Some(path) = path.as_str() {
             if !files.contains(&PathBuf::from(path)) {
                 problems.push(format!("entrypoints.{name}: `{path}` does not exist"));
+            }
+        }
+    }
+    for (name, list) in field("patterns") {
+        for path in list
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if !files.contains(&PathBuf::from(path)) {
+                problems.push(format!("patterns.{name}: `{path}` does not exist"));
             }
         }
     }

@@ -155,3 +155,43 @@ fn the_error_message_lists_every_problem() {
         "{text}"
     );
 }
+
+#[test]
+fn patterns_are_optional_and_their_files_stay_inside_the_package() {
+    let m = parse_manifest(&valid().to_string()).unwrap();
+    assert!(m.patterns.is_empty());
+
+    let m = parse_manifest(
+        &with(
+            "patterns",
+            json!({ "dot-matrix": ["src/dot_matrix.rs", "tests/dot_matrix.rs"] }),
+        )
+        .to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        m.patterns["dot-matrix"],
+        ["src/dot_matrix.rs", "tests/dot_matrix.rs"]
+    );
+
+    let fields: Vec<_> = errors(&with(
+        "patterns",
+        json!({
+            "Dots": ["a.rs"],
+            "empty": [],
+            "escape": ["../a.rs", "a.rs", "a.rs"]
+        }),
+    ))
+    .into_iter()
+    .map(|e| e.field)
+    .collect();
+    assert_eq!(
+        fields,
+        [
+            "patterns.Dots",
+            "patterns.empty",
+            "patterns.escape[0]",
+            "patterns.escape[2]"
+        ]
+    );
+}

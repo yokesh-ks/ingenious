@@ -60,7 +60,10 @@ fn lint_reports_manifest_and_layout_problems() {
     std::fs::remove_file(dir.join("src/lib.rs")).unwrap();
     let path = dir.join(MANIFEST_FILE);
     let text = std::fs::read_to_string(&path).unwrap();
-    std::fs::write(&path, text.replace("\"Apache-2.0\"", "\"\"")).unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
+    manifest["license"] = "".into();
+    manifest["patterns"] = serde_json::json!({ "hello": ["src/hello.rs"] });
+    std::fs::write(&path, manifest.to_string()).unwrap();
     let problems = lint(&dir);
     assert!(
         problems.iter().any(|p| p.contains("license")),
@@ -68,6 +71,10 @@ fn lint_reports_manifest_and_layout_problems() {
     );
     assert!(
         problems.contains(&"entrypoints.main: `src/lib.rs` does not exist".to_owned()),
+        "{problems:?}"
+    );
+    assert!(
+        problems.contains(&"patterns.hello: `src/hello.rs` does not exist".to_owned()),
         "{problems:?}"
     );
     std::fs::write(&path, "not json").unwrap();

@@ -26,7 +26,7 @@ It lists every problem at once, each with the field it is about.
 
 ## Fields
 
-Every field is required.
+Every field is required except `patterns`.
 
 | Field | Type | Rule |
 | --- | --- | --- |
@@ -40,8 +40,31 @@ Every field is required.
 | `permissions` | string[] | Each from the list below, at most once. May be empty. |
 | `dependencies` | object | Package id to a SemVer range, such as `"^1.0"`. May be empty. |
 | `entrypoints` | object | At least one name to a path inside the package; no absolute paths and no `..`. |
+| `patterns` | object | Optional. Each lowercase pattern name to a non-empty list of distinct paths inside the package, which `ingenious add` copies. |
 | `compatibility` | object | `ingenious`: the SemVer range of host versions it runs on. |
 | `integrity` | string | The archive's digest: `sha256-<base64>` or `sha512-<base64>`. |
+
+## Patterns
+
+A UI package can offer source patterns that developers copy into their own
+project and then own, in the way shadcn/ui and Rust/UI do (PRD §19.1,
+§19.2). Each pattern lists the files it copies:
+
+```json
+"patterns": {
+  "dot-matrix": ["src/dot_matrix.rs", "tests/dot_matrix.rs"]
+}
+```
+
+`ingenious add ai-elements/dot-matrix` copies those files from the
+installed package into the project, at the same relative paths. The
+package can be named by its id, its name, or the last part of either.
+
+- Every file is checked first, so a refused copy writes nothing.
+- A file already in the project is replaced only with `--force`.
+- Copied files keep their licence header. A source file without one gets a
+  two-line header naming the package's licence and where it came from.
+- `ingenious lint` reports a pattern file that is not in the package.
 
 ## Capabilities
 

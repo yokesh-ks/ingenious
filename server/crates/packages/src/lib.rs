@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod add;
 pub mod author;
 pub mod install;
 pub mod lock;
@@ -20,6 +21,7 @@ pub mod registry;
 pub mod resolve;
 pub mod sign;
 
+pub use add::{add, AddError, Added};
 pub use author::{init, lint, publish, AuthorError, Published, PLACEHOLDER_INTEGRITY};
 pub use install::{digest, Change, InstallError, Store, Verified, ARCHIVE_FILE, META_DIR};
 pub use lock::{LockError, LockedPackage, Lockfile, LOCK_FILE};
@@ -84,6 +86,10 @@ pub struct Manifest {
     pub dependencies: BTreeMap<String, VersionReq>,
     /// Named entry files, relative to the package folder.
     pub entrypoints: BTreeMap<String, String>,
+    /// Source patterns a developer can copy into their own project with
+    /// `ingenious add <package>/<pattern>`: each name to the files it
+    /// copies, relative to the package folder. Optional; empty when absent.
+    pub patterns: BTreeMap<String, Vec<String>>,
     /// The Ingenious host versions it runs on.
     pub compatibility: VersionReq,
     /// The package archive's digest, as `sha256-…` or `sha512-…`.
@@ -180,6 +186,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, ManifestError> {
     let permissions = check.names("permissions", PERMISSIONS, Problem::UnknownPermission);
     let dependencies = check.dependencies();
     let entrypoints = check.entrypoints();
+    let patterns = check.patterns();
     let compatibility = check
         .object("compatibility")
         .and_then(|c| match c.get("ingenious") {
@@ -206,6 +213,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, ManifestError> {
         permissions: permissions.unwrap(),
         dependencies: dependencies.unwrap(),
         entrypoints: entrypoints.unwrap(),
+        patterns: patterns.unwrap(),
         compatibility: compatibility.unwrap(),
         integrity: integrity.unwrap(),
     })
@@ -394,6 +402,63 @@ impl Checker<'_> {
             }
         }
         ok.then_some(entries)
+    }
+
+    /// The optional `patterns` field: each slug name to a non-empty list
+    /// of distinct paths inside the package.
+    fn patterns(&mut self) -> Option<BTreeMap<String, Vec<String>>> {
+        let map = match self.object.get("patterns") {
+            None | Some(Value::Null) => return Some(BTreeMap::new()),
+            Some(Value::Object(map)) => map,
+            Some(_) => return self.fail("patterns", Problem::WrongType("an object")),
+        };
+        let mut patterns = BTreeMap::new();
+        let mut ok = true;
+        for (name, files) in map {
+            let at = format!("patterns.{name}");
+            if !is_slug(name) {
+                ok = false;
+                self.fail::<()>(
+                    &at,
+                    Problem::Invalid("must be a lowercase name such as `dot-matrix`".into()),
+                );
+                continue;
+            }
+            let Value::Array(items) = files else {
+                ok = false;
+                self.fail::<()>(&at, Problem::WrongType("an array of strings"));
+                continue;
+            };
+            if items.is_empty() {
+                ok = false;
+                self.fail::<()>(&at, Problem::Empty);
+                continue;
+            }
+            let mut paths = Vec::new();
+            for (i, item) in items.iter().enumerate() {
+                let at = format!("{at}[{i}]");
+                match item {
+                    Value::String(p) if !is_relative_path(p) => {
+                        ok = false;
+                        self.fail::<()>(
+                            &at,
+                            Problem::Invalid("must be a path inside the package".into()),
+                        );
+                    }
+                    Value::String(p) if paths.contains(p) => {
+                        ok = false;
+                        self.fail::<()>(&at, Problem::Duplicate(p.clone()));
+                    }
+                    Value::String(p) => paths.push(p.clone()),
+                    _ => {
+                        ok = false;
+                        self.fail::<()>(&at, Problem::WrongType("a string"));
+                    }
+                }
+            }
+            patterns.insert(name.clone(), paths);
+        }
+        ok.then_some(patterns)
     }
 }
 

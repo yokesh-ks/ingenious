@@ -95,6 +95,18 @@ pub enum PackageCommand {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
+    /// Copy a package's source pattern into this project, so you own the
+    /// files
+    Add {
+        /// `<package>/<pattern>`, such as `ai-elements/dot-matrix`
+        spec: String,
+        /// The project folder to copy into
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+        /// Replace files that are already there
+        #[arg(long)]
+        force: bool,
+    },
     /// Report what would stop a package being published
     Lint {
         /// The package folder
@@ -217,6 +229,23 @@ pub fn run(command: &PackageCommand, data_dir: &Path) -> Result<String, String> 
                 "Started {name} in {}. Edit its description, then run `ingenious lint`.",
                 dir.display()
             ))
+        }
+        PackageCommand::Add { spec, dir, force } => {
+            let added = packages::add(&installed_dir(data_dir), dir, spec, *force)
+                .map_err(|e| e.to_string())?;
+            let mut out = format!(
+                "Copied {} {} pattern `{}`:",
+                added.name, added.version, added.pattern
+            );
+            for file in &added.files {
+                let note = if added.replaced.contains(file) {
+                    " (replaced)"
+                } else {
+                    ""
+                };
+                out.push_str(&format!("\n  {}{note}", file.display()));
+            }
+            Ok(out)
         }
         PackageCommand::Lint { dir } => {
             let problems = packages::lint(dir);
@@ -805,6 +834,37 @@ mod tests {
         std::fs::remove_file(dir.join("SKILL.md")).unwrap();
         let err = run(&lint, &work).unwrap_err();
         assert!(err.starts_with("1 problem:\nentrypoints.main"), "{err}");
+    }
+
+    #[test]
+    fn add_copies_a_pattern_and_names_each_file() {
+        let data = folder("add-data");
+        let package = installed_dir(&data).join("dev.ingenious.ai-elements");
+        let mut m = manifest("dev.ingenious.ai-elements", "1.0.0", json!({}));
+        m["patterns"] = json!({ "dot-matrix": ["src/dot_matrix.rs"] });
+        write(&package.join("ingenious.package.json"), m);
+        std::fs::create_dir_all(package.join("src")).unwrap();
+        std::fs::write(
+            package.join("src/dot_matrix.rs"),
+            "// Copyright 2026 Ingenious\n",
+        )
+        .unwrap();
+        let project = folder("add-project");
+        let add = |force| PackageCommand::Add {
+            spec: "ai-elements/dot-matrix".into(),
+            dir: project.clone(),
+            force,
+        };
+        assert_eq!(
+            run(&add(false), &data).unwrap(),
+            "Copied @ingenious/ai-elements 1.0.0 pattern `dot-matrix`:\n  src/dot_matrix.rs"
+        );
+        assert!(run(&add(false), &data)
+            .unwrap_err()
+            .contains("already exists in the project; add --force"));
+        assert!(run(&add(true), &data)
+            .unwrap()
+            .ends_with("src/dot_matrix.rs (replaced)"));
     }
 
     #[test]

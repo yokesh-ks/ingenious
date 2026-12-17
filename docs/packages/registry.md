@@ -102,6 +102,7 @@ its owner, and prints the public key that users pass to `ingenious trust`.
 | :--- | :--- |
 | `ingenious search <text>` | Matching packages, with the newest version and description. |
 | `ingenious info <id or name>` | Every version, newest first, with its permissions and dependencies. |
+| `ingenious add <package>/<pattern> [--dir <folder>] [--force]` | Copies a pattern's source files into the project; see [Patterns](manifest.md#patterns). |
 | `ingenious list` | The installed packages, from `<data folder>/packages`. |
 | `ingenious install <id or name>[@range] [--allow-unsigned]` | Installs the newest version the range allows (any, when left out) and what it needs. |
 | `ingenious update [id or name]` | Moves one package, or all, to the newest version compatible with the installed one (`^installed`). |
