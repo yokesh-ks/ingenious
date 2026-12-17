@@ -19,11 +19,14 @@ use crate::session::lists::folders;
 use crate::settings::{DANGER, Failure, GHOST, Load, OUTLINE, PRIMARY, use_load};
 use crate::shell::encode;
 use crate::views::modal::{BUTTON, Modal};
+use transport::{Connector, DefaultConnector};
 
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 const BADGE: &str = "inline-flex items-center rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-normal text-secondary-foreground";
 const NAME: &str = "truncate";
+/// How often the open page reads the list again.
+const LIST_REFRESH: std::time::Duration = std::time::Duration::from_secs(15);
 /// The host's action that ends a task.
 const END: &str = "end";
 
@@ -58,6 +61,30 @@ pub fn SchedulesPage() -> Element {
             // Without the folders the form only offers no folder.
             if let Ok(found) = folders(&host).await {
                 folder_list.set(found);
+            }
+        }
+    });
+
+    // Re-read the list while the page is open, so runs the host starts, the
+    // next times it moves and tasks that end show without a reload.
+    let poll_host = host.clone();
+    let _live = use_resource(move || {
+        let host = poll_host.clone();
+        async move {
+            let timer = DefaultConnector::default();
+            loop {
+                timer.sleep(LIST_REFRESH).await;
+                let Ok(found) = host.get::<Vec<Schedule>>("/api/schedules").await else {
+                    continue;
+                };
+                let changed = match &*schedules.peek() {
+                    Load::Ready(shown) => shown != &found,
+                    _ => true,
+                };
+                if changed {
+                    schedules.set(Load::Ready(found));
+                    *history_version.write() += 1;
+                }
             }
         }
     });
@@ -450,5 +477,84 @@ mod tests {
             effort: Default::default(),
         });
         assert!(no_provider(&catalog));
+    }
+
+    fn task(state: ScheduleState) -> Schedule {
+        Schedule {
+            id: "s1".into(),
+            name: "Digest".into(),
+            prompt: "Summarise".into(),
+            rule: protocol::types::ScheduleRule::Daily { hour: 9, minute: 0 },
+            model: protocol::types::SessionModel {
+                provider: "p".into(),
+                model: "m".into(),
+                effort: Default::default(),
+            },
+            folder_id: None,
+            paused: state == ScheduleState::Paused,
+            state,
+            ended_at: (state == ScheduleState::Ended).then_some(1_000),
+            created_at: 0,
+            rule_set_at: 0,
+            next_run_at: (state == ScheduleState::Active).then_some(2_000),
+            target: protocol::types::ScheduleTarget::NewOnce,
+            reserved_session_id: Some("r1".into()),
+        }
+    }
+
+    #[component]
+    fn Item(schedule: Schedule) -> Element {
+        rsx! {
+            ScheduleItem {
+                schedule,
+                model: "m".to_string(),
+                history_open: false,
+                history_version: 0,
+                ontogglehistory: |_| {},
+                onrunnow: |_| {},
+                onstate: |_| {},
+                onedit: |_| {},
+                ondelete: |_| {},
+            }
+        }
+    }
+
+    fn render(state: ScheduleState) -> String {
+        let mut dom = VirtualDom::new_with_props(
+            Item,
+            ItemProps {
+                schedule: task(state),
+            },
+        );
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn a_task_shows_its_target_and_the_actions_its_state_allows() {
+        let active = render(ScheduleState::Active);
+        assert!(active.contains(&t("scheduled.target.newOnce")), "{active}");
+        assert!(active.contains(&t("scheduled.schedulesPage.end2")));
+        assert!(active.contains(&t("scheduled.schedulesPage.runNow2")));
+        // An active task cannot be deleted.
+        assert!(!active.contains(&t("common.delete")));
+
+        let paused = render(ScheduleState::Paused);
+        assert!(paused.contains(&t("scheduled.schedulesPage.paused")));
+        assert!(paused.contains(&t("scheduled.schedulesPage.resume2")));
+        assert!(paused.contains(&t("common.delete")));
+
+        let ended = render(ScheduleState::Ended);
+        assert!(ended.contains(&t("scheduled.schedulesPage.ended")));
+        assert!(ended.contains(&t("common.delete")));
+        for gone in [
+            "scheduled.schedulesPage.runNow",
+            "scheduled.schedulesPage.pause",
+            "scheduled.schedulesPage.end",
+            "scheduled.schedulesPage.edit",
+        ] {
+            let label = tf(gone, &[("name", "Digest")]);
+            assert!(!ended.contains(&label), "{gone}");
+        }
     }
 }

@@ -333,3 +333,54 @@ fn chosen_target(kind: &str, session: &str) -> Option<ScheduleTarget> {
         _ => Some(ScheduleTarget::New),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[component]
+    fn Blank() -> Element {
+        rsx! {
+            ScheduleForm {
+                catalog: ModelCatalog { providers: Vec::new(), default: None },
+                folders: Vec::new(),
+                initial: None,
+                saving: false,
+                error: None,
+                onsubmit: |_| {},
+                oncancel: |_| {},
+            }
+        }
+    }
+
+    #[test]
+    fn the_form_offers_every_timing_kind_and_target() {
+        let mut dom = VirtualDom::new(Blank);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert_eq!(RuleKind::ALL.len(), 7);
+        for kind in RuleKind::ALL {
+            assert!(html.contains(&kind.label()), "{}", kind.value());
+        }
+        for target in [
+            "scheduled.target.new",
+            "scheduled.target.newOnce",
+            "scheduled.target.session",
+        ] {
+            assert!(html.contains(&t(target)), "{target}");
+        }
+    }
+
+    #[test]
+    fn an_existing_session_needs_its_id() {
+        assert_eq!(chosen_target("session", " "), None);
+        assert_eq!(
+            chosen_target("session", "abc"),
+            Some(ScheduleTarget::Session {
+                session_id: "abc".into()
+            })
+        );
+        assert_eq!(chosen_target("new_once", ""), Some(ScheduleTarget::NewOnce));
+        assert_eq!(chosen_target("new", ""), Some(ScheduleTarget::New));
+    }
+}
