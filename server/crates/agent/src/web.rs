@@ -16,6 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use api_types::{WebFetchMode, WebFetchOutcome, WebFetchPolicy, WebFetchRecord};
 use reqwest::{
     dns::{Addrs, Name, Resolve, Resolving},
     Url,
@@ -23,6 +24,73 @@ use reqwest::{
 use serde_json::json;
 
 use crate::tools::ToolOutcome;
+
+/// Where a fetch's audit line goes (PRD 2.0 §8.5); the host keeps it.
+pub type Audit = Arc<dyn Fn(WebFetchRecord) + Send + Sync>;
+
+/// What the WebFetch settings say about one address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    Go,
+    /// Ask the user first.
+    Ask,
+    /// Refused, with what to tell the model.
+    Block(String),
+}
+
+/// A domain as a list keeps it: lowercase, with no scheme, path, port,
+/// `*.` or trailing dot. None for text that isn't a domain.
+pub fn domain_rule(text: &str) -> Option<String> {
+    let text = text.trim().to_lowercase();
+    let text = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"))
+        .unwrap_or(&text);
+    let text = text.split(['/', '?', '#']).next().unwrap_or_default();
+    let text = text.split(':').next().unwrap_or_default();
+    let text = text.trim_start_matches("*.").trim_matches('.');
+    let valid = !text.is_empty()
+        && !text.contains("..")
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.');
+    valid.then(|| text.to_string())
+}
+
+/// Whether `host` is the rule's domain or one under it.
+fn covers(rule: &str, host: &str) -> bool {
+    host == rule
+        || host
+            .strip_suffix(rule)
+            .is_some_and(|rest| rest.ends_with('.'))
+}
+
+/// What `policy` says about fetching `url`. An address with no host is
+/// left to the fetch, which refuses it.
+pub fn decide(policy: &WebFetchPolicy, url: &str) -> Decision {
+    let Some(host) = Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.trim_end_matches('.').to_lowercase()))
+    else {
+        return Decision::Go;
+    };
+    let any = |rules: &[String]| rules.iter().any(|rule| covers(rule, &host));
+    if any(&policy.deny) {
+        return Decision::Block(format!(
+            "The user's WebFetch settings block {host}, so the page was not fetched."
+        ));
+    }
+    if policy.mode == WebFetchMode::AllowedOnly && !any(&policy.allow) {
+        return Decision::Block(format!(
+            "The user's WebFetch settings allow only the sites they list, and {host} is not \
+             one of them, so the page was not fetched."
+        ));
+    }
+    if any(&policy.ask) {
+        return Decision::Ask;
+    }
+    Decision::Go
+}
 
 /// How far a fetch may go.
 #[derive(Debug, Clone)]
@@ -69,6 +137,10 @@ const CACHE_SIZE: usize = 100;
 pub struct Fetcher {
     limits: Limits,
     cache: Mutex<HashMap<String, Cached>>,
+    /// The user's settings; None keeps `limits` and lets every public
+    /// site through.
+    policy: Mutex<Option<WebFetchPolicy>>,
+    audit: Mutex<Option<Audit>>,
 }
 
 struct Cached {
@@ -87,7 +159,60 @@ impl Fetcher {
         Self {
             limits,
             cache: Mutex::default(),
+            policy: Mutex::default(),
+            audit: Mutex::default(),
         }
+    }
+
+    /// Puts the user's settings in force for the next fetch. A change to
+    /// how long pages are kept empties the cache.
+    pub fn set_policy(&self, policy: WebFetchPolicy) {
+        let mut current = self.policy.lock().unwrap();
+        if current
+            .as_ref()
+            .is_none_or(|old| old.cache_minutes != policy.cache_minutes)
+        {
+            self.cache.lock().unwrap().clear();
+        }
+        *current = Some(policy);
+    }
+
+    pub fn set_audit(&self, audit: Audit) {
+        *self.audit.lock().unwrap() = Some(audit);
+    }
+
+    /// What the settings in force say about `url`.
+    pub fn decide(&self, url: &str) -> Decision {
+        match &*self.policy.lock().unwrap() {
+            Some(policy) => decide(policy, url),
+            None => Decision::Go,
+        }
+    }
+
+    /// Writes one audit line, when there is somewhere to write it.
+    pub fn record(&self, session_id: &str, url: &str, outcome: WebFetchOutcome) {
+        let audit = self.audit.lock().unwrap().clone();
+        if let Some(audit) = audit {
+            audit(WebFetchRecord {
+                at: services::log::now_ms(),
+                session_id: session_id.to_string(),
+                url: url.to_string(),
+                outcome,
+            });
+        }
+    }
+
+    /// The limits in force: the settings' cache time and size over the
+    /// built-in ones.
+    fn limits(&self) -> Limits {
+        let mut limits = self.limits.clone();
+        if let Some(policy) = &*self.policy.lock().unwrap() {
+            limits.cache_ttl = Duration::from_secs(u64::from(policy.cache_minutes) * 60);
+            limits.max_bytes = usize::try_from(policy.max_kb)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(1000);
+        }
+        limits
     }
 
     /// Fetches `url`, or reads it from the cache while its copy is fresh.
@@ -99,12 +224,13 @@ impl Fetcher {
             let meta = outcome.meta.clone();
             return (outcome, meta);
         }
-        let (mut outcome, mut meta) = fetch(url, &self.limits).await;
-        if outcome.is_error || self.limits.cache_ttl.is_zero() {
+        let limits = self.limits();
+        let (mut outcome, mut meta) = fetch(url, &limits).await;
+        if outcome.is_error || limits.cache_ttl.is_zero() {
             return (outcome, meta);
         }
         let expires_at = services::log::now_ms()
-            .saturating_add(u64::try_from(self.limits.cache_ttl.as_millis()).unwrap_or(u64::MAX));
+            .saturating_add(u64::try_from(limits.cache_ttl.as_millis()).unwrap_or(u64::MAX));
         if let Some(meta) = meta.as_mut() {
             meta["cached"] = json!(false);
             meta["expires_at"] = json!(expires_at);
@@ -124,7 +250,7 @@ impl Fetcher {
         cache.insert(
             url.to_string(),
             Cached {
-                expires: now + self.limits.cache_ttl,
+                expires: now + limits.cache_ttl,
                 outcome: outcome.clone(),
             },
         );
@@ -1386,5 +1512,68 @@ mod tests {
             <aside>Ads</aside></body>"##);
         assert_eq!(page.markdown, "Kept — ☺ &bogus; 3 < 4\n\nno link top");
         assert_eq!(page.links, 0);
+    }
+}
+
+#[cfg(test)]
+mod policy_tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_domain_is_kept_bare_and_anything_else_is_refused() {
+        assert_eq!(
+            domain_rule(" HTTPS://Docs.Rs/serde "),
+            Some("docs.rs".into())
+        );
+        assert_eq!(
+            domain_rule("*.example.com:8080"),
+            Some("example.com".into())
+        );
+        assert_eq!(domain_rule("example.com."), Some("example.com".into()));
+        assert_eq!(domain_rule("bad domain"), None);
+        assert_eq!(domain_rule("a..b"), None);
+        assert_eq!(domain_rule(""), None);
+    }
+
+    #[test]
+    fn blocked_beats_allowed_and_ask_first_asks() {
+        let mut policy = WebFetchPolicy {
+            deny: vec!["evil.com".into()],
+            ask: vec!["bank.example".into()],
+            allow: vec!["docs.rs".into(), "evil.com".into()],
+            ..WebFetchPolicy::default()
+        };
+        let go = |p: &WebFetchPolicy, url: &str| decide(p, url);
+        assert!(matches!(
+            go(&policy, "https://evil.com/x"),
+            Decision::Block(_)
+        ));
+        assert!(matches!(
+            go(&policy, "https://cdn.evil.com/x"),
+            Decision::Block(_)
+        ));
+        assert_eq!(go(&policy, "https://notevil.com/"), Decision::Go);
+        assert_eq!(go(&policy, "https://login.bank.example/"), Decision::Ask);
+        assert_eq!(go(&policy, "not a url"), Decision::Go);
+        policy.mode = WebFetchMode::AllowedOnly;
+        assert_eq!(go(&policy, "https://docs.rs/serde"), Decision::Go);
+        let Decision::Block(why) = go(&policy, "https://example.org/") else {
+            panic!("an unlisted site is let through");
+        };
+        assert!(why.contains("example.org"), "{why}");
+    }
+
+    #[test]
+    fn the_settings_set_the_cache_time_and_size() {
+        let fetcher = Fetcher::default();
+        assert_eq!(fetcher.limits().max_bytes, 5_000_000);
+        fetcher.set_policy(WebFetchPolicy {
+            cache_minutes: 0,
+            max_kb: 10,
+            ..WebFetchPolicy::default()
+        });
+        let limits = fetcher.limits();
+        assert!(limits.cache_ttl.is_zero());
+        assert_eq!(limits.max_bytes, 10_000);
     }
 }

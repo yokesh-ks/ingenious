@@ -657,6 +657,10 @@
       "source": "879efab33ce07e66",
       "status": "draft"
     },
+    "chat.approvalPanel.fetchThisPage": {
+      "source": "6bd59f15df464059",
+      "status": "draft"
+    },
     "chat.approvalPanel.openATabInYourBrowser": {
       "source": "2f56ea11f3a39344",
       "status": "draft"
@@ -3857,10 +3861,6 @@
       "source": "285d2b52f5cf0038",
       "status": "draft"
     },
-    "settings.coming.webfetch": {
-      "source": "3879480f0883c60c",
-      "status": "draft"
-    },
     "settings.coming.worktrees": {
       "source": "57a0efa6ae2b3612",
       "status": "draft"
@@ -5607,6 +5607,102 @@
     },
     "settings.theme.system": {
       "source": "a81e2cdaf6921adc",
+      "status": "draft"
+    },
+    "settings.webfetch.allow": {
+      "source": "3be7f9e932f476a3",
+      "status": "draft"
+    },
+    "settings.webfetch.allowHint": {
+      "source": "b2ab478efedfd8ef",
+      "status": "draft"
+    },
+    "settings.webfetch.allowedOnly": {
+      "source": "933d8e8f265a5204",
+      "status": "draft"
+    },
+    "settings.webfetch.anySite": {
+      "source": "e579ed71f0c7d0ab",
+      "status": "draft"
+    },
+    "settings.webfetch.ask": {
+      "source": "ec6763cbec30a6f4",
+      "status": "draft"
+    },
+    "settings.webfetch.askHint": {
+      "source": "e2a572bf79041cf6",
+      "status": "draft"
+    },
+    "settings.webfetch.auditEmpty": {
+      "source": "cef3bdd2308af0cb",
+      "status": "draft"
+    },
+    "settings.webfetch.auditTitle": {
+      "source": "eba3d10c5f7c29f6",
+      "status": "draft"
+    },
+    "settings.webfetch.cacheMinutes": {
+      "source": "dc77602bd4fa90b0",
+      "status": "draft"
+    },
+    "settings.webfetch.deny": {
+      "source": "f59d9197d2e50c93",
+      "status": "draft"
+    },
+    "settings.webfetch.denyHint": {
+      "source": "eb3afccd443f1dd6",
+      "status": "draft"
+    },
+    "settings.webfetch.description": {
+      "source": "38476538b56fb430",
+      "status": "draft"
+    },
+    "settings.webfetch.maxKb": {
+      "source": "aac1dbd512811ed6",
+      "status": "draft"
+    },
+    "settings.webfetch.modeLabel": {
+      "source": "4d26182579b2ab3c",
+      "status": "draft"
+    },
+    "settings.webfetch.onePerLine": {
+      "source": "2d3d328986fa0883",
+      "status": "draft"
+    },
+    "settings.webfetch.outcome.blocked": {
+      "source": "f59d9197d2e50c93",
+      "status": "draft"
+    },
+    "settings.webfetch.outcome.cached": {
+      "source": "578070c5e7ee9e43",
+      "status": "draft"
+    },
+    "settings.webfetch.outcome.declined": {
+      "source": "9b6901ac422f46a7",
+      "status": "draft"
+    },
+    "settings.webfetch.outcome.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "settings.webfetch.outcome.fetched": {
+      "source": "b410b2e3fb18acc2",
+      "status": "draft"
+    },
+    "settings.webfetch.save": {
+      "source": "a0c6ef509652ee83",
+      "status": "draft"
+    },
+    "settings.webfetch.saved": {
+      "source": "a7865bf5fcd5cf1b",
+      "status": "draft"
+    },
+    "settings.webfetch.title": {
+      "source": "b5600d655f81ab3f",
+      "status": "draft"
+    },
+    "settings.webfetch.whole": {
+      "source": "46152dec6ee68502",
       "status": "draft"
     },
     "share.shareSessionButton.anyoneWithTheLinkCan": {

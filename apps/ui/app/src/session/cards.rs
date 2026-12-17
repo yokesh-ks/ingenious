@@ -213,6 +213,7 @@ pub fn ApprovalPanel(
             ApprovalKind::Edit => "chat.approvalPanel.applyThisEdit",
             ApprovalKind::Skill => "chat.approvalPanel.saveThisSkill",
             ApprovalKind::BrowserTab => "chat.approvalPanel.openATabInYourBrowser",
+            ApprovalKind::WebFetch => "chat.approvalPanel.fetchThisPage",
         })
     };
     let answers = approval_answers(&approval);

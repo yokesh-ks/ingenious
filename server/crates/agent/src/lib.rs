@@ -389,6 +389,18 @@ impl Agent {
         self
     }
 
+    /// Puts the user's WebFetch settings in force (PRD 2.0 §8.5).
+    pub fn set_web_policy(&self, policy: api_types::WebFetchPolicy) {
+        self.web.set_policy(policy);
+    }
+
+    /// Sends a line for every page fetched, refused or declined to
+    /// `audit`.
+    pub fn with_web_audit(self, audit: web::Audit) -> Self {
+        self.web.set_audit(audit);
+        self
+    }
+
     /// Finds the user's own browser through `locator` instead of the
     /// browsers' usual profile folders.
     pub fn with_user_browser(mut self, locator: browser::user_tab::Locator) -> Self {
@@ -2766,6 +2778,16 @@ impl Agent {
                 input["command"].as_str()?.to_string(),
             ),
             browser::CLICK | browser::TYPE => (ApprovalKind::Command, browser_risk?),
+            // A page on an ask-first domain, when the fetch could run at
+            // all: with network access off it is refused without asking.
+            tools::WEB_FETCH => {
+                let url = input["url"].as_str()?;
+                let network = self.policy(session_id).is_some_and(|p| p.network);
+                if !network || self.web.decide(url) != web::Decision::Ask {
+                    return None;
+                }
+                (ApprovalKind::WebFetch, url.to_string())
+            }
             // A tool an extension adds acts outside Ingenious's view, so it
             // is asked about like a command, with the arguments it gets.
             name if tools.extension(name).is_some() => {
@@ -2793,7 +2815,7 @@ impl Agent {
                 || match kind {
                     ApprovalKind::Edit => mode == ApprovalMode::Ask,
                     ApprovalKind::Command => mode != ApprovalMode::FullAuto,
-                    ApprovalKind::Skill | ApprovalKind::BrowserTab => true,
+                    ApprovalKind::Skill | ApprovalKind::BrowserTab | ApprovalKind::WebFetch => true,
                 };
             if !needed || session.allowed.contains(&allowed_key) {
                 return None;
@@ -2802,9 +2824,10 @@ impl Agent {
         }
 
         let (command, path, diff) = match kind {
-            ApprovalKind::Command | ApprovalKind::Skill | ApprovalKind::BrowserTab => {
-                (Some(key.clone()), None, None)
-            }
+            ApprovalKind::Command
+            | ApprovalKind::Skill
+            | ApprovalKind::BrowserTab
+            | ApprovalKind::WebFetch => (Some(key.clone()), None, None),
             ApprovalKind::Edit => {
                 let preview = {
                     let (tools, input, name) = (tools.clone(), input.clone(), name.to_string());
@@ -2862,6 +2885,10 @@ impl Agent {
         });
         if decision != ApprovalDecision::Deny {
             return None;
+        }
+        if kind == ApprovalKind::WebFetch {
+            self.web
+                .record(session_id, &key, api_types::WebFetchOutcome::Declined);
         }
         let output = if *cancelled.borrow() {
             INTERRUPTED_TOOL.to_string()
@@ -3692,7 +3719,28 @@ impl Agent {
                 ),
                 None,
             ),
-            Some(url) => self.web.fetch(url).await,
+            Some(url) => {
+                use api_types::WebFetchOutcome as Outcome;
+                match self.web.decide(url) {
+                    web::Decision::Block(why) => {
+                        self.web.record(session_id, url, Outcome::Blocked);
+                        (tools::ToolOutcome::error(why), None)
+                    }
+                    web::Decision::Go | web::Decision::Ask => {
+                        let (outcome, meta) = self.web.fetch(url).await;
+                        let cached = meta.as_ref().is_some_and(|m| m["cached"] == true);
+                        let done = if outcome.is_error {
+                            Outcome::Failed
+                        } else if cached {
+                            Outcome::Cached
+                        } else {
+                            Outcome::Fetched
+                        };
+                        self.web.record(session_id, url, done);
+                        (outcome, meta)
+                    }
+                }
+            }
         };
         let outcome = hooks.finish(outcome).await;
         let ended_at = services::log::now_ms();
@@ -4333,7 +4381,9 @@ async fn run_subagent_tool(
                 api_types::ApprovalKind::Command => {
                     approval_mode != api_types::ApprovalMode::FullAuto
                 }
-                api_types::ApprovalKind::Skill | api_types::ApprovalKind::BrowserTab => true,
+                api_types::ApprovalKind::Skill
+                | api_types::ApprovalKind::BrowserTab
+                | api_types::ApprovalKind::WebFetch => true,
             };
         if needed {
             // For subagents, we don't have an approval mechanism, so deny

@@ -274,7 +274,7 @@ pub const SETTINGS: [SettingsPage; 33] = [
     SettingsPage {
         slug: "webfetch",
         label: "settings.section.webfetch",
-        coming: Some("settings.coming.webfetch"),
+        coming: None,
     },
     SettingsPage {
         slug: "rules-memory",

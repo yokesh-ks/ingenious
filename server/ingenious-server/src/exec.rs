@@ -291,6 +291,12 @@ pub async fn run(
                                                  which always needs an answer, and nobody can \
                                                  answer it in exec"
                         .to_string(),
+                    // A page on an ask-first domain always asks.
+                    ApprovalKind::WebFetch => format!(
+                        "the agent asked to fetch {}, which your WebFetch settings ask about \
+                         first, and nobody can answer it in exec",
+                        command.unwrap_or_default()
+                    ),
                 });
                 state.agent.interrupt(&session_id);
             }

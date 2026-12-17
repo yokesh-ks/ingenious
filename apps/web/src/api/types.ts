@@ -1235,9 +1235,29 @@ code?: string,
  */
 params?: { [key in string]: string }, };
 
-export type ApprovalKind = "edit" | "command" | "skill" | "browser_tab";
+export type ApprovalKind = "edit" | "command" | "skill" | "browser_tab" | "web_fetch";
 
 export type PackageEcosystem = "npm" | "cargo" | "pypi";
+
+export type WebFetchMode = "any_site" | "allowed_only";
+
+export type WebFetchPolicy = { mode: WebFetchMode, allow: Array<string>, deny: Array<string>, ask: Array<string>, 
+/**
+ * How long a fetched page is kept; zero keeps nothing.
+ */
+cache_minutes: number, 
+/**
+ * The most kilobytes read from one page.
+ */
+max_kb: number, };
+
+export type WebFetchOutcome = "fetched" | "cached" | "blocked" | "declined" | "failed";
+
+export type WebFetchRecord = { 
+/**
+ * When, in milliseconds since the epoch.
+ */
+at: number, session_id: string, url: string, outcome: WebFetchOutcome, };
 
 export type PackageConcern = { "kind": "flagged" } | { "kind": "looks_like", popular: string, } | { "kind": "install_script" };
 

@@ -1860,6 +1860,77 @@ pub enum ApprovalKind {
     /// §6.1 Browser, Use my browser). Asked in every approval mode, for
     /// every tab; it cannot be always allowed.
     BrowserTab,
+    /// A page on a domain the WebFetch settings ask about first (PRD 2.0
+    /// §8.5). Asked in every approval mode.
+    WebFetch,
+}
+
+/// Which sites the agent's WebFetch may read (PRD 2.0 §8.5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WebFetchMode {
+    /// Any public site but the blocked ones.
+    #[default]
+    AnySite,
+    /// Only the allowed sites.
+    AllowedOnly,
+}
+
+/// The WebFetch settings. A domain in a list covers its subdomains too;
+/// blocked wins over allowed, and an ask-first domain shows an approval
+/// card in every approval mode.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WebFetchPolicy {
+    #[serde(default)]
+    pub mode: WebFetchMode,
+    #[serde(default)]
+    pub allow: Vec<String>,
+    #[serde(default)]
+    pub deny: Vec<String>,
+    #[serde(default)]
+    pub ask: Vec<String>,
+    /// How long a fetched page is kept; zero keeps nothing.
+    pub cache_minutes: u32,
+    /// The most kilobytes read from one page.
+    pub max_kb: u32,
+}
+
+impl Default for WebFetchPolicy {
+    fn default() -> Self {
+        Self {
+            mode: WebFetchMode::AnySite,
+            allow: Vec::new(),
+            deny: Vec::new(),
+            ask: Vec::new(),
+            cache_minutes: 15,
+            max_kb: 5_000,
+        }
+    }
+}
+
+/// What became of one WebFetch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WebFetchOutcome {
+    Fetched,
+    /// Read from the kept copy.
+    Cached,
+    /// Refused by the domain lists.
+    Blocked,
+    /// The user denied the approval card.
+    Declined,
+    Failed,
+}
+
+/// One line of the WebFetch audit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WebFetchRecord {
+    /// When, in milliseconds since the epoch.
+    #[ts(type = "number")]
+    pub at: u64,
+    pub session_id: String,
+    pub url: String,
+    pub outcome: WebFetchOutcome,
 }
 
 /// The registry a package an install command adds comes from.
@@ -2857,6 +2928,10 @@ pub fn typescript_bindings() -> String {
         ApiError::decl(&cfg),
         ApprovalKind::decl(&cfg),
         PackageEcosystem::decl(&cfg),
+        WebFetchMode::decl(&cfg),
+        WebFetchPolicy::decl(&cfg),
+        WebFetchOutcome::decl(&cfg),
+        WebFetchRecord::decl(&cfg),
         PackageConcern::decl(&cfg),
         PackageWarning::decl(&cfg),
         ApprovalDecision::decl(&cfg),

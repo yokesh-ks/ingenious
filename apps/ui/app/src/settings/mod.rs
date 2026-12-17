@@ -21,6 +21,7 @@ pub mod providers;
 pub mod remote_control;
 pub mod rules;
 pub mod skills;
+mod web_fetch;
 
 use dioxus::prelude::*;
 use serde::de::DeserializeOwned;
@@ -159,6 +160,7 @@ pub fn SettingsView(section: String) -> Element {
         "archived" => rsx! { archived::ArchivedSessions {} },
         "server" => rsx! { basics::Server {} },
         "local-api" => rsx! { local_api::LocalApiSection {} },
+        "webfetch" => rsx! { web_fetch::WebFetchSection {} },
         _ => match settings_page(&section).and_then(|page| page.coming) {
             Some(coming) => rsx! { NotBuiltYet { coming } },
             None => rsx! { ComingSoon {} },

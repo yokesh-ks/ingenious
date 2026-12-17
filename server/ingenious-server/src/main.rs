@@ -32,6 +32,7 @@ mod share;
 mod skills;
 mod state;
 mod terminal;
+mod web_fetch;
 mod work_items;
 
 #[cfg(test)]
@@ -169,6 +170,8 @@ async fn main() -> anyhow::Result<()> {
     let backups = backup::Backups::for_db(&args.db_path);
     backup::spawn(state.clone(), backups.clone());
     checkpoints::spawn(state.clone());
+    // The user's WebFetch domain lists and limits (#515).
+    web_fetch::load(&state).await;
 
     // Other devices reach the host only once the user turns on local
     // network access, and then only with a paired device's token (PRD 2.0
@@ -350,7 +353,9 @@ async fn build_state(
             // Global rules and preferences live there too (PRD 2.0 §15).
             .with_user_rules(utils::data_dir())
             // session_search recalls earlier sessions (#507).
-            .with_recall(services::session_search::Recall::new(pool.clone(), log)),
+            .with_recall(services::session_search::Recall::new(pool.clone(), log))
+            // Every web_fetch is audited (#515).
+            .with_web_audit(web_fetch::sink(pool.clone())),
         terminals: services::terminal::Terminals::default(),
         settings,
         events,

@@ -417,3 +417,111 @@ async fn a_fetched_page_is_kept_with_its_time_and_source_until_it_expires() {
     assert_eq!(fresh.output, "3");
     assert_eq!(meta.unwrap()["cached"], false);
 }
+
+/// An agent with the network on, `policy` in force and its audit kept,
+/// that fetches `url` once.
+fn with_policy(
+    url: &str,
+    policy: api_types::WebFetchPolicy,
+) -> (
+    Agent,
+    broadcast::Receiver<SessionEnvelope>,
+    Arc<Mutex<Vec<api_types::WebFetchRecord>>>,
+) {
+    let root = std::env::temp_dir();
+    let model = Arc::new(FakeModel {
+        replies: Mutex::new(
+            vec![
+                vec![ModelEvent::Message(vec![ContentBlock::ToolUse {
+                    id: "t1".into(),
+                    name: WEB_FETCH.into(),
+                    input: json!({ "url": url }),
+                }])],
+                vec![ModelEvent::TextDelta("ok".into())],
+            ]
+            .into(),
+        ),
+    });
+    let events = EventService::new();
+    let rx = events.subscribe();
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let sink = kept.clone();
+    let agent = Agent::new(model, events)
+        .with_web_limits(local())
+        .with_web_audit(Arc::new(move |record| sink.lock().unwrap().push(record)));
+    agent.set_web_policy(policy);
+    agent.open_session("s1", ToolBox::new(&root));
+    let mut sandbox = Policy::project(&root);
+    sandbox.network = true;
+    assert!(agent.set_sandbox_policy("s1", sandbox));
+    agent.send_message("s1", "fetch").unwrap();
+    (agent, rx, kept)
+}
+
+fn outcomes(kept: &Mutex<Vec<api_types::WebFetchRecord>>) -> Vec<api_types::WebFetchOutcome> {
+    kept.lock().unwrap().iter().map(|r| r.outcome).collect()
+}
+
+#[tokio::test]
+async fn a_blocked_domain_is_refused_and_audited() {
+    use api_types::{WebFetchOutcome, WebFetchPolicy};
+    let base = serve().await;
+    let url = format!("{base}/page");
+    let policy = WebFetchPolicy {
+        deny: vec!["127.0.0.1".into()],
+        ..WebFetchPolicy::default()
+    };
+    let (_agent, mut rx, kept) = with_policy(&url, policy);
+    let (output, is_error, _) = result(&mut rx).await;
+    assert!(is_error);
+    assert!(output.contains("block 127.0.0.1"), "{output}");
+    assert_eq!(outcomes(&kept), vec![WebFetchOutcome::Blocked]);
+    assert_eq!(kept.lock().unwrap()[0].url, url);
+}
+
+#[tokio::test]
+async fn allowed_only_mode_refuses_an_unlisted_site() {
+    use api_types::{WebFetchMode, WebFetchPolicy};
+    let base = serve().await;
+    let policy = WebFetchPolicy {
+        mode: WebFetchMode::AllowedOnly,
+        allow: vec!["docs.rs".into()],
+        ..WebFetchPolicy::default()
+    };
+    let (_agent, mut rx, _) = with_policy(&format!("{base}/page"), policy);
+    let (output, is_error, _) = result(&mut rx).await;
+    assert!(is_error);
+    assert!(output.contains("allow only"), "{output}");
+}
+
+#[tokio::test]
+async fn an_ask_first_domain_waits_for_the_user_and_each_answer_is_audited() {
+    use api_types::{ApprovalDecision, ApprovalKind, WebFetchOutcome, WebFetchPolicy};
+    let base = serve().await;
+    let url = format!("{base}/page");
+    for (answer, expected) in [
+        (ApprovalDecision::Approve, WebFetchOutcome::Fetched),
+        (ApprovalDecision::Deny, WebFetchOutcome::Declined),
+    ] {
+        let policy = WebFetchPolicy {
+            ask: vec!["127.0.0.1".into()],
+            ..WebFetchPolicy::default()
+        };
+        let (agent, mut rx, kept) = with_policy(&url, policy);
+        let request = loop {
+            let event = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+                .await
+                .expect("no approval card")
+                .unwrap()
+                .event;
+            if let SessionEvent::ApprovalRequested { kind, command, .. } = event {
+                break (kind, command);
+            }
+        };
+        assert_eq!(request, (ApprovalKind::WebFetch, Some(url.clone())));
+        assert!(agent.answer_approval("s1", "t1", answer));
+        let (output, is_error, _) = result(&mut rx).await;
+        assert_eq!(is_error, answer == ApprovalDecision::Deny, "{output}");
+        assert_eq!(outcomes(&kept), vec![expected]);
+    }
+}
