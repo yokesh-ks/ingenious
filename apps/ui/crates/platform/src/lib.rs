@@ -158,6 +158,13 @@ pub struct Platform {
     pub preferences: Rc<dyn Preferences>,
 }
 
+/// Read what this target needs on hand before the first view renders, so
+/// no view does I/O while it draws. Call once, before launch.
+pub fn prepare() {
+    #[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
+    desktop::prepare();
+}
+
 impl Platform {
     /// The answers for the target this build runs on: desktop or web, or
     /// [`Platform::unavailable`] for a build with neither (the server's

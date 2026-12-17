@@ -15,6 +15,10 @@ const CELL_W: f64 = FONT_PX * 0.6;
 
 /// Lines kept above the screen for scrolling back.
 pub const SCROLLBACK: usize = 5000;
+/// Most frames handled before the grid is drawn again. A flood of output
+/// is parsed in batches, so the grid redraws once per batch, not once
+/// per frame.
+pub const BATCH: usize = 256;
 
 /// How many columns and rows fit in a box of this many pixels.
 pub fn grid_size(width: f64, height: f64) -> (u16, u16) {
@@ -210,6 +214,27 @@ pub fn typed(text: &str, bracketed: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_flood_of_output_redraws_once_per_batch() {
+        use futures::StreamExt;
+        let frames = futures::stream::iter((0..10_000).map(|i| format!("line {i}\r\n")));
+        let mut screen = vt100::Parser::new(
+            std::num::NonZeroU16::new(24).unwrap(),
+            std::num::NonZeroU16::new(80).unwrap(),
+            SCROLLBACK,
+        );
+        let draws =
+            futures::executor::block_on(frames.ready_chunks(BATCH).fold(0usize, |draws, batch| {
+                for frame in batch {
+                    screen.process(frame.as_bytes());
+                }
+                std::future::ready(draws + 1)
+            }));
+        assert_eq!(draws, 10_000usize.div_ceil(BATCH));
+        let grid = rows(screen.screen());
+        assert_eq!(grid.len(), 24);
+    }
 
     fn parser(bytes: &[u8]) -> vt100::Parser {
         let mut p = vt100::Parser::new(

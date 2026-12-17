@@ -34,3 +34,7 @@ default = []
 web = ["dioxus/web", "platform/web"]
 desktop = ["dioxus/desktop", "platform/desktop"]
 server = ["dioxus/server"]
+
+[[bench]]
+name = "render"
+harness = false

@@ -335,8 +335,17 @@ pub fn preferences_file(os: &str, home: &Path, config: Option<&Path>) -> PathBuf
     }
 }
 
-/// Preferences in a small JSON file, read once and written off the view's
-/// thread after each change.
+/// The preferences file as it stood at launch.
+static SAVED: std::sync::OnceLock<BTreeMap<String, String>> = std::sync::OnceLock::new();
+
+/// Read what must be on hand before the first view renders. Call once,
+/// before launch.
+pub fn prepare() {
+    let _ = SAVED.set(PreferenceFile::read());
+}
+
+/// Preferences in a small JSON file, read once before launch and written
+/// off the view's thread after each change.
 #[derive(Default)]
 struct PreferenceFile {
     values: RefCell<Option<BTreeMap<String, String>>>,
@@ -359,14 +368,18 @@ impl PreferenceFile {
         Some(preferences_file(os, Path::new(&home), config.as_deref()))
     }
 
+    fn read() -> BTreeMap<String, String> {
+        Self::path()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
     fn with<T>(&self, f: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> T {
         let mut values = self.values.borrow_mut();
-        let values = values.get_or_insert_with(|| {
-            Self::path()
-                .and_then(|path| std::fs::read_to_string(path).ok())
-                .and_then(|text| serde_json::from_str(&text).ok())
-                .unwrap_or_default()
-        });
+        // Read before launch by `prepare`, so a view's first look at a
+        // preference does no I/O.
+        let values = values.get_or_insert_with(|| SAVED.get().cloned().unwrap_or_default());
         f(values)
     }
 }

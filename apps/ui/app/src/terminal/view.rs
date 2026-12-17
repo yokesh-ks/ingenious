@@ -10,7 +10,7 @@ use futures::{SinkExt, StreamExt};
 use protocol::types::{TerminalInput, TerminalNotice};
 use transport::frames::Frame;
 
-use super::{FONT_PX, LINE_PX, Mods, SCROLLBACK, grid_size, key_input, rows, typed};
+use super::{BATCH, FONT_PX, LINE_PX, Mods, SCROLLBACK, grid_size, key_input, rows, typed};
 use crate::capabilities::use_platform;
 use crate::host::use_host;
 use crate::i18n::{t, tf};
@@ -24,11 +24,6 @@ enum Link {
     Exited,
     Lost,
 }
-
-/// Most frames handled before the grid is drawn again. A flood of output
-/// is parsed in batches, so the grid redraws once per batch, not once
-/// per frame.
-const BATCH: usize = 256;
 
 fn parser(rows: u16, cols: u16) -> vt100::Parser {
     let n = |v: u16| NonZeroU16::new(v.max(1)).unwrap_or(NonZeroU16::MIN);

@@ -58,3 +58,18 @@ the workspace and fails if any view names a transport or a target's
 capabilities. Add `--build` to
 run both `dx` builds, and `--wasm` to run the transport contract against
 the browser socket (needs `wasm-bindgen-cli` 0.2.130 and Node 22).
+
+## Performance
+
+Views never wait while they draw (PRD addendum §3). `app/tests/render.rs`
+fails when view code calls a blocking file, network, process or sleep
+API; host reads run in `use_resource` or `spawn`, and anything that needs
+the machine is a platform answer run off the view's thread. Long lists
+(the transcript, trajectory, file tree, search results and file preview)
+go through `VirtualList`, which renders only the rows in view; terminal
+output is parsed in batches of `terminal::BATCH` frames and live session
+events are applied a batch at a time.
+
+`cargo bench -p ingenious-ui --bench render` times the work behind the
+heaviest views: a 10,000-item transcript, a 20,000-row file tree and a
+10,000-line terminal flood.
