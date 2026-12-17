@@ -12,7 +12,7 @@
 
 use api_types::{
     CreateScheduleRequest, PresentedFile, ReasoningEffort, Schedule, ScheduleRule, ScheduleRun,
-    ScheduleRunStatus, SessionModel, UpdateScheduleRequest,
+    ScheduleRunStatus, ScheduleTarget, SessionModel, UpdateScheduleRequest,
 };
 use db::{
     schedules::{NewRun, RunRow, ScheduleFields, ScheduleRow},
@@ -378,6 +378,21 @@ fn schedule(row: ScheduleRow) -> Result<Schedule, ScheduleError> {
         tracing::warn!(%err, id = %row.id, "a stored schedule has an unreadable rule");
         ScheduleError::Invalid(format!("the schedule's stored rule cannot be read: {err}"))
     })?;
+    let target = match (row.target.as_str(), row.target_session_id.clone()) {
+        ("session", Some(session_id)) => ScheduleTarget::Session { session_id },
+        ("new_once", _) => ScheduleTarget::NewOnce,
+        ("new", _) => ScheduleTarget::New,
+        (other, _) => {
+            tracing::warn!(id = %row.id, target = other, "a stored schedule has an unreadable target");
+            return Err(ScheduleError::Invalid(format!(
+                "the schedule's stored target \"{other}\" cannot be read"
+            )));
+        }
+    };
+    let reserved_session_id = match target {
+        ScheduleTarget::NewOnce => row.target_session_id,
+        _ => None,
+    };
     Ok(Schedule {
         id: row.id,
         name: row.name,
@@ -397,7 +412,40 @@ fn schedule(row: ScheduleRow) -> Result<Schedule, ScheduleError> {
         created_at: row.created_at,
         rule_set_at: row.rule_set_at,
         next_run_at: row.next_run_at,
+        target,
+        reserved_session_id,
     })
+}
+
+/// A target as stored: its kind and its session id. Setting a `new_once`
+/// target reserves a new id; keeping one keeps its id. A `session` target
+/// must name a session that exists. Nothing is created or opened.
+async fn stored_target(
+    pool: &SqlitePool,
+    target: &ScheduleTarget,
+    kept: Option<&Schedule>,
+) -> Result<(&'static str, Option<String>), ScheduleError> {
+    let session_id = match target {
+        ScheduleTarget::Session { session_id } => {
+            let session_id = required(session_id, "session")?;
+            if db::get_session(pool, &session_id).await?.is_none() {
+                return Err(ScheduleError::Invalid(format!(
+                    "there is no session {session_id} to deliver into"
+                )));
+            }
+            Some(session_id)
+        }
+        ScheduleTarget::NewOnce => match kept {
+            Some(Schedule {
+                target: ScheduleTarget::NewOnce,
+                reserved_session_id: Some(id),
+                ..
+            }) => Some(id.clone()),
+            _ => Some(db::new_id(pool).await?),
+        },
+        ScheduleTarget::New => None,
+    };
+    Ok((target.kind(), session_id))
 }
 
 fn stored_model(model: &SessionModel) -> SessionModelRow {
@@ -434,6 +482,8 @@ pub async fn create_schedule(
     let next = first_run(&request.rule, now, tz)?;
     let model = stored_model(&request.model);
     let rule = rule_json(&request.rule);
+    let target = request.target.clone().unwrap_or_default();
+    let (target, target_session_id) = stored_target(pool, &target, None).await?;
     let row = db::schedules::create_schedule(
         pool,
         ScheduleFields {
@@ -442,6 +492,8 @@ pub async fn create_schedule(
             rule: &rule,
             model: &model,
             folder_id: request.folder_id.as_deref(),
+            target,
+            target_session_id: target_session_id.as_deref(),
         },
         now,
         next,
@@ -477,6 +529,12 @@ pub async fn update_schedule(
     tz: &TimeZone,
 ) -> Result<Schedule, ScheduleError> {
     let current = get_schedule(pool, id).await?;
+    let (target, target_session_id) = stored_target(
+        pool,
+        request.target.as_ref().unwrap_or(&current.target),
+        Some(&current),
+    )
+    .await?;
     let name = match &request.name {
         Some(name) => required(name, "name")?,
         None => current.name,
@@ -507,6 +565,8 @@ pub async fn update_schedule(
                 Some(folder) => folder.as_deref(),
                 None => current.folder_id.as_deref(),
             },
+            target,
+            target_session_id: target_session_id.as_deref(),
         },
         set_at,
         next.filter(|_| !current.paused),
@@ -624,6 +684,23 @@ pub async fn running_run(
     Ok(db::schedules::running_run(pool, schedule_id)
         .await?
         .map(run))
+}
+
+/// Run `id` of schedule `schedule_id`.
+pub async fn get_run(
+    pool: &SqlitePool,
+    schedule_id: &str,
+    id: &str,
+) -> Result<ScheduleRun, ScheduleError> {
+    db::schedules::get_run(pool, schedule_id, id)
+        .await?
+        .map(run)
+        .ok_or(ScheduleError::NotFound)
+}
+
+/// A new id to reserve for the session a delivery makes.
+pub async fn reserve_session_id(pool: &SqlitePool) -> Result<String, ScheduleError> {
+    Ok(db::new_id(pool).await?)
 }
 
 /// Records a run.

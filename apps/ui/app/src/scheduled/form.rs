@@ -1,7 +1,7 @@
 //! A schedule's name, prompt, repeat rule, model and chat folder.
 
 use dioxus::prelude::*;
-use protocol::types::{ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule};
+use protocol::types::{ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule, ScheduleTarget};
 
 use super::{RuleFields, RuleKind, Unit, weekdays};
 use crate::i18n::{t, tf, tn};
@@ -13,6 +13,8 @@ const NARROW: &str = "h-9 w-28 rounded-md border border-input bg-transparent px-
 const MONO: &str = "h-9 w-full rounded-md border border-input bg-transparent px-3 font-mono text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const AREA: &str = "min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const HINT: &str = "text-xs text-muted-foreground";
+// i18n: not translatable (the protocol's name for an existing-session target).
+const SESSION: &str = "session";
 
 /// The form for a new schedule, or for `initial` when it edits one. It
 /// hands back the request a create would send; `folder_id` `None` means no
@@ -40,8 +42,22 @@ pub fn ScheduleForm(
             .unwrap_or_default()
     });
 
+    let mut target = use_signal(|| {
+        start
+            .as_ref()
+            .map(|s| s.target.kind().to_owned())
+            .unwrap_or_else(|| "new".to_owned())
+    });
+    let mut session = use_signal(|| match start.as_ref().map(|s| &s.target) {
+        Some(ScheduleTarget::Session { session_id }) => session_id.clone(),
+        _ => String::new(),
+    });
+
     let built = rule.read().rule();
+    let picked = chosen_target(&target.read(), &session.read());
+    let picked_session = target.read().as_str() == SESSION;
     let ready = !name.read().trim().is_empty()
+        && picked.is_some()
         && !prompt.read().trim().is_empty()
         && model.read().is_some()
         && built.is_some();
@@ -54,12 +70,14 @@ pub fn ScheduleForm(
             return;
         }
         let chosen = folder();
+        let delivery = chosen_target(&target.read(), &session.read());
         onsubmit.call(CreateScheduleRequest {
             name: name.read().trim().to_owned(),
             prompt: prompt.read().trim().to_owned(),
             rule,
             model,
             folder_id: (!chosen.is_empty()).then_some(chosen),
+            target: delivery,
         });
     };
 
@@ -255,6 +273,29 @@ pub fn ScheduleForm(
                     }
                 }
             }
+            div { class: "flex flex-wrap items-end gap-3",
+                label { class: FIELD,
+                    {t("scheduled.scheduleForm.deliverInto")}
+                    select {
+                        class: SELECT,
+                        value: "{target}",
+                        onchange: move |e| target.set(e.value()),
+                        option { value: "new", {t("scheduled.target.new")} }
+                        option { value: "new_once", {t("scheduled.target.newOnce")} }
+                        option { value: "session", {t("scheduled.target.session")} }
+                    }
+                }
+                if picked_session {
+                    label { class: FIELD,
+                        {t("scheduled.scheduleForm.sessionId")}
+                        input {
+                            class: MONO,
+                            value: "{session}",
+                            oninput: move |e| session.set(e.value()),
+                        }
+                    }
+                }
+            }
             Failure { text: error }
             div { class: "flex gap-2",
                 button {
@@ -275,5 +316,20 @@ pub fn ScheduleForm(
                 }
             }
         }
+    }
+}
+
+/// The delivery target the picker names, or `None` while "an existing
+/// session" has no session id yet.
+fn chosen_target(kind: &str, session: &str) -> Option<ScheduleTarget> {
+    match kind {
+        "new_once" => Some(ScheduleTarget::NewOnce),
+        SESSION => {
+            let id = session.trim();
+            (!id.is_empty()).then(|| ScheduleTarget::Session {
+                session_id: id.to_owned(),
+            })
+        }
+        _ => Some(ScheduleTarget::New),
     }
 }

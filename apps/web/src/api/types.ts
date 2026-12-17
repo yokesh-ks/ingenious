@@ -353,6 +353,8 @@ name: string, };
 
 export type ScheduleRule = { "kind": "after", seconds: number, } | { "kind": "at", at: string, } | { "kind": "every", seconds: number, } | { "kind": "daily", hour: number, minute: number, } | { "kind": "weekly", weekday: number, hour: number, minute: number, } | { "kind": "cron", expression: string, } | { "kind": "rrule", rrule: string, start: string, };
 
+export type ScheduleTarget = { "kind": "session", session_id: string, } | { "kind": "new_once" } | { "kind": "new" };
+
 export type Schedule = { id: string, name: string, prompt: string, rule: ScheduleRule, model: SessionModel, 
 /**
  * The chat folder its runs' chats are filed in; `None` for none.
@@ -366,15 +368,29 @@ rule_set_at: number,
  * When it next runs; `None` while paused or once a rule that runs
  * once (`after`, `at`, or an `rrule` that ends) has no time left.
  */
-next_run_at: number | null, };
+next_run_at: number | null, target: ScheduleTarget, 
+/**
+ * The session a `new_once` target delivers into: reserved when the
+ * target was set, and made on its first delivery. `None` for the
+ * other targets.
+ */
+reserved_session_id: string | null, };
 
-export type CreateScheduleRequest = { name: string, prompt: string, rule: ScheduleRule, model: SessionModel, folder_id?: string, };
+export type CreateScheduleRequest = { name: string, prompt: string, rule: ScheduleRule, model: SessionModel, folder_id?: string, 
+/**
+ * Where it delivers; a new session for each delivery when left out.
+ */
+target?: ScheduleTarget, };
 
 export type UpdateScheduleRequest = { name?: string, prompt?: string, rule?: ScheduleRule, model?: SessionModel, 
 /**
  * The chat folder to file runs' chats in, or `null` for none.
  */
-folder_id?: string | null, };
+folder_id?: string | null, 
+/**
+ * Where it delivers. A new `new_once` target reserves a new session.
+ */
+target?: ScheduleTarget, };
 
 export type ScheduleRunStatus = "running" | "completed" | "failed" | "interrupted" | "skipped";
 

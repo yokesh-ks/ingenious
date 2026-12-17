@@ -499,9 +499,29 @@ pub async fn create_chat_session_in(
     model: Option<&SessionModelRow>,
     chat_folder: Option<&str>,
 ) -> Result<SessionRow, DbError> {
+    let id = new_id(pool).await?;
+    create_chat_session_as(pool, &id, chats_root, title, now, model, chat_folder).await
+}
+
+/// A new random id, as sessions and schedules are given.
+pub async fn new_id(pool: &SqlitePool) -> Result<String, DbError> {
     let (id,): (String,) = sqlx::query_as("SELECT lower(hex(randomblob(16)))")
         .fetch_one(pool)
         .await?;
+    Ok(id)
+}
+
+/// Like [`create_chat_session_in`], with the id `id`, such as one reserved
+/// earlier.
+pub async fn create_chat_session_as(
+    pool: &SqlitePool,
+    id: &str,
+    chats_root: &std::path::Path,
+    title: &str,
+    now: i64,
+    model: Option<&SessionModelRow>,
+    chat_folder: Option<&str>,
+) -> Result<SessionRow, DbError> {
     let folder = chats_root.join(&id);
     let row: SessionTuple = sqlx::query_as(&format!(
         "INSERT INTO sessions (id, project_id, kind, folder, title, created_at, updated_at,
@@ -510,7 +530,7 @@ pub async fn create_chat_session_in(
                  (SELECT instruction FROM chat_folders WHERE id = ?8))
          RETURNING {SESSION_COLUMNS}"
     ))
-    .bind(&id)
+    .bind(id)
     .bind(folder.to_string_lossy())
     .bind(title)
     .bind(now)

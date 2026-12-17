@@ -6,7 +6,8 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use agent::model::ModelError;
 use api_types::{
     ApprovalMode, CreateScheduleRequest, PresentedFile, PresentedFiles, Schedule, ScheduleRun,
-    ScheduleRunStatus, SessionEvent, SessionModel, TurnEndReason, UpdateScheduleRequest,
+    ScheduleRunStatus, ScheduleTarget, SessionEvent, SessionModel, TurnEndReason,
+    UpdateScheduleRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -34,6 +35,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/schedules/{id}/pause", post(pause_schedule))
         .route("/schedules/{id}/resume", post(resume_schedule))
         .route("/schedules/{id}/run", post(run_now))
+        .route("/schedules/{id}/runs/{run_id}/retry", post(retry_run))
 }
 
 impl From<ScheduleError> for ApiFailure {
@@ -146,6 +148,44 @@ async fn run_now(
     let now = clock();
     Ok(Json(
         start_run(&state, &clock, &schedule, now, false).await?,
+    ))
+}
+
+/// Delivers a run that failed or was cut short again, into the same
+/// session that run delivered into, made now if the run never made it.
+/// Refused while one of the schedule's runs is going, and for a run that
+/// did not fail.
+async fn retry_run(
+    State(state): State<Arc<AppState>>,
+    Path((id, run_id)): Path<(String, String)>,
+) -> ApiResult<ScheduleRun> {
+    let schedule = schedules::get_schedule(&state.db, &id).await?;
+    let run = schedules::get_run(&state.db, &id, &run_id).await?;
+    if !matches!(
+        run.status,
+        ScheduleRunStatus::Failed | ScheduleRunStatus::Interrupted
+    ) {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "only a run that failed or was cut short can be tried again",
+        ));
+    }
+    let Some(session_id) = run.session_id.clone() else {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "this run has no session to deliver into again",
+        ));
+    };
+    let _starting = STARTING.lock().await;
+    if schedules::running_run(&state.db, &id).await?.is_some() {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "a run of this schedule is still going; try again once it has finished",
+        ));
+    }
+    let clock: Clock = Arc::new(now_ms);
+    Ok(Json(
+        deliver(&state, &clock, &schedule, session_id, run.due_at, run.late).await?,
     ))
 }
 
@@ -266,9 +306,9 @@ pub(crate) async fn tick(
     runs
 }
 
-/// Starts one run of `schedule`: a new chat in Full-auto mode, inside the
-/// sandbox, that is sent the schedule's prompt. A run that cannot start is
-/// recorded as failed, with why.
+/// Starts one run of `schedule`, delivered where its target says: into
+/// its session, into the one session a `new_once` target makes on its
+/// first delivery, or into a new session reserved for this delivery.
 pub(crate) async fn start_run(
     state: &Arc<AppState>,
     clock: &Clock,
@@ -276,16 +316,37 @@ pub(crate) async fn start_run(
     due_at: i64,
     late: bool,
 ) -> Result<ScheduleRun, ScheduleError> {
+    let session_id = match (&schedule.target, &schedule.reserved_session_id) {
+        (ScheduleTarget::Session { session_id }, _) => session_id.clone(),
+        (ScheduleTarget::NewOnce, Some(reserved)) => reserved.clone(),
+        _ => schedules::reserve_session_id(&state.db).await?,
+    };
+    deliver(state, clock, schedule, session_id, due_at, late).await
+}
+
+/// Delivers `schedule`'s prompt into session `session_id`, making the
+/// session first when it does not exist yet and the target makes its own
+/// sessions. A delivery that cannot start is recorded as failed, with why,
+/// and keeps its session id so a retry delivers into the same session.
+pub(crate) async fn deliver(
+    state: &Arc<AppState>,
+    clock: &Clock,
+    schedule: &Schedule,
+    session_id: String,
+    due_at: i64,
+    late: bool,
+) -> Result<ScheduleRun, ScheduleError> {
     let started_at = clock();
-    let record = |session_id: Option<String>, error: Option<String>| {
+    let record = |error: Option<String>| {
         let schedule_id = schedule.id.clone();
+        let session_id = session_id.clone();
         async move {
             let failed = error.is_some();
             schedules::record_run(
                 &state.db,
                 NewRun {
                     schedule_id: &schedule_id,
-                    session_id: session_id.as_deref(),
+                    session_id: Some(&session_id),
                     due_at,
                     started_at,
                     finished_at: failed.then_some(started_at),
@@ -302,10 +363,9 @@ pub(crate) async fn start_run(
             .await
         }
     };
-    let session_id = match open_chat(state, schedule).await {
-        Ok(id) => id,
-        Err(why) => return record(None, Some(why)).await,
-    };
+    if let Err(why) = open_target(state, schedule, &session_id).await {
+        return record(Some(why)).await;
+    }
     // Subscribed before the prompt is sent, so no event is missed.
     let events = state.events.subscribe();
     if let Err(err) =
@@ -314,9 +374,9 @@ pub(crate) async fn start_run(
         tracing::warn!(%err, %session_id, "cannot record a scheduled chat's activity");
     }
     if let Err(err) = state.agent.send_message(&session_id, &schedule.prompt) {
-        return record(Some(session_id), Some(err.to_string())).await;
+        return record(Some(err.to_string())).await;
     }
-    let run = record(Some(session_id.clone()), None).await?;
+    let run = record(None).await?;
     tokio::spawn(watch_run(
         state.clone(),
         clock.clone(),
@@ -327,21 +387,48 @@ pub(crate) async fn start_run(
     Ok(run)
 }
 
-/// Creates the run's chat, named after the schedule and filed in its chat
-/// folder, and opens it in Full-auto mode: nobody is there to approve, so
-/// the sandbox is the guard. A chat folder deleted since leaves the chat in
-/// no folder.
-async fn open_chat(state: &AppState, schedule: &Schedule) -> Result<String, String> {
+/// Gets session `session_id` ready for a delivery: opens it when it
+/// exists, and makes it when it does not and the schedule's target makes
+/// its own sessions. A `session` target whose session is gone fails.
+async fn open_target(
+    state: &AppState,
+    schedule: &Schedule,
+    session_id: &str,
+) -> Result<(), String> {
+    let exists = db::get_session(&state.db, session_id)
+        .await
+        .map_err(|err| err.to_string())?
+        .is_some();
+    if exists {
+        crate::routes::ensure_open(state, session_id).await;
+        return Ok(());
+    }
+    match schedule.target {
+        ScheduleTarget::Session { .. } => {
+            Err("the session this task delivers into no longer exists".into())
+        }
+        ScheduleTarget::NewOnce | ScheduleTarget::New => {
+            open_chat(state, schedule, session_id).await
+        }
+    }
+}
+
+/// Creates a delivery's chat with the id `id`, named after the schedule
+/// and filed in its chat folder, and opens it in Full-auto mode: nobody is
+/// there to approve, so the sandbox is the guard. A chat folder deleted
+/// since leaves the chat in no folder.
+async fn open_chat(state: &AppState, schedule: &Schedule, id: &str) -> Result<(), String> {
     check_model(state, &schedule.model).map_err(|err| err.message().to_string())?;
-    let created = services::chats::create_chat_in(
+    let created = services::chats::create_chat_as(
         &state.db,
+        Some(id),
         Some(&schedule.model),
         schedule.folder_id.as_deref(),
     )
     .await;
     let created = match created {
         Err(services::projects::ProjectError::ChatFolderNotFound) => {
-            services::chats::create_chat(&state.db, Some(&schedule.model)).await
+            services::chats::create_chat_as(&state.db, Some(id), Some(&schedule.model), None).await
         }
         other => other,
     };
@@ -356,7 +443,7 @@ async fn open_chat(state: &AppState, schedule: &Schedule) -> Result<String, Stri
     .await
     .unwrap_or(session);
     let tools = crate::chat_folders::chat_tools(state, &session.id, &folder).await;
-    let session = crate::projects::start_session(
+    crate::projects::start_session(
         state,
         session,
         tools,
@@ -365,7 +452,7 @@ async fn open_chat(state: &AppState, schedule: &Schedule) -> Result<String, Stri
     )
     .await
     .map_err(|err| err.message().to_string())?;
-    Ok(session.id)
+    Ok(())
 }
 
 /// Follows a run's chat until its turn ends and records how it went and the
@@ -1032,7 +1119,12 @@ mod tests {
             .unwrap();
         let run = tick(&state, &clock, &tz, false).await.remove(0);
         assert_eq!(run.status, ScheduleRunStatus::Failed);
-        assert_eq!(run.session_id, None);
+        // Its session was reserved, for a retry, but never made.
+        let reserved = run.session_id.clone().unwrap();
+        assert!(db::get_session(&state.db, &reserved)
+            .await
+            .unwrap()
+            .is_none());
         assert!(run.error.unwrap().contains("removed"));
         assert_eq!(run.finished_at, Some(june_first(&tz, 9, 0)));
         // It is not tried again until its next time.
@@ -1321,5 +1413,205 @@ mod tests {
             .await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{action}");
         }
+    }
+
+    async fn sessions(state: &AppState) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
+            .fetch_one(&state.db)
+            .await
+            .unwrap()
+    }
+
+    fn with_target(target: Value) -> CreateScheduleRequest {
+        serde_json::from_value(json!({
+            "name": "Digest",
+            "prompt": "Summarise the day",
+            "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+            "model": model(),
+            "target": target,
+        }))
+        .unwrap()
+    }
+
+    /// Delivers `schedule` at nine on 1 June plus `days`, and waits for the
+    /// run to finish.
+    async fn deliver_on(state: &Arc<AppState>, schedule: &Schedule, days: i64) -> ScheduleRun {
+        let tz = new_york();
+        let (_, clock) = fake_clock(june_first(&tz, 9, 0) + days * 86_400_000);
+        let runs = tick(state, &clock, &tz, false).await;
+        assert_eq!(runs.len(), 1, "one delivery of {}", schedule.id);
+        finished(state, &schedule.id, &runs[0].id).await
+    }
+
+    #[tokio::test]
+    async fn managing_a_task_never_creates_or_opens_a_session() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let (existing, _) = services::chats::create_chat(&state.db, None).await.unwrap();
+        let before = sessions(&state).await;
+        let now = june_first(&tz, 8, 0);
+        let mut made = Vec::new();
+        for target in [
+            json!({ "kind": "session", "session_id": existing.id }),
+            json!({ "kind": "new_once" }),
+            json!({ "kind": "new" }),
+        ] {
+            let schedule = schedules::create_schedule(&state.db, &with_target(target), now, &tz)
+                .await
+                .unwrap();
+            made.push(schedule);
+        }
+        assert_eq!(made[0].target.kind(), "session");
+        let reserved = made[1].reserved_session_id.clone().unwrap();
+        assert_eq!(made[2].reserved_session_id, None);
+        for schedule in &made {
+            let edit: UpdateScheduleRequest =
+                serde_json::from_value(json!({ "name": "Renamed" })).unwrap();
+            let edited = schedules::update_schedule(&state.db, &schedule.id, &edit, now, &tz)
+                .await
+                .unwrap();
+            assert_eq!(edited.reserved_session_id, schedule.reserved_session_id);
+            schedules::pause_schedule(&state.db, &schedule.id)
+                .await
+                .unwrap();
+            schedules::resume_schedule(&state.db, &schedule.id, now, &tz)
+                .await
+                .unwrap();
+        }
+        assert_eq!(sessions(&state).await, before);
+        assert!(!state.agent.is_open(&existing.id));
+        assert!(db::get_session(&state.db, &reserved)
+            .await
+            .unwrap()
+            .is_none());
+
+        // A session target must name a session that exists.
+        let missing = schedules::create_schedule(
+            &state.db,
+            &with_target(json!({ "kind": "session", "session_id": "nope" })),
+            now,
+            &tz,
+        )
+        .await;
+        assert!(matches!(missing, Err(ScheduleError::Invalid(_))));
+    }
+
+    #[tokio::test]
+    async fn a_session_target_delivers_into_that_session() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let (existing, _) = services::chats::create_chat(&state.db, None).await.unwrap();
+        let schedule = schedules::create_schedule(
+            &state.db,
+            &with_target(json!({ "kind": "session", "session_id": existing.id })),
+            june_first(&tz, 8, 0),
+            &tz,
+        )
+        .await
+        .unwrap();
+        let before = sessions(&state).await;
+        let run = deliver_on(&state, &schedule, 0).await;
+        assert_eq!(run.session_id.as_deref(), Some(existing.id.as_str()));
+        assert_eq!(run.status, ScheduleRunStatus::Completed, "{:?}", run.error);
+        assert_eq!(sessions(&state).await, before);
+    }
+
+    #[tokio::test]
+    async fn a_new_once_target_makes_its_session_once_and_reuses_it() {
+        let state = state_with(Arc::new(Done)).await;
+        let tz = new_york();
+        let schedule = schedules::create_schedule(
+            &state.db,
+            &with_target(json!({ "kind": "new_once" })),
+            june_first(&tz, 8, 0),
+            &tz,
+        )
+        .await
+        .unwrap();
+        let reserved = schedule.reserved_session_id.clone().unwrap();
+        let before = sessions(&state).await;
+        let first = deliver_on(&state, &schedule, 0).await;
+        assert_eq!(first.session_id.as_deref(), Some(reserved.as_str()));
+        assert_eq!(
+            first.status,
+            ScheduleRunStatus::Completed,
+            "{:?}",
+            first.error
+        );
+        assert_eq!(sessions(&state).await, before + 1);
+        let second = deliver_on(&state, &schedule, 1).await;
+        assert_eq!(second.session_id.as_deref(), Some(reserved.as_str()));
+        assert_eq!(
+            second.status,
+            ScheduleRunStatus::Completed,
+            "{:?}",
+            second.error
+        );
+        assert_eq!(sessions(&state).await, before + 1);
+    }
+
+    #[tokio::test]
+    async fn a_new_target_makes_a_session_per_delivery_and_a_retry_reuses_it() {
+        let state = state_with(Arc::new(Done)).await;
+        let api = serve(state.clone()).await;
+        let tz = new_york();
+        let schedule = schedules::create_schedule(
+            &state.db,
+            &with_target(json!({ "kind": "new" })),
+            june_first(&tz, 8, 0),
+            &tz,
+        )
+        .await
+        .unwrap();
+        let before = sessions(&state).await;
+        let first = deliver_on(&state, &schedule, 0).await;
+        let second = deliver_on(&state, &schedule, 1).await;
+        assert_ne!(first.session_id, second.session_id);
+        assert_eq!(sessions(&state).await, before + 2);
+
+        // A completed run is not tried again.
+        let url =
+            |run: &ScheduleRun| format!("{api}/schedules/{}/runs/{}/retry", schedule.id, run.id);
+        let (status, _) = send(reqwest::Method::POST, &url(&second), json!(null)).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+
+        // A delivery that failed is, into the session it reserved: here the
+        // model was removed, so its session was never made.
+        let edit: UpdateScheduleRequest = serde_json::from_value(json!({
+            "model": { "provider": "removed", "model": "x", "effort": "high" },
+        }))
+        .unwrap();
+        let broken = schedules::update_schedule(&state.db, &schedule.id, &edit, 0, &tz)
+            .await
+            .unwrap();
+        let (_, clock) = fake_clock(june_first(&tz, 9, 0) + 2 * 86_400_000);
+        let failed = tick(&state, &clock, &tz, false).await.remove(0);
+        assert_eq!(failed.status, ScheduleRunStatus::Failed);
+        let reserved = failed.session_id.clone().unwrap();
+        assert!(db::get_session(&state.db, &reserved)
+            .await
+            .unwrap()
+            .is_none());
+        let edit: UpdateScheduleRequest =
+            serde_json::from_value(json!({ "model": model() })).unwrap();
+        schedules::update_schedule(&state.db, &broken.id, &edit, 0, &tz)
+            .await
+            .unwrap();
+        let (status, retried) = send(reqwest::Method::POST, &url(&failed), json!(null)).await;
+        assert_eq!(status, StatusCode::OK, "{retried}");
+        assert_eq!(retried["session_id"].as_str(), Some(reserved.as_str()));
+        assert_ne!(retried["id"].as_str(), Some(failed.id.as_str()));
+        let retried = finished(&state, &schedule.id, retried["id"].as_str().unwrap()).await;
+        assert_eq!(
+            retried.status,
+            ScheduleRunStatus::Completed,
+            "{:?}",
+            retried.error
+        );
+        assert!(db::get_session(&state.db, &reserved)
+            .await
+            .unwrap()
+            .is_some());
+        assert_eq!(sessions(&state).await, before + 3);
     }
 }

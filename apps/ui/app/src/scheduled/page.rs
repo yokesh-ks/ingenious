@@ -10,7 +10,7 @@ use protocol::types::{
 
 use super::form::ScheduleForm;
 use super::history::RunHistory;
-use super::{describe_rule, model_name};
+use super::{describe_rule, describe_target, model_name};
 use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::{date_time, t, tf};
@@ -90,6 +90,7 @@ pub fn SchedulesPage() -> Element {
                         rule: Some(body.rule),
                         model: Some(body.model),
                         folder_id: Some(body.folder_id),
+                        target: body.target,
                     };
                     host.patch::<_, Schedule>(&format!("/api/schedules/{}", encode(id)), &update)
                         .await
@@ -348,7 +349,7 @@ fn ScheduleItem(
                         }
                     }
                     p { class: "line-clamp-2 text-xs text-muted-foreground", "{schedule.prompt}" }
-                    p { class: SMALL, "{describe_rule(&schedule.rule)} · {model}" }
+                    p { class: SMALL, "{describe_rule(&schedule.rule)} · {model} · {describe_target(&schedule.target)}" }
                     p { class: "text-xs",
                         match schedule.next_run_at {
                             None if schedule.paused => rsx! { {t("scheduled.schedulesPage.noNextRunWhilePaused")} },

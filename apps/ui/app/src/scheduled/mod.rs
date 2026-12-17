@@ -5,7 +5,7 @@ pub mod form;
 pub mod history;
 pub mod page;
 
-use protocol::types::{ModelCatalog, ScheduleRule, SessionModel};
+use protocol::types::{ModelCatalog, ScheduleRule, ScheduleTarget, SessionModel};
 
 use crate::i18n::{date, date_time, input_date_time, input_millis, t, tf, time, tn};
 
@@ -352,6 +352,15 @@ impl RuleFields {
                 })
             }
         }
+    }
+}
+
+/// Where a schedule delivers, in a few words.
+pub fn describe_target(target: &ScheduleTarget) -> String {
+    match target {
+        ScheduleTarget::New => t("scheduled.target.new"),
+        ScheduleTarget::NewOnce => t("scheduled.target.newOnce"),
+        ScheduleTarget::Session { .. } => t("scheduled.target.session"),
     }
 }
 

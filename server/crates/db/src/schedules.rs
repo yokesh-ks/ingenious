@@ -20,6 +20,11 @@ pub struct ScheduleRow {
     pub rule_set_at: i64,
     /// `None` while paused.
     pub next_run_at: Option<i64>,
+    /// Where it delivers: `session`, `new_once` or `new`.
+    pub target: String,
+    /// The session a `session` target delivers into, or the id a
+    /// `new_once` target reserved.
+    pub target_session_id: Option<String>,
 }
 
 /// A schedule's fields as stored, for creating or replacing one.
@@ -30,6 +35,8 @@ pub struct ScheduleFields<'a> {
     pub rule: &'a str,
     pub model: &'a SessionModelRow,
     pub folder_id: Option<&'a str>,
+    pub target: &'a str,
+    pub target_session_id: Option<&'a str>,
 }
 
 type ScheduleTuple = (
@@ -45,10 +52,12 @@ type ScheduleTuple = (
     i64,
     i64,
     Option<i64>,
+    String,
+    Option<String>,
 );
 
 const SCHEDULE_COLUMNS: &str = "id, name, prompt, rule, provider, model, effort, folder_id, \
-     paused, created_at, rule_set_at, next_run_at";
+     paused, created_at, rule_set_at, next_run_at, target, target_session_id";
 
 fn schedule(row: ScheduleTuple) -> ScheduleRow {
     let (
@@ -64,6 +73,8 @@ fn schedule(row: ScheduleTuple) -> ScheduleRow {
         created_at,
         rule_set_at,
         next_run_at,
+        target,
+        target_session_id,
     ) = row;
     ScheduleRow {
         id,
@@ -80,6 +91,8 @@ fn schedule(row: ScheduleTuple) -> ScheduleRow {
         created_at,
         rule_set_at,
         next_run_at,
+        target,
+        target_session_id,
     }
 }
 
@@ -91,8 +104,9 @@ pub async fn create_schedule(
 ) -> Result<ScheduleRow, DbError> {
     let row: ScheduleTuple = sqlx::query_as(&format!(
         "INSERT INTO schedules (id, name, prompt, rule, provider, model, effort, folder_id,
-                                paused, created_at, rule_set_at, next_run_at)
-         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?8, ?9)
+                                paused, created_at, rule_set_at, next_run_at, target,
+                                target_session_id)
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?8, ?9, ?10, ?11)
          RETURNING {SCHEDULE_COLUMNS}"
     ))
     .bind(fields.name)
@@ -104,6 +118,8 @@ pub async fn create_schedule(
     .bind(fields.folder_id)
     .bind(now)
     .bind(next_run_at)
+    .bind(fields.target)
+    .bind(fields.target_session_id)
     .fetch_one(pool)
     .await?;
     Ok(schedule(row))
@@ -140,7 +156,8 @@ pub async fn update_schedule(
 ) -> Result<bool, DbError> {
     let done = sqlx::query(
         "UPDATE schedules SET name = ?2, prompt = ?3, rule = ?4, provider = ?5, model = ?6,
-                              effort = ?7, folder_id = ?8, next_run_at = ?9, rule_set_at = ?10
+                              effort = ?7, folder_id = ?8, next_run_at = ?9, rule_set_at = ?10,
+                              target = ?11, target_session_id = ?12
          WHERE id = ?1",
     )
     .bind(id)
@@ -153,6 +170,8 @@ pub async fn update_schedule(
     .bind(fields.folder_id)
     .bind(next_run_at)
     .bind(rule_set_at)
+    .bind(fields.target)
+    .bind(fields.target_session_id)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() == 1)
@@ -343,6 +362,22 @@ pub async fn list_runs(
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(run).collect())
+}
+
+/// Run `id` of schedule `schedule_id`.
+pub async fn get_run(
+    pool: &SqlitePool,
+    schedule_id: &str,
+    id: &str,
+) -> Result<Option<RunRow>, DbError> {
+    let row: Option<RunTuple> = sqlx::query_as(&format!(
+        "SELECT {RUN_COLUMNS} FROM schedule_runs WHERE schedule_id = ?1 AND id = ?2"
+    ))
+    .bind(schedule_id)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(run))
 }
 
 /// The schedule's run that is still going, if any.
