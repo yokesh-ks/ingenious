@@ -10,8 +10,11 @@ Packages that ship outside the host binary and the web app.
 Ingenious 2.0 adds shared packages here, each its own npm project with its
 own lockfile, like `apps/web` (PRD Part I §4, §19, §20):
 
-- `agent-client/` and `agent-ui/`: the event client and shared agent UI
-  components (Epic #418)
+- `agent-client/`: the Rust client for the host's agent event stream
+  ([protocol](../docs/protocol/agent-events.md)), for native and WASM. It
+  is a member of the `apps/ui` Cargo workspace; test it with
+  `cargo test -p agent-client` from `apps/ui` (Epic #418)
+- `agent-ui/`: the shared agent UI components (Epic #418)
 - `ai-elements/`: copy-in agent UI patterns and `DotMatrix` (Epic #403)
 
 Rust packages that the host loads (manifests, registry, lockfile) live in

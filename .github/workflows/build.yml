@@ -46,6 +46,7 @@ jobs:
               - "scripts/check-web.sh"
             ui:
               - "apps/ui/**"
+              - "packages/agent-client/**"
               - "server/crates/api-types/**"
               - "scripts/check-ui.sh"
 
