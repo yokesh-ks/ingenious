@@ -13,9 +13,11 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub mod lock;
+pub mod registry;
 pub mod resolve;
 
 pub use lock::{LockError, LockedPackage, Lockfile, LOCK_FILE};
+pub use registry::{installed, PackageInfo, Registry, RegistryError, Summary};
 pub use resolve::{resolve, Index, MemoryIndex, Release, ResolveError};
 
 use semver::{Version, VersionReq};

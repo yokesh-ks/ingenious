@@ -7,6 +7,7 @@ mod github;
 mod highlight;
 mod inbox;
 mod onboarding;
+mod packages_cli;
 mod preview;
 mod projects;
 mod remote;
@@ -81,11 +82,27 @@ enum Command {
     // PRD §6.1 Headless mode.
     /// Run one task without the web UI, for scripts and CI pipelines
     Exec(exec::ExecArgs),
+    // PRD 2.0 §4.1 Packages.
+    #[command(flatten)]
+    Package(packages_cli::PackageCommand),
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
+
+    if let Some(Command::Package(command)) = &args.command {
+        match packages_cli::run(command, &utils::data_dir()) {
+            Ok(text) => {
+                println!("{text}");
+                std::process::exit(0);
+            }
+            Err(why) => {
+                eprintln!("error: {why}");
+                std::process::exit(1);
+            }
+        }
+    }
 
     if let Some(Command::Exec(exec_args)) = args.command {
         // Progress and the result own stdout; logs go to stderr.

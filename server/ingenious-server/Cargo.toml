@@ -30,6 +30,7 @@ serde.workspace = true
 agent.workspace = true
 reqwest.workspace = true
 utils.workspace = true
+packages.workspace = true
 futures-util.workspace = true
 tokio-tungstenite.workspace = true
 two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
