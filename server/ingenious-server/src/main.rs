@@ -1,6 +1,7 @@
 mod agents;
 mod backup;
 mod chat_folders;
+mod csrf;
 mod documents;
 mod exec;
 mod export;
@@ -172,6 +173,7 @@ async fn main() -> anyhow::Result<()> {
             state.clone(),
             pairing::guard,
         ))
+        .layer(axum::middleware::from_fn(csrf::check))
         .layer(axum::Extension(pairing.clone()))
         .layer(axum::Extension(backups))
         .with_state(state.clone());
@@ -236,7 +238,20 @@ async fn build_state(
     let anthropic_key = env_key("ANTHROPIC_API_KEY");
     let anthropic = AnthropicProvider::new(anthropic_key.clone());
     let secrets = services::secrets::SecretStore::open(pool.clone(), &data_dir.join("secret.key"))
-        .map_err(anyhow::Error::msg)?;
+        .map_err(anyhow::Error::msg)?
+        .mask_with(events.masker().clone())
+        .await;
+    // Keys from the environment are masked in session events too.
+    let mask_env = |key: &Option<String>| {
+        if let Some(key) = key {
+            events
+                .masker()
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .add(key);
+        }
+    };
+    mask_env(&anthropic_key);
     let mut keys = std::collections::BTreeMap::new();
     keys.insert(
         "anthropic".to_string(),
@@ -256,6 +271,7 @@ async fn build_state(
     providers.register(Arc::new(anthropic));
     for spec in agent::openai_compat::PROVIDERS {
         let key = env_key(spec.env_var);
+        mask_env(&key);
         let provider = agent::openai_compat::OpenAiCompatProvider::new(spec, key.clone());
         keys.insert(
             spec.id.to_string(),

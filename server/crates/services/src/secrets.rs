@@ -19,6 +19,9 @@ use sqlx::SqlitePool;
 pub struct SecretStore {
     pool: SqlitePool,
     cipher: Arc<Aes256Gcm>,
+    /// Kept current with every stored value, so the values are masked in
+    /// session events.
+    masker: Option<crate::mask::SharedMasker>,
 }
 
 impl SecretStore {
@@ -59,7 +62,28 @@ impl SecretStore {
         Ok(Self {
             pool,
             cipher: Arc::new(Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key))),
+            masker: None,
         })
+    }
+
+    /// Keeps `masker` current with every stored value, starting with
+    /// those stored now.
+    pub async fn mask_with(mut self, masker: crate::mask::SharedMasker) -> Self {
+        let values = self.all().await.unwrap_or_default();
+        {
+            let mut masker = masker.write().unwrap_or_else(|e| e.into_inner());
+            for value in values.iter().filter_map(|(_, v)| v.as_deref()) {
+                masker.add(value);
+            }
+        }
+        self.masker = Some(masker);
+        self
+    }
+
+    fn masking(&self, f: impl FnOnce(&mut crate::mask::Masker)) {
+        if let Some(masker) = &self.masker {
+            f(&mut masker.write().unwrap_or_else(|e| e.into_inner()));
+        }
     }
 
     pub async fn set(&self, name: &str, value: &str) -> Result<(), String> {
@@ -78,6 +102,7 @@ impl SecretStore {
         .execute(&self.pool)
         .await
         .map_err(|e| e.to_string())?;
+        self.masking(|m| m.add(value));
         Ok(())
     }
 
@@ -122,11 +147,15 @@ impl SecretStore {
 
     /// Forgets `name`; false when it was not set.
     pub async fn remove(&self, name: &str) -> Result<bool, String> {
+        let old = self.get(name).await.ok().flatten();
         let done = sqlx::query("DELETE FROM secrets WHERE name = ?1")
             .bind(name)
             .execute(&self.pool)
             .await
             .map_err(|e| e.to_string())?;
+        if let Some(old) = old {
+            self.masking(|m| m.remove(&old));
+        }
         Ok(done.rows_affected() > 0)
     }
 }

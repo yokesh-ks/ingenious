@@ -2978,6 +2978,7 @@ dependencies = [
  "jiff",
  "packages",
  "portable-pty",
+ "regex",
  "ring",
  "serde",
  "serde_json",

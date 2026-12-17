@@ -8,6 +8,7 @@ pub mod folders;
 pub mod inbox;
 pub mod interface;
 pub mod log;
+pub mod mask;
 pub mod office;
 pub mod packages;
 pub mod projects;
@@ -37,6 +38,8 @@ pub struct EventService {
     /// The last sequence number published for each session, logged or
     /// not; it numbers the events the log cannot.
     seqs: Arc<Mutex<HashMap<String, u64>>>,
+    /// Masks secrets in every event before it is logged or sent.
+    masker: mask::SharedMasker,
 }
 
 impl Default for EventService {
@@ -52,6 +55,7 @@ impl EventService {
             tx,
             log: None,
             seqs: Arc::default(),
+            masker: mask::Masker::shared(),
         }
     }
 
@@ -66,9 +70,20 @@ impl EventService {
         self.log.as_ref()
     }
 
+    /// The masker every published event passes through; the secret store
+    /// adds its values to it.
+    pub fn masker(&self) -> &mask::SharedMasker {
+        &self.masker
+    }
+
     /// Publishes `event` and returns its sequence number. The log and the
     /// browsers receive the same timestamp.
     pub fn publish(&self, event: SessionEvent) -> u64 {
+        let event = self
+            .masker
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .event(event);
         let ts = log::now_ms();
         let logged = self
             .log
