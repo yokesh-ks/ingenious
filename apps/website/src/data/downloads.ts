@@ -62,9 +62,12 @@ export function formatSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+// The build's environment, read without Node's type declarations.
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+
 // The latest published release, or null when there is none or GitHub
-// can't be reached. Set GITHUB_TOKEN to raise the API's rate limit.
-export async function latestRelease(repository: string, token?: string): Promise<Release | null> {
+// can't be reached. GITHUB_TOKEN, when set, raises the API's rate limit.
+export async function latestRelease(repository: string, token = env.GITHUB_TOKEN): Promise<Release | null> {
   const api = repository.replace("https://github.com/", "https://api.github.com/repos/");
   const headers: Record<string, string> = { accept: "application/vnd.github+json" };
   if (token) headers.authorization = `Bearer ${token}`;

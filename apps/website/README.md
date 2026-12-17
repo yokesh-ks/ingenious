@@ -45,6 +45,23 @@ built and lists only the installers that release has. With no release, or
 when GitHub can't be reached, it says there is no release yet. Set
 `GITHUB_TOKEN` when building to raise GitHub's rate limit.
 
+## Deploy
+
+`.github/workflows/website.yml` builds the site and deploys it to GitHub
+Pages on pushes to `main` that touch the site or the docs, and when run by
+hand; run it after a release so the download page lists the new
+installers. It takes the address and base path from Pages and passes them
+to the build as `SITE_URL` and `SITE_BASE`, so a project site works under
+`/ingenious/`. To build the same way locally:
+
+```sh
+SITE_URL=https://yokesh-ks.github.io SITE_BASE=/ingenious npm run build
+SITE_BASE=/ingenious npm run check-pages
+```
+
+Pages has to be set to deploy from GitHub Actions in the repository's
+settings before the first run.
+
 ## Layout
 
 - `src/layouts/` — the page layout.

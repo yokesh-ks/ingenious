@@ -6,7 +6,7 @@ import CopyCommand from "../components/CopyCommand.astro";
 import { formatSize, latestRelease, pickDownloads } from "../data/downloads";
 import { installCommand, repository, withBase } from "../data/site";
 
-const release = await latestRelease(repository, import.meta.env.GITHUB_TOKEN);
+const release = await latestRelease(repository);
 const downloads = pickDownloads(release);
 const platforms = [...new Set(downloads.map((d) => d.platform))];
 const released = release?.published_at

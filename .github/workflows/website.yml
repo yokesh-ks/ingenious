@@ -1,0 +1,67 @@
+# Builds the marketing website (apps/website, ADR 0032) and deploys it to
+# GitHub Pages (#601). It runs on pushes to main that touch the site or
+# the docs it publishes, and by hand, for example after a release, so the
+# download page lists the new installers.
+#
+# GitHub Pages must be set to deploy from GitHub Actions in the
+# repository's settings. The site's address and base path come from
+# Pages itself, so a project site is served under the repository's name.
+#
+# Third-party actions are pinned to a full commit SHA.
+
+name: website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/website/**"
+      - "docs/**"
+      - "scripts/check-website.sh"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and a deploy in progress finishes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - run: npm ci
+        working-directory: apps/website
+      # Lints, tests, builds and checks the pages under the Pages base path.
+      - run: scripts/check-website.sh
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: apps/website/dist
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

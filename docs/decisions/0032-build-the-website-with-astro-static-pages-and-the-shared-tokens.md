@@ -58,6 +58,9 @@ radii and self-hosted fonts as `tokens.css`, which the app uses too.
   processor no longer takes remark plugins without another package.
 - The download page asks GitHub for the latest release at build time, so
   it changes only when the site is rebuilt after a release.
+- `.github/workflows/website.yml` deploys the site to GitHub Pages from
+  `main` (#601), with the address and base path Pages reports, and the
+  page checks run under that base path before it deploys.
 - `npm audit` reports a moderate advisory in `css-what` through `svgo`,
   which Astro uses at build time only to optimise SVGs; nothing from it
   ships in the pages.

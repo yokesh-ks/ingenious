@@ -15,6 +15,8 @@ interface Props {
 
 const { title, description } = Astro.props;
 const fullTitle = title === "Ingenious" ? title : `${title} · Ingenious`;
+// The page's address on the published site, when the build knows it.
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 ---
 
 <!doctype html>
@@ -25,6 +27,10 @@ const fullTitle = title === "Ingenious" ? title : `${title} · Ingenious`;
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href={icon} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
     <title>{fullTitle}</title>
     <script is:inline>
       // Follow the reader's light or dark setting before the page paints.
