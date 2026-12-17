@@ -23,7 +23,11 @@ const POLL: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Scan types: what the host calls each and its label key.
 // i18n: not translatable (scan type names the host knows)
-pub const KINDS: [(&str, &str); 1] = [("dependencies", "security.scan.kind.dependencies")];
+pub const KINDS: [(&str, &str); 3] = [
+    ("dependencies", "security.scan.kind.dependencies"),
+    ("secrets", "security.scan.kind.secrets"),
+    ("code", "security.scan.kind.code"),
+];
 
 fn kind_label(kind: &str) -> String {
     KINDS
@@ -282,6 +286,9 @@ fn FindingRow(finding: SecurityFinding) -> Element {
                 span { {short_name(&finding.repo).to_owned()} }
                 span { {finding.scanner.clone()} }
                 span { {tf("security.finding.seen", &[("when", &relative(finding.updated_at))])} }
+            }
+            if !finding.detail.is_empty() {
+                p { class: "font-mono text-xs whitespace-pre-wrap break-all text-muted-foreground", {finding.detail.clone()} }
             }
             if let Some(fix) = finding.fix.clone() {
                 p { class: "text-sm", {tf("security.finding.fix", &[("fix", &fix)])} }

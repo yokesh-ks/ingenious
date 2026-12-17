@@ -4165,8 +4165,16 @@
       "source": "c8ab8618caf076be",
       "status": "draft"
     },
+    "security.scan.kind.code": {
+      "source": "3643189d1abbb7f4",
+      "status": "draft"
+    },
     "security.scan.kind.dependencies": {
       "source": "cbd13dc939a8ace0",
+      "status": "draft"
+    },
+    "security.scan.kind.secrets": {
+      "source": "677f52675fc27926",
       "status": "draft"
     },
     "security.scan.noRepositories": {

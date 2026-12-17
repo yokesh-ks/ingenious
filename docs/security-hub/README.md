@@ -64,3 +64,27 @@ and RustSec advisories often have none, so those count as medium unless a
 CVSS 3 vector rates them. A finding's fingerprint is
 `package@version:advisory`, so scanning again updates it and keeps its
 status.
+
+## Secret and code scans (#547)
+
+The `secrets` and `code` scan types are built in, so they need no tool
+installed. They read every file of the repository: at the branch when one
+is named (`git ls-tree` and `git cat-file`), otherwise the working copy's
+tracked and unignored files. Vendored and built folders (`node_modules/`,
+`vendor/`, `target/`, `dist/`, `build/`), lock files, minified bundles,
+binary files and files over 1 MB are skipped, and a scan reads at most
+20,000 files.
+
+The secret scanner flags well-known keys (AWS, GitHub, GitLab, Slack,
+Google, Stripe, OpenAI, Anthropic, private key blocks) and secrets
+assigned in plain text (`password = "..."`), leaving out obvious
+placeholders. A finding never holds the secret: its detail shows the line
+with the value cut to its first four characters and stars, and its
+fingerprint is a digest of the value, so moving the line keeps the same
+finding.
+
+The code scanner flags risky patterns by file type: `eval` and `exec`,
+HTML written from a value, shell commands built from values, SQL built
+from strings, certificate checks turned off, MD5 or SHA-1, and Python
+objects loaded from untrusted data. Commented-out lines are skipped. Each
+finding names its rule in `advisory` and how to fix it in `fix`.
