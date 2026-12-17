@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{WorkItemPriority, WorkItemState};
+use crate::{WorkItemPriority, WorkItemState, WorkPropertyFilter};
 
 /// Which work items to show. Each list that is not empty narrows the
 /// items to those matching one of its entries, and the lists combine: an
@@ -35,6 +35,8 @@ pub struct WorkItemFilters {
     pub with_pull_request: Option<bool>,
     /// An item shows when one of these agents works on it.
     pub agents: Vec<String>,
+    /// An item shows when it passes every one of these (#485).
+    pub properties: Vec<WorkPropertyFilter>,
 }
 
 impl WorkItemFilters {

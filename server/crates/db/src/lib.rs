@@ -8,6 +8,7 @@ pub mod schedules;
 pub mod shares;
 pub mod work_items;
 pub mod work_states;
+pub mod work_types;
 pub mod work_views;
 
 use std::str::FromStr;

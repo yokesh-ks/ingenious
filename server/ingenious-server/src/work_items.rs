@@ -1,6 +1,7 @@
 //! HTTP API for work items (PRD 2.0 §8.1): list, create, read, change and
 //! delete them, and read what changed; and each repository's workflow of
-//! states (#484); filtered queries and saved Views (#487).
+//! states (#484); filtered queries and saved Views (#487); and the kinds of
+//! item with their custom properties (#485).
 
 use std::sync::Arc;
 
@@ -10,6 +11,9 @@ use api_types::{
     UpdateWorkViewRequest, WorkItem, WorkItemActivity, WorkItemPullRequest, WorkItemQuery,
     WorkItemSession, WorkState, WorkView,
 };
+use api_types::{
+    CreateWorkItemTypeRequest, CreateWorkPropertyRequest, WorkItemProperty, WorkItemType,
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -18,6 +22,7 @@ use axum::{
 };
 use services::work_items::{self, WorkItemError};
 use services::work_states::{self, WorkStateError};
+use services::work_types;
 use services::work_views::{self, WorkViewError};
 
 use crate::{projects::ApiFailure, state::AppState};
@@ -45,6 +50,52 @@ pub fn router() -> Router<Arc<AppState>> {
             "/work-views/{id}",
             get(read_view).patch(update_view).delete(delete_view),
         )
+        .route("/work-item-types", get(list_types).post(create_type))
+        .route("/work-item-types/{key}", axum::routing::delete(delete_type))
+        .route("/work-item-types/{key}/properties", post(add_property))
+        .route(
+            "/work-item-properties/{id}",
+            axum::routing::delete(delete_property),
+        )
+}
+
+async fn list_types(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkItemType>> {
+    Ok(Json(work_types::list(&state.db).await?))
+}
+
+async fn create_type(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWorkItemTypeRequest>,
+) -> ApiResult<WorkItemType> {
+    Ok(Json(
+        work_types::create(&state.db, body, services::projects::now_ms()).await?,
+    ))
+}
+
+async fn delete_type(
+    State(state): State<Arc<AppState>>,
+    Path(key): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_types::delete(&state.db, &key).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_property(
+    State(state): State<Arc<AppState>>,
+    Path(key): Path<String>,
+    Json(body): Json<CreateWorkPropertyRequest>,
+) -> ApiResult<WorkItemProperty> {
+    Ok(Json(
+        work_types::add_property(&state.db, &key, body, services::projects::now_ms()).await?,
+    ))
+}
+
+async fn delete_property(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_types::delete_property(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 impl From<WorkViewError> for ApiFailure {
@@ -568,6 +619,102 @@ mod tests {
             api_types::WorkSessionStatus::Review | api_types::WorkSessionStatus::Running
         )));
         std::fs::remove_dir_all(folder).ok();
+    }
+
+    #[tokio::test]
+    async fn items_of_a_type_store_its_properties_and_filters_use_them() {
+        let state = state().await;
+        let Json(story) = create_type(
+            State(state.clone()),
+            Json(CreateWorkItemTypeRequest {
+                name: "Story".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(size) = add_property(
+            State(state.clone()),
+            Path(story.key.clone()),
+            Json(CreateWorkPropertyRequest {
+                name: "Size".into(),
+                kind: api_types::WorkPropertyKind::Select,
+                options: vec!["S".into(), "L".into()],
+            }),
+        )
+        .await
+        .unwrap();
+        let make = |title: &str| CreateWorkItemRequest {
+            title: title.into(),
+            item_type: Some("story".into()),
+            ..Default::default()
+        };
+        let Json(big) = create(State(state.clone()), Json(make("Big")))
+            .await
+            .unwrap();
+        let Json(small) = create(State(state.clone()), Json(make("Small")))
+            .await
+            .unwrap();
+        let set = |value: &str| -> UpdateWorkItemRequest {
+            serde_json::from_value(serde_json::json!({"properties": {size.id.clone(): value}}))
+                .unwrap()
+        };
+        let Json(big) = update(State(state.clone()), Path(big.id.clone()), Json(set("l")))
+            .await
+            .unwrap();
+        assert_eq!(big.properties[&size.id], "L");
+        let Json(small) = update(State(state.clone()), Path(small.id.clone()), Json(set("S")))
+            .await
+            .unwrap();
+        assert_eq!(small.properties[&size.id], "S");
+        let wrong = update(
+            State(state.clone()),
+            Path(small.id.clone()),
+            Json(set("XL")),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(wrong.into_response().status(), StatusCode::BAD_REQUEST);
+
+        let filtered: WorkItemQuery = serde_json::from_value(serde_json::json!({
+            "filters": {"properties": [{"property_id": size.id, "value": "L"}]}
+        }))
+        .unwrap();
+        let Json(found) = query(State(state.clone()), Json(filtered)).await.unwrap();
+        assert_eq!(
+            found.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(),
+            ["Big"]
+        );
+        let Json(log) = activity(State(state.clone()), Path(big.id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(log.last().unwrap().field, "property:Size");
+
+        let as_task: UpdateWorkItemRequest =
+            serde_json::from_str(r#"{"item_type": "task"}"#).unwrap();
+        let Json(moved) = update(State(state.clone()), Path(big.id.clone()), Json(as_task))
+            .await
+            .unwrap();
+        assert!(
+            moved.properties.is_empty(),
+            "a new type drops the old values"
+        );
+
+        let Json(types) = list_types(State(state.clone())).await.unwrap();
+        assert_eq!(types.len(), 3);
+        let built_in = delete_type(State(state.clone()), Path("task".into()))
+            .await
+            .unwrap_err();
+        assert_eq!(built_in.into_response().status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            delete_property(State(state.clone()), Path(size.id.clone()))
+                .await
+                .unwrap(),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            delete_type(State(state), Path(story.key)).await.unwrap(),
+            StatusCode::NO_CONTENT
+        );
     }
 
     #[tokio::test]

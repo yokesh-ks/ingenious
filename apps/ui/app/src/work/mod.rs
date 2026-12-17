@@ -4,6 +4,7 @@
 pub mod board;
 pub mod sessions;
 pub mod sidebar;
+pub mod types;
 pub mod views;
 pub mod workflow;
 
@@ -64,7 +65,7 @@ fn field_label(field: &str) -> String {
         "workflow_state" => t("work.field.workflowState"),
         "pull_request" => t("work.field.pullRequest"),
         "agent" => t("work.field.agent"),
-        other => other.to_owned(),
+        other => other.strip_prefix("property:").unwrap_or(other).to_owned(),
     }
 }
 
@@ -589,6 +590,7 @@ pub fn WorkItemPanel(
 
     let (mut s9, mut s10, mut s11, mut s12) =
         (save.clone(), save.clone(), save.clone(), save.clone());
+    let mut s13 = save.clone();
     let (mut s1, mut s2, mut s3, mut s4, mut s5, mut s6, mut s7, mut s8) = (
         save.clone(),
         save.clone(),
@@ -731,6 +733,11 @@ pub fn WorkItemPanel(
                 }
                 span { class: SMALL, {t("work.panel.labelsHint")} }
             }
+            types::ItemProperties {
+                key: "{item.id}",
+                item: item.clone(),
+                onsave: move |patch: UpdateWorkItemRequest| s13(patch),
+            }
             div { class: "grid grid-cols-2 gap-3",
                 label { class: LABEL,
                     {t("work.field.pullRequest")}
@@ -824,6 +831,7 @@ mod tests {
             agent: None,
             created_at: 0,
             updated_at: 0,
+            properties: Default::default(),
         }
     }
 

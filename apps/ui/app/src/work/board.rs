@@ -199,6 +199,7 @@ mod tests {
             agent: (number == 1).then(|| "Builder".into()),
             created_at: 0,
             updated_at: 0,
+            properties: Default::default(),
         }
     }
 

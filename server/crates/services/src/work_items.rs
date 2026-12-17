@@ -60,7 +60,18 @@ fn item(row: WorkItemRow) -> WorkItem {
         agent: row.agent,
         created_at: row.created_at,
         updated_at: row.updated_at,
+        properties: Default::default(),
     }
+}
+
+/// `item` with its custom property values.
+async fn with_values(pool: &SqlitePool, mut item: WorkItem) -> Result<WorkItem, WorkItemError> {
+    item.properties = db::work_types::values(pool, &item.id)
+        .await?
+        .into_iter()
+        .map(|v| (v.property_id, v.value))
+        .collect();
+    Ok(item)
 }
 
 fn activity_entry(row: ActivityRow) -> WorkItemActivity {
@@ -286,15 +297,32 @@ pub async fn create(
 
 /// The work item `id`.
 pub async fn get(pool: &SqlitePool, id: &str) -> Result<WorkItem, WorkItemError> {
-    store::get(pool, id)
+    let found = store::get(pool, id)
         .await?
         .map(item)
-        .ok_or(WorkItemError::NotFound)
+        .ok_or(WorkItemError::NotFound)?;
+    with_values(pool, found).await
 }
 
 /// Every work item, most recently changed first.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<WorkItem>, WorkItemError> {
-    Ok(store::list(pool).await?.into_iter().map(item).collect())
+    let mut values: std::collections::HashMap<String, std::collections::BTreeMap<String, String>> =
+        std::collections::HashMap::new();
+    for v in db::work_types::all_values(pool).await? {
+        values
+            .entry(v.work_item_id)
+            .or_default()
+            .insert(v.property_id, v.value);
+    }
+    Ok(store::list(pool)
+        .await?
+        .into_iter()
+        .map(|row| {
+            let mut found = item(row);
+            found.properties = values.remove(&found.id).unwrap_or_default();
+            found
+        })
+        .collect())
 }
 
 /// Whether `item` passes every filter set in `filters`.
@@ -342,6 +370,12 @@ pub fn matches(filters: &WorkItemFilters, item: &WorkItem) -> bool {
             .search
             .as_deref()
             .is_none_or(|words| found(words, item))
+        && filters.properties.iter().all(|want| {
+            item.properties.get(&want.property_id).is_some_and(|value| {
+                let wanted = want.value.trim();
+                wanted.is_empty() || value.eq_ignore_ascii_case(wanted)
+            })
+        })
 }
 
 /// Whether `item` is item `#N`, or every word of `words` is in its title
@@ -517,6 +551,7 @@ pub async fn update(
             place(pool, &new.project_id, chosen, keep, fallback, now).await?;
     }
     let mut changes = Vec::new();
+    let values = property_changes(pool, &old, &new, patch.properties, &mut changes).await?;
     let text = |v: &String| Some(v.clone());
     note(&mut changes, "title", &old.title, &new.title, text);
     note(
@@ -580,11 +615,56 @@ pub async fn update(
     );
     note(&mut changes, "agent", &old.agent, &new.agent, Clone::clone);
     if changes.is_empty() {
-        return Ok(item(old));
+        return with_values(pool, item(old)).await;
     }
     new.updated_at = now;
     store::update(pool, &new, &changes).await?;
-    Ok(item(new))
+    if new.item_type != old.item_type {
+        db::work_types::keep_values_of(pool, &new.id, &new.item_type).await?;
+    }
+    for (property, value) in values {
+        db::work_types::set_value(pool, &new.id, &property, value.as_deref()).await?;
+    }
+    with_values(pool, item(new)).await
+}
+
+/// Checks the custom property values `patch` sets on an item moving from
+/// `old` to `new`, notes each that changes, and returns them to store.
+/// Each property must be one of the item's type.
+async fn property_changes(
+    pool: &SqlitePool,
+    old: &WorkItemRow,
+    new: &WorkItemRow,
+    patch: Option<std::collections::BTreeMap<String, Option<String>>>,
+    changes: &mut Vec<Change>,
+) -> Result<Vec<(String, Option<String>)>, WorkItemError> {
+    let Some(patch) = patch.filter(|p| !p.is_empty()) else {
+        return Ok(Vec::new());
+    };
+    let all = crate::work_types::properties(pool).await?;
+    let current: std::collections::BTreeMap<String, String> = if new.item_type == old.item_type {
+        db::work_types::values(pool, &old.id)
+            .await?
+            .into_iter()
+            .map(|v| (v.property_id, v.value))
+            .collect()
+    } else {
+        Default::default()
+    };
+    let mut kept = Vec::new();
+    for (id, value) in patch {
+        let property = all
+            .get(&id)
+            .filter(|p| p.item_type == new.item_type)
+            .ok_or_else(|| invalid(format!("{} items have no property {id}", new.item_type)))?;
+        let value = crate::work_types::clean_value(property, value.as_deref())?;
+        let before = current.get(&id).cloned();
+        if before != value {
+            changes.push((format!("property:{}", property.name), before, value.clone()));
+            kept.push((id, value));
+        }
+    }
+    Ok(kept)
 }
 
 /// Removes the work item `id` and its activity.

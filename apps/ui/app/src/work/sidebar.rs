@@ -19,7 +19,7 @@ pub struct WorkspacePage {
 }
 
 /// The Workspace pages, in the order the sidebar lists them.
-pub const WORKSPACE: [WorkspacePage; 8] = [
+pub const WORKSPACE: [WorkspacePage; 9] = [
     WorkspacePage {
         slug: "repositories",
         label: "work.sidebar.repositories",
@@ -27,6 +27,10 @@ pub const WORKSPACE: [WorkspacePage; 8] = [
     WorkspacePage {
         slug: "views",
         label: "work.sidebar.views",
+    },
+    WorkspacePage {
+        slug: "types",
+        label: "work.sidebar.types",
     },
     WorkspacePage {
         slug: "milestones",
@@ -298,6 +302,8 @@ pub fn WorkspacePageView(page: String) -> Element {
                 super::workflow::RepositoriesPage {}
             } else if entry.slug == WORKSPACE[1].slug {
                 super::views::ViewsPage {}
+            } else if entry.slug == WORKSPACE[2].slug {
+                super::types::TypesPage {}
             } else {
                 p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }
             }

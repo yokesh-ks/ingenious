@@ -211,6 +211,10 @@ pub struct WorkItem {
     pub agent: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Its custom properties' values, by property id (#485). Numbers,
+    /// dates and checkboxes are text too: `2.5`, `2027-01-31`, `true`.
+    #[serde(default)]
+    pub properties: std::collections::BTreeMap<String, String>,
 }
 
 /// Body of `POST /api/work-items`. Only the title is needed.
@@ -304,6 +308,10 @@ pub struct UpdateWorkItemRequest {
     #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<Option<String>>,
+    /// Sets custom properties by id; a `null` or empty value clears one.
+    #[ts(optional, type = "Record<string, string | null>")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub properties: Option<std::collections::BTreeMap<String, Option<String>>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
@@ -339,6 +347,8 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
             pull_request: Option<Option<String>>,
             #[serde(default, deserialize_with = "crate::present")]
             agent: Option<Option<String>>,
+            #[serde(default)]
+            properties: Option<std::collections::BTreeMap<String, Option<String>>>,
         }
         let raw = Raw::deserialize(deserializer)?;
         Ok(Self {
@@ -355,6 +365,7 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
             state_id: raw.state_id,
             pull_request: raw.pull_request,
             agent: raw.agent,
+            properties: raw.properties,
         })
     }
 }

@@ -6745,6 +6745,26 @@
       "source": "7b2a834e3b28d335",
       "status": "draft"
     },
+    "work.kind.checkbox": {
+      "source": "dae649fae731e838",
+      "status": "draft"
+    },
+    "work.kind.date": {
+      "source": "ac8252732f2edb19",
+      "status": "draft"
+    },
+    "work.kind.number": {
+      "source": "bbb97b1c63507dc0",
+      "status": "draft"
+    },
+    "work.kind.select": {
+      "source": "fc63e31ac7c956ed",
+      "status": "draft"
+    },
+    "work.kind.text": {
+      "source": "2492f5fb1b05b45e",
+      "status": "draft"
+    },
     "work.page.create": {
       "source": "382a2aa3984474dd",
       "status": "draft"
@@ -6953,6 +6973,10 @@
       "source": "9ebb630d372e4145",
       "status": "draft"
     },
+    "work.sidebar.types": {
+      "source": "3758ef2fe0447fc3",
+      "status": "draft"
+    },
     "work.sidebar.views": {
       "source": "900aa761e7ae5c71",
       "status": "draft"
@@ -6985,12 +7009,84 @@
       "source": "5c06b6e2521a4bf5",
       "status": "draft"
     },
+    "work.types.add": {
+      "source": "c344123380063394",
+      "status": "draft"
+    },
+    "work.types.builtIn": {
+      "source": "f17cfd027fa07eca",
+      "status": "draft"
+    },
+    "work.types.confirmDelete": {
+      "source": "6e2f3a9aca1313ab",
+      "status": "draft"
+    },
+    "work.types.delete": {
+      "source": "25b661df499e16fe",
+      "status": "draft"
+    },
+    "work.types.intro": {
+      "source": "70a72bbb61c08613",
+      "status": "draft"
+    },
+    "work.types.newType": {
+      "source": "15c1d729f09c077b",
+      "status": "draft"
+    },
+    "work.types.noProperties": {
+      "source": "6e6b6f872aa8d8a5",
+      "status": "draft"
+    },
+    "work.types.noValue": {
+      "source": "669b18c6d2d9c95b",
+      "status": "draft"
+    },
+    "work.types.property.add": {
+      "source": "42c933f0a0d5e9e0",
+      "status": "draft"
+    },
+    "work.types.property.kind": {
+      "source": "70af97de3ad8fb23",
+      "status": "draft"
+    },
+    "work.types.property.name": {
+      "source": "1ea770d661ad2446",
+      "status": "draft"
+    },
+    "work.types.property.options": {
+      "source": "463b8c4e92751ba5",
+      "status": "draft"
+    },
+    "work.types.property.optionsHint": {
+      "source": "a9c6bcb4f8b02a28",
+      "status": "draft"
+    },
+    "work.types.property.remove": {
+      "source": "9390216b3fff44f6",
+      "status": "draft"
+    },
+    "work.types.reading": {
+      "source": "b0f17ca580af49b1",
+      "status": "draft"
+    },
+    "work.types.typeName": {
+      "source": "0704f57048969874",
+      "status": "draft"
+    },
+    "work.views.addFilter": {
+      "source": "8ba2b22eee9bb57e",
+      "status": "draft"
+    },
     "work.views.anyPullRequest": {
       "source": "f999d4199ff4542d",
       "status": "draft"
     },
     "work.views.anyRepository": {
       "source": "bf0185a18200a75b",
+      "status": "draft"
+    },
+    "work.views.anyValue": {
+      "source": "41b9add96034702c",
       "status": "draft"
     },
     "work.views.board": {
@@ -7073,6 +7169,18 @@
       "source": "880f6bc81fc43f76",
       "status": "draft"
     },
+    "work.views.properties": {
+      "source": "36cb242ac90353bc",
+      "status": "draft"
+    },
+    "work.views.property": {
+      "source": "42a1ebe17efda727",
+      "status": "draft"
+    },
+    "work.views.propertyValue": {
+      "source": "41f7dca46d3f1b4a",
+      "status": "draft"
+    },
     "work.views.readFailed": {
       "source": "45b5c03f905d4b10",
       "status": "draft"
@@ -7083,6 +7191,10 @@
     },
     "work.views.remove": {
       "source": "9743c50460efdd84",
+      "status": "draft"
+    },
+    "work.views.removeFilter": {
+      "source": "b4a2485d44911ad3",
       "status": "draft"
     },
     "work.views.saveAsView": {

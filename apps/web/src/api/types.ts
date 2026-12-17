@@ -277,7 +277,12 @@ pull_request: string | null,
 /**
  * The agent working on it.
  */
-agent: string | null, created_at: bigint, updated_at: bigint, };
+agent: string | null, created_at: bigint, updated_at: bigint, 
+/**
+ * Its custom properties' values, by property id (#485). Numbers,
+ * dates and checkboxes are text too: `2.5`, `2027-01-31`, `true`.
+ */
+properties: { [key in string]: string }, };
 
 export type WorkItemState = "backlog" | "todo" | "in_progress" | "done" | "cancelled";
 
@@ -352,7 +357,11 @@ with_pull_request: boolean | null,
 /**
  * An item shows when one of these agents works on it.
  */
-agents: Array<string>, };
+agents: Array<string>, 
+/**
+ * An item shows when it passes every one of these (#485).
+ */
+properties: Array<WorkPropertyFilter>, };
 
 export type WorkGroupBy = "none" | "state" | "priority" | "label";
 
@@ -391,13 +400,49 @@ pull_request?: string | null,
 /**
  * A `null` or empty text clears the agent.
  */
-agent?: string | null, };
+agent?: string | null, 
+/**
+ * Sets custom properties by id; a `null` or empty value clears one.
+ */
+properties?: Record<string, string | null>, };
 
 export type WorkItemActivity = { id: bigint, work_item_id: string, 
 /**
  * `created`, or the field that changed, such as `state`.
  */
 field: string, from: string | null, to: string | null, at: bigint, };
+
+export type WorkPropertyKind = "text" | "number" | "date" | "select" | "checkbox";
+
+export type WorkItemProperty = { id: string, 
+/**
+ * The key of the type it belongs to.
+ */
+item_type: string, name: string, kind: WorkPropertyKind, 
+/**
+ * The choices of a `select` property; empty for other kinds.
+ */
+options: Array<string>, position: bigint, };
+
+export type WorkItemType = { 
+/**
+ * What items store as their `item_type`, such as `bug`.
+ */
+key: string, name: string, 
+/**
+ * Task and Bug come with Ingenious and can't be removed.
+ */
+built_in: boolean, properties: Array<WorkItemProperty>, };
+
+export type CreateWorkItemTypeRequest = { name: string, };
+
+export type CreateWorkPropertyRequest = { name: string, kind: WorkPropertyKind, 
+/**
+ * The choices of a `select` property.
+ */
+options: Array<string>, };
+
+export type WorkPropertyFilter = { property_id: string, value: string, };
 
 export type ModelOption = { id: string, name: string, 
 /**

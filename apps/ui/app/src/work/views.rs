@@ -440,6 +440,7 @@ pub fn WorkControls(
                     }
                 }
             }
+            super::types::PropertyFilters { filters: filters.clone(), onfilters }
             div { class: "flex flex-wrap items-center gap-1", "data-display": "properties",
                 span { class: SMALL, {t("work.views.columns")} }
                 for property in WorkProperty::ALL {
@@ -678,6 +679,7 @@ mod tests {
             agent: None,
             created_at: 0,
             updated_at: 0,
+            properties: Default::default(),
         }
     }
 
