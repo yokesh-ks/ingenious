@@ -1304,7 +1304,16 @@ pub(crate) async fn create_chat(
     State(state): State<Arc<AppState>>,
     body: Option<Json<CreateSessionRequest>>,
 ) -> ApiResult<Session> {
-    let body = body.map(|Json(body)| body).unwrap_or_default();
+    let mut body = body.map(|Json(body)| body).unwrap_or_default();
+    // A chat started in a project takes the project's model unless the
+    // request names one.
+    if body.model.is_none() {
+        if let Some(folder_id) = body.folder_id.as_deref() {
+            body.model = services::chat_folders::get(&state.db, folder_id)
+                .await?
+                .model;
+        }
+    }
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
     let (session, folder) =
         services::chats::create_chat_in(&state.db, Some(&choice), body.folder_id.as_deref())
@@ -2502,6 +2511,41 @@ mod tests {
         let repo = folders().join("repo");
         let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
         project["id"].as_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn a_chat_in_a_project_starts_with_the_project_s_model() {
+        let (api, state) = start_with_models().await;
+        let folder = services::chat_folders::create(&state.db, "Client A", "Be brief.")
+            .await
+            .unwrap();
+        let smart = api_types::SessionModel {
+            provider: "stub".into(),
+            model: "smart".into(),
+            effort: ReasoningEffort::Max,
+        };
+        services::chat_folders::set_model(&state.db, &folder.id, Some(&smart))
+            .await
+            .unwrap();
+
+        let (status, chat) =
+            post_json(&format!("{api}/chats"), json!({ "folder_id": folder.id })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(chat["model"]["model"], "smart");
+        assert_eq!(chat["chat_folder_id"], folder.id.as_str());
+
+        // A model named in the request wins over the project's.
+        let (_, chosen) = post_json(
+            &format!("{api}/chats"),
+            json!({ "folder_id": folder.id,
+                    "model": { "provider": "stub", "model": "fast", "effort": "low" } }),
+        )
+        .await;
+        assert_eq!(chosen["model"]["model"], "fast");
+
+        // Outside a project the saved default applies.
+        let (_, plain) = post_json(&format!("{api}/chats"), json!({})).await;
+        assert_eq!(plain["model"]["model"], "fast");
     }
 
     #[tokio::test]

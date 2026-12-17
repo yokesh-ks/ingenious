@@ -764,6 +764,9 @@ pub struct ChatFolder {
     /// The names of its reference files, sorted; each new chat in it gets
     /// read-only copies in its `reference/` folder.
     pub files: Vec<String>,
+    /// The model a new chat in it starts with; none for the saved default.
+    #[serde(default)]
+    pub model: Option<SessionModel>,
 }
 
 /// Body of `POST /api/chat-folders`.
@@ -772,6 +775,9 @@ pub struct CreateChatFolderRequest {
     pub name: String,
     #[serde(default)]
     pub instruction: String,
+    #[serde(default)]
+    #[ts(optional)]
+    pub model: Option<SessionModel>,
 }
 
 /// Body of `PATCH /api/chat-folders/{id}`: what to change.
@@ -783,6 +789,14 @@ pub struct UpdateChatFolderRequest {
     #[serde(default)]
     #[ts(optional)]
     pub instruction: Option<String>,
+    /// A new default model.
+    #[serde(default)]
+    #[ts(optional)]
+    pub model: Option<SessionModel>,
+    /// Go back to the saved default model.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub clear_model: bool,
 }
 
 /// A session found by `GET /api/sessions/search`, with the name of its

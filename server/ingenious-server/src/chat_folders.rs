@@ -5,7 +5,10 @@
 use std::sync::Arc;
 
 use agent::tools::ToolBox;
-use api_types::{ChatFolder, CreateChatFolderRequest, UpdateChatFolderRequest};
+use api_types::{
+    ChatFolder, CreateChatFolderRequest, CreateSessionRequest, SessionModel,
+    UpdateChatFolderRequest,
+};
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Path, State},
@@ -79,12 +82,32 @@ async fn list(State(state): State<Arc<AppState>>) -> ApiResult<Vec<ChatFolder>> 
     Ok(Json(chat_folders::list(&state.db).await?))
 }
 
+/// Refuses a default model no configured provider can serve, so the
+/// project does not fail later, when a chat starts in it.
+async fn check_model(state: &AppState, model: Option<&SessionModel>) -> Result<(), ApiFailure> {
+    if let Some(model) = model {
+        let request = CreateSessionRequest {
+            model: Some(model.clone()),
+            ..Default::default()
+        };
+        crate::projects::new_session_choices(state, &request).await?;
+    }
+    Ok(())
+}
+
+/// Makes a chat project with its instruction and, optionally, the model
+/// its new chats start with.
 async fn create(
     State(state): State<Arc<AppState>>,
     Json(body): Json<CreateChatFolderRequest>,
 ) -> ApiResult<ChatFolder> {
+    check_model(&state, body.model.as_ref()).await?;
+    let made = chat_folders::create(&state.db, &body.name, &body.instruction).await?;
+    if body.model.is_none() {
+        return Ok(Json(made));
+    }
     Ok(Json(
-        chat_folders::create(&state.db, &body.name, &body.instruction).await?,
+        chat_folders::set_model(&state.db, &made.id, body.model.as_ref()).await?,
     ))
 }
 
@@ -95,15 +118,23 @@ async fn update(
     Path(id): Path<String>,
     Json(body): Json<UpdateChatFolderRequest>,
 ) -> ApiResult<ChatFolder> {
-    Ok(Json(
-        chat_folders::update(
-            &state.db,
-            &id,
-            body.name.as_deref(),
-            body.instruction.as_deref(),
-        )
-        .await?,
-    ))
+    check_model(&state, body.model.as_ref()).await?;
+    let updated = chat_folders::update(
+        &state.db,
+        &id,
+        body.name.as_deref(),
+        body.instruction.as_deref(),
+    )
+    .await?;
+    if body.clear_model {
+        return Ok(Json(chat_folders::set_model(&state.db, &id, None).await?));
+    }
+    match &body.model {
+        Some(model) => Ok(Json(
+            chat_folders::set_model(&state.db, &id, Some(model)).await?,
+        )),
+        None => Ok(Json(updated)),
+    }
 }
 
 /// Adds a reference file, the request's body, to a folder, replacing one
@@ -227,6 +258,35 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         panic!("the model was not called");
+    }
+
+    #[tokio::test]
+    async fn a_project_refuses_a_model_no_provider_serves() {
+        let (api, _) = start(Arc::new(RecordingModel::default())).await;
+        let (status, _) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client A",
+                    "model": { "provider": "nowhere", "model": "x", "effort": "low" } }),
+        )
+        .await;
+        assert!(status.is_client_error(), "{status}");
+        let (_, made) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client B" }),
+        )
+        .await;
+        assert_eq!(made["model"], Value::Null);
+        let id = made["id"].as_str().unwrap();
+        let (status, cleared) = send(
+            Method::PATCH,
+            &format!("{api}/chat-folders/{id}"),
+            json!({ "clear_model": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(cleared["model"], Value::Null);
     }
 
     #[tokio::test]

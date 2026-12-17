@@ -272,6 +272,22 @@ impl Host {
         Self::decode(response).await
     }
 
+    /// `PUT` raw `bytes` to `path`, as a file upload, and decode the JSON
+    /// answer.
+    pub async fn put_bytes<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<T, HostError> {
+        let response = self
+            .request(reqwest::Method::PUT, path)
+            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+            .body(bytes)
+            .send()
+            .await?;
+        Self::decode(response).await
+    }
+
     /// `PATCH` `body` as JSON to `path` and decode the JSON answer.
     pub async fn patch<B: Serialize + ?Sized, T: DeserializeOwned>(
         &self,

@@ -436,6 +436,14 @@ mod tests {
     }
 
     #[test]
+    fn the_chat_sidebar_offers_a_new_chat_and_a_new_project() {
+        let html = render("/chat", None, None);
+        assert!(html.contains("data-action=\"new-chat\""));
+        assert!(html.contains("data-action=\"new-project\""));
+        assert!(html.contains(&t("session.chatsNav.newFolder")));
+    }
+
+    #[test]
     fn key_screens_show_no_untranslated_text_in_the_pseudo_locale() {
         for path in [
             "/",

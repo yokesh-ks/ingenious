@@ -155,6 +155,29 @@ pub async fn update_folder(
         .await
 }
 
+/// Adds a reference file to a chat project, replacing one of that name.
+pub async fn add_folder_file(
+    host: &Host,
+    id: &str,
+    name: &str,
+    bytes: Vec<u8>,
+) -> Result<ChatFolder, HostError> {
+    host.put_bytes(&file_path(id, name), bytes).await
+}
+
+/// Removes a reference file from a chat project.
+pub async fn remove_folder_file(
+    host: &Host,
+    id: &str,
+    name: &str,
+) -> Result<ChatFolder, HostError> {
+    host.delete_json(&file_path(id, name)).await
+}
+
+fn file_path(id: &str, name: &str) -> String {
+    format!("/api/chat-folders/{}/files/{}", encode(id), encode(name))
+}
+
 /// Deletes a chat folder; its chats stay, outside any folder.
 pub async fn delete_folder(host: &Host, id: &str) -> Result<(), HostError> {
     host.delete(&format!("/api/chat-folders/{}", encode(id)))

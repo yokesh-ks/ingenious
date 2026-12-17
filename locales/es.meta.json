@@ -2490,7 +2490,7 @@
       "status": "draft"
     },
     "scheduled.scheduleForm.chatFolder": {
-      "source": "f848baceba2ac4b1",
+      "source": "58e8bd93d2e9333a",
       "status": "draft"
     },
     "scheduled.scheduleForm.createSchedule": {
@@ -2746,19 +2746,23 @@
       "status": "draft"
     },
     "session.chatFolderDialog.createFolder": {
-      "source": "8b1a82486a83d7b3",
+      "source": "fb43be2359ccab14",
+      "status": "draft"
+    },
+    "session.chatFolderDialog.defaultModelNote": {
+      "source": "54ef604de9b20c5f",
       "status": "draft"
     },
     "session.chatFolderDialog.eachNewChatInThe": {
-      "source": "bd4c6ed1eddceb05",
+      "source": "02de21321005273e",
       "status": "draft"
     },
     "session.chatFolderDialog.editFolder": {
-      "source": "2ace665459459fc7",
+      "source": "963c46ae9f2b8a20",
       "status": "draft"
     },
     "session.chatFolderDialog.everyChatStartedInThis": {
-      "source": "2f3347e097b2a28f",
+      "source": "39c37c95e607db83",
       "status": "draft"
     },
     "session.chatFolderDialog.forExampleAnswerInFrench": {
@@ -2770,7 +2774,15 @@
       "status": "draft"
     },
     "session.chatFolderDialog.newFolder": {
-      "source": "71973c77591ace07",
+      "source": "f28d171a302d2b60",
+      "status": "draft"
+    },
+    "session.chatFolderDialog.noFiles": {
+      "source": "75ec4273eed228b8",
+      "status": "draft"
+    },
+    "session.chatFolderDialog.ownModel": {
+      "source": "a85b9a420c4c009c",
       "status": "draft"
     },
     "session.chatFolderDialog.referenceFiles": {
@@ -2785,8 +2797,12 @@
       "source": "393ea4284104251c",
       "status": "draft"
     },
+    "session.chatFolderDialog.uploadFailed": {
+      "source": "df870979ad9ff44b",
+      "status": "draft"
+    },
     "session.chatsNav.actionsForFolder": {
-      "source": "d1bfef74f32b193a",
+      "source": "bede3ba4707dc46b",
       "status": "draft"
     },
     "session.chatsNav.archived": {
@@ -2794,23 +2810,23 @@
       "status": "draft"
     },
     "session.chatsNav.deleteFolder": {
-      "source": "084cdc912e083176",
+      "source": "ae8c0c6d52531b0f",
       "status": "draft"
     },
     "session.chatsNav.deleteFolder2": {
-      "source": "e7633606f086078e",
+      "source": "e84bf9df099e039f",
       "status": "draft"
     },
     "session.chatsNav.editFolder": {
-      "source": "2ace665459459fc7",
+      "source": "963c46ae9f2b8a20",
       "status": "draft"
     },
     "session.chatsNav.folderActions": {
-      "source": "7d9778cd99c2b9ea",
+      "source": "9e9324100c6d35d1",
       "status": "draft"
     },
     "session.chatsNav.itsChatsStayInThe": {
-      "source": "938f45386b7d134a",
+      "source": "c071e9fee2d79ede",
       "status": "draft"
     },
     "session.chatsNav.newChat": {
@@ -2822,23 +2838,35 @@
       "status": "draft"
     },
     "session.chatsNav.newChatInThisFolder": {
-      "source": "5c4c5e2c118ae224",
+      "source": "7f7d533a096c5ca5",
       "status": "draft"
     },
     "session.chatsNav.newFolder": {
-      "source": "71973c77591ace07",
+      "source": "f28d171a302d2b60",
       "status": "draft"
     },
     "session.chatsNav.noChatsInThisFolder": {
-      "source": "212c8872809daa9a",
+      "source": "6351448f071fdc85",
       "status": "draft"
     },
     "session.chatsNav.noChatsYet": {
       "source": "66dbc2318bc6d55b",
       "status": "draft"
     },
+    "session.chatsNav.noProjects": {
+      "source": "8e6f9e4e82003e60",
+      "status": "draft"
+    },
     "session.chatsNav.pinned": {
       "source": "44851a8adf059eef",
+      "status": "draft"
+    },
+    "session.chatsNav.projects": {
+      "source": "199f5853f4e718f7",
+      "status": "draft"
+    },
+    "session.chatsNav.recentChats": {
+      "source": "25177c7c73cab5b5",
       "status": "draft"
     },
     "session.chatsNav.restore": {

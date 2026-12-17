@@ -598,16 +598,20 @@ pub struct ChatFolderRow {
     pub instruction: String,
     /// Milliseconds since the Unix epoch.
     pub created_at: i64,
+    /// The model a new chat in it starts with, as JSON; none for the
+    /// saved default.
+    pub model: Option<String>,
 }
 
-type ChatFolderTuple = (String, String, String, i64);
+type ChatFolderTuple = (String, String, String, i64, Option<String>);
 
-fn chat_folder((id, name, instruction, created_at): ChatFolderTuple) -> ChatFolderRow {
+fn chat_folder((id, name, instruction, created_at, model): ChatFolderTuple) -> ChatFolderRow {
     ChatFolderRow {
         id,
         name,
         instruction,
         created_at,
+        model,
     }
 }
 
@@ -620,7 +624,7 @@ pub async fn create_chat_folder(
     let row: ChatFolderTuple = sqlx::query_as(
         "INSERT INTO chat_folders (id, name, instruction, created_at)
          VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3)
-         RETURNING id, name, instruction, created_at",
+         RETURNING id, name, instruction, created_at, model",
     )
     .bind(name)
     .bind(instruction)
@@ -633,7 +637,7 @@ pub async fn create_chat_folder(
 /// Every chat folder, by name.
 pub async fn list_chat_folders(pool: &SqlitePool) -> Result<Vec<ChatFolderRow>, DbError> {
     let rows: Vec<ChatFolderTuple> = sqlx::query_as(
-        "SELECT id, name, instruction, created_at FROM chat_folders
+        "SELECT id, name, instruction, created_at, model FROM chat_folders
          ORDER BY lower(name), created_at",
     )
     .fetch_all(pool)
@@ -645,11 +649,12 @@ pub async fn get_chat_folder(
     pool: &SqlitePool,
     id: &str,
 ) -> Result<Option<ChatFolderRow>, DbError> {
-    let row: Option<ChatFolderTuple> =
-        sqlx::query_as("SELECT id, name, instruction, created_at FROM chat_folders WHERE id = ?1")
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
+    let row: Option<ChatFolderTuple> = sqlx::query_as(
+        "SELECT id, name, instruction, created_at, model FROM chat_folders WHERE id = ?1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
     Ok(row.map(chat_folder))
 }
 
@@ -671,6 +676,21 @@ pub async fn update_chat_folder(
     .bind(instruction)
     .execute(pool)
     .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// Sets the model, as JSON, that a new chat in the folder starts with, or
+/// clears it; false when there is no such folder.
+pub async fn set_chat_folder_model(
+    pool: &SqlitePool,
+    id: &str,
+    model: Option<&str>,
+) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE chat_folders SET model = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(model)
+        .execute(pool)
+        .await?;
     Ok(done.rows_affected() == 1)
 }
 

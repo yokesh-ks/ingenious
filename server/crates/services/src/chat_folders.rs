@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use api_types::ChatFolder;
+use api_types::{ChatFolder, SessionModel};
 use db::{ChatFolderRow, DbError};
 use sqlx::SqlitePool;
 
@@ -47,6 +47,12 @@ fn folder(row: ChatFolderRow) -> ChatFolder {
         instruction: row.instruction,
         created_at: row.created_at,
         files,
+        // A model that no longer reads back is treated as none: new chats
+        // start with the saved default.
+        model: row
+            .model
+            .as_deref()
+            .and_then(|json| serde_json::from_str(json).ok()),
     }
 }
 
@@ -171,6 +177,20 @@ pub async fn update(
     let name = name.map(clean_name).transpose()?;
     let instruction = instruction.map(str::trim_end);
     if !db::update_chat_folder(pool, id, name, instruction).await? {
+        return Err(ChatFolderError::NotFound);
+    }
+    get(pool, id).await
+}
+
+/// Sets the model a new chat in the folder starts with, or clears it so
+/// new chats start with the saved default.
+pub async fn set_model(
+    pool: &SqlitePool,
+    id: &str,
+    model: Option<&SessionModel>,
+) -> Result<ChatFolder, ChatFolderError> {
+    let json = model.map(|m| serde_json::to_string(m).unwrap_or_default());
+    if !db::set_chat_folder_model(pool, id, json.as_deref()).await? {
         return Err(ChatFolderError::NotFound);
     }
     get(pool, id).await

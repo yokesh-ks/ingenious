@@ -561,11 +561,23 @@ export type ChatFolder = { id: string, name: string, instruction: string, create
  * The names of its reference files, sorted; each new chat in it gets
  * read-only copies in its `reference/` folder.
  */
-files: Array<string>, };
+files: Array<string>, 
+/**
+ * The model a new chat in it starts with; none for the saved default.
+ */
+model: SessionModel | null, };
 
-export type CreateChatFolderRequest = { name: string, instruction: string, };
+export type CreateChatFolderRequest = { name: string, instruction: string, model?: SessionModel, };
 
-export type UpdateChatFolderRequest = { name?: string, instruction?: string, };
+export type UpdateChatFolderRequest = { name?: string, instruction?: string, 
+/**
+ * A new default model.
+ */
+model?: SessionModel, 
+/**
+ * Go back to the saved default model.
+ */
+clear_model?: boolean, };
 
 export type FoundSession = { project_name: string | null, id: string, 
 /**

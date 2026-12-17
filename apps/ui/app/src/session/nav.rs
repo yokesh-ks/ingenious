@@ -6,7 +6,8 @@
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
 use protocol::types::{
-    ChatFolder, CreateChatFolderRequest, Session, UpdateChatFolderRequest, UpdateSessionRequest,
+    ChatFolder, CreateChatFolderRequest, ModelCatalog, Session, UpdateChatFolderRequest,
+    UpdateSessionRequest,
 };
 
 use super::lists::{self, ChatGroups, ListsVersion, group_chats, use_lists};
@@ -15,15 +16,20 @@ use crate::app::Route;
 use crate::host::{Link as HostLink, use_host, use_link};
 use crate::i18n::{t, tf};
 use crate::messages::host_error;
+use crate::settings::models::ModelFields;
+use crate::settings::{Load, use_load};
 use crate::views::modal::{BUTTON, DANGER, FIELD, Modal, PRIMARY};
 
 const ROW: &str = "group/row relative flex items-center rounded-md hover:bg-sidebar-accent";
 const ROW_ACTIVE: &str =
     "group/row relative flex items-center rounded-md bg-sidebar-accent font-medium";
 const ROW_LINK: &str = "flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 pr-8";
+const NEW_ROW: &str = "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent disabled:opacity-50";
+const HEADING: &str = "px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground";
 const ICON_BUTTON: &str = "flex size-6 items-center justify-center rounded-md hover:bg-sidebar-accent disabled:opacity-50";
 
-/// The Chat sidebar: start a chat, pick one, and manage chats and folders.
+/// The Chat sidebar (issue #461): New chat and New project, then the
+/// projects with their chats, then the recent chats outside any project.
 #[component]
 pub fn ChatsNav() -> Element {
     let host = use_host();
@@ -96,24 +102,23 @@ pub fn ChatsNav() -> Element {
 
     let new_chat_top = new_chat.clone();
     rsx! {
-        div { class: "flex items-center gap-1 px-2 pb-1",
-            span { class: "flex-1 text-sm font-semibold", {t("common.chats")} }
+        div { class: "flex flex-col gap-0.5 px-1 pb-2",
             button {
                 r#type: "button",
-                class: ICON_BUTTON,
-                title: t("session.chatsNav.newFolder"),
-                aria_label: t("session.chatsNav.newFolder"),
-                onclick: move |_| editing.set(Some(None)),
-                Icon { icon: IconType::FolderPlus, class: "size-3.5" }
+                class: NEW_ROW,
+                "data-action": "new-chat",
+                disabled: creating(),
+                onclick: move |_| new_chat_top(None),
+                Icon { icon: IconType::MessageSquarePlus, class: "size-4" }
+                {t("session.chatsNav.newChat")}
             }
             button {
                 r#type: "button",
-                class: ICON_BUTTON,
-                title: t("session.chatsNav.newChat"),
-                aria_label: t("session.chatsNav.newChat"),
-                disabled: creating(),
-                onclick: move |_| new_chat_top(None),
-                Icon { icon: IconType::MessageSquarePlus, class: "size-3.5" }
+                class: NEW_ROW,
+                "data-action": "new-project",
+                onclick: move |_| editing.set(Some(None)),
+                Icon { icon: IconType::FolderPlus, class: "size-4" }
+                {t("session.chatsNav.newFolder")}
             }
         }
         if let Some(message) = shown_error {
@@ -124,9 +129,11 @@ pub fn ChatsNav() -> Element {
                 p { class: "px-2 py-1 text-xs text-muted-foreground", {t("common.loading")} }
             },
             Some(groups) => {
-                let empty = groups.unfiled.is_empty()
-                    && groups.folders.iter().all(|(_, list)| list.is_empty());
                 rsx! {
+                    h3 { class: HEADING, "data-section": "projects", {t("session.chatsNav.projects")} }
+                    if groups.folders.is_empty() {
+                        p { class: "px-2 py-1 text-xs text-muted-foreground", {t("session.chatsNav.noProjects")} }
+                    }
                     for (folder, chats) in groups.folders.clone() {
                         FolderGroup {
                             key: "{folder.id}",
@@ -157,7 +164,8 @@ pub fn ChatsNav() -> Element {
                             }
                         }
                     }
-                    if empty {
+                    h3 { class: HEADING, "data-section": "recent", {t("session.chatsNav.recentChats")} }
+                    if groups.unfiled.is_empty() {
                         p { class: "px-2 py-1 text-xs text-muted-foreground", {t("session.chatsNav.noChatsYet")} }
                     }
                     ul {
@@ -686,11 +694,14 @@ fn RenameDialog(
     }
 }
 
-/// Creates a chat folder, or changes one's name and instruction.
+/// Creates a chat project, or changes one: its name, instruction, the
+/// model new chats in it start with, and its reference files. Files can be
+/// picked for a new project too; they are added once it exists.
 #[component]
 fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Element {
     let host = use_host();
     let version = use_lists();
+    let (catalog, _) = use_load::<ModelCatalog>("/api/models");
     let mut name = use_signal(|| folder.as_ref().map(|f| f.name.clone()).unwrap_or_default());
     let mut instruction = use_signal(|| {
         folder
@@ -698,39 +709,106 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
             .map(|f| f.instruction.clone())
             .unwrap_or_default()
     });
+    let mut model = use_signal(|| folder.as_ref().and_then(|f| f.model.clone()));
+    let mut files = use_signal(|| folder.as_ref().map(|f| f.files.clone()).unwrap_or_default());
+    // Files picked here, by name, added when the project is saved.
+    let mut pending = use_signal(Vec::<(String, Vec<u8>)>::new);
     let mut error = use_signal(|| None::<String>);
     let mut saving = use_signal(|| false);
     let editing = folder.clone();
-    let save = move |_| {
+    let save = {
         let host = host.clone();
-        let editing = editing.clone();
-        async move {
-            saving.set(true);
-            error.set(None);
-            let name = name.peek().trim().to_string();
-            let instruction = instruction.peek().trim().to_string();
-            let result = match editing {
-                Some(folder) => lists::update_folder(
-                    &host,
-                    &folder.id,
-                    &UpdateChatFolderRequest {
-                        name: Some(name),
-                        instruction: Some(instruction),
-                    },
-                )
-                .await
-                .map(|_| ()),
-                None => lists::create_folder(&host, &CreateChatFolderRequest { name, instruction })
-                    .await
-                    .map(|_| ()),
-            };
-            saving.set(false);
-            match result {
-                Ok(()) => {
-                    version.bump();
-                    onclose.call(());
+        move |_| {
+            let host = host.clone();
+            let editing = editing.clone();
+            async move {
+                saving.set(true);
+                error.set(None);
+                let name = name.peek().trim().to_string();
+                let instruction = instruction.peek().trim().to_string();
+                let chosen = model.peek().clone();
+                let saved = match editing {
+                    Some(folder) => {
+                        lists::update_folder(
+                            &host,
+                            &folder.id,
+                            &UpdateChatFolderRequest {
+                                name: Some(name),
+                                instruction: Some(instruction),
+                                clear_model: chosen.is_none(),
+                                model: chosen,
+                            },
+                        )
+                        .await
+                    }
+                    None => {
+                        lists::create_folder(
+                            &host,
+                            &CreateChatFolderRequest {
+                                name,
+                                instruction,
+                                model: chosen,
+                            },
+                        )
+                        .await
+                    }
+                };
+                let saved = match saved {
+                    Ok(saved) => saved,
+                    Err(e) => {
+                        saving.set(false);
+                        error.set(Some(host_error(&e)));
+                        return;
+                    }
+                };
+                for (file, bytes) in pending.peek().clone() {
+                    if let Err(e) = lists::add_folder_file(&host, &saved.id, &file, bytes).await {
+                        saving.set(false);
+                        version.bump();
+                        error.set(Some(tf(
+                            "session.chatFolderDialog.uploadFailed",
+                            &[("fileName", &file), ("error", &host_error(&e))],
+                        )));
+                        return;
+                    }
                 }
-                Err(e) => error.set(Some(host_error(&e))),
+                saving.set(false);
+                version.bump();
+                onclose.call(());
+            }
+        }
+    };
+    let pick = move |event: FormEvent| async move {
+        for file in event.files() {
+            match file.read_bytes().await {
+                Ok(bytes) => {
+                    let name = file.name();
+                    let mut list = pending.write();
+                    list.retain(|(n, _)| *n != name);
+                    list.push((name, bytes.to_vec()));
+                }
+                Err(_) => error.set(Some(tf(
+                    "session.chatFolderDialog.uploadFailed",
+                    &[("fileName", &file.name()), ("error", "")],
+                ))),
+            }
+        }
+    };
+    let remove = {
+        let host = host.clone();
+        let id = folder.as_ref().map(|f| f.id.clone());
+        move |file: String| {
+            let host = host.clone();
+            let id = id.clone();
+            async move {
+                let Some(id) = id else { return };
+                match lists::remove_folder_file(&host, &id, &file).await {
+                    Ok(updated) => {
+                        files.set(updated.files);
+                        version.bump();
+                    }
+                    Err(e) => error.set(Some(host_error(&e))),
+                }
             }
         }
     };
@@ -739,6 +817,12 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
     } else {
         t("session.chatFolderDialog.newFolder")
     };
+    let catalog = match catalog() {
+        Load::Ready(found) => Some(found),
+        _ => None,
+    };
+    let default_model = catalog.as_ref().and_then(|c| c.default.clone());
+    let pending_names: Vec<String> = pending().iter().map(|(n, _)| n.clone()).collect();
     rsx! {
         Modal {
             title: heading,
@@ -776,6 +860,91 @@ fn FolderDialog(folder: Option<ChatFolder>, onclose: EventHandler<()>) -> Elemen
                     placeholder: t("session.chatFolderDialog.forExampleAnswerInFrench"),
                     value: "{instruction}",
                     oninput: move |event: FormEvent| instruction.set(event.value()),
+                }
+            }
+            div { class: "flex flex-col gap-1.5 text-sm", "data-field": "model",
+                label { class: "flex items-center gap-2",
+                    input {
+                        r#type: "checkbox",
+                        checked: model().is_some(),
+                        disabled: model().is_none() && default_model.is_none(),
+                        onchange: {
+                            let default_model = default_model.clone();
+                            move |event: FormEvent| {
+                                if event.checked() {
+                                    model.set(default_model.clone());
+                                } else {
+                                    model.set(None);
+                                }
+                            }
+                        },
+                    }
+                    {t("session.chatFolderDialog.ownModel")}
+                }
+                match (model(), catalog.clone()) {
+                    (Some(value), Some(catalog)) => rsx! {
+                        ModelFields {
+                            catalog,
+                            value,
+                            onchange: move |m| model.set(Some(m)),
+                        }
+                    },
+                    _ => rsx! {
+                        p { class: "text-xs text-muted-foreground", {t("session.chatFolderDialog.defaultModelNote")} }
+                    },
+                }
+            }
+            div { class: "flex flex-col gap-1.5 text-sm", "data-field": "files",
+                span { {t("session.chatFolderDialog.referenceFiles")} }
+                p { class: "text-xs text-muted-foreground", {t("session.chatFolderDialog.eachNewChatInThe")} }
+                if files().is_empty() && pending_names.is_empty() {
+                    p { class: "text-xs text-muted-foreground", {t("session.chatFolderDialog.noFiles")} }
+                }
+                ul { class: "flex flex-col gap-1",
+                    for file in files() {
+                        li { key: "{file}", class: "flex items-center gap-2",
+                            Icon { icon: IconType::File, class: "size-3.5 shrink-0" }
+                            span { class: "min-w-0 flex-1 truncate", "{file}" }
+                            button {
+                                r#type: "button",
+                                class: ICON_BUTTON,
+                                aria_label: tf("session.chatFolderDialog.remove", &[("fileName", &file)]),
+                                onclick: {
+                                    let remove = remove.clone();
+                                    let file = file.clone();
+                                    move |_| remove(file.clone())
+                                },
+                                Icon { icon: IconType::X, class: "size-3.5" }
+                            }
+                        }
+                    }
+                    for file in pending_names {
+                        li { key: "new-{file}", class: "flex items-center gap-2", "data-pending": "true",
+                            Icon { icon: IconType::File, class: "size-3.5 shrink-0" }
+                            span { class: "min-w-0 flex-1 truncate", "{file}" }
+                            button {
+                                r#type: "button",
+                                class: ICON_BUTTON,
+                                aria_label: tf("session.chatFolderDialog.remove", &[("fileName", &file)]),
+                                onclick: {
+                                    let file = file.clone();
+                                    move |_| pending.write().retain(|(n, _)| *n != file)
+                                },
+                                Icon { icon: IconType::X, class: "size-3.5" }
+                            }
+                        }
+                    }
+                }
+                label { class: "{BUTTON} self-start cursor-pointer",
+                    Icon { icon: IconType::Upload, class: "size-3.5" }
+                    {t("session.chatFolderDialog.addFiles")}
+                    input {
+                        r#type: "file",
+                        class: "sr-only",
+                        multiple: true,
+                        aria_label: t("session.chatFolderDialog.referenceFilesToAdd"),
+                        onchange: pick,
+                    }
                 }
             }
             if let Some(message) = error() {
@@ -906,5 +1075,45 @@ pub fn ProjectSessions(project: String, active: Option<String>) -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render(app: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn a_project_shows_its_files_and_falls_back_to_the_default_model() {
+        fn app() -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            use_context_provider(crate::host::offline_host);
+            lists::use_lists_provider();
+            rsx! {
+                FolderDialog {
+                    folder: Some(ChatFolder {
+                        id: "f1".into(),
+                        name: "Client A".into(),
+                        instruction: "Be brief.".into(),
+                        created_at: 0,
+                        files: vec!["brief.pdf".into()],
+                        model: None,
+                    }),
+                    onclose: |_| {},
+                }
+            }
+        }
+        let html = render(app);
+        assert!(html.contains("Edit project"));
+        assert!(html.contains("brief.pdf"));
+        assert!(html.contains("data-field=\"model\""));
+        assert!(html.contains(&t("session.chatFolderDialog.defaultModelNote")));
+        assert!(html.contains("type=\"file\""));
     }
 }
