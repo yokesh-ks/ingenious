@@ -1,3 +1,4 @@
+mod agent_events;
 mod agents;
 mod backup;
 mod customers;
@@ -24,6 +25,7 @@ mod worklogs;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub use agent_events::*;
 pub use agents::*;
 pub use backup::*;
 pub use customers::*;
