@@ -761,6 +761,67 @@ gpus: Array<GpuMemory>, runtimes: Array<LocalRuntime>,
  */
 read_at: number, };
 
+export type ReviewProvider = "github";
+
+export type ReviewStyle = "strict" | "balanced" | "lenient" | "roast";
+
+export type ReviewGate = "off" | "critical" | "high" | "medium" | "low";
+
+export type ReviewScope = "all" | "selected";
+
+export type ReviewDefaults = { 
+/**
+ * The model and thinking effort; the session default when `None`.
+ */
+model: SessionModel | null, gate: ReviewGate, style: ReviewStyle, 
+/**
+ * Follow the repository's REVIEW.md when it has one.
+ */
+use_review_md: boolean, 
+/**
+ * `owner/name` repositories whose guidelines reviews may read.
+ */
+guideline_repos: Array<string>, skip_bot_prs: boolean, 
+/**
+ * Resolve a review thread once a later push fixes it.
+ */
+resolve_fixed_threads: boolean, 
+/**
+ * What reviews look at most, such as `security` or `tests`.
+ */
+focus_areas: Array<string>, 
+/**
+ * Branch names or `*` patterns whose pull requests are not reviewed.
+ */
+skipped_branches: Array<string>, };
+
+export type ReviewerConfig = { provider: ReviewProvider, 
+/**
+ * The master toggle: no pull request is reviewed while off.
+ */
+enabled: boolean, scope: ReviewScope, 
+/**
+ * `owner/name` of each repository reviewed when the scope is
+ * `Selected`.
+ */
+repos: Array<string>, defaults: ReviewDefaults, };
+
+export type ReviewRepo = { 
+/**
+ * `owner/name`.
+ */
+full_name: string, private: boolean, };
+
+export type ReviewRepos = { 
+/**
+ * False when GitHub is not connected; then `repos` is empty.
+ */
+connected: boolean, repos: Array<ReviewRepo>, 
+/**
+ * Why the list could not be read, when it could not.
+ */
+error: string | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

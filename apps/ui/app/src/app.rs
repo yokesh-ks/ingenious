@@ -161,7 +161,7 @@ fn Artifacts() -> Element {
 
 #[component]
 fn Reviewer() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::reviewer::ReviewerPage {} }
 }
 
 #[component]

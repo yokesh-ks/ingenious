@@ -2337,6 +2337,194 @@
       "source": "9e845ec5de776edf",
       "status": "draft"
     },
+    "reviewer.config.about": {
+      "source": "80e1b1d0a5c216d4",
+      "status": "draft"
+    },
+    "reviewer.config.all": {
+      "source": "9d211607a248a224",
+      "status": "draft"
+    },
+    "reviewer.config.badBranch": {
+      "source": "6dbc9af3ff0e353c",
+      "status": "draft"
+    },
+    "reviewer.config.badRepo": {
+      "source": "ca340209642ff62b",
+      "status": "draft"
+    },
+    "reviewer.config.chooseModel": {
+      "source": "951f43761b5e103e",
+      "status": "draft"
+    },
+    "reviewer.config.connect": {
+      "source": "bc9bf3bd97940d92",
+      "status": "draft"
+    },
+    "reviewer.config.connectLink": {
+      "source": "9c6bfa5211a6d14d",
+      "status": "draft"
+    },
+    "reviewer.config.defaultModel": {
+      "source": "ca0338ace8ff118a",
+      "status": "draft"
+    },
+    "reviewer.config.defaults": {
+      "source": "48022f6d5501d677",
+      "status": "draft"
+    },
+    "reviewer.config.enabled": {
+      "source": "84386b15e0ff6473",
+      "status": "draft"
+    },
+    "reviewer.config.filter": {
+      "source": "546c15c29ffff939",
+      "status": "draft"
+    },
+    "reviewer.config.focus": {
+      "source": "f66533ed6edbbfa9",
+      "status": "draft"
+    },
+    "reviewer.config.focusHint": {
+      "source": "dcabfaa9e828cfb8",
+      "status": "draft"
+    },
+    "reviewer.config.gate": {
+      "source": "dd76fc456370652d",
+      "status": "draft"
+    },
+    "reviewer.config.github": {
+      "source": "a8c3b80277455232",
+      "status": "draft"
+    },
+    "reviewer.config.guidelines": {
+      "source": "160d8bf724a894ef",
+      "status": "draft"
+    },
+    "reviewer.config.guidelinesHint": {
+      "source": "8196fcfb46a2c6d8",
+      "status": "draft"
+    },
+    "reviewer.config.model": {
+      "source": "7e3336a918a99131",
+      "status": "draft"
+    },
+    "reviewer.config.needRepo": {
+      "source": "c421420222044605",
+      "status": "draft"
+    },
+    "reviewer.config.noRepos": {
+      "source": "e3d08a1de8f1dcae",
+      "status": "draft"
+    },
+    "reviewer.config.private": {
+      "source": "e7bee6e9a9b5394c",
+      "status": "draft"
+    },
+    "reviewer.config.provider": {
+      "source": "7f5869b3d14d7cbc",
+      "status": "draft"
+    },
+    "reviewer.config.reposFailed": {
+      "source": "bc090b79296fd177",
+      "status": "draft"
+    },
+    "reviewer.config.repositories": {
+      "source": "82d0038816ee6b49",
+      "status": "draft"
+    },
+    "reviewer.config.resolveFixed": {
+      "source": "4ddb01c746842f8d",
+      "status": "draft"
+    },
+    "reviewer.config.reviewMd": {
+      "source": "2a64bee26f134d70",
+      "status": "draft"
+    },
+    "reviewer.config.save": {
+      "source": "94962261d74ccd9a",
+      "status": "draft"
+    },
+    "reviewer.config.saved": {
+      "source": "1c7d83e8dc6b85de",
+      "status": "draft"
+    },
+    "reviewer.config.saving": {
+      "source": "329e062dd1fdf61d",
+      "status": "draft"
+    },
+    "reviewer.config.selected": {
+      "source": "de5dbaada56905f4",
+      "status": "draft"
+    },
+    "reviewer.config.selectedCount": {
+      "source": "32233534a437d8c1",
+      "status": "draft"
+    },
+    "reviewer.config.skipBots": {
+      "source": "3268f63f0c4cd693",
+      "status": "draft"
+    },
+    "reviewer.config.skipped": {
+      "source": "85131e54df34a1f9",
+      "status": "draft"
+    },
+    "reviewer.config.skippedHint": {
+      "source": "dcc6601943ed8639",
+      "status": "draft"
+    },
+    "reviewer.config.style": {
+      "source": "6ad570f8382eba84",
+      "status": "draft"
+    },
+    "reviewer.config.title": {
+      "source": "f9b1c0661a02d9f9",
+      "status": "draft"
+    },
+    "reviewer.config.useDefault": {
+      "source": "5eae3374370389df",
+      "status": "draft"
+    },
+    "reviewer.gate.critical": {
+      "source": "e267e797e08137c2",
+      "status": "draft"
+    },
+    "reviewer.gate.high": {
+      "source": "2309fc088aadd9a6",
+      "status": "draft"
+    },
+    "reviewer.gate.low": {
+      "source": "2f4f3132b0d0afdc",
+      "status": "draft"
+    },
+    "reviewer.gate.medium": {
+      "source": "83e403bd805567df",
+      "status": "draft"
+    },
+    "reviewer.gate.off": {
+      "source": "8b97ea84af17c029",
+      "status": "draft"
+    },
+    "reviewer.page.about": {
+      "source": "9beab580b1da9e67",
+      "status": "draft"
+    },
+    "reviewer.style.balanced": {
+      "source": "dac0c6c19733d37d",
+      "status": "draft"
+    },
+    "reviewer.style.lenient": {
+      "source": "64c131d456a70f1c",
+      "status": "draft"
+    },
+    "reviewer.style.roast": {
+      "source": "db9e05a7eb08295a",
+      "status": "draft"
+    },
+    "reviewer.style.strict": {
+      "source": "58bec0ecd4f3ccd4",
+      "status": "draft"
+    },
     "sandbox.agentPicker.agent": {
       "source": "9ce573ac8119cf80",
       "status": "draft"
@@ -4043,10 +4231,6 @@
     },
     "settings.coming.preferences": {
       "source": "d083aa55217d54d0",
-      "status": "draft"
-    },
-    "settings.coming.reviewer": {
-      "source": "2dc6c5617b23ac07",
       "status": "draft"
     },
     "settings.coming.scheduler": {

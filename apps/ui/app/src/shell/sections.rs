@@ -214,7 +214,7 @@ pub const SETTINGS: [SettingsPage; 34] = [
     SettingsPage {
         slug: "reviewer",
         label: "settings.section.reviewer",
-        coming: Some("settings.coming.reviewer"),
+        coming: None,
     },
     SettingsPage {
         slug: "security",

@@ -19,6 +19,7 @@ pub mod onboarding;
 pub mod pages;
 pub mod pairing;
 pub mod remote;
+pub mod reviewer;
 pub mod scheduled;
 pub mod session;
 pub mod settings;

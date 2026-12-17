@@ -165,6 +165,7 @@ pub fn SettingsView(section: String) -> Element {
         "local-api" => rsx! { local_api::LocalApiSection {} },
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
         "usage" => rsx! { usage::UsageSettingsSection {} },
+        "reviewer" => rsx! { crate::reviewer::ReviewerConfigSection {} },
         "diagnostics" => rsx! { diagnostics::DiagnosticsSection {} },
         _ => match settings_page(&section).and_then(|page| page.coming) {
             Some(coming) => rsx! { NotBuiltYet { coming } },

@@ -18,6 +18,7 @@ pub mod mask;
 pub mod office;
 pub mod packages;
 pub mod projects;
+pub mod reviewer;
 pub mod rrule;
 pub mod schedules;
 pub mod search;

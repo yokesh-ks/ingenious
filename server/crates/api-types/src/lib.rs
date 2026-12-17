@@ -9,6 +9,7 @@ mod onboarding;
 mod packages;
 mod pairing;
 mod remote;
+mod reviewer;
 mod rules;
 mod schedules;
 mod search;
@@ -37,6 +38,7 @@ pub use onboarding::*;
 pub use packages::*;
 pub use pairing::*;
 pub use remote::*;
+pub use reviewer::*;
 pub use rules::*;
 pub use schedules::*;
 pub use search::*;
@@ -3029,6 +3031,14 @@ pub fn typescript_bindings() -> String {
         LocalModelFit::decl(&cfg),
         LocalRuntime::decl(&cfg),
         LocalMemory::decl(&cfg),
+        ReviewProvider::decl(&cfg),
+        ReviewStyle::decl(&cfg),
+        ReviewGate::decl(&cfg),
+        ReviewScope::decl(&cfg),
+        ReviewDefaults::decl(&cfg),
+        ReviewerConfig::decl(&cfg),
+        ReviewRepo::decl(&cfg),
+        ReviewRepos::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

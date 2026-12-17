@@ -31,6 +31,7 @@ mod preview;
 mod projects;
 mod remote;
 mod remote_control;
+mod reviewer;
 mod routes;
 mod rules;
 mod s3;
@@ -283,7 +284,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(export::router())
         .merge(usage::router())
         .merge(budget::router())
-        .merge(local_memory::router());
+        .merge(local_memory::router())
+        .merge(reviewer::router());
     let app = if args.no_ui {
         app
     } else {
