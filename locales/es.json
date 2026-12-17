@@ -533,6 +533,7 @@
   "palette.commands": "Comandos",
   "palette.group.artifacts": "Artefactos",
   "palette.group.chats": "Chats",
+  "palette.group.messages": "En los mensajes",
   "palette.group.projects": "Repositorios",
   "palette.group.sessions": "Sesiones",
   "palette.group.workItems": "Tareas",

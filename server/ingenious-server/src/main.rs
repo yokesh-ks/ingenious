@@ -247,7 +247,8 @@ async fn build_state(
         .to_path_buf();
     let log_dir = data_dir.join("sessions");
     let log = services::log::SessionLog::open(&log_dir)?;
-    let events = services::EventService::with_log(Arc::new(log));
+    let log = Arc::new(log);
+    let events = services::EventService::with_log(log.clone());
     // Each provider adapter is registered here. None is the default: the
     // first one with a key serves sessions that do not choose (PRD §6.2
     // Settings). A key saved in Settings wins over the environment (ADR 0008).
@@ -334,7 +335,7 @@ async fn build_state(
     settings.load_key_results(&pool).await;
     settings.load().await;
     let state = AppState {
-        db: pool,
+        db: pool.clone(),
         // Shell commands run in the OS sandbox, or not at all (ADR 0006).
         agent: Agent::with_providers(providers, events.clone())
             .with_sandbox(agent::sandbox::Sandbox::detect())
@@ -346,7 +347,9 @@ async fn build_state(
             // The user's hooks live in the app-data folder (PRD §6.1 Hooks).
             .with_hooks(utils::data_dir().join("hooks"))
             // Global rules and preferences live there too (PRD 2.0 §15).
-            .with_user_rules(utils::data_dir()),
+            .with_user_rules(utils::data_dir())
+            // session_search recalls earlier sessions (#507).
+            .with_recall(services::session_search::Recall::new(pool.clone(), log)),
         terminals: services::terminal::Terminals::default(),
         settings,
         events,

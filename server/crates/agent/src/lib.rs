@@ -343,6 +343,8 @@ pub struct Agent {
     /// Fetches pages for web_fetch and keeps them for a while (PRD 2.0
     /// §8.5).
     web: Arc<web::Fetcher>,
+    /// What `session_search` searches (#507); `None` finds nothing.
+    recall: Option<services::session_search::Recall>,
 }
 
 impl Agent {
@@ -376,6 +378,7 @@ impl Agent {
             user_rules: None,
             user_browser: browser::user_tab::Locator::default(),
             web: Arc::default(),
+            recall: None,
         }
     }
 
@@ -439,6 +442,12 @@ impl Agent {
     /// applies from the next one.
     pub fn with_hooks(mut self, folder: impl Into<PathBuf>) -> Self {
         self.hooks = Some(folder.into());
+        self
+    }
+
+    /// Lets `session_search` search the host's sessions (#507).
+    pub fn with_recall(mut self, recall: services::session_search::Recall) -> Self {
+        self.recall = Some(recall);
         self
     }
 
@@ -2530,6 +2539,11 @@ impl Agent {
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
+        if name == tools::SESSION_SEARCH {
+            let outcome = self.search_sessions(session_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if name == tools::PUBLISH_ARTIFACT {
             let outcome = self.publish_artifact(session_id, &call_id, &input).await;
             let outcome = hooks.finish(outcome).await;
@@ -3113,6 +3127,30 @@ impl Agent {
                     "completed": completed,
                 },
             })),
+        }
+    }
+
+    /// Recalls earlier sessions that mention the query (`session_search`,
+    /// #507).
+    async fn search_sessions(
+        &self,
+        session_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(query) = input["query"].as_str().filter(|q| !q.trim().is_empty()) else {
+            return tools::ToolOutcome::error("missing string argument: query");
+        };
+        let Some(recall) = &self.recall else {
+            return tools::ToolOutcome::error("searching earlier sessions is not available here");
+        };
+        let limit = input["limit"].as_u64().unwrap_or(5).clamp(1, 10) as usize;
+        match recall.text(query, limit, session_id).await {
+            Ok(text) => tools::ToolOutcome {
+                output: text,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(format!("cannot search sessions: {err}")),
         }
     }
 
@@ -4233,6 +4271,7 @@ async fn run_subagent_tool(
             | tools::SUBAGENT
             | tools::PREVIEW_OPEN
             | tools::PUBLISH_ARTIFACT
+            | tools::SESSION_SEARCH
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);

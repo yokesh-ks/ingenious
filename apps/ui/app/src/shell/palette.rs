@@ -4,7 +4,7 @@
 
 use components::icon::{Icon, IconType};
 use dioxus::prelude::*;
-use protocol::types::{PaletteResults, SearchGroup, SearchHit, SearchKind};
+use protocol::types::{ExcerptPart, PaletteResults, SearchGroup, SearchHit, SearchKind};
 
 use super::sections::Section;
 use crate::host::use_host;
@@ -115,6 +115,7 @@ pub fn group_label(kind: SearchKind) -> String {
         SearchKind::Project => "palette.group.projects",
         SearchKind::WorkItem => "palette.group.workItems",
         SearchKind::Artifact => "palette.group.artifacts",
+        SearchKind::Message => "palette.group.messages",
     })
 }
 
@@ -125,6 +126,7 @@ fn kind_icon(kind: SearchKind) -> IconType {
         SearchKind::Project => IconType::Folder,
         SearchKind::WorkItem => IconType::ListTodo,
         SearchKind::Artifact => IconType::Shapes,
+        SearchKind::Message => IconType::TextSearch,
     }
 }
 
@@ -260,6 +262,7 @@ pub fn PaletteView(
                                 icon: command.icon(),
                                 label: command.label(),
                                 detail: None,
+                                excerpt: Vec::new(),
                                 onpick: move |_| pick(Entry::Command(command)),
                             }
                         }
@@ -275,6 +278,7 @@ pub fn PaletteView(
                                 icon: kind_icon(hit.kind),
                                 label: hit.title.clone(),
                                 detail: hit.detail.clone(),
+                                excerpt: hit.excerpt.clone(),
                                 onpick: move |_| pick(Entry::Hit(hit.clone())),
                             }
                         }
@@ -307,6 +311,7 @@ fn Row(
     icon: IconType,
     label: String,
     detail: Option<String>,
+    excerpt: Vec<ExcerptPart>,
     onpick: EventHandler<()>,
 ) -> Element {
     rsx! {
@@ -316,7 +321,22 @@ fn Row(
             class: if active { "flex cursor-pointer items-center gap-2 rounded-md bg-accent px-2 py-1.5 text-sm" } else { "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted" },
             onclick: move |_| onpick.call(()),
             Icon { icon, class: "size-4 shrink-0 text-muted-foreground" }
-            span { class: "min-w-0 flex-1 truncate", "{label}" }
+            if excerpt.is_empty() {
+                span { class: "min-w-0 flex-1 truncate", "{label}" }
+            } else {
+                span { class: "flex min-w-0 flex-1 flex-col",
+                    span { class: "truncate", "{label}" }
+                    span { class: "truncate text-xs text-muted-foreground",
+                        for part in excerpt {
+                            if part.hit {
+                                mark { class: "rounded-sm bg-primary/15 text-foreground", "{part.text}" }
+                            } else {
+                                "{part.text}"
+                            }
+                        }
+                    }
+                }
+            }
             if let Some(detail) = detail {
                 span { class: "max-w-[40%] truncate text-xs text-muted-foreground", "{detail}" }
             }
@@ -337,7 +357,36 @@ mod tests {
             path: format!("/chats/{id}"),
             score: 1.0,
             updated_at: 0,
+            excerpt: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_message_hit_shows_its_matched_words() {
+        #[component]
+        fn Shown() -> Element {
+            crate::capabilities::use_platform_provider();
+            crate::i18n::use_language_provider();
+            let part = |text: &str, hit| ExcerptPart {
+                text: text.into(),
+                hit,
+            };
+            rsx! {
+                Row {
+                    active: false,
+                    icon: IconType::TextSearch,
+                    label: "Fix sign-in".to_string(),
+                    detail: None,
+                    excerpt: vec![part("the ", false), part("login", true), part(" page", false)],
+                    onpick: move |_| {},
+                }
+            }
+        }
+        let mut dom = VirtualDom::new(Shown);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("Fix sign-in"), "{html}");
+        assert!(html.contains(">login</mark>"), "{html}");
     }
 
     #[test]

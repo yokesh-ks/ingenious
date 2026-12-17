@@ -37,6 +37,9 @@ pub const PREVIEW_OPEN: &str = "preview_open";
 /// Runs in the agent rather than here, since it stores the page in the
 /// data folder (PRD 2.0 §11 Artifacts).
 pub const PUBLISH_ARTIFACT: &str = "publish_artifact";
+/// Runs in the agent rather than here, since it searches the host's
+/// sessions (PRD 2.0 §8.2, #507).
+pub const SESSION_SEARCH: &str = "session_search";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -51,6 +54,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     ASK_USER_QUESTION,
     PRESENT_FILES,
     PREVIEW_OPEN,
+    SESSION_SEARCH,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -670,6 +674,19 @@ impl ToolBox {
                         "base_version": { "type": "integer", "minimum": 1, "description": "Optional version of the artifact your page was based on, as an earlier result gave it. If the artifact has a newer version, the publish is refused so you do not overwrite it." }
                     },
                     "required": ["title", "html"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SESSION_SEARCH,
+                description: "Search what was said in the user's earlier sessions and chats, to recall a decision, a fix or a detail from past work. Returns the sessions that match best, each with its link and the passages that match, matched words in bold.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "Words to look for. Every word must appear; the last may be the start of a word." },
+                        "limit": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Most sessions to return. Defaults to 5." }
+                    },
+                    "required": ["query"],
                     "additionalProperties": false
                 }),
             },

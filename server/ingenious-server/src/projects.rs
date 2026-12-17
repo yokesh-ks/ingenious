@@ -1747,7 +1747,19 @@ async fn search_palette(
     State(state): State<Arc<AppState>>,
     Query(query): Query<PaletteQuery>,
 ) -> ApiResult<api_types::PaletteResults> {
-    Ok(Json(services::search::search(&state.db, &query.q).await?))
+    let mut results = services::search::search(&state.db, &query.q).await?;
+    // Sessions whose messages match, not only their titles (#507).
+    if let Some(log) = state.events.log() {
+        let now = services::projects::now_ms();
+        if let Some(group) =
+            services::session_search::palette_group(&state.db, log, &query.q, now).await?
+        {
+            results.groups.push(group);
+            let place = |kind| api_types::SearchKind::ALL.iter().position(|k| *k == kind);
+            results.groups.sort_by_key(|group| place(group.kind));
+        }
+    }
+    Ok(Json(results))
 }
 
 #[derive(Deserialize)]

@@ -1762,7 +1762,7 @@ export type ExportState = { files: Array<ExportFile>, };
 
 export type ExportResult = { file: ExportFile, counts: ExportCounts, };
 
-export type SearchKind = "chat" | "session" | "project" | "work_item" | "artifact";
+export type SearchKind = "chat" | "session" | "project" | "work_item" | "artifact" | "message";
 
 export type SearchHit = { kind: SearchKind, id: string, title: string, 
 /**
@@ -1780,7 +1780,13 @@ score: number,
 /**
  * Unix milliseconds of its last activity.
  */
-updated_at: number, };
+updated_at: number, 
+/**
+ * For a [`SearchKind::Message`] hit, the words around the match.
+ */
+excerpt: Array<ExcerptPart>, };
+
+export type ExcerptPart = { text: string, hit: boolean, };
 
 export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, };
 

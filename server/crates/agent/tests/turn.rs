@@ -627,6 +627,7 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "subagent",
             "preview_open",
             "publish_artifact",
+            "session_search",
             "skill_save"
         ]
     );

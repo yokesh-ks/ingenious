@@ -5,6 +5,7 @@ pub mod inbox;
 pub mod packages;
 pub mod remote;
 pub mod schedules;
+pub mod session_text;
 pub mod shares;
 pub mod wiki;
 pub mod work_groups;

@@ -87,6 +87,7 @@ fn specs_describe_the_file_tools_and_the_shell() {
             SUBAGENT,
             agent::tools::PREVIEW_OPEN,
             "publish_artifact",
+            "session_search",
             agent::skills::SAVE
         ]
     );

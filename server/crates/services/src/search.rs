@@ -94,6 +94,7 @@ pub async fn search(pool: &SqlitePool, query: &str) -> Result<PaletteResults, Pr
                 title: row.title,
                 score,
                 updated_at: row.updated_at,
+                excerpt: Vec::new(),
             }),
             _ => chats.push(SearchHit {
                 kind: SearchKind::Chat,
@@ -103,6 +104,7 @@ pub async fn search(pool: &SqlitePool, query: &str) -> Result<PaletteResults, Pr
                 title: row.title,
                 score,
                 updated_at: row.updated_at,
+                excerpt: Vec::new(),
             }),
         }
     }
@@ -117,6 +119,7 @@ pub async fn search(pool: &SqlitePool, query: &str) -> Result<PaletteResults, Pr
                 path: format!("/repositories/{}", p.id),
                 score: score(&p.name, query)?,
                 updated_at: p.last_opened_at,
+                excerpt: Vec::new(),
             })
         })
         .collect();
@@ -174,6 +177,7 @@ mod tests {
             path: String::new(),
             score,
             updated_at,
+            excerpt: Vec::new(),
         };
         let mut hits = vec![
             hit("old", 40.0, 1),

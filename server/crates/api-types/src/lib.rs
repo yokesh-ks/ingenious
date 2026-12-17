@@ -2855,6 +2855,7 @@ pub fn typescript_bindings() -> String {
         ExportResult::decl(&cfg),
         SearchKind::decl(&cfg),
         SearchHit::decl(&cfg),
+        ExcerptPart::decl(&cfg),
         SearchGroup::decl(&cfg),
         PaletteResults::decl(&cfg),
         PairedDevice::decl(&cfg),

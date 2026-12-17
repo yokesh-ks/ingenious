@@ -13,13 +13,16 @@ pub enum SearchKind {
     Project,
     WorkItem,
     Artifact,
+    /// A session or chat whose messages, not its title, match (#507).
+    Message,
 }
 
 impl SearchKind {
     /// Every kind, in the order the palette shows its groups.
-    pub const ALL: [SearchKind; 5] = [
+    pub const ALL: [SearchKind; 6] = [
         SearchKind::Chat,
         SearchKind::Session,
+        SearchKind::Message,
         SearchKind::WorkItem,
         SearchKind::Artifact,
         SearchKind::Project,
@@ -41,6 +44,16 @@ pub struct SearchHit {
     /// Unix milliseconds of its last activity.
     #[ts(type = "number")]
     pub updated_at: i64,
+    /// For a [`SearchKind::Message`] hit, the words around the match.
+    #[serde(default)]
+    pub excerpt: Vec<ExcerptPart>,
+}
+
+/// A piece of an excerpt: matched words, or the text around them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ExcerptPart {
+    pub text: String,
+    pub hit: bool,
 }
 
 /// The hits of one kind, best first.
