@@ -34,6 +34,7 @@ mod share;
 mod skills;
 mod state;
 mod terminal;
+mod usage;
 mod web_fetch;
 mod work_automations;
 mod work_items;
@@ -230,6 +231,9 @@ async fn main() -> anyhow::Result<()> {
     let backups = backup::Backups::for_db(&args.db_path);
     backup::spawn(state.clone(), backups.clone());
     checkpoints::spawn(state.clone());
+    // Asks AI providers about the developer's usage (PRD 2.0 §14).
+    let usage = Arc::new(usage::Usage::new(services::usage::providers()));
+    usage::spawn(state.clone(), usage.clone());
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
 

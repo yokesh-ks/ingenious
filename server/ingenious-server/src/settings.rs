@@ -87,6 +87,13 @@ fn secret_name(provider: &str) -> String {
 }
 
 impl Settings {
+    /// The key provider `id`'s clients use now, saved or from the
+    /// environment, if it has one.
+    pub fn key(&self, id: &str) -> Option<String> {
+        let providers = self.providers.read().unwrap();
+        agent::providers::current_key(&providers.get(id)?.handle)
+    }
+
     fn snapshot(&self) -> Vec<(String, ProviderKey)> {
         let providers = self.providers.read().unwrap();
         providers

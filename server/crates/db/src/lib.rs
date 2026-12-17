@@ -9,6 +9,7 @@ pub mod remote;
 pub mod schedules;
 pub mod session_text;
 pub mod shares;
+pub mod usage;
 pub mod web_fetch;
 pub mod wiki;
 pub mod work_automations;

@@ -22,6 +22,7 @@ pub mod secrets;
 pub mod session_search;
 pub mod stats;
 pub mod terminal;
+pub mod usage;
 pub mod wiki;
 pub mod work_automations;
 pub mod work_groups;

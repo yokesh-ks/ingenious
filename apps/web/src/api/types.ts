@@ -431,6 +431,56 @@ export type SaveCustomerRequest = { name: string, email: string, company: string
 
 export type LinkCustomerRequest = { customer_id: string, };
 
+export type UsageProviderKind = "api_key" | "credits" | "subscription";
+
+export type UsageMeter = { 
+/**
+ * What the meter measures, as a stable id the views name (such as
+ * `key_limit`); a view shows an id it does not know as it is.
+ */
+label: string, 
+/**
+ * Percent used, from 0 to 100 (or more when over the limit).
+ */
+percent: number, 
+/**
+ * When the meter resets, in milliseconds since the Unix epoch.
+ */
+resets_at: number | null, };
+
+export type UsageBalance = { 
+/**
+ * What the amount is, as a stable id the views name (such as
+ * `spent` or `balance`).
+ */
+label: string, amount: number, 
+/**
+ * An ISO 4217 code such as `USD`, or `credits`.
+ */
+currency: string, };
+
+export type UsageReport = { 
+/**
+ * The usage provider's id, such as `openrouter`.
+ */
+provider: string, 
+/**
+ * Which of the provider's accounts this is.
+ */
+account: string, meters: Array<UsageMeter>, balances: Array<UsageBalance>, 
+/**
+ * Requests the provider counted, when it reports them.
+ */
+requests: number | null, 
+/**
+ * Tokens the provider counted, when it reports them.
+ */
+tokens: number | null, 
+/**
+ * When the reading was taken, in milliseconds since the Unix epoch.
+ */
+fetched_at: number, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

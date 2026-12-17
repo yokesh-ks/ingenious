@@ -11,6 +11,7 @@ mod rules;
 mod schedules;
 mod search;
 mod sharing;
+mod usage;
 mod wiki;
 mod work_automations;
 mod work_groups;
@@ -36,6 +37,7 @@ pub use rules::*;
 pub use schedules::*;
 pub use search::*;
 pub use sharing::*;
+pub use usage::*;
 pub use wiki::*;
 pub use work_automations::*;
 pub use work_groups::*;
@@ -2841,6 +2843,10 @@ pub fn typescript_bindings() -> String {
         Customer::decl(&cfg),
         SaveCustomerRequest::decl(&cfg),
         LinkCustomerRequest::decl(&cfg),
+        UsageProviderKind::decl(&cfg),
+        UsageMeter::decl(&cfg),
+        UsageBalance::decl(&cfg),
+        UsageReport::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),
