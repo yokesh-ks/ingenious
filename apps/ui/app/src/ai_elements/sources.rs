@@ -79,19 +79,26 @@ fn block_links(blocks: &[Block], sources: &mut Vec<Source>) {
     }
 }
 
-/// The pages an answer rests on: those the agent fetched for it, then the
-/// web links in its text, each once and in that order.
-pub fn collect(text: &str, fetched: &[String]) -> Vec<Source> {
+/// The pages an answer rests on: those the agent fetched for it, by
+/// address and the page's own title when it had one, then the web links in
+/// its text, each once and in that order.
+pub fn collect(text: &str, fetched: &[(String, String)]) -> Vec<Source> {
     let mut sources = Vec::new();
-    for url in fetched {
-        add(&mut sources, url, "");
+    let mut titled = Vec::new();
+    for (url, title) in fetched {
+        add(&mut sources, url, title);
+        if !title.trim().is_empty() {
+            titled.push(url.as_str());
+        }
     }
     let mut linked = Vec::new();
     block_links(&parse(text), &mut linked);
     for source in linked {
         match sources.iter_mut().find(|s| s.url == source.url) {
-            // A link's own words name the page better than its host.
-            Some(known) => known.title = source.title,
+            // A link's own words name the page better than its host, but
+            // not better than the page's own title.
+            Some(known) if !titled.contains(&known.url.as_str()) => known.title = source.title,
+            Some(_) => {}
             None => sources.push(source),
         }
     }
@@ -208,8 +215,12 @@ mod tests {
     fn sources_are_the_fetched_pages_then_the_links_each_once() {
         let text = "See [the Rust book](https://doc.rust-lang.org/book/) and <https://docs.rs/serde>.\n\nAlso [a file](src/main.rs) and [again](https://doc.rust-lang.org/book/).";
         let fetched = vec![
-            "https://docs.rs/serde".to_owned(),
-            "https://example.com/a".to_owned(),
+            ("https://docs.rs/serde".to_owned(), String::new()),
+            ("https://example.com/a".to_owned(), String::new()),
+            (
+                "https://serde.rs/".to_owned(),
+                "Overview · Serde".to_owned(),
+            ),
         ];
         let sources = collect(text, &fetched);
         let urls: Vec<_> = sources.iter().map(|s| s.url.as_str()).collect();
@@ -218,11 +229,13 @@ mod tests {
             [
                 "https://docs.rs/serde",
                 "https://example.com/a",
+                "https://serde.rs/",
                 "https://doc.rust-lang.org/book/"
             ]
         );
         assert_eq!(sources[1].title, "example.com");
-        assert_eq!(sources[2].title, "the Rust book");
+        assert_eq!(sources[2].title, "Overview · Serde");
+        assert_eq!(sources[3].title, "the Rust book");
     }
 
     #[test]

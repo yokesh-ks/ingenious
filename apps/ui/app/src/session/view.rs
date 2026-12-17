@@ -249,8 +249,9 @@ fn Reply(index: usize, state: Signal<SessionState>) -> Element {
 }
 
 /// The pages the agent fetched in the turn that ends with the reply at
-/// `index`: back to the user's message before it.
-fn fetched_before(items: &[super::state::Item], index: usize) -> Vec<String> {
+/// `index`, back to the user's message before it: each address and the
+/// page's title, when the fetch found one.
+fn fetched_before(items: &[super::state::Item], index: usize) -> Vec<(String, String)> {
     let mut urls = Vec::new();
     for item in items[..index.min(items.len())].iter().rev() {
         match &item.body {
@@ -259,7 +260,13 @@ fn fetched_before(items: &[super::state::Item], index: usize) -> Vec<String> {
             } => break,
             Body::Tool(tool) if tool.name == "web_fetch" && tool.status == ToolStatus::Done => {
                 if let Some(url) = tool.args.get("url").and_then(|u| u.as_str()) {
-                    urls.push(url.to_owned());
+                    let title = tool
+                        .meta
+                        .as_ref()
+                        .and_then(|m| m.get("title"))
+                        .and_then(|t| t.as_str())
+                        .unwrap_or_default();
+                    urls.push((url.to_owned(), title.to_owned()));
                 }
             }
             _ => {}

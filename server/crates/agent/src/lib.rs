@@ -24,6 +24,7 @@ pub mod skills;
 mod sse;
 pub mod tools;
 pub mod user_rules;
+pub mod web;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -4308,108 +4309,10 @@ async fn run_subagent_tool(
     )
 }
 
-/// The most a fetched page may weigh, and the most text kept from it.
-const MAX_FETCH_BYTES: usize = 5_000_000;
-const MAX_FETCH_CHARS: usize = 100_000;
-
-/// Fetches `url` and returns its text and details, or why it failed.
+/// Fetches `url` within the default limits and returns its text and
+/// details, or why it failed.
 async fn fetch_text(url: &str) -> (tools::ToolOutcome, Option<serde_json::Value>) {
-    let parsed = match reqwest::Url::parse(url) {
-        Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => parsed,
-        Ok(_) => {
-            return (
-                tools::ToolOutcome::error("only http and https URLs can be fetched"),
-                None,
-            )
-        }
-        Err(err) => {
-            return (
-                tools::ToolOutcome::error(format!("invalid URL: {err}")),
-                None,
-            )
-        }
-    };
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .user_agent("ingenious")
-        .build()
-    {
-        Ok(client) => client,
-        Err(err) => {
-            return (
-                tools::ToolOutcome::error(format!("cannot fetch: {err}")),
-                None,
-            )
-        }
-    };
-    let mut response = match client.get(parsed.clone()).send().await {
-        Ok(response) => response,
-        Err(err) => {
-            return (
-                tools::ToolOutcome::error(format!("cannot fetch {url}: {err}")),
-                None,
-            )
-        }
-    };
-    let status = response.status();
-    let content_type = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .to_string();
-    let mut body = Vec::new();
-    let mut cut = false;
-    loop {
-        match response.chunk().await {
-            Ok(Some(chunk)) => {
-                body.extend_from_slice(&chunk);
-                if body.len() > MAX_FETCH_BYTES {
-                    body.truncate(MAX_FETCH_BYTES);
-                    cut = true;
-                    break;
-                }
-            }
-            Ok(None) => break,
-            Err(err) => {
-                return (
-                    tools::ToolOutcome::error(format!("cannot read {url}: {err}")),
-                    None,
-                )
-            }
-        }
-    }
-    let raw = String::from_utf8_lossy(&body);
-    let mut text = if content_type.contains("html") || raw.trim_start().starts_with('<') {
-        tools::html_to_text(&raw)
-    } else {
-        raw.into_owned()
-    };
-    if text.chars().count() > MAX_FETCH_CHARS {
-        text = text.chars().take(MAX_FETCH_CHARS).collect();
-        cut = true;
-    }
-    if cut {
-        text.push_str("\n\n[The page was longer; this is its beginning.]");
-    }
-    let meta = serde_json::json!({
-        "url": parsed.as_str(),
-        "status": status.as_u16(),
-        "bytes": body.len(),
-        "content_type": content_type,
-    });
-    if !status.is_success() {
-        let outcome = tools::ToolOutcome::error(format!("HTTP {status}\n\n{text}"));
-        return (outcome, Some(meta));
-    }
-    (
-        tools::ToolOutcome {
-            output: text,
-            is_error: false,
-            meta: Some(meta.clone()),
-        },
-        Some(meta),
-    )
+    web::fetch(url, &web::Limits::default()).await
 }
 
 /// The path a tool call works on, and whether it is a folder, for tools

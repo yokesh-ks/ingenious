@@ -1,0 +1,1034 @@
+//! The web_fetch tool's page reader (PRD 2.0 §8.5): fetches a URL with
+//! time and size limits, follows a few redirects, retries what may pass,
+//! and turns an HTML page into readable Markdown: its title and
+//! description, then the main content with headings, links, images,
+//! lists, code and tables. Menus, headers, footers and forms are left out.
+
+use std::time::Duration;
+
+use reqwest::Url;
+use serde_json::json;
+
+use crate::tools::ToolOutcome;
+
+/// How far a fetch may go.
+#[derive(Debug, Clone)]
+pub struct Limits {
+    /// The most one request may take, start to end.
+    pub timeout: Duration,
+    /// The most bytes read from a body; the rest is left unread.
+    pub max_bytes: usize,
+    /// The most characters returned to the model.
+    pub max_chars: usize,
+    /// How many more tries a failure that may pass gets.
+    pub retries: u32,
+    /// The wait before the first retry; each next one waits twice as long.
+    pub backoff: Duration,
+    /// The most redirects followed.
+    pub redirects: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            timeout: Duration::from_secs(30),
+            max_bytes: 5_000_000,
+            max_chars: 100_000,
+            retries: 2,
+            backoff: Duration::from_millis(500),
+            redirects: 5,
+        }
+    }
+}
+
+/// A page read as Markdown.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Page {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub markdown: String,
+    pub links: usize,
+    pub images: usize,
+    pub tables: usize,
+}
+
+/// Fetches `url` and returns its text for the model, with details for the
+/// UI. An HTML page comes back as Markdown under a short header.
+pub async fn fetch(url: &str, limits: &Limits) -> (ToolOutcome, Option<serde_json::Value>) {
+    let parsed = match Url::parse(url) {
+        Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => parsed,
+        Ok(_) => {
+            return (
+                ToolOutcome::error("only http and https URLs can be fetched"),
+                None,
+            )
+        }
+        Err(err) => return (ToolOutcome::error(format!("invalid URL: {err}")), None),
+    };
+    let client = match reqwest::Client::builder()
+        .timeout(limits.timeout)
+        .connect_timeout(limits.timeout.min(Duration::from_secs(10)))
+        .redirect(reqwest::redirect::Policy::limited(limits.redirects))
+        .user_agent("ingenious")
+        .build()
+    {
+        Ok(client) => client,
+        Err(err) => return (ToolOutcome::error(format!("cannot fetch: {err}")), None),
+    };
+    let mut attempt = 0;
+    let mut response = loop {
+        let failure = match client.get(parsed.clone()).send().await {
+            Ok(response) if !passing(response.status()) || attempt >= limits.retries => {
+                break response
+            }
+            Ok(response) => format!("HTTP {}", response.status()),
+            Err(err) if attempt < limits.retries && (err.is_timeout() || err.is_connect()) => {
+                err.to_string()
+            }
+            Err(err) => {
+                let why = if err.is_timeout() {
+                    format!(
+                        "the page did not answer within {} seconds",
+                        limits.timeout.as_secs_f32()
+                    )
+                } else if err.is_redirect() {
+                    format!("more than {} redirects", limits.redirects)
+                } else {
+                    err.to_string()
+                };
+                return (
+                    ToolOutcome::error(format!("cannot fetch {url}: {why}")),
+                    None,
+                );
+            }
+        };
+        tracing::debug!(%url, attempt, %failure, "retrying web_fetch");
+        tokio::time::sleep(limits.backoff * 2u32.saturating_pow(attempt)).await;
+        attempt += 1;
+    };
+    let status = response.status();
+    let final_url = response.url().clone();
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let mut body = Vec::new();
+    let mut cut = false;
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                body.extend_from_slice(&chunk);
+                if body.len() > limits.max_bytes {
+                    body.truncate(limits.max_bytes);
+                    cut = true;
+                    break;
+                }
+            }
+            Ok(None) => break,
+            Err(err) => {
+                let why = if err.is_timeout() {
+                    format!(
+                        "the page took more than {} seconds",
+                        limits.timeout.as_secs_f32()
+                    )
+                } else {
+                    err.to_string()
+                };
+                return (
+                    ToolOutcome::error(format!("cannot read {url}: {why}")),
+                    None,
+                );
+            }
+        }
+    }
+    let raw = String::from_utf8_lossy(&body);
+    let html = content_type.contains("html")
+        || (content_type.is_empty() && raw.trim_start().starts_with('<'));
+    let mut meta = json!({
+        "url": final_url.as_str(),
+        "status": status.as_u16(),
+        "bytes": body.len(),
+        "content_type": content_type,
+        "attempts": attempt + 1,
+    });
+    if final_url != parsed {
+        meta["requested_url"] = json!(parsed.as_str());
+    }
+    let mut text = if html {
+        let page = to_markdown(&raw, &final_url);
+        meta["title"] = json!(page.title);
+        meta["links"] = json!(page.links);
+        meta["images"] = json!(page.images);
+        meta["tables"] = json!(page.tables);
+        let mut head = String::new();
+        if let Some(title) = &page.title {
+            head.push_str(&format!("Title: {title}\n"));
+        }
+        head.push_str(&format!("URL: {final_url}\n"));
+        if let Some(description) = &page.description {
+            head.push_str(&format!("Description: {description}\n"));
+        }
+        format!("{head}\n{}", page.markdown)
+    } else {
+        raw.into_owned()
+    };
+    if text.chars().count() > limits.max_chars {
+        text = text.chars().take(limits.max_chars).collect();
+        cut = true;
+    }
+    if cut {
+        meta["truncated"] = json!(true);
+        text.push_str("\n\n[The page was longer; this is its beginning.]");
+    }
+    if !status.is_success() {
+        return (
+            ToolOutcome::error(format!("HTTP {status}\n\n{text}")),
+            Some(meta),
+        );
+    }
+    (
+        ToolOutcome {
+            output: text,
+            is_error: false,
+            meta: Some(meta.clone()),
+        },
+        Some(meta),
+    )
+}
+
+/// Whether a status may pass on its own, so another try is worth it.
+fn passing(status: reqwest::StatusCode) -> bool {
+    matches!(status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504)
+}
+
+/// One piece of an HTML document.
+#[derive(Debug, Clone, PartialEq)]
+enum Token {
+    Text(String),
+    Open {
+        name: String,
+        attrs: Vec<(String, String)>,
+    },
+    Close(String),
+}
+
+impl Token {
+    fn attr(&self, key: &str) -> Option<&str> {
+        match self {
+            Token::Open { attrs, .. } => attrs
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.as_str()),
+            _ => None,
+        }
+    }
+}
+
+/// Elements whose content is never text to read.
+const RAW: &[&str] = &[
+    "script", "style", "noscript", "template", "svg", "math", "iframe", "object", "canvas",
+];
+/// Page furniture left out of the readable text.
+const CHROME: &[&str] = &[
+    "nav", "header", "footer", "aside", "form", "button", "select", "dialog", "menu",
+];
+
+/// Splits `html` into text and tags, leaving out comments, declarations
+/// and the content of [`RAW`] elements.
+fn tokenize(html: &str) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    let lower = html.to_ascii_lowercase();
+    let mut i = 0;
+    let mut text = String::new();
+    let flush = |text: &mut String, tokens: &mut Vec<Token>| {
+        if !text.is_empty() {
+            tokens.push(Token::Text(decode(text)));
+            text.clear();
+        }
+    };
+    while i < html.len() {
+        let rest = &lower[i..];
+        if rest.starts_with("<!--") {
+            flush(&mut text, &mut tokens);
+            i += rest.find("-->").map_or(rest.len(), |end| end + 3);
+            continue;
+        }
+        if rest.starts_with("<!") || rest.starts_with("<?") {
+            flush(&mut text, &mut tokens);
+            i += rest.find('>').map_or(rest.len(), |end| end + 1);
+            continue;
+        }
+        let starts_tag = rest.starts_with('<')
+            && rest[1..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '/');
+        if !starts_tag {
+            let ch = html[i..].chars().next().unwrap_or(' ');
+            text.push(ch);
+            i += ch.len_utf8();
+            continue;
+        }
+        flush(&mut text, &mut tokens);
+        let end = tag_end(&html[i..]);
+        let tag = &html[i + 1..i + end.saturating_sub(1).max(1)];
+        i += end;
+        let closing = tag.starts_with('/');
+        let body = tag.trim_start_matches('/');
+        let name: String = body
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        if closing {
+            tokens.push(Token::Close(name));
+            continue;
+        }
+        let attrs = attributes(&body[name.len()..]);
+        if RAW.contains(&name.as_str()) {
+            let close = format!("</{name}");
+            i += lower[i..].find(&close).map_or(lower.len() - i, |at| {
+                lower[i + at..]
+                    .find('>')
+                    .map_or(lower.len() - i, |end| at + end + 1)
+            });
+            continue;
+        }
+        if name == "title" {
+            let close = lower[i..].find("</title").unwrap_or(lower.len() - i);
+            tokens.push(Token::Open { name, attrs });
+            tokens.push(Token::Text(decode(&html[i..i + close])));
+            tokens.push(Token::Close("title".into()));
+            i += lower[i + close..]
+                .find('>')
+                .map_or(lower.len() - i, |end| close + end + 1);
+            continue;
+        }
+        tokens.push(Token::Open { name, attrs });
+    }
+    flush(&mut text, &mut tokens);
+    tokens
+}
+
+/// The length of the tag at the start of `s`, quotes respected.
+fn tag_end(s: &str) -> usize {
+    let mut quote = None;
+    for (at, ch) in s.char_indices().skip(1) {
+        match (quote, ch) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '"' | '\'') => quote = Some(ch),
+            (None, '>') => return at + 1,
+            _ => {}
+        }
+    }
+    s.len()
+}
+
+/// The attributes of a tag, names in lower case and values decoded.
+fn attributes(s: &str) -> Vec<(String, String)> {
+    let mut attrs = Vec::new();
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        while i < chars.len() && (chars[i].is_whitespace() || chars[i] == '/') {
+            i += 1;
+        }
+        let start = i;
+        while i < chars.len() && !chars[i].is_whitespace() && !matches!(chars[i], '=' | '/' | '>') {
+            i += 1;
+        }
+        if start == i {
+            i += 1;
+            continue;
+        }
+        let key: String = chars[start..i]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        while i < chars.len() && chars[i].is_whitespace() {
+            i += 1;
+        }
+        let mut value = String::new();
+        if i < chars.len() && chars[i] == '=' {
+            i += 1;
+            while i < chars.len() && chars[i].is_whitespace() {
+                i += 1;
+            }
+            if i < chars.len() && matches!(chars[i], '"' | '\'') {
+                let q = chars[i];
+                i += 1;
+                while i < chars.len() && chars[i] != q {
+                    value.push(chars[i]);
+                    i += 1;
+                }
+                i += 1;
+            } else {
+                while i < chars.len() && !chars[i].is_whitespace() && chars[i] != '>' {
+                    value.push(chars[i]);
+                    i += 1;
+                }
+            }
+        }
+        attrs.push((key, decode(&value)));
+    }
+    attrs
+}
+
+/// Decodes the character references in `s`.
+fn decode(s: &str) -> String {
+    if !s.contains('&') {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let end = rest[1..]
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '#'))
+            .map_or(rest.len(), |e| e + 1);
+        let name = &rest[1..end];
+        let ch = if let Some(num) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
+            u32::from_str_radix(num, 16).ok().and_then(char::from_u32)
+        } else if let Some(num) = name.strip_prefix('#') {
+            num.parse().ok().and_then(char::from_u32)
+        } else {
+            named(name)
+        };
+        match ch {
+            Some(ch) => {
+                out.push(ch);
+                rest = &rest[end..];
+                if rest.starts_with(';') {
+                    rest = &rest[1..];
+                }
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn named(name: &str) -> Option<char> {
+    Some(match name {
+        "amp" => '&',
+        "lt" => '<',
+        "gt" => '>',
+        "quot" => '"',
+        "apos" => '\'',
+        "nbsp" => ' ',
+        "copy" => '©',
+        "reg" => '®',
+        "trade" => '™',
+        "mdash" => '—',
+        "ndash" => '–',
+        "hellip" => '…',
+        "lsquo" => '‘',
+        "rsquo" => '’',
+        "ldquo" => '“',
+        "rdquo" => '”',
+        "middot" => '·',
+        "bull" => '•',
+        "times" => '×',
+        "rarr" => '→',
+        "larr" => '←',
+        "euro" => '€',
+        "pound" => '£',
+        "deg" => '°',
+        _ => return None,
+    })
+}
+
+/// The tokens of the page's main content: its `<main>`, else its first
+/// `<article>`, else its body, without [`CHROME`] elements.
+fn readable(tokens: &[Token]) -> Vec<Token> {
+    let region = |tag: &str| -> Option<&[Token]> {
+        let start = tokens
+            .iter()
+            .position(|t| matches!(t, Token::Open { name, .. } if name == tag))?;
+        let mut depth = 0;
+        for (at, token) in tokens[start..].iter().enumerate() {
+            match token {
+                Token::Open { name, .. } if name == tag => depth += 1,
+                Token::Close(name) if name == tag => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(&tokens[start + 1..start + at]);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(&tokens[start + 1..])
+    };
+    let chosen = region("main")
+        .or_else(|| region("article"))
+        .or_else(|| region("body"))
+        .unwrap_or(tokens);
+    let mut kept = Vec::with_capacity(chosen.len());
+    let mut skipping: Option<(String, usize)> = None;
+    for token in chosen {
+        if let Some((tag, depth)) = &mut skipping {
+            match token {
+                Token::Open { name, .. } if name == tag => *depth += 1,
+                Token::Close(name) if name == tag => {
+                    *depth -= 1;
+                    if *depth == 0 {
+                        skipping = None;
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+        match token {
+            Token::Open { name, .. } if CHROME.contains(&name.as_str()) => {
+                skipping = Some((name.clone(), 1));
+            }
+            // The page's title is read apart, not as text.
+            Token::Open { name, .. } if name == "title" => skipping = Some((name.clone(), 1)),
+            _ => kept.push(token.clone()),
+        }
+    }
+    kept
+}
+
+/// `href` made absolute against `base`, for http, https and mailto only.
+fn absolute(base: &Url, href: &str) -> Option<String> {
+    let href = href.trim();
+    if href.is_empty() || href.starts_with('#') {
+        return None;
+    }
+    let url = base.join(href).ok()?;
+    matches!(url.scheme(), "http" | "https" | "mailto").then(|| url.to_string())
+}
+
+/// Reads `html` as Markdown, resolving links against `base`.
+pub fn to_markdown(html: &str, base: &Url) -> Page {
+    let tokens = tokenize(html);
+    let mut page = Page::default();
+    let mut og_title = None;
+    for (at, token) in tokens.iter().enumerate() {
+        match token {
+            Token::Open { name, .. } if name == "title" && page.title.is_none() => {
+                if let Some(Token::Text(text)) = tokens.get(at + 1) {
+                    let text = collapse(text);
+                    if !text.is_empty() {
+                        page.title = Some(text);
+                    }
+                }
+            }
+            Token::Open { name, .. } if name == "meta" => {
+                let key = token
+                    .attr("name")
+                    .or_else(|| token.attr("property"))
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                let content = token.attr("content").map(collapse).unwrap_or_default();
+                if content.is_empty() {
+                    continue;
+                }
+                match key.as_str() {
+                    "description" | "og:description" if page.description.is_none() => {
+                        page.description = Some(content)
+                    }
+                    "og:title" => og_title = Some(content),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    if page.title.is_none() {
+        page.title = og_title;
+    }
+    let mut writer = Writer::new(base);
+    for token in readable(&tokens) {
+        writer.token(&token);
+    }
+    page.links = writer.links;
+    page.images = writer.images;
+    page.tables = writer.tables;
+    page.markdown = tidy(&writer.out);
+    page
+}
+
+/// Whitespace runs as single spaces, trimmed.
+fn collapse(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Writes tokens out as Markdown.
+struct Writer<'a> {
+    base: &'a Url,
+    out: String,
+    /// Open lists: ordered or not, and the next number.
+    lists: Vec<(bool, usize)>,
+    /// Open links: where their text starts, and their target.
+    anchors: Vec<(usize, Option<String>)>,
+    /// Open quotes: where their text starts.
+    quotes: Vec<usize>,
+    pre: usize,
+    /// The outermost table being read: its rows, and where the open cell starts.
+    table: Option<Table>,
+    /// How deep inside the outermost table nested tables go.
+    inner_tables: usize,
+    links: usize,
+    images: usize,
+    tables: usize,
+}
+
+#[derive(Default)]
+struct Table {
+    /// Where the table's text starts in the output.
+    start: usize,
+    rows: Vec<Vec<String>>,
+    cell: Option<usize>,
+    header_rows: usize,
+}
+
+impl<'a> Writer<'a> {
+    fn new(base: &'a Url) -> Self {
+        Self {
+            base,
+            out: String::new(),
+            lists: Vec::new(),
+            anchors: Vec::new(),
+            quotes: Vec::new(),
+            pre: 0,
+            table: None,
+            inner_tables: 0,
+            links: 0,
+            images: 0,
+            tables: 0,
+        }
+    }
+
+    fn in_cell(&self) -> bool {
+        self.table.as_ref().is_some_and(|t| t.cell.is_some())
+    }
+
+    /// Starts a new block, unless inside a table cell.
+    fn block(&mut self) {
+        if self.in_cell() {
+            self.push_text(" ");
+            return;
+        }
+        let trimmed = self.out.trim_end_matches([' ', '\t']).len();
+        self.out.truncate(trimmed);
+        if self.out.is_empty() || self.out.ends_with("\n\n") {
+            return;
+        }
+        if self.out.ends_with('\n') {
+            self.out.push('\n');
+        } else {
+            self.out.push_str("\n\n");
+        }
+    }
+
+    fn line(&mut self) {
+        if self.in_cell() {
+            self.push_text(" ");
+            return;
+        }
+        let trimmed = self.out.trim_end_matches([' ', '\t']).len();
+        self.out.truncate(trimmed);
+        if !self.out.is_empty() && !self.out.ends_with('\n') {
+            self.out.push('\n');
+        }
+    }
+
+    fn push_text(&mut self, text: &str) {
+        if self.pre > 0 {
+            self.out.push_str(text);
+            return;
+        }
+        let collapsed: String = {
+            let mut s = String::with_capacity(text.len());
+            let mut space = false;
+            for ch in text.chars() {
+                if ch.is_whitespace() {
+                    space = true;
+                } else {
+                    if space {
+                        s.push(' ');
+                    }
+                    space = false;
+                    s.push(ch);
+                }
+            }
+            if space {
+                s.push(' ');
+            }
+            s
+        };
+        let at_start = self.out.is_empty()
+            || self.out.ends_with('\n')
+            || self.out.ends_with(' ')
+            || self.out.ends_with('[')
+            || self.out.ends_with("> ");
+        let text = if at_start {
+            collapsed.trim_start()
+        } else {
+            collapsed.as_str()
+        };
+        self.out.push_str(text);
+    }
+
+    fn token(&mut self, token: &Token) {
+        match token {
+            Token::Text(text) => self.push_text(text),
+            Token::Open { name, .. } => self.open(name, token),
+            Token::Close(name) => self.close(name),
+        }
+    }
+
+    fn open(&mut self, name: &str, token: &Token) {
+        if self.inner_tables > 0 && name != "table" {
+            if matches!(name, "td" | "th" | "tr" | "br" | "p" | "div") {
+                self.push_text(" ");
+            }
+            return;
+        }
+        match name {
+            "p" | "div" | "section" | "article" | "main" | "figure" | "figcaption" | "dl"
+            | "address" | "details" | "summary" => self.block(),
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                self.block();
+                if !self.in_cell() {
+                    let level = name[1..].parse::<usize>().unwrap_or(1);
+                    self.out.push_str(&"#".repeat(level));
+                    self.out.push(' ');
+                }
+            }
+            "br" => {
+                if self.pre > 0 {
+                    self.out.push('\n');
+                } else {
+                    self.line();
+                }
+            }
+            "hr" => {
+                self.block();
+                if !self.in_cell() {
+                    self.out.push_str("---\n\n");
+                }
+            }
+            "ul" | "ol" => {
+                if self.lists.is_empty() {
+                    self.block();
+                } else {
+                    self.line();
+                }
+                let start = token
+                    .attr("start")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1);
+                self.lists.push((name == "ol", start));
+            }
+            "li" => {
+                if self.in_cell() {
+                    self.push_text(" ");
+                    return;
+                }
+                self.line();
+                let depth = self.lists.len().max(1);
+                self.out.push_str(&"  ".repeat(depth - 1));
+                match self.lists.last_mut() {
+                    Some((true, n)) => {
+                        self.out.push_str(&format!("{n}. "));
+                        *n += 1;
+                    }
+                    _ => self.out.push_str("- "),
+                }
+            }
+            "dt" => self.line(),
+            "dd" => {
+                self.line();
+                self.out.push_str(": ");
+            }
+            "pre" => {
+                self.block();
+                if self.in_cell() {
+                    return;
+                }
+                let lang = token
+                    .attr("class")
+                    .or_else(|| token.attr("data-lang"))
+                    .and_then(|c| {
+                        c.split_whitespace()
+                            .find_map(|c| c.strip_prefix("language-").or(c.strip_prefix("lang-")))
+                    })
+                    .unwrap_or_default()
+                    .to_string();
+                self.out.push_str(&format!("```{lang}\n"));
+                self.pre += 1;
+            }
+            "code" | "kbd" | "samp" if self.pre == 0 => self.push_text("`"),
+            "strong" | "b" if self.pre == 0 => self.push_text("**"),
+            "em" | "i" if self.pre == 0 => self.push_text("*"),
+            "blockquote" => {
+                self.block();
+                self.quotes.push(self.out.len());
+            }
+            "a" => {
+                let href = token.attr("href").and_then(|h| absolute(self.base, h));
+                self.anchors.push((self.out.len(), href));
+            }
+            "img" => {
+                let Some(src) = token
+                    .attr("src")
+                    .or_else(|| token.attr("data-src"))
+                    .and_then(|s| absolute(self.base, s))
+                else {
+                    return;
+                };
+                let alt = collapse(token.attr("alt").unwrap_or_default()).replace(['[', ']'], "");
+                self.images += 1;
+                self.push_text(&format!("![{alt}]({src})"));
+            }
+            "table" => {
+                if self.table.is_some() {
+                    self.inner_tables += 1;
+                    return;
+                }
+                self.block();
+                self.table = Some(Table {
+                    start: self.out.len(),
+                    ..Table::default()
+                });
+            }
+            "tr" => {
+                if let Some(table) = &mut self.table {
+                    table.rows.push(Vec::new());
+                }
+            }
+            "td" | "th" => {
+                let start = self.out.len();
+                if let Some(table) = &mut self.table {
+                    if table.rows.is_empty() {
+                        table.rows.push(Vec::new());
+                    }
+                    if name == "th" && table.rows.len() == 1 {
+                        table.header_rows = 1;
+                    }
+                    table.cell = Some(start);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn close(&mut self, name: &str) {
+        if self.inner_tables > 0 {
+            if name == "table" {
+                self.inner_tables -= 1;
+            }
+            return;
+        }
+        match name {
+            "p" | "div" | "section" | "article" | "main" | "figure" | "figcaption" | "dl"
+            | "address" | "details" | "summary" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                self.block()
+            }
+            "ul" | "ol" => {
+                self.lists.pop();
+                if self.lists.is_empty() {
+                    self.block();
+                } else {
+                    self.line();
+                }
+            }
+            "pre" if self.pre > 0 => {
+                self.pre -= 1;
+                if !self.out.ends_with('\n') {
+                    self.out.push('\n');
+                }
+                self.out.push_str("```\n\n");
+            }
+            "code" | "kbd" | "samp" if self.pre == 0 => self.out.push('`'),
+            "strong" | "b" if self.pre == 0 => self.out.push_str("**"),
+            "em" | "i" if self.pre == 0 => self.out.push('*'),
+            "blockquote" => {
+                let Some(start) = self.quotes.pop() else {
+                    return;
+                };
+                if self.in_cell() {
+                    return;
+                }
+                let inner = tidy(&self.out[start..]);
+                self.out.truncate(start);
+                let quoted: Vec<String> = inner
+                    .lines()
+                    .map(|l| {
+                        if l.is_empty() {
+                            ">".into()
+                        } else {
+                            format!("> {l}")
+                        }
+                    })
+                    .collect();
+                self.out.push_str(&quoted.join("\n"));
+                self.block();
+            }
+            "a" => {
+                let Some((start, href)) = self.anchors.pop() else {
+                    return;
+                };
+                let Some(href) = href else {
+                    return;
+                };
+                let text = collapse(&self.out[start..]);
+                if text.is_empty() {
+                    self.out.truncate(start);
+                    return;
+                }
+                self.out.truncate(start);
+                self.links += 1;
+                self.out
+                    .push_str(&format!("[{}]({href})", text.replace(['[', ']'], "")));
+            }
+            "td" | "th" => {
+                let Some(table) = &mut self.table else {
+                    return;
+                };
+                let Some(start) = table.cell.take() else {
+                    return;
+                };
+                let cell = collapse(&self.out[start..]).replace('|', "\\|");
+                self.out.truncate(start);
+                if let Some(row) = table.rows.last_mut() {
+                    row.push(cell);
+                }
+            }
+            "table" => {
+                let Some(table) = self.table.take() else {
+                    return;
+                };
+                self.out.truncate(table.start);
+                let rows: Vec<Vec<String>> = table
+                    .rows
+                    .into_iter()
+                    .filter(|r| r.iter().any(|c| !c.is_empty()))
+                    .collect();
+                let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+                if width == 0 {
+                    return;
+                }
+                self.tables += 1;
+                let line = |row: &[String]| {
+                    let mut cells: Vec<&str> = row.iter().map(String::as_str).collect();
+                    cells.resize(width, "");
+                    format!("| {} |", cells.join(" | "))
+                };
+                let mut text = String::new();
+                let (head, body) = if table.header_rows > 0 || rows.len() > 1 {
+                    (rows[0].clone(), &rows[1..])
+                } else {
+                    (vec![String::new(); width], &rows[..])
+                };
+                text.push_str(&line(&head));
+                text.push('\n');
+                text.push_str(&format!("|{}\n", " --- |".repeat(width)));
+                for row in body {
+                    text.push_str(&line(row));
+                    text.push('\n');
+                }
+                self.out.push_str(&text);
+                self.block();
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Trims each line's end outside code, and keeps at most one blank line.
+fn tidy(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut fenced = false;
+    let mut blank = 0;
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        }
+        let line = if fenced { line } else { line.trim_end() };
+        if line.is_empty() && !fenced {
+            blank += 1;
+            if blank == 1 && !out.is_empty() {
+                out.push('\n');
+            }
+            continue;
+        }
+        blank = 0;
+        out.push_str(line);
+        out.push('\n');
+    }
+    out.trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn md(html: &str) -> Page {
+        to_markdown(html, &Url::parse("https://example.com/docs/page").unwrap())
+    }
+
+    #[test]
+    fn a_page_keeps_its_title_headings_links_and_images() {
+        let page = md(
+            r#"<!doctype html><html><head><title> Guide &amp; notes </title>
+            <meta name="description" content="How to use it."></head>
+            <body><nav><a href="/">Home</a></nav>
+            <main><h1>Getting started</h1><p>Read the <a href="../api">API&nbsp;docs</a> or
+            <a href="https://other.org/x">this</a>.</p>
+            <p><img src="/i/logo.png" alt="Logo"> <b>Bold</b> and <em>soft</em>, <code>x = 1</code>.</p>
+            </main><footer>© 2026</footer></body></html>"#,
+        );
+        assert_eq!(page.title.as_deref(), Some("Guide & notes"));
+        assert_eq!(page.description.as_deref(), Some("How to use it."));
+        assert_eq!(
+            page.markdown,
+            "# Getting started\n\nRead the [API docs](https://example.com/api) or [this](https://other.org/x).\n\n![Logo](https://example.com/i/logo.png) **Bold** and *soft*, `x = 1`."
+        );
+        assert_eq!((page.links, page.images), (2, 1));
+    }
+
+    #[test]
+    fn lists_code_quotes_and_tables_become_markdown() {
+        let page = md(r#"<body>
+            <ul><li>One</li><li>Two<ol><li>a</li><li>b</li></ol></li></ul>
+            <pre class="language-rust">fn main() {
+    println!("&lt;hi&gt;");
+}</pre>
+            <blockquote><p>Quoted</p><p>twice</p></blockquote>
+            <table><tr><th>Name</th><th>Size</th></tr>
+            <tr><td>a|b</td><td>1 <b>KB</b></td></tr><tr><td>c</td></tr></table>
+            </body>"#);
+        assert_eq!(
+            page.markdown,
+            "- One\n- Two\n  1. a\n  2. b\n\n```rust\nfn main() {\n    println!(\"<hi>\");\n}\n```\n\n> Quoted\n>\n> twice\n\n| Name | Size |\n| --- | --- |\n| a\\|b | 1 **KB** |\n| c |  |"
+        );
+        assert_eq!(page.tables, 1);
+    }
+
+    #[test]
+    fn scripts_menus_comments_and_odd_markup_are_left_out() {
+        let page = md(r##"<body><header><h1>Site</h1></header><!-- note -->
+            <script>if (a < b) { x() }</script><style>p{}</style>
+            <article><p title="a > b">Kept &#8212; &#x263A; &bogus; 3 < 4</p>
+            <a href="javascript:alert(1)">no link</a> <a href="#top">top</a></article>
+            <aside>Ads</aside></body>"##);
+        assert_eq!(page.markdown, "Kept — ☺ &bogus; 3 < 4\n\nno link top");
+        assert_eq!(page.links, 0);
+    }
+}

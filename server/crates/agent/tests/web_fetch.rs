@@ -3,7 +3,10 @@
 
 use std::{
     collections::VecDeque,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
@@ -11,10 +14,15 @@ use agent::{
     model::{ContentBlock, ModelClient, ModelError, ModelEvent, ModelRequest},
     sandbox::Policy,
     tools::{ToolBox, WEB_FETCH},
-    Agent,
+    web, Agent,
 };
 use api_types::{SessionEnvelope, SessionEvent};
-use axum::{http::StatusCode, response::Html, routing::get, Router};
+use axum::{
+    http::StatusCode,
+    response::{Html, IntoResponse, Redirect},
+    routing::get,
+    Router,
+};
 use serde_json::{json, Value};
 use services::EventService;
 use tokio::sync::{broadcast, mpsc};
@@ -39,9 +47,44 @@ impl ModelClient for FakeModel {
     }
 }
 
-/// A local server with an HTML page, a text file and a missing page.
+const ARTICLE: &str = r#"<html><head><title>Release notes</title>
+<meta name="description" content="What changed in 2.0."></head>
+<body><nav><a href="/">Home</a> <a href="/blog">Blog</a></nav>
+<main><h1>Version 2.0</h1><p>See the <a href="/docs/upgrade">upgrade guide</a>.</p>
+<ul><li>Faster</li><li>Smaller</li></ul>
+<table><tr><th>Item</th><th>Before</th><th>After</th></tr><tr><td>Start</td><td>2 s</td><td>1 s</td></tr></table>
+<img src="/chart.png" alt="Chart"></main><footer>Contact us</footer></body></html>"#;
+
+/// A local server with an HTML page, a text file and a missing page, an
+/// article, a redirect to it, a page that fails twice, a large page and a
+/// slow one.
 async fn serve() -> String {
+    let flaky = Arc::new(AtomicUsize::new(0));
     let app = Router::new()
+        .route("/article", get(|| async { Html(ARTICLE) }))
+        .route("/moved", get(|| async { Redirect::permanent("/article") }))
+        .route("/loop", get(|| async { Redirect::temporary("/loop") }))
+        .route(
+            "/flaky",
+            get(move || {
+                let flaky = flaky.clone();
+                async move {
+                    if flaky.fetch_add(1, Ordering::SeqCst) < 2 {
+                        (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response()
+                    } else {
+                        "third time".into_response()
+                    }
+                }
+            }),
+        )
+        .route("/large", get(|| async { "x".repeat(10_000) }))
+        .route(
+            "/slow",
+            get(|| async {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                "late"
+            }),
+        )
         .route(
             "/page",
             get(|| async {
@@ -121,7 +164,10 @@ async fn an_html_page_comes_back_as_text_with_its_details() {
     let base = serve().await;
     let (output, is_error, meta) = fetch(&format!("{base}/page"), true).await;
     assert!(!is_error, "{output}");
-    assert_eq!(output, "Release notes\n\nFixed & shipped.");
+    assert_eq!(
+        output,
+        format!("URL: {base}/page\n\n# Release notes\n\nFixed & shipped.")
+    );
     let meta = meta.unwrap();
     assert_eq!(meta["status"], 200);
     assert!(meta["content_type"].as_str().unwrap().contains("html"));
@@ -152,4 +198,87 @@ async fn only_http_urls_are_fetched() {
     let (output, is_error, _) = fetch("not a url", true).await;
     assert!(is_error);
     assert!(output.contains("invalid URL"), "{output}");
+}
+
+#[tokio::test]
+async fn an_article_comes_back_as_markdown_with_its_title_and_links() {
+    let base = serve().await;
+    let (output, is_error, meta) = fetch(&format!("{base}/moved"), true).await;
+    assert!(!is_error, "{output}");
+    assert_eq!(
+        output,
+        format!(
+            "Title: Release notes\nURL: {base}/article\nDescription: What changed in 2.0.\n\n\
+             # Version 2.0\n\nSee the [upgrade guide]({base}/docs/upgrade).\n\n- Faster\n- Smaller\n\n\
+             | Item | Before | After |\n| --- | --- | --- |\n| Start | 2 s | 1 s |\n\n![Chart]({base}/chart.png)"
+        )
+    );
+    let meta = meta.unwrap();
+    assert_eq!(meta["url"], format!("{base}/article"));
+    assert_eq!(meta["requested_url"], format!("{base}/moved"));
+    assert_eq!(meta["title"], "Release notes");
+    assert_eq!(
+        (
+            meta["links"].clone(),
+            meta["images"].clone(),
+            meta["tables"].clone()
+        ),
+        (json!(1), json!(1), json!(1))
+    );
+}
+
+fn quick() -> web::Limits {
+    web::Limits {
+        timeout: Duration::from_secs(1),
+        max_bytes: 1_000,
+        max_chars: 500,
+        retries: 2,
+        backoff: Duration::from_millis(10),
+        redirects: 3,
+    }
+}
+
+#[tokio::test]
+async fn a_failure_that_may_pass_is_tried_again() {
+    let base = serve().await;
+    let (outcome, meta) = web::fetch(&format!("{base}/flaky"), &quick()).await;
+    assert!(!outcome.is_error, "{}", outcome.output);
+    assert_eq!(outcome.output, "third time");
+    assert_eq!(meta.unwrap()["attempts"], 3);
+}
+
+#[tokio::test]
+async fn size_and_time_limits_stop_large_and_slow_pages() {
+    let base = serve().await;
+    let (outcome, meta) = web::fetch(&format!("{base}/large"), &quick()).await;
+    assert!(!outcome.is_error);
+    assert!(outcome.output.starts_with(&"x".repeat(500)));
+    assert!(outcome
+        .output
+        .ends_with("[The page was longer; this is its beginning.]"));
+    let meta = meta.unwrap();
+    assert_eq!(meta["bytes"], 1_000);
+    assert_eq!(meta["truncated"], true);
+
+    let limits = web::Limits {
+        retries: 0,
+        ..quick()
+    };
+    let started = std::time::Instant::now();
+    let (outcome, _) = web::fetch(&format!("{base}/slow"), &limits).await;
+    assert!(outcome.is_error);
+    assert!(
+        outcome.output.contains("did not answer within 1 seconds"),
+        "{}",
+        outcome.output
+    );
+    assert!(started.elapsed() < Duration::from_secs(3));
+
+    let (outcome, _) = web::fetch(&format!("{base}/loop"), &quick()).await;
+    assert!(outcome.is_error);
+    assert!(
+        outcome.output.contains("more than 3 redirects"),
+        "{}",
+        outcome.output
+    );
 }
