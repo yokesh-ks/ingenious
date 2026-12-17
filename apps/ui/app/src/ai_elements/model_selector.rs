@@ -169,4 +169,21 @@ mod tests {
             "{html}"
         );
     }
+
+    #[test]
+    fn a_model_without_efforts_shows_no_effort_menu() {
+        let mut dom = VirtualDom::new(|| {
+            let small = SessionModel {
+                model: "small".into(),
+                ..current()
+            };
+            rsx! { ModelSelector { catalog: sample_catalog(), value: small, onchange: |_| {} } }
+        });
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            !html.contains(&t("sandbox.modelFields.reasoningEffort")),
+            "{html}"
+        );
+    }
 }
