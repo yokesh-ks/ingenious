@@ -3,7 +3,9 @@
 //! The server saves the files as they are first, so a restore can be undone.
 
 use dioxus::prelude::*;
-use protocol::types::{Checkpoint, CheckpointChange, RestoreCheckpointRequest};
+use protocol::types::{
+    Checkpoint, CheckpointChange, PinCheckpointRequest, RestoreCheckpointRequest,
+};
 
 use crate::host::use_host;
 use crate::i18n::{t, tf};
@@ -13,7 +15,8 @@ use crate::views::diff::DiffView;
 
 const ACTION: &str = "inline-flex h-6 items-center rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50";
 
-/// Compare and Restore for checkpoint `number` of `session_id`.
+/// Compare, Restore and Keep for checkpoint `number` of `session_id`. A
+/// kept (pinned) checkpoint is never removed by retention (#506).
 #[component]
 pub fn CheckpointActions(session_id: ReadSignal<String>, number: u32) -> Element {
     let host = use_host();
@@ -22,6 +25,18 @@ pub fn CheckpointActions(session_id: ReadSignal<String>, number: u32) -> Element
     let mut confirming = use_signal(|| false);
     let mut busy = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
+    let mut pinned = use_signal(|| None::<bool>);
+    let reader = host.clone();
+    let _pins = use_resource(move || {
+        let host = reader.clone();
+        let path = format!("/api/sessions/{}/checkpoints", encode(&session_id()));
+        async move {
+            if let Ok(list) = host.get::<Vec<Checkpoint>>(&path).await {
+                let found = list.iter().find(|c| c.number == number);
+                pinned.set(found.map(|c| c.pinned));
+            }
+        }
+    });
     let base = move || {
         format!(
             "/api/sessions/{}/checkpoints/{number}",
@@ -41,6 +56,20 @@ pub fn CheckpointActions(session_id: ReadSignal<String>, number: u32) -> Element
         spawn(async move {
             match host.get::<Vec<CheckpointChange>>(&path).await {
                 Ok(list) => changes.set(Some(list)),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let pin_host = host.clone();
+    let pin = move |_| {
+        let Some(now) = pinned() else { return };
+        let host = pin_host.clone();
+        let path = format!("{}/pin", base());
+        error.set(None);
+        spawn(async move {
+            let body = PinCheckpointRequest { pinned: !now };
+            match host.put::<_, Checkpoint>(&path, &body).await {
+                Ok(point) => pinned.set(Some(point.pinned)),
                 Err(e) => error.set(Some(host_error(&e))),
             }
         });
@@ -81,6 +110,20 @@ pub fn CheckpointActions(session_id: ReadSignal<String>, number: u32) -> Element
                     disabled: busy(),
                     onclick: move |_| confirming.set(true),
                     {t("session.checkpoint.restore")}
+                }
+                if let Some(kept) = pinned() {
+                    button {
+                        r#type: "button",
+                        class: ACTION,
+                        "aria-pressed": kept,
+                        title: t("session.checkpoint.keepHint"),
+                        onclick: pin,
+                        if kept {
+                            {t("session.checkpoint.kept")}
+                        } else {
+                            {t("session.checkpoint.keep")}
+                        }
+                    }
                 }
             }
             if confirming() {

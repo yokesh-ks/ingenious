@@ -168,6 +168,10 @@ pub fn router() -> Router<Arc<AppState>> {
             "/sessions/{id}/checkpoints/{number}/restore",
             post(restore_checkpoint),
         )
+        .route(
+            "/sessions/{id}/checkpoints/{number}/pin",
+            put(set_checkpoint_pin),
+        )
         .route("/sessions/{id}/model", put(set_session_model))
         .route(
             "/sessions/{id}/sandbox",
@@ -1418,6 +1422,7 @@ fn api_checkpoint(point: git::Checkpoint) -> Checkpoint {
         commit: point.commit,
         label: point.label,
         created_at: point.created_at.saturating_mul(1000),
+        pinned: point.pinned,
     }
 }
 
@@ -1507,6 +1512,20 @@ async fn restore_checkpoint(
         saved: saved.number,
     });
     Ok(Json(saved))
+}
+
+/// Pins or unpins checkpoint `number`, so retention keeps or may remove it.
+async fn set_checkpoint_pin(
+    State(state): State<Arc<AppState>>,
+    Path((id, number)): Path<(String, u32)>,
+    Json(body): Json<api_types::PinCheckpointRequest>,
+) -> ApiResult<Checkpoint> {
+    let session = id.clone();
+    let point = in_folder::<true, _>(&state, &id, move |root| {
+        git::pin_checkpoint(root, &session, number, body.pinned)
+    })
+    .await?;
+    Ok(Json(api_checkpoint(point)))
 }
 
 /// Takes a checkpoint of the session's working tree now, on the user's word.

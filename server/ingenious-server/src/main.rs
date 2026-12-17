@@ -3,6 +3,7 @@ mod artifact_shares;
 mod artifacts;
 mod backup;
 mod chat_folders;
+mod checkpoints;
 mod csrf;
 mod documents;
 mod exec;
@@ -166,6 +167,7 @@ async fn main() -> anyhow::Result<()> {
     artifacts::spawn(state.clone());
     let backups = backup::Backups::for_db(&args.db_path);
     backup::spawn(state.clone(), backups.clone());
+    checkpoints::spawn(state.clone());
 
     // Other devices reach the host only once the user turns on local
     // network access, and then only with a paired device's token (PRD 2.0

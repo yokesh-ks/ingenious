@@ -188,3 +188,43 @@ fn restoring_puts_the_files_back_after_saving_them_and_can_be_undone() {
     );
     assert!(!repo.join("kept.txt").exists());
 }
+
+#[test]
+fn pruning_keeps_pins_the_newest_and_whatever_the_limits_allow() {
+    let repo = repo(true);
+    for n in 0..4 {
+        fs::write(repo.join("a.txt"), format!("{n}\n")).unwrap();
+        git::checkpoint(&repo, "s1", &format!("point {n}")).unwrap();
+    }
+    git::checkpoint(&repo, "s2", "other").unwrap();
+    let pinned = git::pin_checkpoint(&repo, "s1", 1, true).unwrap();
+    assert!(pinned.pinned);
+    assert!(git::checkpoints(&repo, "s1").unwrap()[0].pinned);
+    let now = git::checkpoints(&repo, "s1").unwrap()[3].created_at;
+
+    // Keep two per session: 2 goes, 1 is pinned, 3 and 4 stay.
+    assert_eq!(git::prune_checkpoints(&repo, 0, 2, now).unwrap(), 1);
+    let left: Vec<u32> = git::checkpoints(&repo, "s1")
+        .unwrap()
+        .iter()
+        .map(|c| c.number)
+        .collect();
+    assert_eq!(left, [1, 3, 4]);
+    // Everything is a day old a year on: only pins and the newest stay.
+    assert_eq!(
+        git::prune_checkpoints(&repo, 1, 0, now + 365 * 86_400).unwrap(),
+        1
+    );
+    let left: Vec<u32> = git::checkpoints(&repo, "s1")
+        .unwrap()
+        .iter()
+        .map(|c| c.number)
+        .collect();
+    assert_eq!(left, [1, 4]);
+    assert_eq!(git::checkpoints(&repo, "s2").unwrap().len(), 1);
+    // Unpinned, the old one goes too, and the next number is still new.
+    git::pin_checkpoint(&repo, "s1", 1, false).unwrap();
+    git::prune_checkpoints(&repo, 1, 0, now + 365 * 86_400).unwrap();
+    assert_eq!(git::checkpoint(&repo, "s1", "next").unwrap().number, 5);
+    assert_eq!(git::prune_checkpoints(&repo, 0, 0, now).unwrap(), 0);
+}

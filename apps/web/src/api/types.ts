@@ -42,7 +42,11 @@ label: string,
 /**
  * When it was taken, in milliseconds since the Unix epoch.
  */
-created_at: bigint, };
+created_at: bigint, 
+/**
+ * Kept whatever the retention setting says (#506).
+ */
+pinned: boolean, };
 
 export type CreateCheckpointRequest = { 
 /**
@@ -505,6 +509,10 @@ export type BinnedWorkItem = { item: WorkItem,
  * When it was archived or moved to Trash.
  */
 at: bigint, };
+
+export type PinCheckpointRequest = { pinned: boolean, };
+
+export type CheckpointRetention = { days: number, count: number, };
 
 export type WorkLog = { id: string, work_item_id: string, 
 /**

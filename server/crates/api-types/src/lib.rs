@@ -185,6 +185,33 @@ pub struct Checkpoint {
     pub label: String,
     /// When it was taken, in milliseconds since the Unix epoch.
     pub created_at: i64,
+    /// Kept whatever the retention setting says (#506).
+    #[serde(default)]
+    pub pinned: bool,
+}
+
+/// Body of `PUT /api/sessions/{id}/checkpoints/{number}/pin`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PinCheckpointRequest {
+    pub pinned: bool,
+}
+
+/// How long checkpoints are kept (`/api/settings/checkpoints`, #506): those
+/// older than `days` or beyond the newest `count` of a session are removed,
+/// pinned ones aside. Zero means no limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CheckpointRetention {
+    pub days: u32,
+    pub count: u32,
+}
+
+impl Default for CheckpointRetention {
+    fn default() -> Self {
+        Self {
+            days: 30,
+            count: 100,
+        }
+    }
 }
 
 /// Body of `POST /api/sessions/{id}/checkpoints`.
@@ -2658,6 +2685,8 @@ pub fn typescript_bindings() -> String {
         CreateWikiPageRequest::decl(&cfg),
         UpdateWikiPageRequest::decl(&cfg),
         BinnedWorkItem::decl(&cfg),
+        PinCheckpointRequest::decl(&cfg),
+        CheckpointRetention::decl(&cfg),
         WorkLog::decl(&cfg),
         WorkLogs::decl(&cfg),
         AddWorkLogRequest::decl(&cfg),

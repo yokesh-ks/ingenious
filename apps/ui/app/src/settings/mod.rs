@@ -4,6 +4,7 @@
 pub mod archived;
 pub mod backup;
 pub mod basics;
+pub mod checkpoints;
 pub mod defaults;
 pub mod details;
 pub mod export;
@@ -150,7 +151,10 @@ pub fn SettingsView(section: String) -> Element {
         "backup-export" => rsx! { backup::BackupSection {} },
         "defaults" => rsx! { defaults::SessionDefaultsForm {} },
         "shortcuts" => rsx! { basics::Shortcuts {} },
-        "projects" => rsx! { projects::ProjectsSection {} },
+        "projects" => rsx! {
+            projects::ProjectsSection {}
+            checkpoints::CheckpointRetentionForm {}
+        },
         "github" => rsx! { basics::GitHub {} },
         "archived" => rsx! { archived::ArchivedSessions {} },
         "server" => rsx! { basics::Server {} },

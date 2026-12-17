@@ -83,6 +83,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::package_grants::router())
         .merge(crate::schedules::router())
         .merge(crate::chat_folders::router())
+        .merge(crate::checkpoints::router())
         .merge(crate::work_items::router())
         .merge(crate::agents::router())
         .merge(crate::onboarding::router())

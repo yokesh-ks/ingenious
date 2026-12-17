@@ -2945,6 +2945,18 @@
       "source": "899f949a72e8027a",
       "status": "draft"
     },
+    "session.checkpoint.keep": {
+      "source": "d60a7dde73859828",
+      "status": "draft"
+    },
+    "session.checkpoint.keepHint": {
+      "source": "c5d8843bb6d33a7c",
+      "status": "draft"
+    },
+    "session.checkpoint.kept": {
+      "source": "d5e577de736671b9",
+      "status": "draft"
+    },
     "session.checkpoint.loading": {
       "source": "fd9069ff2e65c0b1",
       "status": "draft"
@@ -3735,6 +3747,38 @@
     },
     "settings.backup.whereTitle": {
       "source": "45ac2452138da377",
+      "status": "draft"
+    },
+    "settings.checkpoints.count": {
+      "source": "531ba1dc88820313",
+      "status": "draft"
+    },
+    "settings.checkpoints.days": {
+      "source": "1a8c774eff317c2a",
+      "status": "draft"
+    },
+    "settings.checkpoints.description": {
+      "source": "300d93d86f62449f",
+      "status": "draft"
+    },
+    "settings.checkpoints.noLimit": {
+      "source": "fd0dcab6acf65c1d",
+      "status": "draft"
+    },
+    "settings.checkpoints.save": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
+    "settings.checkpoints.saved": {
+      "source": "1787047bfecab976",
+      "status": "draft"
+    },
+    "settings.checkpoints.title": {
+      "source": "a7551ae0109d2164",
+      "status": "draft"
+    },
+    "settings.checkpoints.whole": {
+      "source": "952aa236fb77869f",
       "status": "draft"
     },
     "settings.coming.about": {

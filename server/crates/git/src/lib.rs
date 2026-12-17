@@ -615,6 +615,117 @@ pub struct Checkpoint {
     pub label: String,
     /// When it was taken, in seconds since the Unix epoch.
     pub created_at: i64,
+    /// Kept whatever the retention setting says (#506).
+    pub pinned: bool,
+}
+
+/// Where pins are kept: a ref beside each pinned checkpoint's own.
+pub const CHECKPOINT_PINS: &str = "refs/ingenious/checkpoint-pins";
+
+/// The ref folder of a session's pins.
+fn pins_folder(session_id: &str) -> String {
+    checkpoint_folder(session_id).replacen(CHECKPOINT_REFS, CHECKPOINT_PINS, 1)
+}
+
+/// The numbers of `session_id`'s pinned checkpoints.
+fn pinned_numbers(dir: &Path, session_id: &str) -> Result<Vec<u32>, String> {
+    let folder = pins_folder(session_id);
+    let out = git(
+        dir,
+        &["for-each-ref", "--format=%(refname)", &format!("{folder}/")],
+    )?;
+    Ok(String::from_utf8_lossy(&out)
+        .lines()
+        .filter_map(|r| r.strip_prefix(&format!("{folder}/"))?.parse().ok())
+        .collect())
+}
+
+/// Pins or unpins checkpoint `number` of `session_id`, so pruning keeps or
+/// may remove it.
+pub fn pin_checkpoint(
+    dir: &Path,
+    session_id: &str,
+    number: u32,
+    pinned: bool,
+) -> Result<Checkpoint, String> {
+    let point = find_checkpoint(dir, session_id, number)?;
+    let pin = format!("{}/{number}", pins_folder(session_id));
+    if pinned {
+        git(dir, &["update-ref", &pin, &point.commit])?;
+    } else if point.pinned {
+        git(dir, &["update-ref", "-d", &pin])?;
+    }
+    Ok(Checkpoint { pinned, ..point })
+}
+
+/// Removes, in every session, the checkpoints older than `keep_days` or
+/// beyond the newest `keep_count`, as of `now` (seconds since the epoch).
+/// Zero keeps all. Pinned checkpoints and each session's newest stay, so
+/// numbers are never taken again. Returns how many went.
+pub fn prune_checkpoints(
+    dir: &Path,
+    keep_days: u32,
+    keep_count: u32,
+    now: i64,
+) -> Result<usize, String> {
+    let refs = git(
+        dir,
+        &[
+            "for-each-ref",
+            "--format=%(refname)%00%(committerdate:unix)",
+            &format!("{CHECKPOINT_REFS}/"),
+        ],
+    )?;
+    let pins = git(
+        dir,
+        &[
+            "for-each-ref",
+            "--format=%(refname)",
+            &format!("{CHECKPOINT_PINS}/"),
+        ],
+    )?;
+    let pinned: std::collections::HashSet<String> = String::from_utf8_lossy(&pins)
+        .lines()
+        .filter_map(|r| Some(r.strip_prefix(&format!("{CHECKPOINT_PINS}/"))?.to_owned()))
+        .collect();
+    let mut sessions: std::collections::BTreeMap<String, Vec<(u32, i64, String)>> =
+        Default::default();
+    for line in String::from_utf8_lossy(&refs).lines() {
+        let mut parts = line.split('\0');
+        let (Some(ref_name), Some(at)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        let Some(rest) = ref_name.strip_prefix(&format!("{CHECKPOINT_REFS}/")) else {
+            continue;
+        };
+        let Some((session, number)) = rest.rsplit_once('/') else {
+            continue;
+        };
+        let (Ok(number), Ok(at)) = (number.parse(), at.parse()) else {
+            continue;
+        };
+        sessions
+            .entry(session.to_owned())
+            .or_default()
+            .push((number, at, ref_name.to_owned()));
+    }
+    let cutoff = now - i64::from(keep_days) * 86_400;
+    let mut removed = 0;
+    for (session, mut points) in sessions {
+        points.sort_by_key(|p| std::cmp::Reverse(p.0));
+        for (place, (number, at, ref_name)) in points.iter().enumerate() {
+            if place == 0 || pinned.contains(&format!("{session}/{number}")) {
+                continue;
+            }
+            let too_many = keep_count > 0 && place >= keep_count as usize;
+            let too_old = keep_days > 0 && *at < cutoff;
+            if too_many || too_old {
+                git(dir, &["update-ref", "-d", ref_name])?;
+                removed += 1;
+            }
+        }
+    }
+    Ok(removed)
 }
 
 /// The ref folder of a session's checkpoints: only characters a ref allows.
@@ -677,6 +788,7 @@ pub fn checkpoint(dir: &Path, session_id: &str, label: &str) -> Result<Checkpoin
                 commit,
                 label: label.to_string(),
                 created_at,
+                pinned: false,
             });
         }
     }
@@ -880,9 +992,14 @@ pub fn checkpoints(dir: &Path, session_id: &str) -> Result<Vec<Checkpoint>, Stri
                 commit: commit.to_string(),
                 label: label.to_string(),
                 created_at,
+                pinned: false,
             })
         })
         .collect();
+    let pins = pinned_numbers(dir, session_id)?;
+    for point in &mut found {
+        point.pinned = pins.contains(&point.number);
+    }
     found.sort_by_key(|c| c.number);
     Ok(found)
 }
