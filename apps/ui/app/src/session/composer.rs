@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 
 use protocol::types::{ModelCatalog, SessionModel};
 
-use super::search_mode::{SearchControl, SearchModePicker};
+use super::search_mode::{SearchControl, SearchModePicker, SearchScopePicker};
 use super::state::ContextUse;
 use crate::ai_elements::{ContextUsage, ModelSelector, PromptInput};
 use crate::i18n::t;
@@ -44,7 +44,8 @@ pub fn Composer(
     quick_answer: bool,
     #[props(default)] disabled: bool,
     #[props(default)] model: Option<ModelControl>,
-    /// A chat's search mode, in the tool row (issue #465).
+    /// A chat's search mode, sources and sites, in the tool row (issues
+    /// #465 and #466).
     #[props(default)]
     search: Option<SearchControl>,
     #[props(default)] context: ContextUse,
@@ -80,7 +81,19 @@ pub fn Composer(
                     }
                 }
                 if let Some(search) = search {
-                    SearchModePicker { value: search.value, onchange: search.onchange, disabled: busy }
+                    SearchModePicker {
+                        value: search.value.mode,
+                        onchange: {
+                            let settings = search.value.clone();
+                            move |mode| {
+                                let mut next = settings.clone();
+                                next.mode = mode;
+                                search.onchange.call(next);
+                            }
+                        },
+                        disabled: busy,
+                    }
+                    SearchScopePicker { value: search.value.clone(), onchange: search.onchange, disabled: busy }
                 }
                 ContextUsage { tokens: context.tokens, window: context.window }
             },

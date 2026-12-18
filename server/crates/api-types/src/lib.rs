@@ -255,11 +255,52 @@ impl std::str::FromStr for SearchMode {
     }
 }
 
+/// Where a chat's searches look (issue #466).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchSource {
+    /// Ordinary web pages.
+    Web,
+    /// Forums and social sites.
+    Discussions,
+    /// Scientific papers.
+    Academic,
+}
+
+impl SearchSource {
+    pub const ALL: [Self; 3] = [Self::Web, Self::Discussions, Self::Academic];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Web => "web",
+            Self::Discussions => "discussions",
+            Self::Academic => "academic",
+        }
+    }
+
+    /// The SearXNG category this source searches.
+    pub fn category(self) -> &'static str {
+        match self {
+            Self::Web => "general",
+            Self::Discussions => "social media",
+            Self::Academic => "science",
+        }
+    }
+}
+
 /// A chat's search settings, read with `GET` and saved with `PUT
 /// /api/sessions/{id}/search-mode`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SearchSettings {
     pub mode: SearchMode,
+    /// The sources its searches use; empty for the search instance's own
+    /// choice (issue #466).
+    #[serde(default)]
+    pub sources: Vec<SearchSource>,
+    /// When not empty, only results on these sites and their subdomains
+    /// are kept.
+    #[serde(default)]
+    pub domains: Vec<String>,
 }
 
 /// A document attached to a chat (#472), listed by `GET
@@ -3213,6 +3254,7 @@ pub fn typescript_bindings() -> String {
         WorkMode::decl(&cfg),
         SetWorkModeRequest::decl(&cfg),
         SearchMode::decl(&cfg),
+        SearchSource::decl(&cfg),
         SearchSettings::decl(&cfg),
         ChatDocument::decl(&cfg),
         Checkpoint::decl(&cfg),

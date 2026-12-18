@@ -3385,6 +3385,14 @@
       "source": "7377162e3ac06680",
       "status": "draft"
     },
+    "hostError.searchDomainInvalid": {
+      "source": "8a35cf84063f1602",
+      "status": "draft"
+    },
+    "hostError.searchDomainsTooMany": {
+      "source": "c667745dd255a2a2",
+      "status": "draft"
+    },
     "hostError.searchInstanceUnreachable": {
       "source": "c39afcd79b5c0e6d",
       "status": "draft"
@@ -7207,6 +7215,54 @@
     },
     "session.search.quality": {
       "source": "f675f879b1c892c6",
+      "status": "draft"
+    },
+    "session.search.saveSites": {
+      "source": "03516e494cfc4470",
+      "status": "draft"
+    },
+    "session.search.scopeAny": {
+      "source": "0f146ab7f6a133c2",
+      "status": "draft"
+    },
+    "session.search.scopeLabel": {
+      "source": "46af9b9d8320a033",
+      "status": "draft"
+    },
+    "session.search.scopeSites.one": {
+      "source": "9272f762a4ae8e97",
+      "status": "draft"
+    },
+    "session.search.scopeSites.other": {
+      "source": "87e9409dd49ccd6c",
+      "status": "draft"
+    },
+    "session.search.sites": {
+      "source": "cdd00fc7fe7ec700",
+      "status": "draft"
+    },
+    "session.search.sitesHint": {
+      "source": "1784ba5f32bc0c58",
+      "status": "draft"
+    },
+    "session.search.sourceAcademic": {
+      "source": "f837eae61075d7c9",
+      "status": "draft"
+    },
+    "session.search.sourceDiscussions": {
+      "source": "55dc09864c0e33c6",
+      "status": "draft"
+    },
+    "session.search.sourceWeb": {
+      "source": "74aa0119e62b2b51",
+      "status": "draft"
+    },
+    "session.search.sources": {
+      "source": "91e3a47599412f51",
+      "status": "draft"
+    },
+    "session.search.sourcesHint": {
+      "source": "2557396e7e6c4696",
       "status": "draft"
     },
     "session.search.speed": {

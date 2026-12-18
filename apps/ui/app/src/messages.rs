@@ -39,6 +39,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("psql_missing", "hostError.psqlMissing"),
     ("search_url_invalid", "hostError.searchUrlInvalid"),
     ("search_not_set", "hostError.searchNotSet"),
+    ("search_domain_invalid", "hostError.searchDomainInvalid"),
+    ("search_domains_too_many", "hostError.searchDomainsTooMany"),
     (
         "search_instance_unreachable",
         "hostError.searchInstanceUnreachable",

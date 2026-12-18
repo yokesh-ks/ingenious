@@ -40,6 +40,41 @@ pub struct Query {
     pub page: u32,
 }
 
+/// Where a chat's searches look (issue #466).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Scope {
+    /// SearXNG categories used when a search names none.
+    pub categories: Vec<String>,
+    /// When not empty, the only sites results may come from.
+    pub domains: Vec<String>,
+}
+
+impl Scope {
+    /// `query` within this scope: the chat's categories when it names
+    /// none, and only sites the chat allows. A query that names sites
+    /// keeps those the chat allows, or all the chat's when it allows none
+    /// of them.
+    pub fn apply(&self, mut query: Query) -> Query {
+        if query.categories.is_empty() {
+            query.categories = self.categories.clone();
+        }
+        if !self.domains.is_empty() {
+            let allowed: Vec<String> = query
+                .domains
+                .iter()
+                .filter(|d| on_domains(&format!("https://{}/", d.trim()), &self.domains))
+                .cloned()
+                .collect();
+            query.domains = if allowed.is_empty() {
+                self.domains.clone()
+            } else {
+                allowed
+            };
+        }
+        query
+    }
+}
+
 /// One search result.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hit {
@@ -452,5 +487,37 @@ mod tests {
         let outcome = run(&Config::default(), query).await;
         assert!(!outcome.is_error);
         assert!(outcome.output.contains("Settings → Search"));
+    }
+
+    #[test]
+    fn a_chat_scope_fills_in_and_narrows_a_query() {
+        let scope = Scope {
+            categories: vec!["science".into()],
+            domains: vec!["arxiv.org".into()],
+        };
+        let plain = Query {
+            text: "q".into(),
+            page: 1,
+            ..Default::default()
+        };
+        let scoped = scope.apply(plain.clone());
+        assert_eq!(scoped.categories, ["science"]);
+        assert_eq!(scoped.domains, ["arxiv.org"]);
+
+        let named = Query {
+            categories: vec!["news".into()],
+            domains: vec!["export.arxiv.org".into(), "evil.example".into()],
+            ..plain.clone()
+        };
+        let scoped = scope.apply(named);
+        assert_eq!(scoped.categories, ["news"]);
+        assert_eq!(scoped.domains, ["export.arxiv.org"]);
+
+        let outside = Query {
+            domains: vec!["evil.example".into()],
+            ..plain.clone()
+        };
+        assert_eq!(scope.apply(outside).domains, ["arxiv.org"]);
+        assert_eq!(Scope::default().apply(plain.clone()), plain);
     }
 }

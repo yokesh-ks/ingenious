@@ -199,6 +199,9 @@ struct SessionState {
     search_mode: Option<api_types::SearchMode>,
     /// Pages the current turn fetched and the tokens they added.
     search_used: (u32, u64),
+    /// Where a chat's searches look (issue #466): SearXNG categories, and
+    /// the only sites results may come from. Empty lists don't restrict.
+    search_scope: searxng::Scope,
     /// Approval cards waiting for an answer, by tool call id.
     approvals: HashMap<String, tokio::sync::oneshot::Sender<ApprovalDecision>>,
     /// The folder the user chose for a drafted skill, by tool call id.
@@ -1196,6 +1199,28 @@ impl Agent {
             }
             None => false,
         }
+    }
+
+    /// Sets where an open session's searches look (issue #466). False
+    /// when the session is not open.
+    pub fn set_search_scope(&self, session_id: &str, scope: searxng::Scope) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+            Some(session) => {
+                session.search_scope = scope;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Where an open session's searches look.
+    pub fn search_scope(&self, session_id: &str) -> searxng::Scope {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .map(|s| s.search_scope.clone())
+            .unwrap_or_default()
     }
 
     /// Turns on only the toolsets `on` for an open session from its next
@@ -4215,6 +4240,7 @@ impl Agent {
             );
         }
         let config = self.searxng();
+        let query = self.search_scope(session_id).apply(query);
         searxng::run(&config, query).await
     }
 

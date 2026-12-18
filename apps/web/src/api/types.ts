@@ -24,7 +24,19 @@ export type SetWorkModeRequest = { mode: WorkMode, };
 
 export type SearchMode = "speed" | "balanced" | "quality";
 
-export type SearchSettings = { mode: SearchMode, };
+export type SearchSource = "web" | "discussions" | "academic";
+
+export type SearchSettings = { mode: SearchMode, 
+/**
+ * The sources its searches use; empty for the search instance's own
+ * choice (issue #466).
+ */
+sources: Array<SearchSource>, 
+/**
+ * When not empty, only results on these sites and their subdomains
+ * are kept.
+ */
+domains: Array<string>, };
 
 export type ChatDocument = { name: string, 
 /**

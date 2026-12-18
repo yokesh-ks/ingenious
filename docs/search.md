@@ -28,6 +28,30 @@ untrusted web content: the agent reads the pages it relies on with
 session's sandbox. Without an instance, it tells the agent to answer without
 the web and say so.
 
+## A chat's sources and sites (issue #466)
+
+In a chat's composer, the search panel next to the search mode picks where
+its searches look:
+
+| Source | SearXNG category |
+|---|---|
+| Web | `general` |
+| Discussions | `social media` |
+| Academic papers | `science` |
+
+No source ticked leaves the choice to the instance. The panel also takes up
+to 20 sites, one per line. They are saved as bare site names such as
+`arxiv.org` (scheme, `www.`, path and port are dropped), and only results on
+those sites and their subdomains are kept.
+
+When `web_search` names no categories, it uses the chat's sources. When the
+chat lists sites, a search keeps only the sites it names that the chat
+allows, or all of the chat's sites when it names none of them. Both are
+saved with the search mode in `GET`/`PUT /api/sessions/{id}/search-mode`
+(`SearchSettings.sources` and `SearchSettings.domains`). A site that isn't a
+site name answers `search_domain_invalid` (400); more than 20 answers
+`search_domains_too_many` (400).
+
 ## API
 
 | Route | What it does |
