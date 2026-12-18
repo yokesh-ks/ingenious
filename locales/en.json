@@ -689,6 +689,8 @@
   "hostError.apiKeyNoScope": "Allow the key at least one thing.",
   "hostError.apiKeyUnknown": "That key no longer exists.",
   "hostError.approvalNotFound": "Nothing is waiting for that answer any more.",
+  "hostError.artifactToolNotApproved": "This artifact may not call {tool} until you allow it.",
+  "hostError.artifactToolUnknown": "{tool} is not a connected connector tool.",
   "hostError.confirmRestore": "Confirm the restore first: it rewrites the session's files.",
   "hostError.documentType": "{name} is not a PDF or a text file, so it can't be attached.",
   "hostError.emptyMessage": "Type a message first.",

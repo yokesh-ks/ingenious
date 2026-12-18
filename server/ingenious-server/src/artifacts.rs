@@ -25,6 +25,7 @@ use crate::{projects::ApiFailure, state::AppState};
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/a/{id}", get(page))
+        .route("/a/{id}/page", get(frame))
         .route("/a/{id}/v/{version}", get(version_page))
 }
 
@@ -395,21 +396,38 @@ async fn restore(
 
 /// The current page of artifact `id`, or 404. Opening it is noted for the
 /// Artifacts screen.
+///
+/// This is the host's own page around the artifact: it shows the page in
+/// a sandboxed frame from `/a/{id}/page` and answers its connector calls
+/// (#460).
 async fn page(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
     let key = id.clone();
     let found = tokio::task::spawn_blocking(move || {
-        artifacts::read(&artifacts::default_root(), &key).map(|(_, html)| html)
+        artifacts::read(&artifacts::default_root(), &key).map(|(stored, _)| stored.title)
     })
     .await
     .ok()
     .flatten();
-    if found.is_some() {
-        let now = services::projects::now_ms() as i64;
-        if let Err(err) = db::artifacts::mark_opened(&state.db, &id, now).await {
-            tracing::warn!(%err, "cannot note that an artifact was opened");
-        }
+    let Some(title) = found else {
+        return serve(None);
+    };
+    let now = services::projects::now_ms() as i64;
+    if let Err(err) = db::artifacts::mark_opened(&state.db, &id, now).await {
+        tracing::warn!(%err, "cannot note that an artifact was opened");
     }
-    serve(found)
+    crate::artifact_tools::host_page(&id, &title)
+}
+
+/// Artifact `id`'s own page, as `/a/{id}` frames it, with the script that
+/// lets it call connector tools through the host page.
+async fn frame(Path(id): Path<String>) -> Response {
+    let found = tokio::task::spawn_blocking(move || {
+        artifacts::read(&artifacts::default_root(), &id).map(|(_, html)| html)
+    })
+    .await
+    .ok()
+    .flatten();
+    serve(found.map(|html| crate::artifact_tools::with_bridge(&html)))
 }
 
 /// Version `version` of artifact `id`, or 404.
@@ -695,7 +713,18 @@ mod tests {
             .unwrap();
         assert_eq!(row.title, "Report");
 
-        let response = page(State(state.clone()), Path(stored.id.clone())).await;
+        let shell = page(State(state.clone()), Path(stored.id.clone())).await;
+        assert_eq!(shell.status(), StatusCode::OK);
+        let shell = axum::body::to_bytes(shell.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let shell = String::from_utf8(shell.to_vec()).unwrap();
+        assert!(
+            shell.contains(&format!("src=\"/a/{}/page\"", stored.id)),
+            "{shell}"
+        );
+
+        let response = frame(Path(stored.id.clone())).await;
         assert_eq!(response.status(), StatusCode::OK);
         let policy = response.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
@@ -706,7 +735,10 @@ mod tests {
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
             .unwrap();
-        assert_eq!(&body[..], b"<h1>Hi</h1>");
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(body.starts_with("<script>"), "{body}");
+        assert!(body.contains("window.ingenious=Object.freeze"));
+        assert!(body.ends_with("</script><h1>Hi</h1>"), "{body}");
 
         let restored = restore(State(state.clone()), Path((stored.id.clone(), 1)))
             .await

@@ -188,9 +188,9 @@ pub fn router() -> Router<Arc<AppState>> {
 /// A failed request: its status and a message for the user.
 #[derive(Debug)]
 pub struct ApiFailure {
-    status: StatusCode,
+    pub(crate) status: StatusCode,
     message: String,
-    code: Option<&'static str>,
+    pub(crate) code: Option<&'static str>,
     params: std::collections::BTreeMap<String, String>,
 }
 

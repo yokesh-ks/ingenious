@@ -2,6 +2,7 @@ mod agent_events;
 mod agents;
 mod artifact_comments;
 mod artifact_shares;
+mod artifact_tools;
 mod artifacts;
 mod backup;
 mod bot_chat;

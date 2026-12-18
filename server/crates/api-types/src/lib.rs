@@ -1,5 +1,6 @@
 mod agent_events;
 mod agents;
+mod artifact_tools;
 mod backup;
 mod bots;
 mod customers;
@@ -32,6 +33,7 @@ use ts_rs::TS;
 
 pub use agent_events::*;
 pub use agents::*;
+pub use artifact_tools::*;
 pub use backup::*;
 pub use bots::*;
 pub use customers::*;
@@ -3485,6 +3487,11 @@ pub fn typescript_bindings() -> String {
         ProjectRules::decl(&cfg),
         MemorySettings::decl(&cfg),
         ImpactSettings::decl(&cfg),
+        ArtifactToolCall::decl(&cfg),
+        ArtifactToolResult::decl(&cfg),
+        ArtifactToolGrant::decl(&cfg),
+        ArtifactToolAudit::decl(&cfg),
+        ArtifactTools::decl(&cfg),
         RulesSettings::decl(&cfg),
         SaveRule::decl(&cfg),
         MemoryEntry::decl(&cfg),

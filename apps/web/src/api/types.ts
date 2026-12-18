@@ -2758,6 +2758,28 @@ export type ImpactSettings = {
  */
 threshold: number, };
 
+export type ArtifactToolCall = { 
+/**
+ * The tool's name as the agent sees it, such as `mcp__weather__now`.
+ */
+tool: string, input: unknown, };
+
+export type ArtifactToolResult = { output: string, is_error: boolean, };
+
+export type ArtifactToolGrant = { tool: string, granted_at: bigint, };
+
+export type ArtifactToolAudit = { tool: string, 
+/**
+ * `false` when it was refused because the tool was not allowed.
+ */
+allowed: boolean, is_error: boolean, created_at: bigint, };
+
+export type ArtifactTools = { granted: Array<ArtifactToolGrant>, 
+/**
+ * The most recent calls, newest first.
+ */
+calls: Array<ArtifactToolAudit>, };
+
 export type RulesSettings = { global: RuleText, preferences: RuleText, 
 /**
  * Recently opened repositories, newest first.

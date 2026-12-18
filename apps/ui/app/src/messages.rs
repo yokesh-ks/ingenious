@@ -39,6 +39,11 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
         "impact_threshold_too_high",
         "hostError.impactThresholdTooHigh",
     ),
+    ("artifact_tool_unknown", "hostError.artifactToolUnknown"),
+    (
+        "artifact_tool_not_approved",
+        "hostError.artifactToolNotApproved",
+    ),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
     ("share_role_forbids", "hostError.shareRoleForbids"),
     ("ollama_bad_url", "hostError.ollamaBadUrl"),

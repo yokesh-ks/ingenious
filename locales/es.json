@@ -675,6 +675,8 @@
   "hostError.apiKeyMissing": "Introduce una API key.",
   "hostError.apiKeyNoScope": "Permite a la clave al menos una cosa.",
   "hostError.apiKeyUnknown": "Esa clave ya no existe.",
+  "hostError.artifactToolNotApproved": "Este artefacto no puede llamar a {tool} hasta que lo permitas.",
+  "hostError.artifactToolUnknown": "{tool} no es una herramienta de un conector conectado.",
   "hostError.confirmRestore": "Confirma primero la restauración: reescribe los archivos de la sesión.",
   "hostError.documentType": "{name} no es un PDF ni un archivo de texto, así que no se puede adjuntar.",
   "hostError.emptyMessage": "Escribe un mensaje primero.",

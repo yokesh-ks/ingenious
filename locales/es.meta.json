@@ -2705,6 +2705,14 @@
       "source": "c2df4fb77b0699ed",
       "status": "draft"
     },
+    "hostError.artifactToolNotApproved": {
+      "source": "b59c2f4cd0000048",
+      "status": "draft"
+    },
+    "hostError.artifactToolUnknown": {
+      "source": "ce12d64c6c0da8e7",
+      "status": "draft"
+    },
     "hostError.confirmRestore": {
       "source": "d905ae22a438f204",
       "status": "draft"
