@@ -637,6 +637,106 @@
       "source": "345be9d2d7ce0228",
       "status": "draft"
     },
+    "android.usage.account.named": {
+      "source": "ed75bd1534f62be2",
+      "status": "draft"
+    },
+    "android.usage.balance.balance": {
+      "source": "b8a3d4df7d1c5e6b",
+      "status": "draft"
+    },
+    "android.usage.balance.cash": {
+      "source": "dfeb5d9ce9e7e832",
+      "status": "draft"
+    },
+    "android.usage.balance.granted": {
+      "source": "ee4e21f60d66f454",
+      "status": "draft"
+    },
+    "android.usage.balance.remaining": {
+      "source": "39aa925ceff83d31",
+      "status": "draft"
+    },
+    "android.usage.balance.spent": {
+      "source": "67464517188e32a0",
+      "status": "draft"
+    },
+    "android.usage.balance.spentThisMonth": {
+      "source": "e36d5e1477563b53",
+      "status": "draft"
+    },
+    "android.usage.balance.spentThisWeek": {
+      "source": "3c53340e2daf533f",
+      "status": "draft"
+    },
+    "android.usage.balance.spentToday": {
+      "source": "062d75c61a70b7b2",
+      "status": "draft"
+    },
+    "android.usage.balance.toppedUp": {
+      "source": "a75480ab60f4e63a",
+      "status": "draft"
+    },
+    "android.usage.balance.voucher": {
+      "source": "80bea0406ebc341e",
+      "status": "draft"
+    },
+    "android.usage.empty": {
+      "source": "a716ca899aa8fab4",
+      "status": "draft"
+    },
+    "android.usage.error": {
+      "source": "a218e54939b3dc6a",
+      "status": "draft"
+    },
+    "android.usage.fetched": {
+      "source": "819bacf1bc1e8470",
+      "status": "draft"
+    },
+    "android.usage.loading": {
+      "source": "47654b8b7d912c84",
+      "status": "draft"
+    },
+    "android.usage.meter.keyLimit": {
+      "source": "9ec8117541c48257",
+      "status": "draft"
+    },
+    "android.usage.meter.tokenPass": {
+      "source": "2bc75a0744615b24",
+      "status": "draft"
+    },
+    "android.usage.noReport": {
+      "source": "f36b3135659c0e98",
+      "status": "draft"
+    },
+    "android.usage.percent": {
+      "source": "a92b58ca0d6f4fa5",
+      "status": "draft"
+    },
+    "android.usage.refreshing": {
+      "source": "2c42ca72bb73dc70",
+      "status": "draft"
+    },
+    "android.usage.resets": {
+      "source": "ddc42d834fbefbef",
+      "status": "draft"
+    },
+    "android.usage.tone.fine": {
+      "source": "519d5524c389f810",
+      "status": "draft"
+    },
+    "android.usage.tone.near": {
+      "source": "5f2fba71fd88fcc1",
+      "status": "draft"
+    },
+    "android.usage.tone.watch": {
+      "source": "6d8700a3fe73c6e0",
+      "status": "draft"
+    },
+    "android.usage.worst": {
+      "source": "dca8e276d5541b80",
+      "status": "draft"
+    },
     "api.cannotReachServer": {
       "source": "ab7b2115a7f54ea2",
       "status": "draft"
