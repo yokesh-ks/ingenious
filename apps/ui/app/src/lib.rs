@@ -19,6 +19,7 @@ pub mod messages;
 pub mod onboarding;
 pub mod pages;
 pub mod pairing;
+pub mod playbooks;
 pub mod remote;
 pub mod reviewer;
 pub mod scheduled;

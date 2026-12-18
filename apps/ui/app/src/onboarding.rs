@@ -233,8 +233,11 @@ fn Checklist() -> Element {
 #[component]
 fn SelectProjectHint() -> Element {
     rsx! {
-        main { class: "flex flex-1 items-center justify-center px-4 py-6",
+        main { class: "flex flex-1 flex-col items-center justify-center gap-2 px-4 py-6",
             p { class: NOTE, {t("pages.emptyMainView.selectAProjectOrOpen")} }
+            Link { class: "text-sm underline underline-offset-2", to: Route::Playbooks {},
+                {t("playbooks.browse")}
+            }
         }
     }
 }

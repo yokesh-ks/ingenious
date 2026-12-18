@@ -1627,6 +1627,20 @@ export type ValidatePlaybook = { text: string, };
 
 export type PlaybookCheck = { playbook: Playbook | null, problems: Array<PlaybookProblem>, };
 
+export type PlaybookRunStep = { title: string, risky: boolean, status: string, };
+
+export type PlaybookRun = { id: string, name: string, title: string, project_id: string, session_id: string | null, status: string, 
+/**
+ * The index of the current step; the step count once done.
+ */
+current_step: number, steps: Array<PlaybookRunStep>, error: string | null, 
+/**
+ * True when the run can be resumed.
+ */
+resumable: boolean, created_at: number, updated_at: number, };
+
+export type StartPlaybookRun = { project_id: string, name: string | null, text: string | null, };
+
 export type SessionKind = "project" | "chat";
 
 export type Session = { id: string, 

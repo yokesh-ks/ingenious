@@ -93,3 +93,44 @@ pub struct PlaybookCheck {
     pub playbook: Option<Playbook>,
     pub problems: Vec<PlaybookProblem>,
 }
+
+/// One step of a playbook run (#611). `status` is pending, approved,
+/// waiting, running, done, skipped or failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlaybookRunStep {
+    pub title: String,
+    pub risky: bool,
+    pub status: String,
+}
+
+/// A playbook run step by step in one project session (#611). `status` is
+/// running, waiting (for approval of a risky step), paused, failed or done.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlaybookRun {
+    pub id: String,
+    pub name: String,
+    pub title: String,
+    pub project_id: String,
+    pub session_id: Option<String>,
+    pub status: String,
+    /// The index of the current step; the step count once done.
+    #[ts(type = "number")]
+    pub current_step: i64,
+    pub steps: Vec<PlaybookRunStep>,
+    pub error: Option<String>,
+    /// True when the run can be resumed.
+    pub resumable: bool,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+/// Body of `POST /api/playbooks/runs`: a bundled playbook by `name`, or a
+/// playbook file's `text`, run in a project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct StartPlaybookRun {
+    pub project_id: String,
+    pub name: Option<String>,
+    pub text: Option<String>,
+}

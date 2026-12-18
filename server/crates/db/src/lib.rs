@@ -10,6 +10,7 @@ pub mod devices;
 pub mod execution;
 pub mod inbox;
 pub mod packages;
+pub mod playbook_runs;
 pub mod remote;
 pub mod review_jobs;
 pub mod review_memory;

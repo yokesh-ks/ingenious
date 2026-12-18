@@ -86,3 +86,32 @@ answers `{ "playbook": …, "problems": [ { "line", "message" } ] }`.
 `GET /api/playbooks/bundled` lists the playbooks Ingenious ships with, kept
 in `server/crates/agent/playbooks/`: `morning-triage`, `bug-fix-loop` and
 `release-notes`. A test checks that each of them validates.
+
+## Running a playbook (#611)
+
+The Playbooks page (`/playbooks`, linked from the empty main view) starts a
+bundled playbook in a repository and lists every run. A run opens one
+project session titled "Playbook: <title>" and sends each step's prompt in
+order. The first step's prompt carries the playbook's overview. The next
+step is sent only after the agent's turn for the current one ends.
+
+| Run status | Meaning |
+| --- | --- |
+| `running` | A step is running. |
+| `waiting` | The current step is marked `[risky]`. It runs only after **Approve and run**, or **Skip step** moves past it. |
+| `paused` | The user stopped the run, or its turn was interrupted. |
+| `failed` | A step's turn ended with an error. The error is shown on the run. |
+| `done` | Every step ran or was skipped. |
+
+Each step shows `pending`, `waiting`, `running`, `done`, `skipped` or
+`failed`.
+
+**Resume** runs the current step again. It is offered for a stopped or
+failed run, and for a run still marked running whose session is not running,
+such as after the server restarted. A risky step asks for approval again on
+resume, since the earlier approval was for a try that did not finish.
+
+The server routes are `GET/POST /api/playbooks/runs`,
+`GET /api/playbooks/runs/{id}`, and `POST` on `/approve`, `/skip`, `/stop`
+and `/resume` under a run. A run starts from a bundled playbook's `name` or
+from a playbook file's `text`. Runs are kept in the `playbook_runs` table.

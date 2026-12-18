@@ -3377,6 +3377,118 @@
       "source": "fe515bf2902cac81",
       "status": "draft"
     },
+    "playbooks.about": {
+      "source": "69a23e348a99581e",
+      "status": "draft"
+    },
+    "playbooks.approve": {
+      "source": "8edf218929c50f5a",
+      "status": "draft"
+    },
+    "playbooks.browse": {
+      "source": "bfc2441c65f76198",
+      "status": "draft"
+    },
+    "playbooks.empty": {
+      "source": "16151cf731effecc",
+      "status": "draft"
+    },
+    "playbooks.noRepositories": {
+      "source": "bc12912241d3b246",
+      "status": "draft"
+    },
+    "playbooks.openSession": {
+      "source": "9c7682067a31dd35",
+      "status": "draft"
+    },
+    "playbooks.playbook": {
+      "source": "0303dc08a82fc5be",
+      "status": "draft"
+    },
+    "playbooks.progress": {
+      "source": "563d9c81476c6ea3",
+      "status": "draft"
+    },
+    "playbooks.repository": {
+      "source": "2ad009915a807c75",
+      "status": "draft"
+    },
+    "playbooks.resume": {
+      "source": "89118d3a7be870ca",
+      "status": "draft"
+    },
+    "playbooks.run.state.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "playbooks.run.state.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "playbooks.run.state.paused": {
+      "source": "c5fcb9351a03ab2e",
+      "status": "draft"
+    },
+    "playbooks.run.state.running": {
+      "source": "85994a70cd39166c",
+      "status": "draft"
+    },
+    "playbooks.run.state.waiting": {
+      "source": "ae4b8dfe67fd1d66",
+      "status": "draft"
+    },
+    "playbooks.runs": {
+      "source": "ea7bdd2b70c8c2bb",
+      "status": "draft"
+    },
+    "playbooks.skip": {
+      "source": "140c540a31338c74",
+      "status": "draft"
+    },
+    "playbooks.start": {
+      "source": "def13ef3b7dd2d52",
+      "status": "draft"
+    },
+    "playbooks.step.risky": {
+      "source": "762646420f3fba45",
+      "status": "draft"
+    },
+    "playbooks.step.state.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "playbooks.step.state.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "playbooks.step.state.pending": {
+      "source": "8f5f41272268128f",
+      "status": "draft"
+    },
+    "playbooks.step.state.running": {
+      "source": "85994a70cd39166c",
+      "status": "draft"
+    },
+    "playbooks.step.state.skipped": {
+      "source": "c15ad44c7902a717",
+      "status": "draft"
+    },
+    "playbooks.step.state.waiting": {
+      "source": "ae4b8dfe67fd1d66",
+      "status": "draft"
+    },
+    "playbooks.stop": {
+      "source": "d9ad53251f2330a5",
+      "status": "draft"
+    },
+    "playbooks.title": {
+      "source": "4f54afb5c92d1b57",
+      "status": "draft"
+    },
+    "playbooks.waiting": {
+      "source": "057430380d8ffa07",
+      "status": "draft"
+    },
     "remote.projectRemoteForm.answers": {
       "source": "10579168199c3195",
       "status": "draft"

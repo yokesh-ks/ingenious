@@ -106,6 +106,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::chat_documents::router())
         .merge(crate::agents::router())
         .merge(crate::onboarding::router())
+        .merge(crate::playbook_runs::router())
         .merge(crate::remote::router())
         .merge(crate::share::router())
 }
