@@ -482,6 +482,126 @@ pub async fn finish_sync(
     Ok(())
 }
 
+/// A red-team simulation: `pending` until approved or `rejected`, then
+/// `running`, `done` or `failed`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct SimulationRow {
+    pub id: String,
+    pub project_id: String,
+    pub repo: String,
+    /// Scenario ids, comma-separated.
+    pub scenarios: String,
+    pub state: String,
+    pub session_id: Option<String>,
+    pub threats: i64,
+    pub error: Option<String>,
+    pub requested_at: i64,
+    pub decided_at: Option<i64>,
+    pub finished_at: Option<i64>,
+}
+
+const SIMULATION_COLUMNS: &str = "id, project_id, repo, scenarios, state, session_id, threats, \
+     error, requested_at, decided_at, finished_at";
+
+/// Asks for a simulation; it waits for approval. Answers its id.
+pub async fn request_simulation(
+    pool: &SqlitePool,
+    project_id: &str,
+    repo: &str,
+    scenarios: &str,
+    now: i64,
+) -> Result<String, DbError> {
+    let (id,): (String,) = sqlx::query_as(
+        "INSERT INTO security_simulations (id, project_id, repo, scenarios, requested_at) \
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4) RETURNING id",
+    )
+    .bind(project_id)
+    .bind(repo)
+    .bind(scenarios)
+    .bind(now)
+    .fetch_one(pool)
+    .await?;
+    Ok(id)
+}
+
+pub async fn simulation(pool: &SqlitePool, id: &str) -> Result<Option<SimulationRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SIMULATION_COLUMNS} FROM security_simulations WHERE id = ?1"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// The latest simulations, newest first.
+pub async fn simulations(pool: &SqlitePool, limit: i64) -> Result<Vec<SimulationRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SIMULATION_COLUMNS} FROM security_simulations \
+         ORDER BY requested_at DESC, rowid DESC LIMIT ?1"
+    ))
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Decides a pending simulation: `running` when approved, `rejected`
+/// otherwise. False when it is not pending, so it is decided once.
+pub async fn decide_simulation(
+    pool: &SqlitePool,
+    id: &str,
+    state: &str,
+    now: i64,
+) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE security_simulations SET state = ?2, decided_at = ?3 \
+         WHERE id = ?1 AND state = 'pending'",
+    )
+    .bind(id)
+    .bind(state)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Notes the session a simulation runs in.
+pub async fn set_simulation_session(
+    pool: &SqlitePool,
+    id: &str,
+    session_id: &str,
+) -> Result<(), DbError> {
+    sqlx::query("UPDATE security_simulations SET session_id = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(session_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Ends a running simulation: `done` with the threats it logged, or
+/// `failed` with why.
+pub async fn finish_simulation(
+    pool: &SqlitePool,
+    id: &str,
+    threats: i64,
+    error: Option<&str>,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE security_simulations SET \
+           state = CASE WHEN ?3 IS NULL THEN 'done' ELSE 'failed' END, \
+           threats = ?2, error = ?3, finished_at = ?4 \
+         WHERE id = ?1 AND state = 'running'",
+    )
+    .bind(id)
+    .bind(threats)
+    .bind(error)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Open findings and threats by severity, in [`SEVERITIES`] order, and
 /// the scans.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -571,6 +691,39 @@ mod tests {
         assert_eq!(connections(&pool).await.unwrap().len(), 1);
         assert!(remove_connection(&pool, &id).await.unwrap());
         assert!(!remove_connection(&pool, &id).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn simulations_are_decided_once_and_end_once() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        let id = request_simulation(&pool, "p1", "/src/web", "injection,ssrf", 1)
+            .await
+            .unwrap();
+        let other = request_simulation(&pool, "p1", "/src/web", "ssrf", 2)
+            .await
+            .unwrap();
+        assert_eq!(
+            simulation(&pool, &id).await.unwrap().unwrap().state,
+            "pending"
+        );
+        assert!(decide_simulation(&pool, &id, "running", 3).await.unwrap());
+        assert!(!decide_simulation(&pool, &id, "rejected", 4).await.unwrap());
+        assert!(decide_simulation(&pool, &other, "rejected", 4)
+            .await
+            .unwrap());
+        // A rejected one never ends as done.
+        finish_simulation(&pool, &other, 2, None, 5).await.unwrap();
+        set_simulation_session(&pool, &id, "s1").await.unwrap();
+        finish_simulation(&pool, &id, 2, None, 6).await.unwrap();
+        let seen = simulations(&pool, 10).await.unwrap();
+        assert_eq!(
+            seen.iter()
+                .map(|s| (s.state.as_str(), s.threats))
+                .collect::<Vec<_>>(),
+            vec![("rejected", 0), ("done", 2)]
+        );
+        assert_eq!(seen[1].session_id.as_deref(), Some("s1"));
+        assert_eq!(seen[1].decided_at, Some(3));
     }
 
     #[tokio::test]

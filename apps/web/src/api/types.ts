@@ -1191,6 +1191,24 @@ export type SecurityProvider = { id: string, name: string,
  */
 auth: string, default_url: string, };
 
+export type SecuritySimulation = { id: string, project_id: string, repo: string, 
+/**
+ * Scenario ids.
+ */
+scenarios: Array<string>, 
+/**
+ * `pending`, `rejected`, `running`, `done` or `failed`.
+ */
+state: string, session_id: string | null, 
+/**
+ * Threats it logged.
+ */
+threats: number, error: string | null, requested_at: number, decided_at: number | null, finished_at: number | null, };
+
+export type RequestSecuritySimulation = { project_id: string, scenarios: Array<string>, };
+
+export type SecurityScenario = { id: string, title: string, brief: string, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

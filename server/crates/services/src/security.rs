@@ -437,7 +437,7 @@ pub fn is_scannable(path: &str, bytes: &[u8]) -> bool {
 
 /// The first 16 hex digits of a SHA-256, to tell findings apart without
 /// keeping what they found.
-fn digest(parts: &[&str]) -> String {
+pub(crate) fn digest(parts: &[&str]) -> String {
     let joined = parts.join("\u{0}");
     ring::digest::digest(&ring::digest::SHA256, joined.as_bytes())
         .as_ref()

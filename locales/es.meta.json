@@ -5245,6 +5245,58 @@
       "source": "ac6bdc71f750ac96",
       "status": "draft"
     },
+    "security.simulation.approve": {
+      "source": "e5d01bef737e2e3a",
+      "status": "draft"
+    },
+    "security.simulation.approveNote": {
+      "source": "6c45729d04616ab6",
+      "status": "draft"
+    },
+    "security.simulation.reject": {
+      "source": "123da0f92f97dd86",
+      "status": "draft"
+    },
+    "security.simulation.request": {
+      "source": "440a30e73daf6149",
+      "status": "draft"
+    },
+    "security.simulation.requested": {
+      "source": "8ecaf6b92dc4d2b1",
+      "status": "draft"
+    },
+    "security.simulation.scenarios": {
+      "source": "ee0ed65dc7b709d4",
+      "status": "draft"
+    },
+    "security.simulation.state.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "security.simulation.state.failed": {
+      "source": "bf9c5c5a8e5efad4",
+      "status": "draft"
+    },
+    "security.simulation.state.pending": {
+      "source": "ae4b8dfe67fd1d66",
+      "status": "draft"
+    },
+    "security.simulation.state.rejected": {
+      "source": "ef9fb24c04d90f87",
+      "status": "draft"
+    },
+    "security.simulation.state.running": {
+      "source": "85994a70cd39166c",
+      "status": "draft"
+    },
+    "security.simulation.threats.one": {
+      "source": "625ffd4bd007a704",
+      "status": "draft"
+    },
+    "security.simulation.threats.other": {
+      "source": "30c2ded27d018f35",
+      "status": "draft"
+    },
     "security.status.all": {
       "source": "f993bb199fefbe04",
       "status": "draft"

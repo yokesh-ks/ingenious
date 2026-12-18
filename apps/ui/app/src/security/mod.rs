@@ -7,6 +7,7 @@ use dioxus::prelude::*;
 use protocol::types::{SecurityOverview, SeverityCounts};
 
 mod connections;
+mod redteam;
 mod scans;
 mod sessions;
 mod triage;
@@ -127,6 +128,8 @@ pub fn SecurityPage(section: String) -> Element {
                     triage::FindingsList { key: "{on.slug}", threats: false }
                 } else if on == SECTIONS[2] {
                     triage::FindingsList { key: "{on.slug}", threats: true }
+                } else if on == SECTIONS[3] {
+                    redteam::RedTeaming {}
                 } else if on == SECTIONS[5] {
                     connections::Connections {}
                 } else if on == SECTIONS[6] {

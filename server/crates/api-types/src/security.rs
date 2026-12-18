@@ -212,3 +212,43 @@ pub struct SecurityProvider {
     pub auth: String,
     pub default_url: String,
 }
+
+/// A red-team simulation (`GET /api/security/simulations`, PRD 2.0 §13,
+/// #551). It waits for approval, then runs in a sandboxed session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecuritySimulation {
+    pub id: String,
+    pub project_id: String,
+    pub repo: String,
+    /// Scenario ids.
+    pub scenarios: Vec<String>,
+    /// `pending`, `rejected`, `running`, `done` or `failed`.
+    pub state: String,
+    pub session_id: Option<String>,
+    /// Threats it logged.
+    #[ts(type = "number")]
+    pub threats: i64,
+    pub error: Option<String>,
+    #[ts(type = "number")]
+    pub requested_at: i64,
+    #[ts(type = "number | null")]
+    pub decided_at: Option<i64>,
+    #[ts(type = "number | null")]
+    pub finished_at: Option<i64>,
+}
+
+/// `POST /api/security/simulations`: asks for a simulation of a
+/// repository with these scenarios.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RequestSecuritySimulation {
+    pub project_id: String,
+    pub scenarios: Vec<String>,
+}
+
+/// A scenario a simulation can run (`GET /api/security/scenarios`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityScenario {
+    pub id: String,
+    pub title: String,
+    pub brief: String,
+}

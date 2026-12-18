@@ -154,3 +154,21 @@ fixed version and the lock file it came from. A connection shows its
 status (`new`, `syncing`, `ok`, `error` with the reason), its last sync,
 the findings the last good sync reported, and the provider's rate limit
 when it sends the usual rate limit headers. OAuth providers come later.
+
+## Red teaming (#551)
+
+Red Teaming asks for an adversarial simulation against one repository. You
+pick the repository and one or more scenarios (prompt injection, injection,
+auth bypass, secret exposure, SSRF, supply chain). A request is only saved;
+nothing runs until you press **Approve**, and **Reject** ends it unrun.
+
+An approved simulation opens a session in its own worktree. Its commands are
+confined to that worktree with no network. If the machine has no active
+sandbox, the simulation ends as failed and the agent is never sent anything.
+The agent is told to change, push and fetch nothing and to report each
+weakness as a `THREAT:` line of JSON. When the turn ends, those lines are kept
+as threats in the Threats section, de-duplicated per scenario, title and path.
+
+Host routes: `GET /api/security/scenarios`, `GET`/`POST
+/api/security/simulations`, `POST /api/security/simulations/{id}/approve` and
+`/reject` (409 once decided).

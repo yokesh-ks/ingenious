@@ -19,6 +19,7 @@ pub mod mask;
 pub mod office;
 pub mod packages;
 pub mod projects;
+pub mod red_team;
 pub mod review;
 pub mod review_memory;
 pub mod review_metrics;
