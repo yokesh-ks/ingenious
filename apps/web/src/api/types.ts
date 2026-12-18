@@ -1310,6 +1310,32 @@ allow_unsigned: boolean, };
 
 export type CreateBotRoutine = { name: string, prompt: string, rule: ScheduleRule, };
 
+export type Gateway = { id: string, 
+/**
+ * `telegram`.
+ */
+platform: string, name: string, bot_id: string, 
+/**
+ * Reading and answering messages now.
+ */
+enabled: boolean, 
+/**
+ * The platform account the token belongs to, such as `@ada_bot`.
+ */
+account: string, 
+/**
+ * The last problem reaching the platform, if any.
+ */
+status: string | null, created_at: number, };
+
+export type SaveGateway = { 
+/**
+ * `telegram`; only read when creating.
+ */
+platform: string | null, name: string, bot_id: string, token: string | null, enabled: boolean, };
+
+export type GatewayChat = { chat: string, title: string, session_id: string, last_at: number, };
+
 export type ResponderRule = { keyword: string, bot_id: string, };
 
 export type BotChannel = { id: string, name: string, 

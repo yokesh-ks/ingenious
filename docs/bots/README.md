@@ -142,3 +142,43 @@ Drafts are checked against the Agent Skills format before the card shows:
 at most 64 characters) and a `description` of at most 1,024 characters;
 `license`, `compatibility` (at most 500 characters), `metadata` and
 `allowed-tools` are the only other fields allowed.
+
+## Messaging gateways (#527)
+
+A gateway lets a bot answer people in a messaging app. Telegram is the
+first platform; Discord, Slack, email, WhatsApp and Signal follow (#529,
+#530). Open **Bots → Messaging gateways** to add one.
+
+1. In Telegram, ask BotFather for a new bot and copy the token it gives.
+2. Add a gateway, pick the bot that answers, and paste the token. The host
+   checks the token with Telegram and shows the bot's `@username`. The token
+   is kept in the secret store and never sent back to the app.
+
+While a gateway is on, the server reads its new messages with Telegram's
+long polling, so nothing on this computer has to accept connections from
+the internet. Each Telegram chat continues in its own chat session of the
+bot, in the bot's folder, titled "*Bot* on Telegram: *chat*", with the
+bot's persona, toolsets and skills; you can open that session in the app.
+Messages go through the agent as if typed in the app, so `/init` and
+`/review` work the same. The gateway adds:
+
+| Command | What it does |
+| --- | --- |
+| `/start`, `/help` | Says what the bot can do |
+| `/new` | Starts a new conversation in that chat |
+| `/stop` | Stops the reply being written |
+
+A chat that sends a message while the bot is still answering is told to
+wait or send `/stop`. The gateway page lists each gateway's chats; **Forget**
+does what `/new` does. When Telegram cannot be reached the gateway shows why
+and tries again every few seconds. Removing a bot removes its gateways.
+
+Until pairing lands (#528), anyone who finds the bot's username can write to
+it, so keep the username private and switch the gateway off when not in use.
+
+| API | |
+| --- | --- |
+| `GET`, `POST /api/gateways` | List, or add (`name`, `bot_id`, `token`, `enabled`) |
+| `GET`, `PUT`, `DELETE /api/gateways/{id}` | Read, edit (a missing `token` keeps the stored one), remove |
+| `GET /api/gateways/{id}/chats` | The chats it has answered, newest first |
+| `DELETE /api/gateways/{id}/chats/{chat}` | Forget a chat's conversation |

@@ -160,3 +160,49 @@ pub struct CreateBotRoutine {
     pub prompt: String,
     pub rule: crate::ScheduleRule,
 }
+
+/// A messaging gateway (#527): a platform account, such as a Telegram bot
+/// token, whose messages go to one bot. Each platform chat continues in
+/// its own session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Gateway {
+    pub id: String,
+    /// `telegram`.
+    pub platform: String,
+    pub name: String,
+    pub bot_id: String,
+    /// Reading and answering messages now.
+    pub enabled: bool,
+    /// The platform account the token belongs to, such as `@ada_bot`.
+    pub account: String,
+    /// The last problem reaching the platform, if any.
+    pub status: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/gateways` and `PUT /api/gateways/{id}`. `token` is
+/// needed to create one and kept unchanged when left out of a change; it
+/// is never sent back.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveGateway {
+    /// `telegram`; only read when creating.
+    #[serde(default)]
+    pub platform: Option<String>,
+    pub name: String,
+    pub bot_id: String,
+    #[serde(default)]
+    pub token: Option<String>,
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+/// One platform chat a gateway answers, with the session it continues in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GatewayChat {
+    pub chat: String,
+    pub title: String,
+    pub session_id: String,
+    #[ts(type = "number")]
+    pub last_at: i64,
+}

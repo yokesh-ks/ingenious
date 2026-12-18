@@ -24,6 +24,7 @@ mod exec;
 mod execution;
 mod export;
 mod extensions;
+mod gateways;
 mod github;
 mod gitlab;
 mod highlight;
@@ -65,6 +66,7 @@ mod settings;
 mod share;
 mod skills;
 mod state;
+mod telegram;
 mod terminal;
 mod toolsets;
 mod updates;
@@ -312,6 +314,7 @@ async fn main() -> anyhow::Result<()> {
     let local = Arc::new(local_memory::Local::default());
     local_memory::spawn(state.clone(), local.clone());
     review_watch::spawn(state.clone());
+    gateways::spawn(state.clone());
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
     widgets::load(&state).await;

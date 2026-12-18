@@ -784,7 +784,11 @@ fn text_blocks(content: &[serde_json::Value]) -> String {
 
 /// Sends `prompt` in `session` and waits for the turn to end, answering
 /// the reply's last text.
-async fn run_turn(state: &AppState, session: &str, prompt: &str) -> Result<String, String> {
+pub(crate) async fn run_turn(
+    state: &AppState,
+    session: &str,
+    prompt: &str,
+) -> Result<String, String> {
     if let Err(err) = services::projects::record_message(&state.db, session, prompt).await {
         tracing::warn!(%err, %session, "cannot record the channel's message");
     }

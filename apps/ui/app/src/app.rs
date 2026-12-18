@@ -63,6 +63,8 @@ pub enum Route {
         BotChannels {},
         #[route("/bot-channels/:id")]
         BotChannel { id: String },
+        #[route("/bot-gateways")]
+        BotGateways {},
         #[route("/playbooks")]
         Playbooks {},
         #[route("/artifacts")]
@@ -195,6 +197,11 @@ fn BotChannel(id: ReadSignal<String>) -> Element {
 }
 
 #[component]
+fn BotGateways() -> Element {
+    rsx! { crate::bots::gateways::GatewaysPage {} }
+}
+
+#[component]
 fn Playbooks() -> Element {
     rsx! { crate::playbooks::runner::PlaybooksPage {} }
 }
@@ -281,6 +288,7 @@ mod tests {
             ("/bots/b1", Route::BotChat { id: "b1".into() }),
             ("/bot-channels", Route::BotChannels {}),
             ("/bot-channels/c1", Route::BotChannel { id: "c1".into() }),
+            ("/bot-gateways", Route::BotGateways {}),
             ("/playbooks", Route::Playbooks {}),
             ("/artifacts", Route::Artifacts {}),
             ("/reviewer", Route::Reviewer {}),

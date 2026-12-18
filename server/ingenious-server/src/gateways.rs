@@ -1,0 +1,833 @@
+//! The messaging gateway (PRD 2.0 §9, #527): one local service that
+//! bridges bots to messaging platforms, starting with Telegram.
+//!
+//! A gateway is a platform account, such as a Telegram bot token, whose
+//! messages go to one bot. While it is switched on, the server reads its
+//! new messages and answers each in a session of the bot's: one session per
+//! platform chat, so a conversation carries on where it left off. Messages
+//! go through the agent just as typed in the app, so its slash commands
+//! (`/init`, `/review`) work the same; the gateway adds `/new` to start a
+//! fresh conversation, `/stop` to stop a reply, and `/help`. The token is
+//! kept in the secret store and never sent back.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use api_types::{CreateSessionRequest, Gateway, GatewayChat, SaveGateway};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    routing::{delete, get},
+    Json, Router,
+};
+use db::{
+    bots::BotRow,
+    gateways::{GatewayFields, GatewayRow},
+};
+use tokio::task::AbortHandle;
+
+use crate::telegram::{self, Incoming};
+use crate::{projects::ApiFailure, state::AppState};
+
+/// The platforms a gateway can connect.
+pub const PLATFORMS: &[&str] = &["telegram"];
+/// How long one read waits for a new message.
+const WAIT: Duration = Duration::from_secs(25);
+/// How long to wait after a platform could not be reached.
+const RETRY: Duration = Duration::from_secs(10);
+
+/// What a bot is told when it answers through a gateway.
+pub const GATEWAY_HINT: &str = "You are answering in a messaging app, through Ingenious's \
+     gateway. Reply in plain text without Markdown tables, and keep replies short enough to \
+     read on a phone.";
+
+pub fn router() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/gateways", get(list).post(create))
+        .route("/gateways/{id}", get(read).put(edit).delete(remove))
+        .route("/gateways/{id}/chats", get(chats))
+        .route("/gateways/{id}/chats/{chat}", delete(forget_chat))
+}
+
+fn internal(e: impl ToString) -> ApiFailure {
+    ApiFailure::internal(e.to_string())
+}
+
+fn bad_request(text: impl Into<String>) -> ApiFailure {
+    ApiFailure::new(StatusCode::BAD_REQUEST, text)
+}
+
+fn not_found() -> ApiFailure {
+    ApiFailure::new(StatusCode::NOT_FOUND, "no such gateway")
+}
+
+/// The secret a gateway's token is kept under.
+fn token_name(id: &str) -> String {
+    format!("gateway-token:{id}")
+}
+
+/// The reading tasks running, by gateway.
+fn running() -> &'static Mutex<HashMap<String, AbortHandle>> {
+    static RUNNING: OnceLock<Mutex<HashMap<String, AbortHandle>>> = OnceLock::new();
+    RUNNING.get_or_init(Default::default)
+}
+
+/// The chats a reply is being written for now, as `gateway chat`.
+fn busy() -> &'static Mutex<HashSet<String>> {
+    static BUSY: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    BUSY.get_or_init(Default::default)
+}
+
+fn gateway_of(row: GatewayRow) -> Gateway {
+    Gateway {
+        id: row.id,
+        platform: row.platform,
+        name: row.name,
+        bot_id: row.bot_id,
+        enabled: row.enabled,
+        account: row.account,
+        status: row.status,
+        created_at: row.created_at,
+    }
+}
+
+async fn found(state: &AppState, id: &str) -> Result<GatewayRow, ApiFailure> {
+    db::gateways::get(&state.db, id)
+        .await
+        .map_err(internal)?
+        .ok_or_else(not_found)
+}
+
+async fn token(state: &AppState, id: &str) -> Result<Option<String>, String> {
+    match &state.settings.secrets {
+        Some(store) => store.get(&token_name(id)).await,
+        None => Ok(None),
+    }
+}
+
+async fn list(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Gateway>>, ApiFailure> {
+    let rows = db::gateways::list(&state.db).await.map_err(internal)?;
+    Ok(Json(rows.into_iter().map(gateway_of).collect()))
+}
+
+async fn read(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<Gateway>, ApiFailure> {
+    Ok(Json(gateway_of(found(&state, &id).await?)))
+}
+
+/// Checks a gateway's name and bot, and that a new token works: it
+/// answers the account the token belongs to.
+async fn check(
+    state: &AppState,
+    body: &SaveGateway,
+    api_base: &str,
+) -> Result<Option<String>, ApiFailure> {
+    if body.name.trim().is_empty() {
+        return Err(bad_request("give the gateway a name"));
+    }
+    crate::bots::found(state, &body.bot_id).await?;
+    let Some(token) = body.token.as_deref().map(str::trim) else {
+        return Ok(None);
+    };
+    if token.is_empty() {
+        return Err(bad_request(
+            "give the bot token Telegram's BotFather gave you",
+        ));
+    }
+    if state.settings.secrets.is_none() {
+        return Err(internal("tokens cannot be stored here"));
+    }
+    telegram::account(api_base, token)
+        .await
+        .map(Some)
+        .map_err(|e| bad_request(format!("Telegram did not accept the token: {e}")))
+}
+
+async fn create(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<SaveGateway>,
+) -> Result<(StatusCode, Json<Gateway>), ApiFailure> {
+    let platform = body.platform.as_deref().unwrap_or("telegram");
+    if !PLATFORMS.contains(&platform) {
+        return Err(bad_request(format!(
+            "{platform} is not a platform the gateway knows"
+        )));
+    }
+    if body.token.is_none() {
+        return Err(bad_request(
+            "give the bot token Telegram's BotFather gave you",
+        ));
+    }
+    let api_base = api_base();
+    let account = check(&state, &body, &api_base).await?.unwrap_or_default();
+    let id = crate::bots::uuid_like();
+    if let (Some(store), Some(token)) = (&state.settings.secrets, body.token.as_deref()) {
+        store
+            .set(&token_name(&id), token.trim())
+            .await
+            .map_err(internal)?;
+    }
+    let fields = GatewayFields {
+        platform,
+        name: body.name.trim(),
+        bot_id: &body.bot_id,
+        enabled: body.enabled,
+        api_base: &api_base,
+        account: &account,
+    };
+    db::gateways::add(&state.db, &id, &fields, services::projects::now_ms())
+        .await
+        .map_err(internal)?;
+    restart(state.clone(), &id);
+    Ok((
+        StatusCode::CREATED,
+        Json(gateway_of(found(&state, &id).await?)),
+    ))
+}
+
+/// The Telegram API a new gateway talks to; tests point it at a fake.
+fn api_base() -> String {
+    std::env::var("INGENIOUS_TELEGRAM_API")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| telegram::API.to_owned())
+}
+
+async fn edit(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SaveGateway>,
+) -> Result<Json<Gateway>, ApiFailure> {
+    let before = found(&state, &id).await?;
+    let account = check(&state, &body, &before.api_base)
+        .await?
+        .unwrap_or(before.account.clone());
+    if let (Some(store), Some(token)) = (&state.settings.secrets, body.token.as_deref()) {
+        store
+            .set(&token_name(&id), token.trim())
+            .await
+            .map_err(internal)?;
+    }
+    let fields = GatewayFields {
+        platform: &before.platform,
+        name: body.name.trim(),
+        bot_id: &body.bot_id,
+        enabled: body.enabled,
+        api_base: &before.api_base,
+        account: &account,
+    };
+    db::gateways::update(&state.db, &id, &fields, services::projects::now_ms())
+        .await
+        .map_err(internal)?;
+    restart(state.clone(), &id);
+    Ok(Json(gateway_of(found(&state, &id).await?)))
+}
+
+async fn remove(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    found(&state, &id).await?;
+    forget(&state, &id).await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Stops gateway `id`, and removes it with its chats and token.
+pub(crate) async fn forget(state: &AppState, id: &str) {
+    if let Some(task) = running().lock().unwrap().remove(id) {
+        task.abort();
+    }
+    if let Err(err) = db::gateways::remove(&state.db, id).await {
+        tracing::warn!(%err, gateway = %id, "cannot remove the gateway");
+    }
+    if let Some(store) = &state.settings.secrets {
+        let _ = store.remove(&token_name(id)).await;
+    }
+}
+
+/// Removes bot `bot_id`'s gateways, when the bot is removed.
+pub(crate) async fn forget_bot(state: &AppState, bot_id: &str) {
+    for id in db::gateways::of_bot(&state.db, bot_id)
+        .await
+        .unwrap_or_default()
+    {
+        forget(state, &id).await;
+    }
+}
+
+async fn chats(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<GatewayChat>>, ApiFailure> {
+    found(&state, &id).await?;
+    let rows = db::gateways::chats(&state.db, &id)
+        .await
+        .map_err(internal)?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| GatewayChat {
+                chat: row.chat,
+                title: row.title,
+                session_id: row.session_id,
+                last_at: row.last_at,
+            })
+            .collect(),
+    ))
+}
+
+/// Forgets a chat's conversation, so its next message starts a new one.
+async fn forget_chat(
+    State(state): State<Arc<AppState>>,
+    Path((id, chat)): Path<(String, String)>,
+) -> Result<StatusCode, ApiFailure> {
+    found(&state, &id).await?;
+    db::gateways::forget_chat(&state.db, &id, &chat)
+        .await
+        .map_err(internal)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Starts reading every gateway that is switched on, when the server
+/// starts.
+pub fn spawn(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        for row in db::gateways::list(&state.db).await.unwrap_or_default() {
+            if row.enabled {
+                restart(state.clone(), &row.id);
+            }
+        }
+    });
+}
+
+/// Stops gateway `id`'s reading, and starts it again if it is switched on.
+pub(crate) fn restart(state: Arc<AppState>, id: &str) {
+    let gateway = id.to_owned();
+    let task = tokio::spawn(async move { read_messages(state, gateway).await });
+    if let Some(old) = running()
+        .lock()
+        .unwrap()
+        .insert(id.to_owned(), task.abort_handle())
+    {
+        old.abort();
+    }
+}
+
+/// Reads gateway `id`'s new messages and answers them, until it is
+/// switched off or removed.
+async fn read_messages(state: Arc<AppState>, id: String) {
+    loop {
+        let Ok(Some(gateway)) = db::gateways::get(&state.db, &id).await else {
+            return;
+        };
+        if !gateway.enabled {
+            return;
+        }
+        let token = match token(&state, &id).await {
+            Ok(Some(token)) => token,
+            Ok(None) => {
+                let _ =
+                    db::gateways::set_status(&state.db, &id, Some("its token is missing")).await;
+                return;
+            }
+            Err(err) => {
+                let _ = db::gateways::set_status(&state.db, &id, Some(&err)).await;
+                return;
+            }
+        };
+        match telegram::messages(&gateway.api_base, &token, gateway.last_update, WAIT).await {
+            Ok((incoming, last)) => {
+                if gateway.status.is_some() {
+                    let _ = db::gateways::set_status(&state.db, &id, None).await;
+                }
+                for message in incoming {
+                    take(&state, &gateway, &token, message).await;
+                }
+                if let Some(last) = last {
+                    let _ = db::gateways::set_read(&state.db, &id, last).await;
+                }
+            }
+            Err(err) => {
+                tracing::warn!(gateway = %id, %err, "gateway");
+                let _ = db::gateways::set_status(&state.db, &id, Some(&err)).await;
+                tokio::time::sleep(RETRY).await;
+            }
+        }
+    }
+}
+
+/// Handles one message: a gateway command is answered at once; anything
+/// else is answered by the bot in the background, one reply per chat at a
+/// time.
+async fn take(state: &Arc<AppState>, gateway: &GatewayRow, token: &str, message: Incoming) {
+    let _ = db::gateways::set_read(&state.db, &gateway.id, message.update_id).await;
+    let key = format!("{} {}", gateway.id, message.chat);
+    if let Some(reply) = command_reply(state, gateway, &message, &key).await {
+        send(state, gateway, token, &message.chat, &reply).await;
+        return;
+    }
+    if !busy().lock().unwrap().insert(key.clone()) {
+        let text = "I'm still answering your last message. Send /stop to stop that reply.";
+        send(state, gateway, token, &message.chat, text).await;
+        return;
+    }
+    let state = state.clone();
+    let gateway = gateway.clone();
+    let token = token.to_owned();
+    tokio::spawn(async move {
+        let reply = match converse(&state, &gateway, &message).await {
+            Ok(reply) => reply,
+            Err(err) => format!("I couldn't answer that: {err}"),
+        };
+        busy().lock().unwrap().remove(&key);
+        send(&state, &gateway, &token, &message.chat, &reply).await;
+    });
+}
+
+async fn send(state: &AppState, gateway: &GatewayRow, token: &str, chat: &str, text: &str) {
+    if let Err(err) = telegram::send(&gateway.api_base, token, chat, text).await {
+        tracing::warn!(gateway = %gateway.id, %err, "cannot send a reply");
+        let _ = db::gateways::set_status(&state.db, &gateway.id, Some(&err)).await;
+    }
+}
+
+/// The command `text` is and what follows it, with a Telegram bot name
+/// (`/new@ada_bot`) left off; `None` when it is not a command.
+pub fn command(text: &str) -> Option<(String, &str)> {
+    let text = text.trim();
+    let rest = text.strip_prefix('/')?;
+    let (word, args) = rest
+        .split_once(char::is_whitespace)
+        .map_or((rest, ""), |(w, a)| (w, a.trim()));
+    let word = word.split('@').next().unwrap_or(word);
+    (!word.is_empty()).then(|| (word.to_ascii_lowercase(), args))
+}
+
+/// What the gateway's own commands say, or `None` for a message the bot
+/// answers (other slash commands included, as in the app).
+async fn command_reply(
+    state: &AppState,
+    gateway: &GatewayRow,
+    message: &Incoming,
+    key: &str,
+) -> Option<String> {
+    let (word, _) = command(&message.text)?;
+    let bot = db::bots::bot(&state.db, &gateway.bot_id)
+        .await
+        .ok()
+        .flatten()
+        .map_or_else(|| "this bot".to_owned(), |b| b.name);
+    Some(match word.as_str() {
+        "start" | "help" => help(&bot),
+        "new" => {
+            let _ = db::gateways::forget_chat(&state.db, &gateway.id, &message.chat).await;
+            "Started a new conversation. Your next message begins it.".to_owned()
+        }
+        "stop" => {
+            let session = db::gateways::chat(&state.db, &gateway.id, &message.chat)
+                .await
+                .ok()
+                .flatten();
+            match session {
+                Some(row) if busy().lock().unwrap().contains(key) => {
+                    state.agent.interrupt(&row.session_id);
+                    "Stopped.".to_owned()
+                }
+                _ => "Nothing is running.".to_owned(),
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// What `/help` and `/start` say.
+pub fn help(bot: &str) -> String {
+    format!(
+        "Hi, this is {bot} on Ingenious. Send a message and I'll answer; the conversation \
+         carries on from one message to the next.\n\n\
+         /new starts a new conversation\n\
+         /stop stops the reply being written\n\
+         /init and /review work as in the app\n\
+         /help shows this"
+    )
+}
+
+/// The bot's answer to `message`, in the session its chat continues in.
+async fn converse(
+    state: &AppState,
+    gateway: &GatewayRow,
+    message: &Incoming,
+) -> Result<String, String> {
+    let bot = db::bots::bot(&state.db, &gateway.bot_id)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or("its bot was removed")?;
+    let session = chat_session(state, gateway, &bot, message).await?;
+    crate::bot_channels::run_turn(state, &session, &message.text).await
+}
+
+/// The session chat `message.chat` continues in: the one it had, or a new
+/// one of the bot's, in the bot's folder.
+async fn chat_session(
+    state: &AppState,
+    gateway: &GatewayRow,
+    bot: &BotRow,
+    message: &Incoming,
+) -> Result<String, String> {
+    let now = services::projects::now_ms();
+    if let Ok(Some(row)) = db::gateways::chat(&state.db, &gateway.id, &message.chat).await {
+        if services::projects::get_session(&state.db, &row.session_id)
+            .await
+            .is_ok()
+        {
+            crate::routes::ensure_open(state, &row.session_id).await;
+            let _ = db::gateways::touch_chat(&state.db, &gateway.id, &message.chat, now).await;
+            return Ok(row.session_id);
+        }
+    }
+    let shown = crate::bots::bot_of(state, bot.clone());
+    let request = CreateSessionRequest {
+        model: crate::bot_chat::engine_model(state, bot).or_else(|| shown.model.clone()),
+        approval_mode: Some(shown.approval_mode),
+        ..Default::default()
+    };
+    let (choice, approval_mode) = crate::projects::new_session_choices(state, &request)
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    let folder = PathBuf::from(&bot.folder);
+    std::fs::create_dir_all(&folder)
+        .map_err(|e| format!("cannot use {}: {e}", folder.display()))?;
+    let session_id = db::new_id(&state.db).await.map_err(|e| e.to_string())?;
+    let title = format!("{} on Telegram: {}", bot.name, message.title);
+    db::gateways::add_chat_session(
+        &state.db,
+        &gateway.id,
+        &message.chat,
+        &message.title,
+        &session_id,
+        &title,
+        &bot.folder,
+        Some((
+            choice.provider.as_str(),
+            choice.model.as_str(),
+            choice.effort.as_str(),
+        )),
+        now,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    let session = services::projects::get_session(&state.db, &session_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    let tools = crate::bot_chat::bot_tools(state, &session_id, bot, &folder).await;
+    let told = format!(
+        "{}\n\n{GATEWAY_HINT}",
+        tools.chat_instructions().unwrap_or_default()
+    );
+    let tools = tools.with_chat_instructions(Some(told));
+    crate::projects::start_session(state, session, tools, &choice, approval_mode)
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    Ok(session_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex as StdMutex;
+
+    use axum::routing::post;
+    use serde_json::{json, Value};
+    use tower::ServiceExt;
+
+    use super::*;
+
+    #[test]
+    fn a_command_drops_the_bot_name_and_keeps_what_follows() {
+        assert_eq!(command("/new@ada_bot"), Some(("new".into(), "")));
+        assert_eq!(
+            command(" /Review the diff "),
+            Some(("review".into(), "the diff"))
+        );
+        assert_eq!(command("hello /new"), None);
+        assert_eq!(command("/"), None);
+    }
+
+    #[test]
+    fn help_names_the_commands() {
+        let text = help("Ada");
+        for word in ["Ada", "/new", "/stop", "/init", "/review", "/help"] {
+            assert!(text.contains(word), "{word}");
+        }
+    }
+
+    /// A stand-in for Telegram: it hands out queued messages once and
+    /// records what the bot sends.
+    #[derive(Default)]
+    struct FakeTelegram {
+        queued: StdMutex<Vec<Value>>,
+        sent: StdMutex<Vec<(String, String)>>,
+    }
+
+    async fn fake_telegram(fake: Arc<FakeTelegram>) -> String {
+        async fn method(
+            State(fake): State<Arc<FakeTelegram>>,
+            Path((bot, method)): Path<(String, String)>,
+            Json(body): Json<Value>,
+        ) -> Json<Value> {
+            if bot != "botsecret-token" {
+                return Json(json!({ "ok": false, "description": "Unauthorized" }));
+            }
+            let result = match method.as_str() {
+                "getMe" => {
+                    json!({ "id": 1, "is_bot": true, "first_name": "Ada", "username": "ada_bot" })
+                }
+                "getUpdates" => {
+                    let after = body["offset"].as_i64().unwrap_or(0);
+                    let ready: Vec<Value> = fake
+                        .queued
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .filter(|u| u["update_id"].as_i64().unwrap() >= after)
+                        .cloned()
+                        .collect();
+                    if ready.is_empty() {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
+                    json!(ready)
+                }
+                "sendMessage" => {
+                    fake.sent.lock().unwrap().push((
+                        body["chat_id"].as_str().unwrap_or_default().to_owned(),
+                        body["text"].as_str().unwrap_or_default().to_owned(),
+                    ));
+                    json!({ "message_id": 1 })
+                }
+                _ => return Json(json!({ "ok": false, "description": "Not Found" })),
+            };
+            Json(json!({ "ok": true, "result": result }))
+        }
+        let app = Router::new()
+            .route("/{bot}/{method}", post(method))
+            .with_state(fake);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    fn update(id: i64, chat: i64, name: &str, text: &str) -> Value {
+        json!({ "update_id": id, "message": {
+            "message_id": id, "date": 0, "text": text,
+            "chat": { "id": chat, "type": "private", "first_name": name },
+            "from": { "id": chat, "is_bot": false, "first_name": name },
+        }})
+    }
+
+    /// Records nothing and replies "ok".
+    struct OkModel;
+
+    impl agent::model::ModelClient for OkModel {
+        fn stream(
+            &self,
+            _: agent::model::ModelRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<agent::model::ModelEvent, agent::model::ModelError>>
+        {
+            let (tx, rx) = tokio::sync::mpsc::channel(1);
+            tokio::spawn(async move {
+                let _ = tx
+                    .send(Ok(agent::model::ModelEvent::TextDelta("ok".into())))
+                    .await;
+            });
+            rx
+        }
+    }
+
+    async fn sent_until(fake: &FakeTelegram, count: usize) -> Vec<(String, String)> {
+        for _ in 0..200 {
+            let sent = fake.sent.lock().unwrap().clone();
+            if sent.len() >= count {
+                return sent;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("only {:?} was sent", fake.sent.lock().unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_gateway_answers_each_telegram_chat_in_its_own_session() {
+        crate::test_support::chat_data_dir();
+        let dir = std::env::temp_dir().join(format!("ig-gateways-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pool = db::connect(":memory:").await.unwrap();
+        let secrets =
+            services::secrets::SecretStore::open(pool.clone(), &dir.join("secret.key")).unwrap();
+        let events = services::EventService::new();
+        let state = Arc::new(AppState {
+            db: pool,
+            agent: agent::Agent::new(Arc::new(OkModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: crate::settings::Settings {
+                secrets: Some(secrets),
+                ..Default::default()
+            },
+        });
+        let app = Router::new()
+            .nest("/api", crate::bots::router().merge(router()))
+            .with_state(state.clone());
+        let call = |method: &str, uri: String, body: Value| {
+            let app = app.clone();
+            let request = axum::http::Request::builder()
+                .method(method)
+                .uri(uri)
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(body.to_string()))
+                .unwrap();
+            async move {
+                let res = app.oneshot(request).await.unwrap();
+                let status = res.status();
+                let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+                    .await
+                    .unwrap();
+                (
+                    status,
+                    serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+                )
+            }
+        };
+        let (status, bot) = call(
+            "POST",
+            "/api/bots".into(),
+            json!({ "name": "Ada", "folder": dir.join("ada"), "persona": "I am Ada." }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{bot}");
+        let bot_id = bot["id"].as_str().unwrap().to_owned();
+
+        // A gateway needs a token, and a bot that exists.
+        let (status, _) = call(
+            "POST",
+            "/api/gateways".into(),
+            json!({ "name": "Ada on Telegram", "bot_id": bot_id, "enabled": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, _) = call(
+            "POST",
+            "/api/gateways".into(),
+            json!({ "name": "Ada", "bot_id": "nobody", "token": "x", "enabled": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        // Stored as the create handler would, against the fake Telegram.
+        let fake = Arc::new(FakeTelegram::default());
+        let base = fake_telegram(fake.clone()).await;
+        assert_eq!(
+            telegram::account(&base, "secret-token").await.unwrap(),
+            "@ada_bot"
+        );
+        assert!(telegram::account(&base, "wrong").await.is_err());
+        state
+            .settings
+            .secrets
+            .as_ref()
+            .unwrap()
+            .set(&token_name("g1"), "secret-token")
+            .await
+            .unwrap();
+        let fields = GatewayFields {
+            platform: "telegram",
+            name: "Ada on Telegram",
+            bot_id: &bot_id,
+            enabled: true,
+            api_base: &base,
+            account: "@ada_bot",
+        };
+        db::gateways::add(&state.db, "g1", &fields, 1)
+            .await
+            .unwrap();
+
+        let (status, listed) = call("GET", "/api/gateways".into(), json!(null)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(listed[0]["account"], "@ada_bot");
+        assert!(
+            !listed.to_string().contains("secret-token"),
+            "the token is never sent back"
+        );
+
+        fake.queued.lock().unwrap().extend([
+            update(1, 42, "Grace", "/start"),
+            update(2, 42, "Grace", "Hello"),
+            update(3, 43, "Linus", "Hi there"),
+        ]);
+        restart(state.clone(), "g1");
+        let sent = sent_until(&fake, 3).await;
+        assert!(sent
+            .iter()
+            .any(|(chat, text)| chat == "42" && text.contains("/new")));
+        assert!(sent.contains(&("42".into(), "ok".into())), "{sent:?}");
+        assert!(sent.contains(&("43".into(), "ok".into())), "{sent:?}");
+
+        let (_, chats) = call("GET", "/api/gateways/g1/chats".into(), json!(null)).await;
+        let chats = chats.as_array().unwrap().clone();
+        assert_eq!(chats.len(), 2, "one session per chat");
+        let first = chats.iter().find(|c| c["chat"] == "42").unwrap();
+        assert_eq!(first["title"], "Grace");
+        let session = first["session_id"].as_str().unwrap().to_owned();
+        let stored = services::projects::get_session(&state.db, &session)
+            .await
+            .unwrap();
+        assert_eq!(stored.title, "Ada on Telegram: Grace");
+        let row = db::gateways::get(&state.db, "g1").await.unwrap().unwrap();
+        assert!(row.last_update >= 3, "read messages are not read again");
+
+        // The same chat carries on in its session; /new starts another.
+        fake.queued
+            .lock()
+            .unwrap()
+            .push(update(4, 42, "Grace", "Again"));
+        sent_until(&fake, 4).await;
+        let carried = db::gateways::chat(&state.db, "g1", "42")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(carried.session_id, session);
+        fake.queued
+            .lock()
+            .unwrap()
+            .push(update(5, 42, "Grace", "/new@ada_bot"));
+        let sent = sent_until(&fake, 5).await;
+        assert!(sent
+            .last()
+            .unwrap()
+            .1
+            .starts_with("Started a new conversation"));
+        assert!(db::gateways::chat(&state.db, "g1", "42")
+            .await
+            .unwrap()
+            .is_none());
+
+        // Removing the bot removes its gateway and stops it.
+        let (status, _) = call("DELETE", format!("/api/bots/{bot_id}"), json!(null)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(db::gateways::get(&state.db, "g1").await.unwrap().is_none());
+        assert!(!running().lock().unwrap().contains_key("g1"));
+        assert_eq!(
+            state
+                .settings
+                .secrets
+                .as_ref()
+                .unwrap()
+                .get(&token_name("g1"))
+                .await
+                .unwrap(),
+            None
+        );
+    }
+}

@@ -11,6 +11,7 @@ pub mod code_index;
 pub mod customers;
 pub mod devices;
 pub mod execution;
+pub mod gateways;
 pub mod inbox;
 pub mod model_calls;
 pub mod packages;

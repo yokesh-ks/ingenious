@@ -1489,6 +1489,82 @@
       "source": "b1d42d333905fc8a",
       "status": "draft"
     },
+    "bots.gateways.about": {
+      "source": "e9ce689805ff0f82",
+      "status": "draft"
+    },
+    "bots.gateways.answers": {
+      "source": "f0c6e96e4aebd420",
+      "status": "draft"
+    },
+    "bots.gateways.bot": {
+      "source": "b8f59ef02d2a40d8",
+      "status": "draft"
+    },
+    "bots.gateways.chats": {
+      "source": "66dd6cdcbe0ea0c8",
+      "status": "draft"
+    },
+    "bots.gateways.confirmRemove": {
+      "source": "52a03535263b281f",
+      "status": "draft"
+    },
+    "bots.gateways.edit": {
+      "source": "cb43cf189745b6c3",
+      "status": "draft"
+    },
+    "bots.gateways.empty": {
+      "source": "e4ae71abc48a30c6",
+      "status": "draft"
+    },
+    "bots.gateways.enabled": {
+      "source": "cd112ef0bb04cd0d",
+      "status": "draft"
+    },
+    "bots.gateways.forget": {
+      "source": "7175399dc6314dac",
+      "status": "draft"
+    },
+    "bots.gateways.forgetHint": {
+      "source": "cd34bddae06af241",
+      "status": "draft"
+    },
+    "bots.gateways.new": {
+      "source": "1ed0fa8e0e739852",
+      "status": "draft"
+    },
+    "bots.gateways.noChats": {
+      "source": "1f80b992d0759cd8",
+      "status": "draft"
+    },
+    "bots.gateways.off": {
+      "source": "302cbb19bf9a174a",
+      "status": "draft"
+    },
+    "bots.gateways.on": {
+      "source": "091d5807b5b33550",
+      "status": "draft"
+    },
+    "bots.gateways.title": {
+      "source": "a38ae8b03cb4a64e",
+      "status": "draft"
+    },
+    "bots.gateways.token": {
+      "source": "bccff2f2555fed86",
+      "status": "draft"
+    },
+    "bots.gateways.tokenHint": {
+      "source": "bb636a28418eabfb",
+      "status": "draft"
+    },
+    "bots.gateways.tokenKeep": {
+      "source": "e3b969939188edb8",
+      "status": "draft"
+    },
+    "bots.gateways.trouble": {
+      "source": "b629edce8047965b",
+      "status": "draft"
+    },
     "bots.name": {
       "source": "ef49aec68fd1dc66",
       "status": "draft"
