@@ -1945,6 +1945,42 @@
       "source": "2e0c68be1fa79ae8",
       "status": "draft"
     },
+    "bots.voice.heard": {
+      "source": "053a4618c19713e0",
+      "status": "draft"
+    },
+    "bots.voice.hold": {
+      "source": "3fb4e7c6091d7491",
+      "status": "draft"
+    },
+    "bots.voice.listening": {
+      "source": "41f5ff964409281e",
+      "status": "draft"
+    },
+    "bots.voice.micFailed": {
+      "source": "2c00f7543d1d37b5",
+      "status": "draft"
+    },
+    "bots.voice.notSetUp": {
+      "source": "cb4dade291d29438",
+      "status": "draft"
+    },
+    "bots.voice.provider": {
+      "source": "248bdea8c0452400",
+      "status": "draft"
+    },
+    "bots.voice.sending": {
+      "source": "0d1ec2ca1edf2abf",
+      "status": "draft"
+    },
+    "bots.voice.speakFailed": {
+      "source": "4a57ce4793329ddd",
+      "status": "draft"
+    },
+    "bots.voice.speakReplies": {
+      "source": "8d355b022ef651f1",
+      "status": "draft"
+    },
     "chat.approvalPanel.alwaysAllow": {
       "source": "1c10da6d89fd212d",
       "status": "draft"
@@ -3423,6 +3459,18 @@
     },
     "hostError.skillNotFound": {
       "source": "fe4d18083353df7b",
+      "status": "draft"
+    },
+    "hostError.speechHeardNothing": {
+      "source": "ddc77aa016258b4d",
+      "status": "draft"
+    },
+    "hostError.speechNeedsKey": {
+      "source": "13dff02732b4f36d",
+      "status": "draft"
+    },
+    "hostError.speechNotConfigured": {
+      "source": "2bad759905b1971a",
       "status": "draft"
     },
     "hostError.statsDaysInvalid": {
@@ -7893,10 +7941,6 @@
       "source": "c7e046dd4ee26915",
       "status": "draft"
     },
-    "settings.coming.connectedApps": {
-      "source": "ac0930a0c3842b8f",
-      "status": "draft"
-    },
     "settings.coming.experimental": {
       "source": "88fdc163157b259b",
       "status": "draft"
@@ -9793,6 +9837,10 @@
       "source": "345be9d2d7ce0228",
       "status": "draft"
     },
+    "settings.section.voice": {
+      "source": "47a9f592c61daa59",
+      "status": "draft"
+    },
     "settings.section.webfetch": {
       "source": "47f1c56a3741a96f",
       "status": "draft"
@@ -10115,6 +10163,66 @@
     },
     "settings.usage.weekly": {
       "source": "6dec3c1f0fbed8f1",
+      "status": "draft"
+    },
+    "settings.voice.baseUrl": {
+      "source": "5a681faa9f5649be",
+      "status": "draft"
+    },
+    "settings.voice.custom": {
+      "source": "5f1591975aaf82ef",
+      "status": "draft"
+    },
+    "settings.voice.description": {
+      "source": "a338abcb9441075b",
+      "status": "draft"
+    },
+    "settings.voice.inUse": {
+      "source": "5ecf86beb57c7a2a",
+      "status": "draft"
+    },
+    "settings.voice.key": {
+      "source": "506b6a19d12f414c",
+      "status": "draft"
+    },
+    "settings.voice.keyOptional": {
+      "source": "cc7a3682dd25ae19",
+      "status": "draft"
+    },
+    "settings.voice.keySaved": {
+      "source": "9c52d1d4152985ef",
+      "status": "draft"
+    },
+    "settings.voice.none": {
+      "source": "3310fb8d9fe97e61",
+      "status": "draft"
+    },
+    "settings.voice.off": {
+      "source": "581a6cab71b1c6f1",
+      "status": "draft"
+    },
+    "settings.voice.openai": {
+      "source": "cdf03a02c6b456a3",
+      "status": "draft"
+    },
+    "settings.voice.openaiHint": {
+      "source": "6a1932f533ae4956",
+      "status": "draft"
+    },
+    "settings.voice.provider": {
+      "source": "b6c189b005d1a78c",
+      "status": "draft"
+    },
+    "settings.voice.speakModel": {
+      "source": "170c66089887d918",
+      "status": "draft"
+    },
+    "settings.voice.transcribeModel": {
+      "source": "c30155333d7b06a0",
+      "status": "draft"
+    },
+    "settings.voice.voice": {
+      "source": "47a9f592c61daa59",
       "status": "draft"
     },
     "settings.webfetch.allow": {

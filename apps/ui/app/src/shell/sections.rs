@@ -120,7 +120,7 @@ pub const DEFAULT_SETTINGS: &str = "appearance";
 /// The settings pages, in sidebar order: the sections of PRD 2.0 §15, with
 /// the pages that predate it (skills, plugins, GitHub, archived sessions)
 /// beside the section they belong to.
-pub const SETTINGS: [SettingsPage; 37] = [
+pub const SETTINGS: [SettingsPage; 38] = [
     SettingsPage {
         slug: "preferences",
         label: "settings.section.preferences",
@@ -234,6 +234,11 @@ pub const SETTINGS: [SettingsPage; 37] = [
     SettingsPage {
         slug: "connected-apps",
         label: "settings.section.connectedApps",
+        coming: None,
+    },
+    SettingsPage {
+        slug: "voice",
+        label: "settings.section.voice",
         coming: None,
     },
     SettingsPage {

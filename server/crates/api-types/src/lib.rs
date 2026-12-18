@@ -21,6 +21,7 @@ mod search;
 mod searxng;
 mod security;
 mod sharing;
+mod speech;
 mod toolsets;
 mod usage;
 mod widgets;
@@ -61,6 +62,7 @@ pub use search::*;
 pub use searxng::*;
 pub use security::*;
 pub use sharing::*;
+pub use speech::*;
 pub use toolsets::*;
 pub use usage::*;
 pub use widgets::*;
@@ -3415,6 +3417,10 @@ pub fn typescript_bindings() -> String {
         ConnectorKey::decl(&cfg),
         ConnectorAuthorize::decl(&cfg),
         ConnectorSettings::decl(&cfg),
+        SpeechSettings::decl(&cfg),
+        SaveSpeechSettings::decl(&cfg),
+        SpeechText::decl(&cfg),
+        BotVoiceReply::decl(&cfg),
         PluginCatalogue::decl(&cfg),
         CataloguePlugin::decl(&cfg),
         InstallPluginRequest::decl(&cfg),

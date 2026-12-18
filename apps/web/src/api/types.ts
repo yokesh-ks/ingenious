@@ -1418,6 +1418,49 @@ export type ConnectorAuthorize = { url: string, };
 
 export type ConnectorSettings = { ask_every_time: boolean, };
 
+export type SpeechSettings = { 
+/**
+ * `openai`, `custom`, or `None` when voice is not set up.
+ */
+provider: string | null, 
+/**
+ * The provider's name as the app shows it.
+ */
+name: string | null, 
+/**
+ * A custom provider's OpenAI-compatible address, such as
+ * `http://127.0.0.1:8000/v1`.
+ */
+base_url: string, transcribe_model: string, speak_model: string, voice: string, 
+/**
+ * Whether the provider has a key to use: OpenAI's saved key, or a
+ * custom provider's own.
+ */
+key_saved: boolean, };
+
+export type SaveSpeechSettings = { provider: string | null, base_url: string, transcribe_model: string, speak_model: string, voice: string, 
+/**
+ * A custom provider's key; `None` keeps the saved one, empty removes
+ * it.
+ */
+key: string | null, };
+
+export type SpeechText = { text: string, };
+
+export type BotVoiceReply = { heard: string, reply: string, 
+/**
+ * The speech provider's name.
+ */
+provider: string, 
+/**
+ * The reply spoken, as base64 MP3, when speaking was asked for.
+ */
+audio: string | null, 
+/**
+ * Why the reply could not be spoken, when it was asked for.
+ */
+speak_error: string | null, };
+
 export type PluginCatalogue = { 
 /**
  * The registry read, when one is set (`INGENIOUS_REGISTRY`).

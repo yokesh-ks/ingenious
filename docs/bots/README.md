@@ -361,3 +361,24 @@ API: `GET /api/connectors`, `PUT /api/connectors/{id}/client`,
 `POST /api/connectors/{id}/authorize`, `GET /api/connectors/callback`,
 `POST /api/connectors/{id}/key`, `PUT /api/connectors/{id}/settings`,
 `DELETE /api/connectors/{id}`.
+
+## Voice (#535)
+
+Hold **Hold to talk** above a bot's chat to speak to it, and let go to send.
+The recording is turned into text by the speech provider, sent to the bot's
+chat like a typed message, and the bot's reply comes back once its turn
+ends. With **Speak replies** on, the reply is played back too.
+
+Voice needs a speech provider, chosen in Settings → Voice, and the bar
+names the one in use:
+
+- **OpenAI** uses the OpenAI key saved in Settings → Providers
+  (`gpt-4o-mini-transcribe` and `gpt-4o-mini-tts` by default).
+- **OpenAI-compatible server** is any server with `/audio/transcriptions`
+  and `/audio/speech`, such as one running on this machine, with an
+  optional key of its own (`whisper-1` and `tts-1` by default).
+
+With no provider set up, the bar says where to choose one. The host's
+routes are `GET`/`PUT /api/speech`, `PUT /api/speech/transcribe?format=`,
+`GET /api/speech/speak?text=` (MP3), and
+`PUT /api/bots/{id}/voice?format=&speak=` for a spoken turn.

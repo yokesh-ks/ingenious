@@ -28,6 +28,7 @@ pub mod rules;
 mod search;
 pub mod skills;
 mod usage;
+pub mod voice;
 mod web_fetch;
 mod widgets;
 
@@ -172,6 +173,7 @@ pub fn SettingsView(section: String) -> Element {
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
         "search" => rsx! { search::SearchSection {} },
         "connected-apps" => rsx! { connected_apps::ConnectedAppsSection {} },
+        "voice" => rsx! { voice::VoiceSection {} },
         "widgets" => rsx! { widgets::WidgetsSection {} },
         "usage" => rsx! { usage::UsageSettingsSection {} },
         "reviewer" => rsx! { crate::reviewer::ReviewerConfigSection {} },

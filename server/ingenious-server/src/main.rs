@@ -78,6 +78,7 @@ mod share;
 mod signal;
 mod skills;
 mod slack;
+mod speech;
 mod state;
 mod telegram;
 mod terminal;

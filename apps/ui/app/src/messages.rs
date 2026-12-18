@@ -67,6 +67,9 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("connector_needs_client", "hostError.connectorNeedsClient"),
     ("connector_key_refused", "hostError.connectorKeyRefused"),
     ("connector_no_key", "hostError.connectorNoKey"),
+    ("speech_not_configured", "hostError.speechNotConfigured"),
+    ("speech_needs_key", "hostError.speechNeedsKey"),
+    ("speech_heard_nothing", "hostError.speechHeardNothing"),
     ("widget_key_invalid", "hostError.widgetKeyInvalid"),
     (
         "artifact_tool_not_approved",

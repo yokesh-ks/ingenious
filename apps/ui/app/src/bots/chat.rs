@@ -3,7 +3,8 @@
 //! chat, with streaming replies, tool rows and approval cards. A Security
 //! Bot's chat on Free or Starter shows the upgrade banner and keeps its
 //! input disabled (#553). The bot's routines (#523), what it has learned
-//! (#531) and its audit log (#533) show above its chat.
+//! (#531) and its audit log (#533) show above its chat, with push-to-talk
+//! (#535) just above it.
 
 use dioxus::prelude::*;
 use protocol::types::{Bot, SecurityBotAccess, Session};
@@ -81,6 +82,9 @@ pub fn BotChatPage(id: ReadSignal<String>) -> Element {
                 Opening::Open(_) => rsx! {
                     if locked {
                         div { class: "px-4 pt-3", crate::security::UpgradeBanner {} }
+                    }
+                    if !locked {
+                        crate::bots::voice::BotVoice { bot_id: id() }
                     }
                     div { class: "flex min-h-0 flex-1 flex-col",
                         SessionPage { session_id, chat: true, locked }

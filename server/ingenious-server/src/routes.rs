@@ -88,6 +88,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::bot_memory::router())
         .merge(crate::bot_audit::router())
         .merge(crate::connectors::router())
+        .merge(crate::speech::router())
         .merge(crate::whatsapp::router())
         .merge(crate::bot_routines::router())
         .merge(crate::toolsets::router())

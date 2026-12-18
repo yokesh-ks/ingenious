@@ -10,3 +10,4 @@ pub mod gateways;
 pub mod memory;
 pub mod roster;
 pub mod routines;
+pub mod voice;
