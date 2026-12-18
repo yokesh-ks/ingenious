@@ -20,6 +20,10 @@ pub struct BotRow {
     pub session_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Where its commands run (#532): `container` or `host`.
+    pub computer: String,
+    /// The container's image; `None` uses the default one.
+    pub computer_image: Option<String>,
 }
 
 /// What a bot is saved with; its id and times are the store's.
@@ -33,10 +37,25 @@ pub struct BotFields<'a> {
     pub approval_mode: &'a str,
     pub engine: &'a str,
     pub connected_apps: &'a str,
+    /// `container` or `host`; empty means `container`.
+    pub computer: &'a str,
+    pub computer_image: Option<&'a str>,
 }
 
 const COLUMNS: &str = "id, name, persona, model_provider, model_name, model_effort, folder, \
-     approval_mode, engine, connected_apps, session_id, created_at, updated_at";
+     approval_mode, engine, connected_apps, session_id, created_at, updated_at, computer, \
+     computer_image";
+
+/// Where a bot's commands run unless it says otherwise.
+pub const CONTAINER: &str = "container";
+
+fn computer_of<'a>(bot: &BotFields<'a>) -> &'a str {
+    if bot.computer.is_empty() {
+        CONTAINER
+    } else {
+        bot.computer
+    }
+}
 
 /// Adds a bot with the id given, so its folder can be named after it.
 pub async fn add_bot(
@@ -50,8 +69,9 @@ pub async fn add_bot(
         .map_or((None, None, None), |(p, m, e)| (Some(p), Some(m), Some(e)));
     sqlx::query(
         "INSERT INTO bots (id, name, persona, model_provider, model_name, model_effort, folder, \
-           approval_mode, engine, connected_apps, created_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+           approval_mode, engine, connected_apps, created_at, updated_at, computer, \
+           computer_image) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12, ?13)",
     )
     .bind(id)
     .bind(bot.name)
@@ -64,6 +84,8 @@ pub async fn add_bot(
     .bind(bot.engine)
     .bind(bot.connected_apps)
     .bind(now)
+    .bind(computer_of(bot))
+    .bind(bot.computer_image)
     .execute(pool)
     .await?;
     Ok(())
@@ -82,7 +104,7 @@ pub async fn update_bot(
     let done = sqlx::query(
         "UPDATE bots SET name = ?2, persona = ?3, model_provider = ?4, model_name = ?5, \
            model_effort = ?6, folder = ?7, approval_mode = ?8, engine = ?9, \
-           connected_apps = ?10, updated_at = ?11 \
+           connected_apps = ?10, updated_at = ?11, computer = ?12, computer_image = ?13 \
          WHERE id = ?1",
     )
     .bind(id)
@@ -96,6 +118,8 @@ pub async fn update_bot(
     .bind(bot.engine)
     .bind(bot.connected_apps)
     .bind(now)
+    .bind(computer_of(bot))
+    .bind(bot.computer_image)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() == 1)
@@ -131,6 +155,37 @@ pub async fn set_bot_session(
         .execute(pool)
         .await?;
     Ok(())
+}
+
+/// The bot that works in session `session_id`: its own chat, a gateway
+/// chat or a channel's session (#532).
+pub async fn owner_of_session(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<Option<BotRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM bots WHERE session_id = ?1 \
+         OR id IN (SELECT g.bot_id FROM gateway_chats c JOIN gateways g ON g.id = c.gateway_id \
+                   WHERE c.session_id = ?1) \
+         OR id IN (SELECT bot_id FROM bot_channel_sessions WHERE session_id = ?1) \
+         LIMIT 1"
+    ))
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// Every session bot `bot_id` works in.
+pub async fn sessions_of_bot(pool: &SqlitePool, bot_id: &str) -> Result<Vec<String>, DbError> {
+    Ok(sqlx::query_scalar(
+        "SELECT session_id FROM bots WHERE id = ?1 AND session_id IS NOT NULL \
+         UNION SELECT c.session_id FROM gateway_chats c JOIN gateways g ON g.id = c.gateway_id \
+               WHERE g.bot_id = ?1 \
+         UNION SELECT session_id FROM bot_channel_sessions WHERE bot_id = ?1",
+    )
+    .bind(bot_id)
+    .fetch_all(pool)
+    .await?)
 }
 
 /// The bot whose chat session is `session_id`, if any (#519).
@@ -222,6 +277,7 @@ mod tests {
             approval_mode: "ask",
             engine: "ingenious",
             connected_apps: "github,slack",
+            ..Default::default()
         };
         add_bot(&pool, "b1", &fields, 1).await.unwrap();
         add_bot(
@@ -259,6 +315,24 @@ mod tests {
         );
         assert_eq!((b1.created_at, b1.updated_at), (1, 5));
         assert_eq!(b1.session_id.as_deref(), Some("s1"));
+        assert_eq!(b1.computer, CONTAINER, "a bot starts in a container");
+        let on_host = BotFields {
+            computer: "host",
+            computer_image: Some("rust:1.85"),
+            ..edited
+        };
+        update_bot(&pool, "b1", &on_host, 6).await.unwrap();
+        let b1 = bot(&pool, "b1").await.unwrap().unwrap();
+        assert_eq!(
+            (b1.computer.as_str(), b1.computer_image.as_deref()),
+            ("host", Some("rust:1.85"))
+        );
+        assert_eq!(
+            owner_of_session(&pool, "s1").await.unwrap().unwrap().id,
+            "b1"
+        );
+        assert!(owner_of_session(&pool, "s2").await.unwrap().is_none());
+        assert_eq!(sessions_of_bot(&pool, "b1").await.unwrap(), ["s1"]);
 
         assert!(remove_bot(&pool, "b1").await.unwrap());
         assert!(!remove_bot(&pool, "b1").await.unwrap());

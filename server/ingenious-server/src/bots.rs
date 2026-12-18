@@ -121,6 +121,8 @@ pub(crate) fn bot_of(state: &AppState, row: BotRow) -> Bot {
         session_id: row.session_id,
         created_at: row.created_at,
         updated_at: row.updated_at,
+        computer: row.computer,
+        computer_image: row.computer_image,
     }
 }
 
@@ -141,6 +143,9 @@ struct Checked {
     approval_mode: ApprovalMode,
     engine: String,
     apps: String,
+    computer: Option<String>,
+    computer_image: Option<String>,
+    host_ok: bool,
 }
 
 fn check(body: SaveBot) -> Result<Checked, ApiFailure> {
@@ -188,10 +193,31 @@ fn check(body: SaveBot) -> Result<Checked, ApiFailure> {
         approval_mode: body.approval_mode,
         engine,
         apps: apps.join(","),
+        computer: body.computer,
+        computer_image: body.computer_image,
+        host_ok: body.host_ok,
     })
 }
 
-fn fields<'a>(checked: &'a Checked, folder: &'a str) -> BotFields<'a> {
+/// The computer `checked` asks for, from what bot `before` had.
+fn computer(
+    checked: &Checked,
+    before: Option<&BotRow>,
+) -> Result<crate::bot_computer::Computer, ApiFailure> {
+    crate::bot_computer::choose(
+        checked.computer.as_deref(),
+        checked.computer_image.as_deref(),
+        checked.host_ok,
+        &checked.engine,
+        before,
+    )
+}
+
+fn fields<'a>(
+    checked: &'a Checked,
+    folder: &'a str,
+    computer: &'a crate::bot_computer::Computer,
+) -> BotFields<'a> {
     BotFields {
         name: &checked.name,
         persona: &checked.persona,
@@ -203,6 +229,8 @@ fn fields<'a>(checked: &'a Checked, folder: &'a str) -> BotFields<'a> {
         approval_mode: checked.approval_mode.as_str(),
         engine: &checked.engine,
         connected_apps: &checked.apps,
+        computer: &computer.kind,
+        computer_image: computer.image.as_deref(),
     }
 }
 
@@ -245,6 +273,7 @@ async fn create_bot(
     Json(body): Json<SaveBot>,
 ) -> Result<(StatusCode, Json<Bot>), ApiFailure> {
     let checked = check(body)?;
+    let computer = computer(&checked, None)?;
     let id = uuid_like();
     let folder = checked
         .folder
@@ -253,7 +282,7 @@ async fn create_bot(
     make_folder(&folder)?;
     let folder = folder.display().to_string();
     let now = services::projects::now_ms();
-    db::bots::add_bot(&state.db, &id, &fields(&checked, &folder), now)
+    db::bots::add_bot(&state.db, &id, &fields(&checked, &folder, &computer), now)
         .await
         .map_err(internal)?;
     let row = found(&state, &id).await?;
@@ -269,6 +298,7 @@ async fn edit_bot(
 ) -> Result<Json<Bot>, ApiFailure> {
     let row = found(&state, &id).await?;
     let checked = check(body)?;
+    let computer = computer(&checked, Some(&row))?;
     crate::security_bot::check_edit(&state, &id, checked.approval_mode).await?;
     let folder = match &checked.folder {
         Some(folder) => {
@@ -278,7 +308,7 @@ async fn edit_bot(
         None => row.folder.clone(),
     };
     let now = services::projects::now_ms();
-    db::bots::update_bot(&state.db, &id, &fields(&checked, &folder), now)
+    db::bots::update_bot(&state.db, &id, &fields(&checked, &folder, &computer), now)
         .await
         .map_err(internal)?;
     if let Some(session) = row.session_id.as_deref() {
@@ -294,6 +324,7 @@ async fn edit_bot(
     }
     let edited = found(&state, &id).await?;
     crate::bot_chat::follow_bot(&state, &row, &edited).await;
+    crate::bot_computer::follow(&state, &row, &edited).await;
     Ok(Json(bot_of(&state, edited)))
 }
 
@@ -372,6 +403,81 @@ mod tests {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    #[tokio::test]
+    async fn a_bot_works_in_a_container_until_allowed_onto_this_computer() {
+        let (app, state) = app().await;
+        let app = app.merge(
+            Router::new()
+                .nest("/api", crate::bot_computer::router())
+                .with_state(state.clone()),
+        );
+        let (status, computers) = call(&app, "GET", "/api/bots/computers", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            computers["default_image"],
+            crate::bot_computer::DEFAULT_IMAGE
+        );
+        assert_eq!(computers["idle_minutes"], 30);
+
+        let (_, made) = call(&app, "POST", "/api/bots", Some(json!({"name": "Ada"}))).await;
+        assert_eq!(made["computer"], "container");
+        let id = made["id"].as_str().unwrap().to_owned();
+        let session = "bot-session";
+        db::bots::set_bot_session(&state.db, &id, Some(session))
+            .await
+            .unwrap();
+        let backend = crate::execution::session_backend(&state, session).await;
+        assert_eq!(
+            backend.map(|b| b.image).as_deref(),
+            Some(crate::bot_computer::DEFAULT_IMAGE)
+        );
+
+        // This computer needs the person to accept the warning.
+        let (status, refused) = call(
+            &app,
+            "PUT",
+            &format!("/api/bots/{id}"),
+            Some(json!({"name": "Ada", "computer": "host"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["code"], "bot_host_needs_consent", "{refused}");
+        let (_, moved) = call(
+            &app,
+            "PUT",
+            &format!("/api/bots/{id}"),
+            Some(json!({"name": "Ada", "computer": "host", "host_ok": true})),
+        )
+        .await;
+        assert_eq!(moved["computer"], "host");
+        assert!(crate::execution::session_backend(&state, session)
+            .await
+            .is_none());
+        // Editing other fields keeps it there.
+        let (_, kept) = call(
+            &app,
+            "PUT",
+            &format!("/api/bots/{id}"),
+            Some(json!({"name": "Ada Lovelace"})),
+        )
+        .await;
+        assert_eq!(kept["computer"], "host");
+
+        let (_, back) = call(
+            &app,
+            "PUT",
+            &format!("/api/bots/{id}"),
+            Some(json!({"name": "Ada", "computer": "container", "computer_image": "rust:1.85"})),
+        )
+        .await;
+        assert_eq!(
+            (&back["computer"], &back["computer_image"]),
+            (&json!("container"), &json!("rust:1.85"))
+        );
+        let backend = crate::execution::session_backend(&state, session).await;
+        assert_eq!(backend.map(|b| b.image).as_deref(), Some("rust:1.85"));
     }
 
     #[tokio::test]

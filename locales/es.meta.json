@@ -1449,6 +1449,42 @@
       "source": "d87201a32dd54dce",
       "status": "draft"
     },
+    "bots.computer.cliNeedsHost": {
+      "source": "ac38d7efdd1b7e81",
+      "status": "draft"
+    },
+    "bots.computer.container": {
+      "source": "2fe839f776ce9705",
+      "status": "draft"
+    },
+    "bots.computer.containerHint": {
+      "source": "a29abd235345ed38",
+      "status": "draft"
+    },
+    "bots.computer.host": {
+      "source": "ecde5d00901ea5aa",
+      "status": "draft"
+    },
+    "bots.computer.hostOk": {
+      "source": "61710fe1750eefca",
+      "status": "draft"
+    },
+    "bots.computer.hostWarning": {
+      "source": "b5699e5d3649fb6d",
+      "status": "draft"
+    },
+    "bots.computer.image": {
+      "source": "a62a0c6ae208ae55",
+      "status": "draft"
+    },
+    "bots.computer.label": {
+      "source": "ba1e8892999bb878",
+      "status": "draft"
+    },
+    "bots.computer.noDocker": {
+      "source": "3781e4a977736f98",
+      "status": "draft"
+    },
     "bots.confirmRemove": {
       "source": "eae6f0938fe9b98c",
       "status": "draft"
@@ -3119,6 +3155,14 @@
     },
     "hostError.artifactToolUnknown": {
       "source": "ce12d64c6c0da8e7",
+      "status": "draft"
+    },
+    "hostError.botEngineNeedsHost": {
+      "source": "da925780b3aa22cb",
+      "status": "draft"
+    },
+    "hostError.botHostNeedsConsent": {
+      "source": "706a1e5b1011e97f",
       "status": "draft"
     },
     "hostError.confirmRestore": {

@@ -104,8 +104,12 @@ async fn refresh_open_sessions(state: &AppState, project_id: &str) {
     }
 }
 
-/// The Docker backend for the session's project, if it chose one.
+/// The Docker backend for the session: its bot's computer (#532) when a
+/// bot works in it, otherwise its project's, if it chose one.
 pub(crate) async fn session_backend(state: &AppState, session_id: &str) -> Option<DockerBackend> {
+    if let Some(bot) = crate::bot_computer::owner(state, session_id).await {
+        return crate::bot_computer::backend(&bot, session_id);
+    }
     let project_id = projects::get_session(&state.db, session_id)
         .await
         .ok()?

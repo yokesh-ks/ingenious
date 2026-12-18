@@ -29,6 +29,38 @@ A bot stores the PRD fields:
 Host routes: `GET`/`POST /api/bots`, `GET`/`PUT`/`DELETE /api/bots/{id}`
 and `GET /api/bots/engines`. The table is `bots` (migration 0550).
 
+## A bot's computer (#532)
+
+Every session a bot works in (its own chat, a channel's session and a
+gateway chat) runs its commands on the bot's **computer**:
+
+- **Isolated container** (the default). Commands run in a Docker container
+  built on the execution backend of #516: only the session's folders are
+  mounted, at the same paths, and there is no network. The image is
+  `buildpack-deps:bookworm` unless the bot names another, such as
+  `rust:1.85`. The container sleeps (stops and removes itself) after 30
+  minutes without a command and wakes on the next one; editing the bot's
+  computer stops its containers at once. If Docker isn't running, the
+  bot's commands fail and say why. A bot in a container never falls back to
+  this computer.
+- **This computer**. Commands run in the usual sandbox on this computer.
+  Moving a bot here needs an explicit opt-in: the form shows a warning that
+  the bot can then read, change and delete anything the account can, and
+  the request must carry `host_ok: true`, or it is refused with
+  `bot_host_needs_consent`. A bot already on this computer stays there when
+  edited without asking again.
+
+A CLI engine (#520) runs its own tools on this computer, so a bot on one
+must use this computer (`bot_engine_needs_host` otherwise). Bots on a CLI
+engine from before this change were moved to this computer by migration
+0566, since that is where they already ran.
+
+`SaveBot` takes `computer` (`container` or `host`), `computer_image` (empty
+for the default; left out keeps it) and `host_ok`; `Bot` returns
+`computer` and `computer_image`. `GET /api/bots/computers` says whether
+Docker answers here, the default image and how long a container waits
+before it sleeps.
+
 ## Chat (#519)
 
 **Chat** on a roster row opens the bot's own chat at `/bots/<id>`. The

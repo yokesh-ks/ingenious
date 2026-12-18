@@ -1246,7 +1246,16 @@ state: string,
 /**
  * The bot's chat session, once it has one.
  */
-session_id: string | null, created_at: number, updated_at: number, };
+session_id: string | null, created_at: number, updated_at: number, 
+/**
+ * Where the bot's commands run (#532): `container`, a Docker
+ * container that sleeps when idle, or `host`, this computer.
+ */
+computer: string, 
+/**
+ * The container's image; `None` uses the default one.
+ */
+computer_image: string | null, };
 
 export type SaveBot = { name: string, persona: string, model: SessionModel | null, 
 /**
@@ -1257,13 +1266,44 @@ folder: string | null, approval_mode: ApprovalMode,
 /**
  * Left out, `ingenious`.
  */
-engine: string | null, connected_apps: Array<string>, };
+engine: string | null, connected_apps: Array<string>, 
+/**
+ * `container` or `host` (#532). Left out, a new bot gets a container
+ * and an edited one keeps what it has. A bot on a CLI engine must use
+ * `host`, since the tool runs on this computer.
+ */
+computer: string | null, 
+/**
+ * The container's image, such as `rust:1.85`; empty uses the default
+ * one, and leaving it out of a change keeps it.
+ */
+computer_image: string | null, 
+/**
+ * Needed to move a bot onto this computer: the person has seen the
+ * warning that it can then change anything their account can.
+ */
+host_ok: boolean, };
 
 export type BotEngine = { id: string, name: string, 
 /**
  * False when the engine cannot run on this machine.
  */
 available: boolean, };
+
+export type BotComputers = { 
+/**
+ * Whether Docker answers here; without it a bot in a container cannot
+ * run commands, and never falls back to this computer.
+ */
+docker_available: boolean, 
+/**
+ * The image a container uses when the bot names none.
+ */
+default_image: string, 
+/**
+ * Minutes a container sleeps after, with no command run in it.
+ */
+idle_minutes: number, };
 
 export type PluginCatalogue = { 
 /**

@@ -412,6 +412,8 @@ mod tests {
             session_id: None,
             created_at: 0,
             updated_at: 0,
+            computer: "container".into(),
+            computer_image: None,
         };
         assert!(instructions(&bot).starts_with("You are Ada, a teammate"));
         bot.persona = "Be brief.".into();
@@ -439,6 +441,15 @@ mod tests {
         )
         .await;
         assert_eq!(status, reqwest::StatusCode::BAD_REQUEST);
+        // It runs on this computer, so the bot must be allowed there (#532).
+        let (status, refused) = send(
+            Method::POST,
+            &format!("{api}/bots"),
+            json!({ "name": "Cli", "folder": folder, "engine": format!("custom:{}", cli.display()) }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::BAD_REQUEST);
+        assert!(refused.to_string().contains("CLI engine"), "{refused}");
         let (status, bot) = send(
             Method::POST,
             &format!("{api}/bots"),
@@ -446,6 +457,8 @@ mod tests {
                 "name": "Cli",
                 "folder": folder,
                 "engine": format!("custom:{}", cli.display()),
+                "computer": "host",
+                "host_ok": true,
             }),
         )
         .await;

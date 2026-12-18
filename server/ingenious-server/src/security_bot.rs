@@ -210,6 +210,7 @@ async fn bot_for(state: &AppState, repo: &str) -> Result<BotRow, ApiFailure> {
         approval_mode: ApprovalMode::Ask.as_str(),
         engine: crate::bots::DEFAULT_ENGINE,
         connected_apps: "",
+        ..Default::default()
     };
     let now = services::projects::now_ms();
     db::bots::add_bot(&state.db, &id, &fields, now)

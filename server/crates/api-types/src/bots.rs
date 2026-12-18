@@ -32,6 +32,17 @@ pub struct Bot {
     pub created_at: i64,
     #[ts(type = "number")]
     pub updated_at: i64,
+    /// Where the bot's commands run (#532): `container`, a Docker
+    /// container that sleeps when idle, or `host`, this computer.
+    #[serde(default = "container")]
+    pub computer: String,
+    /// The container's image; `None` uses the default one.
+    #[serde(default)]
+    pub computer_image: Option<String>,
+}
+
+fn container() -> String {
+    "container".to_owned()
 }
 
 /// Body of `POST /api/bots` and `PUT /api/bots/{id}`.
@@ -53,6 +64,32 @@ pub struct SaveBot {
     pub engine: Option<String>,
     #[serde(default)]
     pub connected_apps: Vec<String>,
+    /// `container` or `host` (#532). Left out, a new bot gets a container
+    /// and an edited one keeps what it has. A bot on a CLI engine must use
+    /// `host`, since the tool runs on this computer.
+    #[serde(default)]
+    pub computer: Option<String>,
+    /// The container's image, such as `rust:1.85`; empty uses the default
+    /// one, and leaving it out of a change keeps it.
+    #[serde(default)]
+    pub computer_image: Option<String>,
+    /// Needed to move a bot onto this computer: the person has seen the
+    /// warning that it can then change anything their account can.
+    #[serde(default)]
+    pub host_ok: bool,
+}
+
+/// Where bots' computers can run (`GET /api/bots/computers`, #532).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BotComputers {
+    /// Whether Docker answers here; without it a bot in a container cannot
+    /// run commands, and never falls back to this computer.
+    pub docker_available: bool,
+    /// The image a container uses when the bot names none.
+    pub default_image: String,
+    /// Minutes a container sleeps after, with no command run in it.
+    #[ts(type = "number")]
+    pub idle_minutes: i64,
 }
 
 /// An engine a bot can run on (`GET /api/bots/engines`).

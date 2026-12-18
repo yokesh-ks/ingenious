@@ -2,7 +2,7 @@
 //! remove one (#518).
 
 use dioxus::prelude::*;
-use protocol::types::{ApprovalMode, Bot, BotEngine, ModelCatalog, SaveBot};
+use protocol::types::{ApprovalMode, Bot, BotComputers, BotEngine, ModelCatalog, SaveBot};
 use transport::{Connector, DefaultConnector};
 
 use crate::ai_elements::dot_matrix::{DotMatrix, DotMatrixState};
@@ -21,6 +21,14 @@ const BOTS: &str = "/api/bots";
 const ENGINES: &str = "/api/bots/engines";
 // i18n: not translatable (host paths).
 const MODELS: &str = "/api/models";
+// i18n: not translatable (host paths).
+const COMPUTERS: &str = "/api/bots/computers";
+// i18n: not translatable (computers the host takes, #532).
+const CONTAINER: &str = "container";
+// i18n: not translatable (computers the host takes, #532).
+const HOST: &str = "host";
+const WARNING: &str =
+    "rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive";
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 const BADGE: &str = "inline-flex items-center rounded-md bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground";
@@ -55,6 +63,21 @@ fn approval_key(mode: ApprovalMode) -> &'static str {
         .iter()
         .find(|(m, ..)| *m == mode)
         .map_or("lib.approvalMode.ask", |(.., key)| *key)
+}
+
+/// The label key of where a bot's commands run.
+pub fn computer_key(computer: &str) -> &'static str {
+    if computer == HOST {
+        "bots.computer.host"
+    } else {
+        "bots.computer.container"
+    }
+}
+
+/// Whether saving moves the bot onto this computer, which needs the
+/// person to accept the warning.
+pub fn moves_to_host(before: Option<&str>, chosen: &str) -> bool {
+    chosen == HOST && before != Some(HOST)
 }
 
 /// App ids from what the user typed: split on commas and spaces.
@@ -189,6 +212,7 @@ fn BotRow(
                 span { class: SMALL, {state} }
                 span { class: BADGE, {engine} }
                 span { class: BADGE, {t(approval_key(bot.approval_mode))} }
+                span { class: BADGE, {t(computer_key(&bot.computer))} }
                 div { class: "ml-auto flex items-center gap-2",
                     Link { class: PRIMARY, to: Route::BotChat { id: bot.id.clone() },
                         {t("bots.chat.open")}
@@ -250,6 +274,19 @@ fn BotForm(
             .map(|b| b.connected_apps.join(", "))
             .unwrap_or_default()
     });
+    let before_computer = bot.as_ref().map(|b| b.computer.clone());
+    let mut computer = use_signal(|| {
+        before_computer
+            .clone()
+            .unwrap_or_else(|| CONTAINER.to_owned())
+    });
+    let mut image = use_signal(|| {
+        bot.as_ref()
+            .and_then(|b| b.computer_image.clone())
+            .unwrap_or_default()
+    });
+    let mut host_ok = use_signal(|| false);
+    let (computers, _) = use_load::<BotComputers>(COMPUTERS);
     let saved_model = bot.as_ref().and_then(|b| b.model.clone());
     let mut own_model = use_signal(|| saved_model.is_some());
     let start = catalog
@@ -277,6 +314,9 @@ fn BotForm(
                 engine: Some(engine_value(&chosen_engine, &custom_path()))
                     .filter(|e| !e.is_empty()),
                 connected_apps: parse_apps(&apps()),
+                computer: Some(computer()),
+                computer_image: (computer() == CONTAINER).then(|| image().trim().to_owned()),
+                host_ok: host_ok(),
             };
             let editing = existing.as_ref().map(|b| b.id.clone());
             spawn(async move {
@@ -304,6 +344,17 @@ fn BotForm(
         t("bots.new")
     };
     let label = title.clone();
+    let on_host = computer() == HOST;
+    let needs_consent = moves_to_host(before_computer.as_deref(), &computer());
+    let (docker_missing, default_image, idle) = match computers() {
+        Load::Ready(c) => (
+            !c.docker_available,
+            c.default_image.clone(),
+            c.idle_minutes.to_string(),
+        ),
+        _ => (false, String::new(), String::new()),
+    };
+    let cli_engine = chosen_engine != engines.first().map(|e| e.id.clone()).unwrap_or_default();
     rsx! {
         form { "aria-label": label, class: "flex flex-col gap-3 rounded-md border p-4", onsubmit: save,
             h2 { class: "font-medium", {title} }
@@ -375,6 +426,39 @@ fn BotForm(
                             value: "{custom_path}",
                             oninput: move |e| custom_path.set(e.value()),
                         }
+                    }
+                }
+            }
+            div { class: "flex flex-col gap-1.5 text-sm",
+                label { class: "flex flex-col gap-1",
+                    {t("bots.computer.label")}
+                    select { class: SELECT, value: "{computer}", onchange: move |e| computer.set(e.value()),
+                        option { value: CONTAINER, selected: !on_host, {t("bots.computer.container")} }
+                        option { value: HOST, selected: on_host, {t("bots.computer.host")} }
+                    }
+                }
+                if on_host {
+                    p { class: WARNING, {t("bots.computer.hostWarning")} }
+                    if needs_consent {
+                        label { class: "flex items-center gap-2",
+                            input { r#type: "checkbox", required: true, checked: host_ok(), onchange: move |e| host_ok.set(e.checked()) }
+                            {t("bots.computer.hostOk")}
+                        }
+                    }
+                } else {
+                    span { class: SMALL, {tf("bots.computer.containerHint", &[("minutes", &idle)])} }
+                    input {
+                        class: "{INPUT} font-mono",
+                        placeholder: default_image,
+                        "aria-label": t("bots.computer.image"),
+                        value: "{image}",
+                        oninput: move |e| image.set(e.value()),
+                    }
+                    if docker_missing {
+                        p { class: WARNING, {t("bots.computer.noDocker")} }
+                    }
+                    if cli_engine {
+                        p { class: SMALL, {t("bots.computer.cliNeedsHost")} }
                     }
                 }
             }
@@ -450,6 +534,16 @@ fn engine_label(engines: &[BotEngine], saved: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_moving_onto_this_computer_asks_for_consent() {
+        assert!(moves_to_host(None, "host"));
+        assert!(moves_to_host(Some("container"), "host"));
+        assert!(!moves_to_host(Some("host"), "host"));
+        assert!(!moves_to_host(None, "container"));
+        assert_eq!(computer_key("host"), "bots.computer.host");
+        assert_eq!(computer_key("container"), "bots.computer.container");
+    }
 
     #[test]
     fn a_custom_engine_keeps_its_path() {

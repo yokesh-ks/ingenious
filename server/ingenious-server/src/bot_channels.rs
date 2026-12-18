@@ -849,6 +849,8 @@ mod tests {
             session_id: None,
             created_at: 0,
             updated_at: 0,
+            computer: "container".into(),
+            computer_image: None,
         }
     }
 
