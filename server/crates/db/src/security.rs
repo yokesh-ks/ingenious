@@ -682,6 +682,15 @@ pub async fn security_bot_repo(pool: &SqlitePool, bot_id: &str) -> Result<Option
     )
 }
 
+/// Every repository's Security Bot, by repository.
+pub async fn security_bots(pool: &SqlitePool) -> Result<Vec<(String, String)>, DbError> {
+    Ok(
+        sqlx::query_as("SELECT repo, bot_id FROM security_bots ORDER BY repo")
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

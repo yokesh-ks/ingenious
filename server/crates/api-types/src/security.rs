@@ -263,3 +263,27 @@ pub struct AskSecurityBot {
     #[serde(default)]
     pub finding_id: Option<String>,
 }
+
+/// A repository's Security Bot (#552).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityBotEntry {
+    pub repo: String,
+    pub bot_id: String,
+}
+
+/// Who may ask the Security Bot (`GET /api/security/bot`, PRD 2.0 §13,
+/// #553): the plan saved in settings, whether it unlocks the bot, the
+/// plans to choose from, and each repository's bot.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityBotAccess {
+    pub plan: String,
+    pub unlocked: bool,
+    pub plans: Vec<String>,
+    pub bots: Vec<SecurityBotEntry>,
+}
+
+/// Saves the plan (`PUT /api/security/plan`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetSecurityPlan {
+    pub plan: String,
+}

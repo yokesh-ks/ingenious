@@ -1,9 +1,11 @@
 //! A bot's chat (#519): opens the bot's own chat, made the first time with
 //! its persona, model, folder and approval mode, and shows it like any
-//! chat, with streaming replies, tool rows and approval cards.
+//! chat, with streaming replies, tool rows and approval cards. A Security
+//! Bot's chat on Free or Starter shows the upgrade banner and keeps its
+//! input disabled (#553).
 
 use dioxus::prelude::*;
-use protocol::types::{Bot, Session};
+use protocol::types::{Bot, SecurityBotAccess, Session};
 
 use crate::app::Route;
 use crate::host::use_host;
@@ -49,6 +51,8 @@ pub fn BotChatPage(id: ReadSignal<String>) -> Element {
             }
         });
     });
+    let (access, _) = use_load::<SecurityBotAccess>(crate::security::bot_access_path());
+    let locked = matches!(access(), Load::Ready(seen) if crate::security::locked_bot(&seen, &id()));
     let name = match bot() {
         Load::Ready(bot) => Some(bot.name),
         _ => None,
@@ -71,8 +75,11 @@ pub fn BotChatPage(id: ReadSignal<String>) -> Element {
                     div { class: "p-4", Failure { text: Some(why) } }
                 },
                 Opening::Open(_) => rsx! {
+                    if locked {
+                        div { class: "px-4 pt-3", crate::security::UpgradeBanner {} }
+                    }
                     div { class: "flex min-h-0 flex-1 flex-col",
-                        SessionPage { session_id, chat: true }
+                        SessionPage { session_id, chat: true, locked }
                     }
                 },
             }

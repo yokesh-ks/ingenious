@@ -1211,6 +1211,12 @@ export type SecurityScenario = { id: string, title: string, brief: string, };
 
 export type AskSecurityBot = { repo: string | null, finding_id: string | null, };
 
+export type SecurityBotEntry = { repo: string, bot_id: string, };
+
+export type SecurityBotAccess = { plan: string, unlocked: boolean, plans: Array<string>, bots: Array<SecurityBotEntry>, };
+
+export type SetSecurityPlan = { plan: string, };
+
 export type Bot = { id: string, name: string, 
 /**
  * How the bot behaves and speaks; its system instruction.

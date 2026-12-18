@@ -6,11 +6,14 @@
 use dioxus::prelude::*;
 use protocol::types::{SecurityOverview, SeverityCounts};
 
+mod bot;
 mod connections;
 mod redteam;
 mod scans;
 mod sessions;
 mod triage;
+
+pub use bot::{UpgradeBanner, locked_bot};
 
 use crate::app::Route;
 use crate::i18n::{count, t, tf, tn};
@@ -92,6 +95,11 @@ pub fn section(slug: &str) -> SecuritySection {
         .unwrap_or(SECTIONS[0])
 }
 
+/// Where the host says who may ask the Security Bot (#553).
+pub fn bot_access_path() -> &'static str {
+    bot::ACCESS
+}
+
 /// The Overview's address.
 pub fn overview_slug() -> String {
     SECTIONS[0].slug.to_owned()
@@ -130,6 +138,8 @@ pub fn SecurityPage(section: String) -> Element {
                     triage::FindingsList { key: "{on.slug}", threats: true }
                 } else if on == SECTIONS[3] {
                     redteam::RedTeaming {}
+                } else if on == SECTIONS[4] {
+                    bot::SecurityBotSection {}
                 } else if on == SECTIONS[5] {
                     connections::Connections {}
                 } else if on == SECTIONS[6] {

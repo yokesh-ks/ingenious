@@ -27,7 +27,13 @@ use components::icon::{Icon, IconType};
 /// One session, live: the transcript follows it and the composer sends to
 /// it. A chat offers the quick-answer toggle; a project session doesn't.
 #[component]
-pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool) -> Element {
+pub fn SessionPage(
+    session_id: ReadSignal<String>,
+    #[props(default)] chat: bool,
+    /// Keep the composer disabled, as a locked Security Bot's chat is (#553).
+    #[props(default)]
+    locked: bool,
+) -> Element {
     let host = use_host();
     let live = use_live_session(session_id);
     let busy = live.state.read().running;
@@ -98,6 +104,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                             key: "{session_id}",
                             busy,
                             quick_answer: chat,
+                            disabled: locked,
                             onsend: move |out: Outgoing| live.send(&send_host, out.text, out.tools),
                             onstop: move |_| live.stop(&host),
                             model: models.control(),

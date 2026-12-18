@@ -5,8 +5,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    AskSecurityBot, Bot, LinkFindingWorkItem, SecurityFinding, SecuritySession, SetFindingStatus,
-    WorkItem,
+    AskSecurityBot, Bot, LinkFindingWorkItem, SecurityBotAccess, SecurityFinding, SecuritySession,
+    SetFindingStatus, WorkItem,
 };
 
 use super::scans::{severity_style, short_name};
@@ -15,7 +15,7 @@ use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::{relative, t, tf, tn};
 use crate::messages::host_error;
-use crate::settings::{Failure, GHOST, Load, OUTLINE, PRIMARY, SELECT};
+use crate::settings::{Failure, GHOST, Load, OUTLINE, PRIMARY, SELECT, use_load};
 
 // i18n: not translatable (host paths).
 const FINDINGS: &str = "/api/security/findings";
@@ -289,6 +289,8 @@ fn FindingDetail(
             busy.set(false);
         });
     };
+    let (access, _) = use_load::<SecurityBotAccess>(super::bot::ACCESS);
+    let bot_locked = matches!(access(), Load::Ready(seen) if !seen.unlocked);
     let ask_host = host.clone();
     let ask_id = id.clone();
     let ask_bot = move |_| {
@@ -361,11 +363,14 @@ fn FindingDetail(
                         button { class: PRIMARY, r#type: "button", disabled: busy(), onclick: fix,
                             {t("security.detail.fixWithIngenious")}
                         }
-                        button { class: OUTLINE, r#type: "button", disabled: busy(), onclick: ask_bot,
+                        button { class: OUTLINE, r#type: "button", disabled: busy() || bot_locked, onclick: ask_bot,
                             {t("security.detail.askBot")}
                         }
                     }
                     p { class: NOTE, {t("security.detail.askBotAbout")} }
+                    if bot_locked {
+                        super::bot::UpgradeBanner {}
+                    }
                 }
             }
             section { class: "flex flex-col gap-2 rounded-md border p-3", "aria-label": t("security.detail.triage"),

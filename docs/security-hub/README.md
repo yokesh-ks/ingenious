@@ -193,3 +193,16 @@ it.
 The bot suggests dismissing a finding but never does it; you decide in the
 Findings list. `POST /api/security/bot` takes `{ "repo": "/path" }` or
 `{ "finding_id": "…" }` and answers the bot.
+
+## Plan gating (#553)
+
+The Security Bot comes with the Pro, Team and Enterprise plans. The plan is a
+setting, chosen in the Security Bot section (`PUT /api/security/plan` with
+`{ "plan": "free" | "starter" | "pro" | "team" | "enterprise" }`); nothing
+saved means Free. `GET /api/security/bot` answers the plan, whether it
+unlocks the bot, and each repository's bot.
+
+On Free and Starter an upgrade banner shows in the Security Bot section, in
+a finding's detail and in the bot's chat. The Open and Ask buttons and the
+chat's input are disabled, and the host refuses `POST /api/security/bot`
+with 403. Past chats can still be read.

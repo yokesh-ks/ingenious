@@ -5217,6 +5217,14 @@
       "source": "280bcbc8dee89ae4",
       "status": "draft"
     },
+    "security.bot.noRepositories": {
+      "source": "4059f9e4392d9d69",
+      "status": "draft"
+    },
+    "security.bot.open": {
+      "source": "f087b50535f701bc",
+      "status": "draft"
+    },
     "security.connection.add": {
       "source": "5b9fbd476c3fe80c",
       "status": "draft"
@@ -5487,6 +5495,42 @@
     },
     "security.page.sections": {
       "source": "f7e1e304bfe99949",
+      "status": "draft"
+    },
+    "security.plan.about": {
+      "source": "c6ae603098ef8751",
+      "status": "draft"
+    },
+    "security.plan.banner": {
+      "source": "00f8ac2a12ba8e72",
+      "status": "draft"
+    },
+    "security.plan.bannerTitle": {
+      "source": "aa806f0e2c87c17c",
+      "status": "draft"
+    },
+    "security.plan.enterprise": {
+      "source": "7be2df39f727faa2",
+      "status": "draft"
+    },
+    "security.plan.free": {
+      "source": "a6895584d61478fb",
+      "status": "draft"
+    },
+    "security.plan.label": {
+      "source": "11801b4b60084cc5",
+      "status": "draft"
+    },
+    "security.plan.pro": {
+      "source": "8e067719f45b0458",
+      "status": "draft"
+    },
+    "security.plan.starter": {
+      "source": "3fd6cf99e3f6c454",
+      "status": "draft"
+    },
+    "security.plan.team": {
+      "source": "24b1dafb1b20370c",
       "status": "draft"
     },
     "security.scan.branch": {

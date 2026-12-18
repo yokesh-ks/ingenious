@@ -3,14 +3,20 @@
 //! helps triage them, answers questions and writes fixes. It always asks
 //! before it changes a file or runs a command, so a fix it writes applies
 //! only once approved. Its chat is the bot's chat, so it is kept.
+//!
+//! The bot comes with paid plans (#553): the plan is a setting, and on
+//! Free and Starter the host refuses to open or ask the bot, while its
+//! kept chats can still be read.
 
 use std::sync::Arc;
 
-use api_types::{ApprovalMode, AskSecurityBot, Bot};
+use api_types::{
+    ApprovalMode, AskSecurityBot, Bot, SecurityBotAccess, SecurityBotEntry, SetSecurityPlan,
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::post,
+    routing::{post, put},
     Json, Router,
 };
 use db::bots::{BotFields, BotRow};
@@ -18,7 +24,73 @@ use db::bots::{BotFields, BotRow};
 use crate::{projects::ApiFailure, state::AppState};
 
 pub fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/security/bot", post(ask))
+    Router::new()
+        .route("/security/bot", post(ask).get(access))
+        .route("/security/plan", put(set_plan))
+}
+
+/// The setting that keeps the plan.
+const PLAN: &str = "plan";
+
+/// The plans, cheapest first.
+// The host's own names, not labels.
+pub const PLANS: [&str; 5] = ["free", "starter", "pro", "team", "enterprise"];
+
+/// The plan nothing has been saved for.
+const DEFAULT_PLAN: &str = "free";
+
+/// Whether `plan` unlocks the Security Bot: every paid plan above Starter.
+pub fn unlocks(plan: &str) -> bool {
+    matches!(plan, "pro" | "team" | "enterprise")
+}
+
+/// The saved plan, or Free.
+async fn plan(state: &AppState) -> String {
+    match db::get_setting(&state.db, PLAN).await {
+        Ok(Some(plan)) if PLANS.contains(&plan.as_str()) => plan,
+        Ok(_) => DEFAULT_PLAN.to_owned(),
+        Err(err) => {
+            tracing::warn!(%err, "cannot read the plan");
+            DEFAULT_PLAN.to_owned()
+        }
+    }
+}
+
+async fn access_now(state: &AppState) -> Result<SecurityBotAccess, ApiFailure> {
+    let plan = plan(state).await;
+    let bots = db::security::security_bots(&state.db)
+        .await
+        .map_err(internal)?
+        .into_iter()
+        .map(|(repo, bot_id)| SecurityBotEntry { repo, bot_id })
+        .collect();
+    Ok(SecurityBotAccess {
+        unlocked: unlocks(&plan),
+        plan,
+        plans: PLANS.iter().map(|p| (*p).to_owned()).collect(),
+        bots,
+    })
+}
+
+/// `GET /api/security/bot`: the plan, whether it unlocks the bot, and
+/// each repository's bot.
+async fn access(State(state): State<Arc<AppState>>) -> Result<Json<SecurityBotAccess>, ApiFailure> {
+    Ok(Json(access_now(&state).await?))
+}
+
+/// `PUT /api/security/plan`: saves the plan.
+async fn set_plan(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<SetSecurityPlan>,
+) -> Result<Json<SecurityBotAccess>, ApiFailure> {
+    let chosen = body.plan.trim().to_lowercase();
+    if !PLANS.contains(&chosen.as_str()) {
+        return Err(bad_request(format!("unknown plan {chosen:?}")));
+    }
+    db::set_setting(&state.db, PLAN, &chosen)
+        .await
+        .map_err(internal)?;
+    Ok(Json(access_now(&state).await?))
 }
 
 /// The most findings a chat is told about.
@@ -166,6 +238,12 @@ async fn ask(
     State(state): State<Arc<AppState>>,
     Json(body): Json<AskSecurityBot>,
 ) -> Result<Json<Bot>, ApiFailure> {
+    if !unlocks(&plan(&state).await) {
+        return Err(ApiFailure::new(
+            StatusCode::FORBIDDEN,
+            "the Security Bot comes with the Pro, Team and Enterprise plans",
+        ));
+    }
     let finding = match body.finding_id.as_deref() {
         Some(id) => Some(crate::security::found(&state, id).await?),
         None => None,
@@ -252,6 +330,12 @@ mod tests {
     }
 
     #[test]
+    fn only_paid_plans_above_starter_unlock_the_bot() {
+        let unlocked: Vec<_> = PLANS.iter().filter(|p| unlocks(p)).collect();
+        assert_eq!(unlocked, [&"pro", &"team", &"enterprise"]);
+    }
+
+    #[test]
     fn names_stay_within_the_roster_limit() {
         assert_eq!(name_for("/src/shop"), "Security Bot (shop)");
         let long = format!("/src/{}", "a".repeat(80));
@@ -297,6 +381,29 @@ mod tests {
                 .body(Body::from(body.to_string()))
                 .unwrap()
         };
+        let locked = app
+            .clone()
+            .oneshot(ask(serde_json::json!({ "repo": repo_text })))
+            .await
+            .unwrap();
+        assert_eq!(
+            locked.status(),
+            StatusCode::FORBIDDEN,
+            "Free has no Security Bot"
+        );
+        for (plan, status) in [("gold", StatusCode::BAD_REQUEST), ("pro", StatusCode::OK)] {
+            let saved = app
+                .clone()
+                .oneshot(
+                    Request::put("/api/security/plan")
+                        .header("content-type", "application/json")
+                        .body(Body::from(serde_json::json!({ "plan": plan }).to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(saved.status(), status);
+        }
         let first = app
             .clone()
             .oneshot(ask(serde_json::json!({ "repo": repo_text })))
@@ -317,6 +424,11 @@ mod tests {
         let context = findings_context(&state, bot).await.unwrap();
         assert!(context.contains("Old lodash"));
         assert!(!context.contains("Elsewhere"));
+        let seen = access_now(&state).await.unwrap();
+        assert!(seen.unlocked);
+        assert_eq!(seen.plan, "pro");
+        assert_eq!(seen.bots.len(), 1);
+        assert_eq!(seen.bots[0].bot_id, bot.id);
         assert!(check_edit(&state, &bot.id, ApprovalMode::FullAuto)
             .await
             .is_err());
