@@ -3,7 +3,10 @@
 //! where a program on this machine registers tools of its own over
 //! JSON-RPC.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use agent::{extensions::rpc, toolsets};
 use api_types::{Toolset, ToolsetChoice};
@@ -12,8 +15,8 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Path, State,
     },
-    http::StatusCode,
-    response::Response,
+    http::{HeaderMap, StatusCode, Uri},
+    response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
@@ -33,7 +36,13 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/bots/{id}/toolsets", get(bot_choice).put(save_bot_choice))
         .route("/tool-bridge", get(bridge))
+        .route("/browser-bridge", get(browser_bridge))
 }
+
+/// Where the browser extension offers its tab to the agent (#583).
+pub const BROWSER_BRIDGE_PATH: &str = "/api/browser-bridge";
+/// The name the browser extension's bridge registers under.
+pub const BROWSER_BRIDGE: &str = "browser";
 
 fn internal(err: impl std::fmt::Display) -> ApiFailure {
     ApiFailure::internal(err.to_string())
@@ -230,7 +239,56 @@ const MAX_BRIDGE_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
 async fn bridge(upgrade: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
     upgrade
         .max_message_size(MAX_BRIDGE_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve_bridge(socket, state))
+        .on_upgrade(move |socket| serve_bridge(socket, state, None))
+}
+
+/// `GET /api/browser-bridge`: the tool bridge for the browser extension
+/// (#583), which registers its tab's tools as `browser`. It needs a paired
+/// device's token that may chat, even from this machine, and every action
+/// the agent takes there is recorded with the device in the Remote Control
+/// audit log.
+async fn browser_bridge(
+    upgrade: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
+    let device = match crate::pairing::token_of(&headers, &uri) {
+        Some(token) => crate::pairing::chat_device(&state, &token).await,
+        None => None,
+    };
+    let Some(device) = device else {
+        return ApiFailure::new(
+            StatusCode::UNAUTHORIZED,
+            "the browser bridge needs a paired device's token that may chat",
+        )
+        .code("token_required")
+        .into_response();
+    };
+    upgrade
+        .max_message_size(MAX_BRIDGE_MESSAGE_BYTES)
+        .on_upgrade(move |socket| serve_bridge(socket, state, Some(device)))
+}
+
+/// What an action the agent took in the browser is recorded as: the tool
+/// and the address it went to, if any.
+fn action_of(call: &Value) -> Option<(u64, String)> {
+    let id = call["id"].as_u64()?;
+    let tool = call["params"]["tool"].as_str()?;
+    let path = match call["params"]["arguments"]["url"].as_str() {
+        Some(url) => format!("browser/{tool} {url}"),
+        None => format!("browser/{tool}"),
+    };
+    Some((id, path))
+}
+
+/// The status an answer is recorded with: 200 when the action was done.
+fn status_of(answer: &Value) -> u16 {
+    if answer.get("error").is_some() || answer["result"]["is_error"].as_bool() == Some(true) {
+        500
+    } else {
+        200
+    }
 }
 
 fn rpc_result(id: &Value, result: Value) -> String {
@@ -246,6 +304,7 @@ fn take(
     state: &AppState,
     outgoing: &mpsc::UnboundedSender<String>,
     current: &mut Option<Arc<rpc::RpcBridge>>,
+    only: Option<&str>,
     text: &str,
 ) -> Option<String> {
     let Ok(message) = serde_json::from_str::<Value>(text) else {
@@ -261,6 +320,11 @@ fn take(
     };
     match method {
         "register" => match rpc::parse_register(&message["params"]) {
+            Ok((name, _)) if only.is_some_and(|only| only != name) => Some(rpc_error(
+                &id,
+                -32602,
+                &format!("this bridge registers as {:?}", only.unwrap_or_default()),
+            )),
             Ok((name, defs)) => {
                 let bridge = match current.take() {
                     Some(same) if same.name() == name => same,
@@ -289,14 +353,33 @@ fn take(
     }
 }
 
-async fn serve_bridge(mut socket: WebSocket, state: Arc<AppState>) {
+async fn serve_bridge(
+    mut socket: WebSocket,
+    state: Arc<AppState>,
+    device: Option<db::devices::DeviceRow>,
+) {
     let (outgoing, mut to_send) = mpsc::unbounded_channel::<String>();
     let mut current: Option<Arc<rpc::RpcBridge>> = None;
+    let only = device.as_ref().map(|_| BROWSER_BRIDGE);
+    // The browser's actions still waiting for an answer, to record.
+    let mut acting: HashMap<u64, String> = HashMap::new();
     loop {
         tokio::select! {
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Text(text))) => {
-                    if let Some(reply) = take(&state, &outgoing, &mut current, &text) {
+                    if let Some(device) = &device {
+                        if let Ok(answer) = serde_json::from_str::<Value>(&text) {
+                            let done = answer.get("method").is_none()
+                                .then(|| answer["id"].as_u64())
+                                .flatten()
+                                .and_then(|id| acting.remove(&id));
+                            if let Some(path) = done {
+                                let method = axum::http::Method::from_bytes(b"ACT").unwrap();
+                                crate::remote_control::audit(&state, device, &method, &path, status_of(&answer)).await;
+                            }
+                        }
+                    }
+                    if let Some(reply) = take(&state, &outgoing, &mut current, only, &text) {
                         if socket.send(Message::Text(reply.into())).await.is_err() {
                             break;
                         }
@@ -306,6 +389,11 @@ async fn serve_bridge(mut socket: WebSocket, state: Arc<AppState>) {
                 Some(Ok(_)) => {}
             },
             Some(call) = to_send.recv() => {
+                if device.is_some() {
+                    if let Some((id, path)) = serde_json::from_str(&call).ok().as_ref().and_then(action_of) {
+                        acting.insert(id, path);
+                    }
+                }
                 if socket.send(Message::Text(call.into())).await.is_err() {
                     break;
                 }
@@ -653,5 +741,104 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         panic!("the bridge's tools stayed after it disconnected");
+    }
+
+    #[tokio::test]
+    async fn the_browser_bridge_needs_a_chat_device_and_records_each_action() {
+        let (addr, state) = start(Arc::default()).await;
+        let url = format!("ws://{addr}/api/browser-bridge");
+        assert!(
+            tokio_tungstenite::connect_async(url.clone()).await.is_err(),
+            "the browser bridge opened without a token"
+        );
+
+        let token = "browser-token";
+        let hash = crate::pairing::token_hash(token);
+        db::devices::add_device(&state.db, "d1", "Chrome", "extension", &hash, 1)
+            .await
+            .unwrap();
+        assert!(
+            tokio_tungstenite::connect_async(format!("{url}?access_token={token}"))
+                .await
+                .is_err(),
+            "a device that may not chat opened the browser bridge"
+        );
+        db::devices::set_capabilities(&state.db, "d1", "chat")
+            .await
+            .unwrap();
+        let (mut ws, _) = tokio_tungstenite::connect_async(format!("{url}?access_token={token}"))
+            .await
+            .unwrap();
+
+        // It registers only as the browser.
+        let register = |id: u64, name: &str| {
+            WsMessage::Text(
+                json!({
+                    "jsonrpc": "2.0", "id": id, "method": "register",
+                    "params": { "name": name, "tools": [{
+                        "name": "navigate",
+                        "description": "Open an address in the tab",
+                        "always_ask": true,
+                        "input_schema": { "type": "object", "properties": { "url": { "type": "string" } } }
+                    }] }
+                })
+                .to_string()
+                .into(),
+            )
+        };
+        ws.send(register(1, "notes")).await.unwrap();
+        let refused = next(&mut ws).await;
+        assert_eq!(refused["error"]["code"], -32602, "{refused}");
+        ws.send(register(2, BROWSER_BRIDGE)).await.unwrap();
+        let registered = next(&mut ws).await;
+        assert_eq!(
+            registered["result"]["toolset"], "rpc:browser",
+            "{registered}"
+        );
+        let name = registered["result"]["tools"][0]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let tools = state.agent.extensions().tools();
+        let tool = tools.get(&name).unwrap();
+        assert!(tool.always_ask, "navigating should ask every time");
+        let ToolSource::Rpc { bridge, tool } = &tool.source else {
+            panic!("not a bridge tool");
+        };
+
+        let (_keep, cancelled) = tokio::sync::watch::channel(false);
+        let call = tokio::spawn({
+            let bridge = bridge.clone();
+            let tool = tool.clone();
+            async move {
+                bridge
+                    .call_tool(&tool, json!({ "url": "https://example.com/" }), cancelled)
+                    .await
+            }
+        });
+        let asked = next(&mut ws).await;
+        ws.send(WsMessage::Text(
+            json!({ "jsonrpc": "2.0", "id": asked["id"], "result": { "output": "opened" } })
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+        assert_eq!(call.await.unwrap().output, "opened");
+
+        let mut audit = Vec::new();
+        for _ in 0..200 {
+            audit = db::devices::recent_audit(&state.db, 10).await.unwrap();
+            if !audit.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let entry = audit.first().expect("the action was recorded");
+        assert_eq!(entry.device_id, "d1");
+        assert_eq!(entry.method, "ACT");
+        assert_eq!(entry.path, "browser/navigate https://example.com/");
+        assert_eq!(entry.status, 200);
+        ws.close(None).await.unwrap();
     }
 }

@@ -72,6 +72,8 @@ pub struct ExtensionTool {
     pub source: ToolSource,
     /// The toolset it belongs to, such as `mcp:github` (#526).
     pub toolset: &'static str,
+    /// Asked about before every call in every approval mode (#583).
+    pub always_ask: bool,
 }
 
 /// The tools extensions add, as one model request sees them.
@@ -321,6 +323,7 @@ impl Extensions {
                     description: intern(&def.description),
                     input_schema: def.input_schema,
                 },
+                always_ask: def.always_ask,
                 source: ToolSource::Rpc {
                     bridge: bridge.clone(),
                     tool: def.name,
@@ -537,6 +540,7 @@ fn plugin_tools(plugin: &plugins::Plugin) -> Vec<ExtensionTool> {
                 command: tool.command.clone(),
             },
             toolset: intern(&crate::toolsets::plugin(&plugin.id)),
+            always_ask: false,
         })
         .collect()
 }
@@ -557,6 +561,7 @@ fn mcp_tools(server: &str, client: Arc<mcp::McpClient>) -> Vec<ExtensionTool> {
                 tool: tool.name.clone(),
             },
             toolset: intern(&crate::toolsets::mcp(server)),
+            always_ask: false,
         })
         .collect()
 }

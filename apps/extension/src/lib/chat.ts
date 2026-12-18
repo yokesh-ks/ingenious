@@ -77,6 +77,33 @@ export async function sendMessage(
   }
 }
 
+export type Decision = "approve" | "deny";
+
+/** Answers the approval a run waits on (docs/protocol/agent-events.md). */
+export async function answerApproval(
+  fetcher: Fetch,
+  pairing: Pairing,
+  session: string,
+  callId: string,
+  decision: Decision,
+): Promise<{ ok: true } | Failure> {
+  try {
+    const response = await fetcher(
+      `${pairing.host}/api/sessions/${encodeURIComponent(session)}/agent-events/approvals/${encodeURIComponent(callId)}`,
+      {
+        method: "POST",
+        headers: { ...auth(pairing), "content-type": "application/json" },
+        body: JSON.stringify({ decision }),
+      },
+    );
+    // Nothing waits on it any more: it was answered on the host.
+    if (response.ok || response.status === 404) return { ok: true };
+    return refusal(response);
+  } catch {
+    return { ok: false, error: t("extension.host.unreachable", { host: pairing.host }) };
+  }
+}
+
 export type StreamEnd = { kind: "closed" } | { kind: "refused"; status: number } | { kind: "dropped" };
 
 /**

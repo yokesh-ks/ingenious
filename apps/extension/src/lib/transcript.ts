@@ -18,6 +18,13 @@ export interface Transcript {
   last: number;
   /** Text streamed for the current step, so a completed step isn't added twice. */
   streamed: boolean;
+  /** The approval the run waits on, which the panel can answer (#583). */
+  asking?: Asking;
+}
+
+export interface Asking {
+  callId: string;
+  command: string;
 }
 
 export const EMPTY: Transcript = { bubbles: [], running: false, last: 0, streamed: false };
@@ -75,7 +82,13 @@ export function apply(transcript: Transcript, event: AgentEvent): Transcript {
       return {
         ...t,
         bubbles: [...t.bubbles, { role: "note", text: translate("extension.transcript.waiting") }],
+        asking:
+          typeof event.call_id === "string"
+            ? { callId: event.call_id, command: typeof event.command === "string" ? event.command : "" }
+            : t.asking,
       };
+    case "approval_resolved":
+      return t.asking?.callId === event.call_id ? { ...t, asking: undefined } : t;
     case "run_finished": {
       const why = event.reason as { kind?: string; message?: string } | undefined;
       const bubbles =
@@ -84,13 +97,14 @@ export function apply(transcript: Transcript, event: AgentEvent): Transcript {
           : why?.kind === "interrupted"
             ? [...t.bubbles, { role: "note" as const, text: translate("extension.transcript.stopped") }]
             : t.bubbles;
-      return { ...t, bubbles, running: false, streamed: false };
+      return { ...t, bubbles, running: false, streamed: false, asking: undefined };
     }
     case "error":
       return {
         ...t,
         bubbles: [...t.bubbles, { role: "note", text: typeof event.message === "string" ? event.message : translate("extension.transcript.wentWrong") }],
         running: false,
+        asking: undefined,
       };
     default:
       return t;

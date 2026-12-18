@@ -3025,6 +3025,9 @@ impl Agent {
             _ => return None,
         };
         let allowed_key = format!("{kind:?}:{key}");
+        // A tool that acts for the user, such as a click in their own
+        // browser, is asked about every time, in every mode (#583).
+        let always = tools.extension(name).is_some_and(|tool| tool.always_ask);
         // A shell command that installs a flagged package is asked about
         // in every approval mode (PRD 2.0 §8.4).
         let package_warnings = if name == tools::BASH {
@@ -3040,13 +3043,14 @@ impl Agent {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions.get_mut(session_id)?;
             let mode = session.approval_mode.unwrap_or(ApprovalMode::FullAuto);
-            let needed = !package_warnings.is_empty()
+            let needed = always
+                || !package_warnings.is_empty()
                 || match kind {
                     ApprovalKind::Edit => mode == ApprovalMode::Ask,
                     ApprovalKind::Command => mode != ApprovalMode::FullAuto,
                     ApprovalKind::Skill | ApprovalKind::BrowserTab | ApprovalKind::WebFetch => true,
                 };
-            if !needed || session.allowed.contains(&allowed_key) {
+            if !needed || (!always && session.allowed.contains(&allowed_key)) {
                 return None;
             }
             session.approvals.insert(call_id.to_string(), tx);
@@ -3102,7 +3106,7 @@ impl Agent {
             let mut sessions = self.sessions.lock().unwrap();
             if let Some(session) = sessions.get_mut(session_id) {
                 session.approvals.remove(call_id);
-                if decision == ApprovalDecision::AlwaysAllow {
+                if decision == ApprovalDecision::AlwaysAllow && !always {
                     session.allowed.insert(allowed_key);
                 }
             }

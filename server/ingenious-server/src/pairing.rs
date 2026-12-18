@@ -651,6 +651,11 @@ fn needs(method: &Method, path: &str) -> Needs {
     if first == "tool-bridge" || (has(&["toolsets"]) && !reading) {
         return Needs::ThisMachine;
     }
+    // The browser extension offers its tab to the agent (#583); the route
+    // checks the token itself, from this machine too.
+    if first == "browser-bridge" {
+        return Needs::Capability(Chat);
+    }
     if path == "/ws"
         || matches!(first, "chats" | "chat-folders" | "captures")
         || (first == "bots" && segments.get(2) == Some(&"chat"))
@@ -716,10 +721,19 @@ pub(crate) fn token_of(headers: &axum::http::HeaderMap, uri: &axum::http::Uri) -
 /// event stream asks before a page on another origin may read it (#658),
 /// even from this machine, where the guard asks for no token.
 pub(crate) async fn may_chat(state: &AppState, token: &str) -> bool {
-    matches!(
-        db::devices::device_by_token(&state.db, &token_hash(token)).await,
-        Ok(Some(device)) if capabilities_of(&device.capabilities).contains(&RemoteCapability::Chat)
-    )
+    chat_device(state, token).await.is_some()
+}
+
+/// The paired device that `token` belongs to, when it may chat.
+pub(crate) async fn chat_device(state: &AppState, token: &str) -> Option<db::devices::DeviceRow> {
+    match db::devices::device_by_token(&state.db, &token_hash(token)).await {
+        Ok(Some(device))
+            if capabilities_of(&device.capabilities).contains(&RemoteCapability::Chat) =>
+        {
+            Some(device)
+        }
+        _ => None,
+    }
 }
 
 /// The address of whoever sent `req`, on either listener.
@@ -1241,6 +1255,7 @@ mod tests {
             (&post, "/api/bots/b1/chat", Needs::Capability(Chat)),
             (&put, "/api/bots/b1", Needs::Capability(WorkbenchControl)),
             (&get, "/api/tool-bridge", Needs::ThisMachine),
+            (&get, "/api/browser-bridge", Needs::Capability(Chat)),
             (&put, "/api/sessions/s1/toolsets", Needs::ThisMachine),
             (&put, "/api/bots/b1/toolsets", Needs::ThisMachine),
             (&get, "/api/sessions/s1/toolsets", Needs::Capability(Chat)),

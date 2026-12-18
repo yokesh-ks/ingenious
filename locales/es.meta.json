@@ -2173,6 +2173,54 @@
       "source": "cb489a1a173ac3f0",
       "status": "draft"
     },
+    "extension.actions.connecting": {
+      "source": "a23d2220c6ba06c9",
+      "status": "draft"
+    },
+    "extension.actions.noAccess": {
+      "source": "557afa04aceb4a8d",
+      "status": "draft"
+    },
+    "extension.actions.off": {
+      "source": "05a58dff2bd1181f",
+      "status": "draft"
+    },
+    "extension.actions.on": {
+      "source": "fbc65b1ee3ad947a",
+      "status": "draft"
+    },
+    "extension.actions.refused": {
+      "source": "702615bd6ba14c35",
+      "status": "draft"
+    },
+    "extension.actions.toggle": {
+      "source": "4c1b54bee29b78d5",
+      "status": "draft"
+    },
+    "extension.approval.allow": {
+      "source": "2ee366cbb0141712",
+      "status": "draft"
+    },
+    "extension.approval.click": {
+      "source": "bb74af4521a8f775",
+      "status": "draft"
+    },
+    "extension.approval.command": {
+      "source": "3c8f85b874c3c465",
+      "status": "draft"
+    },
+    "extension.approval.deny": {
+      "source": "d0680e7343dedb27",
+      "status": "draft"
+    },
+    "extension.approval.navigate": {
+      "source": "c655b953e7b84c6b",
+      "status": "draft"
+    },
+    "extension.approval.type": {
+      "source": "569cebefbd3215e7",
+      "status": "draft"
+    },
     "extension.capture.answered": {
       "source": "85b0cae14cb9a4e7",
       "status": "draft"
@@ -2482,7 +2530,7 @@
       "status": "draft"
     },
     "extension.transcript.waiting": {
-      "source": "f0cd940fd02a856c",
+      "source": "cdb384722c36c5f0",
       "status": "draft"
     },
     "extension.transcript.wentWrong": {

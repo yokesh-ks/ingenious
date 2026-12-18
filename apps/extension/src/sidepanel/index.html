@@ -43,6 +43,14 @@
       <section id="chat" hidden>
         <ol id="messages" aria-live="polite"></ol>
         <p id="chat-error" role="alert" hidden></p>
+        <div id="approval" role="alertdialog" aria-labelledby="approval-title" hidden>
+          <h3 id="approval-title"></h3>
+          <p id="approval-detail" translate="no"></p>
+          <div class="actions">
+            <button id="approval-deny" type="button" data-i18n="extension.approval.deny"></button>
+            <button id="approval-allow" type="button" data-i18n="extension.approval.allow"></button>
+          </div>
+        </div>
         <form id="composer">
           <textarea id="message" rows="3" data-i18n-placeholder="extension.chat.placeholder" data-i18n-aria-label="extension.chat.messageLabel"></textarea>
           <div class="composer-row">
@@ -52,6 +60,10 @@
             <button id="send" type="submit" data-i18n="extension.chat.send"></button>
           </div>
         </form>
+      </section>
+      <section id="actions" hidden>
+        <label class="toggle"><input id="actions-toggle" type="checkbox" /> <span data-i18n="extension.actions.toggle"></span></label>
+        <p id="actions-status" aria-live="polite"></p>
       </section>
       <form id="pair" hidden>
         <label for="pair-input" data-i18n="extension.pair.label"></label>

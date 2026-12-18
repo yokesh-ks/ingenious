@@ -38,6 +38,10 @@ pub struct RpcToolDef {
     pub name: String,
     pub description: String,
     pub input_schema: Value,
+    /// Asked about before every call, in every approval mode, and never
+    /// always allowed (#583): set by a program whose tool acts for the
+    /// user, such as a click in their own browser.
+    pub always_ask: bool,
 }
 
 /// One connected program, and the calls it has yet to answer.
@@ -208,6 +212,7 @@ pub fn parse_register(params: &Value) -> Result<(String, Vec<RpcToolDef>), Strin
             description: tool["description"].as_str().unwrap_or_default().to_string(),
             name: tool_name,
             input_schema,
+            always_ask: tool["always_ask"].as_bool().unwrap_or(false),
         });
     }
     Ok((name, tools))
@@ -229,6 +234,10 @@ mod tests {
         assert_eq!(ok.0, "local-tools");
         assert_eq!(ok.1.len(), 2);
         assert_eq!(ok.1[1].input_schema["type"], "object");
+        assert!(!ok.1[0].always_ask);
+        let strict =
+            parse_register(&json!({"name": "b", "tools": [{"name": "click", "always_ask": true}]}));
+        assert!(strict.unwrap().1[0].always_ask);
         for bad in [
             json!({"name": "Bad Name", "tools": []}),
             json!({"name": "ok"}),

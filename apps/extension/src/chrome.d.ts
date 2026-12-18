@@ -56,6 +56,7 @@ declare namespace chrome {
       permissions?: string[];
     }
     function request(permissions: Permissions): Promise<boolean>;
+    function contains(permissions: Permissions): Promise<boolean>;
   }
 
   namespace tabs {
@@ -68,6 +69,7 @@ declare namespace chrome {
     function query(query: { active?: boolean; lastFocusedWindow?: boolean }): Promise<Tab[]>;
     function captureVisibleTab(windowId: number, options: { format: "jpeg" | "png"; quality?: number }): Promise<string>;
     function create(properties: { url: string }): Promise<Tab>;
+    function update(tabId: number, properties: { url: string }): Promise<Tab>;
   }
 
   namespace scripting {
@@ -77,6 +79,11 @@ declare namespace chrome {
     function executeScript<T>(injection: {
       target: { tabId: number };
       func: () => T;
+    }): Promise<InjectionResult<T>[]>;
+    function executeScript<T, A extends unknown[]>(injection: {
+      target: { tabId: number };
+      func: (...args: A) => T;
+      args: A;
     }): Promise<InjectionResult<T>[]>;
   }
 

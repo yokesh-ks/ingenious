@@ -27,7 +27,12 @@ pub const ALLOWED_ORIGINS_ENV: &str = "INGENIOUS_ALLOWED_ORIGINS";
 const PREVIEW_PREFIX: &str = "/preview/";
 
 pub async fn check(req: Request, next: Next) -> Response {
-    match verdict(req.method(), req.uri().path(), req.headers()) {
+    match verdict(
+        req.method(),
+        req.uri().path(),
+        req.uri().query(),
+        req.headers(),
+    ) {
         Ok(()) => next.run(req).await,
         Err(reason) => (StatusCode::FORBIDDEN, reason).into_response(),
     }
@@ -41,7 +46,12 @@ fn writes(method: &Method, headers: &HeaderMap) -> bool {
             .is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
 }
 
-fn verdict(method: &Method, path: &str, headers: &HeaderMap) -> Result<(), &'static str> {
+fn verdict(
+    method: &Method,
+    path: &str,
+    query: Option<&str>,
+    headers: &HeaderMap,
+) -> Result<(), &'static str> {
     if !writes(method, headers) || path.starts_with(PREVIEW_PREFIX) {
         return Ok(());
     }
@@ -49,6 +59,14 @@ fn verdict(method: &Method, path: &str, headers: &HeaderMap) -> Result<(), &'sta
     // another site cannot know. The browser extension sends it from its
     // own origin, before it has a token (#580).
     if *method == Method::POST && path == crate::pairing::CLAIM_PATH {
+        return Ok(());
+    }
+    // The browser extension cannot set headers on a WebSocket, so it sends
+    // its device token in the query; the bridge refuses any connection
+    // without a paired device's token that may chat (#583).
+    if path == crate::toolsets::BROWSER_BRIDGE_PATH
+        && query.is_some_and(|q| q.split('&').any(|pair| pair.starts_with("access_token=")))
+    {
         return Ok(());
     }
     // A browser cannot add this header to a cross-site request without a
@@ -134,7 +152,7 @@ mod tests {
     #[test]
     fn writes_from_other_sites_are_refused() {
         let post = Method::POST;
-        let ok = |h: &[(&str, &str)]| verdict(&post, "/api/sessions", &headers(h)).is_ok();
+        let ok = |h: &[(&str, &str)]| verdict(&post, "/api/sessions", None, &headers(h)).is_ok();
         assert!(ok(&[
             ("host", "127.0.0.1:7777"),
             ("origin", "http://127.0.0.1:7777")
@@ -177,8 +195,8 @@ mod tests {
             ("host", "127.0.0.1:7777"),
             ("origin", "https://evil.example"),
         ];
-        assert!(verdict(&Method::GET, "/api/sessions", &headers(&evil)).is_ok());
-        assert!(verdict(&post, "/preview/s/3000/api", &headers(&evil)).is_ok());
+        assert!(verdict(&Method::GET, "/api/sessions", None, &headers(&evil)).is_ok());
+        assert!(verdict(&post, "/preview/s/3000/api", None, &headers(&evil)).is_ok());
         // A pairing claim carries its own one-time code.
         let extension = [
             ("host", "127.0.0.1:7777"),
@@ -187,11 +205,31 @@ mod tests {
                 "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
             ),
         ];
-        assert!(verdict(&post, "/api/pairing/claim", &headers(&extension)).is_ok());
-        assert!(verdict(&post, "/api/pairing/refresh", &headers(&extension)).is_err());
+        assert!(verdict(&post, "/api/pairing/claim", None, &headers(&extension)).is_ok());
+        assert!(verdict(&post, "/api/pairing/refresh", None, &headers(&extension)).is_err());
         let mut ws = evil.to_vec();
         ws.push(("upgrade", "websocket"));
-        assert!(verdict(&Method::GET, "/api/ws", &headers(&ws)).is_err());
+        assert!(verdict(&Method::GET, "/api/ws", None, &headers(&ws)).is_err());
+        // The browser bridge's WebSocket carries its token in the query,
+        // which the bridge checks; without one it is refused here.
+        let mut bridge = extension.to_vec();
+        bridge.push(("upgrade", "websocket"));
+        let path = crate::toolsets::BROWSER_BRIDGE_PATH;
+        assert!(verdict(
+            &Method::GET,
+            path,
+            Some("access_token=abc"),
+            &headers(&bridge)
+        )
+        .is_ok());
+        assert!(verdict(&Method::GET, path, None, &headers(&bridge)).is_err());
+        assert!(verdict(
+            &Method::GET,
+            "/api/ws",
+            Some("access_token=abc"),
+            &headers(&bridge)
+        )
+        .is_err());
     }
 
     #[tokio::test]

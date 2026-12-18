@@ -77,3 +77,26 @@ tool call. A call waits at most five minutes, and stopping the turn
 abandons it. Bridge tools act outside the agent's view, so each call is
 asked about like a shell command, as MCP tools are, unless the session runs
 in full auto.
+
+A tool can ask to be asked about every time with `"always_ask": true` in
+its definition. Then every call needs the user's answer, in every approval
+mode including full auto, and **Always allow** isn't remembered for it.
+
+## The browser bridge
+
+`/api/browser-bridge` is the same bridge for the Chrome extension
+(#583). It differs from `/api/tool-bridge` in three ways:
+
+- It needs a paired device's token with the Chat capability, in
+  `?access_token=`, even from this machine. Without one the host answers
+  `401` with code `token_required` and doesn't open the socket.
+- It registers only under the name `browser`, so its toolset is
+  `rpc:browser`.
+- Each call's answer is recorded in the Remote Control audit log for that
+  device, with method `ACT`, a path like `browser/navigate
+  https://example.com/`, and status `200` when the tool worked or `500`
+  when it failed.
+
+The extension's own tools, and how the user turns them on, are in
+[apps/extension/README.md](../apps/extension/README.md#let-agents-use-this-browser).
+

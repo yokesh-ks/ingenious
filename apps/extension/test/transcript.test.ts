@@ -54,7 +54,7 @@ test("a failed or stopped run and a waiting approval leave a note", () => {
   t = apply(t, ev(4, "run_finished", { reason: { kind: "interrupted" } }));
   assert.deepEqual(
     t.bubbles.map((b) => b.text),
-    ["Ingenious is waiting for your approval on the host.", "The run failed: no provider", "Stopped."],
+    ["Ingenious is waiting for your approval.", "The run failed: no provider", "Stopped."],
   );
 });
 
@@ -62,4 +62,17 @@ test("a refused message is taken back", () => {
   const t = sent(sent(EMPTY, "a"), "b");
   assert.deepEqual(unsent(t, "b").bubbles, [{ role: "user", text: "a", pending: true }]);
   assert.equal(unsent(t, "zzz"), t);
+});
+
+test("an approval the run waits on can be answered until it's resolved (#583)", () => {
+  let t = apply(EMPTY, ev(1, "run_started", { message: "go" }));
+  t = apply(t, ev(2, "approval_requested", { call_id: "c1", kind: "command", command: "rpc__browser__click {}" }));
+  assert.deepEqual(t.asking, { callId: "c1", command: "rpc__browser__click {}" });
+  t = apply(t, ev(3, "approval_resolved", { call_id: "other", decision: "approve" }));
+  assert.equal(t.asking?.callId, "c1", "another call's answer leaves it");
+  t = apply(t, ev(4, "approval_resolved", { call_id: "c1", decision: "deny" }));
+  assert.equal(t.asking, undefined);
+  t = apply(t, ev(5, "approval_requested", { call_id: "c2", command: "x" }));
+  t = apply(t, ev(6, "run_finished", { reason: { kind: "interrupted" } }));
+  assert.equal(t.asking, undefined, "a finished run waits on nothing");
 });

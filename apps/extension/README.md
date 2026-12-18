@@ -99,6 +99,36 @@ tab through `activeTab` for that click only. The capture waits in
 send or discard it. Saving uses `POST /api/captures` on the host with the
 device token, so it needs Chat turned on too.
 
+## Let agents use this browser
+
+Under the chat, **Let agents use this browser** is off until you turn it
+on. Turning it on asks Chrome for access to your pages (the optional
+`http://*/*` and `https://*/*` permissions); if you decline, it stays off.
+While it's on and the panel is open, the panel offers the agent four
+tools for the tab you're looking at:
+
+| Tool | What it does | Asks you first |
+| --- | --- | --- |
+| `read_tab` | Reads the tab's title, address and text (at most 20,000 characters) | No |
+| `navigate` | Opens an http or https address in the tab | Every time |
+| `click` | Clicks an element found by CSS selector or visible text | Every time |
+| `type` | Types into a field found by selector or label, and can press Enter | Every time |
+
+Clicking, typing and opening an address are asked about every time, in
+every approval mode, including full auto, and **Always allow** isn't kept
+for them. The question shows in the panel with **Allow** and **Deny**, and
+on the host, where either answer counts. The agent never types into a
+password field.
+
+The panel offers the tools over the host's browser bridge,
+`/api/browser-bridge`, with the device token, so it needs Chat turned on
+for this browser in Settings → Remote Control. The host records every
+action in that device's Remote Control audit log, with the tool, the
+address for `navigate`, and whether it worked. Closing the panel or
+turning the switch off takes the tools away. See
+[docs/toolsets.md](../../docs/toolsets.md#the-browser-bridge) for the
+bridge itself.
+
 ## Language
 
 The extension's words come from the shared catalogue in `locales/`
@@ -176,7 +206,7 @@ files, and it may ask only for the permissions on the allow-list in
 | `src/manifest.json` | The manifest, copied into `dist/` |
 | `src/background.ts` | The service worker: the toolbar button and the right-click captures |
 | `src/sidepanel/` | The side panel page, its script and its style |
-| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream, page context and captures |
+| `src/lib/` | Logic shared by the pages, tested without Chrome: pairing, storage, the panel's state, chat, the event stream, page context, captures and browser actions |
 | `src/chrome.d.ts` | The Chrome API calls the extension makes |
 | `tools/manifest-check.ts` | The build's manifest check and permission allow-list |
 | `tools/locales.ts` | Turns the shared catalogue into the extension's strings at build time |

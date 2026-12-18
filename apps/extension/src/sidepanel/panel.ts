@@ -1,6 +1,7 @@
 // The side panel page: draws the pairing state and the chat, and wires
 // their buttons.
 
+import { ACTIONS_KEY, Bridge, actionsOn, clickIn, describeCall, setActions, typeIn, type BridgeState, type Socket, type Target as ActionTarget } from "../lib/actions.js";
 import { CAPTURE_KEY, type Target } from "../lib/capture.js";
 import { CaptureState, type CaptureView } from "../lib/capture-state.js";
 import { ChatState, type ChatView } from "../lib/chat-state.js";
@@ -47,6 +48,17 @@ const captureSaved = element("capture-saved");
 const captureOpen = element<HTMLButtonElement>("capture-open");
 const captureDiscard = element<HTMLButtonElement>("capture-discard");
 const captureSend = element<HTMLButtonElement>("capture-send");
+const approval = element("approval");
+const approvalTitle = element("approval-title");
+const approvalDetail = element("approval-detail");
+const approvalAllow = element<HTMLButtonElement>("approval-allow");
+const approvalDeny = element<HTMLButtonElement>("approval-deny");
+const actionsSection = element("actions");
+const actionsToggle = element<HTMLInputElement>("actions-toggle");
+const actionsStatus = element("actions-status");
+
+/** The pages browser actions may work on; asked for when they're turned on. */
+const PAGE_ORIGINS = ["http://*/*", "https://*/*"];
 
 async function readCurrentPage(): Promise<PageContext | { error: string }> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -59,6 +71,60 @@ async function readCurrentPage(): Promise<PageContext | { error: string }> {
     // No access to this tab yet.
   }
   return { error: t("extension.page.noAccess") };
+}
+
+async function currentTabId(): Promise<number> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  // i18n: not translatable (read by the agent)
+  if (tab?.id === undefined) throw new Error("No tab is open");
+  return tab.id;
+}
+
+async function inTab<A extends unknown[]>(func: (...args: A) => { output: string; is_error?: boolean }, ...args: A) {
+  const tabId = await currentTabId();
+  const [injected] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+  // i18n: not translatable (read by the agent)
+  return injected?.result ?? { output: "The page didn't answer", is_error: true };
+}
+
+const bridge = new Bridge(
+  {
+    // A WebSocket has every part of Socket; only its handler types are wider.
+    connect: (url) => new WebSocket(url) as unknown as Socket,
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    tab: {
+      read: readCurrentPage,
+      open: async (url) => {
+        await chrome.tabs.update(await currentTabId(), { url });
+        // i18n: not translatable (read by the agent)
+        return { output: `Opened ${url}` };
+      },
+      click: (target: ActionTarget) => inTab(clickIn, target),
+      type: (target: ActionTarget, value: string, enter: boolean) => inTab(typeIn, target, value, enter),
+    },
+  },
+  (bridgeState) => renderActions(bridgeState),
+);
+
+const ACTION_STATUS: Record<BridgeState, string> = {
+  off: "extension.actions.off",
+  connecting: "extension.actions.connecting",
+  on: "extension.actions.on",
+  refused: "extension.actions.refused",
+};
+
+function renderActions(bridgeState: BridgeState, note?: string): void {
+  actionsStatus.textContent = note ?? t(ACTION_STATUS[bridgeState]);
+}
+
+/** Offers the browser's tools to the host when they're on and the panel can chat. */
+async function syncActions(): Promise<void> {
+  const link = state.view.link;
+  const on = await actionsOn(chrome.storage.local);
+  actionsToggle.checked = on;
+  if (on && link.kind === "paired" && link.granted.includes("chat")) bridge.start(link.pairing);
+  else bridge.stop();
+  renderActions(bridge.state);
 }
 
 function bubble(role: string, text: string, extra?: string): HTMLLIElement {
@@ -89,7 +155,26 @@ function renderChat(view: ChatView): void {
   chatError.hidden = !view.error;
   chatError.textContent = view.error ?? "";
   send.disabled = view.busy;
+  renderApproval(view);
   newChat.disabled = view.busy || view.transcript.bubbles.length === 0;
+}
+
+function renderApproval(view: ChatView): void {
+  const asking = view.transcript.asking;
+  approval.hidden = !asking;
+  if (!asking) return;
+  const call = describeCall(asking.command);
+  if (call?.tool === "navigate") approvalTitle.textContent = t("extension.approval.navigate");
+  else if (call?.tool === "click") approvalTitle.textContent = t("extension.approval.click");
+  else if (call?.tool === "type") approvalTitle.textContent = t("extension.approval.type");
+  else approvalTitle.textContent = t("extension.approval.command");
+  approvalDetail.textContent = !call
+    ? asking.command
+    : call.tool === "type"
+      ? `${call.value} → ${call.target}`
+      : call.url || call.target || asking.command;
+  approvalAllow.disabled = view.busy;
+  approvalDeny.disabled = view.busy;
 }
 
 const chat = new ChatState(
@@ -177,6 +262,8 @@ function render(view: View): void {
   error.textContent = view.error ?? "";
   const canChat = link.kind === "paired" && link.granted.includes("chat");
   chatSection.hidden = !canChat;
+  actionsSection.hidden = !canChat;
+  void syncActions();
   if (canChat) void chat.open(link.pairing);
   else if (link.kind === "unpaired" || link.kind === "revoked") chat.close();
   renderCapture(captures.view);
@@ -220,6 +307,24 @@ message.addEventListener("keydown", (event) => {
   }
 });
 newChat.addEventListener("click", () => void chat.newChat());
+approvalAllow.addEventListener("click", () => void chat.answer("approve"));
+approvalDeny.addEventListener("click", () => void chat.answer("deny"));
+
+actionsToggle.addEventListener("change", () => {
+  if (!actionsToggle.checked) {
+    void setActions(chrome.storage.local, false);
+    return;
+  }
+  // Chrome asks the user here, so this is the first thing awaited.
+  void chrome.permissions.request({ origins: PAGE_ORIGINS }).then(async (granted) => {
+    if (!granted) {
+      actionsToggle.checked = false;
+      renderActions("off", t("extension.actions.noAccess"));
+      return;
+    }
+    await setActions(chrome.storage.local, true);
+  });
+});
 
 captureSend.addEventListener("click", () => {
   void captures.send(chosenTarget(), pairedPairing()?.pairing);
@@ -232,6 +337,7 @@ captureOpen.addEventListener("click", () => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && PAIRING_KEY in changes) void refresh();
+  if (area === "local" && ACTIONS_KEY in changes) void syncActions();
   if (area === "local" && LANGUAGE_KEY in changes) void showStrings().then(redraw);
   if (area === "session" && CAPTURE_KEY in changes) captures.show(changes[CAPTURE_KEY]!.newValue);
 });

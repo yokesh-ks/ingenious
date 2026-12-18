@@ -2,7 +2,7 @@
 // that chat's events, and sending, kept apart from the page so it can be
 // tested without Chrome.
 
-import { backoff, createChat, follow, sendMessage, type StreamEnd } from "./chat.js";
+import { answerApproval, backoff, createChat, follow, sendMessage, type Decision, type StreamEnd } from "./chat.js";
 import type { Fetch, Pairing } from "./pairing.js";
 import type { Image } from "./capture.js";
 import { withPage, type PageContext } from "./page.js";
@@ -97,6 +97,25 @@ export class ChatState {
       page = read;
     }
     return this.deliver(pairing, withPage(text.trim(), page), []);
+  }
+
+  /** Answers the approval the run waits on, from the panel (#583). */
+  async answer(decision: Decision): Promise<boolean> {
+    const pairing = this.pairing;
+    const asking = this.view.transcript.asking;
+    if (!pairing || !this.session || !asking) return false;
+    this.set({ busy: true, error: undefined });
+    const result = await answerApproval(this.deps.fetch, pairing, this.session, asking.callId, decision);
+    if (!result.ok) {
+      this.set({ busy: false, error: result.error });
+      return false;
+    }
+    const transcript = this.view.transcript;
+    this.set({
+      busy: false,
+      transcript: transcript.asking?.callId === asking.callId ? { ...transcript, asking: undefined } : transcript,
+    });
+    return true;
   }
 
   /** Sends a capture to the chat (#582), as text and any screenshot. */
