@@ -6,6 +6,10 @@
 //! the roster. Each bot answers a channel in a session of its own that
 //! works in the channel's folder, so its tool rows and approvals can be
 //! followed there, and its reply joins the channel's transcript.
+//!
+//! A bot hands the conversation to another by @mentioning it in its reply,
+//! and in Auto mode the bots take turns by themselves until one ends its
+//! reply with `[done]` or the channel's turn limit is reached (#522).
 
 use std::{
     collections::HashMap,
@@ -21,7 +25,7 @@ use api_types::{
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use db::{
@@ -43,12 +47,19 @@ pub fn router() -> Router<Arc<AppState>> {
             "/bot-channels/{id}/messages",
             get(list_messages).post(post_message),
         )
+        .route("/bot-channels/{id}/stop", post(stop_channel))
 }
 
 /// The most messages a transcript answers.
 const TRANSCRIPT: i64 = 200;
 /// The most earlier messages a bot is shown before it answers.
 const CONTEXT: usize = 20;
+/// The turn limit of a channel that sets none.
+pub const TURN_LIMIT: i64 = 6;
+/// The highest turn limit a channel may set.
+pub const MAX_TURNS: i64 = 20;
+/// What a bot ends its reply with when nothing more is needed (#522).
+pub const DONE: &str = "[done]";
 
 fn internal(e: impl ToString) -> ApiFailure {
     ApiFailure::internal(e.to_string())
@@ -72,6 +83,12 @@ fn answering_in(channel_id: &str) -> Option<String> {
     answering().lock().unwrap().get(channel_id).cloned()
 }
 
+/// The channels asked to stop after the turn running now.
+fn stopping() -> &'static Mutex<std::collections::HashSet<String>> {
+    static STOPPING: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    STOPPING.get_or_init(Default::default)
+}
+
 fn channel_of(row: ChannelRow) -> BotChannel {
     BotChannel {
         answering: answering_in(&row.id),
@@ -86,6 +103,8 @@ fn channel_of(row: ChannelRow) -> BotChannel {
         instructions: row.instructions,
         folder: row.folder,
         default_bot: row.default_bot,
+        auto: row.auto,
+        turn_limit: row.turn_limit,
         created_at: row.created_at,
         updated_at: row.updated_at,
     }
@@ -107,6 +126,8 @@ struct Checked {
     roster: Vec<String>,
     rules: Vec<(String, String)>,
     default_bot: Option<String>,
+    auto: bool,
+    turn_limit: i64,
 }
 
 async fn check(state: &AppState, body: SaveBotChannel) -> Result<Checked, ApiFailure> {
@@ -156,6 +177,12 @@ async fn check(state: &AppState, body: SaveBotChannel) -> Result<Checked, ApiFai
     if default_bot.as_ref().is_some_and(|b| !roster.contains(b)) {
         return Err(bad_request("the default bot must be in the channel"));
     }
+    let turn_limit = body.turn_limit.unwrap_or(TURN_LIMIT);
+    if !(1..=MAX_TURNS).contains(&turn_limit) {
+        return Err(bad_request(format!(
+            "the turn limit must be from 1 to {MAX_TURNS}"
+        )));
+    }
     Ok(Checked {
         name,
         instructions: body.instructions.trim().to_owned(),
@@ -163,6 +190,8 @@ async fn check(state: &AppState, body: SaveBotChannel) -> Result<Checked, ApiFai
         roster,
         rules,
         default_bot,
+        auto: body.auto,
+        turn_limit,
     })
 }
 
@@ -179,6 +208,8 @@ fn fields<'a>(checked: &'a Checked, folder: &'a str) -> ChannelFields<'a> {
         roster: &checked.roster,
         rules: &checked.rules,
         default_bot: checked.default_bot.as_deref(),
+        auto: checked.auto,
+        turn_limit: checked.turn_limit,
     }
 }
 
@@ -436,19 +467,122 @@ async fn post_message(
     ))
 }
 
-/// Has bot `bot` answer in the channel and keeps its reply, or why it
-/// could not answer, in the transcript.
-async fn converse(state: &AppState, channel_id: &str, bot: String) {
-    let said = answer(state, channel_id, &bot).await;
-    let (author, bot_id, text) = match said {
-        Ok(text) => ("bot", Some(bot.as_str()), text),
-        Err(why) => ("notice", Some(bot.as_str()), why),
+/// `POST /api/bot-channels/{id}/stop`: stops the bot answering now, and
+/// no bot takes the next turn.
+async fn stop_channel(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    found(&state, &id).await?;
+    let Some(bot) = answering_in(&id) else {
+        return Ok(StatusCode::NO_CONTENT);
     };
+    stopping().lock().unwrap().insert(id.clone());
+    if let Ok(Some(session)) = db::bot_channels::channel_session(&state.db, &id, &bot).await {
+        state.agent.interrupt(&session);
+    }
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// A reply without its `[done]` mark, and whether it had one.
+pub fn strip_done(reply: &str) -> (String, bool) {
+    let lower = reply.to_lowercase();
+    match lower.rfind(DONE) {
+        Some(at) => {
+            let mut text = reply[..at].to_owned();
+            text.push_str(&reply[at + DONE.len()..]);
+            (text.trim().to_owned(), true)
+        }
+        None => (reply.trim().to_owned(), false),
+    }
+}
+
+/// The bot that takes the turn after `speaker` said `reply`: another bot it
+/// @mentions, else in Auto mode the next bot of the roster. `None` when the
+/// speaker is done, or nobody is handed the turn.
+pub fn next_bot(
+    reply: &str,
+    done: bool,
+    speaker: &str,
+    channel: &ChannelRow,
+    roster: &[BotRow],
+) -> Option<String> {
+    if done {
+        return None;
+    }
+    let others: Vec<BotRow> = roster.iter().filter(|b| b.id != speaker).cloned().collect();
+    if let Some(bot) = mentioned(reply, &others) {
+        return Some(bot.id.clone());
+    }
+    if !channel.auto || roster.len() < 2 {
+        return None;
+    }
+    let after = roster
+        .iter()
+        .position(|b| b.id == speaker)
+        .map_or(0, |at| at + 1);
+    Some(roster[after % roster.len()].id.clone())
+}
+
+async fn keep(state: &AppState, channel_id: &str, author: &str, bot_id: Option<&str>, text: &str) {
     let now = services::projects::now_ms();
     if let Err(err) =
-        db::bot_channels::add_message(&state.db, channel_id, author, bot_id, &text, now).await
+        db::bot_channels::add_message(&state.db, channel_id, author, bot_id, text, now).await
     {
-        tracing::warn!(%err, %channel_id, "cannot keep the bot's reply");
+        tracing::warn!(%err, %channel_id, "cannot keep the channel's message");
+    }
+}
+
+/// Runs the channel's conversation from bot `first`: each bot's reply, or
+/// why it could not answer, joins the transcript, and the bot it hands to
+/// or the next one in Auto mode answers next, up to the turn limit.
+async fn converse(state: &AppState, channel_id: &str, first: String) {
+    stopping().lock().unwrap().remove(channel_id);
+    let mut bot = first;
+    let mut turns = 0;
+    loop {
+        answering()
+            .lock()
+            .unwrap()
+            .insert(channel_id.to_owned(), bot.clone());
+        turns += 1;
+        let said = answer(state, channel_id, &bot).await;
+        let stopped = stopping().lock().unwrap().remove(channel_id);
+        let reply = match said {
+            Ok(reply) => reply,
+            Err(_) if stopped => {
+                keep(state, channel_id, "notice", None, "Stopped.").await;
+                return;
+            }
+            Err(why) => {
+                keep(state, channel_id, "notice", Some(&bot), &why).await;
+                return;
+            }
+        };
+        let (text, done) = strip_done(&reply);
+        if !text.is_empty() {
+            keep(state, channel_id, "bot", Some(&bot), &text).await;
+        }
+        if stopped {
+            keep(state, channel_id, "notice", None, "Stopped.").await;
+            return;
+        }
+        let Ok(Some(channel)) = db::bot_channels::channel(&state.db, channel_id).await else {
+            return;
+        };
+        let Ok(roster) = roster_bots(state, &channel).await else {
+            return;
+        };
+        let Some(next) = next_bot(&text, done, &bot, &channel, &roster) else {
+            return;
+        };
+        if turns >= channel.turn_limit {
+            let notice =
+                format!("Stopped after {turns} turns, the channel's limit. Post again to go on.");
+            keep(state, channel_id, "notice", None, &notice).await;
+            return;
+        }
+        bot = next;
     }
 }
 
@@ -466,6 +600,12 @@ pub fn channel_instructions(bot: &BotRow, channel: &ChannelRow, others: &[String
         text.push_str(&format!(
             " with the other bots {}. Mention one as @Name to hand a question to it.",
             others.join(", ")
+        ));
+    }
+    if channel.auto {
+        text.push_str(&format!(
+            "\n\nAuto mode is on: the bots take turns by themselves. When nothing more \
+             is needed, end your reply with {DONE}."
         ));
     }
     if !channel.instructions.trim().is_empty() {
@@ -715,6 +855,8 @@ mod tests {
             roster: "b1,b2,b3".into(),
             rules: rules.into(),
             default_bot: default_bot.map(str::to_owned),
+            auto: false,
+            turn_limit: TURN_LIMIT,
             created_at: 0,
             updated_at: 0,
         }
@@ -788,6 +930,40 @@ mod tests {
         assert!(prompt.ends_with("Reply to the newest message as Ada."));
         let fresh = prompt_for("b2", "Bo", &transcript);
         assert!(fresh.contains("User: old question"));
+    }
+
+    #[test]
+    fn a_bot_hands_off_by_mention_and_auto_mode_goes_round_the_roster() {
+        let roster = [bot("b1", "Ada"), bot("b2", "Finn"), bot("b3", "Mo")];
+        let mut work = channel("", None);
+        assert_eq!(
+            next_bot("over to @Mo", false, "b1", &work, &roster).as_deref(),
+            Some("b3")
+        );
+        // A bot mentioning itself hands to nobody.
+        assert_eq!(next_bot("I am @Ada", false, "b1", &work, &roster), None);
+        assert_eq!(next_bot("all set", false, "b1", &work, &roster), None);
+        work.auto = true;
+        assert_eq!(
+            next_bot("all set", false, "b1", &work, &roster).as_deref(),
+            Some("b2")
+        );
+        assert_eq!(
+            next_bot("all set", false, "b3", &work, &roster).as_deref(),
+            Some("b1")
+        );
+        assert_eq!(next_bot("@Mo look", true, "b1", &work, &roster), None);
+        assert_eq!(next_bot("hi", false, "b1", &work, &roster[..1]), None);
+    }
+
+    #[test]
+    fn done_marks_are_taken_out_of_replies() {
+        assert_eq!(
+            strip_done("All booked. [DONE]"),
+            ("All booked.".to_owned(), true)
+        );
+        assert_eq!(strip_done("[done]"), (String::new(), true));
+        assert_eq!(strip_done("Still going"), ("Still going".to_owned(), false));
     }
 
     #[test]
@@ -925,6 +1101,59 @@ mod tests {
         assert!(system.contains("I am Finn."), "{system}");
         assert!(system.contains("Keep it short."), "{system}");
         assert!(system.contains("the other bots Ada"), "{system}");
+
+        // Auto mode: the bots take turns until the turn limit (#522).
+        let (status, _) = call(
+            "PUT",
+            format!("/api/bot-channels/{channel_id}"),
+            json!({ "name": "Work", "roster": ids, "auto": true, "turn_limit": 0 }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, edited) = call(
+            "PUT",
+            format!("/api/bot-channels/{channel_id}"),
+            json!({ "name": "Work", "instructions": "Keep it short.", "roster": ids,
+                    "auto": true, "turn_limit": 3 }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{edited}");
+        assert_eq!(edited["auto"], true);
+        let (status, _) = call(
+            "POST",
+            format!("/api/bot-channels/{channel_id}/messages"),
+            json!({ "text": "Plan the week together" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        let mut transcript = Value::Null;
+        for _ in 0..1000 {
+            let (_, messages) = call(
+                "GET",
+                format!("/api/bot-channels/{channel_id}/messages"),
+                Value::Null,
+            )
+            .await;
+            if messages
+                .as_array()
+                .is_some_and(|m| m.last().is_some_and(|l| l["author"] == "notice"))
+            {
+                transcript = messages;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let messages = transcript
+            .as_array()
+            .expect("Auto mode stopped at the limit");
+        let names: Vec<&str> = messages[3..6]
+            .iter()
+            .map(|m| m["bot_name"].as_str().unwrap_or_default())
+            .collect();
+        assert_eq!(names, ["Ada", "Finn", "Ada"], "{transcript}");
+        assert!(messages[6]["text"].as_str().unwrap().contains("3 turns"));
+        let system = model.0.lock().unwrap().last().cloned().unwrap();
+        assert!(system.contains("Auto mode is on"), "{system}");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

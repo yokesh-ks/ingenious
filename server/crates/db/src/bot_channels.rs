@@ -16,6 +16,10 @@ pub struct ChannelRow {
     pub roster: String,
     pub rules: String,
     pub default_bot: Option<String>,
+    /// Whether bots take turns by themselves (#522).
+    pub auto: bool,
+    /// The most bot turns one message of the user's leads to.
+    pub turn_limit: i64,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -55,6 +59,8 @@ pub struct ChannelFields<'a> {
     pub roster: &'a [String],
     pub rules: &'a [(String, String)],
     pub default_bot: Option<&'a str>,
+    pub auto: bool,
+    pub turn_limit: i64,
 }
 
 impl ChannelFields<'_> {
@@ -71,8 +77,8 @@ impl ChannelFields<'_> {
     }
 }
 
-const COLUMNS: &str =
-    "id, name, instructions, folder, roster, rules, default_bot, created_at, updated_at";
+const COLUMNS: &str = "id, name, instructions, folder, roster, rules, default_bot, auto, \
+    turn_limit, created_at, updated_at";
 
 pub async fn add_channel(
     pool: &SqlitePool,
@@ -82,7 +88,8 @@ pub async fn add_channel(
 ) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO bot_channels (id, name, instructions, folder, roster, rules, default_bot, \
-           created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+           created_at, updated_at, auto, turn_limit) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10)",
     )
     .bind(id)
     .bind(fields.name)
@@ -92,6 +99,8 @@ pub async fn add_channel(
     .bind(fields.rules_text())
     .bind(fields.default_bot)
     .bind(now)
+    .bind(fields.auto)
+    .bind(fields.turn_limit)
     .execute(pool)
     .await?;
     Ok(())
@@ -106,7 +115,8 @@ pub async fn update_channel(
 ) -> Result<bool, DbError> {
     let done = sqlx::query(
         "UPDATE bot_channels SET name = ?2, instructions = ?3, folder = ?4, roster = ?5, \
-           rules = ?6, default_bot = ?7, updated_at = ?8 WHERE id = ?1",
+           rules = ?6, default_bot = ?7, updated_at = ?8, auto = ?9, turn_limit = ?10 \
+         WHERE id = ?1",
     )
     .bind(id)
     .bind(fields.name)
@@ -116,6 +126,8 @@ pub async fn update_channel(
     .bind(fields.rules_text())
     .bind(fields.default_bot)
     .bind(now)
+    .bind(fields.auto)
+    .bind(fields.turn_limit)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() == 1)
@@ -297,12 +309,16 @@ mod tests {
             roster: &roster,
             rules: &rules,
             default_bot: Some("b1"),
+            auto: true,
+            turn_limit: 4,
         };
         add_channel(&pool, "c1", &fields, 1).await.unwrap();
         let row = channel(&pool, "c1").await.unwrap().unwrap();
         assert_eq!(row.roster_ids(), roster);
         assert_eq!(row.rule_pairs(), rules);
         assert_eq!(row.default_bot.as_deref(), Some("b1"));
+        assert!(row.auto);
+        assert_eq!(row.turn_limit, 4);
 
         add_message(&pool, "c1", "user", None, "hello", 2)
             .await

@@ -101,3 +101,17 @@ One bot answers at a time; posting while one answers is refused.
 
 API: `GET/POST /api/bot-channels`, `GET/PUT/DELETE /api/bot-channels/{id}`,
 `GET/POST /api/bot-channels/{id}/messages`.
+
+## Several bots in a room (#522)
+
+- **@Name** sends a message to that bot, whatever the rules say.
+- **Handoff:** when a bot's reply @mentions another bot in the channel, that
+  bot answers next, seeing what was said since it last spoke.
+- **Auto mode** (in the channel's settings): the bots take turns round the
+  roster by themselves. A bot ends the run by finishing its reply with
+  `[done]`, which is taken out of the transcript.
+- The **turn limit** (1 to 20, 6 by default) caps the bot replies one
+  message of yours leads to, handoffs included; the transcript then says the
+  run stopped, and posting again goes on.
+- **Stop** on the channel page (`POST /api/bot-channels/{id}/stop`) stops
+  the bot answering now, and no bot takes the next turn.

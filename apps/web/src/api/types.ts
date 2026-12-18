@@ -1292,14 +1292,31 @@ default_bot: string | null,
 /**
  * The bot answering now, if one is.
  */
-answering: string | null, created_at: number, updated_at: number, };
+answering: string | null, 
+/**
+ * Whether bots take turns by themselves until one is done (#522).
+ */
+auto: boolean, 
+/**
+ * The most bot turns one message leads to, handoffs included.
+ */
+turn_limit: number, created_at: number, updated_at: number, };
 
 export type SaveBotChannel = { name: string, instructions: string, 
 /**
  * Left out or empty, a new channel gets a folder of its own in the
  * data folder, and an edited one keeps its folder.
  */
-folder: string | null, roster: Array<string>, rules: Array<ResponderRule>, default_bot: string | null, };
+folder: string | null, roster: Array<string>, rules: Array<ResponderRule>, default_bot: string | null, 
+/**
+ * Auto mode (#522).
+ */
+auto: boolean, 
+/**
+ * The most bot turns one message leads to, from 1 to 20; 6 when left
+ * out.
+ */
+turn_limit: number | null, };
 
 export type BotChannelMessage = { id: number, 
 /**

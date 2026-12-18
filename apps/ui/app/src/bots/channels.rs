@@ -2,7 +2,8 @@
 //! per project, each with its transcript, instructions, folder, roster and
 //! responder rules. The list adds, edits and removes channels; a channel's
 //! page shows its transcript and sends a message, which the bot the rules
-//! pick answers.
+//! pick answers. Bots hand off to each other by @mention, and in Auto mode
+//! they take turns until one is done or the turn limit is reached (#522).
 
 use dioxus::prelude::*;
 use protocol::types::{
@@ -24,6 +25,18 @@ const BOTS: &str = "/api/bots";
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+/// The turn limit a new channel starts with, as the host sets it.
+const TURN_LIMIT: i64 = 6;
+/// The highest turn limit the host takes.
+const MAX_TURNS: i64 = 20;
+
+/// The turn limit typed in the form, kept from 1 to the host's highest.
+pub fn turn_limit(typed: &str) -> i64 {
+    typed
+        .trim()
+        .parse::<i64>()
+        .map_or(TURN_LIMIT, |n| n.clamp(1, MAX_TURNS))
+}
 
 /// The path of channel `id`.
 pub fn channel_path(id: &str) -> String {
@@ -208,6 +221,13 @@ fn ChannelForm(channel: Option<BotChannel>, bots: Vec<Bot>, on_done: EventHandle
             })
             .unwrap_or_default()
     });
+    let mut auto = use_signal(|| channel.as_ref().is_some_and(|c| c.auto));
+    let mut limit = use_signal(|| {
+        channel
+            .as_ref()
+            .map_or(TURN_LIMIT, |c| c.turn_limit)
+            .to_string()
+    });
     let mut error = use_signal(|| None::<String>);
     let mut busy = use_signal(|| false);
     let save = move |e: FormEvent| {
@@ -221,6 +241,8 @@ fn ChannelForm(channel: Option<BotChannel>, bots: Vec<Bot>, on_done: EventHandle
             rules: kept_rules(&rules(), &roster_now),
             default_bot: Some(default_bot()).filter(|b| roster_now.contains(b)),
             roster: roster_now,
+            auto: auto(),
+            turn_limit: Some(turn_limit(&limit())),
         };
         let editing = existing.clone();
         spawn(async move {
@@ -338,6 +360,23 @@ fn ChannelForm(channel: Option<BotChannel>, bots: Vec<Bot>, on_done: EventHandle
                     }
                 }
             }
+            label { class: "flex items-center gap-2 text-sm",
+                input { r#type: "checkbox", checked: auto(), onchange: move |e| auto.set(e.checked()) }
+                {t("bots.channels.auto")}
+            }
+            p { class: SMALL, {t("bots.channels.autoHint")} }
+            label { class: "flex flex-col gap-1 text-sm",
+                {t("bots.channels.turnLimit")}
+                input {
+                    class: INPUT,
+                    r#type: "number",
+                    min: 1,
+                    max: MAX_TURNS,
+                    value: "{limit}",
+                    oninput: move |e| limit.set(e.value()),
+                }
+                span { class: SMALL, {t("bots.channels.turnLimitHint")} }
+            }
             if let Some(why) = error() {
                 Failure { text: Some(why) }
             }
@@ -354,6 +393,7 @@ fn ChannelForm(channel: Option<BotChannel>, bots: Vec<Bot>, on_done: EventHandle
 #[component]
 pub fn BotChannelPage(id: ReadSignal<String>) -> Element {
     let host = use_host();
+    let host_stop = host.clone();
     let (channel, mut channel_again) = use_load::<BotChannel>(channel_path(&id()));
     let (messages, mut again) =
         use_load::<Vec<BotChannelMessage>>(format!("{}/messages", channel_path(&id())));
@@ -396,6 +436,17 @@ pub fn BotChannelPage(id: ReadSignal<String>) -> Element {
             }
         });
     };
+    let stop = move |_| {
+        let host = host_stop.clone();
+        let path = format!("{}/stop", channel_path(&id()));
+        spawn(async move {
+            if let Err(e) = host.post_empty(&path).await {
+                error.set(Some(host_error(&e)));
+            }
+            channel_again += 1;
+            again += 1;
+        });
+    };
     let bots: Vec<Bot> = match bots() {
         Load::Ready(all) => all,
         _ => Vec::new(),
@@ -413,6 +464,11 @@ pub fn BotChannelPage(id: ReadSignal<String>) -> Element {
                 if let Load::Ready(c) = channel() {
                     span { class: "font-medium", {c.name.clone()} }
                     span { class: SMALL, {bot_names(&c.roster, &bots).join(", ")} }
+                    if c.auto {
+                        span { class: "rounded-md bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground",
+                            {tf("bots.channels.autoBadge", &[("count", &c.turn_limit.to_string())])}
+                        }
+                    }
                 }
             }
             div { class: "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4", role: "log",
@@ -442,7 +498,10 @@ pub fn BotChannelPage(id: ReadSignal<String>) -> Element {
                 if let Some(why) = error() {
                     Failure { text: Some(why) }
                 }
-                div { class: "flex justify-end",
+                div { class: "flex justify-end gap-2",
+                    if answering.is_some() {
+                        button { class: OUTLINE, r#type: "button", onclick: stop, {t("bots.channels.stop")} }
+                    }
                     button { class: PRIMARY, r#type: "submit", disabled: answering.is_some() || text().trim().is_empty(),
                         {t("bots.channels.send")}
                     }
@@ -513,5 +572,9 @@ mod tests {
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].keyword, "bill");
         assert_eq!(channel_path("a b"), "/api/bot-channels/a%20b");
+        assert_eq!(turn_limit(" 4 "), 4);
+        assert_eq!(turn_limit("0"), 1);
+        assert_eq!(turn_limit("99"), 20);
+        assert_eq!(turn_limit("lots"), 6);
     }
 }

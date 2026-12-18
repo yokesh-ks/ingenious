@@ -90,6 +90,11 @@ pub struct BotChannel {
     pub default_bot: Option<String>,
     /// The bot answering now, if one is.
     pub answering: Option<String>,
+    /// Whether bots take turns by themselves until one is done (#522).
+    pub auto: bool,
+    /// The most bot turns one message leads to, handoffs included.
+    #[ts(type = "number")]
+    pub turn_limit: i64,
     #[ts(type = "number")]
     pub created_at: i64,
     #[ts(type = "number")]
@@ -112,6 +117,14 @@ pub struct SaveBotChannel {
     pub rules: Vec<ResponderRule>,
     #[serde(default)]
     pub default_bot: Option<String>,
+    /// Auto mode (#522).
+    #[serde(default)]
+    pub auto: bool,
+    /// The most bot turns one message leads to, from 1 to 20; 6 when left
+    /// out.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub turn_limit: Option<i64>,
 }
 
 /// A message in a channel's transcript

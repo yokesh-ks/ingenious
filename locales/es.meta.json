@@ -1321,6 +1321,18 @@
       "source": "3a068c845548a8c2",
       "status": "draft"
     },
+    "bots.channels.auto": {
+      "source": "f0af795fa18b4a69",
+      "status": "draft"
+    },
+    "bots.channels.autoBadge": {
+      "source": "d6b357db9f3ed607",
+      "status": "draft"
+    },
+    "bots.channels.autoHint": {
+      "source": "4c8453b81a6cec68",
+      "status": "draft"
+    },
     "bots.channels.back": {
       "source": "f41b4221cfd58ab4",
       "status": "draft"
@@ -1401,8 +1413,20 @@
       "source": "cb8cc1713fe47b1f",
       "status": "draft"
     },
+    "bots.channels.stop": {
+      "source": "d9ad53251f2330a5",
+      "status": "draft"
+    },
     "bots.channels.title": {
       "source": "37114ce595691035",
+      "status": "draft"
+    },
+    "bots.channels.turnLimit": {
+      "source": "e46495596a71321d",
+      "status": "draft"
+    },
+    "bots.channels.turnLimitHint": {
+      "source": "092dd631e0566c2e",
       "status": "draft"
     },
     "bots.channels.you": {
