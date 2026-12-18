@@ -69,6 +69,7 @@ mod updates;
 mod usage;
 mod usage_cli;
 mod web_fetch;
+mod widgets;
 mod work_automations;
 mod work_items;
 mod workspaces;
@@ -310,6 +311,7 @@ async fn main() -> anyhow::Result<()> {
     review_watch::spawn(state.clone());
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
+    widgets::load(&state).await;
 
     // Other devices reach the host only once the user turns on local
     // network access, and then only with a paired device's token (PRD 2.0

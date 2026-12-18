@@ -25,6 +25,7 @@ pub mod rules;
 pub mod skills;
 mod usage;
 mod web_fetch;
+mod widgets;
 
 use dioxus::prelude::*;
 use serde::de::DeserializeOwned;
@@ -165,6 +166,7 @@ pub fn SettingsView(section: String) -> Element {
         "server" => rsx! { basics::Server {} },
         "local-api" => rsx! { local_api::LocalApiSection {} },
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
+        "widgets" => rsx! { widgets::WidgetsSection {} },
         "usage" => rsx! { usage::UsageSettingsSection {} },
         "reviewer" => rsx! { crate::reviewer::ReviewerConfigSection {} },
         "diagnostics" => rsx! { diagnostics::DiagnosticsSection {} },

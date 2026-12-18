@@ -2853,6 +2853,26 @@ export type ImpactSettings = {
  */
 threshold: number, };
 
+export type Widget = { "kind": "calculator", expression: string, result: string, } | { "kind": "weather", location: string, temperature_c: number, condition: string, } | { "kind": "stock", symbol: string, price: number, change_percent: number | null, } | { "kind": "unavailable", widget: string, };
+
+export type WidgetSettings = { 
+/**
+ * Whether weather comes from Open-Meteo, which needs no key.
+ */
+weather: boolean, 
+/**
+ * The end of the saved Alpha Vantage key for stock prices, when one
+ * is saved.
+ */
+stock_key_hint: string | null, };
+
+export type SaveWidgetSettings = { weather: boolean, 
+/**
+ * A new Alpha Vantage key; an empty one removes the saved key, and
+ * none keeps it.
+ */
+stock_api_key: string | null, };
+
 export type ArtifactToolCall = { 
 /**
  * The tool's name as the agent sees it, such as `mcp__weather__now`.

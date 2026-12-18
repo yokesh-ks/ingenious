@@ -15,3 +15,4 @@ pub mod state;
 pub mod store;
 pub mod toolsets;
 pub mod view;
+pub mod widgets;

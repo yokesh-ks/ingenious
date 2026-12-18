@@ -31,6 +31,7 @@ pub mod tools;
 pub mod toolsets;
 pub mod user_rules;
 pub mod web;
+pub mod widgets;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -381,6 +382,8 @@ pub struct Agent {
     memories: Option<services::agent_memory::Memories>,
     /// The code index the agent searches and checks before edits (#510).
     code_index: Option<services::code_index::Index>,
+    /// Where the `widget` tool gets weather and stock prices (#469).
+    widgets: Arc<Mutex<widgets::Config>>,
     /// What `document_search` searches: the chats' attached documents.
     documents: Option<services::chat_documents::Library>,
     /// What the scratchpad tools read and write (#474).
@@ -424,6 +427,7 @@ impl Agent {
             recall: None,
             memories: None,
             code_index: None,
+            widgets: Default::default(),
             documents: None,
             scratchpads: None,
             turn_gates: Arc::default(),
@@ -533,6 +537,11 @@ impl Agent {
     }
 
     /// Lets chats search their attached documents with `document_search`.
+    /// Sets where the `widget` tool gets weather and stock prices.
+    pub fn set_widgets(&self, config: widgets::Config) {
+        *self.widgets.lock().unwrap() = config;
+    }
+
     pub fn with_code_index(mut self, index: services::code_index::Index) -> Self {
         self.code_index = Some(index);
         self
@@ -2779,6 +2788,12 @@ impl Agent {
         }
         if name == tools::CODE_SEARCH || name == tools::DEPENDENTS {
             let outcome = self.use_code_index(tools, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::WIDGET {
+            let config = self.widgets.lock().unwrap().clone();
+            let outcome = widgets::run(&config, &input).await;
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }

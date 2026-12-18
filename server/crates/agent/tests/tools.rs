@@ -92,6 +92,7 @@ fn specs_describe_the_file_tools_and_the_shell() {
             "memory_read",
             "code_search",
             "dependents",
+            "widget",
             agent::skills::SAVE
         ]
     );

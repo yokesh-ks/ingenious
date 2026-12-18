@@ -19,6 +19,7 @@ mod security;
 mod sharing;
 mod toolsets;
 mod usage;
+mod widgets;
 mod wiki;
 mod work_automations;
 mod work_groups;
@@ -52,6 +53,7 @@ pub use security::*;
 pub use sharing::*;
 pub use toolsets::*;
 pub use usage::*;
+pub use widgets::*;
 pub use wiki::*;
 pub use work_automations::*;
 pub use work_groups::*;
@@ -3506,6 +3508,9 @@ pub fn typescript_bindings() -> String {
         ProjectRules::decl(&cfg),
         MemorySettings::decl(&cfg),
         ImpactSettings::decl(&cfg),
+        Widget::decl(&cfg),
+        WidgetSettings::decl(&cfg),
+        SaveWidgetSettings::decl(&cfg),
         ArtifactToolCall::decl(&cfg),
         ArtifactToolResult::decl(&cfg),
         ArtifactToolGrant::decl(&cfg),

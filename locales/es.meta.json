@@ -2965,6 +2965,10 @@
       "source": "648052b5044ab58b",
       "status": "draft"
     },
+    "hostError.widgetKeyInvalid": {
+      "source": "3fcc0d52d0027b6d",
+      "status": "draft"
+    },
     "inbox.inboxBell.approve": {
       "source": "e5d01bef737e2e3a",
       "status": "draft"
@@ -8889,6 +8893,10 @@
       "source": "47f1c56a3741a96f",
       "status": "draft"
     },
+    "settings.section.widgets": {
+      "source": "a3b6d53b60aaa982",
+      "status": "draft"
+    },
     "settings.section.workSessions": {
       "source": "d7d211a7220e0bed",
       "status": "draft"
@@ -9299,6 +9307,38 @@
     },
     "settings.webfetch.whole": {
       "source": "46152dec6ee68502",
+      "status": "draft"
+    },
+    "settings.widgets.description": {
+      "source": "e970db25d5dffa5b",
+      "status": "draft"
+    },
+    "settings.widgets.removeKey": {
+      "source": "bcb20c3407b2ea1d",
+      "status": "draft"
+    },
+    "settings.widgets.saved": {
+      "source": "1c7d83e8dc6b85de",
+      "status": "draft"
+    },
+    "settings.widgets.stockKey": {
+      "source": "c6268984449f8eaf",
+      "status": "draft"
+    },
+    "settings.widgets.stockKeyHint": {
+      "source": "bead89ca34f310d2",
+      "status": "draft"
+    },
+    "settings.widgets.stockKeySaved": {
+      "source": "a2fc222e73b44b07",
+      "status": "draft"
+    },
+    "settings.widgets.weather": {
+      "source": "89d9e63b119a9e28",
+      "status": "draft"
+    },
+    "settings.widgets.weatherHint": {
+      "source": "58cd8494e7f9dbfe",
       "status": "draft"
     },
     "share.shareSessionButton.anyoneWithTheLinkCan": {
@@ -10831,6 +10871,62 @@
     },
     "usage.trend.week": {
       "source": "07f23207b4b4f9d6",
+      "status": "draft"
+    },
+    "widget.calculator.title": {
+      "source": "ac6319b7e9406d8d",
+      "status": "draft"
+    },
+    "widget.unavailable.hint": {
+      "source": "efa86ab92afeafb6",
+      "status": "draft"
+    },
+    "widget.unavailable.stock": {
+      "source": "822810290600f62c",
+      "status": "draft"
+    },
+    "widget.unavailable.weather": {
+      "source": "1d984758cab5fd19",
+      "status": "draft"
+    },
+    "widget.weather.clear": {
+      "source": "b4f1dffbb6be6302",
+      "status": "draft"
+    },
+    "widget.weather.cloudy": {
+      "source": "5b8bab6460975745",
+      "status": "draft"
+    },
+    "widget.weather.drizzle": {
+      "source": "aa17e4cc0cbb8ecd",
+      "status": "draft"
+    },
+    "widget.weather.fog": {
+      "source": "f2bb8d199c92d43f",
+      "status": "draft"
+    },
+    "widget.weather.rain": {
+      "source": "984afe2bd363c533",
+      "status": "draft"
+    },
+    "widget.weather.showers": {
+      "source": "64b0ebffbc6590c8",
+      "status": "draft"
+    },
+    "widget.weather.snow": {
+      "source": "8300b224ee074d12",
+      "status": "draft"
+    },
+    "widget.weather.temperature": {
+      "source": "c06777c36734be2d",
+      "status": "draft"
+    },
+    "widget.weather.thunderstorm": {
+      "source": "11111027a2159b52",
+      "status": "draft"
+    },
+    "widget.weather.unknown": {
+      "source": "a190f2ba14e1c7ad",
       "status": "draft"
     },
     "wiki.body": {

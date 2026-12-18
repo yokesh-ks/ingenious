@@ -42,6 +42,7 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("artifact_tool_unknown", "hostError.artifactToolUnknown"),
     ("toolset_unknown", "hostError.toolsetUnknown"),
     ("docker_image_invalid", "hostError.dockerImageInvalid"),
+    ("widget_key_invalid", "hostError.widgetKeyInvalid"),
     (
         "artifact_tool_not_approved",
         "hostError.artifactToolNotApproved",

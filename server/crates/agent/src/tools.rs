@@ -54,6 +54,8 @@ pub const MEMORY_READ: &str = "memory_read";
 pub const CODE_SEARCH: &str = "code_search";
 /// Lists the files that import a file or a symbol's file (#510).
 pub const DEPENDENTS: &str = "dependents";
+/// Shows a calculation, the weather or a stock price as a widget (#469).
+pub const WIDGET: &str = "widget";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -74,6 +76,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     MEMORY_READ,
     CODE_SEARCH,
     DEPENDENTS,
+    WIDGET,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -824,6 +827,21 @@ impl ToolBox {
                         "target": { "type": "string", "description": "A file path relative to the project folder, or a symbol's exact name." }
                     },
                     "required": ["target"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: WIDGET,
+                description: "Show a small widget above your answer: a calculation worked out exactly (use it rather than doing arithmetic yourself), the weather now somewhere, or a stock's latest price. Weather and stock prices need a provider the user sets in Settings; when none is set, tell the user so.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "kind": { "type": "string", "enum": ["calculator", "weather", "stock"] },
+                        "expression": { "type": "string", "description": "For calculator: the arithmetic, such as (1250 * 12) / 100. Knows + - * / % ^, brackets, pi, e, sqrt, abs, ln, log, sin, cos, tan, round, floor and ceil." },
+                        "location": { "type": "string", "description": "For weather: a city or place name." },
+                        "symbol": { "type": "string", "description": "For stock: the ticker symbol, such as IBM." }
+                    },
+                    "required": ["kind"],
                     "additionalProperties": false
                 }),
             },

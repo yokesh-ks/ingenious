@@ -20,7 +20,7 @@ pub const BUILT_IN: &[(&str, &str)] = &[
     ("preview", "Open previews and publish artifacts"),
     (
         "chat",
-        "Present files, search documents and use the scratchpad",
+        "Present files, search documents, use the scratchpad and show widgets",
     ),
     ("memory", "Save and recall memory, and search past sessions"),
     ("skills", "Load and save skills"),
@@ -34,7 +34,7 @@ fn built_in(name: &str) -> &'static str {
         BASH => "shell",
         WEB_FETCH => "web",
         PREVIEW_OPEN | PUBLISH_ARTIFACT => "preview",
-        PRESENT_FILES | DOCUMENT_SEARCH | SCRATCHPAD_READ | SCRATCHPAD_INSERT => "chat",
+        PRESENT_FILES | DOCUMENT_SEARCH | SCRATCHPAD_READ | SCRATCHPAD_INSERT | WIDGET => "chat",
         MEMORY_SAVE | MEMORY_READ | SESSION_SEARCH => "memory",
         _ if name == skills::LOAD || name == skills::SAVE => "skills",
         _ if name.starts_with("browser_") || name == browser::OPEN => "browser",

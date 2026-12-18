@@ -165,6 +165,9 @@ fn ToolCard(tool: ToolItem) -> Element {
     if let Some(src) = screenshot_src(tool.meta.as_ref()) {
         return rsx! { ScreenshotCard { src } };
     }
+    if let Some(widget) = super::widgets::widget_of(tool.meta.as_ref()) {
+        return rsx! { super::widgets::WidgetCard { widget } };
+    }
     rsx! { agent_ui::ToolOutput { output } }
 }
 

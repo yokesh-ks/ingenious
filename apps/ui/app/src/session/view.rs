@@ -671,7 +671,8 @@ fn ChatRow(index: usize, state: Signal<SessionState>) -> Element {
                     .map_or_else(|| tool_display_name(&tool.name), |h| h.name.clone()),
                 detail,
                 body: RowBody::Tool,
-                waiting,
+                // A widget shows open, as part of the answer.
+                waiting: waiting || super::widgets::widget_of(tool.meta.as_ref()).is_some(),
             }
         }
         Body::Reasoning(text) => Row {

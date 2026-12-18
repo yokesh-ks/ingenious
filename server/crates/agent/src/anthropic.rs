@@ -871,6 +871,7 @@ mod tests {
                 "memory_read",
                 "code_search",
                 "dependents",
+                "widget",
                 "skill_save"
             ]
         );
