@@ -3459,6 +3459,24 @@ export type SaveSearchInstance = { url: string, };
 
 export type SetSearchEngine = { enabled: boolean, };
 
+export type MediaKind = "images" | "videos";
+
+export type MediaHit = { title: string, 
+/**
+ * The page the picture or video is on.
+ */
+url: string, 
+/**
+ * The small picture the gallery shows, when the engine gave one.
+ */
+thumbnail?: string, 
+/**
+ * The full picture, for images.
+ */
+image?: string, engine: string, };
+
+export type MediaResults = { hits: Array<MediaHit>, };
+
 export type ArtifactToolCall = { 
 /**
  * The tool's name as the agent sees it, such as `mcp__weather__now`.

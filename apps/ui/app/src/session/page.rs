@@ -98,7 +98,10 @@ pub fn SessionPage(
                     Transcript { key: "{session_id}", live }
                     div { class: "mx-auto w-full max-w-3xl px-4 pb-4",
                         if chat {
-                            super::documents::ChatDocumentsBar { key: "{session_id}", session_id }
+                            div { key: "{session_id}",
+                                super::media::MediaGallery { session_id }
+                                super::documents::ChatDocumentsBar { session_id }
+                            }
                         }
                         Composer {
                             key: "{session_id}",

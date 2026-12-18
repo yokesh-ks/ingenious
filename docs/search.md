@@ -52,6 +52,20 @@ saved with the search mode in `GET`/`PUT /api/sessions/{id}/search-mode`
 site name answers `search_domain_invalid` (400); more than 20 answers
 `search_domains_too_many` (400).
 
+## Pictures and videos (issue #467)
+
+Above a chat's composer, **Pictures and videos** opens a small gallery. The
+user types a search, picks Images or Videos, and presses Search. Nothing is
+searched before that. The search goes to the user's instance in its `images`
+or `videos` category, keeps to the chat's sites, and returns up to 24 results
+that have a picture. Each tile opens the page it came from in a new tab.
+Pictures load only when their tile is on screen (`loading="lazy"`), and send
+no referrer.
+
+`GET /api/sessions/{id}/media?q=…&kind=images|videos&page=1` answers
+`MediaResults`. Errors: `media_query_empty` (400), `search_not_set` (409),
+`search_instance_unreachable` (502).
+
 ## API
 
 | Route | What it does |

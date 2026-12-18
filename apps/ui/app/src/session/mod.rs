@@ -7,6 +7,7 @@ pub mod documents;
 pub mod feed;
 pub mod lists;
 pub mod live;
+pub mod media;
 pub mod nav;
 pub mod page;
 pub mod run_panel;

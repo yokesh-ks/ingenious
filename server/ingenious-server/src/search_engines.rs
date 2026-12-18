@@ -1,14 +1,17 @@
 //! Settings → Search (PRD 2.0 §7, issue #468): the user's own SearXNG
 //! instance, which `web_search` sends every search to, and which of its
-//! engines those searches use.
+//! engines those searches use. A chat's media gallery searches it for
+//! pictures and videos too (issue #467).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent::searxng;
-use api_types::{SaveSearchInstance, SearchEngines, SetSearchEngine};
+use api_types::{
+    MediaHit, MediaKind, MediaResults, SaveSearchInstance, SearchEngines, SetSearchEngine,
+};
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::{get, put},
     Json, Router,
@@ -23,6 +26,68 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/settings/search", get(read).put(save_instance))
         .route("/settings/search/engines/{name}", put(set_engine))
+        .route("/sessions/{id}/media", get(media))
+}
+
+/// The most pictures or videos one page of the gallery shows.
+const MEDIA_PAGE: usize = 24;
+
+#[derive(Deserialize)]
+struct MediaQuery {
+    q: String,
+    #[serde(default)]
+    kind: MediaKind,
+    #[serde(default)]
+    page: Option<u32>,
+}
+
+fn not_set() -> ApiFailure {
+    ApiFailure::new(StatusCode::CONFLICT, "no SearXNG instance is set").code("search_not_set")
+}
+
+/// `GET /api/sessions/{id}/media`: pictures or videos for the chat's
+/// gallery, from the user's instance and kept to the chat's sites. Only
+/// their addresses come back; the gallery loads a picture when it shows it.
+async fn media(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Query(params): Query<MediaQuery>,
+) -> Result<Json<MediaResults>, ApiFailure> {
+    let text = params.q.trim();
+    if text.is_empty() {
+        return Err(
+            ApiFailure::new(StatusCode::BAD_REQUEST, "empty search").code("media_query_empty")
+        );
+    }
+    let config = saved(&state).await;
+    if config.url.is_none() {
+        return Err(not_set());
+    }
+    crate::routes::ensure_open(&state, &id).await;
+    let query = searxng::Query {
+        text: text.to_owned(),
+        categories: vec![params.kind.category().to_owned()],
+        domains: state.agent.search_scope(&id).domains,
+        page: params.page.unwrap_or(1).max(1),
+    };
+    let found = searxng::search_upto(&config, &query, MEDIA_PAGE)
+        .await
+        .map_err(|why| {
+            ApiFailure::new(StatusCode::BAD_GATEWAY, why).code("search_instance_unreachable")
+        })?;
+    let hits = found
+        .hits
+        .into_iter()
+        .filter(|hit| hit.thumbnail.is_some() || hit.image.is_some())
+        .map(|hit| MediaHit {
+            title: hit.title,
+            url: hit.url,
+            thumbnail: hit.thumbnail,
+            image: hit.image,
+            engine: hit.engine,
+        })
+        .collect();
+    Ok(Json(MediaResults { hits }))
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -134,10 +199,7 @@ async fn set_engine(
 ) -> Result<Json<SearchEngines>, ApiFailure> {
     let mut config = saved(&state).await;
     let Some(url) = config.url.clone() else {
-        return Err(
-            ApiFailure::new(StatusCode::CONFLICT, "no SearXNG instance is set")
-                .code("search_not_set"),
-        );
+        return Err(not_set());
     };
     let answer = searxng::instance_config(&url).await.map_err(|why| {
         ApiFailure::new(StatusCode::BAD_GATEWAY, why).code("search_instance_unreachable")
@@ -185,8 +247,16 @@ mod tests {
             .route(
                 "/search",
                 get(|axum::extract::RawQuery(query): axum::extract::RawQuery| async move {
+                    let query = query.unwrap_or_default();
+                    if query.contains("categories=images") {
+                        return Json(json!({ "results": [
+                            { "url": "https://example.org/p", "title": "Pic", "engine": "bing images",
+                              "img_src": "https://img.example.org/p.jpg", "thumbnail_src": "https://img.example.org/p-small.jpg" },
+                            { "url": "https://example.org/nopic", "title": "No picture" }
+                        ]}));
+                    }
                     Json(json!({
-                        "results": [{ "url": "https://example.org/a", "title": query.unwrap_or_default() }],
+                        "results": [{ "url": "https://example.org/a", "title": query }],
                         "suggestions": []
                     }))
                 }),
@@ -294,5 +364,75 @@ mod tests {
         let listed = listed(&config).await;
         assert!(listed.engines.is_empty());
         assert!(listed.problem.is_some());
+    }
+
+    async fn state() -> Arc<AppState> {
+        crate::test_support::chat_data_dir();
+        let events = EventService::new();
+        Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::with_providers(Default::default(), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        })
+    }
+
+    #[tokio::test]
+    async fn the_gallery_gets_only_results_with_a_picture() {
+        let state = state().await;
+        let chat = db::create_chat_session(
+            &state.db,
+            &std::env::temp_dir().join(format!("ig-media-{}", std::process::id())),
+            "Chat",
+            1,
+            None,
+        )
+        .await
+        .unwrap();
+        let ask = |q: &str| MediaQuery {
+            q: q.into(),
+            kind: MediaKind::Images,
+            page: None,
+        };
+        let refused = media(
+            State(state.clone()),
+            Path(chat.id.clone()),
+            Query(ask("cats")),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(refused.into_response().status(), StatusCode::CONFLICT);
+
+        let url = instance().await;
+        let Json(_) = save_instance(
+            State(state.clone()),
+            Json(SaveSearchInstance { url: url.clone() }),
+        )
+        .await
+        .unwrap();
+        let empty = media(
+            State(state.clone()),
+            Path(chat.id.clone()),
+            Query(ask("  ")),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(empty.into_response().status(), StatusCode::BAD_REQUEST);
+        let Json(found) = media(
+            State(state.clone()),
+            Path(chat.id.clone()),
+            Query(ask("cats")),
+        )
+        .await
+        .unwrap();
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(
+            found.hits[0].thumbnail.as_deref(),
+            Some("https://img.example.org/p-small.jpg")
+        );
+        assert_eq!(found.hits[0].url, "https://example.org/p");
     }
 }

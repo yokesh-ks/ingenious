@@ -40,6 +40,7 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("search_url_invalid", "hostError.searchUrlInvalid"),
     ("search_not_set", "hostError.searchNotSet"),
     ("search_domain_invalid", "hostError.searchDomainInvalid"),
+    ("media_query_empty", "hostError.mediaQueryEmpty"),
     ("search_domains_too_many", "hostError.searchDomainsTooMany"),
     (
         "search_instance_unreachable",

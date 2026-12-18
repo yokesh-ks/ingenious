@@ -3365,6 +3365,10 @@
       "source": "0afc29182738b5dd",
       "status": "draft"
     },
+    "hostError.mediaQueryEmpty": {
+      "source": "89dca2bd4c143b3b",
+      "status": "draft"
+    },
     "hostError.memoryEmpty": {
       "source": "f8baf441af5a7b6e",
       "status": "draft"
@@ -7019,6 +7023,34 @@
     },
     "session.impact.title": {
       "source": "837153ac8c593fe8",
+      "status": "draft"
+    },
+    "session.media.images": {
+      "source": "fc8531b2fd0f31cb",
+      "status": "draft"
+    },
+    "session.media.kind": {
+      "source": "d0c12900d85ae8c8",
+      "status": "draft"
+    },
+    "session.media.none": {
+      "source": "37b8c6984c20c51c",
+      "status": "draft"
+    },
+    "session.media.open": {
+      "source": "7363cbc2df940719",
+      "status": "draft"
+    },
+    "session.media.query": {
+      "source": "f2977cccb4b0a40a",
+      "status": "draft"
+    },
+    "session.media.search": {
+      "source": "5d929ff1619ac0c9",
+      "status": "draft"
+    },
+    "session.media.videos": {
+      "source": "fdd8a3510a8b1bed",
       "status": "draft"
     },
     "session.moveToProjectDialog.choose": {

@@ -43,3 +43,45 @@ pub struct SaveSearchInstance {
 pub struct SetSearchEngine {
     pub enabled: bool,
 }
+
+/// Pictures or videos, for a chat's media gallery (issue #467).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaKind {
+    #[default]
+    Images,
+    Videos,
+}
+
+impl MediaKind {
+    /// The SearXNG category that finds this kind.
+    pub fn category(self) -> &'static str {
+        match self {
+            Self::Images => "images",
+            Self::Videos => "videos",
+        }
+    }
+}
+
+/// One picture or video a media search found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MediaHit {
+    pub title: String,
+    /// The page the picture or video is on.
+    pub url: String,
+    /// The small picture the gallery shows, when the engine gave one.
+    #[ts(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+    /// The full picture, for images.
+    #[ts(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    pub engine: String,
+}
+
+/// `GET /api/sessions/{id}/media?q=…&kind=images|videos&page=1`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MediaResults {
+    pub hits: Vec<MediaHit>,
+}

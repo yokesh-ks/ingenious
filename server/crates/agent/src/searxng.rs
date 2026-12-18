@@ -289,13 +289,18 @@ pub async fn instance_config(base: &str) -> Result<Value, String> {
 
 /// Runs `query` on the instance `config` names.
 pub async fn search(config: &Config, query: &Query) -> Result<Found, String> {
+    search_upto(config, query, MAX_RESULTS).await
+}
+
+/// Like [`search`], keeping up to `limit` results.
+pub async fn search_upto(config: &Config, query: &Query, limit: usize) -> Result<Found, String> {
     let base = config
         .url
         .as_deref()
         .ok_or_else(|| "no SearXNG instance is set".to_owned())?;
     let answer = get_json(search_url(base, config, query)?).await?;
     let mut found = parse_results(&answer, &query.domains);
-    found.hits.truncate(MAX_RESULTS);
+    found.hits.truncate(limit);
     Ok(found)
 }
 
