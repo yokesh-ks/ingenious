@@ -65,6 +65,7 @@ mod s3;
 mod sample_project;
 mod schedules;
 mod scratchpads;
+mod search_engines;
 mod search_settings;
 mod security;
 mod security_bot;
@@ -332,6 +333,7 @@ async fn main() -> anyhow::Result<()> {
     // The user's WebFetch domain lists and limits (#515).
     web_fetch::load(&state).await;
     widgets::load(&state).await;
+    search_engines::load(&state).await;
 
     // Other devices reach the host only once the user turns on local
     // network access, and then only with a paired device's token (PRD 2.0

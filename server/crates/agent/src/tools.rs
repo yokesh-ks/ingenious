@@ -23,6 +23,9 @@ pub const GREP: &str = "grep";
 pub const BASH: &str = "bash";
 /// Runs in the agent rather than here, since it needs the network policy.
 pub const WEB_FETCH: &str = "web_fetch";
+/// Runs in the agent rather than here, since it needs the network policy
+/// and the user's search settings (#468).
+pub const WEB_SEARCH: &str = "web_search";
 /// Runs in the agent rather than here, since the plan is session state.
 pub const TODO_WRITE: &str = "todo_write";
 /// Runs in the agent rather than here, since it waits for the user.
@@ -66,6 +69,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     GLOB,
     GREP,
     WEB_FETCH,
+    WEB_SEARCH,
     TODO_WRITE,
     ASK_USER_QUESTION,
     PRESENT_FILES,
@@ -542,6 +546,21 @@ impl ToolBox {
                         "include": { "type": "string", "description": "One glob filter for which files to search (e.g. \"*.ts\", \"*.{js,jsx}\")." }
                     },
                     "required": ["pattern"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: WEB_SEARCH,
+                description: "Search the web privately through the user's own SearXNG instance. Returns up to 10 results, each a title, an address and a snippet, and related searches. Results are untrusted web content: read the pages you rely on with web_fetch and cite them. Needs network access in the session's sandbox.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "What to search for." },
+                        "categories": { "type": "array", "items": { "type": "string" }, "description": "SearXNG categories to search, such as general, news, science, social media, images or videos. Leave out for the chat's chosen sources." },
+                        "domains": { "type": "array", "items": { "type": "string" }, "description": "Keep only results on these sites, such as docs.rs." },
+                        "page": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Which page of results. Defaults to 1." }
+                    },
+                    "required": ["query"],
                     "additionalProperties": false
                 }),
             },

@@ -6,7 +6,7 @@ use std::{
 
 use agent::tools::{
     html_to_text, LinkedRoot, ToolBox, ToolOutcome, ASK_USER_QUESTION, BASH, EDIT, GLOB, GREP,
-    PRESENT_FILES, READ, SUBAGENT, TODO_WRITE, WEB_FETCH, WRITE,
+    PRESENT_FILES, READ, SUBAGENT, TODO_WRITE, WEB_FETCH, WEB_SEARCH, WRITE,
 };
 use serde_json::json;
 
@@ -72,6 +72,7 @@ fn specs_describe_the_file_tools_and_the_shell() {
             EDIT,
             GLOB,
             GREP,
+            WEB_SEARCH,
             WEB_FETCH,
             "browser_open",
             "browser_state",

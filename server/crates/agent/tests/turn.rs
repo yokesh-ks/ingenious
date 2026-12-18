@@ -614,6 +614,7 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "edit",
             "glob",
             "grep",
+            "web_search",
             "web_fetch",
             "browser_open",
             "browser_state",

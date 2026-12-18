@@ -851,6 +851,7 @@ mod tests {
                 "edit",
                 "glob",
                 "grep",
+                "web_search",
                 "web_fetch",
                 "browser_open",
                 "browser_state",

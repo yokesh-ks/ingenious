@@ -32,7 +32,7 @@ fn built_in(name: &str) -> &'static str {
     match name {
         READ | WRITE | EDIT | GLOB | GREP | CODE_SEARCH | DEPENDENTS => "files",
         BASH => "shell",
-        WEB_FETCH => "web",
+        WEB_FETCH | WEB_SEARCH => "web",
         PREVIEW_OPEN | PUBLISH_ARTIFACT => "preview",
         PRESENT_FILES | DOCUMENT_SEARCH | SCRATCHPAD_READ | SCRATCHPAD_INSERT | WIDGET => "chat",
         MEMORY_SAVE | MEMORY_READ | SESSION_SEARCH => "memory",

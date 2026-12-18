@@ -24,6 +24,7 @@ pub mod projects;
 pub mod providers;
 pub mod remote_control;
 pub mod rules;
+mod search;
 pub mod skills;
 mod usage;
 mod web_fetch;
@@ -168,6 +169,7 @@ pub fn SettingsView(section: String) -> Element {
         "server" => rsx! { basics::Server {} },
         "local-api" => rsx! { local_api::LocalApiSection {} },
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
+        "search" => rsx! { search::SearchSection {} },
         "widgets" => rsx! { widgets::WidgetsSection {} },
         "usage" => rsx! { usage::UsageSettingsSection {} },
         "reviewer" => rsx! { crate::reviewer::ReviewerConfigSection {} },

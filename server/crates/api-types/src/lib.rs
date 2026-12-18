@@ -17,6 +17,7 @@ mod reviewer;
 mod rules;
 mod schedules;
 mod search;
+mod searxng;
 mod security;
 mod sharing;
 mod toolsets;
@@ -55,6 +56,7 @@ pub use reviewer::*;
 pub use rules::*;
 pub use schedules::*;
 pub use search::*;
+pub use searxng::*;
 pub use security::*;
 pub use sharing::*;
 pub use toolsets::*;
@@ -3622,6 +3624,10 @@ pub fn typescript_bindings() -> String {
         Widget::decl(&cfg),
         WidgetSettings::decl(&cfg),
         SaveWidgetSettings::decl(&cfg),
+        SearchEngine::decl(&cfg),
+        SearchEngines::decl(&cfg),
+        SaveSearchInstance::decl(&cfg),
+        SetSearchEngine::decl(&cfg),
         ArtifactToolCall::decl(&cfg),
         ArtifactToolResult::decl(&cfg),
         ArtifactToolGrant::decl(&cfg),

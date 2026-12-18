@@ -13,7 +13,7 @@ toolsets that are on, and a call to any other tool is refused.
 | `core` | Planning, questions to the user and subagents. Always on. |
 | `files` | `read`, `write`, `edit`, `glob`, `grep` |
 | `shell` | `bash` |
-| `web` | `web_fetch` |
+| `web` | `web_search`, `web_fetch` |
 | `browser` | The browser tools |
 | `preview` | `preview_open`, `publish_artifact` |
 | `chat` | `present_files`, `document_search`, the scratchpad |

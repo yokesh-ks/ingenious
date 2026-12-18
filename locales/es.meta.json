@@ -3373,6 +3373,18 @@
       "source": "7377162e3ac06680",
       "status": "draft"
     },
+    "hostError.searchInstanceUnreachable": {
+      "source": "c39afcd79b5c0e6d",
+      "status": "draft"
+    },
+    "hostError.searchNotSet": {
+      "source": "3e95dee3e6243da4",
+      "status": "draft"
+    },
+    "hostError.searchUrlInvalid": {
+      "source": "a7a39f10ed9f6720",
+      "status": "draft"
+    },
     "hostError.sessionNotFound": {
       "source": "43cc4194450f28e3",
       "status": "draft"
@@ -9469,6 +9481,30 @@
       "source": "e69fb19d5fa8b1a1",
       "status": "draft"
     },
+    "settings.search.description": {
+      "source": "37a482981086e5f7",
+      "status": "draft"
+    },
+    "settings.search.enginesOn": {
+      "source": "79e095cea2919bff",
+      "status": "draft"
+    },
+    "settings.search.filter": {
+      "source": "28a34d322529c9b5",
+      "status": "draft"
+    },
+    "settings.search.instance": {
+      "source": "aeefbd2c977a17a5",
+      "status": "draft"
+    },
+    "settings.search.instanceHint": {
+      "source": "4f9798bc927a009b",
+      "status": "draft"
+    },
+    "settings.search.unreachable": {
+      "source": "d04a42508b273267",
+      "status": "draft"
+    },
     "settings.section.about": {
       "source": "0487f33d9ddaabde",
       "status": "draft"
@@ -9567,6 +9603,10 @@
     },
     "settings.section.scheduler": {
       "source": "f2d615b20d62225a",
+      "status": "draft"
+    },
+    "settings.section.search": {
+      "source": "5d929ff1619ac0c9",
       "status": "draft"
     },
     "settings.section.security": {

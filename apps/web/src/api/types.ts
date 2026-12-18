@@ -3320,6 +3320,38 @@ export type SaveWidgetSettings = { weather: boolean,
  */
 stock_api_key: string | null, };
 
+export type SearchEngine = { name: string, 
+/**
+ * The bang that picks it in a query, such as `go` for `!go`.
+ */
+shortcut: string, 
+/**
+ * The SearXNG categories it answers, such as `general` or `images`.
+ */
+categories: Array<string>, 
+/**
+ * Whether searches use it, after the user's choice.
+ */
+enabled: boolean, 
+/**
+ * True when the user's choice differs from the instance's default.
+ */
+changed: boolean, };
+
+export type SearchEngines = { 
+/**
+ * The instance's address; `None` when none is set.
+ */
+url?: string, engines: Array<SearchEngine>, 
+/**
+ * Why the engines couldn't be read, when the instance didn't answer.
+ */
+problem?: string, };
+
+export type SaveSearchInstance = { url: string, };
+
+export type SetSearchEngine = { enabled: boolean, };
+
 export type ArtifactToolCall = { 
 /**
  * The tool's name as the agent sees it, such as `mcp__weather__now`.

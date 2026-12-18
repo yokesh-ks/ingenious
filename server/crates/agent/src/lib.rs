@@ -23,6 +23,7 @@ pub mod playbooks;
 pub mod preview;
 pub mod providers;
 pub mod sandbox;
+pub mod searxng;
 pub mod shell;
 pub mod skill_versions;
 pub mod skills;
@@ -385,6 +386,8 @@ pub struct Agent {
     code_index: Option<services::code_index::Index>,
     /// Where the `widget` tool gets weather and stock prices (#469).
     widgets: Arc<Mutex<widgets::Config>>,
+    /// Where `web_search` searches: the user's SearXNG instance (#468).
+    searxng: Arc<Mutex<searxng::Config>>,
     /// What `document_search` searches: the chats' attached documents.
     documents: Option<services::chat_documents::Library>,
     /// What the scratchpad tools read and write (#474).
@@ -429,6 +432,7 @@ impl Agent {
             memories: None,
             code_index: None,
             widgets: Default::default(),
+            searxng: Default::default(),
             documents: None,
             scratchpads: None,
             turn_gates: Arc::default(),
@@ -541,6 +545,16 @@ impl Agent {
     /// Sets where the `widget` tool gets weather and stock prices.
     pub fn set_widgets(&self, config: widgets::Config) {
         *self.widgets.lock().unwrap() = config;
+    }
+
+    /// Sets the SearXNG instance `web_search` uses, and its engines.
+    pub fn set_searxng(&self, config: searxng::Config) {
+        *self.searxng.lock().unwrap() = config;
+    }
+
+    /// The SearXNG instance `web_search` uses now.
+    pub fn searxng(&self) -> searxng::Config {
+        self.searxng.lock().unwrap().clone()
     }
 
     pub fn with_code_index(mut self, index: services::code_index::Index) -> Self {
@@ -2769,6 +2783,11 @@ impl Agent {
                 .run_web_fetch(session_id, call_id, &input, started_at, &mut hooks)
                 .await;
         }
+        if name == tools::WEB_SEARCH {
+            let outcome = self.run_web_search(session_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if matches!(
             name.as_str(),
             browser::OPEN
@@ -4178,6 +4197,27 @@ impl Agent {
         decision != ApprovalDecision::Deny
     }
 
+    /// Runs `web_search` on the user's SearXNG instance, when the session
+    /// may use the network (#468).
+    async fn run_web_search(
+        &self,
+        session_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let query = match searxng::query_of(input) {
+            Ok(query) => query,
+            Err(why) => return tools::ToolOutcome::error(why),
+        };
+        if !self.policy(session_id).is_some_and(|policy| policy.network) {
+            return tools::ToolOutcome::error(
+                "Network access is off for this session, so the web was not searched. \
+                 The user can allow network access in the session's sandbox settings.",
+            );
+        }
+        let config = self.searxng();
+        searxng::run(&config, query).await
+    }
+
     async fn run_web_fetch(
         &self,
         session_id: &str,
@@ -4887,6 +4927,7 @@ async fn run_subagent_tool(
         tools::ASK_USER_QUESTION
             | tools::TODO_WRITE
             | tools::WEB_FETCH
+            | tools::WEB_SEARCH
             | tools::SUBAGENT
             | tools::PREVIEW_OPEN
             | tools::PUBLISH_ARTIFACT
