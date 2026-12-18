@@ -152,7 +152,7 @@ fun ChatView(container: AppContainer, connection: Connection, id: String, onBack
 }
 
 @Composable
-private fun EntryView(entry: Entry) {
+internal fun EntryView(entry: Entry) {
     val colors = MaterialTheme.colorScheme
     when (entry) {
         is Entry.User -> Bubble(entry.text, colors.primaryContainer, Alignment.CenterEnd, faded = entry.pending)

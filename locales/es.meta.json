@@ -465,6 +465,50 @@
       "source": "54bb9006886f13ee",
       "status": "draft"
     },
+    "android.sessions.back": {
+      "source": "a2996c00e736ce41",
+      "status": "draft"
+    },
+    "android.sessions.chat": {
+      "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "android.sessions.controlOff": {
+      "source": "e5bc7388609d6fac",
+      "status": "draft"
+    },
+    "android.sessions.empty": {
+      "source": "84ab0d8b1fba434d",
+      "status": "draft"
+    },
+    "android.sessions.gone": {
+      "source": "550bdb88b51f4107",
+      "status": "draft"
+    },
+    "android.sessions.idle": {
+      "source": "c92905d14a9421f3",
+      "status": "draft"
+    },
+    "android.sessions.line": {
+      "source": "ba903f5c8dc50a57",
+      "status": "draft"
+    },
+    "android.sessions.loading": {
+      "source": "5ce14c3781b60b18",
+      "status": "draft"
+    },
+    "android.sessions.noOutput": {
+      "source": "980bee8ef29d6a1c",
+      "status": "draft"
+    },
+    "android.sessions.stop": {
+      "source": "d9ad53251f2330a5",
+      "status": "draft"
+    },
+    "android.sessions.stopping": {
+      "source": "5fd581981906ff5f",
+      "status": "draft"
+    },
     "android.status.connected": {
       "source": "4e95094eedf75c1d",
       "status": "draft"
