@@ -1309,6 +1309,66 @@
       "source": "9aa40d06adbedb66",
       "status": "draft"
     },
+    "bots.audit.about": {
+      "source": "f0280a38cd2c4996",
+      "status": "draft"
+    },
+    "bots.audit.alwaysAllowed": {
+      "source": "6457c4e0d09cfcf4",
+      "status": "draft"
+    },
+    "bots.audit.approvalRequested": {
+      "source": "064c51759a5c61af",
+      "status": "draft"
+    },
+    "bots.audit.approved": {
+      "source": "fecdd5e13f68c9ba",
+      "status": "draft"
+    },
+    "bots.audit.byBot": {
+      "source": "5fba8510e7a6b1f9",
+      "status": "draft"
+    },
+    "bots.audit.byYou": {
+      "source": "cb6a9c1a1757adbc",
+      "status": "draft"
+    },
+    "bots.audit.denied": {
+      "source": "93390561e1afc0b6",
+      "status": "draft"
+    },
+    "bots.audit.export": {
+      "source": "0bb2d48532acc455",
+      "status": "draft"
+    },
+    "bots.audit.messageSent": {
+      "source": "0381c301743aad2b",
+      "status": "draft"
+    },
+    "bots.audit.none": {
+      "source": "30e10ca6abcfe960",
+      "status": "draft"
+    },
+    "bots.audit.older": {
+      "source": "056729c75ca841e2",
+      "status": "draft"
+    },
+    "bots.audit.other": {
+      "source": "5ecaaa1002939555",
+      "status": "draft"
+    },
+    "bots.audit.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "bots.audit.title": {
+      "source": "2bd16f12896a150a",
+      "status": "draft"
+    },
+    "bots.audit.toolCall": {
+      "source": "4bbbf545d02ce88b",
+      "status": "draft"
+    },
     "bots.channels.about": {
       "source": "9663965befbe8b49",
       "status": "draft"

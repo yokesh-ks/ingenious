@@ -3362,6 +3362,7 @@ pub fn typescript_bindings() -> String {
         BotMemory::decl(&cfg),
         SaveBotProfile::decl(&cfg),
         BotSessionMatch::decl(&cfg),
+        BotAuditEntry::decl(&cfg),
         PluginCatalogue::decl(&cfg),
         CataloguePlugin::decl(&cfg),
         InstallPluginRequest::decl(&cfg),

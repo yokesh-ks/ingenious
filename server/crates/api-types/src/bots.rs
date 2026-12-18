@@ -321,3 +321,25 @@ pub struct GatewayPairing {
     #[ts(type = "number")]
     pub created_at: i64,
 }
+
+/// One audited bot action (`GET /api/bots/{id}/audit`, #533).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BotAuditEntry {
+    #[ts(type = "number")]
+    pub id: i64,
+    /// The session it happened in; `None` for a message sent outside.
+    #[ts(type = "string | null")]
+    pub session_id: Option<String>,
+    /// `bot`, or `user` for an answer to an approval.
+    pub actor: String,
+    /// `tool_call`, `approval_requested`, `approval_approve`,
+    /// `approval_deny`, `approval_always_allow` or `message_sent`.
+    pub action: String,
+    /// The tool, the command or file, or where a message went.
+    pub target: String,
+    /// The call's arguments or the message, shortened.
+    pub detail: String,
+    /// Unix milliseconds.
+    #[ts(type = "number")]
+    pub at: i64,
+}

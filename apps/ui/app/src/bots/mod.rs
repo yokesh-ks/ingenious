@@ -3,6 +3,7 @@
 //! mode, engine and connected apps, and what it is doing now, and the
 //! channels they answer in (#521).
 
+pub mod audit;
 pub mod channels;
 pub mod chat;
 pub mod gateways;

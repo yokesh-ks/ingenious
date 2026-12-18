@@ -1327,6 +1327,33 @@ path: string,
  */
 excerpt: Array<ExcerptPart>, updated_at: number, };
 
+export type BotAuditEntry = { id: number, 
+/**
+ * The session it happened in; `None` for a message sent outside.
+ */
+session_id: string | null, 
+/**
+ * `bot`, or `user` for an answer to an approval.
+ */
+actor: string, 
+/**
+ * `tool_call`, `approval_requested`, `approval_approve`,
+ * `approval_deny`, `approval_always_allow` or `message_sent`.
+ */
+action: string, 
+/**
+ * The tool, the command or file, or where a message went.
+ */
+target: string, 
+/**
+ * The call's arguments or the message, shortened.
+ */
+detail: string, 
+/**
+ * Unix milliseconds.
+ */
+at: number, };
+
 export type PluginCatalogue = { 
 /**
  * The registry read, when one is set (`INGENIOUS_REGISTRY`).

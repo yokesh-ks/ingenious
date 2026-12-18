@@ -261,7 +261,11 @@ mod tests {
 
     async fn start(model: Arc<RecordingModel>) -> (String, Arc<AppState>) {
         crate::test_support::chat_data_dir();
-        let logs = std::env::temp_dir().join(format!("ig-bot-chat-logs-{}", std::process::id()));
+        // Each test keeps its own log, since tests run side by side.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let logs =
+            std::env::temp_dir().join(format!("ig-bot-chat-logs-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&logs);
         let events = EventService::with_log(Arc::new(SessionLog::open(logs).unwrap()));
         let state = Arc::new(AppState {

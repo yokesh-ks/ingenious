@@ -2,8 +2,8 @@
 //! its persona, model, folder and approval mode, and shows it like any
 //! chat, with streaming replies, tool rows and approval cards. A Security
 //! Bot's chat on Free or Starter shows the upgrade banner and keeps its
-//! input disabled (#553). The bot's routines (#523) and what it has learned
-//! (#531) show above its chat.
+//! input disabled (#553). The bot's routines (#523), what it has learned
+//! (#531) and its audit log (#533) show above its chat.
 
 use dioxus::prelude::*;
 use protocol::types::{Bot, SecurityBotAccess, Session};
@@ -70,6 +70,7 @@ pub fn BotChatPage(id: ReadSignal<String>) -> Element {
             }
             crate::bots::routines::BotRoutines { bot_id: id() }
             crate::bots::memory::BotMemorySection { bot_id: id() }
+            crate::bots::audit::BotAudit { bot_id: id() }
             match opening() {
                 Opening::Waiting => rsx! {
                     p { class: "p-4 text-sm text-muted-foreground", {t("bots.chat.opening")} }

@@ -715,9 +715,16 @@ async fn send(
     text: &str,
     answering: Option<&Incoming>,
 ) {
-    if let Err(err) = link.send(chat, text, answering).await {
-        tracing::warn!(gateway = %gateway.id, %err, "cannot send a reply");
-        let _ = db::gateways::set_status(&state.db, &gateway.id, Some(&err)).await;
+    match link.send(chat, text, answering).await {
+        // Every message a bot sends outside the app is audited (#533).
+        Ok(()) => {
+            let target = format!("{}:{chat}", gateway.platform);
+            crate::bot_audit::record_sent(state, &gateway.bot_id, target, text).await;
+        }
+        Err(err) => {
+            tracing::warn!(gateway = %gateway.id, %err, "cannot send a reply");
+            let _ = db::gateways::set_status(&state.db, &gateway.id, Some(&err)).await;
+        }
     }
 }
 
@@ -1163,7 +1170,8 @@ mod tests {
                 "/api",
                 crate::bots::router()
                     .merge(router())
-                    .merge(crate::whatsapp::router()),
+                    .merge(crate::whatsapp::router())
+                    .merge(crate::bot_audit::router()),
             )
             .with_state(state.clone());
         (state, app, dir)
@@ -1511,6 +1519,23 @@ mod tests {
             3,
             "the group message is left alone"
         );
+        // Each message sent outside the app is audited (#533).
+        let (_, audit) = api(
+            &app,
+            "GET",
+            format!("/api/bots/{bot_id}/audit"),
+            Value::Null,
+        )
+        .await;
+        let sent_out: Vec<&Value> = audit
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["action"] == "message_sent")
+            .collect();
+        assert_eq!(sent_out.len(), 3, "{audit}");
+        assert_eq!(sent_out[0]["target"], "signal:+447700900001");
+        assert_eq!(sent_out[0]["detail"], "ok");
         forget(&state, &id).await;
     }
 

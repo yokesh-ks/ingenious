@@ -5,6 +5,7 @@ mod artifact_shares;
 mod artifact_tools;
 mod artifacts;
 mod backup;
+mod bot_audit;
 mod bot_channels;
 mod bot_chat;
 mod bot_computer;
@@ -321,6 +322,7 @@ async fn main() -> anyhow::Result<()> {
     // Spend caps that warn near the cap and hold agents at it (#559).
     let budget = budget::Budget::load(&state).await;
     budget::spawn(state.clone(), budget.clone());
+    bot_audit::spawn(state.clone());
     model_stats::spawn(state.clone());
     // RAM and GPU memory beside the local model runtimes (#560).
     let local = Arc::new(local_memory::Local::default());

@@ -106,6 +106,28 @@ The bot's chat page has a **What it has learned** section:
 | PUT, DELETE | `/api/bots/{id}/memory/{entry}` | Edits or deletes one of its entries |
 | GET | `/api/bots/{id}/sessions/search?q=` | Its sessions that match, best first |
 
+## Audit log (#533)
+
+Every bot action is recorded in `bot_audit`, with its actor (`bot`, or
+`user` for an answer to an approval), action, target and time:
+
+| Action | Target | Detail |
+| --- | --- | --- |
+| `tool_call` | The tool | Its arguments, shortened to 500 characters |
+| `approval_requested` | The command, the file, or the kind of approval | |
+| `approval_approve`, `approval_deny`, `approval_always_allow` | What was asked | |
+| `message_sent` | `platform:chat`, for a gateway reply | The message, shortened |
+
+The host records tool calls and approvals as the bot's sessions (its chat,
+its channel sessions and its gateway chats) publish them, and a gateway
+records each reply it sends. The log outlives its bot. The bot's chat page
+shows it newest first, 50 at a time, with **Download CSV**.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/bots/{id}/audit?before=&limit=` | A page of entries, newest first |
+| GET | `/api/bots/{id}/audit/export` | The whole log as CSV |
+
 ## Toolsets (#526)
 
 A bot's toolsets decide which tools it may use in its chat. Turn them on
