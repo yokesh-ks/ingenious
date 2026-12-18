@@ -3285,6 +3285,18 @@
       "source": "d905ae22a438f204",
       "status": "draft"
     },
+    "hostError.connectorKeyRefused": {
+      "source": "fad5182d031f59bb",
+      "status": "draft"
+    },
+    "hostError.connectorNeedsClient": {
+      "source": "dfb76aef34e8bbd4",
+      "status": "draft"
+    },
+    "hostError.connectorNoKey": {
+      "source": "b6aa33272f37e7f6",
+      "status": "draft"
+    },
     "hostError.dockerImageInvalid": {
       "source": "bb3fdc942d99a506",
       "status": "draft"
@@ -7859,6 +7871,94 @@
     },
     "settings.coming.worktrees": {
       "source": "57a0efa6ae2b3612",
+      "status": "draft"
+    },
+    "settings.connectedApps.askEveryTime": {
+      "source": "1f287125d50adbbc",
+      "status": "draft"
+    },
+    "settings.connectedApps.askOffNote": {
+      "source": "dc9e79274460ce61",
+      "status": "draft"
+    },
+    "settings.connectedApps.changeClient": {
+      "source": "c2a746343b43b601",
+      "status": "draft"
+    },
+    "settings.connectedApps.clientId": {
+      "source": "4c93c5de1c250b77",
+      "status": "draft"
+    },
+    "settings.connectedApps.clientSecret": {
+      "source": "c8746c934398646a",
+      "status": "draft"
+    },
+    "settings.connectedApps.connectWithToken": {
+      "source": "7a4f059aaa029719",
+      "status": "draft"
+    },
+    "settings.connectedApps.connected": {
+      "source": "82a4e28ab5b56670",
+      "status": "draft"
+    },
+    "settings.connectedApps.connectedAs": {
+      "source": "049c83ad73097f77",
+      "status": "draft"
+    },
+    "settings.connectedApps.intro": {
+      "source": "be7a08479a592b53",
+      "status": "draft"
+    },
+    "settings.connectedApps.makeAt": {
+      "source": "8fd95e9820c19620",
+      "status": "draft"
+    },
+    "settings.connectedApps.makeOauthApp": {
+      "source": "5df79f55d1ac2b1e",
+      "status": "draft"
+    },
+    "settings.connectedApps.notConnected": {
+      "source": "801ca3f7c573aebd",
+      "status": "draft"
+    },
+    "settings.connectedApps.openSignIn": {
+      "source": "f8fcf0374d434455",
+      "status": "draft"
+    },
+    "settings.connectedApps.orToken": {
+      "source": "36286cf8d8cdbbfc",
+      "status": "draft"
+    },
+    "settings.connectedApps.reading": {
+      "source": "028a4722d03008b8",
+      "status": "draft"
+    },
+    "settings.connectedApps.redirectUrl": {
+      "source": "c4f83c9125c03146",
+      "status": "draft"
+    },
+    "settings.connectedApps.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "settings.connectedApps.revoke": {
+      "source": "0e871352ba4b17d3",
+      "status": "draft"
+    },
+    "settings.connectedApps.saveClient": {
+      "source": "33f85f24c0f5f008",
+      "status": "draft"
+    },
+    "settings.connectedApps.signIn": {
+      "source": "3abc223d0302e3be",
+      "status": "draft"
+    },
+    "settings.connectedApps.thenRefresh": {
+      "source": "09dd3680ec3bd66e",
+      "status": "draft"
+    },
+    "settings.connectedApps.token": {
+      "source": "8bb1a1b2ab7c70f4",
       "status": "draft"
     },
     "settings.customProviderPanel.acmeGateway": {

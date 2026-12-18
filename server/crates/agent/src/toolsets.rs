@@ -65,6 +65,19 @@ pub fn rpc(bridge: &str) -> String {
     format!("rpc:{bridge}")
 }
 
+/// The name a connected app's tool bridge registers under (#534).
+pub fn app_bridge(app: &str) -> String {
+    format!("{APP_BRIDGE}{app}")
+}
+
+/// The prefix of a connected app's bridge name (#534).
+pub const APP_BRIDGE: &str = "app-";
+
+/// The app whose actions `toolset` holds, when it is a connected app's.
+pub fn app_of(toolset: &str) -> Option<&str> {
+    toolset.strip_prefix("rpc:")?.strip_prefix(APP_BRIDGE)
+}
+
 /// Whether `toolset` is on given the ids turned on, `None` meaning every
 /// toolset. `core` is always on.
 pub fn enabled(toolset: &str, on: Option<&[String]>) -> bool {
@@ -86,6 +99,14 @@ pub fn tidy(ids: &[String]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_connected_apps_toolset_names_its_app() {
+        let toolset = rpc(&app_bridge("google-calendar"));
+        assert_eq!(app_of(&toolset), Some("google-calendar"));
+        assert_eq!(app_of("rpc:browser"), None);
+        assert_eq!(app_of("mcp:app-x"), None);
+    }
 
     #[test]
     fn built_in_tools_fall_into_their_toolsets() {

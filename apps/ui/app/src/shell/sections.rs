@@ -234,7 +234,7 @@ pub const SETTINGS: [SettingsPage; 37] = [
     SettingsPage {
         slug: "connected-apps",
         label: "settings.section.connectedApps",
-        coming: Some("settings.coming.connectedApps"),
+        coming: None,
     },
     SettingsPage {
         slug: "github",

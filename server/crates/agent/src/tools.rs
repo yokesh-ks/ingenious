@@ -179,6 +179,9 @@ pub struct ToolBox {
     linked: Vec<LinkedRoot>,
     /// The toolsets turned on, by id; `None` for every toolset (#526).
     toolsets: Option<Vec<String>>,
+    /// The connected apps whose actions are offered, by app id (#534).
+    /// An app's toolset is offered only to tools that list it here.
+    apps: Vec<String>,
 }
 
 /// Another repository in a session's workspace: its name, and where it is.
@@ -206,6 +209,7 @@ impl ToolBox {
             agent_tools: None,
             linked: Vec::new(),
             toolsets: None,
+            apps: Vec::new(),
         }
     }
 
@@ -223,9 +227,21 @@ impl ToolBox {
         self.toolsets.as_deref()
     }
 
+    /// The same tools, also offering the actions of the connected apps
+    /// `apps`, by app id (#534).
+    pub fn with_apps(&self, apps: Vec<String>) -> Self {
+        Self {
+            apps,
+            ..self.clone()
+        }
+    }
+
     /// Whether the toolset `name` belongs to is turned on.
     fn toolset_allows(&self, name: &str) -> bool {
         let toolset = crate::toolsets::toolset_of(name, &self.extensions);
+        if let Some(app) = crate::toolsets::app_of(&toolset) {
+            return self.apps.iter().any(|a| a == app);
+        }
         crate::toolsets::enabled(&toolset, self.toolsets())
     }
 

@@ -19,6 +19,7 @@ mod chat_documents;
 mod chat_folders;
 mod checkpoints;
 mod code_index;
+mod connectors;
 mod csrf;
 mod customers;
 mod daemon;
@@ -324,6 +325,7 @@ async fn main() -> anyhow::Result<()> {
     let budget = budget::Budget::load(&state).await;
     budget::spawn(state.clone(), budget.clone());
     bot_audit::spawn(state.clone());
+    connectors::spawn(state.clone());
     model_stats::spawn(state.clone());
     // RAM and GPU memory beside the local model runtimes (#560).
     let local = Arc::new(local_memory::Local::default());

@@ -340,3 +340,24 @@ reached the gateway shows why and connects again after a few seconds.
 | `GET /api/gateways/{id}/pairings` | Pairing codes waiting for approval |
 | `POST`, `DELETE /api/gateways/{id}/pairings/{code}` | Approve or decline a code |
 | `GET`, `POST /api/hooks/whatsapp/{id}` | Meta's subscription check and message deliveries for a WhatsApp gateway; open to other devices, checked by the verify token and the app secret's signature |
+
+## Connected apps (#534)
+
+Settings → Connected Apps connects GitHub, Slack and Google Calendar for
+bots. Each app connects through an OAuth app the user makes (its client id
+and secret are kept in the secret store, with the redirect URL the page
+shows), or, for GitHub and Slack, with a personal access token. Sign-ins
+use PKCE and a one-time state; Revoke signs out at the app where it can and
+forgets the token here.
+
+Each connected app's actions are tools in the toolset `rpc:app-<id>`,
+offered only to bots that list the app among their connected apps. Every
+action is asked about before it runs, in every approval mode, unless the
+user turns "Ask before each action" off for that app; then it follows the
+bot's approval mode. Tokens that run out are renewed with their refresh
+token. Tool bridges named `app-…` are kept for connected apps.
+
+API: `GET /api/connectors`, `PUT /api/connectors/{id}/client`,
+`POST /api/connectors/{id}/authorize`, `GET /api/connectors/callback`,
+`POST /api/connectors/{id}/key`, `PUT /api/connectors/{id}/settings`,
+`DELETE /api/connectors/{id}`.

@@ -102,7 +102,17 @@ pub(crate) async fn bot_tools(
     // What the bot knows about the user (#531).
     let told = crate::bot_memory::with_profile(state, &bot.id, told).await;
     let told = format!("{told}\n\n{SKILL_HINT}");
-    let tools = ToolBox::for_chat(folder).with_chat_instructions(Some(told));
+    // The actions of the apps the bot may use (#534).
+    let apps: Vec<String> = bot
+        .connected_apps
+        .split(',')
+        .map(str::trim)
+        .filter(|app| !app.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let tools = ToolBox::for_chat(folder)
+        .with_chat_instructions(Some(told))
+        .with_apps(apps);
     if beside_pad {
         tools.with_scratchpad()
     } else {

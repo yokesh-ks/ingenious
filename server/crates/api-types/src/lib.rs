@@ -3,6 +3,7 @@ mod agents;
 mod artifact_tools;
 mod backup;
 mod bots;
+mod connectors;
 mod customers;
 mod export;
 mod inbox;
@@ -42,6 +43,7 @@ pub use agents::*;
 pub use artifact_tools::*;
 pub use backup::*;
 pub use bots::*;
+pub use connectors::*;
 pub use customers::*;
 pub use export::*;
 pub use inbox::*;
@@ -3365,6 +3367,12 @@ pub fn typescript_bindings() -> String {
         SaveBotProfile::decl(&cfg),
         BotSessionMatch::decl(&cfg),
         BotAuditEntry::decl(&cfg),
+        Connector::decl(&cfg),
+        ConnectorAction::decl(&cfg),
+        SaveConnectorClient::decl(&cfg),
+        ConnectorKey::decl(&cfg),
+        ConnectorAuthorize::decl(&cfg),
+        ConnectorSettings::decl(&cfg),
         PluginCatalogue::decl(&cfg),
         CataloguePlugin::decl(&cfg),
         InstallPluginRequest::decl(&cfg),

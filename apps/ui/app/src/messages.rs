@@ -62,6 +62,9 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("bot_engine_needs_host", "hostError.botEngineNeedsHost"),
     ("bot_profile_too_long", "hostError.botProfileTooLong"),
     ("bot_memory_not_found", "hostError.botMemoryNotFound"),
+    ("connector_needs_client", "hostError.connectorNeedsClient"),
+    ("connector_key_refused", "hostError.connectorKeyRefused"),
+    ("connector_no_key", "hostError.connectorNoKey"),
     ("widget_key_invalid", "hostError.widgetKeyInvalid"),
     (
         "artifact_tool_not_approved",

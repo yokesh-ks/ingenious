@@ -322,6 +322,15 @@ fn take(
     };
     match method {
         "register" => match rpc::parse_register(&message["params"]) {
+            // Connected apps register their own bridges (#534).
+            Ok((name, _)) if name.starts_with(toolsets::APP_BRIDGE) => Some(rpc_error(
+                &id,
+                -32602,
+                &format!(
+                    "bridge names starting with {:?} are kept for connected apps",
+                    toolsets::APP_BRIDGE
+                ),
+            )),
             Ok((name, _)) if only.is_some_and(|only| only != name) => Some(rpc_error(
                 &id,
                 -32602,

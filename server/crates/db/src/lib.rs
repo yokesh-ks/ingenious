@@ -10,6 +10,7 @@ pub mod bots;
 pub mod branches;
 pub mod chat_documents;
 pub mod code_index;
+pub mod connectors;
 pub mod customers;
 pub mod devices;
 pub mod execution;

@@ -1354,6 +1354,58 @@ detail: string,
  */
 at: number, };
 
+export type Connector = { 
+/**
+ * The app's id, as a bot's connected apps list it.
+ */
+id: string, name: string, 
+/**
+ * Where to make the OAuth app whose client id and secret it needs.
+ */
+setup_url: string, 
+/**
+ * The address to give that OAuth app as its redirect (callback) URL.
+ */
+redirect_uri: string, 
+/**
+ * Whether it can also be connected with a personal access token.
+ */
+takes_key: boolean, 
+/**
+ * Whether the OAuth app's client id and secret are saved.
+ */
+client_saved: boolean, 
+/**
+ * Whether it is connected now.
+ */
+connected: boolean, 
+/**
+ * How it was connected: `oauth` or `key`.
+ */
+auth: string | null, 
+/**
+ * The account it acts as, when the app said.
+ */
+account: string | null, 
+/**
+ * Asks before each of its actions, in every approval mode.
+ */
+ask_every_time: boolean, connected_at: number | null, 
+/**
+ * What a bot can do with it, each a tool.
+ */
+actions: Array<ConnectorAction>, };
+
+export type ConnectorAction = { name: string, description: string, };
+
+export type SaveConnectorClient = { client_id: string, client_secret: string, };
+
+export type ConnectorKey = { token: string, };
+
+export type ConnectorAuthorize = { url: string, };
+
+export type ConnectorSettings = { ask_every_time: boolean, };
+
 export type PluginCatalogue = { 
 /**
  * The registry read, when one is set (`INGENIOUS_REGISTRY`).

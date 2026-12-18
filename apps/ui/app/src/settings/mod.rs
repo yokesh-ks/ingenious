@@ -6,6 +6,7 @@ pub mod archived;
 pub mod backup;
 pub mod basics;
 pub mod checkpoints;
+pub mod connected_apps;
 pub mod defaults;
 pub mod details;
 pub mod diagnostics;
@@ -170,6 +171,7 @@ pub fn SettingsView(section: String) -> Element {
         "local-api" => rsx! { local_api::LocalApiSection {} },
         "webfetch" => rsx! { web_fetch::WebFetchSection {} },
         "search" => rsx! { search::SearchSection {} },
+        "connected-apps" => rsx! { connected_apps::ConnectedAppsSection {} },
         "widgets" => rsx! { widgets::WidgetsSection {} },
         "usage" => rsx! { usage::UsageSettingsSection {} },
         "reviewer" => rsx! { crate::reviewer::ReviewerConfigSection {} },
