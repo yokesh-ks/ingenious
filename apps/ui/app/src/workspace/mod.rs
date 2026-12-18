@@ -7,6 +7,7 @@ pub mod browser;
 pub mod changes;
 pub mod editor;
 pub mod git;
+pub mod inspect;
 pub mod preview;
 pub mod search;
 pub mod tree;
@@ -26,15 +27,17 @@ pub enum Tab {
     Changes,
     Terminal,
     Browser,
+    Inspect,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [
+    pub const ALL: [Tab; 6] = [
         Tab::Files,
         Tab::Search,
         Tab::Changes,
         Tab::Terminal,
         Tab::Browser,
+        Tab::Inspect,
     ];
 
     pub fn label(self) -> String {
@@ -44,6 +47,7 @@ impl Tab {
             Tab::Changes => "workspace.tab.changes",
             Tab::Terminal => "workspacePanel.tab.terminal",
             Tab::Browser => "workspacePanel.tab.browser",
+            Tab::Inspect => "workspacePanel.tab.inspect",
         })
     }
 }
@@ -135,6 +139,9 @@ pub fn WorkspacePanel(
         Tab::Terminal => rsx! {},
         Tab::Browser => rsx! {
             browser::BrowserTab { session_id: session_id(), activity: browser }
+        },
+        Tab::Inspect => rsx! {
+            inspect::InspectTab { base: base.clone() }
         },
     };
 

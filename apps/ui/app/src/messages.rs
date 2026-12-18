@@ -35,6 +35,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("scratchpad_too_long", "hostError.scratchpadTooLong"),
     ("scratchpad_untitled", "hostError.scratchpadUntitled"),
     ("scratchpad_empty", "hostError.scratchpadEmpty"),
+    ("inspect_not_found", "hostError.inspectNotFound"),
+    ("psql_missing", "hostError.psqlMissing"),
     ("stats_days_invalid", "hostError.statsDaysInvalid"),
     ("presentation_empty", "hostError.presentationEmpty"),
     (

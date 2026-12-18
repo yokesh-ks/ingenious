@@ -13,6 +13,7 @@ pub mod export;
 pub mod file_apps;
 pub mod folders;
 pub mod inbox;
+pub mod inspect;
 pub mod interface;
 pub mod local_memory;
 pub mod log;

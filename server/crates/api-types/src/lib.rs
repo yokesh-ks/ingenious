@@ -6,6 +6,7 @@ mod bots;
 mod customers;
 mod export;
 mod inbox;
+mod inspect;
 mod logs;
 mod model_stats;
 mod onboarding;
@@ -43,6 +44,7 @@ pub use bots::*;
 pub use customers::*;
 pub use export::*;
 pub use inbox::*;
+pub use inspect::*;
 pub use logs::*;
 pub use model_stats::*;
 pub use onboarding::*;
@@ -3408,6 +3410,15 @@ pub fn typescript_bindings() -> String {
         SaveWorkDashboardRequest::decl(&cfg),
         WorkBucket::decl(&cfg),
         WorkTrendPoint::decl(&cfg),
+        InspectTargets::decl(&cfg),
+        EnvEntry::decl(&cfg),
+        EnvFile::decl(&cfg),
+        EnvValue::decl(&cfg),
+        DbTable::decl(&cfg),
+        DbRows::decl(&cfg),
+        PostgresRequest::decl(&cfg),
+        ContainerInfo::decl(&cfg),
+        ContainerStatus::decl(&cfg),
         WorkAnalytics::decl(&cfg),
         WorkBurnupPoint::decl(&cfg),
         WorkBurnup::decl(&cfg),

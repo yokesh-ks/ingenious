@@ -3249,6 +3249,10 @@
       "source": "ff7dc09d790f4d43",
       "status": "draft"
     },
+    "hostError.inspectNotFound": {
+      "source": "d19e2bbbd8110f78",
+      "status": "draft"
+    },
     "hostError.mcpServerNotFound": {
       "source": "0afc29182738b5dd",
       "status": "draft"
@@ -3287,6 +3291,10 @@
     },
     "hostError.providerUnknown": {
       "source": "48452b85b2a94e88",
+      "status": "draft"
+    },
+    "hostError.psqlMissing": {
+      "source": "888b3a3c8ed04389",
       "status": "draft"
     },
     "hostError.scratchpadChanged": {
@@ -3443,6 +3451,102 @@
     },
     "inbox.inboxBell.unreadOnly": {
       "source": "985ebe3f61c90ed0",
+      "status": "draft"
+    },
+    "inspect.containers.none": {
+      "source": "1d7818aca4ed501b",
+      "status": "draft"
+    },
+    "inspect.containers.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "inspect.containers.unavailable": {
+      "source": "6dc037d5793dcb8c",
+      "status": "draft"
+    },
+    "inspect.db.from": {
+      "source": "5d7ef132c5ac1f02",
+      "status": "draft"
+    },
+    "inspect.db.next": {
+      "source": "0fbf6dc6a1966408",
+      "status": "draft"
+    },
+    "inspect.db.noRows": {
+      "source": "3434710a1aa819e3",
+      "status": "draft"
+    },
+    "inspect.db.noTables": {
+      "source": "aae2a4ef20a9a8e0",
+      "status": "draft"
+    },
+    "inspect.db.previous": {
+      "source": "f3ff78cc329d3528",
+      "status": "draft"
+    },
+    "inspect.db.view": {
+      "source": "fe46f400c6b86658",
+      "status": "draft"
+    },
+    "inspect.env.empty": {
+      "source": "527455477625f1d1",
+      "status": "draft"
+    },
+    "inspect.env.hidden": {
+      "source": "278328ba236200bd",
+      "status": "draft"
+    },
+    "inspect.env.hide": {
+      "source": "9df212d89cab196d",
+      "status": "draft"
+    },
+    "inspect.env.none": {
+      "source": "7a9e9e550bb79c7b",
+      "status": "draft"
+    },
+    "inspect.env.show": {
+      "source": "716a6024e3fe999c",
+      "status": "draft"
+    },
+    "inspect.loading": {
+      "source": "5360d33e7f91fb81",
+      "status": "draft"
+    },
+    "inspect.postgres.connect": {
+      "source": "7a4f059aaa029719",
+      "status": "draft"
+    },
+    "inspect.postgres.note": {
+      "source": "fc48c2dbe1d6a6f2",
+      "status": "draft"
+    },
+    "inspect.postgres.url": {
+      "source": "7e258da2ae024413",
+      "status": "draft"
+    },
+    "inspect.readOnly": {
+      "source": "24932293e53dba4b",
+      "status": "draft"
+    },
+    "inspect.sqlite.none": {
+      "source": "e81279db79f62327",
+      "status": "draft"
+    },
+    "inspect.viewer.containers": {
+      "source": "a27c8c706fc45f51",
+      "status": "draft"
+    },
+    "inspect.viewer.env": {
+      "source": "83dad094bfd2d1df",
+      "status": "draft"
+    },
+    "inspect.viewer.postgres": {
+      "source": "5078452140fd9c8e",
+      "status": "draft"
+    },
+    "inspect.viewer.sqlite": {
+      "source": "ed7bcd7dbf444925",
       "status": "draft"
     },
     "layout.appRail.ingeniousClan": {
@@ -13631,6 +13735,10 @@
     },
     "workspacePanel.tab.files": {
       "source": "803ce7e1a2294d50",
+      "status": "draft"
+    },
+    "workspacePanel.tab.inspect": {
+      "source": "e877235ec99ce697",
       "status": "draft"
     },
     "workspacePanel.tab.preview": {

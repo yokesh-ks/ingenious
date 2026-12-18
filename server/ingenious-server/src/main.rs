@@ -35,6 +35,7 @@ mod github;
 mod gitlab;
 mod highlight;
 mod inbox;
+mod inspect;
 mod local_api;
 mod local_memory;
 mod logs;

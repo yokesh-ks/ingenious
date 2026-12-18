@@ -1701,6 +1701,72 @@ day: string, created: number,
  */
 completed: number, };
 
+export type InspectTargets = { 
+/**
+ * `.env` files, as `/`-separated paths in the folder.
+ */
+env_files: Array<string>, 
+/**
+ * SQLite databases (`.db`, `.sqlite`, `.sqlite3`), likewise.
+ */
+sqlite_files: Array<string>, };
+
+export type EnvEntry = { key: string, 
+/**
+ * How many characters the value has.
+ */
+length: number, };
+
+export type EnvFile = { path: string, entries: Array<EnvEntry>, };
+
+export type EnvValue = { key: string, value: string, };
+
+export type DbTable = { 
+/**
+ * The name to ask for its rows by; `schema.table` for Postgres.
+ */
+name: string, 
+/**
+ * True for a view.
+ */
+view: boolean, };
+
+export type DbRows = { table: string, columns: Array<string>, 
+/**
+ * `null` for a SQL NULL.
+ */
+rows: Array<Array<string | null>>, 
+/**
+ * The first row's place in the table, from 0.
+ */
+offset: number, 
+/**
+ * True when the table has rows after this page.
+ */
+more: boolean, };
+
+export type PostgresRequest = { url: string, 
+/**
+ * The table to read rows of; none to list the tables.
+ */
+table?: string, offset: number, };
+
+export type ContainerInfo = { id: string, name: string, image: string, 
+/**
+ * Docker's own words, like "Up 2 hours".
+ */
+status: string, ports: string, };
+
+export type ContainerStatus = { 
+/**
+ * False when Docker isn't installed or isn't running.
+ */
+available: boolean, containers: Array<ContainerInfo>, 
+/**
+ * What Docker said when it couldn't list them.
+ */
+problem?: string, };
+
 export type WorkAnalytics = { total: number, 
 /**
  * Items not done or cancelled.
