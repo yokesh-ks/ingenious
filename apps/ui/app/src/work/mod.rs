@@ -11,6 +11,7 @@ pub mod plans;
 pub mod relations;
 pub mod sessions;
 pub mod sidebar;
+pub mod timesheet;
 pub mod types;
 pub mod views;
 pub mod wiki;

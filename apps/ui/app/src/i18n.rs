@@ -271,6 +271,43 @@ pub fn input_millis(text: &str) -> Option<i64> {
         .map(|zoned| zoned.timestamp().as_millisecond())
 }
 
+/// This device's minutes ahead of UTC, now.
+pub fn device_offset() -> i32 {
+    let now = jiff::Timestamp::now();
+    jiff::tz::TimeZone::system().to_offset(now).seconds() / 60
+}
+
+/// Today's date on this device, as YYYY-MM-DD.
+pub fn today() -> String {
+    jiff::Zoned::now().date().to_string()
+}
+
+/// A YYYY-MM-DD date moved by whole days, if it reads as a date.
+pub fn shift_day(day: &str, days: i64) -> Option<String> {
+    let date: jiff::civil::Date = day.parse().ok()?;
+    date.checked_add(jiff::Span::new().days(days))
+        .ok()
+        .map(|moved| moved.to_string())
+}
+
+/// The Monday on or before a YYYY-MM-DD date.
+pub fn week_start(day: &str) -> Option<String> {
+    let date: jiff::civil::Date = day.parse().ok()?;
+    let back = i64::from(date.weekday().to_monday_zero_offset());
+    shift_day(day, -back)
+}
+
+/// A YYYY-MM-DD date in the chosen language, as a calendar date.
+pub fn day_label(day: &str) -> String {
+    let Ok(date) = day.parse::<jiff::civil::Date>() else {
+        return day.to_owned();
+    };
+    let seconds = jiff::tz::TimeZone::UTC
+        .to_timestamp(date.to_datetime(jiff::civil::Time::midnight()))
+        .map_or(0, |at| at.as_second());
+    i18n::formats::date(current(), i18n::formats::Moment { seconds, offset: 0 })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,5 +459,15 @@ mod tests {
         dom.in_scope(ScopeId::APP, || apply(use_language(), &unknown));
         dom.render_immediate(&mut NoOpMutations);
         assert!(dioxus_ssr::render(&dom).contains(i18n::lookup("es", "common.settings")));
+    }
+
+    #[test]
+    fn days_move_and_weeks_start_on_monday() {
+        assert_eq!(shift_day("2026-03-01", 1).as_deref(), Some("2026-03-02"));
+        assert_eq!(shift_day("2026-03-02", -7).as_deref(), Some("2026-02-23"));
+        assert_eq!(week_start("2026-03-08").as_deref(), Some("2026-03-02"));
+        assert_eq!(week_start("2026-03-02").as_deref(), Some("2026-03-02"));
+        assert_eq!(shift_day("not a day", 1), None);
+        assert_eq!(day_label("bad"), "bad");
     }
 }

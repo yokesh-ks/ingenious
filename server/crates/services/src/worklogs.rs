@@ -1,7 +1,7 @@
 //! Time logged on work items (PRD 2.0 §8.1, #496): a timer per item and
 //! entries written by hand, with their total.
 
-use api_types::{AddWorkLogRequest, UpdateWorkLogRequest, WorkLog, WorkLogs};
+use api_types::{AddWorkLogRequest, UpdateWorkLogRequest, WorkLog, WorkLogStatus, WorkLogs};
 use db::worklogs::{self as store, WorklogRow};
 use sqlx::SqlitePool;
 
@@ -49,7 +49,7 @@ pub fn elapsed_minutes(from: i64, to: i64) -> i64 {
     ((to - from).max(0) / MINUTE_MS).clamp(1, MINUTES_LIMIT)
 }
 
-fn entry(row: WorklogRow) -> WorkLog {
+pub(crate) fn entry(row: WorklogRow) -> WorkLog {
     WorkLog {
         id: row.id,
         work_item_id: row.work_item_id,
@@ -57,7 +57,21 @@ fn entry(row: WorklogRow) -> WorkLog {
         minutes: row.minutes,
         note: row.note,
         running: row.running,
+        status: WorkLogStatus::parse(&row.status).unwrap_or_default(),
+        reviewed_at: row.reviewed_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
     }
+}
+
+/// Refuses a change to an approved entry: it is locked until sent back.
+fn unlocked(row: &WorklogRow) -> Result<(), WorkItemError> {
+    if row.status == WorkLogStatus::Approved.as_str() {
+        return Err(invalid(
+            "this entry is approved; send it back before changing it",
+        ));
+    }
+    Ok(())
 }
 
 /// The item's entries, newest first, and their total.
@@ -96,6 +110,8 @@ pub async fn add(
         running: false,
         created_at: now,
         updated_at: now,
+        status: WorkLogStatus::Draft.as_str().into(),
+        reviewed_at: None,
     };
     store::insert(pool, &row).await?;
     list(pool, item).await
@@ -114,6 +130,8 @@ pub async fn start(pool: &SqlitePool, item: &str, now: i64) -> Result<WorkLogs, 
             running: true,
             created_at: now,
             updated_at: now,
+            status: WorkLogStatus::Draft.as_str().into(),
+            reviewed_at: None,
         };
         store::insert(pool, &row).await?;
     }
@@ -144,6 +162,9 @@ pub async fn update(
     if row.running {
         return Err(invalid("stop the timer before changing this entry"));
     }
+    unlocked(&row)?;
+    // A submitted entry that changes needs submitting again.
+    row.status = WorkLogStatus::Draft.as_str().into();
     if let Some(minutes) = patch.minutes {
         row.minutes = check_minutes(minutes)?;
     }
@@ -158,6 +179,7 @@ pub async fn update(
 /// Deletes an entry, a running timer included.
 pub async fn delete(pool: &SqlitePool, id: &str) -> Result<WorkLogs, WorkItemError> {
     let row = store::get(pool, id).await?.ok_or(WorkItemError::NotFound)?;
+    unlocked(&row)?;
     store::delete(pool, id).await?;
     list(pool, &row.work_item_id).await
 }

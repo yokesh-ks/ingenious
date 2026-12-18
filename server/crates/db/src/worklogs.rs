@@ -15,12 +15,38 @@ pub struct WorklogRow {
     pub running: bool,
     pub created_at: i64,
     pub updated_at: i64,
+    /// `draft`, `submitted` or `approved` (#497).
+    pub status: String,
+    /// When it was last approved or sent back.
+    pub reviewed_at: Option<i64>,
 }
 
-type Tuple = (String, String, i64, i64, String, bool, i64, i64);
+type Tuple = (
+    String,
+    String,
+    i64,
+    i64,
+    String,
+    bool,
+    i64,
+    i64,
+    String,
+    Option<i64>,
+);
 
 fn row(
-    (id, work_item_id, started_at, minutes, note, running, created_at, updated_at): Tuple,
+    (
+        id,
+        work_item_id,
+        started_at,
+        minutes,
+        note,
+        running,
+        created_at,
+        updated_at,
+        status,
+        reviewed_at,
+    ): Tuple,
 ) -> WorklogRow {
     WorklogRow {
         id,
@@ -31,11 +57,13 @@ fn row(
         running,
         created_at,
         updated_at,
+        status,
+        reviewed_at,
     }
 }
 
-const COLUMNS: &str =
-    "id, work_item_id, started_at, minutes, note, running, created_at, updated_at";
+const COLUMNS: &str = "id, work_item_id, started_at, minutes, note, running, created_at, \
+                       updated_at, status, reviewed_at";
 
 /// The item's entries, newest first.
 pub async fn for_item(pool: &SqlitePool, item: &str) -> Result<Vec<WorklogRow>, DbError> {
@@ -72,7 +100,8 @@ pub async fn running(pool: &SqlitePool, item: &str) -> Result<Option<WorklogRow>
 
 pub async fn insert(pool: &SqlitePool, entry: &WorklogRow) -> Result<(), DbError> {
     sqlx::query(&format!(
-        "INSERT INTO work_item_worklogs ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+        "INSERT INTO work_item_worklogs ({COLUMNS}) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
     ))
     .bind(&entry.id)
     .bind(&entry.work_item_id)
@@ -82,16 +111,19 @@ pub async fn insert(pool: &SqlitePool, entry: &WorklogRow) -> Result<(), DbError
     .bind(entry.running)
     .bind(entry.created_at)
     .bind(entry.updated_at)
+    .bind(&entry.status)
+    .bind(entry.reviewed_at)
     .execute(pool)
     .await?;
     Ok(())
 }
 
-/// Writes the entry's start, minutes, note, whether it runs, and update time.
+/// Writes the entry's start, minutes, note, whether it runs, update time
+/// and review status.
 pub async fn update(pool: &SqlitePool, entry: &WorklogRow) -> Result<(), DbError> {
     sqlx::query(
         "UPDATE work_item_worklogs SET started_at = ?2, minutes = ?3, note = ?4, running = ?5, \
-         updated_at = ?6 WHERE id = ?1",
+         updated_at = ?6, status = ?7, reviewed_at = ?8 WHERE id = ?1",
     )
     .bind(&entry.id)
     .bind(entry.started_at)
@@ -99,9 +131,24 @@ pub async fn update(pool: &SqlitePool, entry: &WorklogRow) -> Result<(), DbError
     .bind(&entry.note)
     .bind(entry.running)
     .bind(entry.updated_at)
+    .bind(&entry.status)
+    .bind(entry.reviewed_at)
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// Every entry that started in `[from, to)`, oldest first.
+pub async fn between(pool: &SqlitePool, from: i64, to: i64) -> Result<Vec<WorklogRow>, DbError> {
+    let rows: Vec<Tuple> = sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM work_item_worklogs WHERE started_at >= ?1 AND started_at < ?2 \
+         ORDER BY started_at, created_at"
+    ))
+    .bind(from)
+    .bind(to)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(row).collect())
 }
 
 /// Deletes an entry. False when there was none.
@@ -127,6 +174,8 @@ mod tests {
             running,
             created_at: 1,
             updated_at: 1,
+            status: "draft".into(),
+            reviewed_at: None,
         }
     }
 
@@ -158,5 +207,32 @@ mod tests {
         assert_eq!(ids, ["b", "a"]);
         assert!(delete(&pool, "a").await.unwrap());
         assert!(!delete(&pool, "a").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn entries_between_two_times_and_their_status_keep() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        sqlx::query(
+            "INSERT INTO work_items (id, number, title, state, priority, created_at, updated_at)
+             VALUES ('w', 1, 'w', 'todo', 'none', 1, 1)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (id, at) in [("a", 10), ("b", 20), ("c", 30)] {
+            insert(&pool, &entry(id, at, false)).await.unwrap();
+        }
+        let ids: Vec<_> = between(&pool, 10, 30)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(ids, ["a", "b"]);
+        let mut b = get(&pool, "b").await.unwrap().unwrap();
+        b.status = "approved".into();
+        b.reviewed_at = Some(40);
+        update(&pool, &b).await.unwrap();
+        assert_eq!(get(&pool, "b").await.unwrap(), Some(b));
     }
 }

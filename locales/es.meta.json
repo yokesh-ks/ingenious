@@ -12429,6 +12429,10 @@
       "source": "c925f25227580019",
       "status": "draft"
     },
+    "work.sidebar.timesheet": {
+      "source": "434a77abc7a4e237",
+      "status": "draft"
+    },
     "work.sidebar.trash": {
       "source": "9ebb630d372e4145",
       "status": "draft"
@@ -12467,6 +12471,94 @@
     },
     "work.state.todo": {
       "source": "5c06b6e2521a4bf5",
+      "status": "draft"
+    },
+    "work.timesheet.approve": {
+      "source": "e5d01bef737e2e3a",
+      "status": "draft"
+    },
+    "work.timesheet.approveAll": {
+      "source": "fe19bcf4d7ca8618",
+      "status": "draft"
+    },
+    "work.timesheet.approved": {
+      "source": "fecdd5e13f68c9ba",
+      "status": "draft"
+    },
+    "work.timesheet.counts": {
+      "source": "348c6f10e7d00f53",
+      "status": "draft"
+    },
+    "work.timesheet.csv": {
+      "source": "0bb2d48532acc455",
+      "status": "draft"
+    },
+    "work.timesheet.day": {
+      "source": "e0955919920ee87d",
+      "status": "draft"
+    },
+    "work.timesheet.draft": {
+      "source": "d600892f7fabe04c",
+      "status": "draft"
+    },
+    "work.timesheet.empty": {
+      "source": "f7716f9c18080fa2",
+      "status": "draft"
+    },
+    "work.timesheet.entries": {
+      "source": "eb3671e7db3277b3",
+      "status": "draft"
+    },
+    "work.timesheet.intro": {
+      "source": "ed2a35dd96c729f2",
+      "status": "draft"
+    },
+    "work.timesheet.item": {
+      "source": "52cfa1d198476806",
+      "status": "draft"
+    },
+    "work.timesheet.itemName": {
+      "source": "873e48ca64ca3165",
+      "status": "draft"
+    },
+    "work.timesheet.next": {
+      "source": "0fbf6dc6a1966408",
+      "status": "draft"
+    },
+    "work.timesheet.previous": {
+      "source": "f3ff78cc329d3528",
+      "status": "draft"
+    },
+    "work.timesheet.range": {
+      "source": "dff97f4b63c30b11",
+      "status": "draft"
+    },
+    "work.timesheet.sendBack": {
+      "source": "50b60b4970cbd9ea",
+      "status": "draft"
+    },
+    "work.timesheet.submit": {
+      "source": "965773054f688fd5",
+      "status": "draft"
+    },
+    "work.timesheet.submitted": {
+      "source": "d1ace032539d7122",
+      "status": "draft"
+    },
+    "work.timesheet.today": {
+      "source": "63d040e37887f17e",
+      "status": "draft"
+    },
+    "work.timesheet.total": {
+      "source": "ed8ec5e3c64fa25d",
+      "status": "draft"
+    },
+    "work.timesheet.week": {
+      "source": "680f01021b5e339d",
+      "status": "draft"
+    },
+    "work.timesheet.xlsx": {
+      "source": "a611bc13b0da4486",
       "status": "draft"
     },
     "work.types.add": {

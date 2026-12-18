@@ -74,6 +74,7 @@ mod slack;
 mod state;
 mod telegram;
 mod terminal;
+mod timesheet;
 mod toolsets;
 mod updates;
 mod usage;

@@ -1728,7 +1728,11 @@ minutes: bigint, note: string,
 /**
  * True while this entry's timer runs.
  */
-running: boolean, };
+running: boolean, status: WorkLogStatus, 
+/**
+ * When it was last approved or sent back.
+ */
+reviewed_at: number | null, created_at: bigint, updated_at: bigint, };
 
 export type WorkLogs = { 
 /**
@@ -1740,13 +1744,61 @@ entries: Array<WorkLog>,
  */
 total_minutes: bigint, };
 
-export type AddWorkLogRequest = { minutes: bigint, note: string, 
+export type AddWorkLogRequest = { 
+/**
+ * Also read as `duration`, as Plane's worklog API names it.
+ */
+minutes: bigint, 
+/**
+ * Also read as `description`, as Plane's worklog API names it.
+ */
+note: string, 
 /**
  * When the work started; now when left out.
  */
 started_at?: bigint, };
 
 export type UpdateWorkLogRequest = { minutes?: bigint, note?: string, };
+
+export type WorkLogStatus = "draft" | "submitted" | "approved";
+
+export type TimesheetRow = { item: WorkItemLink, 
+/**
+ * Minutes logged on each of the timesheet's days, in order.
+ */
+minutes: Array<bigint>, total_minutes: bigint, 
+/**
+ * Its finished entries in the range, oldest first.
+ */
+entries: Array<WorkLog>, };
+
+export type Timesheet = { 
+/**
+ * Each day of the range, as YYYY-MM-DD.
+ */
+days: Array<string>, rows: Array<TimesheetRow>, 
+/**
+ * Minutes on each day over all items.
+ */
+day_totals: Array<bigint>, total_minutes: bigint, 
+/**
+ * How many entries stand at each step of the approval flow.
+ */
+draft: number, submitted: number, approved: number, };
+
+export type TimesheetRangeRequest = { 
+/**
+ * The first day, as YYYY-MM-DD.
+ */
+from: string, 
+/**
+ * The last day, as YYYY-MM-DD.
+ */
+to: string, 
+/**
+ * The device's minutes ahead of UTC.
+ */
+offset: number, };
 
 export type ModelOption = { id: string, name: string, 
 /**

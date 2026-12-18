@@ -37,6 +37,7 @@ pub mod security_sources;
 pub mod session_search;
 pub mod stats;
 pub mod terminal;
+pub mod timesheet;
 pub mod usage;
 pub mod usage_card;
 pub mod usage_history;
