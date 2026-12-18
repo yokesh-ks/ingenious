@@ -205,6 +205,82 @@
       "source": "9b680068cc351fe0",
       "status": "draft"
     },
+    "android.home.forget": {
+      "source": "f397250a77e5a001",
+      "status": "draft"
+    },
+    "android.home.pairedWith": {
+      "source": "74e7e2cd0bfc02c2",
+      "status": "draft"
+    },
+    "android.pair.badAnswer": {
+      "source": "d08ed998739cf1a0",
+      "status": "draft"
+    },
+    "android.pair.empty": {
+      "source": "51bce047d6f38392",
+      "status": "draft"
+    },
+    "android.pair.intro": {
+      "source": "08316bb0c66a14ed",
+      "status": "draft"
+    },
+    "android.pair.linkLabel": {
+      "source": "ee4a307fc31992e1",
+      "status": "draft"
+    },
+    "android.pair.needsHost": {
+      "source": "44653de56d6a6797",
+      "status": "draft"
+    },
+    "android.pair.noCode": {
+      "source": "a7bd4c9db3f37857",
+      "status": "draft"
+    },
+    "android.pair.notALink": {
+      "source": "266c16861137abae",
+      "status": "draft"
+    },
+    "android.pair.pairing": {
+      "source": "cf4c7c35993131a9",
+      "status": "draft"
+    },
+    "android.pair.refused": {
+      "source": "62fc34c16b12682b",
+      "status": "draft"
+    },
+    "android.pair.scan": {
+      "source": "0cdf4f51e13b8947",
+      "status": "draft"
+    },
+    "android.pair.scanPrompt": {
+      "source": "4e35aeae83c9a11d",
+      "status": "draft"
+    },
+    "android.pair.scheme": {
+      "source": "75e5cb30ced9e7fb",
+      "status": "draft"
+    },
+    "android.pair.storeFailed": {
+      "source": "b927bd925e625fa1",
+      "status": "draft"
+    },
+    "android.pair.submit": {
+      "source": "2df72619ecf90e11",
+      "status": "draft"
+    },
+    "android.pair.title": {
+      "source": "9b0305c9938810bf",
+      "status": "draft"
+    },
+    "android.pair.unreachable": {
+      "source": "c9dc79eb9d43652a",
+      "status": "draft"
+    },
+    "android.pair.wrongCode": {
+      "source": "54bb9006886f13ee",
+      "status": "draft"
+    },
     "api.cannotReachServer": {
       "source": "ab7b2115a7f54ea2",
       "status": "draft"
@@ -10578,7 +10654,7 @@
       "status": "draft"
     },
     "work.worklog.total": {
-      "source": "8655ca751a1207df",
+      "source": "18a466e87ab51858",
       "status": "draft"
     },
     "work.workspace.hint": {
