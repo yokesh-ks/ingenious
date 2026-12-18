@@ -2761,6 +2761,58 @@
       "source": "cb489a1a173ac3f0",
       "status": "draft"
     },
+    "discover.chatAbout": {
+      "source": "29af12072ff46b56",
+      "status": "draft"
+    },
+    "discover.chatPrompt": {
+      "source": "8e5bcc26297b9ee9",
+      "status": "draft"
+    },
+    "discover.description": {
+      "source": "9ad9155c098af649",
+      "status": "draft"
+    },
+    "discover.fetched": {
+      "source": "819bacf1bc1e8470",
+      "status": "draft"
+    },
+    "discover.follow": {
+      "source": "4fd78d90908a11f0",
+      "status": "draft"
+    },
+    "discover.heading": {
+      "source": "2d6a5f1d98d0738e",
+      "status": "draft"
+    },
+    "discover.noItems": {
+      "source": "0530fb7b2f068995",
+      "status": "draft"
+    },
+    "discover.none": {
+      "source": "b57c839df4f3f379",
+      "status": "draft"
+    },
+    "discover.notFetched": {
+      "source": "dd51a5a35f4e4ff1",
+      "status": "draft"
+    },
+    "discover.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "discover.topicLabel": {
+      "source": "923fdb27dc1933e2",
+      "status": "draft"
+    },
+    "discover.topicPlaceholder": {
+      "source": "27fca194e8b225cd",
+      "status": "draft"
+    },
+    "discover.unfollow": {
+      "source": "4bbb7a4b580cf8e9",
+      "status": "draft"
+    },
     "extension.actions.connecting": {
       "source": "a23d2220c6ba06c9",
       "status": "draft"
@@ -3331,6 +3383,26 @@
     },
     "hostError.connectorNoKey": {
       "source": "b6aa33272f37e7f6",
+      "status": "draft"
+    },
+    "hostError.discoverItemNotFound": {
+      "source": "777d8635bbf1ffa2",
+      "status": "draft"
+    },
+    "hostError.discoverTopicExists": {
+      "source": "2b27c8422644e821",
+      "status": "draft"
+    },
+    "hostError.discoverTopicInvalid": {
+      "source": "83beebf326ea6b4b",
+      "status": "draft"
+    },
+    "hostError.discoverTopicNotFound": {
+      "source": "0faf82ec3ce7012b",
+      "status": "draft"
+    },
+    "hostError.discoverTopicsTooMany": {
+      "source": "51c6b648df8fa410",
       "status": "draft"
     },
     "hostError.dockerImageInvalid": {

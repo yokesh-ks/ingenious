@@ -87,6 +87,20 @@ session event, with the tokens they used, which count in the session's
 usage and budget. The transcript shows them under the answer until the
 next turn starts; a click sends one.
 
+## Discover (issue #470)
+
+**Chats → Discover** lists news for the topics the user follows. Each topic
+is searched on the user's instance in the `news` category, and the ten
+latest results are kept in this machine's database, in place of the last
+ones. A new topic is fetched as soon as it is followed; **Refresh** fetches
+them all, and while the host runs it fetches any topic not fetched in six
+hours, checking once an hour. Nothing is fetched while no instance is set.
+
+An item opens its own page in the browser, with no referrer, or starts a
+new chat whose first message asks about it: a line in the user's language,
+then the item's title, address and snippet. At most 30 topics, with names
+of up to 80 characters.
+
 ## API
 
 | Route | What it does |
@@ -94,6 +108,13 @@ next turn starts; a click sends one.
 | `GET /api/settings/search` | `SearchEngines`: the address, the engines, and any problem reaching them |
 | `PUT /api/settings/search` | `SaveSearchInstance`: sets or removes the address |
 | `PUT /api/settings/search/engines/{name}` | `SetSearchEngine`: turns one engine on or off |
+| `GET /api/discover` | `DiscoverFeed`: the followed topics and their items |
+| `POST /api/discover/topics` | `AddDiscoverTopic`: follows a topic and fetches it |
+| `DELETE /api/discover/topics/{id}` | stops following a topic and forgets its items |
+| `POST /api/discover/refresh` | fetches every topic now |
+| `POST /api/discover/items/{id}/chat` | `DiscoverChat`: starts a chat about an item, answering the `Session` |
 
 Errors: `search_url_invalid` (400), `search_not_set` (409),
-`search_instance_unreachable` (502).
+`search_instance_unreachable` (502), `discover_topic_invalid` and
+`discover_topics_too_many` (400), `discover_topic_exists` (409),
+`discover_topic_not_found` and `discover_item_not_found` (404).

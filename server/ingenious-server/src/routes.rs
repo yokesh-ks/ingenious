@@ -111,6 +111,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::widgets::router())
         .merge(crate::search_engines::router())
         .merge(crate::search_history::router())
+        .merge(crate::discover::router())
         .merge(crate::model_stats::router())
         .merge(crate::code_index::router())
         .merge(crate::work_items::router())

@@ -41,7 +41,7 @@ struct MediaQuery {
     page: Option<u32>,
 }
 
-fn not_set() -> ApiFailure {
+pub(crate) fn not_set() -> ApiFailure {
     ApiFailure::new(StatusCode::CONFLICT, "no SearXNG instance is set").code("search_not_set")
 }
 
@@ -119,7 +119,7 @@ impl Saved {
     }
 }
 
-async fn saved(state: &AppState) -> searxng::Config {
+pub(crate) async fn saved(state: &AppState) -> searxng::Config {
     match db::get_setting(&state.db, SETTING).await {
         Ok(Some(text)) => serde_json::from_str::<Saved>(&text)
             .unwrap_or_default()

@@ -45,6 +45,8 @@ pub enum Route {
         ChatHome {},
         #[route("/chats/:session_id")]
         Chat { session_id: String },
+        #[route("/chat/discover")]
+        Discover {},
         #[route("/chat/scratchpads")]
         Scratchpads {},
         #[route("/chat/scratchpads/:id")]
@@ -148,6 +150,11 @@ fn ChatHome() -> Element {
 #[component]
 fn Chat(session_id: ReadSignal<String>) -> Element {
     rsx! { SessionPage { session_id, chat: true } }
+}
+
+#[component]
+fn Discover() -> Element {
+    rsx! { crate::discover::DiscoverPage {} }
 }
 
 #[component]
@@ -270,6 +277,7 @@ mod tests {
                     session_id: "c1".into(),
                 },
             ),
+            ("/chat/discover", Route::Discover {}),
             ("/chat/scratchpads", Route::Scratchpads {}),
             (
                 "/chat/scratchpads/s1",

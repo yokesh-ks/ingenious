@@ -24,6 +24,7 @@ mod csrf;
 mod customers;
 mod daemon;
 mod discord;
+mod discover;
 mod documents;
 mod email;
 mod exec;
@@ -317,6 +318,7 @@ async fn main() -> anyhow::Result<()> {
     schedules::spawn(state.clone(), Arc::new(services::projects::now_ms));
     inbox::spawn(state.clone());
     search_history::spawn(state.clone());
+    discover::spawn(state.clone());
     artifacts::spawn(state.clone());
     let backups = backup::Backups::for_db(&args.db_path);
     backup::spawn(state.clone(), backups.clone());

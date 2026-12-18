@@ -103,3 +103,50 @@ pub struct SearchHistoryEntry {
     #[ts(type = "number")]
     pub at: i64,
 }
+
+/// A topic the Discover feed follows (issue #470).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DiscoverTopic {
+    pub id: String,
+    pub name: String,
+    /// When its items were last fetched, in milliseconds since 1970.
+    #[ts(optional, type = "number")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fetched_at: Option<i64>,
+}
+
+/// One item found for a followed topic.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DiscoverItem {
+    pub id: String,
+    pub topic_id: String,
+    pub title: String,
+    pub url: String,
+    pub snippet: String,
+    pub engine: String,
+    #[ts(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+}
+
+/// `GET /api/discover`: the followed topics and their latest items.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+pub struct DiscoverFeed {
+    pub topics: Vec<DiscoverTopic>,
+    pub items: Vec<DiscoverItem>,
+}
+
+/// `POST /api/discover/topics`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AddDiscoverTopic {
+    pub name: String,
+}
+
+/// `POST /api/discover/items/{id}/chat`: starts a chat about an item. The
+/// prompt is the first line of the chat's first message, in the user's own
+/// language; the item's title and address follow it.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+pub struct DiscoverChat {
+    #[serde(default)]
+    pub prompt: String,
+}

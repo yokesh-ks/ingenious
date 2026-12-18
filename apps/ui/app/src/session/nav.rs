@@ -149,6 +149,13 @@ pub fn ChatsNav() -> Element {
                 {t("session.waypoints.new")}
             }
             Link {
+                to: Route::Discover {},
+                class: NEW_ROW,
+                "data-action": "discover",
+                Icon { icon: IconType::Newspaper, class: "size-4" }
+                {t("discover.heading")}
+            }
+            Link {
                 to: Route::Scratchpads {},
                 class: NEW_ROW,
                 "data-action": "scratchpads",

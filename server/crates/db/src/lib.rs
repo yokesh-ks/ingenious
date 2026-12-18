@@ -13,6 +13,7 @@ pub mod code_index;
 pub mod connectors;
 pub mod customers;
 pub mod devices;
+pub mod discover;
 pub mod execution;
 pub mod gateways;
 pub mod inbox;

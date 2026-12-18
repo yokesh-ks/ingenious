@@ -3491,6 +3491,20 @@ kind: string,
  */
 at: number, };
 
+export type DiscoverTopic = { id: string, name: string, 
+/**
+ * When its items were last fetched, in milliseconds since 1970.
+ */
+fetched_at?: number, };
+
+export type DiscoverItem = { id: string, topic_id: string, title: string, url: string, snippet: string, engine: string, thumbnail?: string, };
+
+export type DiscoverFeed = { topics: Array<DiscoverTopic>, items: Array<DiscoverItem>, };
+
+export type AddDiscoverTopic = { name: string, };
+
+export type DiscoverChat = { prompt: string, };
+
 export type ArtifactToolCall = { 
 /**
  * The tool's name as the agent sees it, such as `mcp__weather__now`.
