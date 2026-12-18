@@ -205,6 +205,66 @@
       "source": "9b680068cc351fe0",
       "status": "draft"
     },
+    "android.approvals.answered": {
+      "source": "671437b71359109a",
+      "status": "draft"
+    },
+    "android.approvals.approve": {
+      "source": "e5d01bef737e2e3a",
+      "status": "draft"
+    },
+    "android.approvals.asked": {
+      "source": "398a8b19691a4ce6",
+      "status": "draft"
+    },
+    "android.approvals.back": {
+      "source": "8b811bd2299cf21c",
+      "status": "draft"
+    },
+    "android.approvals.deny": {
+      "source": "d0680e7343dedb27",
+      "status": "draft"
+    },
+    "android.approvals.empty": {
+      "source": "11c7e56de2749d12",
+      "status": "draft"
+    },
+    "android.approvals.kind.browserTab": {
+      "source": "23c20cb622339fd4",
+      "status": "draft"
+    },
+    "android.approvals.kind.command": {
+      "source": "09a12657ff9ba484",
+      "status": "draft"
+    },
+    "android.approvals.kind.edit": {
+      "source": "49298874ee5eec94",
+      "status": "draft"
+    },
+    "android.approvals.kind.other": {
+      "source": "649dc4294c11bf87",
+      "status": "draft"
+    },
+    "android.approvals.kind.skill": {
+      "source": "a81b24f0f2f99ef6",
+      "status": "draft"
+    },
+    "android.approvals.kind.webFetch": {
+      "source": "c8bee7db8a758081",
+      "status": "draft"
+    },
+    "android.approvals.loading": {
+      "source": "da9ca71b1b1d7359",
+      "status": "draft"
+    },
+    "android.approvals.reading": {
+      "source": "ceb0e04829f375e4",
+      "status": "draft"
+    },
+    "android.approvals.stale": {
+      "source": "562e83f549d4634e",
+      "status": "draft"
+    },
     "android.capability.botApprovals": {
       "source": "7393501be608551e",
       "status": "draft"
@@ -233,6 +293,10 @@
       "source": "1d1cb2886b7464b3",
       "status": "draft"
     },
+    "android.chat.asked": {
+      "source": "92e49d2e909e6135",
+      "status": "draft"
+    },
     "android.chat.failed": {
       "source": "ba13a58709800110",
       "status": "draft"
@@ -251,10 +315,6 @@
     },
     "android.chat.stopped": {
       "source": "976fdb40d1972cc1",
-      "status": "draft"
-    },
-    "android.chat.waiting": {
-      "source": "fe5411f01f906b1d",
       "status": "draft"
     },
     "android.chats.back": {

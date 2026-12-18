@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ingenious.android.AppContainer
 import dev.ingenious.android.R
+import dev.ingenious.android.approvals.ApprovalCard
 import dev.ingenious.android.ui.failureText
 import dev.ingenious.android.ui.tr
 import dev.ingenious.core.ChatFailure
@@ -44,6 +45,7 @@ import dev.ingenious.core.Connection
 import dev.ingenious.core.Entry
 import dev.ingenious.core.Feed
 import dev.ingenious.core.Outcome
+import dev.ingenious.core.answerApproval
 import kotlinx.coroutines.launch
 
 /** One open chat: its replies as they stream, and a box to answer in (#588). */
@@ -56,6 +58,7 @@ fun ChatView(container: AppContainer, connection: Connection, id: String, onBack
     val feed by session.feed.collectAsStateWithLifecycle()
     var draft by rememberSaveable(id) { mutableStateOf("") }
     var sendFailure by remember { mutableStateOf<ChatFailure?>(null) }
+    var answering by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
 
@@ -88,7 +91,27 @@ fun ChatView(container: AppContainer, connection: Connection, id: String, onBack
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            itemsIndexed(transcript.entries) { _, entry -> EntryView(entry) }
+            itemsIndexed(transcript.entries) { _, entry ->
+                val request = (entry as? Entry.Waiting)?.let { transcript.approvals[it.callId] }
+                if (request != null) {
+                    ApprovalCard(
+                        request,
+                        busy = answering,
+                        onAnswer = { decision ->
+                            answering = true
+                            sendFailure = null
+                            scope.launch {
+                                val result = answerApproval(container.http, connection.pairing, id, request.callId, decision)
+                                if (result is Outcome.Failed && result.failure != ChatFailure.Gone) sendFailure = result.failure
+                                answering = false
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                } else {
+                    EntryView(entry)
+                }
+            }
         }
         sendFailure?.let {
             Text(
@@ -134,7 +157,7 @@ private fun EntryView(entry: Entry) {
     when (entry) {
         is Entry.User -> Bubble(entry.text, colors.primaryContainer, Alignment.CenterEnd, faded = entry.pending)
         is Entry.Assistant -> Bubble(entry.text, colors.surfaceContainer, Alignment.CenterStart)
-        is Entry.Waiting -> Note(tr(R.string.android_chat_waiting))
+        is Entry.Waiting -> Note(tr(R.string.android_chat_asked))
         Entry.Stopped -> Note(tr(R.string.android_chat_stopped))
         is Entry.Failed -> Note(
             if (entry.reason != null) tr(R.string.android_chat_failedBecause, "reason" to entry.reason)
