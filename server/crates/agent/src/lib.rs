@@ -27,6 +27,7 @@ pub mod skills;
 mod sse;
 pub mod supply_chain;
 pub mod tools;
+pub mod toolsets;
 pub mod user_rules;
 pub mod web;
 
@@ -45,7 +46,7 @@ use tokio::sync::{broadcast, watch};
 
 use model::{ChatMessage, ContentBlock, ModelClient, ModelError, ModelEvent, ModelRequest};
 use providers::{ModelChoice, Providers};
-use tools::ToolBox;
+use tools::{ToolBox, ToolSpec};
 
 /// Model calls allowed in one turn before the agent gives up, so a model
 /// that keeps calling tools cannot run forever.
@@ -1150,6 +1151,53 @@ impl Agent {
             }
             None => false,
         }
+    }
+
+    /// Turns on only the toolsets `on` for an open session from its next
+    /// request, or every toolset for `None` (#526). False when the session
+    /// is not open.
+    pub fn set_toolsets(&self, session_id: &str, on: Option<Vec<String>>) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id) {
+            Some(session) => match session.tools.as_mut() {
+                Some(tools) => {
+                    *tools = tools.with_toolsets(on);
+                    true
+                }
+                None => false,
+            },
+            None => false,
+        }
+    }
+
+    /// The toolsets turned on for an open session; `None` for every one,
+    /// or when the session is not open.
+    pub fn session_toolsets(&self, session_id: &str) -> Option<Vec<String>> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .and_then(|s| s.tools.as_ref())
+            .and_then(|tools| tools.toolsets().map(<[String]>::to_vec))
+    }
+
+    /// Every tool the agent could offer now, built-in and from extensions,
+    /// for listing toolsets: the names with what each tool does.
+    pub fn every_tool(&self) -> (Vec<ToolSpec>, extensions::ExtensionTools) {
+        let extensions = self.extensions.tools();
+        let mut specs = ToolBox::new(".")
+            .with_skill_tool(true)
+            .with_scratchpad()
+            .with_extensions(extensions.clone())
+            .specs();
+        specs.extend(
+            ToolBox::for_chat(".")
+                .specs()
+                .into_iter()
+                .filter(|s| extensions.get(s.name).is_none()),
+        );
+        let mut seen = std::collections::HashSet::new();
+        specs.retain(|s| seen.insert(s.name));
+        (specs, extensions)
     }
 
     /// Makes `session_id` act as the project agent `agent` from its next
@@ -4105,6 +4153,10 @@ impl Agent {
         let outcome = match &tool.source {
             extensions::ToolSource::Mcp { client, tool } => {
                 let outcome = client.call_tool(tool, input, cancelled).await;
+                hooks.finish(outcome).await
+            }
+            extensions::ToolSource::Rpc { bridge, tool } => {
+                let outcome = bridge.call_tool(tool, input, cancelled).await;
                 hooks.finish(outcome).await
             }
             extensions::ToolSource::Plugin { dir, command, .. } => {

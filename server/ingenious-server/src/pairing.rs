@@ -646,6 +646,11 @@ fn needs(method: &Method, path: &str) -> Needs {
         return Needs::Capability(BotApprovals);
     }
     let reading = method == Method::GET || method == Method::HEAD;
+    // Which tools the agent may use, and programs adding tools of their
+    // own, are this machine's to decide (#526).
+    if first == "tool-bridge" || (has(&["toolsets"]) && !reading) {
+        return Needs::ThisMachine;
+    }
     if path == "/ws"
         || matches!(first, "chats" | "chat-folders" | "captures")
         || (first == "bots" && segments.get(2) == Some(&"chat"))
@@ -1235,6 +1240,11 @@ mod tests {
             (&get, "/api/logs", Needs::ThisMachine),
             (&post, "/api/bots/b1/chat", Needs::Capability(Chat)),
             (&put, "/api/bots/b1", Needs::Capability(WorkbenchControl)),
+            (&get, "/api/tool-bridge", Needs::ThisMachine),
+            (&put, "/api/sessions/s1/toolsets", Needs::ThisMachine),
+            (&put, "/api/bots/b1/toolsets", Needs::ThisMachine),
+            (&get, "/api/sessions/s1/toolsets", Needs::Capability(Chat)),
+            (&get, "/api/toolsets", Needs::Capability(WorkbenchView)),
         ];
         for (method, path, expected) in cases {
             assert_eq!(needs(method, path), expected, "{method} {path}");

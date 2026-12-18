@@ -58,6 +58,7 @@ mod share;
 mod skills;
 mod state;
 mod terminal;
+mod toolsets;
 mod updates;
 mod usage;
 mod usage_cli;

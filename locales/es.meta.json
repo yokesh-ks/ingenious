@@ -6309,6 +6309,26 @@
       "source": "b238ccfe38c18d61",
       "status": "draft"
     },
+    "session.toolsets.all": {
+      "source": "e50c2190d5668d3f",
+      "status": "draft"
+    },
+    "session.toolsets.count": {
+      "source": "9f8a879ef5deca7f",
+      "status": "draft"
+    },
+    "session.toolsets.hint": {
+      "source": "64b92c69adb7e837",
+      "status": "draft"
+    },
+    "session.toolsets.label": {
+      "source": "a76f81409f0c038a",
+      "status": "draft"
+    },
+    "session.toolsets.loading": {
+      "source": "1082d80ded444c3a",
+      "status": "draft"
+    },
     "session.undo.acted": {
       "source": "8d340e093bd9db26",
       "status": "draft"

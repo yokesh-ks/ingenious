@@ -1257,6 +1257,27 @@ export type BotEngine = { id: string, name: string,
  */
 available: boolean, };
 
+export type Toolset = { 
+/**
+ * `files`, `shell` and the other built-in ids, or `mcp:<server>`,
+ * `plugin:<id>` and `rpc:<bridge>`.
+ */
+id: string, name: string, description: string, 
+/**
+ * `built_in`, `mcp`, `plugin` or `rpc`.
+ */
+kind: string, 
+/**
+ * False for `core`, which is always on.
+ */
+optional: boolean, 
+/**
+ * The names of its tools.
+ */
+tools: Array<string>, };
+
+export type ToolsetChoice = { toolsets: Array<string> | null, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

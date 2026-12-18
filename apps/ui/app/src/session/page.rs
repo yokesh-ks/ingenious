@@ -79,6 +79,7 @@ pub fn SessionPage(session_id: ReadSignal<String>, #[props(default)] chat: bool)
                         }
                         CheckpointButton { key: "{session_id}", session_id }
                         WorkModeToggle { key: "{session_id}", session_id, live: live.state.read().work_mode }
+                        super::toolsets::ToolsetsButton { key: "{session_id}", session_id }
                         RemoteSessionBadge { key: "{session_id}", session_id, running: busy }
                         ShareSessionButton { key: "{session_id}", session_id }
                     }

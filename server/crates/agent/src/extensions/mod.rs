@@ -14,6 +14,7 @@
 pub mod mcp;
 pub mod plugins;
 pub mod provider;
+pub mod rpc;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -46,13 +47,20 @@ pub enum ToolSource {
         tool: String,
         command: Vec<String>,
     },
+    /// Tool `tool` of the program connected over the RPC tool bridge.
+    Rpc {
+        bridge: Arc<rpc::RpcBridge>,
+        tool: String,
+    },
 }
 
 impl ToolSource {
     /// The extension's own name for the tool.
     pub fn tool(&self) -> &str {
         match self {
-            ToolSource::Mcp { tool, .. } | ToolSource::Plugin { tool, .. } => tool,
+            ToolSource::Mcp { tool, .. }
+            | ToolSource::Plugin { tool, .. }
+            | ToolSource::Rpc { tool, .. } => tool,
         }
     }
 }
@@ -62,6 +70,8 @@ impl ToolSource {
 pub struct ExtensionTool {
     pub spec: ToolSpec,
     pub source: ToolSource,
+    /// The toolset it belongs to, such as `mcp:github` (#526).
+    pub toolset: &'static str,
 }
 
 /// The tools extensions add, as one model request sees them.
@@ -163,6 +173,13 @@ struct PluginState {
 pub struct Extensions {
     mcp: Arc<Mutex<BTreeMap<String, McpEntry>>>,
     plugins: Arc<Mutex<PluginState>>,
+    /// The programs connected over the RPC tool bridge, by bridge name.
+    rpc: Arc<Mutex<BTreeMap<String, RpcEntry>>>,
+}
+
+struct RpcEntry {
+    bridge: Arc<rpc::RpcBridge>,
+    tools: Vec<ExtensionTool>,
 }
 
 impl Extensions {
@@ -279,8 +296,68 @@ impl Extensions {
             let state = self.plugins.lock().unwrap();
             tools.extend(state.entries.values().flat_map(|e| e.tools.clone()));
         }
+        {
+            let bridges = self.rpc.lock().unwrap();
+            tools.extend(bridges.values().flat_map(|e| e.tools.clone()));
+        }
         tools.retain(|t| seen.insert(t.spec.name));
         ExtensionTools(Arc::new(tools))
+    }
+
+    /// Registers the tools a program offers over the RPC tool bridge,
+    /// replacing any it or another program registered under the same
+    /// bridge name. Returns the names the model sees.
+    pub fn register_rpc(
+        &self,
+        bridge: Arc<rpc::RpcBridge>,
+        defs: Vec<rpc::RpcToolDef>,
+    ) -> Vec<String> {
+        let toolset = intern(&crate::toolsets::rpc(bridge.name()));
+        let tools: Vec<ExtensionTool> = defs
+            .into_iter()
+            .map(|def| ExtensionTool {
+                spec: ToolSpec {
+                    name: intern(&tool_name(rpc::PREFIX, bridge.name(), &def.name)),
+                    description: intern(&def.description),
+                    input_schema: def.input_schema,
+                },
+                source: ToolSource::Rpc {
+                    bridge: bridge.clone(),
+                    tool: def.name,
+                },
+                toolset,
+            })
+            .collect();
+        let names = tools.iter().map(|t| t.spec.name.to_string()).collect();
+        let replaced = self.rpc.lock().unwrap().insert(
+            bridge.name().to_string(),
+            RpcEntry {
+                bridge: bridge.clone(),
+                tools,
+            },
+        );
+        if let Some(old) = replaced.filter(|old| !Arc::ptr_eq(&old.bridge, &bridge)) {
+            old.bridge.close();
+        }
+        names
+    }
+
+    /// Drops the tools `bridge` registered, unless another program has
+    /// since registered under its name.
+    pub fn remove_rpc(&self, bridge: &Arc<rpc::RpcBridge>) {
+        let mut bridges = self.rpc.lock().unwrap();
+        if bridges
+            .get(bridge.name())
+            .is_some_and(|entry| Arc::ptr_eq(&entry.bridge, bridge))
+        {
+            bridges.remove(bridge.name());
+        }
+        bridge.close();
+    }
+
+    /// The names of the bridges connected now.
+    pub fn rpc_bridges(&self) -> Vec<String> {
+        self.rpc.lock().unwrap().keys().cloned().collect()
     }
 
     /// Loads plugins from `folder` from now on.
@@ -459,6 +536,7 @@ fn plugin_tools(plugin: &plugins::Plugin) -> Vec<ExtensionTool> {
                 tool: tool.name.clone(),
                 command: tool.command.clone(),
             },
+            toolset: intern(&crate::toolsets::plugin(&plugin.id)),
         })
         .collect()
 }
@@ -478,6 +556,7 @@ fn mcp_tools(server: &str, client: Arc<mcp::McpClient>) -> Vec<ExtensionTool> {
                 client: client.clone(),
                 tool: tool.name.clone(),
             },
+            toolset: intern(&crate::toolsets::mcp(server)),
         })
         .collect()
 }

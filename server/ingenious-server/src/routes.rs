@@ -81,6 +81,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::security::router())
         .merge(crate::bots::router())
         .merge(crate::bot_chat::router())
+        .merge(crate::toolsets::router())
         .merge(crate::inbox::router())
         .merge(crate::captures::router())
         .merge(crate::artifacts::api_router())
@@ -291,6 +292,7 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
     }
     state.agent.set_approval_mode(session_id, mode);
     state.agent.set_work_mode(session_id, work_mode);
+    crate::toolsets::restore(state, session_id).await;
     if chat {
         crate::search_settings::restore(state, session_id).await;
     }

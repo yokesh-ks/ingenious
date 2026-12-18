@@ -21,6 +21,7 @@ pub mod security;
 pub mod session_text;
 pub mod shares;
 pub mod spend;
+pub mod toolsets;
 pub mod usage;
 pub mod web_fetch;
 pub mod wiki;

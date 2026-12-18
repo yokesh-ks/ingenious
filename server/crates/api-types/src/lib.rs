@@ -16,6 +16,7 @@ mod schedules;
 mod search;
 mod security;
 mod sharing;
+mod toolsets;
 mod usage;
 mod wiki;
 mod work_automations;
@@ -47,6 +48,7 @@ pub use schedules::*;
 pub use search::*;
 pub use security::*;
 pub use sharing::*;
+pub use toolsets::*;
 pub use usage::*;
 pub use wiki::*;
 pub use work_automations::*;
@@ -3270,6 +3272,8 @@ pub fn typescript_bindings() -> String {
         Bot::decl(&cfg),
         SaveBot::decl(&cfg),
         BotEngine::decl(&cfg),
+        Toolset::decl(&cfg),
+        ToolsetChoice::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

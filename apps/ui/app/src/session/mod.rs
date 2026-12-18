@@ -13,4 +13,5 @@ pub mod run_panel;
 pub mod search_mode;
 pub mod state;
 pub mod store;
+pub mod toolsets;
 pub mod view;

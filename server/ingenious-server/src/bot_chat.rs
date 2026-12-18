@@ -118,6 +118,7 @@ async fn open_chat(
     let tools = bot_tools(&state, &session_id, &bot, &folder).await;
     let session =
         crate::projects::start_session(&state, session, tools, &choice, approval_mode).await?;
+    crate::toolsets::restore(&state, &session.id).await;
     let session = crate::projects::in_default_work_mode(&state, session).await?;
     Ok(Json(live(&state, session)))
 }

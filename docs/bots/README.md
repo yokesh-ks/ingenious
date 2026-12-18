@@ -49,3 +49,9 @@ Chats list as an ordinary chat.
 
 Host route: `POST /api/bots/{id}/chat` returns the chat session. A paired
 device needs the Chat capability to open it.
+
+## Toolsets (#526)
+
+A bot's toolsets decide which tools it may use in its chat. Turn them on
+and off with the wrench button in the bot's chat, or with
+`PUT /api/bots/{id}/toolsets`. See [Toolsets and the tool bridge](../toolsets.md).

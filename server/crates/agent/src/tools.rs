@@ -164,6 +164,8 @@ pub struct ToolBox {
     /// The other repositories in the session's workspace, which the read,
     /// glob and grep tools reach by absolute path (#502).
     linked: Vec<LinkedRoot>,
+    /// The toolsets turned on, by id; `None` for every toolset (#526).
+    toolsets: Option<Vec<String>>,
 }
 
 /// Another repository in a session's workspace: its name, and where it is.
@@ -190,7 +192,28 @@ impl ToolBox {
             agent: None,
             agent_tools: None,
             linked: Vec::new(),
+            toolsets: None,
         }
+    }
+
+    /// The same tools with only the toolsets `on` turned on, or every
+    /// toolset for `None` (#526). The `core` toolset is always on.
+    pub fn with_toolsets(&self, on: Option<Vec<String>>) -> Self {
+        Self {
+            toolsets: on.map(|on| crate::toolsets::tidy(&on)),
+            ..self.clone()
+        }
+    }
+
+    /// The toolsets turned on, `None` meaning every toolset.
+    pub fn toolsets(&self) -> Option<&[String]> {
+        self.toolsets.as_deref()
+    }
+
+    /// Whether the toolset `name` belongs to is turned on.
+    fn toolset_allows(&self, name: &str) -> bool {
+        let toolset = crate::toolsets::toolset_of(name, &self.extensions);
+        crate::toolsets::enabled(&toolset, self.toolsets())
     }
 
     /// The same tools, also reading the repositories in `roots`: the read,
@@ -380,7 +403,13 @@ impl ToolBox {
 
     /// Why these tools refuse `name`.
     pub fn refusal(&self, name: &str) -> String {
-        if !self.agent_allows(name) {
+        if !self.toolset_allows(name) {
+            format!(
+                "{name} is not available: its toolset ({}) is turned off for this chat. \
+                 Use the tools you were given.",
+                crate::toolsets::toolset_of(name, &self.extensions)
+            )
+        } else if !self.agent_allows(name) {
             format!(
                 "{name} is not available: the {} agent this session acts as may not use it. \
                  Use the tools you were given.",
@@ -408,6 +437,7 @@ impl ToolBox {
             && (!matches!(name, SCRATCHPAD_READ | SCRATCHPAD_INSERT) || self.scratchpad)
             && (name != skills::LOAD || self.skills)
             && self.agent_allows(name)
+            && self.toolset_allows(name)
     }
 
     /// Whether the project agent the session acts as may use `name`.
