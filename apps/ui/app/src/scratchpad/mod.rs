@@ -207,6 +207,24 @@ enum SaveState {
     Saving,
 }
 
+/// Where the host serves the scratchpad as a slide deck (#475).
+pub fn presentation_url(base: &str, id: &str) -> String {
+    format!(
+        "{}/api/scratchpads/{id}/presentation",
+        base.trim_end_matches('/')
+    )
+}
+
+/// Marks the presentation export as Beta.
+#[component]
+fn BetaBadge() -> Element {
+    rsx! {
+        span { class: "rounded bg-muted px-1 text-[10px] font-medium uppercase text-muted-foreground",
+            {t("artifacts.new.beta")}
+        }
+    }
+}
+
 /// One scratchpad: its editor, its versions and the chat beside it.
 #[component]
 pub fn ScratchpadPage(id: ReadSignal<String>) -> Element {
@@ -417,6 +435,28 @@ pub fn ScratchpadPage(id: ReadSignal<String>) -> Element {
                         Icon { icon: IconType::MessageSquare, class: "size-4" }
                         {t("scratchpad.chat")}
                     }
+                    if body().trim().is_empty() {
+                        button {
+                            r#type: "button",
+                            class: GHOST,
+                            disabled: true,
+                            title: t("scratchpad.presentationEmpty"),
+                            Icon { icon: IconType::Presentation, class: "size-4" }
+                            {t("scratchpad.makePresentation")}
+                            BetaBadge {}
+                        }
+                    } else {
+                        a {
+                            href: presentation_url(host.base(), &id()),
+                            download: "",
+                            class: GHOST,
+                            "data-action": "presentation",
+                            title: t("scratchpad.presentationHint"),
+                            Icon { icon: IconType::Presentation, class: "size-4" }
+                            {t("scratchpad.makePresentation")}
+                            BetaBadge {}
+                        }
+                    }
                     button {
                         r#type: "button",
                         class: GHOST,
@@ -580,6 +620,14 @@ fn SideChat(id: String, chat_id: Option<String>) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_deck_comes_from_the_host() {
+        assert_eq!(
+            presentation_url("http://127.0.0.1:7777/", "p1"),
+            "http://127.0.0.1:7777/api/scratchpads/p1/presentation"
+        );
+    }
 
     #[test]
     fn the_chats_addition_follows_the_users_text() {

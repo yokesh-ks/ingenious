@@ -2921,6 +2921,14 @@
       "source": "6c87051ad5c8d01b",
       "status": "draft"
     },
+    "hostError.presentationEmpty": {
+      "source": "c1a6c440fa25c2f5",
+      "status": "draft"
+    },
+    "hostError.presentationUnavailable": {
+      "source": "9c32573978dce96b",
+      "status": "draft"
+    },
     "hostError.providerUnknown": {
       "source": "48452b85b2a94e88",
       "status": "draft"
@@ -5257,8 +5265,20 @@
       "source": "1600ffd1de979f2b",
       "status": "draft"
     },
+    "scratchpad.makePresentation": {
+      "source": "eb4d1d90b3777b31",
+      "status": "draft"
+    },
     "scratchpad.none": {
       "source": "f2c993b1c422ec8a",
+      "status": "draft"
+    },
+    "scratchpad.presentationEmpty": {
+      "source": "cf3e22f4af3773a6",
+      "status": "draft"
+    },
+    "scratchpad.presentationHint": {
+      "source": "445d825ec51b8975",
       "status": "draft"
     },
     "scratchpad.restore": {

@@ -8,8 +8,10 @@ use api_types::{
     UpdateScratchpadRequest,
 };
 use axum::{
+    body::Body,
     extract::{Path, State},
-    http::StatusCode,
+    http::{header, StatusCode},
+    response::Response,
     routing::{get, post},
     Json, Router,
 };
@@ -26,6 +28,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/scratchpads/{id}/versions", get(versions))
         .route("/scratchpads/{id}/versions/{seq}/restore", post(restore))
         .route("/scratchpads/{id}/chat", post(open_chat))
+        .route("/scratchpads/{id}/presentation", get(presentation))
 }
 
 impl From<ScratchpadError> for ApiFailure {
@@ -48,6 +51,69 @@ impl From<ScratchpadError> for ApiFailure {
             }
         }
     }
+}
+
+/// A name safe in a download header: letters, digits, spaces and dashes.
+fn file_name(title: &str) -> String {
+    let name: String = title
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-");
+    let name: String = name.chars().take(60).collect();
+    if name.is_empty() || !name.is_ascii() {
+        "presentation".into()
+    } else {
+        name
+    }
+}
+
+/// `GET /api/scratchpads/{id}/presentation`: the scratchpad as a `.pptx`
+/// download (#475, Beta), written by the slide-deck skill's script.
+async fn presentation(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Response, ApiFailure> {
+    let pad = scratchpads::get(&state.db, &id).await?;
+    let outline = services::presentations::outline(&pad.title, &pad.body).ok_or_else(|| {
+        ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "the scratchpad has nothing to put on slides",
+        )
+        .code("presentation_empty")
+    })?;
+    let unavailable = |why: String| {
+        tracing::warn!(%why, "cannot write the presentation");
+        ApiFailure::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("presentations cannot be made here: {why}"),
+        )
+        .code("presentation_unavailable")
+    };
+    let script = state
+        .agent
+        .skill_folders()
+        .builtin
+        .as_ref()
+        .map(|dir| dir.join("slide-deck/scripts/build-deck.mjs"))
+        .ok_or_else(|| unavailable("the built-in skills are not installed".into()))?;
+    let bytes = services::presentations::build(&script, &outline)
+        .await
+        .map_err(unavailable)?;
+    Response::builder()
+        .header(
+            header::CONTENT_TYPE,
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{}.pptx\"", file_name(&pad.title)),
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from(bytes))
+        .map_err(|e| ApiFailure::internal(e.to_string()))
 }
 
 async fn list(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Scratchpad>> {
@@ -337,5 +403,82 @@ mod tests {
             tools.iter().any(|t| t == agent::tools::SCRATCHPAD_READ),
             "{tools:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_scratchpad_downloads_as_a_slide_deck() {
+        crate::test_support::chat_data_dir();
+        let builtin = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../packages/launcher/skills/builtin");
+        let events = EventService::new();
+        let pool = db::connect(":memory:").await.unwrap();
+        let state = Arc::new(AppState {
+            agent: Agent::new(Arc::new(RecordingModel::default()), events.clone()).with_skills(
+                agent::skills::SkillFolders {
+                    builtin: Some(builtin),
+                    ..Default::default()
+                },
+            ),
+            db: pool,
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let empty = scratchpads::create(&state.db, Some("Blank"), None, None)
+            .await
+            .unwrap();
+        let refused = presentation(State(state.clone()), Path(empty.id))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, Some("presentation_empty"));
+
+        let pad = scratchpads::create(
+            &state.db,
+            Some("Q3 plan: web"),
+            Some("# Goals\n- Launch web\n  - in May\n\nWe agreed.\n\n# Risks\n- Budget"),
+            None,
+        )
+        .await
+        .unwrap();
+        let res = presentation(State(state.clone()), Path(pad.id))
+            .await
+            .unwrap();
+        assert_eq!(
+            res.headers()[header::CONTENT_DISPOSITION],
+            "attachment; filename=\"Q3-plan-web.pptx\""
+        );
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert!(bytes.starts_with(b"PK"), "a zip package");
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(
+            text.contains("ppt/slides/slide3.xml"),
+            "title slide and two more"
+        );
+        assert!(!text.contains("ppt/slides/slide4.xml"));
+
+        // Without the built-in skills the host says it cannot.
+        let bare = Arc::new(AppState {
+            agent: Agent::new(Arc::new(RecordingModel::default()), state.events.clone()),
+            db: state.db.clone(),
+            events: state.events.clone(),
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let missing = presentation(State(bare), Path(pad_id(&state).await))
+            .await
+            .unwrap_err();
+        assert_eq!(missing.code, Some("presentation_unavailable"));
+    }
+
+    async fn pad_id(state: &AppState) -> String {
+        scratchpads::list(&state.db)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|p| p.title == "Q3 plan: web")
+            .unwrap()
+            .id
     }
 }

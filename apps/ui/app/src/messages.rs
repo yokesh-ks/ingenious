@@ -33,6 +33,11 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("waypoint_owns_tasks", "hostError.waypointOwnsTasks"),
     ("scratchpad_changed", "hostError.scratchpadChanged"),
     ("scratchpad_too_long", "hostError.scratchpadTooLong"),
+    ("presentation_empty", "hostError.presentationEmpty"),
+    (
+        "presentation_unavailable",
+        "hostError.presentationUnavailable",
+    ),
     ("memory_empty", "hostError.memoryEmpty"),
     ("memory_too_long", "hostError.memoryTooLong"),
     (

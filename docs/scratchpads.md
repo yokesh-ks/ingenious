@@ -41,6 +41,23 @@ the chat's version stays in **Versions**.
 
 Deleting a scratchpad deletes its versions. Its chat stays in your chats.
 
+## Presentations (Beta)
+
+**Make presentation** downloads the scratchpad as a PowerPoint deck
+(`.pptx`). The scratchpad's title goes on the title slide, and each heading
+starts a slide: its list items become bullets (an indented item becomes a
+sub-bullet) and its paragraphs become the speaker notes. Text before the
+first heading makes a slide under the scratchpad's title. A slide holds at
+most 6 bullets, so a longer list continues on a slide marked "(2/2)", and at
+most 4 sub-bullets under a bullet, the rest going to the notes. Code blocks
+and tables are left out.
+
+The deck is written by the slide-deck skill's script (ADR 0022), so it needs
+Node.js 18 or later and the built-in skills, as `npx ingenious` provides.
+Without them the download is refused with 503 `presentation_unavailable`; a
+scratchpad with nothing to put on slides is refused with 400
+`presentation_empty`.
+
 ## API
 
 | Method and path | What it does |
@@ -53,6 +70,7 @@ Deleting a scratchpad deletes its versions. Its chat stays in your chats.
 | `GET /api/scratchpads/{id}/versions` | Its kept versions, newest first. |
 | `POST /api/scratchpads/{id}/versions/{seq}/restore` | Restores version `seq` as a new version. |
 | `POST /api/scratchpads/{id}/chat` | Opens the chat beside it, starting one the first time. |
+| `GET /api/scratchpads/{id}/presentation` | The scratchpad as a `.pptx` download (Beta). |
 
 A scratchpad holds at most 1 MiB of text; a longer save is refused with 413
 `scratchpad_too_long`.
