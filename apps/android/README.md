@@ -27,3 +27,17 @@ cd apps/android
 - `gradle/libs.versions.toml` — every dependency's version.
 
 The app's version follows the workspace version in `server/Cargo.toml`.
+
+## Strings
+
+Every string the app shows comes from the shared catalogue in `locales/`
+(ADR 0026). Add a key starting with `android.` to `locales/en.json`, with
+letters and digits in each part, and use it as
+`R.string.android_<area>_<name>` through `tr(…)`, or a counted one
+(`.one`, `.other`) as `R.plurals.…` through `trn(…)`. Before each build
+`tools/strings.mjs` (Node 22) writes the resources into
+`app/build/generated/catalogue/res`; nothing there is edited by hand. The
+catalogue check in `apps/ui/app/tests/catalogue.rs` covers these keys.
+
+The app follows the language chosen on the host: the connection reads it
+on every handshake and applies it as the app's own language.

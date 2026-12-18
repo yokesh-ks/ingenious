@@ -194,5 +194,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
       - uses: gradle/actions/setup-gradle@da187c8e6ffbd3802e00f2477aa5a822b25f2dda # v4.4.4
       - run: scripts/check-android.sh

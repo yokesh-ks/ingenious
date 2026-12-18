@@ -11,6 +11,22 @@ val workspaceVersion: String = (findProperty("ingenious.version") as String?)
         .first { it.startsWith("version = ") }
         .substringAfter('"').substringBefore('"')
 
+// The strings come from the shared catalogue in locales/ (ADR 0026, #653):
+// tools/strings.mjs writes them as Android resources before every build.
+val catalogueRes = layout.buildDirectory.dir("generated/catalogue/res")
+val generateCatalogueStrings by tasks.registering(Exec::class) {
+    val script = rootProject.file("tools/strings.mjs")
+    val locales = rootProject.file("../../locales")
+    inputs.file(script)
+    inputs.dir(locales)
+    outputs.dir(catalogueRes)
+    commandLine("node", script.path, catalogueRes.get().asFile.path, locales.path)
+}
+
+tasks.named("preBuild") {
+    dependsOn(generateCatalogueStrings)
+}
+
 fun versionCodeOf(version: String): Int {
     val (major, minor, patch) = version.substringBefore('-').split('.').map { it.toInt() }
     return major * 1_000_000 + minor * 1_000 + patch
@@ -42,6 +58,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    sourceSets["main"].res.srcDir(catalogueRes)
 
     buildFeatures {
         compose = true

@@ -3,7 +3,8 @@
 //! the catalogue is used by the Dioxus app or the React app it replaces.
 //! Every translation keeps the English placeholders, and no view writes
 //! words in place of a key (Issue #643). The Chrome extension's keys are
-//! checked here too (Issue #654). The same rules as
+//! checked here too (Issue #654), and so are the Android app's, which it
+//! names as `R.string.android_…` resources (Issue #653). The same rules as
 //! `apps/web/scripts/check-i18n.mjs`, plus the hard-coded text check.
 //!
 //! A view literal that must stay as written (a product name, a tool for
@@ -285,6 +286,36 @@ fn lookups(text: &str) -> Vec<String> {
     out
 }
 
+/// The Android app's lookups: `R.string.android_pair_title` names the key
+/// `android.pair.title`, and `R.plurals.android_inbox_unread` the counted
+/// `android.inbox.unread` (apps/android/tools/strings.mjs).
+fn android_lookups(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (prefix, counted) in [("R.string.android_", false), ("R.plurals.android_", true)] {
+        for (at, _) in text.match_indices(prefix) {
+            let rest = &text[at + prefix.len() - "android_".len()..];
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            let key = name.replace('_', ".");
+            out.push(if counted { format!("{key}.other") } else { key });
+        }
+    }
+    out
+}
+
+/// The Android app's Kotlin sources.
+fn android_sources() -> Vec<(PathBuf, String)> {
+    let mut files = Vec::new();
+    sources(
+        &root().join("apps/android/app/src/main"),
+        &[".kt"],
+        &mut files,
+    );
+    files
+}
+
 #[test]
 fn every_key_the_app_looks_up_is_in_the_catalogue() {
     let english = english();
@@ -331,6 +362,13 @@ fn every_key_the_app_looks_up_is_in_the_catalogue() {
             }
         }
     }
+    for (path, text) in android_sources() {
+        for key in android_lookups(&text) {
+            if !english.contains(&key) {
+                missing.push(format!("{}: {key}", path.display()));
+            }
+        }
+    }
     assert!(
         missing.is_empty(),
         "not in locales/en.json:\n{}",
@@ -366,10 +404,18 @@ fn every_key_in_the_catalogue_is_used() {
         fs::read_to_string(&manifest_keys).unwrap(),
     ));
     sources(&root().join("apps/web/src"), &[".ts", ".tsx"], &mut files);
-    let used: BTreeSet<String> = files
+    let mut used: BTreeSet<String> = files
         .iter()
         .flat_map(|(_, text)| key_literals(text))
         .collect();
+    // The Android app's resources (#653); a counted key's base covers its
+    // forms.
+    for (_, text) in android_sources() {
+        for key in android_lookups(&text) {
+            used.insert(key.strip_suffix(".other").unwrap_or(&key).to_owned());
+            used.insert(key);
+        }
+    }
     let unused: Vec<_> = english()
         .into_iter()
         .filter(|key| {
@@ -522,6 +568,15 @@ fn the_hard_coded_check_finds_text_and_read_attributes_only() {
     assert_eq!(
         marks("Open {name} in <b>{app}</b>"),
         ["</b>", "<b>", "{app}", "{name}"]
+    );
+}
+
+#[test]
+fn android_resources_name_their_keys() {
+    let text = "Text(tr(R.string.android_pair_title)); trn(R.plurals.android_inbox_unread, n)";
+    assert_eq!(
+        android_lookups(text),
+        ["android.pair.title", "android.inbox.unread.other"]
     );
 }
 
