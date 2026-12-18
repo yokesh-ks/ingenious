@@ -23,6 +23,10 @@ sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "migrate"] }
 ts-rs = { version = "12", features = ["serde-json-impl"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 tokio-tungstenite = "0.30"
+# TLS for the messaging gateways' own connections (PRD 2.0 §9, #529):
+# websockets, IMAP and SMTP. Already in the lockfile through reqwest.
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+rustls-platform-verifier = "0.7"
 futures-util = "0.3"
 similar = "3"
 ignore = "0.4"

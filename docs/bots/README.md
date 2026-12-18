@@ -145,9 +145,10 @@ at most 64 characters) and a `description` of at most 1,024 characters;
 
 ## Messaging gateways (#527)
 
-A gateway lets a bot answer people in a messaging app. Telegram is the
-first platform; Discord, Slack, email, WhatsApp and Signal follow (#529,
-#530). Open **Bots → Messaging gateways** to add one.
+A gateway lets a bot answer people in a messaging app: Telegram, Discord,
+Slack or email (#529); WhatsApp and Signal follow (#530). Open **Bots →
+Messaging gateways** to add one. **Settings → Bots** shows each gateway and
+whether it is working.
 
 1. In Telegram, ask BotFather for a new bot and copy the token it gives.
 2. Add a gateway, pick the bot that answers, and paste the token. The host
@@ -188,10 +189,45 @@ Only paired people are answered. Each gateway has an access mode:
 
 **People** lists paired people; removing one makes them a stranger again.
 
+### Discord, Slack and email (#529)
+
+Each platform's secrets are kept in the secret store and never sent back;
+the host checks them when the gateway is saved and shows the account they
+belong to.
+
+- **Discord.** Create an application in the Discord Developer Portal, add a
+  bot, switch on its *Message Content* intent, invite it to your server, and
+  paste the bot token. The host listens on Discord's live gateway (an
+  outgoing websocket). The bot answers direct messages, and in a server
+  only messages that mention it. Replies longer than 2,000 characters are
+  split.
+- **Slack.** Create a Slack app with *Socket Mode* on, give its bot the
+  `chat:write`, `im:history` and `channels:history` scopes (`users:read`
+  shows people's names), subscribe it to the `message.im` and
+  `message.channels` events, and install it. Paste the bot token
+  (`xoxb-`) and an app-level token (`xapp-`) with `connections:write`.
+  The bot answers direct messages, and in channels only messages that
+  mention it. Slack keeps `/` for its own commands, so the gateway's
+  commands also start with `!`: `!new`, `!stop`, `!help`.
+- **Email.** Give the address, the IMAP and SMTP servers (ports 993 and 465
+  unless you say otherwise; any other SMTP port uses STARTTLS), the sign-in
+  name if it isn't the address, and the password or an app password. Every
+  connection uses TLS, checked against the system's certificates. The inbox
+  is checked every half minute; mail that was there when the gateway first
+  started is left alone, and mail is not marked as read. Each sender is a
+  chat. Replies keep the subject (`Re: …`) and answer the mail, and only
+  the words above the quoted mail are passed to the bot. Mailing lists,
+  automatic mail and the account's own mail are never answered, and replies
+  are marked as automatic, so two answering machines cannot write to each
+  other forever.
+
+Sessions are titled "*Bot* on *Platform*: *chat*". When a platform cannot be
+reached the gateway shows why and connects again after a few seconds.
+
 | API | |
 | --- | --- |
-| `GET`, `POST /api/gateways` | List, or add (`name`, `bot_id`, `token`, `enabled`, `access`: `pairing` or `allowlist`) |
-| `GET`, `PUT`, `DELETE /api/gateways/{id}` | Read, edit (a missing `token` keeps the stored one), remove |
+| `GET`, `POST /api/gateways` | List, or add (`platform`: `telegram`, `discord`, `slack` or `email`; `name`, `bot_id`, `token`, `enabled`, `access`: `pairing` or `allowlist`; Slack's `app_token`; email's `settings`: `address`, `imap_host`, `smtp_host`, and optionally `username`, `imap_port`, `smtp_port`) |
+| `GET`, `PUT`, `DELETE /api/gateways/{id}` | Read, edit (a missing `token`, `app_token` or `settings` keeps the stored one), remove |
 | `GET /api/gateways/{id}/chats` | The chats it has answered, newest first |
 | `DELETE /api/gateways/{id}/chats/{chat}` | Forget a chat's conversation |
 | `GET /api/gateways/{id}/senders`, `DELETE …/senders/{sender}` | Paired people; remove one |

@@ -1490,7 +1490,7 @@
       "status": "draft"
     },
     "bots.gateways.about": {
-      "source": "e9ce689805ff0f82",
+      "source": "1952653df8992a35",
       "status": "draft"
     },
     "bots.gateways.access": {
@@ -1507,6 +1507,14 @@
     },
     "bots.gateways.answers": {
       "source": "f0c6e96e4aebd420",
+      "status": "draft"
+    },
+    "bots.gateways.appToken": {
+      "source": "c8605a0d5ad702ee",
+      "status": "draft"
+    },
+    "bots.gateways.appTokenHint": {
+      "source": "537f88987dbdce0a",
       "status": "draft"
     },
     "bots.gateways.approve": {
@@ -1549,6 +1557,50 @@
       "source": "cd34bddae06af241",
       "status": "draft"
     },
+    "bots.gateways.mail.about": {
+      "source": "4ac7b1bc4e96d98d",
+      "status": "draft"
+    },
+    "bots.gateways.mail.address": {
+      "source": "38887b94b3320533",
+      "status": "draft"
+    },
+    "bots.gateways.mail.imapHost": {
+      "source": "9b8c693018ef48f9",
+      "status": "draft"
+    },
+    "bots.gateways.mail.imapPort": {
+      "source": "b5f4f610cb7cd83d",
+      "status": "draft"
+    },
+    "bots.gateways.mail.name": {
+      "source": "d1f44f1a8bc20e67",
+      "status": "draft"
+    },
+    "bots.gateways.mail.password": {
+      "source": "f6e1665c7022a1f8",
+      "status": "draft"
+    },
+    "bots.gateways.mail.passwordHint": {
+      "source": "44210d1fe76637e1",
+      "status": "draft"
+    },
+    "bots.gateways.mail.smtpHost": {
+      "source": "9d432225cdb97e90",
+      "status": "draft"
+    },
+    "bots.gateways.mail.smtpPort": {
+      "source": "a047b586d387ca24",
+      "status": "draft"
+    },
+    "bots.gateways.mail.username": {
+      "source": "16e5e80ba23b5ef6",
+      "status": "draft"
+    },
+    "bots.gateways.manage": {
+      "source": "522b2655fc27cbfd",
+      "status": "draft"
+    },
     "bots.gateways.new": {
       "source": "1ed0fa8e0e739852",
       "status": "draft"
@@ -1585,6 +1637,14 @@
       "source": "125136561d1b677b",
       "status": "draft"
     },
+    "bots.gateways.platform": {
+      "source": "9f1e48f8bf5de69c",
+      "status": "draft"
+    },
+    "bots.gateways.statusAbout": {
+      "source": "d35bd3f559d7e4e8",
+      "status": "draft"
+    },
     "bots.gateways.title": {
       "source": "a38ae8b03cb4a64e",
       "status": "draft"
@@ -1593,12 +1653,28 @@
       "source": "bccff2f2555fed86",
       "status": "draft"
     },
+    "bots.gateways.tokenDiscord": {
+      "source": "34263ccfba6d9c37",
+      "status": "draft"
+    },
     "bots.gateways.tokenHint": {
       "source": "bb636a28418eabfb",
       "status": "draft"
     },
+    "bots.gateways.tokenHintDiscord": {
+      "source": "4aad157c4c471b21",
+      "status": "draft"
+    },
+    "bots.gateways.tokenHintSlack": {
+      "source": "2616ede3dc410489",
+      "status": "draft"
+    },
     "bots.gateways.tokenKeep": {
       "source": "e3b969939188edb8",
+      "status": "draft"
+    },
+    "bots.gateways.tokenSlack": {
+      "source": "7d699b29c38e89cf",
       "status": "draft"
     },
     "bots.gateways.trouble": {

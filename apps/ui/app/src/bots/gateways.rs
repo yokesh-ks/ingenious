@@ -1,10 +1,13 @@
-//! Messaging gateways (PRD 2.0 §9, #527): a bot answers people in a
-//! messaging app, starting with Telegram. The page lists the gateways,
+//! Messaging gateways (PRD 2.0 §9, #527, #529): a bot answers people in
+//! Telegram, Discord, Slack or by email. The page lists the gateways,
 //! adds and edits one (its name, bot, bot token and whether it is on), and
 //! shows the chats it has answered, each with its own conversation that
 //! can be forgotten so the next message starts a new one. Only paired people
 //! are answered (#528): the People list approves or declines the pairing
-//! codes strangers were given and removes paired people.
+//! codes strangers were given and removes paired people. Settings, under
+//! Bots, shows how each gateway is doing (#529).
+
+use std::collections::BTreeMap;
 
 use dioxus::prelude::*;
 use protocol::types::{Bot, Gateway, GatewayChat, GatewayPairing, GatewaySender, SaveGateway};
@@ -24,6 +27,25 @@ const BOTS: &str = "/api/bots";
 const PAIRING: &str = "pairing";
 // i18n: not translatable (access modes the host takes).
 const ALLOWLIST: &str = "allowlist";
+// i18n: not translatable (platforms the host takes).
+pub const PLATFORMS: [&str; 4] = ["telegram", "discord", "slack", "email"];
+// i18n: not translatable (product names).
+const TELEGRAM: &str = "Telegram";
+// i18n: not translatable (product names).
+const DISCORD: &str = "Discord";
+// i18n: not translatable (product names).
+const SLACK: &str = "Slack";
+/// The email settings the form shows, with their labels and whether each
+/// is needed.
+// i18n: not translatable (setting names the host takes; labels are keys).
+const EMAIL_FIELDS: [(&str, &str, bool); 6] = [
+    ("address", "bots.gateways.mail.address", true),
+    ("username", "bots.gateways.mail.username", false),
+    ("imap_host", "bots.gateways.mail.imapHost", true),
+    ("imap_port", "bots.gateways.mail.imapPort", false),
+    ("smtp_host", "bots.gateways.mail.smtpHost", true),
+    ("smtp_port", "bots.gateways.mail.smtpPort", false),
+];
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 
@@ -54,6 +76,31 @@ pub fn access_label(access: &str) -> String {
     } else {
         t("bots.gateways.pairing")
     }
+}
+
+/// What platform `platform` is called.
+pub fn platform_label(platform: &str) -> String {
+    match platform {
+        "discord" => DISCORD.to_owned(),
+        "slack" => SLACK.to_owned(),
+        "email" => t("bots.gateways.mail.name"),
+        _ => TELEGRAM.to_owned(),
+    }
+}
+
+/// The settings the form sends for `platform`: an email gateway's, with
+/// empty ones left out; none for the other platforms.
+pub fn typed_settings(
+    platform: &str,
+    typed: &BTreeMap<String, String>,
+) -> Option<BTreeMap<String, String>> {
+    (platform == "email").then(|| {
+        typed
+            .iter()
+            .map(|(k, v)| (k.clone(), v.trim().to_owned()))
+            .filter(|(_, v)| !v.is_empty())
+            .collect()
+    })
 }
 
 /// The token the form sends: a new one when typed, or none to keep the
@@ -167,6 +214,7 @@ fn GatewayRow(
         li { class: "flex flex-col gap-1.5 p-3",
             div { class: "flex flex-wrap items-center gap-2",
                 span { class: "font-medium", {gateway.name.clone()} }
+                span { class: "rounded-full border px-2 py-0.5 text-xs", {platform_label(&gateway.platform)} }
                 span { class: SMALL, {tf("bots.gateways.answers", &[("bot", &bot), ("account", &gateway.account)])} }
                 span { class: "rounded-full border px-2 py-0.5 text-xs", {state} }
                 span { class: SMALL, {access_label(&gateway.access)} }
@@ -354,6 +402,18 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
     let first_bot = bots.first().map(|b| b.id.clone()).unwrap_or_default();
     let mut bot = use_signal(|| gateway.as_ref().map_or(first_bot, |g| g.bot_id.clone()));
     let mut token = use_signal(String::new);
+    let mut app_token = use_signal(String::new);
+    let mut platform = use_signal(|| {
+        gateway
+            .as_ref()
+            .map_or_else(|| PLATFORMS[0].to_owned(), |g| g.platform.clone())
+    });
+    let mut settings = use_signal(|| {
+        gateway
+            .as_ref()
+            .map(|g| g.settings.clone())
+            .unwrap_or_default()
+    });
     let mut enabled = use_signal(|| gateway.as_ref().is_none_or(|g| g.enabled));
     let mut access = use_signal(|| {
         gateway
@@ -366,12 +426,14 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
         e.prevent_default();
         let host = host.clone();
         let body = SaveGateway {
-            platform: Some("telegram".into()),
+            platform: Some(platform()),
             name: name(),
             bot_id: bot(),
             token: typed_token(&token()),
             enabled: enabled(),
             access: Some(access()),
+            app_token: typed_token(&app_token()).filter(|_| platform() == "slack"),
+            settings: typed_settings(&platform(), &settings()),
         };
         let editing = existing.clone();
         spawn(async move {
@@ -393,14 +455,38 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
     } else {
         t("bots.gateways.new")
     };
-    let token_hint = if gateway.is_some() {
+    let creating = gateway.is_none();
+    let by_mail = platform() == "email";
+    let on_slack = platform() == "slack";
+    let token_hint = if !creating {
         t("bots.gateways.tokenKeep")
     } else {
-        t("bots.gateways.tokenHint")
+        match platform().as_str() {
+            "discord" => t("bots.gateways.tokenHintDiscord"),
+            "slack" => t("bots.gateways.tokenHintSlack"),
+            "email" => t("bots.gateways.mail.passwordHint"),
+            _ => t("bots.gateways.tokenHint"),
+        }
+    };
+    let token_label = match platform().as_str() {
+        "discord" => t("bots.gateways.tokenDiscord"),
+        "slack" => t("bots.gateways.tokenSlack"),
+        "email" => t("bots.gateways.mail.password"),
+        _ => t("bots.gateways.token"),
     };
     rsx! {
         form { class: "flex flex-col gap-3 rounded-md border p-4", onsubmit: save,
             h2 { class: "font-medium", {title} }
+            if creating {
+                label { class: "flex flex-col gap-1 text-sm",
+                    {t("bots.gateways.platform")}
+                    select { class: SELECT, value: "{platform}", onchange: move |e| platform.set(e.value()),
+                        for each in PLATFORMS {
+                            option { key: "{each}", value: each, selected: platform() == each, {platform_label(each)} }
+                        }
+                    }
+                }
+            }
             label { class: "flex flex-col gap-1 text-sm",
                 {t("common.name")}
                 input { class: INPUT, required: true, maxlength: 60, value: "{name}", oninput: move |e| name.set(e.value()) }
@@ -413,8 +499,28 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
                     }
                 }
             }
+            if by_mail {
+                p { class: SMALL, {t("bots.gateways.mail.about")} }
+                div { class: "grid gap-3 sm:grid-cols-2",
+                    for (key, label, needed) in EMAIL_FIELDS {
+                        label { key: "{key}", class: "flex flex-col gap-1 text-sm",
+                            {t(label)}
+                            input {
+                                class: INPUT,
+                                required: needed,
+                                r#type: if key == "address" { "email" } else { "text" },
+                                inputmode: if key.ends_with("port") { "numeric" } else { "text" },
+                                value: settings().get(key).cloned().unwrap_or_default(),
+                                oninput: move |e| {
+                                    settings.write().insert(key.to_owned(), e.value());
+                                },
+                            }
+                        }
+                    }
+                }
+            }
             label { class: "flex flex-col gap-1 text-sm",
-                {t("bots.gateways.token")}
+                {token_label}
                 input {
                     class: INPUT,
                     r#type: "password",
@@ -424,6 +530,22 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
                     oninput: move |e| token.set(e.value()),
                 }
                 span { class: SMALL, {token_hint} }
+            }
+            if on_slack {
+                label { class: "flex flex-col gap-1 text-sm",
+                    {t("bots.gateways.appToken")}
+                    input {
+                        class: INPUT,
+                        r#type: "password",
+                        autocomplete: "off",
+                        required: creating,
+                        value: "{app_token}",
+                        oninput: move |e| app_token.set(e.value()),
+                    }
+                    span { class: SMALL,
+                        if creating { {t("bots.gateways.appTokenHint")} } else { {t("bots.gateways.tokenKeep")} }
+                    }
+                }
             }
             label { class: "flex flex-col gap-1 text-sm",
                 {t("bots.gateways.access")}
@@ -450,6 +572,54 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
     }
 }
 
+/// How each gateway is doing, for Settings (#529): on, off or with the
+/// problem it last had, with a way to the gateways page.
+#[component]
+pub fn GatewayStatus() -> Element {
+    let (gateways, _) = use_load::<Vec<Gateway>>(GATEWAYS);
+    rsx! {
+        section { class: "flex flex-col gap-3 rounded-lg border p-4",
+            div { class: "flex items-start gap-3",
+                div { class: "flex-1",
+                    h2 { class: "font-medium", {t("bots.gateways.title")} }
+                    p { class: NOTE, {t("bots.gateways.statusAbout")} }
+                }
+                Link { class: OUTLINE, to: Route::BotGateways {}, {t("bots.gateways.manage")} }
+            }
+            match gateways() {
+                Load::Reading => rsx! { p { class: NOTE, {t("common.loading")} } },
+                Load::Failed(why) => rsx! { Failure { text: Some(why) } },
+                Load::Ready(all) if all.is_empty() => rsx! { p { class: NOTE, {t("bots.gateways.empty")} } },
+                Load::Ready(all) => rsx! {
+                    ul { class: "flex flex-col divide-y rounded-md border",
+                        for gateway in all {
+                            li { key: "{gateway.id}", class: "flex flex-col gap-1 p-3",
+                                div { class: "flex flex-wrap items-center gap-2",
+                                    span { class: "font-medium", {gateway.name.clone()} }
+                                    span { class: SMALL, {platform_label(&gateway.platform)} }
+                                    span { class: SMALL, {gateway.account.clone()} }
+                                    span { class: "ml-auto rounded-full border px-2 py-0.5 text-xs",
+                                        if !gateway.enabled {
+                                            {t("bots.gateways.off")}
+                                        } else if gateway.status.is_some() {
+                                            {t("bots.gateways.trouble")}
+                                        } else {
+                                            {t("bots.gateways.on")}
+                                        }
+                                    }
+                                }
+                                if let Some(why) = gateway.status.clone() {
+                                    p { class: "text-xs text-destructive", {why} }
+                                }
+                            }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -463,6 +633,18 @@ mod tests {
             "/api/gateways/g1/pairings/123456"
         );
         assert_eq!(sender_path("g1", "7 8"), "/api/gateways/g1/senders/7%208");
+    }
+
+    #[test]
+    fn only_email_sends_settings_without_empty_ones() {
+        let mut typed = BTreeMap::new();
+        typed.insert("address".to_owned(), " ada@example.com ".to_owned());
+        typed.insert("username".to_owned(), " ".to_owned());
+        assert_eq!(typed_settings("slack", &typed), None);
+        let sent = typed_settings("email", &typed).unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent["address"], "ada@example.com");
+        assert_eq!(platform_label("discord"), "Discord");
     }
 
     #[test]

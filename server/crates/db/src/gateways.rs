@@ -21,6 +21,8 @@ pub struct GatewayRow {
     pub updated_at: i64,
     /// Who may message the bot: `pairing` or `allowlist`.
     pub access: String,
+    /// Platform settings that are not secret, as a JSON object of strings.
+    pub settings: String,
 }
 
 /// What a gateway is saved with.
@@ -33,6 +35,8 @@ pub struct GatewayFields<'a> {
     pub api_base: &'a str,
     pub account: &'a str,
     pub access: &'a str,
+    /// Platform settings that are not secret, as a JSON object of strings.
+    pub settings: &'a str,
 }
 
 /// One platform chat's conversation.
@@ -46,7 +50,7 @@ pub struct GatewayChatRow {
 }
 
 const COLUMNS: &str = "id, platform, name, bot_id, enabled, api_base, account, last_update, \
-                       status, created_at, updated_at, access";
+                       status, created_at, updated_at, access, settings";
 
 pub async fn add(
     pool: &SqlitePool,
@@ -56,7 +60,8 @@ pub async fn add(
 ) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO gateways (id, platform, name, bot_id, enabled, api_base, account, \
-           created_at, updated_at, access) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)",
+           created_at, updated_at, access, settings) \
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10)",
     )
     .bind(id)
     .bind(fields.platform)
@@ -67,6 +72,7 @@ pub async fn add(
     .bind(fields.account)
     .bind(now)
     .bind(fields.access)
+    .bind(fields.settings)
     .execute(pool)
     .await?;
     Ok(())
@@ -81,7 +87,7 @@ pub async fn update(
 ) -> Result<bool, DbError> {
     let done = sqlx::query(
         "UPDATE gateways SET name = ?2, bot_id = ?3, enabled = ?4, account = ?5, status = NULL, \
-           updated_at = ?6, access = ?7 WHERE id = ?1",
+           updated_at = ?6, access = ?7, settings = ?8 WHERE id = ?1",
     )
     .bind(id)
     .bind(fields.name)
@@ -90,6 +96,7 @@ pub async fn update(
     .bind(fields.account)
     .bind(now)
     .bind(fields.access)
+    .bind(fields.settings)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() > 0)
@@ -405,6 +412,7 @@ mod tests {
             api_base: "https://api.telegram.org",
             account: "ada_bot",
             access: "pairing",
+            settings: "{}",
         }
     }
 

@@ -1312,7 +1312,7 @@ export type CreateBotRoutine = { name: string, prompt: string, rule: ScheduleRul
 
 export type Gateway = { id: string, 
 /**
- * `telegram`.
+ * `telegram`, `discord`, `slack` or `email`.
  */
 platform: string, name: string, bot_id: string, 
 /**
@@ -1331,18 +1331,35 @@ status: string | null, created_at: number,
  * Who may message the bot: `pairing` (unknown senders get a code to
  * approve) or `allowlist` (only paired senders).
  */
-access: string, };
+access: string, 
+/**
+ * Platform settings that are not secret, such as an email gateway's
+ * servers and address (#529).
+ */
+settings: { [key in string]: string }, };
 
 export type SaveGateway = { 
 /**
- * `telegram`; only read when creating.
+ * `telegram`, `discord`, `slack` or `email`; only read when creating.
  */
 platform: string | null, name: string, bot_id: string, token: string | null, enabled: boolean, 
 /**
  * `pairing` or `allowlist`; a new gateway starts with `pairing`, and
  * leaving it out of a change keeps what it was.
  */
-access: string | null, };
+access: string | null, 
+/**
+ * Slack's app-level token, for its live events; kept unchanged when
+ * left out of a change.
+ */
+app_token: string | null, 
+/**
+ * Platform settings that are not secret; left out of a change, they
+ * stay as they were. An email gateway needs `address`, `imap_host`
+ * and `smtp_host`, and may give `username`, `imap_port` and
+ * `smtp_port`.
+ */
+settings: { [key in string]: string } | null, };
 
 export type GatewayChat = { chat: string, title: string, session_id: string, last_at: number, };
 

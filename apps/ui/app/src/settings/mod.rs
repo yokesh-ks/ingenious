@@ -172,6 +172,10 @@ pub fn SettingsView(section: String) -> Element {
         "usage" => rsx! { usage::UsageSettingsSection {} },
         "reviewer" => rsx! { crate::reviewer::ReviewerConfigSection {} },
         "diagnostics" => rsx! { diagnostics::DiagnosticsSection {} },
+        "bots" => rsx! {
+            crate::bots::gateways::GatewayStatus {}
+            NotBuiltYet { coming: "settings.coming.bots" }
+        },
         _ => match settings_page(&section).and_then(|page| page.coming) {
             Some(coming) => rsx! { NotBuiltYet { coming } },
             None => rsx! { ComingSoon {} },

@@ -35,6 +35,9 @@ packages.workspace = true
 semver.workspace = true
 futures-util.workspace = true
 tokio-tungstenite.workspace = true
+tokio-rustls.workspace = true
+rustls-platform-verifier.workspace = true
+base64.workspace = true
 two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
 syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-fancy", "dump-load"] }
 hayro = "0.10"

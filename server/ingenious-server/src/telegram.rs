@@ -7,25 +7,12 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+pub use crate::gateway_platforms::Incoming;
+
 /// Telegram's own API.
 pub const API: &str = "https://api.telegram.org";
 /// The longest message Telegram takes.
 pub const MAX_TEXT: usize = 4096;
-
-/// A message sent to the bot, as the gateway uses it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Incoming {
-    pub update_id: i64,
-    /// The chat it came from, which a reply goes back to.
-    pub chat: String,
-    /// The chat's name: a group's title, or the person's name.
-    pub title: String,
-    /// The person who sent it.
-    pub sender: String,
-    /// Their name as Telegram shows it.
-    pub sender_name: String,
-    pub text: String,
-}
 
 #[derive(Deserialize)]
 struct Reply<T> {
@@ -162,6 +149,7 @@ pub async fn messages(
                 sender,
                 sender_name,
                 text,
+                ..Default::default()
             })
         })
         .collect();
@@ -170,21 +158,7 @@ pub async fn messages(
 
 /// `text` in pieces Telegram takes, split at a line break where it can.
 pub fn pieces(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut rest = text.trim();
-    while rest.chars().count() > MAX_TEXT {
-        let cut = rest
-            .char_indices()
-            .nth(MAX_TEXT)
-            .map_or(rest.len(), |(i, _)| i);
-        let at = rest[..cut].rfind('\n').filter(|&i| i > 0).unwrap_or(cut);
-        out.push(rest[..at].trim_end().to_owned());
-        rest = rest[at..].trim_start();
-    }
-    if !rest.is_empty() {
-        out.push(rest.to_owned());
-    }
-    out
+    crate::gateway_platforms::pieces(text, MAX_TEXT)
 }
 
 /// Sends `text` to chat `chat`, in as many messages as it needs.

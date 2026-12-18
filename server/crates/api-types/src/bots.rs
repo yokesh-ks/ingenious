@@ -1,5 +1,7 @@
 //! Bots (PRD 2.0 §9): local-first AI teammates (#518).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -167,7 +169,7 @@ pub struct CreateBotRoutine {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Gateway {
     pub id: String,
-    /// `telegram`.
+    /// `telegram`, `discord`, `slack` or `email`.
     pub platform: String,
     pub name: String,
     pub bot_id: String,
@@ -182,6 +184,10 @@ pub struct Gateway {
     /// Who may message the bot: `pairing` (unknown senders get a code to
     /// approve) or `allowlist` (only paired senders).
     pub access: String,
+    /// Platform settings that are not secret, such as an email gateway's
+    /// servers and address (#529).
+    #[serde(default)]
+    pub settings: BTreeMap<String, String>,
 }
 
 /// Body of `POST /api/gateways` and `PUT /api/gateways/{id}`. `token` is
@@ -189,7 +195,7 @@ pub struct Gateway {
 /// is never sent back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveGateway {
-    /// `telegram`; only read when creating.
+    /// `telegram`, `discord`, `slack` or `email`; only read when creating.
     #[serde(default)]
     pub platform: Option<String>,
     pub name: String,
@@ -202,6 +208,16 @@ pub struct SaveGateway {
     /// leaving it out of a change keeps what it was.
     #[serde(default)]
     pub access: Option<String>,
+    /// Slack's app-level token, for its live events; kept unchanged when
+    /// left out of a change.
+    #[serde(default)]
+    pub app_token: Option<String>,
+    /// Platform settings that are not secret; left out of a change, they
+    /// stay as they were. An email gateway needs `address`, `imap_host`
+    /// and `smtp_host`, and may give `username`, `imap_port` and
+    /// `smtp_port`.
+    #[serde(default)]
+    pub settings: Option<BTreeMap<String, String>>,
 }
 
 /// One platform chat a gateway answers, with the session it continues in.
