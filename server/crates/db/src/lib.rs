@@ -1,3 +1,4 @@
+pub mod agent_memory;
 pub mod api_keys;
 pub mod artifacts;
 pub mod bots;

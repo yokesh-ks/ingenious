@@ -3,11 +3,13 @@
 //! opening the files, switch each on or off, and set how memory is kept.
 
 use dioxus::prelude::*;
-use protocol::types::{MemorySettings, ProjectRules, RuleText, RulesSettings, SaveRule};
+use protocol::types::{
+    MemoryEntry, MemorySettings, ProjectRules, RuleText, RulesSettings, SaveMemoryEntry, SaveRule,
+};
 
-use super::{Failure, INPUT, Load, PRIMARY, SELECT, Toggle, use_load};
+use super::{DANGER, Failure, GHOST, INPUT, Load, OUTLINE, PRIMARY, SELECT, Toggle, use_load};
 use crate::host::use_host;
-use crate::i18n::{t, tf};
+use crate::i18n::{relative, t, tf};
 use crate::messages::host_error;
 use crate::shell::encode;
 
@@ -60,6 +62,180 @@ pub fn RulesMemorySection() -> Element {
         }
         RepositoryRules { projects: settings.projects.clone(), failure, again }
         MemoryCard { memory: settings.memory.clone(), failure, again }
+        MemoryEntries {}
+    }
+}
+
+// i18n: not translatable (API path)
+const ENTRIES: &str = "/api/settings/memory/entries";
+
+/// Where one entry is changed or deleted.
+fn entry_path(id: &str) -> String {
+    format!("{ENTRIES}/{}", encode(id))
+}
+
+/// What the agent keeps between sessions (#508): read, add, edit, delete.
+#[component]
+fn MemoryEntries() -> Element {
+    let host = use_host();
+    let (load, mut again) = use_load::<Vec<MemoryEntry>>(ENTRIES);
+    let mut draft = use_signal(String::new);
+    let mut failure = use_signal(|| None::<String>);
+    let add = move |e: FormEvent| {
+        e.prevent_default();
+        let host = host.clone();
+        let body = SaveMemoryEntry {
+            text: draft().trim().to_string(),
+        };
+        failure.set(None);
+        spawn(async move {
+            match host.post::<_, MemoryEntry>(ENTRIES, &body).await {
+                Ok(_) => {
+                    draft.set(String::new());
+                    again += 1;
+                }
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    rsx! {
+        section {
+            aria_label: t("settings.rules.entriesTitle"),
+            class: "flex flex-col gap-3 rounded-lg border p-4",
+            h3 { class: "text-sm font-semibold", {t("settings.rules.entriesTitle")} }
+            p { class: "text-xs text-muted-foreground", {t("settings.rules.entriesHint")} }
+            form { class: "flex gap-2", onsubmit: add,
+                input {
+                    class: INPUT,
+                    aria_label: t("settings.rules.entryNew"),
+                    placeholder: t("settings.rules.entryPlaceholder"),
+                    value: "{draft}",
+                    oninput: move |e| draft.set(e.value()),
+                }
+                button {
+                    r#type: "submit",
+                    class: PRIMARY,
+                    disabled: draft().trim().is_empty(),
+                    {t("settings.rules.entryAdd")}
+                }
+            }
+            Failure { text: failure() }
+            match load() {
+                Load::Reading => rsx! { p { class: "text-sm text-muted-foreground", {t("common.loading")} } },
+                Load::Failed(text) => rsx! { Failure { text } },
+                Load::Ready(entries) if entries.is_empty() => rsx! {
+                    p { class: "text-sm text-muted-foreground", {t("settings.rules.entriesNone")} }
+                },
+                Load::Ready(entries) => rsx! {
+                    ul { class: "flex flex-col divide-y",
+                        for entry in entries {
+                            EntryRow { key: "{entry.id}", entry, failure, again }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
+
+/// Who kept an entry and when.
+fn entry_origin(entry: &MemoryEntry) -> String {
+    let when = relative(entry.updated_at);
+    if entry.session_id.is_some() {
+        tf("settings.rules.entryByAgent", &[("when", &when)])
+    } else {
+        tf("settings.rules.entryByYou", &[("when", &when)])
+    }
+}
+
+#[component]
+fn EntryRow(entry: MemoryEntry, failure: Signal<Option<String>>, again: Signal<u32>) -> Element {
+    let host = use_host();
+    let mut editing = use_signal(|| None::<String>);
+    let path = entry_path(&entry.id);
+    let save_host = host.clone();
+    let save_path = path.clone();
+    let save = move |e: FormEvent| {
+        e.prevent_default();
+        let Some(text) = editing() else { return };
+        let host = save_host.clone();
+        let path = save_path.clone();
+        let mut failure = failure;
+        let mut again = again;
+        failure.set(None);
+        spawn(async move {
+            let body = SaveMemoryEntry {
+                text: text.trim().to_string(),
+            };
+            match host.put::<_, MemoryEntry>(&path, &body).await {
+                Ok(_) => {
+                    editing.set(None);
+                    again += 1;
+                }
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let remove = move |_| {
+        let host = host.clone();
+        let path = path.clone();
+        let mut failure = failure;
+        let mut again = again;
+        failure.set(None);
+        spawn(async move {
+            match host.delete(&path).await {
+                Ok(()) => again += 1,
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    let text = entry.text.clone();
+    rsx! {
+        li { "data-memory-entry": "{entry.id}", class: "flex flex-col gap-2 py-2",
+            if let Some(draft) = editing() {
+                form { class: "flex gap-2", onsubmit: save,
+                    input {
+                        class: INPUT,
+                        aria_label: t("settings.rules.entryEdit"),
+                        value: "{draft}",
+                        oninput: move |e| editing.set(Some(e.value())),
+                    }
+                    button {
+                        r#type: "submit",
+                        class: PRIMARY,
+                        disabled: draft.trim().is_empty(),
+                        {t("settings.rules.save")}
+                    }
+                    button {
+                        r#type: "button",
+                        class: GHOST,
+                        onclick: move |_| editing.set(None),
+                        {t("settings.rules.entryCancel")}
+                    }
+                }
+            } else {
+                div { class: "flex items-start justify-between gap-3",
+                    div { class: "min-w-0",
+                        p { class: "text-sm break-words", "{entry.text}" }
+                        p { class: "text-xs text-muted-foreground", {entry_origin(&entry)} }
+                    }
+                    div { class: "flex shrink-0 gap-2",
+                        button {
+                            r#type: "button",
+                            class: OUTLINE,
+                            onclick: move |_| editing.set(Some(text.clone())),
+                            {t("settings.rules.entryEdit")}
+                        }
+                        button {
+                            r#type: "button",
+                            class: DANGER,
+                            onclick: remove,
+                            {t("settings.rules.entryDelete")}
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -362,6 +538,28 @@ mod tests {
             "only the chosen repository is shown"
         );
         assert!(html.contains(">blog<"));
+    }
+
+    #[test]
+    fn an_entry_shows_its_text_and_who_kept_it() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            let again = use_signal(|| 0);
+            let entry = MemoryEntry {
+                id: "m1".into(),
+                text: "Prefers pnpm over npm".into(),
+                session_id: Some("s1".into()),
+                created_at: 0,
+                updated_at: 0,
+            };
+            rsx! { EntryRow { entry, failure, again } }
+        }
+        let html = render(view);
+        assert!(html.contains("Prefers pnpm over npm"), "{html}");
+        assert!(html.contains("data-memory-entry=\"m1\""), "{html}");
+        assert!(html.contains(&t("settings.rules.entryDelete")), "{html}");
+        assert_eq!(entry_path("a b"), "/api/settings/memory/entries/a%20b");
     }
 
     #[test]

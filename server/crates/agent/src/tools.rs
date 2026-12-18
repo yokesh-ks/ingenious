@@ -46,6 +46,10 @@ pub const DOCUMENT_SEARCH: &str = "document_search";
 pub const SCRATCHPAD_READ: &str = "scratchpad_read";
 /// Adds text to the end of the scratchpad a side chat sits beside (#474).
 pub const SCRATCHPAD_INSERT: &str = "scratchpad_insert";
+/// Keeps a short note for later sessions (#508).
+pub const MEMORY_SAVE: &str = "memory_save";
+/// Reads the notes kept for later sessions (#508).
+pub const MEMORY_READ: &str = "memory_read";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -63,6 +67,7 @@ const WITHOUT_EFFECT: &[&str] = &[
     SESSION_SEARCH,
     DOCUMENT_SEARCH,
     SCRATCHPAD_READ,
+    MEMORY_READ,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -735,6 +740,29 @@ impl ToolBox {
                         "limit": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Most sessions to return. Defaults to 5." }
                     },
                     "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: MEMORY_SAVE,
+                description: "Keep a short note for your later sessions with this user: a lasting preference, a decision, or a fact about their work that you would otherwise have to ask again. One sentence each. Never save secrets, passwords or keys, or something only true today. Saving the same text again keeps it fresh rather than twice.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string", "description": "The note, at most 2000 characters." }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: MEMORY_READ,
+                description: "Read the notes you kept in earlier sessions with this user, newest first. Read them when starting a task where their preferences or past decisions may matter. With a query, returns only the notes holding every word of it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "Words the notes must contain. Leave it out for the newest notes." }
+                    },
                     "additionalProperties": false
                 }),
             },

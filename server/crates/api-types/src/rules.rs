@@ -51,3 +51,21 @@ pub struct SaveRule {
     pub text: String,
     pub enabled: bool,
 }
+
+/// Something the agent keeps between sessions (#508).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct MemoryEntry {
+    pub id: String,
+    pub text: String,
+    /// The session that saved it; `None` when the user added it.
+    #[ts(type = "string | null")]
+    pub session_id: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// Body of `POST /api/settings/memory/entries` and of `PUT` on one entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveMemoryEntry {
+    pub text: String,
+}

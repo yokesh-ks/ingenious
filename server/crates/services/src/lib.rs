@@ -1,3 +1,4 @@
+pub mod agent_memory;
 pub mod artifacts;
 pub mod backup;
 pub mod branches;

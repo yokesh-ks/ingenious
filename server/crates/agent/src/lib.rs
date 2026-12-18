@@ -371,6 +371,9 @@ pub struct Agent {
     web: Arc<web::Fetcher>,
     /// What `session_search` searches (#507); `None` finds nothing.
     recall: Option<services::session_search::Recall>,
+    /// What `memory_save` and `memory_read` keep (#508); `None` keeps
+    /// nothing.
+    memories: Option<services::agent_memory::Memories>,
     /// What `document_search` searches: the chats' attached documents.
     documents: Option<services::chat_documents::Library>,
     /// What the scratchpad tools read and write (#474).
@@ -412,6 +415,7 @@ impl Agent {
             user_browser: browser::user_tab::Locator::default(),
             web: Arc::default(),
             recall: None,
+            memories: None,
             documents: None,
             scratchpads: None,
             turn_gates: Arc::default(),
@@ -511,6 +515,12 @@ impl Agent {
     /// Lets `session_search` search the host's sessions (#507).
     pub fn with_recall(mut self, recall: services::session_search::Recall) -> Self {
         self.recall = Some(recall);
+        self
+    }
+
+    /// Lets the agent keep notes between sessions (#508).
+    pub fn with_memories(mut self, memories: services::agent_memory::Memories) -> Self {
+        self.memories = Some(memories);
         self
     }
 
@@ -2486,6 +2496,14 @@ impl Agent {
         if !reads_images {
             images::replace_images(&mut messages);
         }
+        // A long session is reminded to keep what it learned (#508).
+        if self.memories.is_some()
+            && specs.iter().any(|spec| spec.name == tools::MEMORY_SAVE)
+            && self.memory_config().memory_nudges
+            && services::agent_memory::nudge_due(replies_since_save(&messages))
+        {
+            add_nudge(&mut messages);
+        }
         let request = ModelRequest {
             messages,
             tools: specs,
@@ -2687,6 +2705,11 @@ impl Agent {
         }
         if name == tools::SCRATCHPAD_READ || name == tools::SCRATCHPAD_INSERT {
             let outcome = self.use_scratchpad(session_id, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::MEMORY_SAVE || name == tools::MEMORY_READ {
+            let outcome = self.use_memory(session_id, &name, &input).await;
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
@@ -3353,6 +3376,46 @@ impl Agent {
                 return tools::ToolOutcome::error("missing string argument: text");
             };
             pads.insert(session_id, text).await
+        };
+        match done {
+            Ok(output) => tools::ToolOutcome {
+                output,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(err),
+        }
+    }
+
+    /// The user's memory controls, or the defaults.
+    fn memory_config(&self) -> user_rules::RulesConfig {
+        self.user_rules
+            .as_ref()
+            .map(user_rules::UserRules::config)
+            .unwrap_or_default()
+    }
+
+    /// Keeps or reads notes between sessions (`memory_save`,
+    /// `memory_read`, #508).
+    async fn use_memory(
+        &self,
+        session_id: &str,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(memories) = &self.memories else {
+            return tools::ToolOutcome::error("memory is not available here");
+        };
+        let done = if name == tools::MEMORY_READ {
+            let query = input["query"].as_str().unwrap_or_default();
+            memories
+                .read(query, self.memory_config().memory_retention_days)
+                .await
+        } else {
+            let Some(text) = input["text"].as_str().filter(|t| !t.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: text");
+            };
+            memories.save(text, session_id).await
         };
         match done {
             Ok(output) => tools::ToolOutcome {
@@ -4600,6 +4663,8 @@ async fn run_subagent_tool(
             | tools::DOCUMENT_SEARCH
             | tools::SCRATCHPAD_READ
             | tools::SCRATCHPAD_INSERT
+            | tools::MEMORY_SAVE
+            | tools::MEMORY_READ
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);
@@ -4746,6 +4811,40 @@ fn set_skills(session: &mut SessionState, skills: &[skills::Skill]) {
     session.system = (!parts.is_empty()).then(|| parts.join("\n\n"));
     if let Some(tools) = session.tools.take() {
         session.tools = Some(tools.with_skill_tool(!skills.is_empty()));
+    }
+}
+
+/// How many replies the agent has made since it last saved a memory, or
+/// since the session began.
+fn replies_since_save(messages: &[ChatMessage]) -> usize {
+    let mut replies = 0;
+    for message in messages.iter().rev() {
+        if message.role != model::Role::Assistant {
+            continue;
+        }
+        let saved = message.content.iter().any(
+            |block| matches!(block, ContentBlock::ToolUse { name, .. } if name == tools::MEMORY_SAVE),
+        );
+        if saved {
+            break;
+        }
+        replies += 1;
+    }
+    replies
+}
+
+/// Adds the reminder to keep what was learned to the message the model
+/// answers next; the log keeps no copy of it.
+fn add_nudge(messages: &mut Vec<ChatMessage>) {
+    let note = ContentBlock::Text {
+        text: format!(
+            "<system-reminder>{}</system-reminder>",
+            services::agent_memory::NUDGE
+        ),
+    };
+    match messages.last_mut() {
+        Some(last) if last.role == model::Role::User => last.content.push(note),
+        _ => messages.push(ChatMessage::user(vec![note])),
     }
 }
 

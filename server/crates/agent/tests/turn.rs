@@ -628,6 +628,8 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "preview_open",
             "publish_artifact",
             "session_search",
+            "memory_save",
+            "memory_read",
             "skill_save"
         ]
     );

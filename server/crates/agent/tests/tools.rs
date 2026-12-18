@@ -88,6 +88,8 @@ fn specs_describe_the_file_tools_and_the_shell() {
             agent::tools::PREVIEW_OPEN,
             "publish_artifact",
             "session_search",
+            "memory_save",
+            "memory_read",
             agent::skills::SAVE
         ]
     );

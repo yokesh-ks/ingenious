@@ -6,13 +6,16 @@
 use std::{path::Path as FsPath, sync::Arc};
 
 use agent::user_rules::{UserRules, MAX_RETENTION_DAYS};
-use api_types::{MemorySettings, ProjectRules, RuleText, RulesSettings, SaveRule};
+use api_types::{
+    MemoryEntry, MemorySettings, ProjectRules, RuleText, RulesSettings, SaveMemoryEntry, SaveRule,
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
     routing::{get, put},
     Json, Router,
 };
+use services::agent_memory::{self, MemoryError};
 
 use crate::{projects::ApiFailure, state::AppState};
 
@@ -29,6 +32,14 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/settings/rules/preferences", put(save_preferences))
         .route("/api/settings/rules/projects/{id}", put(save_project))
         .route("/api/settings/memory", put(save_memory))
+        .route(
+            "/api/settings/memory/entries",
+            get(list_entries).post(add_entry),
+        )
+        .route(
+            "/api/settings/memory/entries/{id}",
+            put(edit_entry).delete(delete_entry),
+        )
 }
 
 type ApiResult<T> = Result<Json<T>, ApiFailure>;
@@ -177,6 +188,59 @@ async fn save_memory(
     settings(&state).await
 }
 
+impl From<MemoryError> for ApiFailure {
+    fn from(err: MemoryError) -> Self {
+        match err {
+            MemoryError::NotFound => ApiFailure::new(StatusCode::NOT_FOUND, err.to_string()),
+            MemoryError::Empty => {
+                ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string()).code("memory_empty")
+            }
+            MemoryError::TooLong => ApiFailure::new(StatusCode::PAYLOAD_TOO_LARGE, err.to_string())
+                .code("memory_too_long")
+                .param("limit", agent_memory::MAX_TEXT.to_string()),
+            MemoryError::Db(e) => failure(e),
+        }
+    }
+}
+
+/// `GET /api/settings/memory/entries`: what the agent keeps (#508), newest
+/// first, after dropping what is past the retention.
+async fn list_entries(State(state): State<Arc<AppState>>) -> ApiResult<Vec<MemoryEntry>> {
+    let days = rules(&state).config().memory_retention_days;
+    let now = services::projects::now_ms();
+    Ok(Json(agent_memory::list(&state.db, days, now).await?))
+}
+
+/// `POST /api/settings/memory/entries`: an entry the user adds.
+async fn add_entry(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<SaveMemoryEntry>,
+) -> ApiResult<MemoryEntry> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        agent_memory::save(&state.db, &body.text, None, now).await?,
+    ))
+}
+
+async fn edit_entry(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SaveMemoryEntry>,
+) -> ApiResult<MemoryEntry> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        agent_memory::update(&state.db, &id, &body.text, now).await?,
+    ))
+}
+
+async fn delete_entry(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    agent_memory::delete(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,5 +376,55 @@ mod tests {
         )
         .await;
         assert_eq!(big, 413);
+    }
+
+    #[tokio::test]
+    async fn memory_entries_are_listed_edited_and_deleted() {
+        let dir = temp();
+        let (state, base) = serve(&dir).await;
+        let client = reqwest::Client::new();
+        let entries = format!("{base}/memory/entries");
+        agent_memory::save(
+            &state.db,
+            "Prefers pnpm",
+            Some("s1"),
+            services::projects::now_ms(),
+        )
+        .await
+        .unwrap();
+        let added: Value = client
+            .post(&entries)
+            .json(&json!({"text": "Uses tabs"}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(added["session_id"], Value::Null);
+        let id = added["id"].as_str().unwrap().to_string();
+
+        let list: Vec<Value> = reqwest::get(&entries).await.unwrap().json().await.unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0]["text"], "Uses tabs");
+        assert_eq!(list[1]["session_id"], "s1");
+
+        let (ok, edited) = put(format!("{entries}/{id}"), json!({"text": "Uses spaces"})).await;
+        assert_eq!(ok, 200);
+        assert_eq!(edited["text"], "Uses spaces");
+        let (empty, refused) = put(format!("{entries}/{id}"), json!({"text": " "})).await;
+        assert_eq!(empty, 400);
+        assert_eq!(refused["code"], "memory_empty");
+        let (missing, _) = put(format!("{entries}/nope"), json!({"text": "a"})).await;
+        assert_eq!(missing, 404);
+
+        let gone = client
+            .delete(format!("{entries}/{id}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(gone.status(), 204);
+        let list: Vec<Value> = reqwest::get(&entries).await.unwrap().json().await.unwrap();
+        assert_eq!(list.len(), 1);
     }
 }

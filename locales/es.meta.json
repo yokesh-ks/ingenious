@@ -2665,6 +2665,14 @@
       "source": "0afc29182738b5dd",
       "status": "draft"
     },
+    "hostError.memoryEmpty": {
+      "source": "f8baf441af5a7b6e",
+      "status": "draft"
+    },
+    "hostError.memoryTooLong": {
+      "source": "d8238156bfc374b6",
+      "status": "draft"
+    },
     "hostError.noText": {
       "source": "dbd581bf50661e1c",
       "status": "draft"
@@ -8081,6 +8089,50 @@
       "source": "662766898a256a9a",
       "status": "draft"
     },
+    "settings.rules.entriesHint": {
+      "source": "c6c345132c74bc46",
+      "status": "draft"
+    },
+    "settings.rules.entriesNone": {
+      "source": "0fda9d37e8c88dff",
+      "status": "draft"
+    },
+    "settings.rules.entriesTitle": {
+      "source": "1d0f74b5992c1687",
+      "status": "draft"
+    },
+    "settings.rules.entryAdd": {
+      "source": "f9aee319a006c9b4",
+      "status": "draft"
+    },
+    "settings.rules.entryByAgent": {
+      "source": "fb46742abee9b015",
+      "status": "draft"
+    },
+    "settings.rules.entryByYou": {
+      "source": "15fc050e756f2377",
+      "status": "draft"
+    },
+    "settings.rules.entryCancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "settings.rules.entryDelete": {
+      "source": "dc673e73b5c13aea",
+      "status": "draft"
+    },
+    "settings.rules.entryEdit": {
+      "source": "64ef2a6c2dd1d3d1",
+      "status": "draft"
+    },
+    "settings.rules.entryNew": {
+      "source": "0fd2c54ac6c9e97c",
+      "status": "draft"
+    },
+    "settings.rules.entryPlaceholder": {
+      "source": "5a819dc38149497f",
+      "status": "draft"
+    },
     "settings.rules.globalHint": {
       "source": "afc8a551f7e8c2ce",
       "status": "draft"
@@ -8110,7 +8162,7 @@
       "status": "draft"
     },
     "settings.rules.nudgesHint": {
-      "source": "efb82df49fbc5c7c",
+      "source": "5014337744acb1ba",
       "status": "draft"
     },
     "settings.rules.preferencesHint": {

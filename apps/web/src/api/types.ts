@@ -2687,6 +2687,14 @@ projects: Array<ProjectRules>, memory: MemorySettings, };
 
 export type SaveRule = { text: string, enabled: boolean, };
 
+export type MemoryEntry = { id: string, text: string, 
+/**
+ * The session that saved it; `None` when the user added it.
+ */
+session_id: string | null, created_at: bigint, updated_at: bigint, };
+
+export type SaveMemoryEntry = { text: string, };
+
 export type BackupSchedule = "off" | "daily" | "weekly";
 
 export type BackupSettings = { 

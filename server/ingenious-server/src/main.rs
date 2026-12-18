@@ -505,6 +505,8 @@ async fn build_state(
             .with_recall(services::session_search::Recall::new(pool.clone(), log))
             .with_documents(services::chat_documents::Library::new(pool.clone()))
             .with_scratchpads(services::scratchpads::Pads::new(pool.clone()))
+            // memory_save and memory_read keep notes between sessions (#508).
+            .with_memories(services::agent_memory::Memories::new(pool.clone()))
             // Every web_fetch is audited (#515).
             .with_web_audit(web_fetch::sink(pool.clone())),
         terminals: services::terminal::Terminals::default(),

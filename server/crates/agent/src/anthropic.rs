@@ -867,6 +867,8 @@ mod tests {
                 "preview_open",
                 "publish_artifact",
                 "session_search",
+                "memory_save",
+                "memory_read",
                 "skill_save"
             ]
         );

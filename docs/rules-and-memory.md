@@ -26,9 +26,26 @@ memory is kept for 90 days.
 
 ## Memory
 
-- **Memory nudges** turn the nudge line above on or off.
+- **Memory nudges** turn the nudge line above on or off. With them on, a
+  long session is also reminded to save what it learned: after every 20
+  replies from the agent without a `memory_save`, the message the model
+  answers next carries a short reminder. The session's log keeps no copy.
 - **Retention** is how many days memory entries are kept, from 1 to 3,650.
-  The persistent memory store (#508) uses it.
+  An entry not changed or saved again within that many days is dropped.
+
+### Saved memories (#508)
+
+The agent keeps short notes between sessions with two tools:
+
+- `memory_save` keeps one note, at most 2,000 characters. Saving the same
+  text again keeps it fresh rather than twice.
+- `memory_read` returns the newest 30 notes, or those holding every word of
+  a query.
+
+Helpers started with the subagent tool can't use either. Settings → Rules
+& Memory lists every note, newest first, with who kept it, and lets you add,
+edit and delete them. Notes live in the `agent_memories` table of the
+host's database.
 
 ## API
 
@@ -39,5 +56,9 @@ memory is kept for 90 days.
 | `PUT /api/settings/rules/preferences` | The same for `PREFERENCES.md`. |
 | `PUT /api/settings/rules/projects/{id}` | Writes the repository's own `AGENTS.md` and sets its switch. An empty text never creates a file the repository did not have. |
 | `PUT /api/settings/memory` | `{"nudges": true, "retention_days": 90}`. |
+| `GET /api/settings/memory/entries` | The saved memories, newest first. |
+| `POST /api/settings/memory/entries` | `{"text": "…"}`; adds one. |
+| `PUT /api/settings/memory/entries/{id}` | `{"text": "…"}`; changes one. |
+| `DELETE /api/settings/memory/entries/{id}` | Deletes one. |
 
 Each file may hold up to 256 KB. These endpoints answer only this machine.

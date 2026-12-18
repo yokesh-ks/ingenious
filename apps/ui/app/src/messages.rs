@@ -33,6 +33,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("waypoint_owns_tasks", "hostError.waypointOwnsTasks"),
     ("scratchpad_changed", "hostError.scratchpadChanged"),
     ("scratchpad_too_long", "hostError.scratchpadTooLong"),
+    ("memory_empty", "hostError.memoryEmpty"),
+    ("memory_too_long", "hostError.memoryTooLong"),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
     ("share_role_forbids", "hostError.shareRoleForbids"),
     ("ollama_bad_url", "hostError.ollamaBadUrl"),

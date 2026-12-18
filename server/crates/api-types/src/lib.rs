@@ -3473,6 +3473,8 @@ pub fn typescript_bindings() -> String {
         MemorySettings::decl(&cfg),
         RulesSettings::decl(&cfg),
         SaveRule::decl(&cfg),
+        MemoryEntry::decl(&cfg),
+        SaveMemoryEntry::decl(&cfg),
         BackupSchedule::decl(&cfg),
         BackupSettings::decl(&cfg),
         S3Settings::decl(&cfg),
