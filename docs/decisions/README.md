@@ -40,3 +40,4 @@ new ADR that supersedes the old one. See
 | [0030](0030-index-repositories-with-line-patterns-not-a-parser.md) | Index repositories with line patterns, not a parser | Proposed | 2026-12-17 |
 | [0031](0031-build-the-chrome-extension-with-typescript-and-no-framework.md) | Build the Chrome extension with TypeScript and no framework | Proposed | 2026-12-17 |
 | [0032](0032-build-the-website-with-astro-static-pages-and-the-shared-tokens.md) | Build the website with Astro static pages and the shared tokens | Proposed | 2026-12-17 |
+| [0033](0033-build-the-android-app-with-compose-on-a-plain-kotlin-core.md) | Build the Android app with Compose on a plain Kotlin core | Proposed | 2026-12-18 |
