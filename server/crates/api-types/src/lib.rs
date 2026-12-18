@@ -875,6 +875,14 @@ pub struct SessionDefaults {
     /// Whether new sessions start in Plan or Build mode.
     #[serde(default)]
     pub work_mode: WorkMode,
+    /// The toolsets new sessions and chats start with; `None` turns every
+    /// toolset on (#572). A bot's chat keeps the bot's.
+    #[serde(default)]
+    pub toolsets: Option<Vec<String>>,
+    /// The Docker image a repository opened for the first time runs its
+    /// commands in; `None` keeps the local sandbox (#572).
+    #[serde(default)]
+    pub docker_image: Option<String>,
 }
 
 /// The server the web UI talks to (`GET /api/server`, PRD §6.2 Settings).

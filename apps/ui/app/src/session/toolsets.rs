@@ -13,7 +13,7 @@ use crate::shell::encode;
 use components::icon::{Icon, IconType};
 
 // i18n: not translatable (host paths).
-const TOOLSETS: &str = "/api/toolsets";
+pub const TOOLSETS: &str = "/api/toolsets";
 
 /// The path of session `id`'s toolset choice.
 pub fn choice_path(id: &str) -> String {
@@ -102,18 +102,30 @@ fn ToolsetsList(session_id: ReadSignal<String>) -> Element {
             p { class: "text-xs text-muted-foreground", {t("session.toolsets.loading")} }
         };
     };
-    let every = on.is_none();
-    let on_ids = on.clone();
     rsx! {
         p { class: "mb-2 text-xs text-muted-foreground", {t("session.toolsets.hint")} }
+        ToolsetChecks { all, on, onchange: save }
+        if let Some(why) = error() {
+            p { role: "alert", class: "pt-1 text-xs text-destructive", "{why}" }
+        }
+    }
+}
+
+/// A checkbox for every toolset and one for all of them; `on` is `None`
+/// when every toolset is on. Also used for the new-session defaults (#572).
+#[component]
+pub fn ToolsetChecks(
+    all: Vec<Toolset>,
+    on: Option<Vec<String>>,
+    onchange: EventHandler<Option<Vec<String>>>,
+) -> Element {
+    let every = on.is_none();
+    rsx! {
         label { class: "flex items-center gap-2 py-1 font-medium",
             input {
                 r#type: "checkbox",
                 checked: every,
-                onchange: {
-                    let mut save = save.clone();
-                    move |_| save(if every { Some(Vec::new()) } else { None })
-                },
+                onchange: move |_| onchange.call(if every { Some(Vec::new()) } else { None }),
             }
             {t("session.toolsets.all")}
         }
@@ -126,14 +138,13 @@ fn ToolsetsList(session_id: ReadSignal<String>) -> Element {
                     input {
                         r#type: "checkbox",
                         class: "mt-0.5",
-                        checked: is_on(&set, on_ids.as_deref()),
+                        checked: is_on(&set, on.as_deref()),
                         disabled: !set.optional,
                         onchange: {
-                            let mut save = save.clone();
                             let all = all.clone();
-                            let on = on_ids.clone();
+                            let on = on.clone();
                             let id = set.id.clone();
-                            move |_| save(Some(toggled(&all, on.as_deref(), &id)))
+                            move |_| onchange.call(Some(toggled(&all, on.as_deref(), &id)))
                         },
                     }
                     span { class: "min-w-0",
@@ -148,9 +159,6 @@ fn ToolsetsList(session_id: ReadSignal<String>) -> Element {
                     }
                 }
             }
-        }
-        if let Some(why) = error() {
-            p { role: "alert", class: "pt-1 text-xs text-destructive", "{why}" }
         }
     }
 }

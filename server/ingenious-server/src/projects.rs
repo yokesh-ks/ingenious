@@ -288,11 +288,28 @@ async fn recent_projects(
     }))
 }
 
+/// Opens a repository. One opened for the first time takes the default
+/// backend from Settings (#572).
 async fn open_project(
     State(state): State<Arc<AppState>>,
     Json(body): Json<OpenProjectRequest>,
 ) -> ApiResult<Project> {
-    Ok(Json(projects::open_project(&state.db, &body.path).await?))
+    let canonical = std::fs::canonicalize(&body.path)
+        .map(|path| path.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let known = db::project_by_path(&state.db, &canonical)
+        .await
+        .map_err(ProjectError::from)?
+        .is_some();
+    let project = projects::open_project(&state.db, &body.path).await?;
+    if !known {
+        if let Some(image) = crate::settings::defaults(&state).await.docker_image {
+            db::execution::set_docker_image(&state.db, &project.id, Some(&image))
+                .await
+                .map_err(ProjectError::from)?;
+        }
+    }
+    Ok(Json(project))
 }
 
 async fn get_project(
@@ -1375,6 +1392,7 @@ pub(crate) async fn create_session(
     )
     .await?;
     let session = in_default_work_mode(&state, session).await?;
+    with_default_toolsets(&state, &session.id).await?;
     if let Some(message) = unreachable {
         state.events.publish(SessionEvent::Error {
             session_id: session.id.clone(),
@@ -1407,7 +1425,9 @@ pub(crate) async fn create_chat(
             .await?;
     let tools = crate::chat_folders::chat_tools(&state, &session.id, &folder).await;
     let session = start_session(&state, session, tools, &choice, approval_mode).await?;
-    Ok(Json(in_default_work_mode(&state, session).await?))
+    let session = in_default_work_mode(&state, session).await?;
+    with_default_toolsets(&state, &session.id).await?;
+    Ok(Json(session))
 }
 
 /// Every chat, pinned ones first, with whether each is running.
@@ -1747,6 +1767,22 @@ pub(crate) async fn in_default_work_mode(
     state.agent.set_work_mode(&changed.id, mode);
     changed.running = session.running;
     Ok(changed)
+}
+
+/// Gives a session the user just started the default toolsets from
+/// Settings, when they chose some (#572).
+pub(crate) async fn with_default_toolsets(
+    state: &AppState,
+    session_id: &str,
+) -> Result<(), ApiFailure> {
+    let Some(on) = crate::settings::defaults(state).await.toolsets else {
+        return Ok(());
+    };
+    db::toolsets::set_session_toolsets(&state.db, session_id, Some(&on))
+        .await
+        .map_err(|err| ApiFailure::internal(err.to_string()))?;
+    state.agent.set_toolsets(session_id, Some(on));
+    Ok(())
 }
 
 /// Changes a session's model between turns; the next message uses it.
@@ -2620,7 +2656,13 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let app = Router::new()
-            .nest("/api", router().merge(crate::settings::router()))
+            .nest(
+                "/api",
+                router()
+                    .merge(crate::settings::router())
+                    .merge(crate::toolsets::router())
+                    .merge(crate::execution::router()),
+            )
             .with_state(state.clone());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         (format!("http://{addr}/api"), state)
@@ -2874,7 +2916,9 @@ mod tests {
         let defaults = json!({
             "model": { "provider": "stub", "model": "smart", "effort": "low" },
             "approval_mode": "full_auto",
-            "work_mode": "build"
+            "work_mode": "build",
+            "toolsets": null,
+            "docker_image": null
         });
         let (status, saved) = put_json(&format!("{api}/settings/defaults"), defaults.clone()).await;
         assert_eq!(status, StatusCode::OK);
@@ -2919,7 +2963,13 @@ mod tests {
         let (_, got) = get_json(&format!("{api}/settings/defaults")).await;
         assert_eq!(
             got,
-            json!({ "model": null, "approval_mode": "ask", "work_mode": "build" })
+            json!({
+                "model": null,
+                "approval_mode": "ask",
+                "work_mode": "build",
+                "toolsets": null,
+                "docker_image": null,
+            })
         );
     }
 
@@ -3049,6 +3099,61 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn new_sessions_and_new_repositories_take_the_default_toolsets_and_backend() {
+        let (api, _) = start_with_models().await;
+        let url = format!("{api}/settings/defaults");
+        let (status, refused) = put_json(
+            &url,
+            json!({ "model": null, "approval_mode": "ask", "toolsets": ["nope"] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["code"], "toolset_unknown");
+        let (status, refused) = put_json(
+            &url,
+            json!({ "model": null, "approval_mode": "ask", "docker_image": "rust; rm -rf /" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["code"], "docker_image_invalid");
+        let (status, saved) = put_json(
+            &url,
+            json!({
+                "model": null,
+                "approval_mode": "ask",
+                "toolsets": ["files", "files"],
+                "docker_image": " rust:1.85 ",
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["toolsets"], json!(["files"]));
+        assert_eq!(saved["docker_image"], "rust:1.85");
+
+        let id = new_project(&api).await;
+        let (_, backend) = get_json(&format!("{api}/projects/{id}/execution")).await;
+        assert_eq!(backend["docker_image"], "rust:1.85");
+        let (_, session) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+        let (_, on) = get_json(&format!("{api}/sessions/{sid}/toolsets")).await;
+        assert_eq!(on["toolsets"], json!(["files"]));
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let cid = chat["id"].as_str().unwrap();
+        let (_, on) = get_json(&format!("{api}/sessions/{cid}/toolsets")).await;
+        assert_eq!(on["toolsets"], json!(["files"]));
+
+        // A repository opened before keeps its own choice.
+        put_json(
+            &format!("{api}/projects/{id}/execution"),
+            json!({ "docker_image": null }),
+        )
+        .await;
+        new_project(&api).await;
+        let (_, backend) = get_json(&format!("{api}/projects/{id}/execution")).await;
+        assert_eq!(backend["docker_image"], Value::Null);
     }
 
     #[tokio::test]

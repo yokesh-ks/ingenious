@@ -370,8 +370,12 @@ async fn get_defaults(State(state): State<Arc<AppState>>) -> Json<SessionDefault
 /// Saves the new-session defaults. Sessions already created keep theirs.
 async fn set_defaults(
     State(state): State<Arc<AppState>>,
-    Json(body): Json<SessionDefaults>,
+    Json(mut body): Json<SessionDefaults>,
 ) -> Result<Json<SessionDefaults>, ApiFailure> {
+    body.toolsets = crate::toolsets::checked(api_types::ToolsetChoice {
+        toolsets: body.toolsets,
+    })?;
+    body.docker_image = crate::execution::checked_image(body.docker_image)?;
     if let Some(model) = &body.model {
         state
             .agent

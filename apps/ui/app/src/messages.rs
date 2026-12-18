@@ -40,6 +40,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
         "hostError.impactThresholdTooHigh",
     ),
     ("artifact_tool_unknown", "hostError.artifactToolUnknown"),
+    ("toolset_unknown", "hostError.toolsetUnknown"),
+    ("docker_image_invalid", "hostError.dockerImageInvalid"),
     (
         "artifact_tool_not_approved",
         "hostError.artifactToolNotApproved",

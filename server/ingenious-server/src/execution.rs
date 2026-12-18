@@ -52,8 +52,21 @@ async fn replace(
     Json(body): Json<SetExecutionBackendRequest>,
 ) -> ApiResult<ExecutionBackend> {
     projects::get_project(&state.db, &id).await?;
-    let image = body
-        .docker_image
+    let image = checked_image(body.docker_image)?;
+    db::execution::set_docker_image(&state.db, &id, image.as_deref())
+        .await
+        .map_err(db_failure)?;
+    refresh_open_sessions(&state, &id).await;
+    Ok(Json(ExecutionBackend {
+        docker_image: image,
+        docker_available: docker_available().await,
+    }))
+}
+
+/// A Docker image name, trimmed; `None` for none or a blank one, 400 for
+/// one that is not an image name.
+pub(crate) fn checked_image(image: Option<String>) -> Result<Option<String>, ApiFailure> {
+    let image = image
         .map(|image| image.trim().to_string())
         .filter(|image| !image.is_empty());
     if image
@@ -63,16 +76,10 @@ async fn replace(
         return Err(ApiFailure::new(
             StatusCode::BAD_REQUEST,
             "that is not a Docker image name, such as rust:1.85 or node:22-slim",
-        ));
+        )
+        .code("docker_image_invalid"));
     }
-    db::execution::set_docker_image(&state.db, &id, image.as_deref())
-        .await
-        .map_err(db_failure)?;
-    refresh_open_sessions(&state, &id).await;
-    Ok(Json(ExecutionBackend {
-        docker_image: image,
-        docker_available: docker_available().await,
-    }))
+    Ok(image)
 }
 
 /// Gives the project's open sessions the new backend from their next

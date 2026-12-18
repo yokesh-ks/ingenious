@@ -1548,7 +1548,17 @@ model: SessionModel | null, approval_mode: ApprovalMode,
 /**
  * Whether new sessions start in Plan or Build mode.
  */
-work_mode: WorkMode, };
+work_mode: WorkMode, 
+/**
+ * The toolsets new sessions and chats start with; `None` turns every
+ * toolset on (#572). A bot's chat keeps the bot's.
+ */
+toolsets: Array<string> | null, 
+/**
+ * The Docker image a repository opened for the first time runs its
+ * commands in; `None` keeps the local sandbox (#572).
+ */
+docker_image: string | null, };
 
 export type ServerInfo = { 
 /**

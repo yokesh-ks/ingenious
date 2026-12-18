@@ -116,7 +116,7 @@ async fn list(State(state): State<Arc<AppState>>) -> Json<Vec<Toolset>> {
 
 /// The ids checked and tidied: each a built-in toolset, or an MCP server's,
 /// a plugin's or a tool bridge's, which may be offline just now.
-fn checked(choice: ToolsetChoice) -> Result<Option<Vec<String>>, ApiFailure> {
+pub(crate) fn checked(choice: ToolsetChoice) -> Result<Option<Vec<String>>, ApiFailure> {
     let Some(ids) = choice.toolsets else {
         return Ok(None);
     };
@@ -131,7 +131,9 @@ fn checked(choice: ToolsetChoice) -> Result<Option<Vec<String>>, ApiFailure> {
             return Err(ApiFailure::new(
                 StatusCode::BAD_REQUEST,
                 format!("{id:?} is not a toolset"),
-            ));
+            )
+            .code("toolset_unknown")
+            .param("toolset", id.clone()));
         }
     }
     Ok(Some(ids))

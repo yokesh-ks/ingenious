@@ -2717,6 +2717,10 @@
       "source": "d905ae22a438f204",
       "status": "draft"
     },
+    "hostError.dockerImageInvalid": {
+      "source": "bb3fdc942d99a506",
+      "status": "draft"
+    },
     "hostError.documentType": {
       "source": "6e8f84915fc6fa1c",
       "status": "draft"
@@ -2795,6 +2799,10 @@
     },
     "hostError.skillNotFound": {
       "source": "fe4d18083353df7b",
+      "status": "draft"
+    },
+    "hostError.toolsetUnknown": {
+      "source": "a90197ba17489111",
       "status": "draft"
     },
     "hostError.turnRunning": {
@@ -8761,6 +8769,14 @@
       "source": "ff60a1e4a623b9d9",
       "status": "draft"
     },
+    "settings.sessionDefaultsForm.backend": {
+      "source": "e53d29dd355b025b",
+      "status": "draft"
+    },
+    "settings.sessionDefaultsForm.backendHint": {
+      "source": "a7bf55fb3846d3c5",
+      "status": "draft"
+    },
     "settings.sessionDefaultsForm.newSessionDefaults": {
       "source": "ff3bc9bac05bc989",
       "status": "draft"
@@ -8775,6 +8791,14 @@
     },
     "settings.sessionDefaultsForm.saved": {
       "source": "44fa1773e1e78784",
+      "status": "draft"
+    },
+    "settings.sessionDefaultsForm.toolsets": {
+      "source": "a76f81409f0c038a",
+      "status": "draft"
+    },
+    "settings.sessionDefaultsForm.toolsetsHint": {
+      "source": "00ba5f5c7005896d",
       "status": "draft"
     },
     "settings.sessionDefaultsForm.workMode": {

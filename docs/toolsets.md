@@ -100,3 +100,17 @@ mode including full auto, and **Always allow** isn't remembered for it.
 The extension's own tools, and how the user turns them on, are in
 [apps/extension/README.md](../apps/extension/README.md#let-agents-use-this-browser).
 
+
+## Defaults for new sessions
+
+Settings → Session defaults (#572) holds what a new session or chat starts
+with: its model, approval mode, work mode and toolsets. A bot's chat keeps
+the bot's toolsets. The same form sets a Docker image for repositories:
+a repository opened for the first time runs its commands in it, and each
+repository can still change its backend under its own settings. Leave it
+blank to use the local sandbox.
+
+`PUT /api/settings/defaults` takes `toolsets` (a list of toolset ids, or
+`null` for all) and `docker_image` (an image name, or `null`). An unknown
+toolset answers 400 with code `toolset_unknown`; an image name that is not
+one answers 400 with `docker_image_invalid`.
