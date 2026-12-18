@@ -3437,8 +3437,20 @@
       "source": "bfc2441c65f76198",
       "status": "draft"
     },
+    "playbooks.bundled": {
+      "source": "edc2d92054cd8393",
+      "status": "draft"
+    },
     "playbooks.empty": {
       "source": "16151cf731effecc",
+      "status": "draft"
+    },
+    "playbooks.gallery": {
+      "source": "1e3a08abb66683bd",
+      "status": "draft"
+    },
+    "playbooks.noMatch": {
+      "source": "2045baf5defa665d",
       "status": "draft"
     },
     "playbooks.noRepositories": {
@@ -3447,10 +3459,6 @@
     },
     "playbooks.openSession": {
       "source": "9c7682067a31dd35",
-      "status": "draft"
-    },
-    "playbooks.playbook": {
-      "source": "0303dc08a82fc5be",
       "status": "draft"
     },
     "playbooks.progress": {
@@ -3463,6 +3471,18 @@
     },
     "playbooks.resume": {
       "source": "89118d3a7be870ca",
+      "status": "draft"
+    },
+    "playbooks.riskySteps.one": {
+      "source": "950c44ecb4ec58c0",
+      "status": "draft"
+    },
+    "playbooks.riskySteps.other": {
+      "source": "c5035a90f3d96543",
+      "status": "draft"
+    },
+    "playbooks.run": {
+      "source": "9fbbc819fe7e66aa",
       "status": "draft"
     },
     "playbooks.run.state.done": {
@@ -3487,6 +3507,10 @@
     },
     "playbooks.runs": {
       "source": "ea7bdd2b70c8c2bb",
+      "status": "draft"
+    },
+    "playbooks.search": {
+      "source": "9deacd0143a6da65",
       "status": "draft"
     },
     "playbooks.skip": {
@@ -3523,6 +3547,14 @@
     },
     "playbooks.step.state.waiting": {
       "source": "ae4b8dfe67fd1d66",
+      "status": "draft"
+    },
+    "playbooks.steps.one": {
+      "source": "476263630ae461be",
+      "status": "draft"
+    },
+    "playbooks.steps.other": {
+      "source": "3090ae4b82122f57",
       "status": "draft"
     },
     "playbooks.stop": {

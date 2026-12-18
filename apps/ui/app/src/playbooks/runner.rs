@@ -1,11 +1,12 @@
-//! The playbook runner (#611): start a playbook in a repository, follow
-//! each step's status, approve or skip a risky step, and stop or resume a
-//! run.
+//! The playbook runner (#611): start a gallery playbook (#612) in a
+//! repository, follow each step's status, approve or skip a risky step,
+//! and stop or resume a run.
 
 use dioxus::prelude::*;
-use protocol::types::{Playbook, PlaybookRun, Project, StartPlaybookRun};
+use protocol::types::{GalleryPlaybook, PlaybookRun, Project, StartPlaybookRun};
 use transport::{Connector, DefaultConnector};
 
+use super::gallery::Gallery;
 use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::{relative, t, tf};
@@ -15,12 +16,12 @@ use crate::settings::{Failure, GHOST, Load, OUTLINE, PRIMARY, SELECT, use_load};
 // i18n: not translatable (host paths).
 pub const RUNS: &str = "/api/playbooks/runs";
 // i18n: not translatable (host paths).
-pub const BUNDLED: &str = "/api/playbooks/bundled";
+pub const GALLERY: &str = "/api/playbooks";
 // i18n: not translatable (host paths).
 const REPOSITORIES: &str = "/api/repositories";
-const NOTE: &str = "text-sm text-muted-foreground";
-const SMALL: &str = "text-xs text-muted-foreground";
-const BADGE: &str = "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px]";
+pub(super) const NOTE: &str = "text-sm text-muted-foreground";
+pub(super) const SMALL: &str = "text-xs text-muted-foreground";
+pub(super) const BADGE: &str = "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px]";
 const POLL: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// A run's status: its label key and badge colours.
@@ -102,7 +103,7 @@ pub fn progress(run: &PlaybookRun) -> (usize, usize) {
 
 #[component]
 pub fn PlaybooksPage() -> Element {
-    let (bundled, _) = use_load::<Vec<Playbook>>(BUNDLED);
+    let (gallery, _) = use_load::<Vec<GalleryPlaybook>>(GALLERY);
     let (projects, _) = use_load::<Vec<Project>>(REPOSITORIES);
     let (runs, mut again) = use_load::<Vec<PlaybookRun>>(RUNS);
     // Re-read the runs while one moves or waits.
@@ -115,10 +116,6 @@ pub fn PlaybooksPage() -> Element {
             }
         }
     });
-    let playbooks = match bundled() {
-        Load::Ready(all) => all,
-        _ => Vec::new(),
-    };
     let known = match projects() {
         Load::Ready(all) => all,
         _ => Vec::new(),
@@ -129,7 +126,13 @@ pub fn PlaybooksPage() -> Element {
                 h1 { class: "text-2xl font-semibold", {t("playbooks.title")} }
                 p { class: NOTE, {t("playbooks.about")} }
             }
-            StartRun { playbooks, projects: known.clone(), on_start: move |_| again += 1 }
+            match gallery() {
+                Load::Reading => rsx! { p { class: NOTE, {t("common.loading")} } },
+                Load::Failed(why) => rsx! { Failure { text: Some(why) } },
+                Load::Ready(all) => rsx! {
+                    Gallery { playbooks: all, projects: known.clone(), on_start: move |_| again += 1 }
+                },
+            }
             h2 { class: "text-lg font-semibold", {t("playbooks.runs")} }
             match runs() {
                 Load::Reading => rsx! { p { class: NOTE, {t("common.loading")} } },
@@ -160,31 +163,19 @@ pub fn PlaybooksPage() -> Element {
     }
 }
 
+/// Starts the playbook `name` (from `package_id`, or bundled) in a
+/// repository the user picks.
 #[component]
 pub fn StartRun(
-    playbooks: Vec<Playbook>,
+    name: String,
+    package_id: Option<String>,
     projects: Vec<Project>,
-    /// Starts this playbook when given, and hides the playbook picker.
-    #[props(default)]
-    chosen: Option<String>,
     on_start: EventHandler<PlaybookRun>,
 ) -> Element {
     let host = use_host();
-    let mut playbook = use_signal(String::new);
     let mut project = use_signal(String::new);
     let mut busy = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
-    let fixed = chosen.is_some();
-    let name = chosen.clone().unwrap_or_else(|| {
-        if playbook().is_empty() {
-            playbooks
-                .first()
-                .map(|p| p.name.clone())
-                .unwrap_or_default()
-        } else {
-            playbook()
-        }
-    });
     let project_id = if project().is_empty() {
         projects.first().map(|p| p.id.clone()).unwrap_or_default()
     } else {
@@ -200,6 +191,7 @@ pub fn StartRun(
                 project_id: project_id.clone(),
                 name: Some(name.clone()),
                 text: None,
+                package_id: package_id.clone(),
             };
             spawn(async move {
                 busy.set(true);
@@ -213,18 +205,8 @@ pub fn StartRun(
         }
     };
     rsx! {
-        form { "aria-label": t("playbooks.start"), class: "flex flex-col gap-3 rounded-md border p-3", onsubmit: start,
+        form { "aria-label": t("playbooks.start"), class: "flex flex-col gap-2", onsubmit: start,
             div { class: "flex flex-wrap items-end gap-3",
-                if !fixed {
-                    label { class: "flex flex-col gap-1 text-sm",
-                        {t("playbooks.playbook")}
-                        select { class: SELECT, value: "{name}", onchange: move |e| playbook.set(e.value()),
-                            for p in playbooks.iter() {
-                                option { key: "{p.name}", value: "{p.name}", {p.title.clone()} }
-                            }
-                        }
-                    }
-                }
                 label { class: "flex flex-col gap-1 text-sm",
                     {t("playbooks.repository")}
                     select { class: SELECT, value: "{project_id}", onchange: move |e| project.set(e.value()),

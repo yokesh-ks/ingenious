@@ -115,3 +115,26 @@ The server routes are `GET/POST /api/playbooks/runs`,
 `GET /api/playbooks/runs/{id}`, and `POST` on `/approve`, `/skip`, `/stop`
 and `/resume` under a run. A run starts from a bundled playbook's `name` or
 from a playbook file's `text`. Runs are kept in the `playbook_runs` table.
+
+## The playbook gallery (#612)
+
+The Playbooks page opens with a gallery of every playbook that can run:
+the bundled ones, then those of installed packages that are switched on
+with every permission granted. Each card shows the title, description,
+where it came from (Bundled or the package's name), how many steps it has,
+how many need approval, and its tags. **Run** asks for a repository and
+starts it.
+
+The search box keeps the playbooks whose title, name, description, tags or
+package name hold every word typed, ignoring case.
+
+A package adds playbooks with the `playbook` capability: each Markdown
+entry point in its manifest (`entrypoints`) is read as a playbook file. A
+file that is not a valid playbook, or that a link leads out of the package
+folder, is left out. `ingenious init <name> --type playbook` scaffolds a
+`PLAYBOOK.md` that is valid as it is, with one ordinary step and one risky
+step to edit.
+
+`GET /api/playbooks` returns the gallery as
+`[{ "playbook", "package_id", "package_name" }]`. To run a package's
+playbook, `POST /api/playbooks/runs` takes its `name` and `package_id`.

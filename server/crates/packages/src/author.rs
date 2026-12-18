@@ -91,6 +91,30 @@ pub fn init(
     Ok(())
 }
 
+/// A playbook name from a package's name: lowercase letters, digits and
+/// single hyphens, as the playbook format asks (#610, #612).
+fn playbook_name(slug: &str) -> String {
+    let mut name = String::new();
+    for c in slug.chars() {
+        let c = c.to_ascii_lowercase();
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            name.push(c);
+        } else if !name.is_empty() && !name.ends_with('-') {
+            name.push('-');
+        }
+    }
+    let name = name.trim_end_matches('-');
+    if name.is_empty() {
+        "playbook".into()
+    } else {
+        name.chars()
+            .take(64)
+            .collect::<String>()
+            .trim_end_matches('-')
+            .into()
+    }
+}
+
 /// The entry file and the files a new package of `kind` starts with.
 fn template(kind: &str, name: &str, slug: &str) -> (&'static str, Vec<(&'static str, String)>) {
     let readme = format!(
@@ -116,7 +140,10 @@ fn template(kind: &str, name: &str, slug: &str) -> (&'static str, Vec<(&'static 
             vec![
                 (
                     "PLAYBOOK.md",
-                    format!("# {slug}\n\n## When to run it\n\n## Steps\n\n1. \n"),
+                    format!(
+                        "---\nname: {}\ndescription: What this playbook does, in one sentence.\nversion: 1\n---\n\n# {slug}\n\nWhen to run it, and what it needs.\n\n## First step\nWhat the agent should do first.\n\n## A step that needs approval [risky]\nA step that pushes, publishes or sends waits for the user's approval.\n",
+                        playbook_name(slug)
+                    ),
                 ),
                 ("README.md", readme),
             ],

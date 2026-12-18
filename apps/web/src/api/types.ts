@@ -1639,7 +1639,18 @@ current_step: number, steps: Array<PlaybookRunStep>, error: string | null,
  */
 resumable: boolean, created_at: number, updated_at: number, };
 
-export type StartPlaybookRun = { project_id: string, name: string | null, text: string | null, };
+export type StartPlaybookRun = { project_id: string, name: string | null, text: string | null, 
+/**
+ * The installed package whose playbook `name` is; `None` for a
+ * bundled one (#612).
+ */
+package_id: string | null, };
+
+export type GalleryPlaybook = { playbook: Playbook, 
+/**
+ * The package it came from; `None` for a bundled playbook.
+ */
+package_id: string | null, package_name: string | null, };
 
 export type SessionKind = "project" | "chat";
 

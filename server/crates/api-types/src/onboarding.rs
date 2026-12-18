@@ -126,11 +126,25 @@ pub struct PlaybookRun {
     pub updated_at: i64,
 }
 
-/// Body of `POST /api/playbooks/runs`: a bundled playbook by `name`, or a
-/// playbook file's `text`, run in a project.
+/// Body of `POST /api/playbooks/runs`: a playbook by `name` (bundled, or
+/// from `package_id`), or a playbook file's `text`, run in a project.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StartPlaybookRun {
     pub project_id: String,
     pub name: Option<String>,
     pub text: Option<String>,
+    /// The installed package whose playbook `name` is; `None` for a
+    /// bundled one (#612).
+    #[serde(default)]
+    pub package_id: Option<String>,
+}
+
+/// A playbook in the gallery (#612): bundled with Ingenious, or from an
+/// installed package that is switched on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GalleryPlaybook {
+    pub playbook: Playbook,
+    /// The package it came from; `None` for a bundled playbook.
+    pub package_id: Option<String>,
+    pub package_name: Option<String>,
 }
