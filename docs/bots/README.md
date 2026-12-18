@@ -115,3 +115,14 @@ API: `GET/POST /api/bot-channels`, `GET/PUT/DELETE /api/bot-channels/{id}`,
   run stopped, and posting again goes on.
 - **Stop** on the channel page (`POST /api/bot-channels/{id}/stop`) stops
   the bot answering now, and no bot takes the next turn.
+
+## Routines (#523)
+
+A bot's routine is a scheduled task (PRD 2.0 §10) that sends its prompt to
+the bot's own chat, with the bot's engine or model, on the host's
+scheduler. Add one from **Routines** above the bot's chat: give it a name,
+a prompt and a repeat rule. **A new routine starts paused**; press Resume on
+the bot's page, or in Scheduled, to let it run. Routines also show in
+Scheduled with every other task. Removing a bot pauses its routines.
+
+API: `GET/POST /api/bots/{id}/routines` (body: `name`, `prompt`, `rule`).

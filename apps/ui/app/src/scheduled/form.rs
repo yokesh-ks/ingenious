@@ -1,7 +1,9 @@
 //! A schedule's name, prompt, repeat rule, model and chat folder.
 
 use dioxus::prelude::*;
-use protocol::types::{ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule, ScheduleTarget};
+use protocol::types::{
+    ChatFolder, CreateScheduleRequest, ModelCatalog, Schedule, ScheduleTarget, SessionModel,
+};
 
 use super::{RuleFields, RuleKind, Unit, weekdays};
 use crate::i18n::{t, tf, tn};
@@ -18,7 +20,9 @@ const SESSION: &str = "session";
 
 /// The form for a new schedule, or for `initial` when it edits one. It
 /// hands back the request a create would send; `folder_id` `None` means no
-/// folder, so an edit can take a schedule out of one.
+/// folder, so an edit can take a schedule out of one. A bot's routine
+/// (#523) asks only for the name, prompt and repeat rule, because it runs
+/// with the bot's model in the bot's chat.
 #[component]
 pub fn ScheduleForm(
     catalog: ModelCatalog,
@@ -28,6 +32,7 @@ pub fn ScheduleForm(
     error: Option<String>,
     onsubmit: EventHandler<CreateScheduleRequest>,
     oncancel: EventHandler<()>,
+    #[props(default)] for_bot: bool,
 ) -> Element {
     let start = initial.clone();
     let mut name = use_signal(|| start.as_ref().map(|s| s.name.clone()).unwrap_or_default());
@@ -57,13 +62,22 @@ pub fn ScheduleForm(
     let picked = chosen_target(&target.read(), &session.read());
     let picked_session = target.read().as_str() == SESSION;
     let ready = !name.read().trim().is_empty()
-        && picked.is_some()
+        && (for_bot || picked.is_some())
         && !prompt.read().trim().is_empty()
-        && model.read().is_some()
+        && (for_bot || model.read().is_some())
         && built.is_some();
     let submit = move |event: FormEvent| {
         event.prevent_default();
-        let (Some(rule), Some(model)) = (rule.read().rule(), model()) else {
+        let Some(rule) = rule.read().rule() else {
+            return;
+        };
+        // A bot's routine runs with the bot's own model; the host sets it.
+        let unset = || SessionModel {
+            provider: String::new(),
+            model: String::new(),
+            effort: Default::default(),
+        };
+        let Some(model) = model().or_else(|| for_bot.then(unset)) else {
             return;
         };
         if !ready {
@@ -246,7 +260,7 @@ pub fn ScheduleForm(
             if kind == RuleKind::Every {
                 p { class: HINT, {t("scheduled.scheduleForm.intervalHint")} }
             }
-            if let Some(value) = model() {
+            if let Some(value) = model().filter(|_| !for_bot) {
                 div { class: "flex flex-col gap-1.5 text-sm",
                     span { {t("common.model")} }
                     ModelFields {
@@ -256,7 +270,7 @@ pub fn ScheduleForm(
                     }
                 }
             }
-            if show_folders {
+            if show_folders && !for_bot {
                 label { class: FIELD,
                     {t("scheduled.scheduleForm.chatFolder")}
                     select {
@@ -273,7 +287,7 @@ pub fn ScheduleForm(
                     }
                 }
             }
-            div { class: "flex flex-wrap items-end gap-3",
+            div { class: "flex flex-wrap items-end gap-3", hidden: for_bot,
                 label { class: FIELD,
                     {t("scheduled.scheduleForm.deliverInto")}
                     select {

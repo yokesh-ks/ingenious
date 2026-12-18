@@ -1517,6 +1517,22 @@
       "source": "f3ad11f905d14793",
       "status": "draft"
     },
+    "bots.routines.about": {
+      "source": "0aa11eecdbd5ec34",
+      "status": "draft"
+    },
+    "bots.routines.all": {
+      "source": "629f6bc540961685",
+      "status": "draft"
+    },
+    "bots.routines.new": {
+      "source": "d4e484acf4cac291",
+      "status": "draft"
+    },
+    "bots.routines.title": {
+      "source": "86f70cd824defe7a",
+      "status": "draft"
+    },
     "bots.state.idle": {
       "source": "c92905d14a9421f3",
       "status": "draft"

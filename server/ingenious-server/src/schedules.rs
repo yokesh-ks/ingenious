@@ -60,7 +60,7 @@ type ApiResult<T> = Result<Json<T>, ApiFailure>;
 
 /// Refuses a model no configured provider can serve: a provider without a
 /// key is a conflict the user fixes in Settings.
-fn check_model(state: &AppState, model: &SessionModel) -> Result<(), ApiFailure> {
+pub(crate) fn check_model(state: &AppState, model: &SessionModel) -> Result<(), ApiFailure> {
     state
         .agent
         .providers()

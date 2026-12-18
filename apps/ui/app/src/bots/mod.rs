@@ -6,3 +6,4 @@
 pub mod channels;
 pub mod chat;
 pub mod roster;
+pub mod routines;

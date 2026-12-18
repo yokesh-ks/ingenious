@@ -150,3 +150,13 @@ pub struct BotChannelMessage {
 pub struct PostBotChannelMessage {
     pub text: String,
 }
+
+/// Body of `POST /api/bots/{id}/routines` (#523): a scheduled task that
+/// delivers `prompt` into the bot's chat. It runs with the bot's model and
+/// starts paused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateBotRoutine {
+    pub name: String,
+    pub prompt: String,
+    pub rule: crate::ScheduleRule,
+}

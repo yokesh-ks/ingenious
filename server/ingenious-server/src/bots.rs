@@ -309,6 +309,7 @@ async fn remove_bot(
     {
         return Err(not_found());
     }
+    crate::bot_routines::forget_bot(&state, &id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

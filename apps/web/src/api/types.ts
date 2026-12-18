@@ -1265,6 +1265,8 @@ export type BotEngine = { id: string, name: string,
  */
 available: boolean, };
 
+export type CreateBotRoutine = { name: string, prompt: string, rule: ScheduleRule, };
+
 export type ResponderRule = { keyword: string, bot_id: string, };
 
 export type BotChannel = { id: string, name: string, 
