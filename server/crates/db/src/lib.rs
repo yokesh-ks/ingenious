@@ -3,6 +3,7 @@ pub mod api_keys;
 pub mod artifact_tools;
 pub mod artifacts;
 pub mod bot_channels;
+pub mod bot_profiles;
 pub mod bot_routines;
 pub mod bots;
 pub mod branches;

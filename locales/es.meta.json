@@ -1777,6 +1777,54 @@
       "source": "bd131a9c40f95c3e",
       "status": "draft"
     },
+    "bots.memory.about": {
+      "source": "52dd288f9b1f8045",
+      "status": "draft"
+    },
+    "bots.memory.entries": {
+      "source": "7db67ebf76820e92",
+      "status": "draft"
+    },
+    "bots.memory.find": {
+      "source": "5d929ff1619ac0c9",
+      "status": "draft"
+    },
+    "bots.memory.noMatches": {
+      "source": "fdaacf21d43db79d",
+      "status": "draft"
+    },
+    "bots.memory.none": {
+      "source": "781f6bc82bb9b8f4",
+      "status": "draft"
+    },
+    "bots.memory.profile": {
+      "source": "27e96b9d20c00cee",
+      "status": "draft"
+    },
+    "bots.memory.profileHint": {
+      "source": "4415bd313f536c31",
+      "status": "draft"
+    },
+    "bots.memory.profileSaved": {
+      "source": "e60c937c1aea6f40",
+      "status": "draft"
+    },
+    "bots.memory.saveProfile": {
+      "source": "908a35ae749d37fd",
+      "status": "draft"
+    },
+    "bots.memory.search": {
+      "source": "2293a411bfb1e084",
+      "status": "draft"
+    },
+    "bots.memory.searchHint": {
+      "source": "3354c6969f13ce4b",
+      "status": "draft"
+    },
+    "bots.memory.title": {
+      "source": "f6a433f35c7c2e21",
+      "status": "draft"
+    },
     "bots.name": {
       "source": "ef49aec68fd1dc66",
       "status": "draft"
@@ -3163,6 +3211,14 @@
     },
     "hostError.botHostNeedsConsent": {
       "source": "706a1e5b1011e97f",
+      "status": "draft"
+    },
+    "hostError.botMemoryNotFound": {
+      "source": "9e5f75484133d281",
+      "status": "draft"
+    },
+    "hostError.botProfileTooLong": {
+      "source": "c0e75f6f08354370",
       "status": "draft"
     },
     "hostError.confirmRestore": {

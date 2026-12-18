@@ -82,6 +82,30 @@ Chats list as an ordinary chat.
 Host route: `POST /api/bots/{id}/chat` returns the chat session. A paired
 device needs the Chat capability to open it.
 
+## What a bot has learned (#531)
+
+The bot's chat page has a **What it has learned** section:
+
+- **Profile.** What the bot knows about the user, kept in `bot_profiles`.
+  Every session of the bot (its chat, its channel sessions and its gateway
+  chats) is told it after the persona. Saving it closes the bot's idle
+  sessions, so each opens again with the new profile; a running one takes
+  it when it next opens. At most 4000 characters (`bot_profile_too_long`).
+- **Memory entries.** The entries that the bot's own sessions saved with
+  `memory_save` (#508), newest first, each with Edit and Delete. Entries
+  from other sessions are not the bot's (`bot_memory_not_found`). They also
+  show with every other entry under Settings > Rules & Memory.
+- **Search.** What was said in the bot's sessions, found by its words
+  (the full-text index of #507). The bot's sessions also show in the
+  command palette's Messages group.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/bots/{id}/memory` | The profile and the bot's entries |
+| PUT | `/api/bots/{id}/profile` | Saves the profile |
+| PUT, DELETE | `/api/bots/{id}/memory/{entry}` | Edits or deletes one of its entries |
+| GET | `/api/bots/{id}/sessions/search?q=` | Its sessions that match, best first |
+
 ## Toolsets (#526)
 
 A bot's toolsets decide which tools it may use in its chat. Turn them on

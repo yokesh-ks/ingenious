@@ -1305,6 +1305,28 @@ default_image: string,
  */
 idle_minutes: number, };
 
+export type BotMemory = { 
+/**
+ * What the bot knows about the user; its sessions are told it.
+ */
+profile: string, 
+/**
+ * Entries the bot's sessions saved, newest first.
+ */
+entries: Array<MemoryEntry>, };
+
+export type SaveBotProfile = { profile: string, };
+
+export type BotSessionMatch = { session_id: string, title: string, 
+/**
+ * The app path that opens it.
+ */
+path: string, 
+/**
+ * The words around the best match.
+ */
+excerpt: Array<ExcerptPart>, updated_at: number, };
+
 export type PluginCatalogue = { 
 /**
  * The registry read, when one is set (`INGENIOUS_REGISTRY`).

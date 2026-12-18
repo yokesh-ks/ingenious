@@ -92,6 +92,36 @@ pub struct BotComputers {
     pub idle_minutes: i64,
 }
 
+/// What a bot has learned (`GET /api/bots/{id}/memory`, #531): its profile
+/// of the user and the memory entries its sessions saved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BotMemory {
+    /// What the bot knows about the user; its sessions are told it.
+    pub profile: String,
+    /// Entries the bot's sessions saved, newest first.
+    pub entries: Vec<crate::MemoryEntry>,
+}
+
+/// Body of `PUT /api/bots/{id}/profile`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveBotProfile {
+    pub profile: String,
+}
+
+/// One of a bot's sessions whose messages match a search
+/// (`GET /api/bots/{id}/sessions/search?q=`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BotSessionMatch {
+    pub session_id: String,
+    pub title: String,
+    /// The app path that opens it.
+    pub path: String,
+    /// The words around the best match.
+    pub excerpt: Vec<crate::ExcerptPart>,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
 /// An engine a bot can run on (`GET /api/bots/engines`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotEngine {

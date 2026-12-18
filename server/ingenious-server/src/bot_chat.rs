@@ -99,6 +99,8 @@ pub(crate) async fn bot_tools(
         Some(findings) => format!("{}\n\n{findings}", instructions(bot)),
         None => instructions(bot),
     };
+    // What the bot knows about the user (#531).
+    let told = crate::bot_memory::with_profile(state, &bot.id, told).await;
     let told = format!("{told}\n\n{SKILL_HINT}");
     let tools = ToolBox::for_chat(folder).with_chat_instructions(Some(told));
     if beside_pad {
@@ -276,6 +278,7 @@ mod tests {
                 "/api",
                 crate::projects::router()
                     .merge(crate::bots::router())
+                    .merge(crate::bot_memory::router())
                     .merge(router()),
             )
             .with_state(state.clone());
@@ -392,6 +395,116 @@ mod tests {
 
         // A bot that no longer exists has no chat to open.
         let (status, _) = send(Method::POST, &format!("{api}/bots/nope/chat"), json!({})).await;
+        assert_eq!(status, reqwest::StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[tokio::test]
+    async fn a_bot_shows_what_it_learned_and_its_sessions_can_be_searched() {
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start(model.clone()).await;
+        let folder = std::env::temp_dir().join(format!("ig-bot-memory-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let (_, bot) = send(
+            Method::POST,
+            &format!("{api}/bots"),
+            json!({ "name": "Ada", "folder": folder }),
+        )
+        .await;
+        let bot_id = bot["id"].as_str().unwrap().to_string();
+        let (_, session) = send(
+            Method::POST,
+            &format!("{api}/bots/{bot_id}/chat"),
+            json!({}),
+        )
+        .await;
+        let id = session["id"].as_str().unwrap().to_string();
+        say(&state, &model, &id, "the release train leaves at noon", 1).await;
+
+        // Only what the bot's own sessions saved is the bot's.
+        let now = services::projects::now_ms();
+        let learned = services::agent_memory::save(&state.db, "Likes Rust", Some(&id), now)
+            .await
+            .unwrap();
+        let other = services::agent_memory::save(&state.db, "Elsewhere", Some("other"), now)
+            .await
+            .unwrap();
+        services::agent_memory::save(&state.db, "Added by hand", None, now)
+            .await
+            .unwrap();
+        let memory_url = format!("{api}/bots/{bot_id}/memory");
+        let (status, memory) = send(Method::GET, &memory_url, Value::Null).await;
+        assert_eq!(status, reqwest::StatusCode::OK, "{memory}");
+        assert_eq!(memory["profile"], "");
+        let texts: Vec<&str> = memory["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["text"].as_str().unwrap())
+            .collect();
+        assert_eq!(texts, ["Likes Rust"]);
+
+        // The profile is saved and the bot is told it from its next turn.
+        let (status, saved) = send(
+            Method::PUT,
+            &format!("{api}/bots/{bot_id}/profile"),
+            json!({ "profile": "  Prefers short answers.  " }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::OK, "{saved}");
+        assert_eq!(saved["profile"], "Prefers short answers.");
+        say(&state, &model, &id, "and now?", 2).await;
+        assert!(
+            model.last().contains("Prefers short answers."),
+            "{}",
+            model.last()
+        );
+        let (status, refused) = send(
+            Method::PUT,
+            &format!("{api}/bots/{bot_id}/profile"),
+            json!({ "profile": "x".repeat(crate::bot_memory::MAX_PROFILE + 1) }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(refused["code"], "bot_profile_too_long", "{refused}");
+
+        // Its entries are edited and deleted; another session's are not its.
+        let (status, edited) = send(
+            Method::PUT,
+            &format!("{memory_url}/{}", learned.id),
+            json!({ "text": "Likes Rust and Go" }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::OK, "{edited}");
+        assert_eq!(edited["text"], "Likes Rust and Go");
+        let (status, refused) = send(
+            Method::DELETE,
+            &format!("{memory_url}/{}", other.id),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::NOT_FOUND);
+        assert_eq!(refused["code"], "bot_memory_not_found", "{refused}");
+        let (status, _) = send(
+            Method::DELETE,
+            &format!("{memory_url}/{}", learned.id),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::NO_CONTENT);
+        let (_, memory) = send(Method::GET, &memory_url, Value::Null).await;
+        assert_eq!(memory["entries"], json!([]));
+
+        // What was said in the bot's chat is found by its words.
+        let search = |q: &str| format!("{api}/bots/{bot_id}/sessions/search?q={q}");
+        let (status, found) = send(Method::GET, &search("release%20train"), Value::Null).await;
+        assert_eq!(status, reqwest::StatusCode::OK, "{found}");
+        assert_eq!(found.as_array().unwrap().len(), 1, "{found}");
+        assert_eq!(found[0]["session_id"], id.as_str());
+        assert_eq!(found[0]["path"], format!("/chats/{id}"));
+        let (_, none) = send(Method::GET, &search("submarine"), Value::Null).await;
+        assert_eq!(none, json!([]));
+        let (status, _) = send(Method::GET, &format!("{api}/bots/nope/memory"), Value::Null).await;
         assert_eq!(status, reqwest::StatusCode::NOT_FOUND);
         let _ = std::fs::remove_dir_all(&folder);
     }

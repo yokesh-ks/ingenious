@@ -632,10 +632,9 @@ pub(crate) async fn member_tools(
     let bot = db::bots::bot(&state.db, &bot_id).await.ok()??;
     crate::bot_chat::engine_model(state, &bot);
     let others = others_in(state, &channel, &bot.id).await;
-    Some(
-        ToolBox::for_chat(folder)
-            .with_chat_instructions(Some(channel_instructions(&bot, &channel, &others))),
-    )
+    let told = channel_instructions(&bot, &channel, &others);
+    let told = crate::bot_memory::with_profile(state, &bot.id, told).await;
+    Some(ToolBox::for_chat(folder).with_chat_instructions(Some(told)))
 }
 
 async fn others_in(state: &AppState, channel: &ChannelRow, bot_id: &str) -> Vec<String> {
@@ -700,8 +699,9 @@ async fn session_for(
         .await
         .map_err(|e| e.to_string())?;
     let others = others_in(state, channel, &bot.id).await;
-    let tools = ToolBox::for_chat(&folder)
-        .with_chat_instructions(Some(channel_instructions(bot, channel, &others)));
+    let told = channel_instructions(bot, channel, &others);
+    let told = crate::bot_memory::with_profile(state, &bot.id, told).await;
+    let tools = ToolBox::for_chat(&folder).with_chat_instructions(Some(told));
     crate::projects::start_session(state, session, tools, &choice, approval_mode)
         .await
         .map_err(|e| format!("{e:?}"))?;

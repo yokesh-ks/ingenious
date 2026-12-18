@@ -8,6 +8,7 @@ mod backup;
 mod bot_channels;
 mod bot_chat;
 mod bot_computer;
+mod bot_memory;
 mod bot_routines;
 mod bots;
 mod branches;

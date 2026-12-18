@@ -162,11 +162,21 @@ fn entry_origin(entry: &MemoryEntry) -> String {
     }
 }
 
+/// One memory entry with Edit and Delete. `base` is where entries are
+/// changed, Settings' own list when it is not given.
 #[component]
-fn EntryRow(entry: MemoryEntry, failure: Signal<Option<String>>, again: Signal<u32>) -> Element {
+pub(crate) fn EntryRow(
+    entry: MemoryEntry,
+    failure: Signal<Option<String>>,
+    again: Signal<u32>,
+    #[props(default)] base: Option<String>,
+) -> Element {
     let host = use_host();
     let mut editing = use_signal(|| None::<String>);
-    let path = entry_path(&entry.id);
+    let path = match base {
+        Some(base) => format!("{base}/{}", encode(&entry.id)),
+        None => entry_path(&entry.id),
+    };
     let save_host = host.clone();
     let save_path = path.clone();
     let save = move |e: FormEvent| {

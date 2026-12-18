@@ -52,6 +52,8 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("docker_image_invalid", "hostError.dockerImageInvalid"),
     ("bot_host_needs_consent", "hostError.botHostNeedsConsent"),
     ("bot_engine_needs_host", "hostError.botEngineNeedsHost"),
+    ("bot_profile_too_long", "hostError.botProfileTooLong"),
+    ("bot_memory_not_found", "hostError.botMemoryNotFound"),
     ("widget_key_invalid", "hostError.widgetKeyInvalid"),
     (
         "artifact_tool_not_approved",
