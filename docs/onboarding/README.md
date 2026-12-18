@@ -17,3 +17,17 @@ archived. The checklist goes away once every item is done, or when the user
 presses **Hide checklist**, which this device remembers
 (`ingenious.checklist-dismissed`). It sits above the first-run guide, which
 can be put away on its own.
+
+## Provider setup in the first run (#609)
+
+The first-run guide's **Add a model provider** step offers each built-in
+provider with **Connect**, which opens the key form. Saving a key makes a
+real test call at once (`POST /api/settings/providers/{id}/key/test`) and
+shows whether the provider answered, with its error when it didn't.
+
+The guide also looks for a local runtime (`GET /api/settings/ollama`).
+When Ollama answers and has at least one model, the step counts as done
+without a key and says how many models it found. When Ollama isn't running,
+or has no models, the step says so with a **Check** button that looks
+again. The checklist's provider item refreshes Ollama before it reads the
+model catalogue, so a runtime started later ticks it too.

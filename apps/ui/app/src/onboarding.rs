@@ -5,8 +5,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    FirstRunChecklist, OpenProjectRequest, Prerequisite, PrerequisiteKind, Project,
-    ProviderKeyStatus,
+    FirstRunChecklist, OllamaStatus, OpenProjectRequest, Prerequisite, PrerequisiteKind, Project,
+    ProviderKeyStatus, ProviderKeyTest,
 };
 
 use crate::app::Route;
@@ -50,12 +50,30 @@ pub struct Setup {
     pub prerequisites: Vec<Prerequisite>,
     pub providers: Vec<ProviderKeyStatus>,
     pub projects: Vec<Project>,
+    /// The local runtime on this machine; `None` when the host offers none.
+    pub local: Option<OllamaStatus>,
 }
 
 impl Setup {
     fn has_provider(&self) -> bool {
-        self.providers.iter().any(|p| p.source.is_some())
+        self.providers.iter().any(|p| p.source.is_some()) || local_ready(self.local.as_ref())
     }
+}
+
+/// True when a local runtime answers and has a model to run.
+pub fn local_ready(local: Option<&OllamaStatus>) -> bool {
+    local.is_some_and(|l| l.reachable && !l.models.is_empty())
+}
+
+// i18n: not translatable (host paths).
+const LOCAL: &str = "/api/settings/ollama";
+
+/// The host path that tests a provider's saved key with a real call.
+fn key_test_path(provider: &str) -> String {
+    format!(
+        "/api/settings/providers/{}/key/test",
+        crate::shell::encode(provider)
+    )
 }
 
 /// What the first task still needs, in the order the guide's steps take
@@ -238,10 +256,11 @@ pub fn OnboardingGuide(ondismiss: EventHandler<()>, onstarted: EventHandler<()>)
     let _read = use_resource(move || {
         let host = host.clone();
         async move {
-            let (prerequisites, providers, projects) = futures::join!(
+            let (prerequisites, providers, projects, local) = futures::join!(
                 host.get::<Vec<Prerequisite>>("/api/prerequisites"),
                 host.get::<Vec<ProviderKeyStatus>>("/api/settings/providers"),
                 host.get::<Vec<Project>>("/api/repositories"),
+                host.get::<OllamaStatus>(LOCAL),
             );
             read.set(match (prerequisites, providers, projects) {
                 (Ok(prerequisites), Ok(providers), Ok(projects)) => {
@@ -249,6 +268,8 @@ pub fn OnboardingGuide(ondismiss: EventHandler<()>, onstarted: EventHandler<()>)
                         prerequisites,
                         providers,
                         projects,
+                        // A host without a local runtime answers 404.
+                        local: local.ok(),
                     };
                     if missing_for_first_task(&found).is_empty() {
                         Read::NotNeeded
@@ -306,6 +327,8 @@ pub fn OnboardingGuide(ondismiss: EventHandler<()>, onstarted: EventHandler<()>)
                     }
                     ProviderStep {
                         providers: setup.providers.clone(),
+                        local: setup.local.clone(),
+                        onlocal: move |found: Option<OllamaStatus>| update(&|s| s.local = found.clone()),
                         onsaved: move |status: ProviderKeyStatus| update(&|s| {
                             for p in s.providers.iter_mut().filter(|p| p.provider == status.provider) {
                                 *p = status.clone();
@@ -408,23 +431,99 @@ fn PrerequisitesStep(
 #[component]
 fn ProviderStep(
     providers: Vec<ProviderKeyStatus>,
+    local: Option<OllamaStatus>,
+    onlocal: EventHandler<Option<OllamaStatus>>,
     onsaved: EventHandler<ProviderKeyStatus>,
 ) -> Element {
+    let host = use_host();
     let mut editing = use_signal(|| None::<ProviderKeyStatus>);
+    // The test call made after a key is saved: the provider's name and
+    // what it gave, `None` while it runs.
+    let mut tested = use_signal(|| None::<(String, Option<ProviderKeyTest>)>);
+    let mut checking = use_signal(|| false);
     let connected: Vec<String> = providers
         .iter()
         .filter(|p| p.source.is_some())
         .map(|p| p.name.clone())
         .collect();
+    let local_ok = local_ready(local.as_ref());
     // A custom provider needs more than a key; Settings has its own form.
     let offered: Vec<ProviderKeyStatus> = providers
         .iter()
         .filter(|p| p.source.is_none() && !p.custom)
         .cloned()
         .collect();
-    let body = if !connected.is_empty() {
+    let test_host = host.clone();
+    let mut test = move |status: ProviderKeyStatus| {
+        let host = test_host.clone();
+        tested.set(Some((status.name.clone(), None)));
+        spawn(async move {
+            let result = match host
+                .post_for::<ProviderKeyTest>(&key_test_path(&status.provider))
+                .await
+            {
+                Ok(result) => result,
+                Err(e) => ProviderKeyTest {
+                    ok: false,
+                    message: Some(host_error(&e)),
+                },
+            };
+            tested.set(Some((status.name.clone(), Some(result))));
+        });
+    };
+    let check_local = move |_| {
+        let host = host.clone();
+        checking.set(true);
+        spawn(async move {
+            onlocal.call(host.get::<OllamaStatus>(LOCAL).await.ok());
+            checking.set(false);
+        });
+    };
+    let test_line = match tested() {
+        None => rsx! {},
+        Some((name, None)) => rsx! {
+            p { role: "status", class: NOTE, {tf("onboarding.provider.testing", &[("name", &name)])} }
+        },
+        Some((name, Some(result))) if result.ok => rsx! {
+            p { role: "status", class: "text-sm text-green-700 dark:text-green-400",
+                {tf("onboarding.provider.works", &[("name", &name)])}
+            }
+        },
+        Some((name, Some(result))) => rsx! {
+            p { role: "status", class: "text-sm text-destructive",
+                {tf("onboarding.provider.failed", &[("name", &name), ("reason", &result.message.unwrap_or_default())])}
+            }
+        },
+    };
+    let local_line = match &local {
+        None => rsx! {},
+        Some(found) if local_ok => rsx! {
+            p { class: NOTE,
+                {tf("onboarding.provider.localFound", &[("count", &found.models.len().to_string())])}
+            }
+        },
+        Some(found) => rsx! {
+            div { class: "flex flex-wrap items-center gap-2",
+                p { class: "min-w-0 flex-1 text-xs text-muted-foreground",
+                    {if found.reachable {
+                        t("settings.ollama.noModels")
+                    } else {
+                        t("onboarding.provider.localMissing")
+                    }}
+                }
+                button { r#type: "button", class: GHOST, disabled: checking(), onclick: check_local,
+                    {t("settings.ollama.check")}
+                }
+            }
+        },
+    };
+    let body = if !connected.is_empty() || local_ok {
         rsx! {
-            p { class: NOTE, {tf("onboarding.onboardingGuide.connected", &[("value", &connected.join(", "))])} }
+            if !connected.is_empty() {
+                p { class: NOTE, {tf("onboarding.onboardingGuide.connected", &[("value", &connected.join(", "))])} }
+            }
+            {local_line}
+            {test_line}
         }
     } else if let Some(provider) = editing() {
         rsx! {
@@ -435,6 +534,7 @@ fn ProviderStep(
                     onclose: move |_| editing.set(None),
                     onsaved: move |status: ProviderKeyStatus| {
                         editing.set(None);
+                        test(status.clone());
                         onsaved.call(status);
                     },
                 }
@@ -464,10 +564,12 @@ fn ProviderStep(
                     }
                 }
             }
+            {local_line}
+            {test_line}
         }
     };
     rsx! {
-        Step { title: t("onboarding.onboardingGuide.addAModelProvider"), done: !connected.is_empty(), {body} }
+        Step { title: t("onboarding.onboardingGuide.addAModelProvider"), done: !connected.is_empty() || local_ok, {body} }
     }
 }
 
@@ -679,6 +781,7 @@ mod tests {
             }],
             providers: vec![provider(None)],
             projects: Vec::new(),
+            local: None,
         };
         let missing = missing_for_first_task(&setup);
         assert_eq!(missing.len(), 3);
@@ -688,10 +791,34 @@ mod tests {
             prerequisites: Vec::new(),
             providers: vec![provider(Some(KeySource::Settings))],
             projects: Vec::new(),
+            local: None,
         };
         assert_eq!(
             missing_for_first_task(&ready),
             vec![t("onboarding.missing.project")]
+        );
+    }
+
+    #[test]
+    fn a_local_runtime_with_a_model_counts_as_a_provider() {
+        let local = |reachable: bool, models: &[&str]| OllamaStatus {
+            base_url: "http://127.0.0.1:11434".into(),
+            reachable,
+            models: models.iter().map(|m| m.to_string()).collect(),
+        };
+        let setup = |found: Option<OllamaStatus>| Setup {
+            prerequisites: Vec::new(),
+            providers: vec![provider(None)],
+            projects: Vec::new(),
+            local: found,
+        };
+        assert!(setup(Some(local(true, &["llama3"]))).has_provider());
+        assert!(!setup(Some(local(true, &[]))).has_provider());
+        assert!(!setup(Some(local(false, &["llama3"]))).has_provider());
+        assert!(!setup(None).has_provider());
+        assert_eq!(
+            key_test_path("anthropic"),
+            "/api/settings/providers/anthropic/key/test"
         );
     }
 

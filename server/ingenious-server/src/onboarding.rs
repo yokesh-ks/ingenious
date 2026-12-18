@@ -45,6 +45,8 @@ async fn checklist(
     let session = has("SELECT EXISTS (SELECT 1 FROM sessions WHERE kind = 'project')")
         .await
         .map_err(internal)?;
+    // A local runtime started since the last look counts too.
+    crate::settings::refresh_ollama(&state).await;
     Ok(Json(FirstRunChecklist {
         provider: state.agent.providers().catalog().default.is_some(),
         project,

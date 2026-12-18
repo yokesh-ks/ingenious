@@ -3201,6 +3201,26 @@
       "source": "bc6913c3e07300af",
       "status": "draft"
     },
+    "onboarding.provider.failed": {
+      "source": "bcadcb181363d65d",
+      "status": "draft"
+    },
+    "onboarding.provider.localFound": {
+      "source": "9fb824fa13c46034",
+      "status": "draft"
+    },
+    "onboarding.provider.localMissing": {
+      "source": "b5720d191fcd8d8e",
+      "status": "draft"
+    },
+    "onboarding.provider.testing": {
+      "source": "cddfe300887c0105",
+      "status": "draft"
+    },
+    "onboarding.provider.works": {
+      "source": "36eff37097216586",
+      "status": "draft"
+    },
     "pages.comingSoonPage.comingSoon": {
       "source": "9bc0ce531eab45f5",
       "status": "draft"
