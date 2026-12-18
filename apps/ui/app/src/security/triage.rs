@@ -1,10 +1,12 @@
 //! Security Hub triage (PRD 2.0 §13, #548): the Findings and Threats
 //! lists filter by severity and status, and each item opens a detail
 //! where it can be dismissed or marked a false positive with a reason,
-//! reopened, or tracked by a work item.
+//! reopened, tracked by a work item, or fixed in a session (#549).
 
 use dioxus::prelude::*;
-use protocol::types::{LinkFindingWorkItem, SecurityFinding, SetFindingStatus, WorkItem};
+use protocol::types::{
+    LinkFindingWorkItem, SecurityFinding, SecuritySession, SetFindingStatus, WorkItem,
+};
 
 use super::scans::{severity_style, short_name};
 use super::{Empty, NOTE, SECTIONS, SEVERITIES, SMALL};
@@ -259,6 +261,31 @@ fn FindingDetail(
             busy.set(false);
         });
     };
+    let fix_host = host.clone();
+    let fix_id = id.clone();
+    let fix = move |_| {
+        let host = fix_host.clone();
+        let path = format!("{FINDINGS}/{fix_id}/fix");
+        spawn(async move {
+            busy.set(true);
+            error.set(None);
+            match host
+                .post::<_, SecuritySession>(&path, &serde_json::json!({}))
+                .await
+            {
+                Ok(started) => {
+                    if let Some(project) = started.project_id {
+                        navigator().push(Route::ProjectSession {
+                            id: project,
+                            session_id: started.session_id,
+                        });
+                    }
+                }
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+            busy.set(false);
+        });
+    };
     let linked = finding
         .work_item_id
         .as_ref()
@@ -303,6 +330,16 @@ fn FindingDetail(
             }
             if let Some(why) = finding.status_reason.clone() {
                 p { class: NOTE, {tf("security.detail.reason", &[("reason", &why)])} }
+            }
+            if is_open {
+                section { class: "flex flex-col gap-2 rounded-md border p-3", "aria-label": t("security.detail.fixLabel"),
+                    p { class: NOTE, {t("security.detail.fixAbout")} }
+                    div {
+                        button { class: PRIMARY, r#type: "button", disabled: busy(), onclick: fix,
+                            {t("security.detail.fixWithIngenious")}
+                        }
+                    }
+                }
             }
             section { class: "flex flex-col gap-2 rounded-md border p-3", "aria-label": t("security.detail.triage"),
                 if is_open {

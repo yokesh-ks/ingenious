@@ -4585,6 +4585,18 @@
       "source": "f2a69e199c809518",
       "status": "draft"
     },
+    "security.detail.fixAbout": {
+      "source": "3432eda4a0075c9a",
+      "status": "draft"
+    },
+    "security.detail.fixLabel": {
+      "source": "f2a69e199c809518",
+      "status": "draft"
+    },
+    "security.detail.fixWithIngenious": {
+      "source": "f2875612e2f0757b",
+      "status": "draft"
+    },
     "security.detail.itemOption": {
       "source": "873e48ca64ca3165",
       "status": "draft"
@@ -4847,6 +4859,50 @@
     },
     "security.section.threats": {
       "source": "8b96bf2db1859276",
+      "status": "draft"
+    },
+    "security.sessions.active": {
+      "source": "a45a194b58837e4f",
+      "status": "draft"
+    },
+    "security.sessions.fixes": {
+      "source": "57252abce569cc87",
+      "status": "draft"
+    },
+    "security.sessions.kind.fix": {
+      "source": "f2a69e199c809518",
+      "status": "draft"
+    },
+    "security.sessions.kind.scan": {
+      "source": "21ea0624b6865748",
+      "status": "draft"
+    },
+    "security.sessions.open": {
+      "source": "9c7682067a31dd35",
+      "status": "draft"
+    },
+    "security.sessions.past": {
+      "source": "2e422c19ed3903bd",
+      "status": "draft"
+    },
+    "security.sessions.pr.closed": {
+      "source": "e9c5b915306890a3",
+      "status": "draft"
+    },
+    "security.sessions.pr.draft": {
+      "source": "2950062c6c5661ba",
+      "status": "draft"
+    },
+    "security.sessions.pr.merged": {
+      "source": "53b4b8813d0558b3",
+      "status": "draft"
+    },
+    "security.sessions.pr.open": {
+      "source": "c735a6127c103c73",
+      "status": "draft"
+    },
+    "security.sessions.started": {
+      "source": "faff7a1f6e67dfc6",
       "status": "draft"
     },
     "security.severity.critical": {

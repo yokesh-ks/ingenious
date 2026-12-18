@@ -1126,6 +1126,25 @@ status: string, reason: string | null, };
 
 export type LinkFindingWorkItem = { work_item_id: string | null, };
 
+export type SecuritySession = { session_id: string, 
+/**
+ * The project the session works in, to open it.
+ */
+project_id: string | null, title: string, 
+/**
+ * `scan` or `remediation`.
+ */
+kind: string, 
+/**
+ * True while its agent is working.
+ */
+running: boolean, scan_id: string | null, finding_id: string | null, finding_title: string | null, 
+/**
+ * The pull request a remediation opened. Its state is the last one
+ * read from GitHub.
+ */
+pull_request: SessionPullRequest | null, created_at: number, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

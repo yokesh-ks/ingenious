@@ -133,3 +133,26 @@ pub struct LinkFindingWorkItem {
     #[serde(default)]
     pub work_item_id: Option<String>,
 }
+
+/// A session the Security Hub started (`GET /api/security/sessions`): a
+/// scan's, or one fixing a finding with the state of its pull request
+/// (PRD 2.0 §13, #549).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecuritySession {
+    pub session_id: String,
+    /// The project the session works in, to open it.
+    pub project_id: Option<String>,
+    pub title: String,
+    /// `scan` or `remediation`.
+    pub kind: String,
+    /// True while its agent is working.
+    pub running: bool,
+    pub scan_id: Option<String>,
+    pub finding_id: Option<String>,
+    pub finding_title: Option<String>,
+    /// The pull request a remediation opened. Its state is the last one
+    /// read from GitHub.
+    pub pull_request: Option<crate::SessionPullRequest>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}

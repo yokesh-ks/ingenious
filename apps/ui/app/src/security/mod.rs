@@ -7,6 +7,7 @@ use dioxus::prelude::*;
 use protocol::types::{SecurityOverview, SeverityCounts};
 
 mod scans;
+mod sessions;
 mod triage;
 
 use crate::app::Route;
@@ -127,6 +128,8 @@ pub fn SecurityPage(section: String) -> Element {
                     triage::FindingsList { key: "{on.slug}", threats: true }
                 } else if on == SECTIONS[6] {
                     scans::Scans {}
+                } else if on == SECTIONS[7] {
+                    sessions::Sessions {}
                 } else {
                     Empty { text: t(on.empty) }
                 }

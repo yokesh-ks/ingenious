@@ -3254,6 +3254,7 @@ pub fn typescript_bindings() -> String {
         SecurityFinding::decl(&cfg),
         SetFindingStatus::decl(&cfg),
         LinkFindingWorkItem::decl(&cfg),
+        SecuritySession::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

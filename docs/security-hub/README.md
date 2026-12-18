@@ -107,5 +107,22 @@ each item opens a detail.
   severity (critical is urgent) and the finding's details as its
   description. New items go through the Work page's rules for new items.
 
-Fixing with Ingenious comes with #549, and sending to the Security Bot
-with #552.
+Sending a finding to the Security Bot comes with #552.
+
+## Fix with Ingenious and Sessions (#549)
+
+An open finding's detail has **Fix with Ingenious**.
+`POST /api/security/findings/{id}/fix` starts a session in a new git
+worktree of the finding's repository, titled `Fix: <finding>`, and sends
+the agent the finding (package, advisory, suggested fix, file and
+details) with a request to fix it and open a pull request. The
+repository has to be open in Ingenious; otherwise the request is refused.
+The page then opens the session.
+
+`GET /api/security/sessions` lists the sessions scans ran in and the fix
+sessions, newest first; the Sessions section splits them into active and
+past and re-reads the list every 10 seconds. A fix session that opened a
+pull request shows its state, read from GitHub until it is merged or
+closed (the last state read is kept for when GitHub cannot be reached).
+When it is merged, an open finding becomes `fixed`, with the pull
+request's address as the reason.

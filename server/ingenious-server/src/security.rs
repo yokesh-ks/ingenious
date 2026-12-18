@@ -1,6 +1,6 @@
 //! Security Hub (PRD 2.0 §13): the Overview's counts (#545), and scans
 //! that run a scan type's scanners over a repository and keep what they
-//! find (#546).
+//! find (#546), triage (#548), and sessions that fix a finding (#549).
 
 use std::{
     path::{Path, PathBuf},
@@ -8,8 +8,9 @@ use std::{
 };
 
 use api_types::{
-    CreateWorkItemRequest, LinkFindingWorkItem, SecurityFinding, SecurityOverview, SecurityScan,
-    SetFindingStatus, SeverityCounts, StartSecurityScan, WorkItemPriority,
+    CreateSessionRequest, CreateWorkItemRequest, LinkFindingWorkItem, PullRequestState,
+    SecurityFinding, SecurityOverview, SecurityScan, SecuritySession, SessionEvent,
+    SessionPullRequest, SetFindingStatus, SeverityCounts, StartSecurityScan, WorkItemPriority,
 };
 use axum::{
     extract::{Path as UrlPath, Query, State},
@@ -31,6 +32,8 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/security/findings/{id}", get(get_finding))
         .route("/security/findings/{id}/status", put(set_status))
         .route("/security/findings/{id}/work-item", post(link_work_item))
+        .route("/security/findings/{id}/fix", post(fix_finding))
+        .route("/security/sessions", get(list_sessions))
 }
 
 fn counts(by: [i64; 5]) -> SeverityCounts {
@@ -300,6 +303,229 @@ async fn link_work_item(
         .await
         .map_err(internal)?;
     Ok(Json(found(&state, &id).await?))
+}
+
+/// The first message of a session that fixes `finding`.
+fn fix_message(finding: &SecurityFinding) -> String {
+    let mut lines = vec![
+        "Fix this security finding, then open a pull request with the fix.".to_string(),
+        String::new(),
+        format!("Finding: {}", finding.title),
+        format!("Severity: {}", finding.severity),
+        format!("Found by: {}", finding.scanner),
+    ];
+    if let Some(package) = &finding.package {
+        match &finding.version {
+            Some(version) => lines.push(format!("Package: {package} {version}")),
+            None => lines.push(format!("Package: {package}")),
+        }
+    }
+    if let Some(advisory) = &finding.advisory {
+        lines.push(format!("Advisory: {advisory}"));
+    }
+    if let Some(fix) = &finding.fix {
+        lines.push(format!("Suggested fix: {fix}"));
+    }
+    if let Some(path) = &finding.path {
+        match finding.line {
+            Some(line) => lines.push(format!("File: {path}:{line}")),
+            None => lines.push(format!("File: {path}")),
+        }
+    }
+    if !finding.detail.trim().is_empty() {
+        lines.push(String::new());
+        lines.push(finding.detail.trim().to_string());
+    }
+    lines.join("\n")
+}
+
+/// `POST /api/security/findings/{id}/fix`: starts a session in a new
+/// worktree of the finding's repository, with the finding as its first
+/// message, and answers it as the Sessions list shows it.
+async fn fix_finding(
+    State(state): State<Arc<AppState>>,
+    UrlPath(id): UrlPath<String>,
+) -> Result<(StatusCode, Json<SecuritySession>), ApiFailure> {
+    let finding = found(&state, &id).await?;
+    let project = services::projects::all_projects(&state.db)
+        .await?
+        .into_iter()
+        .find(|p| p.path == finding.repo)
+        .ok_or_else(|| bad_request("open this finding's repository to fix it"))?;
+    let request = CreateSessionRequest {
+        worktree: Some(true),
+        ..Default::default()
+    };
+    let Json(session) = crate::projects::create_session(
+        State(state.clone()),
+        UrlPath(project.id),
+        Some(Json(request)),
+    )
+    .await?;
+    let title = format!("Fix: {}", finding.title);
+    let session =
+        services::projects::update_session(&state.db, &session.id, Some(&title), None, None)
+            .await
+            .unwrap_or(session);
+    let message = fix_message(&finding);
+    if let Err(err) = services::projects::record_message(&state.db, &session.id, &message).await {
+        tracing::warn!(%err, session = %session.id, "cannot record a fix session's message");
+    }
+    if let Err(err) = state.agent.send_message(&session.id, &message) {
+        state.events.publish(SessionEvent::Error {
+            session_id: session.id.clone(),
+            message: format!("The session could not start: {err}"),
+        });
+    }
+    let now = services::projects::now_ms();
+    db::security::add_remediation(&state.db, &finding.id, &session.id, now)
+        .await
+        .map_err(internal)?;
+    Ok((
+        StatusCode::CREATED,
+        Json(SecuritySession {
+            running: state.agent.is_running(&session.id),
+            project_id: session.project_id.clone(),
+            session_id: session.id,
+            title: session.title,
+            kind: "remediation".into(),
+            scan_id: None,
+            finding_id: Some(finding.id),
+            finding_title: Some(finding.title),
+            pull_request: None,
+            created_at: now,
+        }),
+    ))
+}
+
+fn pr_state_name(state: PullRequestState) -> &'static str {
+    match state {
+        PullRequestState::Open => "open",
+        PullRequestState::Draft => "draft",
+        PullRequestState::Merged => "merged",
+        PullRequestState::Closed => "closed",
+    }
+}
+
+fn pr_state_of(name: Option<&str>) -> PullRequestState {
+    match name {
+        Some("draft") => PullRequestState::Draft,
+        Some("merged") => PullRequestState::Merged,
+        Some("closed") => PullRequestState::Closed,
+        _ => PullRequestState::Open,
+    }
+}
+
+/// The pull request a remediation's session opened, read from GitHub
+/// until it is merged or closed. A merged one marks an open finding fixed.
+async fn remediation_pull_request(
+    state: &AppState,
+    remediation: &db::security::RemediationRow,
+    finding: Option<&db::security::FindingRow>,
+) -> Result<Option<SessionPullRequest>, ApiFailure> {
+    let Some(pr) = db::session_pull_request(&state.db, &remediation.session_id)
+        .await
+        .map_err(internal)?
+    else {
+        return Ok(None);
+    };
+    let known = pr_state_of(remediation.pr_state.as_deref());
+    let stored = SessionPullRequest {
+        number: pr.number,
+        url: pr.url.clone(),
+        title: String::new(),
+        state: known,
+    };
+    if matches!(known, PullRequestState::Merged | PullRequestState::Closed)
+        && remediation.pr_state.is_some()
+    {
+        return Ok(Some(stored));
+    }
+    let live = match crate::github::pull_request_status(state, &pr.owner, &pr.repo, pr.number).await
+    {
+        Ok(live) => live,
+        Err(_) => return Ok(Some(stored)),
+    };
+    let now = services::projects::now_ms();
+    if remediation.pr_state.as_deref() != Some(pr_state_name(live.state)) {
+        db::security::set_remediation_pr_state(
+            &state.db,
+            &remediation.id,
+            pr_state_name(live.state),
+            now,
+        )
+        .await
+        .map_err(internal)?;
+    }
+    if live.state == PullRequestState::Merged {
+        if let Some(finding) = finding.filter(|f| f.status == "open") {
+            db::security::set_status(&state.db, &finding.id, "fixed", Some(&live.url), now)
+                .await
+                .map_err(internal)?;
+        }
+    }
+    Ok(Some(live))
+}
+
+/// How many scans and remediations the Sessions list reads.
+const SESSIONS_SHOWN: i64 = 50;
+
+/// `GET /api/security/sessions`: the sessions scans ran in and the ones
+/// fixing findings, newest first, with each remediation's pull request.
+async fn list_sessions(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<Vec<SecuritySession>>, ApiFailure> {
+    let mut out = Vec::new();
+    let scans = db::security::scans(&state.db, SESSIONS_SHOWN)
+        .await
+        .map_err(internal)?;
+    for scan in scans {
+        let Some(session_id) = scan.session_id else {
+            continue;
+        };
+        let Ok(session) = services::projects::get_session(&state.db, &session_id).await else {
+            continue;
+        };
+        out.push(SecuritySession {
+            running: matches!(scan.state.as_str(), "queued" | "running"),
+            project_id: session.project_id.clone(),
+            session_id,
+            title: session.title,
+            kind: "scan".into(),
+            scan_id: Some(scan.id),
+            finding_id: None,
+            finding_title: None,
+            pull_request: None,
+            created_at: scan.created_at,
+        });
+    }
+    let remediations = db::security::remediations(&state.db, SESSIONS_SHOWN)
+        .await
+        .map_err(internal)?;
+    for remediation in remediations {
+        let Ok(session) = services::projects::get_session(&state.db, &remediation.session_id).await
+        else {
+            continue;
+        };
+        let finding = db::security::finding(&state.db, &remediation.finding_id)
+            .await
+            .map_err(internal)?;
+        let pull_request = remediation_pull_request(&state, &remediation, finding.as_ref()).await?;
+        out.push(SecuritySession {
+            running: state.agent.is_running(&session.id),
+            project_id: session.project_id.clone(),
+            session_id: session.id,
+            title: session.title,
+            kind: "remediation".into(),
+            scan_id: None,
+            finding_id: Some(remediation.finding_id),
+            finding_title: finding.map(|f| f.title),
+            pull_request,
+            created_at: remediation.created_at,
+        });
+    }
+    out.sort_by_key(|s| std::cmp::Reverse(s.created_at));
+    Ok(Json(out))
 }
 
 /// `POST /api/security/scans`: starts a scan of a repository, with a
@@ -983,6 +1209,144 @@ mod tests {
             status,
             serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
         )
+    }
+
+    struct NoModel;
+    impl agent::model::ModelClient for NoModel {
+        fn stream(
+            &self,
+            _: agent::model::ModelRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<agent::model::ModelEvent, agent::model::ModelError>>
+        {
+            tokio::sync::mpsc::channel(1).1
+        }
+    }
+
+    /// A stand-in for GitHub where pull request 7 on acme/web is merged.
+    async fn merged_github() -> String {
+        let app = Router::new().route(
+            "/repos/acme/web/pulls/7",
+            get(|| async {
+                Json(serde_json::json!({
+                    "number": 7,
+                    "html_url": "https://github.com/acme/web/pull/7",
+                    "title": "Bump lodash",
+                    "state": "closed",
+                    "merged": true,
+                    "head": { "sha": "abc" },
+                }))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn fixing_a_finding_starts_a_session_whose_merged_pull_request_fixes_it() {
+        crate::test_support::chat_data_dir();
+        let pool = db::connect(":memory:").await.unwrap();
+        let repo = folder("fix");
+        git::init(&repo).unwrap();
+        std::fs::write(repo.join("package.json"), "{}").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "start"]);
+        let project = services::projects::open_project(&pool, &repo.to_string_lossy())
+            .await
+            .unwrap();
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: pool.clone(),
+            agent: Agent::new(Arc::new(NoModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: crate::settings::Settings {
+                github_api: Some(merged_github().await),
+                ..Default::default()
+            },
+        });
+        let app = Router::new().nest("/api", router()).with_state(state);
+        let finding = db::security::NewFinding {
+            kind: "finding",
+            repo: &project.path,
+            scanner: "npm-audit",
+            fingerprint: "lodash",
+            severity: "high",
+            title: "Prototype pollution in lodash",
+            package: Some("lodash"),
+            version: Some("4.17.0"),
+            ..Default::default()
+        };
+        db::security::record_finding(&pool, &finding, 1)
+            .await
+            .unwrap();
+        let stranger = db::security::NewFinding {
+            repo: "/not/open",
+            fingerprint: "other",
+            ..finding.clone()
+        };
+        db::security::record_finding(&pool, &stranger, 1)
+            .await
+            .unwrap();
+        let ids: Vec<(String, String)> = sqlx::query_as("SELECT id, repo FROM security_findings")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let id = |repo: &str| ids.iter().find(|(_, r)| r == repo).unwrap().0.clone();
+
+        let (status, _) = call(
+            &app,
+            "POST",
+            &format!("/api/security/findings/{}/fix", id("/not/open")),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let (status, started) = call(
+            &app,
+            "POST",
+            &format!("/api/security/findings/{}/fix", id(&project.path)),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{started}");
+        let started: SecuritySession = serde_json::from_value(started).unwrap();
+        assert_eq!(started.kind, "remediation");
+        assert_eq!(started.title, "Fix: Prototype pollution in lodash");
+        let message = fix_message(&finding_of(
+            db::security::finding(&pool, &id(&project.path))
+                .await
+                .unwrap()
+                .unwrap(),
+        ));
+        assert!(message.contains("Package: lodash 4.17.0"), "{message}");
+
+        db::set_session_pull_request(
+            &pool,
+            &started.session_id,
+            &db::PullRequestRow {
+                owner: "acme".into(),
+                repo: "web".into(),
+                number: 7,
+                url: "https://github.com/acme/web/pull/7".into(),
+                opened_at: 5,
+            },
+        )
+        .await
+        .unwrap();
+        let (_, listed) = call(&app, "GET", "/api/security/sessions", None).await;
+        let listed: Vec<SecuritySession> = serde_json::from_value(listed).unwrap();
+        assert_eq!(listed.len(), 1);
+        let pr = listed[0].pull_request.clone().unwrap();
+        assert_eq!((pr.number, pr.state), (7, PullRequestState::Merged));
+        let fixed = db::security::finding(&pool, &id(&project.path))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(fixed.status, "fixed");
+        std::fs::remove_dir_all(repo).ok();
     }
 
     #[tokio::test]

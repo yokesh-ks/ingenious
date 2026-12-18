@@ -306,6 +306,63 @@ pub async fn link_work_item(
     Ok(done.rows_affected() > 0)
 }
 
+/// A session started to fix a finding, as the Sessions list shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct RemediationRow {
+    pub id: String,
+    pub finding_id: String,
+    pub session_id: String,
+    /// The pull request state last seen, when the session opened one.
+    pub pr_state: Option<String>,
+    pub created_at: i64,
+}
+
+/// Records that `session_id` works on fixing `finding_id`; answers its id.
+pub async fn add_remediation(
+    pool: &SqlitePool,
+    finding_id: &str,
+    session_id: &str,
+    now: i64,
+) -> Result<String, DbError> {
+    let (id,): (String,) = sqlx::query_as(
+        "INSERT INTO security_remediations (id, finding_id, session_id, created_at, updated_at) \
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?3) RETURNING id",
+    )
+    .bind(finding_id)
+    .bind(session_id)
+    .bind(now)
+    .fetch_one(pool)
+    .await?;
+    Ok(id)
+}
+
+/// The latest remediation sessions, newest first.
+pub async fn remediations(pool: &SqlitePool, limit: i64) -> Result<Vec<RemediationRow>, DbError> {
+    Ok(sqlx::query_as(
+        "SELECT id, finding_id, session_id, pr_state, created_at FROM security_remediations \
+         ORDER BY created_at DESC, rowid DESC LIMIT ?1",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Notes the pull request state last seen for a remediation.
+pub async fn set_remediation_pr_state(
+    pool: &SqlitePool,
+    id: &str,
+    pr_state: &str,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query("UPDATE security_remediations SET pr_state = ?2, updated_at = ?3 WHERE id = ?1")
+        .bind(id)
+        .bind(pr_state)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// Open findings and threats by severity, in [`SEVERITIES`] order, and
 /// the scans.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -361,6 +418,24 @@ mod tests {
             title: "Prototype pollution",
             ..Default::default()
         }
+    }
+
+    #[tokio::test]
+    async fn remediations_list_newest_first_and_keep_their_pull_request_state() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        let first = add_remediation(&pool, "f1", "s1", 1).await.unwrap();
+        add_remediation(&pool, "f2", "s2", 2).await.unwrap();
+        set_remediation_pr_state(&pool, &first, "merged", 3)
+            .await
+            .unwrap();
+        let seen = remediations(&pool, 10).await.unwrap();
+        assert_eq!(
+            seen.iter()
+                .map(|r| (r.session_id.as_str(), r.pr_state.as_deref()))
+                .collect::<Vec<_>>(),
+            vec![("s2", None), ("s1", Some("merged"))]
+        );
+        assert_eq!(remediations(&pool, 1).await.unwrap().len(), 1);
     }
 
     #[tokio::test]
