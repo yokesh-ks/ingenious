@@ -205,12 +205,52 @@
       "source": "9b680068cc351fe0",
       "status": "draft"
     },
+    "android.capability.botApprovals": {
+      "source": "7393501be608551e",
+      "status": "draft"
+    },
+    "android.capability.chat": {
+      "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "android.capability.fileOperations": {
+      "source": "33ff540a5bd95bdb",
+      "status": "draft"
+    },
+    "android.capability.terminal": {
+      "source": "62c75c025c5c6db1",
+      "status": "draft"
+    },
+    "android.capability.usage": {
+      "source": "345be9d2d7ce0228",
+      "status": "draft"
+    },
+    "android.capability.workbenchControl": {
+      "source": "4eea9016a0ff7abf",
+      "status": "draft"
+    },
+    "android.capability.workbenchView": {
+      "source": "1d1cb2886b7464b3",
+      "status": "draft"
+    },
     "android.home.forget": {
       "source": "f397250a77e5a001",
       "status": "draft"
     },
     "android.home.pairedWith": {
       "source": "74e7e2cd0bfc02c2",
+      "status": "draft"
+    },
+    "android.overview.granted": {
+      "source": "269e151d0e29926b",
+      "status": "draft"
+    },
+    "android.overview.none": {
+      "source": "401e47d49d5e2c15",
+      "status": "draft"
+    },
+    "android.overview.tab": {
+      "source": "5860ee83e4bf12c1",
       "status": "draft"
     },
     "android.pair.badAnswer": {
@@ -279,6 +319,58 @@
     },
     "android.pair.wrongCode": {
       "source": "54bb9006886f13ee",
+      "status": "draft"
+    },
+    "android.status.connected": {
+      "source": "4e95094eedf75c1d",
+      "status": "draft"
+    },
+    "android.status.connecting": {
+      "source": "a212ed796688c2e6",
+      "status": "draft"
+    },
+    "android.status.incompatible": {
+      "source": "35c6f0670d7efc15",
+      "status": "draft"
+    },
+    "android.status.pairAgain": {
+      "source": "b6d9868d531b4619",
+      "status": "draft"
+    },
+    "android.status.refused": {
+      "source": "372dde90e617f4e8",
+      "status": "draft"
+    },
+    "android.status.retry": {
+      "source": "45352bd05108a6ca",
+      "status": "draft"
+    },
+    "android.status.revoked": {
+      "source": "1c02858b0627db87",
+      "status": "draft"
+    },
+    "android.status.waiting": {
+      "source": "8c893dea3ae920c7",
+      "status": "draft"
+    },
+    "android.tab.approvals": {
+      "source": "3bfc8abea9ce7baf",
+      "status": "draft"
+    },
+    "android.tab.chats": {
+      "source": "66dd6cdcbe0ea0c8",
+      "status": "draft"
+    },
+    "android.tab.inbox": {
+      "source": "55ddc7f60d3c09bb",
+      "status": "draft"
+    },
+    "android.tab.sessions": {
+      "source": "5c18cae48b93138c",
+      "status": "draft"
+    },
+    "android.tab.usage": {
+      "source": "345be9d2d7ce0228",
       "status": "draft"
     },
     "api.cannotReachServer": {

@@ -4,28 +4,21 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.ingenious.android.home.HomeScreen
 import dev.ingenious.android.pair.PairScreen
 import dev.ingenious.android.pair.PairViewModel
 import dev.ingenious.android.ui.IngeniousTheme
-import dev.ingenious.android.ui.tr
-import dev.ingenious.core.Pairing
 
 /**
  * The app's one activity. It is an AppCompatActivity so the language
@@ -48,19 +41,11 @@ class MainActivity : AppCompatActivity() {
                             null -> PairScreen(
                                 viewModel(factory = viewModelFactory { initializer { PairViewModel(container) } }),
                             )
-                            else -> Paired(current, onForget = container.pairings::clear)
+                            else -> HomeScreen(container, current)
                         }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Paired(pairing: Pairing, onForget: () -> Unit) {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(tr(R.string.android_home_pairedWith, "host" to pairing.host), style = MaterialTheme.typography.titleLarge)
-        OutlinedButton(onClick = onForget) { Text(tr(R.string.android_home_forget)) }
     }
 }
