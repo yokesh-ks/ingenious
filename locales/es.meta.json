@@ -1297,6 +1297,90 @@
       "source": "88e8125435fa66eb",
       "status": "draft"
     },
+    "bots.about": {
+      "source": "56d75abeef9db266",
+      "status": "draft"
+    },
+    "bots.apps": {
+      "source": "4fc18fd77d949878",
+      "status": "draft"
+    },
+    "bots.appsHint": {
+      "source": "9aa40d06adbedb66",
+      "status": "draft"
+    },
+    "bots.confirmRemove": {
+      "source": "eae6f0938fe9b98c",
+      "status": "draft"
+    },
+    "bots.defaultModel": {
+      "source": "d4e9b809459bf297",
+      "status": "draft"
+    },
+    "bots.edit": {
+      "source": "2da38a19af4f5c80",
+      "status": "draft"
+    },
+    "bots.empty": {
+      "source": "359467882634acb8",
+      "status": "draft"
+    },
+    "bots.engine": {
+      "source": "2615a3939b0639bb",
+      "status": "draft"
+    },
+    "bots.folder": {
+      "source": "7716e833f6ced02a",
+      "status": "draft"
+    },
+    "bots.folderHint": {
+      "source": "b1d42d333905fc8a",
+      "status": "draft"
+    },
+    "bots.name": {
+      "source": "ef49aec68fd1dc66",
+      "status": "draft"
+    },
+    "bots.new": {
+      "source": "dbce1a0a46f340c0",
+      "status": "draft"
+    },
+    "bots.noModels": {
+      "source": "6df20ff8fc7e2603",
+      "status": "draft"
+    },
+    "bots.ownModel": {
+      "source": "048fcf85fb4819a5",
+      "status": "draft"
+    },
+    "bots.persona": {
+      "source": "91b073374c468b93",
+      "status": "draft"
+    },
+    "bots.personaHint": {
+      "source": "f6fd6ad765fc2395",
+      "status": "draft"
+    },
+    "bots.removeNote": {
+      "source": "f3ad11f905d14793",
+      "status": "draft"
+    },
+    "bots.state.idle": {
+      "source": "c92905d14a9421f3",
+      "status": "draft"
+    },
+    "bots.state.offline": {
+      "source": "cde3342a428aaee8",
+      "status": "draft"
+    },
+    "bots.state.waiting": {
+      "source": "ae4b8dfe67fd1d66",
+      "status": "draft"
+    },
+    "bots.state.working": {
+      "source": "2e0c68be1fa79ae8",
+      "status": "draft"
+    },
     "chat.approvalPanel.alwaysAllow": {
       "source": "1c10da6d89fd212d",
       "status": "draft"

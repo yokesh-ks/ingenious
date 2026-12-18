@@ -9,6 +9,7 @@
 pub mod ai_elements;
 pub mod app;
 pub mod artifacts;
+pub mod bots;
 pub mod capabilities;
 pub mod host;
 pub mod i18n;

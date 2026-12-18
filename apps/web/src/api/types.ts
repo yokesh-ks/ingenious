@@ -1209,6 +1209,54 @@ export type RequestSecuritySimulation = { project_id: string, scenarios: Array<s
 
 export type SecurityScenario = { id: string, title: string, brief: string, };
 
+export type Bot = { id: string, name: string, 
+/**
+ * How the bot behaves and speaks; its system instruction.
+ */
+persona: string, 
+/**
+ * `None` uses the saved default model.
+ */
+model: SessionModel | null, 
+/**
+ * The folder the bot works in.
+ */
+folder: string, approval_mode: ApprovalMode, 
+/**
+ * The engine that runs the bot, such as `ingenious`.
+ */
+engine: string, 
+/**
+ * The ids of the apps the bot may use.
+ */
+connected_apps: Array<string>, 
+/**
+ * What the bot is doing, as a DotMatrix state: `idle`, `thinking`,
+ * `waiting` or `offline`.
+ */
+state: string, 
+/**
+ * The bot's chat session, once it has one.
+ */
+session_id: string | null, created_at: number, updated_at: number, };
+
+export type SaveBot = { name: string, persona: string, model: SessionModel | null, 
+/**
+ * Left out or empty, a new bot gets a folder of its own in the data
+ * folder, and an edited one keeps its folder.
+ */
+folder: string | null, approval_mode: ApprovalMode, 
+/**
+ * Left out, `ingenious`.
+ */
+engine: string | null, connected_apps: Array<string>, };
+
+export type BotEngine = { id: string, name: string, 
+/**
+ * False when the engine cannot run on this machine.
+ */
+available: boolean, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

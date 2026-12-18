@@ -1,6 +1,7 @@
 mod agent_events;
 mod agents;
 mod backup;
+mod bots;
 mod customers;
 mod export;
 mod inbox;
@@ -31,6 +32,7 @@ use ts_rs::TS;
 pub use agent_events::*;
 pub use agents::*;
 pub use backup::*;
+pub use bots::*;
 pub use customers::*;
 pub use export::*;
 pub use inbox::*;
@@ -3265,6 +3267,9 @@ pub fn typescript_bindings() -> String {
         SecuritySimulation::decl(&cfg),
         RequestSecuritySimulation::decl(&cfg),
         SecurityScenario::decl(&cfg),
+        Bot::decl(&cfg),
+        SaveBot::decl(&cfg),
+        BotEngine::decl(&cfg),
         CreateWorkViewRequest::decl(&cfg),
         UpdateWorkViewRequest::decl(&cfg),
         CreateWorkItemRequest::decl(&cfg),

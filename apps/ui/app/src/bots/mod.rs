@@ -1,0 +1,5 @@
+//! The rail's Bots section (PRD 2.0 §9, #518): the roster of local-first
+//! AI teammates, each with its persona, model, workspace folder, approval
+//! mode, engine and connected apps, and what it is doing now.
+
+pub mod roster;

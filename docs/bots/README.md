@@ -1,0 +1,30 @@
+# Bots
+
+Bots are local-first AI teammates (PRD 2.0 §9). This folder documents each
+part as it lands.
+
+## Roster (#518)
+
+The rail's **Bots** page lists every bot by name with a DotMatrix showing
+what it is doing: idle, working (its chat is running) or waiting for
+approval. Each row shows the bot's engine, approval mode, model (or the
+default model), workspace folder and connected apps, with **Edit** and
+**Remove**. Removing a bot asks once more and keeps its folder and past
+chats.
+
+A bot stores the PRD fields:
+
+- **Name** (required, at most 60 characters) and **persona**, the bot's
+  system instruction.
+- **Model**: a provider, model and reasoning effort of its own, or the
+  saved default.
+- **Workspace folder**: a full path. Left empty, a new bot gets
+  `<data folder>/bots/<id>`; an edited bot keeps its folder. The folder is
+  made if it doesn't exist.
+- **Approval mode**: Ask, Auto-edit or Full-auto. Changing it also changes
+  the bot's chat, once it has one.
+- **Engine**: `ingenious` for now; third-party CLI engines come with #520.
+- **Connected apps**: app ids, lower-cased and without repeats.
+
+Host routes: `GET`/`POST /api/bots`, `GET`/`PUT`/`DELETE /api/bots/{id}`
+and `GET /api/bots/engines`. The table is `bots` (migration 0550).

@@ -1,5 +1,6 @@
 pub mod api_keys;
 pub mod artifacts;
+pub mod bots;
 pub mod branches;
 pub mod chat_documents;
 pub mod code_index;

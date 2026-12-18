@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::pages::{ComingSoon, PageNotFound};
+use crate::pages::PageNotFound;
 use crate::session::page::SessionPage;
 use crate::shell::Shell;
 use crate::shell::sections::DEFAULT_SETTINGS;
@@ -168,7 +168,7 @@ fn Scheduled() -> Element {
 
 #[component]
 fn Bots() -> Element {
-    rsx! { ComingSoon {} }
+    rsx! { crate::bots::roster::BotsPage {} }
 }
 
 #[component]
