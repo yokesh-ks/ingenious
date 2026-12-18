@@ -222,6 +222,9 @@ pub struct SessionState {
     /// The log number of each message the user typed to start a turn, by
     /// its item's id: where a branch from it ends.
     pub user_seqs: std::collections::BTreeMap<usize, u64>,
+    /// The turn's place in line for a local model, while it waits behind
+    /// another local model (issue #478).
+    pub queued: Option<u32>,
 }
 
 /// The prompt size of the latest request and the model's context window,
@@ -319,6 +322,7 @@ impl SessionState {
         let at = (envelope.ts > 0).then_some(envelope.ts);
         self.browser.apply(&envelope.event);
         match &envelope.event {
+            SessionEvent::ModelQueued { position, .. } => self.queued = *position,
             SessionEvent::UserMessage {
                 text,
                 source,
@@ -344,6 +348,7 @@ impl SessionState {
                 ..
             } => {
                 self.running = true;
+                self.queued = None;
                 self.streaming = None;
                 self.turns.push(Turn {
                     turn: *turn,
@@ -724,6 +729,7 @@ impl SessionState {
 
     fn end_turn(&mut self) {
         self.running = false;
+        self.queued = None;
         self.streaming = None;
         // A question still waiting when the turn ends can no longer be
         // answered. Only this turn's items can hold one.
@@ -988,6 +994,30 @@ pub(crate) mod tests {
         );
         assert_eq!(s.items[2].body, Body::Notice(Notice::TurnInterrupted));
         assert_eq!(s.turns[0].status, TurnStatus::Stopped);
+    }
+
+    #[test]
+    fn a_turn_shows_its_place_in_line_for_a_local_model_until_it_starts() {
+        let waiting = state(&[
+            json!({"type":"user_message","text":"a"}),
+            json!({"type":"turn_started","turn":1}),
+            json!({"type":"model_queued","position":2}),
+        ]);
+        assert_eq!(waiting.queued, Some(2));
+        let started = state(&[
+            json!({"type":"user_message","text":"a"}),
+            json!({"type":"turn_started","turn":1}),
+            json!({"type":"model_queued","position":1}),
+            json!({"type":"model_queued","position":null}),
+        ]);
+        assert_eq!(started.queued, None);
+        let stopped = state(&[
+            json!({"type":"user_message","text":"a"}),
+            json!({"type":"turn_started","turn":1}),
+            json!({"type":"model_queued","position":1}),
+            json!({"type":"turn_ended","turn":1,"reason":{"kind":"interrupted"}}),
+        ]);
+        assert_eq!(stopped.queued, None);
     }
 
     #[test]

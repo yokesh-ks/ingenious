@@ -2767,6 +2767,13 @@ pub enum SessionEvent {
         call_id: String,
         answers: Option<Vec<QuestionAnswer>>,
     },
+    /// A local model's request waits its turn behind requests for another
+    /// local model (issue #478): `Some(n)` is its place in line, 1 when
+    /// next; `None` means it started. Not kept in the transcript.
+    ModelQueued {
+        session_id: String,
+        position: Option<u32>,
+    },
     /// The agent loaded a skill's instructions (PRD §6.1 Skills): with
     /// `skill_load` (tool call `call_id`) or because the user ran it.
     SkillLoaded {
@@ -3170,6 +3177,7 @@ impl SessionEvent {
             | Self::BrowserControlReturned { session_id }
             | Self::QuestionAsked { session_id, .. }
             | Self::QuestionAnswered { session_id, .. }
+            | Self::ModelQueued { session_id, .. }
             | Self::SkillLoaded { session_id, .. } => session_id,
         }
     }

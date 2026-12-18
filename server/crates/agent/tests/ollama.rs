@@ -107,3 +107,58 @@ async fn a_stopped_ollama_offers_no_models_and_says_it_is_unreachable() {
         other => panic!("{other:?}"),
     }
 }
+
+/// A stand-in whose replies take a moment, so requests overlap.
+async fn slow_ollama() -> String {
+    let app = Router::new()
+        .route(
+            "/api/tags",
+            get(|| async {
+                Json(serde_json::json!({"models": [{"name": "llama3.2", "size": 1}]}))
+            }),
+        )
+        .route(
+            "/v1/chat/completions",
+            post(|| async {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                Response::builder()
+                    .header("content-type", "text/event-stream")
+                    .body(Body::from(STREAM))
+                    .unwrap()
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}")
+}
+
+async fn all(
+    mut rx: tokio::sync::mpsc::Receiver<Result<ModelEvent, ModelError>>,
+) -> Vec<ModelEvent> {
+    let mut events = Vec::new();
+    while let Some(event) = rx.recv().await {
+        events.push(event.unwrap());
+    }
+    events
+}
+
+#[tokio::test]
+async fn requests_for_two_local_models_take_turns_and_say_where_they_wait() {
+    let ollama = OllamaProvider::new(slow_ollama().await);
+    let first = ollama.client("llama3.2").stream(request());
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    // The same model goes ahead beside the first; another model waits.
+    let same = ollama.client("llama3.2").stream(request());
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let other = ollama.client("qwen2.5-coder:7b").stream(request());
+    let (first, same, other) = tokio::join!(all(first), all(same), all(other));
+
+    assert!(!first.iter().any(|e| matches!(e, ModelEvent::Queued(_))));
+    assert!(!same.iter().any(|e| matches!(e, ModelEvent::Queued(_))));
+    assert_eq!(other[0], ModelEvent::Queued(Some(1)));
+    assert_eq!(other[1], ModelEvent::Queued(None));
+    assert!(other
+        .iter()
+        .any(|e| matches!(e, ModelEvent::TextDelta(t) if t == "Hi")));
+}

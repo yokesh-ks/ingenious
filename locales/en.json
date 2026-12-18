@@ -535,6 +535,7 @@
   "chat.turnControl.searchMode": "{mode} search",
   "chat.turnControl.stopped": "Stopped",
   "chat.turnControl.titledLabel": "{title} · {label}",
+  "chat.turnControl.waitingForLocalModel": "Waiting for the local model, number {position} in line",
   "chat.usageBreakdown.cacheRead": "Cache read",
   "chat.usageBreakdown.cacheWrite": "Cache write",
   "chat.usageBreakdown.input": "Input",

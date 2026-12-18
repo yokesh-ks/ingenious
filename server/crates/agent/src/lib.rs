@@ -14,6 +14,7 @@ pub mod extensions;
 pub mod hooks;
 pub mod images;
 pub mod instructions;
+pub mod local_queue;
 pub mod model;
 pub mod ollama;
 pub mod openai_compat;
@@ -1549,7 +1550,8 @@ impl Agent {
                 ModelEvent::Message(content) => message = Some(content),
                 ModelEvent::ReasoningDelta(_)
                 | ModelEvent::ToolCallDelta
-                | ModelEvent::Usage(_) => {}
+                | ModelEvent::Usage(_)
+                | ModelEvent::Queued(_) => {}
             }
         }
         if let Some(content) = message {
@@ -2023,7 +2025,9 @@ impl Agent {
                 ModelEvent::TextDelta(chunk) => text.push_str(&chunk),
                 ModelEvent::Message(content) => message = Some(content),
                 ModelEvent::Usage(reported) => usage = Some(reported),
-                ModelEvent::ReasoningDelta(_) | ModelEvent::ToolCallDelta => {}
+                ModelEvent::ReasoningDelta(_)
+                | ModelEvent::ToolCallDelta
+                | ModelEvent::Queued(_) => {}
             }
         }
         if let Some(content) = message {
@@ -2645,6 +2649,17 @@ impl Agent {
                     });
                 }
                 ModelEvent::ToolCallDelta => {}
+                ModelEvent::Queued(position) => {
+                    if position.is_none() {
+                        // Time to first token counts from when the model
+                        // started, not from when the request joined the line.
+                        timing.started = std::time::Instant::now();
+                    }
+                    self.events.publish(SessionEvent::ModelQueued {
+                        session_id: session_id.to_string(),
+                        position,
+                    });
+                }
                 ModelEvent::Usage(usage) => timing.usage = Some(usage),
                 ModelEvent::Message(content) => message = Some(content),
             }

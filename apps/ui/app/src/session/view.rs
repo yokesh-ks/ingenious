@@ -430,7 +430,7 @@ fn TurnView(
                 }
             }
             if live {
-                RunningStatus { started_at: record.started_at, agent: record.agent.clone() }
+                RunningStatus { started_at: record.started_at, agent: record.agent.clone(), queued: state.read().queued }
             }
             if let Some(message) = failure {
                 FailureRow { message }
@@ -524,7 +524,7 @@ pub(crate) fn separator() -> String {
 
 /// The line under a running turn's rows: how long it has been working.
 #[component]
-fn RunningStatus(started_at: Option<u64>, agent: Option<String>) -> Element {
+fn RunningStatus(started_at: Option<u64>, agent: Option<String>, queued: Option<u32>) -> Element {
     let mut now = use_signal(crate::i18n::now_millis);
     use_future(move || async move {
         let timer = DefaultConnector::default();
@@ -533,9 +533,14 @@ fn RunningStatus(started_at: Option<u64>, agent: Option<String>) -> Element {
             now.set(crate::i18n::now_millis());
         }
     });
-    let lead = match &agent {
-        Some(agent) => tf("chat.turnControl.agentDeepDiving", &[("agent", agent)]),
-        None => t("chat.turnControl.deepDiving"),
+    let lead = match (queued, &agent) {
+        // Waiting behind another local model (issue #478).
+        (Some(position), _) => tf(
+            "chat.turnControl.waitingForLocalModel",
+            &[("position", &crate::i18n::count(u64::from(position)))],
+        ),
+        (None, Some(agent)) => tf("chat.turnControl.agentDeepDiving", &[("agent", agent)]),
+        (None, None) => t("chat.turnControl.deepDiving"),
     };
     let since = started_at
         .map(|start| {

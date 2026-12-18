@@ -2093,6 +2093,10 @@
       "source": "46417fba75439406",
       "status": "draft"
     },
+    "chat.turnControl.waitingForLocalModel": {
+      "source": "c65da706aecd96db",
+      "status": "draft"
+    },
     "chat.usageBreakdown.cacheRead": {
       "source": "72dd85d5a32d1dc3",
       "status": "draft"

@@ -522,6 +522,7 @@
   "chat.turnControl.searchMode": "Búsqueda: {mode}",
   "chat.turnControl.stopped": "Detenido",
   "chat.turnControl.titledLabel": "{title} · {label}",
+  "chat.turnControl.waitingForLocalModel": "Esperando al modelo local, número {position} en la fila",
   "chat.usageBreakdown.cacheRead": "Lectura de caché",
   "chat.usageBreakdown.cacheWrite": "Escritura de caché",
   "chat.usageBreakdown.input": "Entrada",

@@ -105,6 +105,9 @@ pub struct OllamaProvider {
     base_url: Arc<RwLock<String>>,
     models: Arc<RwLock<Vec<ModelInfo>>>,
     http: reqwest::Client,
+    /// One line for every request to this server, so two models don't
+    /// swap in and out of memory (issue #478).
+    queue: crate::local_queue::LocalQueue,
 }
 
 impl OllamaProvider {
@@ -116,6 +119,7 @@ impl OllamaProvider {
                 .timeout(PROBE_TIMEOUT)
                 .build()
                 .unwrap_or_default(),
+            queue: crate::local_queue::LocalQueue::new(),
         }
     }
 
@@ -233,6 +237,7 @@ impl ModelProvider for OllamaProvider {
             inner: adapter.client(model),
             probe: self.clone(),
             base,
+            model: model.to_string(),
         })
     }
 
@@ -247,6 +252,7 @@ struct OllamaClient {
     inner: Arc<dyn ModelClient>,
     probe: OllamaProvider,
     base: String,
+    model: String,
 }
 
 impl ModelClient for OllamaClient {
@@ -255,6 +261,7 @@ impl ModelClient for OllamaClient {
         let inner = self.inner.clone();
         let probe = self.probe.clone();
         let base = self.base.clone();
+        let model = self.model.clone();
         tokio::spawn(async move {
             if let Err(error) = probe.tags(&base).await {
                 let _ = tx
@@ -264,12 +271,26 @@ impl ModelClient for OllamaClient {
                     .await;
                 return;
             }
+            let mut waited = false;
+            let turn = probe.queue.acquire(&model, |position| {
+                waited = true;
+                let _ = tx.try_send(Ok(ModelEvent::Queued(Some(position))));
+            });
+            // A session stopped while waiting leaves the line.
+            let slot = tokio::select! {
+                slot = turn => slot,
+                _ = tx.closed() => return,
+            };
+            if waited && tx.send(Ok(ModelEvent::Queued(None))).await.is_err() {
+                return;
+            }
             let mut replies = inner.stream(request);
             while let Some(reply) = replies.recv().await {
                 if tx.send(reply).await.is_err() {
                     break;
                 }
             }
+            drop(slot);
         });
         rx
     }

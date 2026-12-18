@@ -122,6 +122,10 @@ pub enum ModelEvent {
     /// A provider that never sends it is treated as replying with the text
     /// deltas alone.
     Message(Vec<ContentBlock>),
+    /// A local model's request waits its turn (issue #478): `Some(n)` is
+    /// its place in line, 1 when next; `None` means it started after
+    /// waiting. Only local providers send it, before any other event.
+    Queued(Option<u32>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

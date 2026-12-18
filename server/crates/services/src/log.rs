@@ -390,7 +390,7 @@ impl SessionLog {
         Ok(events
             .into_iter()
             .filter(|e| match e.event {
-                SessionEvent::ToolOutput { .. } => false,
+                SessionEvent::ToolOutput { .. } | SessionEvent::ModelQueued { .. } => false,
                 SessionEvent::Output { .. } | SessionEvent::ReasoningDelta { .. } => !settled,
                 _ => true,
             })
