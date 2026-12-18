@@ -2127,7 +2127,15 @@ chat_id?: string, created_at: number,
  * When it last changed, by the user or by its chat; a save names it
  * to find out whether the chat added text meanwhile.
  */
-updated_at: number, };
+updated_at: number, 
+/**
+ * The Work Wiki page it was promoted to (#614).
+ */
+wiki_page_id?: string, 
+/**
+ * The artifact it was published as (#614).
+ */
+artifact_id?: string, };
 
 export type ScratchpadVersionSource = "create" | "edit" | "chat" | "restore";
 

@@ -71,13 +71,22 @@ pub fn parent_choices(pages: &[WikiPage], id: &str) -> Vec<WikiPage> {
         .collect()
 }
 
+/// A page another screen asked the Wiki to open next, such as the page a
+/// scratchpad was promoted to (#614).
+static OPEN_NEXT: GlobalSignal<Option<String>> = Signal::global(|| None);
+
+/// Opens Wiki page `id` the next time the Wiki is shown.
+pub fn open_page(id: String) {
+    *OPEN_NEXT.write() = Some(id);
+}
+
 /// The Wiki page: the tree of pages beside the open page.
 #[component]
 pub fn WikiView() -> Element {
     let host = use_host();
     let mut version = use_signal(|| 0u32);
     let mut pages = use_signal(|| Load::<Vec<WikiPage>>::Reading);
-    let mut open = use_signal(|| None::<String>);
+    let mut open = use_signal(|| OPEN_NEXT.write().take());
     let mut error = use_signal(|| None::<String>);
 
     let read_host = host.clone();

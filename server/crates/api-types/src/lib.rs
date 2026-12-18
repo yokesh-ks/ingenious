@@ -1131,6 +1131,14 @@ pub struct Scratchpad {
     /// to find out whether the chat added text meanwhile.
     #[ts(type = "number")]
     pub updated_at: i64,
+    /// The Work Wiki page it was promoted to (#614).
+    #[serde(default)]
+    #[ts(optional)]
+    pub wiki_page_id: Option<String>,
+    /// The artifact it was published as (#614).
+    #[serde(default)]
+    #[ts(optional)]
+    pub artifact_id: Option<String>,
 }
 
 /// What made a [`ScratchpadVersion`].

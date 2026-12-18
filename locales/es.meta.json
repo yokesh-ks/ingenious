@@ -3193,8 +3193,16 @@
       "source": "ea374c80d5c4ed17",
       "status": "draft"
     },
+    "hostError.scratchpadEmpty": {
+      "source": "67b37d7b989bbc22",
+      "status": "draft"
+    },
     "hostError.scratchpadTooLong": {
       "source": "59246ac6a74e6cea",
+      "status": "draft"
+    },
+    "hostError.scratchpadUntitled": {
+      "source": "7377162e3ac06680",
       "status": "draft"
     },
     "hostError.sessionNotFound": {
@@ -5533,12 +5541,52 @@
       "source": "f2c993b1c422ec8a",
       "status": "draft"
     },
+    "scratchpad.openArtifact": {
+      "source": "556a28ec745fc275",
+      "status": "draft"
+    },
+    "scratchpad.openWikiPage": {
+      "source": "b9cbc97931420826",
+      "status": "draft"
+    },
     "scratchpad.presentationEmpty": {
       "source": "cf3e22f4af3773a6",
       "status": "draft"
     },
     "scratchpad.presentationHint": {
       "source": "445d825ec51b8975",
+      "status": "draft"
+    },
+    "scratchpad.promoteNeedsSave": {
+      "source": "96ceab4d2c1ec471",
+      "status": "draft"
+    },
+    "scratchpad.promoteNeedsText": {
+      "source": "5e8ff87bf36ced51",
+      "status": "draft"
+    },
+    "scratchpad.promoteNeedsTitle": {
+      "source": "fef2edf318a94b63",
+      "status": "draft"
+    },
+    "scratchpad.promoteToWiki": {
+      "source": "49367266ba41a8ec",
+      "status": "draft"
+    },
+    "scratchpad.promotedToWiki": {
+      "source": "2866057bd9ab23ac",
+      "status": "draft"
+    },
+    "scratchpad.publishAsArtifact": {
+      "source": "7e944d357d2be44a",
+      "status": "draft"
+    },
+    "scratchpad.publishedAsArtifact": {
+      "source": "1eb1fa16f312ec82",
+      "status": "draft"
+    },
+    "scratchpad.republishArtifact": {
+      "source": "8bccdd748d6aa36e",
       "status": "draft"
     },
     "scratchpad.restore": {
@@ -5623,6 +5671,10 @@
     },
     "scratchpad.untitled": {
       "source": "927497135cdabe78",
+      "status": "draft"
+    },
+    "scratchpad.updateWiki": {
+      "source": "4f409ab9ce65eb3b",
       "status": "draft"
     },
     "scratchpad.versions": {

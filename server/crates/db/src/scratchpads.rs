@@ -14,6 +14,10 @@ pub struct ScratchpadRow {
     pub chat_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// The Work Wiki page it was promoted to (#614).
+    pub wiki_page_id: Option<String>,
+    /// The artifact it was published as (#614).
+    pub artifact_id: Option<String>,
 }
 
 /// One saved version of a scratchpad.
@@ -26,10 +30,21 @@ pub struct VersionRow {
     pub source: String,
 }
 
-type ScratchpadTuple = (String, String, String, String, Option<String>, i64, i64);
+type ScratchpadTuple = (
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    i64,
+    i64,
+    Option<String>,
+    Option<String>,
+);
 type VersionTuple = (i64, String, String, i64, String);
 
-const COLUMNS: &str = "id, title, body, template, chat_id, created_at, updated_at";
+const COLUMNS: &str =
+    "id, title, body, template, chat_id, created_at, updated_at, wiki_page_id, artifact_id";
 
 fn row(t: ScratchpadTuple) -> ScratchpadRow {
     ScratchpadRow {
@@ -40,6 +55,8 @@ fn row(t: ScratchpadTuple) -> ScratchpadRow {
         chat_id: t.4,
         created_at: t.5,
         updated_at: t.6,
+        wiki_page_id: t.7,
+        artifact_id: t.8,
     }
 }
 
@@ -124,6 +141,8 @@ pub async fn create(
         chat_id: None,
         created_at: now,
         updated_at: now,
+        wiki_page_id: None,
+        artifact_id: None,
     })
 }
 
@@ -253,4 +272,24 @@ pub async fn delete(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
         .execute(pool)
         .await?;
     Ok(done.rows_affected() > 0)
+}
+
+/// Records the Work Wiki page scratchpad `id` was promoted to.
+pub async fn set_wiki_page(pool: &SqlitePool, id: &str, page_id: &str) -> Result<(), DbError> {
+    sqlx::query("UPDATE scratchpads SET wiki_page_id = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(page_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Records the artifact scratchpad `id` was published as.
+pub async fn set_artifact(pool: &SqlitePool, id: &str, artifact_id: &str) -> Result<(), DbError> {
+    sqlx::query("UPDATE scratchpads SET artifact_id = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(artifact_id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }

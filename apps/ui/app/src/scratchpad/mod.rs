@@ -2,6 +2,8 @@
 //! template, saved as the user types, with a list of versions to restore
 //! and a chat beside them that can read and add to them.
 
+mod promote;
+
 use std::time::Duration;
 
 use components::icon::{Icon, IconType};
@@ -471,6 +473,18 @@ pub fn ScratchpadPage(id: ReadSignal<String>) -> Element {
                 }
                 if let Some(message) = error() {
                     p { role: "alert", class: "text-sm text-destructive", "{message}" }
+                }
+                promote::PromoteBar {
+                    shown: shown.clone(),
+                    title: title(),
+                    body: body(),
+                    saved: state() == SaveState::Saved,
+                    onpromoted: move |(saved, done): (Scratchpad, &'static str)| {
+                        pad.set(Some(saved));
+                        error.set(None);
+                        notice.set(Some(t(done)));
+                    },
+                    onerror: move |message: String| error.set(Some(message)),
                 }
                 input {
                     class: "w-full bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground",

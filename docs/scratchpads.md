@@ -58,6 +58,18 @@ Without them the download is refused with 503 `presentation_unavailable`; a
 scratchpad with nothing to put on slides is refused with 400
 `presentation_empty`.
 
+## Promoting to the Wiki or an artifact
+
+**Promote to Wiki** makes the scratchpad a Work Wiki page with the same
+title and text. **Publish as Artifact** publishes it as a document artifact,
+with its headings, lists, code blocks and paragraphs laid out as a page.
+Both need a title and some text, and wait until the latest edits are saved.
+The scratchpad then links to the page and the artifact. Promoting it again
+updates the same Wiki page and publishes a new version of the same
+artifact; if the page or artifact was deleted, a new one is made. A
+scratchpad with no title is refused with 400 `scratchpad_untitled`, and one
+with no text with 400 `scratchpad_empty`.
+
 ## API
 
 | Method and path | What it does |
@@ -71,6 +83,8 @@ scratchpad with nothing to put on slides is refused with 400
 | `POST /api/scratchpads/{id}/versions/{seq}/restore` | Restores version `seq` as a new version. |
 | `POST /api/scratchpads/{id}/chat` | Opens the chat beside it, starting one the first time. |
 | `GET /api/scratchpads/{id}/presentation` | The scratchpad as a `.pptx` download (Beta). |
+| `POST /api/scratchpads/{id}/promote/wiki` | Makes it a Work Wiki page, or updates the page it became. |
+| `POST /api/scratchpads/{id}/promote/artifact` | Publishes it as a document artifact, or a new version of the one it became. |
 
 A scratchpad holds at most 1 MiB of text; a longer save is refused with 413
 `scratchpad_too_long`.

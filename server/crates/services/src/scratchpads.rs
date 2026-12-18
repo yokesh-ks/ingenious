@@ -45,6 +45,8 @@ fn scratchpad(row: ScratchpadRow) -> Scratchpad {
         chat_id: row.chat_id,
         created_at: row.created_at,
         updated_at: row.updated_at,
+        wiki_page_id: row.wiki_page_id,
+        artifact_id: row.artifact_id,
     }
 }
 

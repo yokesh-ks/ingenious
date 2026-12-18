@@ -15,6 +15,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use services::scratchpad_promotion::{self, PromoteError};
 use services::scratchpads::{self, ScratchpadError};
 
 use crate::{projects::ApiFailure, state::AppState};
@@ -29,6 +30,58 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/scratchpads/{id}/versions/{seq}/restore", post(restore))
         .route("/scratchpads/{id}/chat", post(open_chat))
         .route("/scratchpads/{id}/presentation", get(presentation))
+        .route("/scratchpads/{id}/promote/wiki", post(promote_to_wiki))
+        .route("/scratchpads/{id}/promote/artifact", post(publish_artifact))
+}
+
+impl From<PromoteError> for ApiFailure {
+    fn from(err: PromoteError) -> Self {
+        let message = err.to_string();
+        match err {
+            PromoteError::Untitled => {
+                ApiFailure::new(StatusCode::BAD_REQUEST, message).code("scratchpad_untitled")
+            }
+            PromoteError::Empty => {
+                ApiFailure::new(StatusCode::BAD_REQUEST, message).code("scratchpad_empty")
+            }
+            PromoteError::Scratchpad(e) => e.into(),
+            PromoteError::Wiki(e) => e.into(),
+            PromoteError::Artifact(e) => e.into(),
+            PromoteError::Db(e) => {
+                tracing::error!(error = %e, "database error");
+                ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, message)
+            }
+        }
+    }
+}
+
+/// `POST /api/scratchpads/{id}/promote/wiki`: makes the scratchpad a Work
+/// Wiki page, or updates the page it became (#614).
+async fn promote_to_wiki(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Scratchpad> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        scratchpad_promotion::to_wiki(&state.db, &id, now).await?,
+    ))
+}
+
+/// `POST /api/scratchpads/{id}/promote/artifact`: publishes the scratchpad
+/// as a document artifact, or as the next version of the one it became.
+async fn publish_artifact(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Scratchpad> {
+    let pad = scratchpads::get(&state.db, &id).await?;
+    let now = services::projects::now_ms();
+    let stored = crate::artifacts::blocking(move || {
+        scratchpad_promotion::publish(&services::artifacts::default_root(), &pad, now)
+    })
+    .await??;
+    Ok(Json(
+        scratchpad_promotion::record_artifact(&state.db, &id, &stored).await?,
+    ))
 }
 
 impl From<ScratchpadError> for ApiFailure {
@@ -258,7 +311,12 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let app = Router::new()
-            .nest("/api", crate::projects::router().merge(router()))
+            .nest(
+                "/api",
+                crate::projects::router()
+                    .merge(router())
+                    .merge(crate::artifacts::api_router()),
+            )
             .with_state(state.clone());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         (format!("http://{addr}/api"), state)
@@ -279,6 +337,58 @@ mod tests {
             .unwrap();
         let status = res.status();
         (status, res.json().await.unwrap_or(Value::Null))
+    }
+
+    #[tokio::test]
+    async fn a_scratchpad_is_promoted_to_the_wiki_and_published_as_an_artifact() {
+        let (api, _) = start(Arc::default()).await;
+        let (_, pad) = send(
+            Method::POST,
+            &format!("{api}/scratchpads"),
+            json!({ "title": "Launch notes", "body": "# Launch\n- ship it" }),
+        )
+        .await;
+        let id = pad["id"].as_str().unwrap();
+        let (status, promoted) = send(
+            Method::POST,
+            &format!("{api}/scratchpads/{id}/promote/wiki"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let page = promoted["wiki_page_id"].as_str().unwrap().to_owned();
+        let (status, published) = send(
+            Method::POST,
+            &format!("{api}/scratchpads/{id}/promote/artifact"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(published["wiki_page_id"], page.as_str());
+        let artifact = published["artifact_id"].as_str().unwrap();
+        let (status, listed) = send(Method::GET, &format!("{api}/artifacts"), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["id"] == artifact && a["kind"] == "doc"));
+
+        let (_, untitled) = send(
+            Method::POST,
+            &format!("{api}/scratchpads"),
+            json!({ "title": "", "body": "text" }),
+        )
+        .await;
+        let blank = untitled["id"].as_str().unwrap();
+        let (status, refused) = send(
+            Method::POST,
+            &format!("{api}/scratchpads/{blank}/promote/wiki"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["code"], "scratchpad_untitled");
     }
 
     #[tokio::test]

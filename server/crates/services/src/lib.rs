@@ -28,6 +28,7 @@ pub mod review_metrics;
 pub mod reviewer;
 pub mod rrule;
 pub mod schedules;
+pub mod scratchpad_promotion;
 pub mod scratchpads;
 pub mod search;
 pub mod search_settings;
