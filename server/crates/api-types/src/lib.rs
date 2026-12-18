@@ -3335,6 +3335,7 @@ pub fn typescript_bindings() -> String {
         PlaybookRun::decl(&cfg),
         StartPlaybookRun::decl(&cfg),
         GalleryPlaybook::decl(&cfg),
+        CreateSampleProject::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
         SessionWorktree::decl(&cfg),

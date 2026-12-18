@@ -138,3 +138,26 @@ step to edit.
 `GET /api/playbooks` returns the gallery as
 `[{ "playbook", "package_id", "package_name" }]`. To run a package's
 playbook, `POST /api/playbooks/runs` takes its `name` and `package_id`.
+
+## The sample project (#613)
+
+When no repository is open yet, the first-run checklist offers **Make a
+sample project**. The user types or chooses a folder, and Ingenious makes a
+new `ingenious-sample` folder inside it (`ingenious-sample-2` and on when
+the name is taken), then opens it as a project.
+
+The sample is a tiny Python to-do list with one bug on purpose and a test
+that shows it, plus a README that suggests what to try: a chat about the
+code, a session that fixes the failing test, and the Bug Fix Loop playbook.
+Its first commit is made as "Ingenious", whatever git identity the user has
+set up. The template lives in `server/ingenious-server/sample/`.
+
+A `.ingenious-sample` file marks the folder. While the sample exists, the
+checklist and the empty main view show **Open** and **Delete**. Delete
+forgets the project and its sessions and removes the folder. The server
+refuses to delete a folder that has no marker, so no other project can be
+deleted this way.
+
+Routes: `GET /api/onboarding/sample-project` (the sample, or `null`),
+`POST /api/onboarding/sample-project` with `{ "parent" }` (an absolute
+folder path), and `DELETE /api/onboarding/sample-project/{id}`.

@@ -226,6 +226,9 @@ fn Checklist() -> Element {
                     }
                 }
             }
+            div { class: "mt-3",
+                crate::sample_project::SampleProject { offer: !found.project }
+            }
         }
     }
 }
@@ -238,6 +241,7 @@ fn SelectProjectHint() -> Element {
             Link { class: "text-sm underline underline-offset-2", to: Route::Playbooks {},
                 {t("playbooks.browse")}
             }
+            crate::sample_project::SampleProject { offer: false }
         }
     }
 }

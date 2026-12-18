@@ -3281,6 +3281,46 @@
       "source": "36eff37097216586",
       "status": "draft"
     },
+    "onboarding.sample.about": {
+      "source": "c9b0abac05be4bf3",
+      "status": "draft"
+    },
+    "onboarding.sample.choose": {
+      "source": "6dff552369190a04",
+      "status": "draft"
+    },
+    "onboarding.sample.confirm": {
+      "source": "9e621b8e32776ea0",
+      "status": "draft"
+    },
+    "onboarding.sample.delete": {
+      "source": "dc673e73b5c13aea",
+      "status": "draft"
+    },
+    "onboarding.sample.folder": {
+      "source": "1cbf5344cc725a3b",
+      "status": "draft"
+    },
+    "onboarding.sample.make": {
+      "source": "1a6d5b1d08773313",
+      "status": "draft"
+    },
+    "onboarding.sample.offer": {
+      "source": "4f4ca07b5e2b1d24",
+      "status": "draft"
+    },
+    "onboarding.sample.open": {
+      "source": "1f7698c061c208c9",
+      "status": "draft"
+    },
+    "onboarding.sample.placeholder": {
+      "source": "9bf57fcaf5e04bd3",
+      "status": "draft"
+    },
+    "onboarding.sample.title": {
+      "source": "ae322631f4c0744c",
+      "status": "draft"
+    },
     "pages.comingSoonPage.comingSoon": {
       "source": "9bc0ce531eab45f5",
       "status": "draft"

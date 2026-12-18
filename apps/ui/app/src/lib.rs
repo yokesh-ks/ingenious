@@ -22,6 +22,7 @@ pub mod pairing;
 pub mod playbooks;
 pub mod remote;
 pub mod reviewer;
+pub mod sample_project;
 pub mod scheduled;
 pub mod scratchpad;
 pub mod security;

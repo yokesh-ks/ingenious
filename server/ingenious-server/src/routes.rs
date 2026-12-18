@@ -108,6 +108,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::agents::router())
         .merge(crate::onboarding::router())
         .merge(crate::playbook_runs::router())
+        .merge(crate::sample_project::router())
         .merge(crate::remote::router())
         .merge(crate::share::router())
 }

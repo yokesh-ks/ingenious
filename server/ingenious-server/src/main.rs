@@ -48,6 +48,7 @@ mod reviewer_metrics;
 mod routes;
 mod rules;
 mod s3;
+mod sample_project;
 mod schedules;
 mod scratchpads;
 mod search_settings;

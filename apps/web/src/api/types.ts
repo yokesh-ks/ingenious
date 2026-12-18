@@ -1652,6 +1652,12 @@ export type GalleryPlaybook = { playbook: Playbook,
  */
 package_id: string | null, package_name: string | null, };
 
+export type CreateSampleProject = { 
+/**
+ * An absolute path to an existing folder.
+ */
+parent: string, };
+
 export type SessionKind = "project" | "chat";
 
 export type Session = { id: string, 

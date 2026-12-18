@@ -148,3 +148,11 @@ pub struct GalleryPlaybook {
     pub package_id: Option<String>,
     pub package_name: Option<String>,
 }
+
+/// Body of `POST /api/onboarding/sample-project` (#613): the folder to make
+/// the sample project in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateSampleProject {
+    /// An absolute path to an existing folder.
+    pub parent: String,
+}
