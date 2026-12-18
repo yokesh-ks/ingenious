@@ -233,6 +233,90 @@
       "source": "1d1cb2886b7464b3",
       "status": "draft"
     },
+    "android.chat.failed": {
+      "source": "ba13a58709800110",
+      "status": "draft"
+    },
+    "android.chat.failedBecause": {
+      "source": "76b787d0078fd8f4",
+      "status": "draft"
+    },
+    "android.chat.problem": {
+      "source": "abec615f73e10c6c",
+      "status": "draft"
+    },
+    "android.chat.reconnecting": {
+      "source": "0f6ad10fa426b132",
+      "status": "draft"
+    },
+    "android.chat.stopped": {
+      "source": "976fdb40d1972cc1",
+      "status": "draft"
+    },
+    "android.chat.waiting": {
+      "source": "fe5411f01f906b1d",
+      "status": "draft"
+    },
+    "android.chats.back": {
+      "source": "6004ccbeb82fef2b",
+      "status": "draft"
+    },
+    "android.chats.empty": {
+      "source": "56513612b23b49af",
+      "status": "draft"
+    },
+    "android.chats.loading": {
+      "source": "5cfdabb4a45e36a4",
+      "status": "draft"
+    },
+    "android.chats.messageLabel": {
+      "source": "79e8cc71a5975b04",
+      "status": "draft"
+    },
+    "android.chats.new": {
+      "source": "4bd7ca6a8730461d",
+      "status": "draft"
+    },
+    "android.chats.refresh": {
+      "source": "7b7163270e57e8b4",
+      "status": "draft"
+    },
+    "android.chats.running": {
+      "source": "142e390b955f4f74",
+      "status": "draft"
+    },
+    "android.chats.send": {
+      "source": "57adf424d57c8a0f",
+      "status": "draft"
+    },
+    "android.chats.untitled": {
+      "source": "bd0d6f0a1139874e",
+      "status": "draft"
+    },
+    "android.chats.waiting": {
+      "source": "37c73e22546fef55",
+      "status": "draft"
+    },
+    "android.failure.gone": {
+      "source": "f3a14b6199921557",
+      "status": "draft"
+    },
+    "android.failure.notAllowed": {
+      "source": "e59454f4380d226d",
+      "status": "draft"
+    },
+    "android.failure.refused": {
+      "source": "80c55e22940c4831",
+      "status": "draft"
+    },
+    "android.failure.refusedBecause": {
+      "source": "69237cb80b2d5f0d",
+      "status": "draft"
+    },
+    "android.failure.unreachable": {
+      "source": "70418358b73c4cf9",
+      "status": "draft"
+    },
     "android.home.forget": {
       "source": "f397250a77e5a001",
       "status": "draft"
