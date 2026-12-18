@@ -8,7 +8,7 @@ use transport::{Connector, DefaultConnector};
 use crate::ai_elements::dot_matrix::{DotMatrix, DotMatrixState};
 use crate::app::Route;
 use crate::host::use_host;
-use crate::i18n::t;
+use crate::i18n::{t, tf};
 use crate::messages::host_error;
 use crate::scheduled::model_name;
 use crate::settings::defaults::{APPROVAL_MODES, starting_model};
@@ -138,10 +138,7 @@ pub fn BotsPage() -> Element {
                             BotRow {
                                 key: "{bot.id}",
                                 model: bot.model.as_ref().map(|m| model_name(catalog.as_ref(), m)),
-                                engine: engines
-                                    .iter()
-                                    .find(|e| e.id == bot.engine)
-                                    .map_or_else(|| bot.engine.clone(), |e| e.name.clone()),
+                                engine: engine_label(&engines, &bot.engine),
                                 bot,
                                 on_edit: move |b| editing.set(Some(Some(b))),
                                 on_change: move |_| again += 1,
@@ -242,7 +239,10 @@ fn BotForm(
     let mut persona = use_signal(|| bot.as_ref().map(|b| b.persona.clone()).unwrap_or_default());
     let mut folder = use_signal(|| bot.as_ref().map(|b| b.folder.clone()).unwrap_or_default());
     let mut approval = use_signal(|| bot.as_ref().map_or(ApprovalMode::Ask, |b| b.approval_mode));
-    let mut engine = use_signal(|| bot.as_ref().map(|b| b.engine.clone()).unwrap_or_default());
+    let saved_engine = bot.as_ref().map(|b| b.engine.clone()).unwrap_or_default();
+    let (first_engine, first_path) = split_engine(&saved_engine);
+    let mut engine = use_signal(|| first_engine);
+    let mut custom_path = use_signal(|| first_path);
     let mut apps = use_signal(|| {
         bot.as_ref()
             .map(|b| b.connected_apps.join(", "))
@@ -272,7 +272,8 @@ fn BotForm(
                 model: if own_model() { model() } else { None },
                 folder: Some(folder()),
                 approval_mode: approval(),
-                engine: Some(chosen_engine.clone()).filter(|e| !e.is_empty()),
+                engine: Some(engine_value(&chosen_engine, &custom_path()))
+                    .filter(|e| !e.is_empty()),
                 connected_apps: parse_apps(&apps()),
             };
             let editing = existing.as_ref().map(|b| b.id.clone());
@@ -350,7 +351,27 @@ fn BotForm(
                     {t("bots.engine")}
                     select { class: SELECT, value: "{chosen_engine}", onchange: move |e| engine.set(e.value()),
                         for e in engines.iter() {
-                            option { key: "{e.id}", value: "{e.id}", disabled: !e.available, {e.name.clone()} }
+                            option {
+                                key: "{e.id}",
+                                value: "{e.id}",
+                                disabled: !e.available,
+                                if e.available {
+                                    {e.name.clone()}
+                                } else {
+                                    {tf("bots.engineMissing", &[("name", &e.name)])}
+                                }
+                            }
+                        }
+                    }
+                }
+                if chosen_engine == CUSTOM {
+                    label { class: "flex flex-col gap-1 text-sm",
+                        {t("bots.customPath")}
+                        input {
+                            class: "{INPUT} font-mono",
+                            placeholder: t("bots.customPathHint"),
+                            value: "{custom_path}",
+                            oninput: move |e| custom_path.set(e.value()),
                         }
                     }
                 }
@@ -386,9 +407,67 @@ fn BotForm(
     }
 }
 
+// i18n: not translatable (engine ids the host knows)
+const CUSTOM: &str = "custom";
+// i18n: not translatable (engine ids the host knows)
+const CUSTOM_PREFIX: &str = "custom:";
+
+/// A saved engine as the form shows it: the engine chosen and, for a
+/// custom binary, its path.
+fn split_engine(saved: &str) -> (String, String) {
+    match saved.strip_prefix(CUSTOM_PREFIX) {
+        Some(path) => (CUSTOM.to_owned(), path.to_owned()),
+        None => (saved.to_owned(), String::new()),
+    }
+}
+
+/// The engine the form saves: a custom binary goes with its path.
+fn engine_value(chosen: &str, path: &str) -> String {
+    if chosen == CUSTOM {
+        format!("{CUSTOM_PREFIX}{}", path.trim())
+    } else {
+        chosen.to_owned()
+    }
+}
+
+/// How the roster names a bot's engine.
+fn engine_label(engines: &[BotEngine], saved: &str) -> String {
+    let (id, path) = split_engine(saved);
+    let name = engines
+        .iter()
+        .find(|e| e.id == id)
+        .map_or_else(|| id.clone(), |e| e.name.clone());
+    if path.is_empty() {
+        name
+    } else {
+        let file = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
+        format!("{name} ({file})")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_custom_engine_keeps_its_path() {
+        assert_eq!(
+            split_engine("custom:/opt/agent"),
+            ("custom".to_owned(), "/opt/agent".to_owned())
+        );
+        assert_eq!(split_engine("codex"), ("codex".to_owned(), String::new()));
+        assert_eq!(engine_value("custom", " /opt/agent "), "custom:/opt/agent");
+        assert_eq!(engine_value("codex", "/ignored"), "codex");
+        let engines = vec![BotEngine {
+            id: "custom".into(),
+            name: "Custom binary".into(),
+            available: true,
+        }];
+        assert_eq!(
+            engine_label(&engines, "custom:/opt/agent"),
+            "Custom binary (agent)"
+        );
+    }
 
     #[test]
     fn bots_read_their_state_and_apps() {

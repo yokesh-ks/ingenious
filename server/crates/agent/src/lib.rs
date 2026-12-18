@@ -6,6 +6,7 @@ pub mod anthropic;
 pub mod browser;
 pub mod catalog;
 pub mod changes;
+pub mod cli_engine;
 pub mod commands;
 pub mod compaction;
 pub mod docker;

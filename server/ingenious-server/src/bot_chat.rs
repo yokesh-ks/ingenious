@@ -41,6 +41,41 @@ pub fn instructions(bot: &BotRow) -> String {
     }
 }
 
+/// The provider id of bot `bot_id`'s own engine.
+fn engine_provider(bot_id: &str) -> String {
+    format!("bot-engine-{bot_id}")
+}
+
+/// The model a bot on a CLI engine (#520) talks to: its engine, set up as
+/// a provider of its own that runs in the bot's folder. `None` for a bot
+/// on Ingenious's own agent.
+pub(crate) fn engine_model(state: &AppState, bot: &BotRow) -> Option<api_types::SessionModel> {
+    use agent::cli_engine::{command_for, known, CliProvider, CUSTOM_PREFIX, MODEL};
+    let command = command_for(&bot.engine)?;
+    let name = match known(&bot.engine) {
+        Some(cli) => cli.name.to_owned(),
+        None => {
+            let path = bot.engine.trim_start_matches(CUSTOM_PREFIX);
+            let file = std::path::Path::new(path)
+                .file_name()
+                .map_or_else(|| path.to_owned(), |f| f.to_string_lossy().into_owned());
+            format!("Custom binary ({file})")
+        }
+    };
+    let id = engine_provider(&bot.id);
+    state.agent.providers().add(Arc::new(CliProvider::new(
+        id.clone(),
+        name,
+        command,
+        std::path::PathBuf::from(&bot.folder),
+    )));
+    Some(api_types::SessionModel {
+        provider: id,
+        model: MODEL.to_owned(),
+        effort: Default::default(),
+    })
+}
+
 /// The tools a bot's chat works with: a chat's tools in the bot's own
 /// folder, with the bot's persona as the chat's instructions.
 pub(crate) async fn bot_tools(
@@ -89,7 +124,7 @@ pub(crate) async fn open_chat(
     }
     let shown = crate::bots::bot_of(&state, bot.clone());
     let request = CreateSessionRequest {
-        model: shown.model.clone(),
+        model: engine_model(&state, &bot).or_else(|| shown.model.clone()),
         approval_mode: Some(shown.approval_mode),
         ..Default::default()
     };
@@ -141,16 +176,26 @@ pub(crate) async fn follow_bot(state: &AppState, before: &BotRow, after: &BotRow
             tracing::warn!(%err, %session_id, "cannot move the bot's chat");
         }
     }
-    if let Some(model) = crate::bots::bot_of(state, after.clone()).model {
-        let changed = (
-            &before.model_provider,
-            &before.model_name,
-            &before.model_effort,
-        ) != (
-            &after.model_provider,
-            &after.model_name,
-            &after.model_effort,
-        );
+    // A bot moved off a CLI engine with no model of its own takes the
+    // default one.
+    let wanted = engine_model(state, after)
+        .or_else(|| crate::bots::bot_of(state, after.clone()).model)
+        .or_else(|| {
+            (before.engine != after.engine)
+                .then(|| state.agent.providers().catalog().default)
+                .flatten()
+        });
+    if let Some(model) = wanted {
+        let changed = before.engine != after.engine
+            || (
+                &before.model_provider,
+                &before.model_name,
+                &before.model_effort,
+            ) != (
+                &after.model_provider,
+                &after.model_name,
+                &after.model_effort,
+            );
         if changed {
             if let Err(err) =
                 services::projects::set_session_model(&state.db, session_id, &model).await
@@ -178,6 +223,7 @@ mod tests {
     use tokio::sync::mpsc;
 
     use super::*;
+    use api_types::SessionEvent;
 
     /// Records each request's system prompt and replies "ok".
     #[derive(Default)]
@@ -361,5 +407,84 @@ mod tests {
         assert!(instructions(&bot).starts_with("You are Ada, a teammate"));
         bot.persona = "Be brief.".into();
         assert_eq!(instructions(&bot), "You are Ada.\n\nBe brief.");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_bot_on_a_custom_cli_engine_replies_with_what_the_cli_prints() {
+        use std::os::unix::fs::PermissionsExt;
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start(model.clone()).await;
+        let folder = std::env::temp_dir().join(format!("ig-bot-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let cli = folder.join("fake-agent");
+        std::fs::write(&cli, "#!/bin/sh\nprintf 'cli saw: '; tail -n 1\n").unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        // A custom engine needs its full path.
+        let (status, _) = send(
+            Method::POST,
+            &format!("{api}/bots"),
+            json!({ "name": "Cli", "folder": folder, "engine": "custom" }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::BAD_REQUEST);
+        let (status, bot) = send(
+            Method::POST,
+            &format!("{api}/bots"),
+            json!({
+                "name": "Cli",
+                "folder": folder,
+                "engine": format!("custom:{}", cli.display()),
+            }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::CREATED, "{bot}");
+        let bot_id = bot["id"].as_str().unwrap().to_string();
+        let (status, session) = send(
+            Method::POST,
+            &format!("{api}/bots/{bot_id}/chat"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::OK, "{session}");
+        let id = session["id"].as_str().unwrap().to_string();
+        // The engine is not offered in model pickers.
+        assert!(state
+            .agent
+            .providers()
+            .catalog()
+            .providers
+            .iter()
+            .all(|p| !p.id.starts_with("bot-engine-")));
+
+        let mut events = state.events.subscribe();
+        crate::routes::handle_client_message(
+            &state,
+            &json!({ "type": "send_message", "session_id": id, "text": "hello cli" }).to_string(),
+        )
+        .await;
+        let mut reply = None;
+        let wait = tokio::time::timeout(Duration::from_secs(10), async {
+            while let Ok(envelope) = events.recv().await {
+                match envelope.event {
+                    SessionEvent::AssistantMessage { content, .. } => {
+                        reply = Some(Value::Array(content).to_string());
+                    }
+                    SessionEvent::TurnEnded { .. } => break,
+                    _ => {}
+                }
+            }
+        })
+        .await;
+        assert!(wait.is_ok(), "the turn did not end");
+        let reply = reply.expect("the CLI replied");
+        assert!(reply.contains("cli saw: hello cli"), "{reply}");
+        assert!(
+            model.0.lock().unwrap().is_empty(),
+            "the CLI, not the model, answered"
+        );
+        std::fs::remove_dir_all(&folder).ok();
     }
 }

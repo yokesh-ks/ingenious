@@ -37,13 +37,48 @@ fn not_found() -> ApiFailure {
     ApiFailure::new(StatusCode::NOT_FOUND, "no such bot".to_owned())
 }
 
-/// The engines a bot can run on.
+/// The engine id of a custom binary, chosen with its path (#520).
+pub const CUSTOM_ENGINE: &str = "custom";
+
+/// The engines a bot can run on: Ingenious's own agent, each CLI agent
+/// Ingenious knows (available when installed), and a custom binary.
 pub fn engines() -> Vec<BotEngine> {
-    vec![BotEngine {
+    let mut all = vec![BotEngine {
         id: DEFAULT_ENGINE.into(),
         name: "Ingenious".into(),
         available: true,
-    }]
+    }];
+    for cli in agent::cli_engine::KNOWN {
+        all.push(BotEngine {
+            id: cli.id.into(),
+            name: cli.name.into(),
+            available: agent::cli_engine::find(cli.program).is_some(),
+        });
+    }
+    all.push(BotEngine {
+        id: CUSTOM_ENGINE.into(),
+        name: "Custom binary".into(),
+        available: true,
+    });
+    all
+}
+
+/// Checks a saved engine: a listed one, or `custom:` and a full path.
+fn check_engine(engine: &str) -> Result<(), ApiFailure> {
+    if let Some(path) = engine.strip_prefix(agent::cli_engine::CUSTOM_PREFIX) {
+        let path = std::path::Path::new(path.trim());
+        if path.as_os_str().is_empty() || !path.is_absolute() {
+            return Err(bad_request("give the custom binary's full path"));
+        }
+        return Ok(());
+    }
+    if engine == CUSTOM_ENGINE {
+        return Err(bad_request("give the custom binary's full path"));
+    }
+    if !engines().iter().any(|e| e.id == engine) {
+        return Err(bad_request(format!("unknown engine {engine:?}")));
+    }
+    Ok(())
 }
 
 /// What a bot is doing, as a DotMatrix state.
@@ -121,9 +156,7 @@ fn check(body: SaveBot) -> Result<Checked, ApiFailure> {
         .map(|e| e.trim().to_owned())
         .filter(|e| !e.is_empty())
         .unwrap_or_else(|| DEFAULT_ENGINE.to_owned());
-    if !engines().iter().any(|e| e.id == engine) {
-        return Err(bad_request(format!("unknown engine {engine:?}")));
-    }
+    check_engine(&engine)?;
     let folder = body
         .folder
         .map(|f| f.trim().to_owned())

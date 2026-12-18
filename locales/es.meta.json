@@ -1329,6 +1329,14 @@
       "source": "eae6f0938fe9b98c",
       "status": "draft"
     },
+    "bots.customPath": {
+      "source": "c837d6c5253d5155",
+      "status": "draft"
+    },
+    "bots.customPathHint": {
+      "source": "34a9569a935576f9",
+      "status": "draft"
+    },
     "bots.defaultModel": {
       "source": "d4e9b809459bf297",
       "status": "draft"
@@ -1343,6 +1351,10 @@
     },
     "bots.engine": {
       "source": "2615a3939b0639bb",
+      "status": "draft"
+    },
+    "bots.engineMissing": {
+      "source": "5f6418533570ca62",
       "status": "draft"
     },
     "bots.folder": {

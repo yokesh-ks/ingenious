@@ -55,3 +55,26 @@ device needs the Chat capability to open it.
 A bot's toolsets decide which tools it may use in its chat. Turn them on
 and off with the wrench button in the bot's chat, or with
 `PUT /api/bots/{id}/toolsets`. See [Toolsets and the tool bridge](../toolsets.md).
+
+## CLI agent engines (#520)
+
+A bot can run on an installed CLI agent instead of Ingenious's own agent,
+using that tool's existing login. The engine list offers Claude Code
+(`claude -p`), Codex CLI (`codex exec`), Gemini CLI (`gemini -p`), opencode
+(`opencode run`) and Aider (`aider --yes --message`). Each is available when
+its program is on `PATH`; one that isn't installed is listed as not
+installed. **Custom binary** takes a full path, saved as `custom:/path`.
+
+Each message runs the tool once in the bot's folder. A CLI keeps no memory
+between runs, so the prompt holds the bot's persona, the conversation so far
+and the new message. A known CLI gets the prompt as its last argument; a
+custom binary reads it on standard input. What the tool prints streams back
+as the reply. If the tool exits with an error, the turn fails with the end
+of what it printed on standard error. If the program cannot be found, the
+turn fails with "… could not be found at …; install it or choose another
+engine for this bot".
+
+The engine works as a provider of the bot's own and is not offered in model
+pickers. The tool does its own work in the folder, so Ingenious's tool rows
+and approval cards don't apply to it. Changing the engine moves the bot's
+chat to it the next time the chat opens.

@@ -87,6 +87,10 @@ pub trait ModelProvider: Send + Sync {
     fn is_configured(&self) -> bool {
         true
     }
+    /// Whether model pickers offer it. A bot's own engine (#520) is not.
+    fn listed(&self) -> bool {
+        true
+    }
 }
 
 /// How to ask a provider which models it serves.
@@ -382,7 +386,9 @@ impl Providers {
 
     /// The providers a session can start with.
     fn configured(&self) -> impl Iterator<Item = Arc<dyn ModelProvider>> {
-        self.list().into_iter().filter(|p| p.is_configured())
+        self.list()
+            .into_iter()
+            .filter(|p| p.is_configured() && p.listed())
     }
 
     /// The first configured provider's first model.
