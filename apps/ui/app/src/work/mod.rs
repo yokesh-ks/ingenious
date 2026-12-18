@@ -5,6 +5,7 @@ pub mod automations;
 pub mod bin;
 pub mod board;
 pub mod customers;
+pub mod dashboards;
 pub mod milestones;
 pub mod plans;
 pub mod relations;

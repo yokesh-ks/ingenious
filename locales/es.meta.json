@@ -11329,6 +11329,18 @@
       "source": "e42ac0ff3e8f07f7",
       "status": "draft"
     },
+    "work.analytics.days": {
+      "source": "5d92e8daf21ff220",
+      "status": "draft"
+    },
+    "work.analytics.intro": {
+      "source": "52ecabc054c0f04d",
+      "status": "draft"
+    },
+    "work.analytics.lastDays": {
+      "source": "0e4aa7521dbdd9f9",
+      "status": "draft"
+    },
     "work.automations.action.addLabel": {
       "source": "3bb61a7159d5279d",
       "status": "draft"
@@ -11687,6 +11699,122 @@
     },
     "work.customers.unlink": {
       "source": "ec06b98ee222da6b",
+      "status": "draft"
+    },
+    "work.dashboards.add": {
+      "source": "021a918751a97b20",
+      "status": "draft"
+    },
+    "work.dashboards.addWidget": {
+      "source": "9a1c149aff006fe0",
+      "status": "draft"
+    },
+    "work.dashboards.burnupFor": {
+      "source": "d89ff05b72dfcace",
+      "status": "draft"
+    },
+    "work.dashboards.burnupSummary": {
+      "source": "9d7d52101e3b2355",
+      "status": "draft"
+    },
+    "work.dashboards.chooseCycle": {
+      "source": "09ef41eab90d6ccd",
+      "status": "draft"
+    },
+    "work.dashboards.completed": {
+      "source": "bb99d4ec27fbb263",
+      "status": "draft"
+    },
+    "work.dashboards.created": {
+      "source": "b41b2cfbbc52565b",
+      "status": "draft"
+    },
+    "work.dashboards.cycle": {
+      "source": "06a5585fb074fab1",
+      "status": "draft"
+    },
+    "work.dashboards.delete": {
+      "source": "f690d23ad33332b3",
+      "status": "draft"
+    },
+    "work.dashboards.done": {
+      "source": "0379fc73608ab971",
+      "status": "draft"
+    },
+    "work.dashboards.intro": {
+      "source": "db20e1938f53299a",
+      "status": "draft"
+    },
+    "work.dashboards.kind.burnup": {
+      "source": "7664aaed0f397380",
+      "status": "draft"
+    },
+    "work.dashboards.kind.byPriority": {
+      "source": "b1f1c53adeeb057c",
+      "status": "draft"
+    },
+    "work.dashboards.kind.byState": {
+      "source": "600a74bca6069aa9",
+      "status": "draft"
+    },
+    "work.dashboards.kind.count": {
+      "source": "bcdb4cb450b5f8d9",
+      "status": "draft"
+    },
+    "work.dashboards.kind.trend": {
+      "source": "5031016b6d56e500",
+      "status": "draft"
+    },
+    "work.dashboards.moveDown": {
+      "source": "b17125e664667b4f",
+      "status": "draft"
+    },
+    "work.dashboards.moveUp": {
+      "source": "675cac7ad9c73de6",
+      "status": "draft"
+    },
+    "work.dashboards.newDashboard": {
+      "source": "f2c23d06cc64e8dd",
+      "status": "draft"
+    },
+    "work.dashboards.noCycles": {
+      "source": "ad8d48dd897ff3a7",
+      "status": "draft"
+    },
+    "work.dashboards.noDashboards": {
+      "source": "cc87d7d131cd8981",
+      "status": "draft"
+    },
+    "work.dashboards.noWidgets": {
+      "source": "bd08e1edb19c9dab",
+      "status": "draft"
+    },
+    "work.dashboards.nothingYet": {
+      "source": "342d195d962537d9",
+      "status": "draft"
+    },
+    "work.dashboards.open": {
+      "source": "1f7698c061c208c9",
+      "status": "draft"
+    },
+    "work.dashboards.remove": {
+      "source": "9390216b3fff44f6",
+      "status": "draft"
+    },
+    "work.dashboards.scope": {
+      "source": "7d61376257220dab",
+      "status": "draft"
+    },
+    "work.dashboards.total": {
+      "source": "fe386c25c1567ecf",
+      "status": "draft"
+    },
+    "work.dashboards.trendSummary": {
+      "source": "7fa8d87a4517ea1d",
+      "status": "draft"
+    },
+    "work.dashboards.widgetKind": {
+      "source": "ae3bcbd787941b05",
       "status": "draft"
     },
     "work.field.agent": {

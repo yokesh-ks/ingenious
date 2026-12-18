@@ -43,6 +43,7 @@ pub mod usage_history;
 pub mod usage_pace;
 pub mod usage_spec;
 pub mod wiki;
+pub mod work_analytics;
 pub mod work_automations;
 pub mod work_groups;
 pub mod work_items;

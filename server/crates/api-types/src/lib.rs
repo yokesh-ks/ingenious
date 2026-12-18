@@ -22,6 +22,7 @@ mod toolsets;
 mod usage;
 mod widgets;
 mod wiki;
+mod work_analytics;
 mod work_automations;
 mod work_groups;
 mod work_items;
@@ -58,6 +59,7 @@ pub use toolsets::*;
 pub use usage::*;
 pub use widgets::*;
 pub use wiki::*;
+pub use work_analytics::*;
 pub use work_automations::*;
 pub use work_groups::*;
 pub use work_items::*;
@@ -3388,6 +3390,15 @@ pub fn typescript_bindings() -> String {
         WorkInitiative::decl(&cfg),
         WorkRelease::decl(&cfg),
         CreateWorkPlanRequest::decl(&cfg),
+        WorkWidgetKind::decl(&cfg),
+        WorkWidget::decl(&cfg),
+        WorkDashboard::decl(&cfg),
+        SaveWorkDashboardRequest::decl(&cfg),
+        WorkBucket::decl(&cfg),
+        WorkTrendPoint::decl(&cfg),
+        WorkAnalytics::decl(&cfg),
+        WorkBurnupPoint::decl(&cfg),
+        WorkBurnup::decl(&cfg),
         WikiPage::decl(&cfg),
         CreateWikiPageRequest::decl(&cfg),
         UpdateWikiPageRequest::decl(&cfg),

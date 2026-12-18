@@ -1586,6 +1586,64 @@ notes: string, };
 
 export type CreateWorkPlanRequest = { name: string, description: string, target_date: string | null, };
 
+export type WorkWidgetKind = "count" | "by_state" | "by_priority" | "burnup" | "trend";
+
+export type WorkWidget = { 
+/**
+ * Left empty on a new widget; the server gives it one.
+ */
+id: string, kind: WorkWidgetKind, 
+/**
+ * The cycle a burn-up charts.
+ */
+cycle_id: string | null, };
+
+export type WorkDashboard = { id: string, name: string, widgets: Array<WorkWidget>, };
+
+export type SaveWorkDashboardRequest = { name: string, widgets: Array<WorkWidget>, };
+
+export type WorkBucket = { 
+/**
+ * The state or priority, as the API writes it.
+ */
+key: string, count: number, };
+
+export type WorkTrendPoint = { 
+/**
+ * The day, as YYYY-MM-DD in UTC.
+ */
+day: string, created: number, 
+/**
+ * Items moved to done or cancelled that day.
+ */
+completed: number, };
+
+export type WorkAnalytics = { total: number, 
+/**
+ * Items not done or cancelled.
+ */
+open: number, by_state: Array<WorkBucket>, by_priority: Array<WorkBucket>, 
+/**
+ * One point a day, oldest first, ending today.
+ */
+trend: Array<WorkTrendPoint>, };
+
+export type WorkBurnupPoint = { 
+/**
+ * The day, as YYYY-MM-DD in UTC.
+ */
+day: string, 
+/**
+ * Items in the cycle that existed by the end of the day.
+ */
+scope: number, 
+/**
+ * Of those, the ones done or cancelled by the end of the day.
+ */
+done: number, };
+
+export type WorkBurnup = { cycle_id: string, name: string, points: Array<WorkBurnupPoint>, };
+
 export type WikiPage = { id: string, 
 /**
  * The page it sits under, or `null` at the top.

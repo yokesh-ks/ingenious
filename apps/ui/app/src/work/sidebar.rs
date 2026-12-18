@@ -326,8 +326,12 @@ pub fn WorkspacePageView(page: String) -> Element {
                 super::plans::InitiativesPage {}
             } else if entry.slug == WORKSPACE[5].slug {
                 super::plans::ReleasesPage {}
+            } else if entry.slug == WORKSPACE[6].slug {
+                super::dashboards::AnalyticsPage {}
             } else if entry.slug == WORKSPACE[7].slug {
                 super::bin::BinPage { trash: false }
+            } else if entry.slug == WORKSPACE[8].slug {
+                super::dashboards::DashboardsPage {}
             } else if entry.slug == WORKSPACE[9].slug {
                 super::bin::BinPage { trash: true }
             } else if entry.slug == WORKSPACE[10].slug {

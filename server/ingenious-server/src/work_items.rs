@@ -23,13 +23,15 @@ use api_types::{
     CreateWorkItemTypeRequest, CreateWorkPropertyRequest, WorkItemProperty, WorkItemType,
 };
 use api_types::{CreateWorkPlanRequest, WorkInitiative, WorkRelease};
+use api_types::{SaveWorkDashboardRequest, WorkAnalytics, WorkBurnup, WorkDashboard};
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::{get, patch, post, put},
     Json, Router,
 };
 use services::wiki;
+use services::work_analytics;
 use services::work_groups;
 use services::work_items::{self, WorkItemError};
 use services::work_plans;
@@ -114,6 +116,16 @@ pub fn router() -> Router<Arc<AppState>> {
         .route(
             "/work-initiatives/{id}/items/{item}",
             axum::routing::delete(remove_from_initiative),
+        )
+        .route("/work-analytics", get(analytics))
+        .route("/work-cycles/{id}/burnup", get(burnup))
+        .route(
+            "/work-dashboards",
+            get(list_dashboards).post(create_dashboard),
+        )
+        .route(
+            "/work-dashboards/{id}",
+            put(save_dashboard).delete(delete_dashboard),
         )
         .route("/work-releases", get(list_releases).post(create_release))
         .route("/work-releases/{id}", axum::routing::delete(delete_release))
@@ -342,6 +354,61 @@ async fn remove_from_initiative(
     Ok(Json(
         work_plans::remove_from_initiative(&state.db, &id, &item).await?,
     ))
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct AnalyticsQuery {
+    days: Option<u32>,
+}
+
+async fn analytics(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<AnalyticsQuery>,
+) -> ApiResult<WorkAnalytics> {
+    let now = services::projects::now_ms();
+    let days = query.days.unwrap_or(work_analytics::DEFAULT_DAYS);
+    Ok(Json(work_analytics::analytics(&state.db, now, days).await?))
+}
+
+async fn burnup(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<WorkBurnup> {
+    let now = services::projects::now_ms();
+    Ok(Json(work_analytics::burnup(&state.db, &id, now).await?))
+}
+
+async fn list_dashboards(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkDashboard>> {
+    Ok(Json(work_analytics::dashboards(&state.db).await?))
+}
+
+async fn create_dashboard(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<SaveWorkDashboardRequest>,
+) -> ApiResult<WorkDashboard> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_analytics::create_dashboard(&state.db, body, now).await?,
+    ))
+}
+
+async fn save_dashboard(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SaveWorkDashboardRequest>,
+) -> ApiResult<WorkDashboard> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_analytics::save_dashboard(&state.db, &id, body, now).await?,
+    ))
+}
+
+async fn delete_dashboard(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_analytics::delete_dashboard(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list_releases(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkRelease>> {
@@ -1236,6 +1303,48 @@ mod tests {
         );
         let Json(left) = list_pages(State(state.clone())).await.unwrap();
         assert!(left.is_empty());
+    }
+
+    #[tokio::test]
+    async fn dashboards_and_analytics_read_live_work() {
+        let state = state().await;
+        let new = |title: &str| CreateWorkItemRequest {
+            title: title.into(),
+            ..Default::default()
+        };
+        let _ = create(State(state.clone()), Json(new("One")))
+            .await
+            .unwrap();
+        let _ = create(State(state.clone()), Json(new("Two")))
+            .await
+            .unwrap();
+        let Json(stats) = analytics(
+            State(state.clone()),
+            Query(AnalyticsQuery { days: Some(7) }),
+        )
+        .await
+        .unwrap();
+        assert_eq!((stats.total, stats.open), (2, 2));
+        assert_eq!(stats.trend.len(), 7);
+        assert_eq!(stats.trend.last().unwrap().created, 2);
+        let Json(board) = create_dashboard(
+            State(state.clone()),
+            Json(SaveWorkDashboardRequest {
+                name: "Team".into(),
+                widgets: vec![],
+            }),
+        )
+        .await
+        .unwrap();
+        let Json(listed) = list_dashboards(State(state.clone())).await.unwrap();
+        assert_eq!(listed, std::slice::from_ref(&board));
+        let missing = burnup(State(state.clone()), Path("nope".into()))
+            .await
+            .unwrap_err();
+        assert_eq!(missing.into_response().status(), StatusCode::NOT_FOUND);
+        delete_dashboard(State(state.clone()), Path(board.id))
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

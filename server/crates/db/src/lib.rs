@@ -32,6 +32,7 @@ pub mod usage;
 pub mod web_fetch;
 pub mod wiki;
 pub mod work_automations;
+pub mod work_dashboards;
 pub mod work_groups;
 pub mod work_items;
 pub mod work_plans;
