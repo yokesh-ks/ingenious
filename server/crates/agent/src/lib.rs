@@ -587,13 +587,23 @@ impl Agent {
         input: &serde_json::Value,
         stop: watch::Receiver<bool>,
     ) -> hooks::HookRun {
-        let Some(folder) = &self.hooks else {
+        let extra = self.extensions.plugin_hooks();
+        if self.hooks.is_none() && extra.is_empty() {
             return hooks::HookRun::none();
-        };
+        }
         let policy = self
             .policy(session_id)
             .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
-        hook_run(folder, tools, &self.sandbox, policy, name, input, stop)
+        hook_run(
+            self.hooks.as_deref(),
+            extra,
+            tools,
+            &self.sandbox,
+            policy,
+            name,
+            input,
+            stop,
+        )
     }
 
     /// Runs shell commands under `sandbox`. Without this, commands are
@@ -4800,10 +4810,13 @@ impl HelperScope {
     }
 }
 
-/// The user's hooks in `folder` for one call of `name` in the folder
-/// `tools` works in, run under `sandbox` and `policy` like its commands.
+/// The user's hooks in `folder`, then the plugins' `extra` hooks, for one
+/// call of `name` in the folder `tools` works in, run under `sandbox` and
+/// `policy` like its commands.
+#[allow(clippy::too_many_arguments)]
 fn hook_run(
-    folder: &Path,
+    folder: Option<&Path>,
+    extra: Vec<hooks::Hook>,
     tools: &ToolBox,
     sandbox: &sandbox::Sandbox,
     policy: sandbox::Policy,
@@ -4820,7 +4833,7 @@ fn hook_run(
         root: tools.root().to_path_buf(),
         stop,
     };
-    hooks::HookRun::load(folder, runner, name, input, file)
+    hooks::HookRun::load(folder, extra, runner, name, input, file)
 }
 
 /// Execute a tool for the subagent without holding MutexGuard across await points.
@@ -4878,7 +4891,8 @@ async fn run_subagent_tool(
     // A helper's calls run the same hooks as the agent's own.
     let mut hooks = match hooks_folder {
         Some(folder) => hook_run(
-            folder,
+            Some(folder),
+            Vec::new(),
             tools,
             sandbox,
             policy.clone(),

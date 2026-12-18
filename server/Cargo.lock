@@ -60,6 +60,7 @@ dependencies = [
  "git",
  "globset",
  "ignore",
+ "packages",
  "regex",
  "reqwest",
  "serde",

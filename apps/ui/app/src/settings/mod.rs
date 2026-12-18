@@ -17,6 +17,7 @@ pub mod mcp;
 pub mod models;
 pub mod ollama;
 pub mod pairing;
+pub mod plugin_catalogue;
 pub mod plugins;
 pub mod projects;
 pub mod providers;

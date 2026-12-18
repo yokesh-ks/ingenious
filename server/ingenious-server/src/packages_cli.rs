@@ -421,10 +421,15 @@ fn open(source: &Source, data_dir: &Path) -> Result<Registry, String> {
         .or_else(|| std::env::var(REGISTRY_ENV).ok())
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| format!("no registry: pass --registry or set {REGISTRY_ENV}"))?;
-    let root = if is_git_url(&named) {
-        fetch(&named, &data_dir.join("registries"))?
+    open_named(&named, data_dir)
+}
+
+/// Opens the registry at `named`, a folder or a git URL fetched first.
+pub(crate) fn open_named(named: &str, data_dir: &Path) -> Result<Registry, String> {
+    let root = if is_git_url(named) {
+        fetch(named, &data_dir.join("registries"))?
     } else {
-        PathBuf::from(&named)
+        PathBuf::from(named)
     };
     Registry::open(&root).map_err(|e| e.to_string())
 }

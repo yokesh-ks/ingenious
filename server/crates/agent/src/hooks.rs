@@ -72,11 +72,62 @@ pub struct Hook {
     /// How long it may run before it is stopped; 60 seconds when unset.
     #[serde(default)]
     pub timeout_secs: Option<u64>,
+    /// Set for a plugin's hook (#525): what it may do, which narrows the
+    /// session's policy, and the folder its `./` programs are in.
+    #[serde(skip)]
+    pub bounds: Option<Bounds>,
+}
+
+/// The limits on a plugin's hook (#525), from the permissions its package
+/// manifest declares. A hook never gets more than the session's own
+/// commands, and never runs longer than [`MAX_PLUGIN_SECS`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bounds {
+    /// The plugin's id, which names the hook in notes.
+    pub plugin: String,
+    /// The plugin's folder: `INGENIOUS_HOOKS_DIR` and where `./` starts.
+    pub dir: PathBuf,
+    /// It declares `network`.
+    pub network: bool,
+    /// It declares `fs.write`; without it the hook may write nowhere.
+    pub write: bool,
+}
+
+/// The longest a plugin's hook may run.
+pub const MAX_PLUGIN_SECS: u64 = 30;
+
+impl Bounds {
+    /// `policy` narrowed to what the plugin declared.
+    pub fn narrow(&self, policy: &Policy) -> Policy {
+        let mut narrowed = policy.clone();
+        narrowed.network = policy.network && self.network;
+        if !self.write {
+            narrowed.writable.clear();
+        }
+        narrowed
+    }
 }
 
 impl Hook {
     pub fn matches(&self, tool: &str) -> bool {
         self.tools.is_empty() || self.tools.iter().any(|t| t == tool)
+    }
+
+    /// How long it may run.
+    fn timeout(&self) -> Duration {
+        let secs = self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT.as_secs());
+        match self.bounds {
+            Some(_) => Duration::from_secs(secs.min(MAX_PLUGIN_SECS)),
+            None => Duration::from_secs(secs),
+        }
+    }
+
+    /// How notes name it.
+    fn label(&self) -> String {
+        match &self.bounds {
+            Some(bounds) => format!("{} (plugin {})", self.command, bounds.plugin),
+            None => self.command.clone(),
+        }
     }
 }
 
@@ -143,25 +194,31 @@ impl HookRun {
         }
     }
 
-    /// The hooks in `folder` for a call of `tool` with `input`; `file` is
-    /// the absolute path a `write` or `edit` changes. A `hooks.json` that
-    /// cannot be read runs no hooks and leaves a note.
+    /// The hooks in `folder` for a call of `tool` with `input`, then the
+    /// plugins' `extra` hooks; `file` is the absolute path a `write` or
+    /// `edit` changes. A `hooks.json` that cannot be read runs none of the
+    /// folder's hooks and leaves a note.
     pub fn load(
-        folder: &Path,
+        folder: Option<&Path>,
+        extra: Vec<Hook>,
         runner: Runner,
         tool: &str,
         input: &Value,
         file: Option<String>,
     ) -> Self {
-        let (hooks, notes) = match load(folder) {
+        let (mut hooks, notes) = match folder.map(load).unwrap_or(Ok(Vec::new())) {
             Ok(hooks) => (
-                hooks.into_iter().filter(|h| h.matches(tool)).collect(),
+                hooks
+                    .into_iter()
+                    .filter(|h| h.matches(tool))
+                    .collect::<Vec<_>>(),
                 vec![],
             ),
             Err(reason) => (Vec::new(), vec![format!("No hooks ran: {reason}")]),
         };
+        hooks.extend(extra.into_iter().filter(|h| h.matches(tool)));
         Self {
-            folder: folder.to_path_buf(),
+            folder: folder.map(Path::to_path_buf).unwrap_or_default(),
             hooks,
             runner: Some(runner),
             tool: tool.to_string(),
@@ -192,7 +249,8 @@ impl HookRun {
                 };
                 return Some(format!(
                     "The hook `{}` blocked this {} call before it ran: {reason}",
-                    hook.command, self.tool
+                    hook.label(),
+                    self.tool
                 ));
             }
             self.check(&hook, When::Before, &outcome);
@@ -246,7 +304,7 @@ impl HookRun {
 
     /// Notes a hook that did not succeed.
     fn check(&mut self, hook: &Hook, when: When, outcome: &ShellOutcome) {
-        let name = &hook.command;
+        let name = &hook.label();
         let tool = &self.tool;
         let at = when.as_str();
         if outcome.is_error {
@@ -256,7 +314,7 @@ impl HookRun {
             ));
         } else if outcome.interrupted {
             if !self.runner.as_ref().is_some_and(|r| *r.stop.borrow()) {
-                let secs = hook.timeout_secs.unwrap_or(DEFAULT_TIMEOUT.as_secs());
+                let secs = hook.timeout().as_secs();
                 self.note(format!(
                     "The hook `{name}` ({at} {tool}) did not finish within {secs} s and was stopped."
                 ));
@@ -280,9 +338,11 @@ impl HookRun {
     async fn run(&self, hook: &Hook, when: When, failed: Option<bool>) -> Option<ShellOutcome> {
         let runner = self.runner.as_ref()?;
         let line = self.command_line(hook, when, failed);
-        let timeout = hook
-            .timeout_secs
-            .map_or(DEFAULT_TIMEOUT, Duration::from_secs);
+        let timeout = hook.timeout();
+        let policy = match &hook.bounds {
+            Some(bounds) => bounds.narrow(&runner.policy),
+            None => runner.policy.clone(),
+        };
         let (tx, rx) = watch::channel(false);
         let mut turn = runner.stop.clone();
         let guard = tokio::spawn(async move {
@@ -294,27 +354,18 @@ impl HookRun {
             // Keep the channel open until the hook has been stopped.
             std::future::pending::<()>().await;
         });
-        let outcome = shell::run_in(
-            &runner.sandbox,
-            &runner.policy,
-            &runner.root,
-            &line,
-            |_| {},
-            rx,
-        )
-        .await;
+        let outcome =
+            shell::run_in(&runner.sandbox, &policy, &runner.root, &line, |_| {}, rx).await;
         guard.abort();
         Some(outcome)
     }
 
     /// The shell command that runs `hook`, with the call in its environment.
     fn command_line(&self, hook: &Hook, when: When, failed: Option<bool>) -> String {
+        let folder = hook.bounds.as_ref().map_or(&self.folder, |b| &b.dir);
         let mut vars = vec![
             ("INGENIOUS_HOOK", when.as_str().to_string()),
-            (
-                "INGENIOUS_HOOKS_DIR",
-                self.folder.to_string_lossy().into_owned(),
-            ),
+            ("INGENIOUS_HOOKS_DIR", folder.to_string_lossy().into_owned()),
             ("INGENIOUS_TOOL_NAME", self.tool.clone()),
             ("INGENIOUS_TOOL_INPUT", self.input.to_string()),
         ];
@@ -329,7 +380,7 @@ impl HookRun {
             line.push_str(&format!(" {name}={}", quote(&value)));
         }
         line.push('\n');
-        line.push_str(&resolve(&self.folder, hook.command.trim()));
+        line.push_str(&resolve(folder, hook.command.trim()));
         line
     }
 }
@@ -435,6 +486,7 @@ mod tests {
             tools: vec![],
             command: "./fmt.sh \"$INGENIOUS_FILE\"".into(),
             timeout_secs: None,
+            bounds: None,
         };
         assert_eq!(
             run.command_line(&hook, When::After, Some(false)),
@@ -449,5 +501,63 @@ mod tests {
         assert_eq!(body("no rm here\nExit code: 2"), "no rm here");
         assert_eq!(body("\nExit code: 2"), "");
         assert_eq!(body("Exit code: 0"), "");
+    }
+
+    #[test]
+    fn a_plugin_s_hook_is_bounded_in_time_and_by_its_permissions() {
+        let policy = Policy {
+            writable: vec![PathBuf::from("/project")],
+            network: true,
+            read_only: Vec::new(),
+            docker: None,
+        };
+        let bounds = Bounds {
+            plugin: "notes".into(),
+            dir: PathBuf::from("/plugins/notes"),
+            network: false,
+            write: false,
+        };
+        let narrowed = bounds.narrow(&policy);
+        assert!(!narrowed.network);
+        assert!(narrowed.writable.is_empty());
+        let open = Bounds {
+            network: true,
+            write: true,
+            ..bounds.clone()
+        };
+        assert_eq!(open.narrow(&policy), policy);
+        let offline = Policy {
+            network: false,
+            ..policy.clone()
+        };
+        assert!(
+            !open.narrow(&offline).network,
+            "never more than the session"
+        );
+
+        let hook = Hook {
+            when: When::Before,
+            tools: vec![],
+            command: "'lint'".into(),
+            timeout_secs: Some(600),
+            bounds: Some(bounds),
+        };
+        assert_eq!(hook.timeout(), Duration::from_secs(MAX_PLUGIN_SECS));
+        assert_eq!(hook.label(), "'lint' (plugin notes)");
+
+        let run = HookRun {
+            folder: PathBuf::from("/h"),
+            hooks: Vec::new(),
+            runner: None,
+            tool: "edit".into(),
+            input: json!({}),
+            file: None,
+            notes: Vec::new(),
+        };
+        let line = run.command_line(&hook, When::Before, None);
+        assert!(
+            line.contains("INGENIOUS_HOOKS_DIR='/plugins/notes'"),
+            "{line}"
+        );
     }
 }

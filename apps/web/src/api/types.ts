@@ -1265,6 +1265,49 @@ export type BotEngine = { id: string, name: string,
  */
 available: boolean, };
 
+export type PluginCatalogue = { 
+/**
+ * The registry read, when one is set (`INGENIOUS_REGISTRY`).
+ */
+registry: string | null, 
+/**
+ * Why the registry could not be read.
+ */
+problem: string | null, plugins: Array<CataloguePlugin>, };
+
+export type CataloguePlugin = { 
+/**
+ * Its package id.
+ */
+id: string, name: string, description: string, 
+/**
+ * Its newest version.
+ */
+version: string, 
+/**
+ * What it asks to be allowed to do.
+ */
+permissions: Array<string>, 
+/**
+ * The version installed, if any.
+ */
+installed: string | null, 
+/**
+ * Installed and not switched off.
+ */
+enabled: boolean, 
+/**
+ * Installed, switched on, with every permission granted, and its
+ * integrity checked, so it loads.
+ */
+loaded: boolean, };
+
+export type InstallPluginRequest = { 
+/**
+ * Accept a package no trusted key signed.
+ */
+allow_unsigned: boolean, };
+
 export type CreateBotRoutine = { name: string, prompt: string, rule: ScheduleRule, };
 
 export type ResponderRule = { keyword: string, bot_id: string, };
@@ -2709,7 +2752,20 @@ error: string | null, tools: Array<ExtensionToolInfo>,
 /**
  * The model providers it adds.
  */
-providers: Array<PluginProvider>, };
+providers: Array<PluginProvider>, 
+/**
+ * What its package manifest says it may do; its hooks get no more
+ * (#525).
+ */
+permissions: Array<string>, 
+/**
+ * `id@version` when it carries a package manifest.
+ */
+package: string | null, 
+/**
+ * How many hooks it runs around tool calls.
+ */
+hooks: number, };
 
 export type PluginProvider = { 
 /**

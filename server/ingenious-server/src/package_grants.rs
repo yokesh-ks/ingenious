@@ -1,7 +1,8 @@
 //! Installed packages and the permissions the user grants them (PRD 2.0
 //! §4.1, §5 Policy, §15 Settings → Extensions): the list with each
 //! permission's answer, the answer itself, which can be taken back, the
-//! switch that turns a package on or off, and uninstalling.
+//! switch that turns a package on or off, and uninstalling. Each change
+//! reloads the plugins, so a plugin package (#525) starts or stops at once.
 
 use std::sync::Arc;
 
@@ -56,26 +57,26 @@ async fn answer(
     Path((id, permission)): Path<(String, String)>,
     Json(body): Json<GrantRequest>,
 ) -> ApiResult<InstalledPackage> {
-    Ok(Json(
-        packages::answer(
-            &state.db,
-            &installed_dir(),
-            &id,
-            &permission,
-            body.granted,
-            now_ms(),
-        )
-        .await?,
-    ))
+    let answered = packages::answer(
+        &state.db,
+        &installed_dir(),
+        &id,
+        &permission,
+        body.granted,
+        now_ms(),
+    )
+    .await?;
+    crate::extensions::load_plugins(&state).await;
+    Ok(Json(answered))
 }
 
 async fn revoke(
     State(state): State<Arc<AppState>>,
     Path((id, permission)): Path<(String, String)>,
 ) -> ApiResult<InstalledPackage> {
-    Ok(Json(
-        packages::revoke(&state.db, &installed_dir(), &id, &permission).await?,
-    ))
+    let revoked = packages::revoke(&state.db, &installed_dir(), &id, &permission).await?;
+    crate::extensions::load_plugins(&state).await;
+    Ok(Json(revoked))
 }
 
 async fn enable(
@@ -83,18 +84,19 @@ async fn enable(
     Path(id): Path<String>,
     Json(body): Json<EnableRequest>,
 ) -> ApiResult<InstalledPackage> {
-    Ok(Json(
-        packages::set_enabled(&state.db, &installed_dir(), &id, body.enabled, now_ms()).await?,
-    ))
+    let package =
+        packages::set_enabled(&state.db, &installed_dir(), &id, body.enabled, now_ms()).await?;
+    crate::extensions::load_plugins(&state).await;
+    Ok(Json(package))
 }
 
 async fn uninstall(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> ApiResult<PackageList> {
-    Ok(Json(
-        packages::uninstall(&state.db, &installed_dir(), &id).await?,
-    ))
+    let list = packages::uninstall(&state.db, &installed_dir(), &id).await?;
+    crate::extensions::load_plugins(&state).await;
+    Ok(Json(list))
 }
 
 #[cfg(test)]

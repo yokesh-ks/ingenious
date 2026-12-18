@@ -39,6 +39,7 @@ mod packages_cli;
 mod pairing;
 mod pdf_text;
 mod playbook_runs;
+mod plugin_catalogue;
 mod preview;
 mod projects;
 mod remote;

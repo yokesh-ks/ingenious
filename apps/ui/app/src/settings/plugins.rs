@@ -13,6 +13,24 @@ use crate::i18n::{t, tf};
 const ERROR_TEXT: &str = "whitespace-pre-wrap text-xs text-destructive";
 const OLD_ERROR_TEXT: &str = "whitespace-pre-wrap text-xs text-muted-foreground";
 
+/// What a plugin's hooks run with: how many, and the permissions that
+/// bound them.
+pub fn hooks_text(permissions: &[String], hooks: u32) -> String {
+    let may: Vec<String> = permissions
+        .iter()
+        .map(|p| super::extensions::permission_text(p))
+        .collect();
+    let may = if may.is_empty() {
+        t("settings.pluginsSection.hooksNothing")
+    } else {
+        may.join(", ")
+    };
+    tf(
+        "settings.pluginsSection.hooks",
+        &[("count", &hooks.to_string()), ("permissions", &may)],
+    )
+}
+
 /// The page's opening line, with the folder written in as code.
 pub fn intro(folder: &str) -> String {
     tf("settings.pluginsSection.intro", &[("folder", folder)])
@@ -54,6 +72,14 @@ pub fn PluginsSection() -> Element {
                             p { class: "text-xs text-muted-foreground", "{plugin.description}" }
                         }
                         p { class: "truncate font-mono text-xs text-muted-foreground", "{plugin.path}" }
+                        if let Some(package) = plugin.package.as_deref() {
+                            p { class: "text-xs text-muted-foreground",
+                                {tf("settings.pluginsSection.package", &[("package", package)])}
+                            }
+                        }
+                        if plugin.hooks > 0 {
+                            p { class: "text-xs text-muted-foreground", {hooks_text(&plugin.permissions, plugin.hooks)} }
+                        }
                     }
                     if let Some((bad, text)) = error {
                         p { class: if bad { ERROR_TEXT } else { OLD_ERROR_TEXT }, "{text}" }
@@ -98,6 +124,7 @@ pub fn PluginsSection() -> Element {
                     {rows.iter().cloned()}
                 }
             }
+            super::plugin_catalogue::PluginCatalogueSection {}
         }
     }
 }
@@ -116,5 +143,15 @@ mod tests {
                 .any(|(code, part)| *code && part == "/home/me/.ingenious/plugins")
         );
         assert!(!text.contains("<folder>"));
+    }
+
+    #[test]
+    fn hooks_say_what_they_may_do() {
+        let text = hooks_text(&["network".into()], 2);
+        assert!(
+            text.contains('2')
+                && text.contains(&super::super::extensions::permission_text("network"))
+        );
+        assert!(hooks_text(&[], 1).contains(&t("settings.pluginsSection.hooksNothing")));
     }
 }

@@ -69,3 +69,36 @@ model, not a command the model asked for, and it needs the network.
   a plugin that fails to reload keeps its earlier version in use.
 - A provider plugin is trusted like the server itself, since it runs
   unconfined; only its tools' calls are approved and sandboxed.
+
+## Amendment: package manifests, bounded hooks and a catalogue (#525)
+
+Ingenious 2.0 (PRD 2.0 §4, §9) keeps the folder and the program model and
+adds three things:
+
+- A plugin may carry the package manifest every package has,
+  `ingenious.package.json`. Its name, description, version and permissions
+  then come from there. Its capabilities must include `tool` for tools and
+  hooks and `provider` for providers, or the plugin does not load.
+- `plugin.json` may list `hooks`, run before or after tool calls like the
+  user's own `hooks.json` hooks. A plugin's hook runs under the session's
+  sandbox narrowed to the plugin's permissions: the network only when it
+  declares `network`, writing only when it declares `fs.write`, and for at
+  most 30 seconds (10 when it sets no `timeout_secs`). A plugin with no
+  package manifest declares nothing, so its hooks run offline and
+  read-only.
+- A plugin can be installed as a package from the registry that
+  `INGENIOUS_REGISTRY` names: Settings → Plugins lists the registry's
+  packages that add a plugin, with what each asks for. Installing checks
+  the archive's integrity and its signature against the trusted keys
+  (an unsigned one only when the user ticks the box). An installed plugin
+  loads like any package (#430): once switched on with every permission
+  granted, and only while its files still match the kept archive. One
+  that fails that check stops at once; no earlier version stays in use.
+  Switching it, answering its permissions and uninstalling it reload the
+  plugins.
+
+The last consequence above changes: plugins can now be installed from a
+catalogue as well as by putting a folder in place. A package plugin's id
+is its package id with every character a tool name cannot hold made `-`.
+A plugin package names `plugin.json` among its entry points, for example
+`"entrypoints": { "plugin": "plugin.json" }`.

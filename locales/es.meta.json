@@ -8109,6 +8109,74 @@
       "source": "5afcaa918bbb91b2",
       "status": "draft"
     },
+    "settings.pluginCatalogue.about": {
+      "source": "a0e08f82652d47a0",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.allowUnsigned": {
+      "source": "0b320128ca18417b",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.asksFor": {
+      "source": "5e33a6c0ee76570a",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.empty": {
+      "source": "43daf31f96d83675",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.install": {
+      "source": "6196153c4b0c1ea0",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.installing": {
+      "source": "57356674e9b5ec74",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.loaded": {
+      "source": "7444e2825b4c29cd",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.loading": {
+      "source": "ba1951bb10ed3907",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.noPermissions": {
+      "source": "2b504df7c7989323",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.noRegistry": {
+      "source": "35f9ab84cdcc9db9",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.notInstalled": {
+      "source": "8e932ce6dc84b346",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.off": {
+      "source": "74f4b12014bd47c2",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.title": {
+      "source": "3ba8106979c736ef",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.version": {
+      "source": "40088f009eca1fb1",
+      "status": "draft"
+    },
+    "settings.pluginCatalogue.waiting": {
+      "source": "50c456d524e64446",
+      "status": "draft"
+    },
+    "settings.pluginsSection.hooks": {
+      "source": "e50517e681b16a58",
+      "status": "draft"
+    },
+    "settings.pluginsSection.hooksNothing": {
+      "source": "fdcd16370d7767dd",
+      "status": "draft"
+    },
     "settings.pluginsSection.intro": {
       "source": "ff09b00fed7043fb",
       "status": "draft"
@@ -8131,6 +8199,10 @@
     },
     "settings.pluginsSection.noPluginsYet": {
       "source": "d3f06fc487344b2a",
+      "status": "draft"
+    },
+    "settings.pluginsSection.package": {
+      "source": "01239432d7b178a4",
       "status": "draft"
     },
     "settings.pluginsSection.plugins": {

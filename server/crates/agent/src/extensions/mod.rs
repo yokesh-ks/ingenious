@@ -140,6 +140,13 @@ pub struct PluginStatus {
     pub dir: PathBuf,
     pub status: Status,
     pub providers: Vec<PluginProviderInfo>,
+    /// What its package manifest says it may do (#525).
+    pub permissions: Vec<String>,
+    /// Its package id and version, when it was installed as a package or
+    /// carries a package manifest.
+    pub package: Option<(String, String)>,
+    /// How many hooks it runs.
+    pub hooks: usize,
 }
 
 /// A model provider a plugin adds, as Settings shows it.
@@ -163,6 +170,9 @@ struct PluginEntry {
 #[derive(Default)]
 struct PluginState {
     folder: Option<PathBuf>,
+    /// The plugins installed as packages that may load (#525): package id,
+    /// folder, and why one may not, such as a failed integrity check.
+    packages: Vec<(String, PathBuf, Option<String>)>,
     entries: BTreeMap<String, PluginEntry>,
     /// Where plugins' model providers are registered, once set.
     registry: Option<Providers>,
@@ -379,6 +389,25 @@ impl Extensions {
         state.registered.iter().cloned().collect()
     }
 
+    /// Loads these plugins installed as packages too, from the next
+    /// [`Extensions::load_plugins`] (#525): each package's id, folder and
+    /// why it may not load.
+    pub fn set_package_plugins(&self, packages: Vec<(String, PathBuf, Option<String>)>) {
+        self.plugins.lock().unwrap().packages = packages;
+    }
+
+    /// The hooks of every loaded plugin, in plugin order, bounded by each
+    /// plugin's permissions (#525).
+    pub fn plugin_hooks(&self) -> Vec<crate::hooks::Hook> {
+        let state = self.plugins.lock().unwrap();
+        state
+            .entries
+            .values()
+            .filter_map(|entry| entry.plugin.as_ref())
+            .flat_map(plugins::Plugin::runner_hooks)
+            .collect()
+    }
+
     /// The folder plugins are loaded from, once set.
     pub fn plugin_folder(&self) -> Option<PathBuf> {
         self.plugins.lock().unwrap().folder.clone()
@@ -389,19 +418,37 @@ impl Extensions {
     /// is dropped. A plugin that fails to load adds no tools; one that
     /// loaded before keeps its earlier version in use, with the reason.
     pub async fn load_plugins(&self) -> Vec<PluginStatus> {
-        let Some(folder) = self.plugin_folder() else {
-            return Vec::new();
+        let (folder, packages) = {
+            let state = self.plugins.lock().unwrap();
+            (state.folder.clone(), state.packages.clone())
         };
-        let found = tokio::task::spawn_blocking(move || plugins::load_folder(&folder))
-            .await
-            .unwrap_or_default();
+        if folder.is_none() && packages.is_empty() {
+            return Vec::new();
+        }
+        let found = tokio::task::spawn_blocking(move || {
+            let mut found = folder
+                .map(|folder| plugins::load_folder(&folder))
+                .unwrap_or_default();
+            // A package plugin never replaces one copied in by hand.
+            for package in plugins::load_packages(&packages) {
+                if !found.iter().any(|f| f.id == package.id) {
+                    found.push(package);
+                }
+            }
+            found
+        })
+        .await
+        .unwrap_or_default();
         {
             let mut state = self.plugins.lock().unwrap();
             let mut before = std::mem::take(&mut state.entries);
             state.entries = found
                 .into_iter()
                 .map(|found| {
-                    let earlier = before.remove(&found.id).and_then(|e| e.plugin);
+                    let earlier = before
+                        .remove(&found.id)
+                        .and_then(|e| e.plugin)
+                        .filter(|_| !found.refused);
                     let entry = match (found.loaded, earlier) {
                         (Ok(plugin), _) => PluginEntry {
                             dir: found.dir,
@@ -476,6 +523,13 @@ impl Extensions {
                             .collect()
                     })
                     .unwrap_or_default(),
+                permissions: entry
+                    .plugin
+                    .as_ref()
+                    .map(|p| p.permissions.clone())
+                    .unwrap_or_default(),
+                package: entry.plugin.as_ref().and_then(|p| p.package.clone()),
+                hooks: entry.plugin.as_ref().map_or(0, |p| p.hooks.len()),
             })
             .collect()
     }

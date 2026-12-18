@@ -2946,6 +2946,52 @@ pub struct Plugin {
     pub tools: Vec<ExtensionToolInfo>,
     /// The model providers it adds.
     pub providers: Vec<PluginProvider>,
+    /// What its package manifest says it may do; its hooks get no more
+    /// (#525).
+    pub permissions: Vec<String>,
+    /// `id@version` when it carries a package manifest.
+    pub package: Option<String>,
+    /// How many hooks it runs around tool calls.
+    #[ts(type = "number")]
+    pub hooks: u32,
+}
+
+/// The plugins a package registry offers (#525), with what is installed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PluginCatalogue {
+    /// The registry read, when one is set (`INGENIOUS_REGISTRY`).
+    pub registry: Option<String>,
+    /// Why the registry could not be read.
+    pub problem: Option<String>,
+    pub plugins: Vec<CataloguePlugin>,
+}
+
+/// One plugin package in the catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CataloguePlugin {
+    /// Its package id.
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// Its newest version.
+    pub version: String,
+    /// What it asks to be allowed to do.
+    pub permissions: Vec<String>,
+    /// The version installed, if any.
+    pub installed: Option<String>,
+    /// Installed and not switched off.
+    pub enabled: bool,
+    /// Installed, switched on, with every permission granted, and its
+    /// integrity checked, so it loads.
+    pub loaded: bool,
+}
+
+/// Installs a plugin from the catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct InstallPluginRequest {
+    /// Accept a package no trusted key signed.
+    #[serde(default)]
+    pub allow_unsigned: bool,
 }
 
 /// A model provider a plugin adds; its models join the model catalogue.
@@ -3288,6 +3334,9 @@ pub fn typescript_bindings() -> String {
         Bot::decl(&cfg),
         SaveBot::decl(&cfg),
         BotEngine::decl(&cfg),
+        PluginCatalogue::decl(&cfg),
+        CataloguePlugin::decl(&cfg),
+        InstallPluginRequest::decl(&cfg),
         CreateBotRoutine::decl(&cfg),
         ResponderRule::decl(&cfg),
         BotChannel::decl(&cfg),
