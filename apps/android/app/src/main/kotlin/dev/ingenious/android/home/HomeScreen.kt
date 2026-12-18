@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,10 @@ fun HomeScreen(container: AppContainer, pairing: Pairing) {
     val screens = (link as? Link.Connected)?.screens.orEmpty().filter { it in implemented }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val current = screens.firstOrNull { it.name == selected }
+    val opening by container.opening.collectAsStateWithLifecycle()
+    LaunchedEffect(opening, screens) {
+        if (opening != null && Screen.Inbox in screens) selected = Screen.Inbox.name
+    }
 
     Scaffold(
         topBar = {
@@ -94,7 +99,7 @@ fun HomeScreen(container: AppContainer, pairing: Pairing) {
             if (current == null || connection == null) {
                 Overview(pairing, link, onForget = container.pairings::clear)
             } else {
-                ScreenContent(current, container, connection!!)
+                ScreenContent(current, container, connection!!, open = { screen -> if (screen in screens) selected = screen.name })
             }
         }
     }

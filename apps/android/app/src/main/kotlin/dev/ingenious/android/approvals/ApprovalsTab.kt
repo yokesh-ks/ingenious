@@ -119,7 +119,7 @@ private fun PendingList(
     }
 }
 
-private fun relative(at: Long): String =
+internal fun relative(at: Long): String =
     DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 
 /**
@@ -127,7 +127,7 @@ private fun relative(at: Long): String =
  * wants to do, so the phone never answers blind.
  */
 @Composable
-private fun ApprovalDetail(container: AppContainer, connection: Connection, item: InboxItem, onDone: () -> Unit) {
+internal fun ApprovalDetail(container: AppContainer, connection: Connection, item: InboxItem, onDone: () -> Unit) {
     val sessionId = item.sessionId ?: return
     val callId = item.callId ?: return
     val pairing = connection.pairing

@@ -385,6 +385,54 @@
       "source": "74e7e2cd0bfc02c2",
       "status": "draft"
     },
+    "android.inbox.empty": {
+      "source": "97683f1ee33fc993",
+      "status": "draft"
+    },
+    "android.inbox.kind.agentQuestion": {
+      "source": "118ebd3bcf37339e",
+      "status": "draft"
+    },
+    "android.inbox.kind.approvalRequested": {
+      "source": "37c73e22546fef55",
+      "status": "draft"
+    },
+    "android.inbox.kind.capture": {
+      "source": "de31c4647341aa9a",
+      "status": "draft"
+    },
+    "android.inbox.kind.reviewCompleted": {
+      "source": "5e7f153bec14f74d",
+      "status": "draft"
+    },
+    "android.inbox.kind.routineDelivered": {
+      "source": "0f01a4502983d603",
+      "status": "draft"
+    },
+    "android.inbox.kind.runFailed": {
+      "source": "f6fbda5508d1c93f",
+      "status": "draft"
+    },
+    "android.inbox.kind.runFinished": {
+      "source": "5f6adf04766594c0",
+      "status": "draft"
+    },
+    "android.inbox.kind.scanCompleted": {
+      "source": "55ee66a43ee07786",
+      "status": "draft"
+    },
+    "android.inbox.kind.usageAlert": {
+      "source": "f5124055ad996916",
+      "status": "draft"
+    },
+    "android.inbox.loading": {
+      "source": "1467b0b808333788",
+      "status": "draft"
+    },
+    "android.inbox.readAll": {
+      "source": "978e956f5e3073c9",
+      "status": "draft"
+    },
     "android.overview.granted": {
       "source": "269e151d0e29926b",
       "status": "draft"

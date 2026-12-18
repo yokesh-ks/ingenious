@@ -8,6 +8,7 @@ import dev.ingenious.android.data.OkHttpTransport
 import dev.ingenious.android.data.PairingStore
 import dev.ingenious.core.Connection
 import dev.ingenious.core.Http
+import dev.ingenious.core.InboxItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,9 @@ class AppContainer(app: Application) {
      * or null before pairing.
      */
     val connection: StateFlow<Connection?> = live
+
+    /** An inbox event a notification asked to open (#592), until the Inbox tab takes it. */
+    val opening = MutableStateFlow<InboxItem?>(null)
 
     init {
         scope.launch {
