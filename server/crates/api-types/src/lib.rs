@@ -7,6 +7,7 @@ mod customers;
 mod export;
 mod inbox;
 mod logs;
+mod model_stats;
 mod onboarding;
 mod packages;
 mod pairing;
@@ -41,6 +42,7 @@ pub use customers::*;
 pub use export::*;
 pub use inbox::*;
 pub use logs::*;
+pub use model_stats::*;
 pub use onboarding::*;
 pub use packages::*;
 pub use pairing::*;
@@ -3557,6 +3559,8 @@ pub fn typescript_bindings() -> String {
         ProjectRules::decl(&cfg),
         MemorySettings::decl(&cfg),
         ImpactSettings::decl(&cfg),
+        ModelStat::decl(&cfg),
+        ModelStats::decl(&cfg),
         Widget::decl(&cfg),
         WidgetSettings::decl(&cfg),
         SaveWidgetSettings::decl(&cfg),

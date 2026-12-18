@@ -33,6 +33,7 @@ mod local_memory;
 mod logs;
 mod mcp_server;
 mod memory_feed;
+mod model_stats;
 mod onboarding;
 mod package_grants;
 mod packages_cli;
@@ -306,6 +307,7 @@ async fn main() -> anyhow::Result<()> {
     // Spend caps that warn near the cap and hold agents at it (#559).
     let budget = budget::Budget::load(&state).await;
     budget::spawn(state.clone(), budget.clone());
+    model_stats::spawn(state.clone());
     // RAM and GPU memory beside the local model runtimes (#560).
     let local = Arc::new(local_memory::Local::default());
     local_memory::spawn(state.clone(), local.clone());

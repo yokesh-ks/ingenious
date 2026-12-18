@@ -2909,6 +2909,22 @@ export type ImpactSettings = {
  */
 threshold: number, };
 
+export type ModelStat = { provider: string, model: string, 
+/**
+ * Whether it runs on this computer, through Ollama.
+ */
+local: boolean, calls: number, input: number, output: number, cache_read: number, cache_write: number, 
+/**
+ * Mean step start to the settled reply, over the calls that measured it.
+ */
+avg_latency_ms: number | null, 
+/**
+ * Mean step start to the first streamed token.
+ */
+avg_first_token_ms: number | null, };
+
+export type ModelStats = { days: number, models: Array<ModelStat>, };
+
 export type Widget = { "kind": "calculator", expression: string, result: string, } | { "kind": "weather", location: string, temperature_c: number, condition: string, } | { "kind": "stock", symbol: string, price: number, change_percent: number | null, } | { "kind": "unavailable", widget: string, };
 
 export type WidgetSettings = { 

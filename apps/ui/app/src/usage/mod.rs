@@ -9,6 +9,7 @@ mod board;
 mod budget;
 mod history;
 mod local;
+mod models;
 pub mod tray;
 
 use components::icon::{Icon, IconType};
@@ -334,6 +335,7 @@ pub fn UsagePage() -> Element {
             if let Load::Ready(past) = &past {
                 history::HistorySection { history: past.clone() }
             }
+            models::ModelStatsSection {}
         }
     }
 }

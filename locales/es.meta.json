@@ -2961,6 +2961,10 @@
       "source": "fe4d18083353df7b",
       "status": "draft"
     },
+    "hostError.statsDaysInvalid": {
+      "source": "d15263524b26a6a3",
+      "status": "draft"
+    },
     "hostError.toolsetUnknown": {
       "source": "a90197ba17489111",
       "status": "draft"
@@ -10899,6 +10903,50 @@
     },
     "usage.meter.tokenPass": {
       "source": "2bc75a0744615b24",
+      "status": "draft"
+    },
+    "usage.models.calls": {
+      "source": "b09705a10f6e70ce",
+      "status": "draft"
+    },
+    "usage.models.firstToken": {
+      "source": "39d671eaf76b2f67",
+      "status": "draft"
+    },
+    "usage.models.latency": {
+      "source": "681c480a930d955a",
+      "status": "draft"
+    },
+    "usage.models.local": {
+      "source": "e9b1fec72ffd8f48",
+      "status": "draft"
+    },
+    "usage.models.model": {
+      "source": "5da52af9b083c29a",
+      "status": "draft"
+    },
+    "usage.models.month": {
+      "source": "26156a5bcb44ac99",
+      "status": "draft"
+    },
+    "usage.models.none": {
+      "source": "a86bb9de5af7e89c",
+      "status": "draft"
+    },
+    "usage.models.title": {
+      "source": "7af9c72c84dd1ef9",
+      "status": "draft"
+    },
+    "usage.models.tokensIn": {
+      "source": "b21653daffec350a",
+      "status": "draft"
+    },
+    "usage.models.tokensOut": {
+      "source": "baefdf20faccfcc3",
+      "status": "draft"
+    },
+    "usage.models.week": {
+      "source": "d636599a979f0d59",
       "status": "draft"
     },
     "usage.page.about": {

@@ -101,6 +101,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::checkpoints::router())
         .merge(crate::web_fetch::router())
         .merge(crate::widgets::router())
+        .merge(crate::model_stats::router())
         .merge(crate::code_index::router())
         .merge(crate::work_items::router())
         .merge(crate::work_automations::router())

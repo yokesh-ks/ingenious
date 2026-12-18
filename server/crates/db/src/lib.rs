@@ -12,6 +12,7 @@ pub mod customers;
 pub mod devices;
 pub mod execution;
 pub mod inbox;
+pub mod model_calls;
 pub mod packages;
 pub mod playbook_runs;
 pub mod remote;
