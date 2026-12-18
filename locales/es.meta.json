@@ -637,6 +637,50 @@
       "source": "345be9d2d7ce0228",
       "status": "draft"
     },
+    "android.terminal.closed": {
+      "source": "a314cea97a46e35b",
+      "status": "draft"
+    },
+    "android.terminal.exited": {
+      "source": "361615aba7975670",
+      "status": "draft"
+    },
+    "android.terminal.interrupt": {
+      "source": "e73f5426265ca8da",
+      "status": "draft"
+    },
+    "android.terminal.open": {
+      "source": "62c75c025c5c6db1",
+      "status": "draft"
+    },
+    "android.terminal.placeholder": {
+      "source": "8bea2885ff2d1272",
+      "status": "draft"
+    },
+    "android.terminal.reconnect": {
+      "source": "31853dc46cf19846",
+      "status": "draft"
+    },
+    "android.terminal.send": {
+      "source": "57adf424d57c8a0f",
+      "status": "draft"
+    },
+    "android.terminal.sendFailed": {
+      "source": "af4d6095de2508cb",
+      "status": "draft"
+    },
+    "android.terminal.stopTyping": {
+      "source": "77fdeb8ce3112d5c",
+      "status": "draft"
+    },
+    "android.terminal.title": {
+      "source": "62c75c025c5c6db1",
+      "status": "draft"
+    },
+    "android.terminal.type": {
+      "source": "d2223afb7d6b100d",
+      "status": "draft"
+    },
     "android.usage.account.named": {
       "source": "ed75bd1534f62be2",
       "status": "draft"

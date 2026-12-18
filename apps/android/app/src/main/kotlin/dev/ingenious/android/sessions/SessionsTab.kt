@@ -133,7 +133,15 @@ private fun SessionDetail(container: AppContainer, connection: Connection, id: S
     val feed by session.feed.collectAsStateWithLifecycle()
     val link by connection.state.collectAsStateWithLifecycle()
     // Read from the link, so the Stop button follows a grant that changes while the page is open.
-    val mayControl = (link as? Link.Connected)?.granted?.contains(Capability.WorkbenchControl) == true
+    val granted = (link as? Link.Connected)?.granted.orEmpty()
+    val mayControl = Capability.WorkbenchControl in granted
+    // The host serves a terminal only to a phone with the terminal grant.
+    val mayOpenTerminal = Capability.Terminal in granted
+    var showTerminal by remember(id) { mutableStateOf(false) }
+    if (showTerminal && mayOpenTerminal) {
+        TerminalView(container, connection, id, onBack = { showTerminal = false })
+        return
+    }
     var stopping by remember(id) { mutableStateOf(false) }
     var stopFailed by remember(id) { mutableStateOf(false) }
     LaunchedEffect(transcript.running) { if (!transcript.running) stopping = false }
@@ -147,6 +155,9 @@ private fun SessionDetail(container: AppContainer, connection: Connection, id: S
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            if (mayOpenTerminal) {
+                TextButton(onClick = { showTerminal = true }) { Text(tr(R.string.android_terminal_open)) }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
