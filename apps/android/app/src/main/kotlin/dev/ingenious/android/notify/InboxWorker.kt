@@ -26,6 +26,8 @@ class InboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val container = (applicationContext as IngeniousApp).container
         val pairing = container.pairings.pairing.value ?: return Result.success()
+        // Anything queued offline goes first (#595).
+        if (container.queue.items.value.isNotEmpty()) container.queue.flush(container.http, pairing)
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val state = prefs.getString(STATE, null)
             ?.let { runCatching { Json.decodeFromString(NotifyState.serializer(), it) }.getOrNull() }

@@ -134,6 +134,8 @@ class ChatSession(
     private val pairing: Pairing,
     val id: String,
     private val backoff: Backoff = Backoff(),
+    /** Where a message goes when the host can't be reached (#595); null sends or fails at once. */
+    private val queue: OfflineQueue? = null,
 ) {
     private val current = MutableStateFlow(Transcript())
     val transcript: StateFlow<Transcript> = current
@@ -177,13 +179,23 @@ class ChatSession(
         }
     }
 
-    /** Sends a message, showing it at once and taking it back if the host refuses it. */
+    /**
+     * Sends a message, showing it at once and taking it back if the host
+     * refuses it. With a [queue], a message the host can't be reached for
+     * is queued instead and the result is [Outcome.Ok].
+     */
     suspend fun send(text: String): Outcome<Unit> {
         val message = text.trim()
         if (message.isEmpty()) return Outcome.Ok(Unit)
         current.update { it.sent(message) }
         val result = sendMessage(http, pairing, id, message)
-        if (result is Outcome.Failed) current.update { it.unsent(message) }
+        if (result is Outcome.Failed) {
+            current.update { it.unsent(message) }
+            if (result.failure == ChatFailure.Unreachable && queue != null) {
+                queue.addMessage(id, message)
+                return Outcome.Ok(Unit)
+            }
+        }
         return result
     }
 }

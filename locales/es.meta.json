@@ -541,6 +541,46 @@
       "source": "54bb9006886f13ee",
       "status": "draft"
     },
+    "android.queue.answerQueued": {
+      "source": "e7f64d60e1e1be9f",
+      "status": "draft"
+    },
+    "android.queue.cancel": {
+      "source": "2ceb11be2290bb1b",
+      "status": "draft"
+    },
+    "android.queue.dismiss": {
+      "source": "12d6dde9b30c3093",
+      "status": "draft"
+    },
+    "android.queue.notice.answerNotAllowed": {
+      "source": "fa565eb6c4ad7697",
+      "status": "draft"
+    },
+    "android.queue.notice.answerRefused": {
+      "source": "147d787911dfdc0c",
+      "status": "draft"
+    },
+    "android.queue.notice.answerStale": {
+      "source": "f7f280af978da264",
+      "status": "draft"
+    },
+    "android.queue.notice.messageGone": {
+      "source": "6afb899f0ea3bc90",
+      "status": "draft"
+    },
+    "android.queue.notice.messageNotAllowed": {
+      "source": "a515dfd455d000d6",
+      "status": "draft"
+    },
+    "android.queue.notice.messageRefused": {
+      "source": "40b44ee52e6ce301",
+      "status": "draft"
+    },
+    "android.queue.waiting": {
+      "source": "5773b1339a9ca8ba",
+      "status": "draft"
+    },
     "android.sessions.back": {
       "source": "a2996c00e736ce41",
       "status": "draft"

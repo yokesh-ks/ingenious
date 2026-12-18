@@ -50,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ingenious.android.AppContainer
 import dev.ingenious.android.R
+import dev.ingenious.android.queue.QueueNotices
 import dev.ingenious.android.ui.tr
 import dev.ingenious.core.Capability
 import dev.ingenious.core.Link
@@ -106,6 +107,7 @@ fun HomeScreen(container: AppContainer, pairing: Pairing) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            QueueNotices(container.queue)
             if (current == null || connection == null) {
                 Overview(pairing, link, onForget = container.pairings::clear)
             } else {

@@ -40,9 +40,10 @@ import dev.ingenious.android.ui.tr
 import dev.ingenious.core.ChatFailure
 import dev.ingenious.core.ChatSession
 import dev.ingenious.core.Connection
+import dev.ingenious.core.Delivery
 import dev.ingenious.core.InboxItem
 import dev.ingenious.core.Outcome
-import dev.ingenious.core.answerApproval
+import dev.ingenious.core.answer
 import dev.ingenious.core.listPendingApprovals
 import dev.ingenious.core.markInboxRead
 import kotlinx.coroutines.launch
@@ -142,6 +143,7 @@ internal fun ApprovalDetail(container: AppContainer, connection: Connection, ite
     val stale = tr(R.string.android_approvals_stale)
     val scope = rememberCoroutineScope()
     var failure by remember { mutableStateOf<ChatFailure?>(null) }
+    var queuedAnswer by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -155,9 +157,14 @@ internal fun ApprovalDetail(container: AppContainer, connection: Connection, ite
                 problem = null
                 failure = null
                 scope.launch {
-                    when (val result = answerApproval(container.http, pairing, sessionId, callId, decision)) {
-                        is Outcome.Ok -> onDone()
-                        is Outcome.Failed -> if (result.failure == ChatFailure.Gone) {
+                    when (val result = container.queue.answer(container.http, pairing, sessionId, callId, decision)) {
+                        Delivery.Sent -> onDone()
+                        // Kept busy: the answer is on its way and can't be given twice.
+                        Delivery.Queued -> {
+                            queuedAnswer = true
+                            return@launch
+                        }
+                        is Delivery.Failed -> if (result.failure == ChatFailure.Gone) {
                             markInboxRead(container.http, pairing, item.id)
                             problem = stale
                         } else {
@@ -170,6 +177,7 @@ internal fun ApprovalDetail(container: AppContainer, connection: Connection, ite
             seen -> Text(tr(R.string.android_approvals_answered))
             else -> Text(tr(R.string.android_approvals_reading))
         }
+        if (queuedAnswer) Text(tr(R.string.android_queue_answerQueued))
         val message = problem ?: failure?.let { failureText(it, pairing.host) }
         if (message != null) {
             Text(

@@ -41,21 +41,25 @@ import dev.ingenious.android.ui.failureText
 import dev.ingenious.android.ui.tr
 import dev.ingenious.core.ChatFailure
 import dev.ingenious.core.ChatSession
+import dev.ingenious.core.Delivery
 import dev.ingenious.core.Connection
 import dev.ingenious.core.Entry
 import dev.ingenious.core.Feed
 import dev.ingenious.core.Outcome
-import dev.ingenious.core.answerApproval
+import dev.ingenious.core.QueuedMessage
+import dev.ingenious.core.answer
 import kotlinx.coroutines.launch
 
 /** One open chat: its replies as they stream, and a box to answer in (#588). */
 @Composable
 fun ChatView(container: AppContainer, connection: Connection, id: String, onBack: () -> Unit) {
     val host = connection.pairing.host
-    val session = remember(id) { ChatSession(container.http, connection.pairing, id) }
+    val session = remember(id) { ChatSession(container.http, connection.pairing, id, queue = container.queue) }
     LaunchedEffect(session) { session.run() }
     val transcript by session.transcript.collectAsStateWithLifecycle()
     val feed by session.feed.collectAsStateWithLifecycle()
+    val queuedItems by container.queue.items.collectAsStateWithLifecycle()
+    val queued = queuedItems.filterIsInstance<QueuedMessage>().filter { it.session == id }
     var draft by rememberSaveable(id) { mutableStateOf("") }
     var sendFailure by remember { mutableStateOf<ChatFailure?>(null) }
     var answering by remember { mutableStateOf(false) }
@@ -101,8 +105,16 @@ fun ChatView(container: AppContainer, connection: Connection, id: String, onBack
                             answering = true
                             sendFailure = null
                             scope.launch {
-                                val result = answerApproval(container.http, connection.pairing, id, request.callId, decision)
-                                if (result is Outcome.Failed && result.failure != ChatFailure.Gone) sendFailure = result.failure
+                                val result = container.queue.answer(
+                                    container.http,
+                                    connection.pairing,
+                                    id,
+                                    request.callId,
+                                    decision,
+                                )
+                                if (result is Delivery.Failed && result.failure != ChatFailure.Gone) {
+                                    sendFailure = result.failure
+                                }
                                 answering = false
                             }
                         },
@@ -111,6 +123,19 @@ fun ChatView(container: AppContainer, connection: Connection, id: String, onBack
                 } else {
                     EntryView(entry)
                 }
+            }
+        }
+        for (message in queued) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tr(R.string.android_queue_waiting, "text" to message.text),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { container.queue.remove(message.id) }) { Text(tr(R.string.android_queue_cancel)) }
             }
         }
         sendFailure?.let {
