@@ -252,3 +252,14 @@ pub struct SecurityScenario {
     pub title: String,
     pub brief: String,
 }
+
+/// Opens a repository's Security Bot (`POST /api/security/bot`, PRD 2.0
+/// §13, #552): name the repository, or a finding to ask the bot about in
+/// its chat.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AskSecurityBot {
+    #[serde(default)]
+    pub repo: Option<String>,
+    #[serde(default)]
+    pub finding_id: Option<String>,
+}

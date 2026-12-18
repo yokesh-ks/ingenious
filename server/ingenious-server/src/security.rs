@@ -180,7 +180,7 @@ async fn list_findings(
     Ok(Json(rows.into_iter().map(finding_of).collect()))
 }
 
-async fn found(state: &AppState, id: &str) -> Result<SecurityFinding, ApiFailure> {
+pub(crate) async fn found(state: &AppState, id: &str) -> Result<SecurityFinding, ApiFailure> {
     db::security::finding(&state.db, id)
         .await
         .map_err(internal)?
@@ -308,7 +308,7 @@ async fn link_work_item(
 }
 
 /// The first message of a session that fixes `finding`.
-fn fix_message(finding: &SecurityFinding) -> String {
+pub(crate) fn fix_message(finding: &SecurityFinding) -> String {
     let mut lines = vec![
         "Fix this security finding, then open a pull request with the fix.".to_string(),
         String::new(),

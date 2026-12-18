@@ -643,6 +643,45 @@ pub async fn overview(pool: &SqlitePool) -> Result<Overview, DbError> {
     Ok(out)
 }
 
+/// The id of repository `repo`'s Security Bot, if it has one (#552).
+pub async fn security_bot(pool: &SqlitePool, repo: &str) -> Result<Option<String>, DbError> {
+    Ok(
+        sqlx::query_scalar("SELECT bot_id FROM security_bots WHERE repo = ?1")
+            .bind(repo)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// Makes bot `bot_id` repository `repo`'s Security Bot.
+pub async fn set_security_bot(
+    pool: &SqlitePool,
+    repo: &str,
+    bot_id: &str,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO security_bots (repo, bot_id, created_at) VALUES (?1, ?2, ?3) \
+         ON CONFLICT (repo) DO UPDATE SET bot_id = excluded.bot_id, created_at = excluded.created_at",
+    )
+    .bind(repo)
+    .bind(bot_id)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The repository whose Security Bot bot `bot_id` is, if it is one.
+pub async fn security_bot_repo(pool: &SqlitePool, bot_id: &str) -> Result<Option<String>, DbError> {
+    Ok(
+        sqlx::query_scalar("SELECT repo FROM security_bots WHERE bot_id = ?1 LIMIT 1")
+            .bind(bot_id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

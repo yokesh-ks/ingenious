@@ -1209,6 +1209,8 @@ export type RequestSecuritySimulation = { project_id: string, scenarios: Array<s
 
 export type SecurityScenario = { id: string, title: string, brief: string, };
 
+export type AskSecurityBot = { repo: string | null, finding_id: string | null, };
+
 export type Bot = { id: string, name: string, 
 /**
  * How the bot behaves and speaks; its system instruction.

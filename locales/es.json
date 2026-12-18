@@ -1319,6 +1319,8 @@
   "security.connection.sync": "Sincronizar",
   "security.connection.url": "Dirección",
   "security.detail.advisory": "Aviso",
+  "security.detail.askBot": "Preguntar al bot de seguridad",
+  "security.detail.askBotAbout": "El bot de seguridad explica el hallazgo, dice si parece un falso positivo y sugiere una corrección. Pregunta antes de cambiar nada.",
   "security.detail.back": "Volver a la lista",
   "security.detail.createItem": "Crear elemento de trabajo",
   "security.detail.dismiss": "Descartar",

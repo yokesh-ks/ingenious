@@ -5,7 +5,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    LinkFindingWorkItem, SecurityFinding, SecuritySession, SetFindingStatus, WorkItem,
+    AskSecurityBot, Bot, LinkFindingWorkItem, SecurityFinding, SecuritySession, SetFindingStatus,
+    WorkItem,
 };
 
 use super::scans::{severity_style, short_name};
@@ -18,6 +19,8 @@ use crate::settings::{Failure, GHOST, Load, OUTLINE, PRIMARY, SELECT};
 
 // i18n: not translatable (host paths).
 const FINDINGS: &str = "/api/security/findings";
+// i18n: not translatable (host paths).
+const SECURITY_BOT: &str = "/api/security/bot";
 // i18n: not translatable (host paths).
 const WORK_ITEMS: &str = "/api/work-items";
 const TEXTAREA: &str = "min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -286,6 +289,26 @@ fn FindingDetail(
             busy.set(false);
         });
     };
+    let ask_host = host.clone();
+    let ask_id = id.clone();
+    let ask_bot = move |_| {
+        let host = ask_host.clone();
+        let body = AskSecurityBot {
+            repo: None,
+            finding_id: Some(ask_id.clone()),
+        };
+        spawn(async move {
+            busy.set(true);
+            error.set(None);
+            match host.post::<_, Bot>(SECURITY_BOT, &body).await {
+                Ok(bot) => {
+                    navigator().push(Route::BotChat { id: bot.id });
+                }
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+            busy.set(false);
+        });
+    };
     let linked = finding
         .work_item_id
         .as_ref()
@@ -334,11 +357,15 @@ fn FindingDetail(
             if is_open {
                 section { class: "flex flex-col gap-2 rounded-md border p-3", "aria-label": t("security.detail.fixLabel"),
                     p { class: NOTE, {t("security.detail.fixAbout")} }
-                    div {
+                    div { class: "flex flex-wrap gap-2",
                         button { class: PRIMARY, r#type: "button", disabled: busy(), onclick: fix,
                             {t("security.detail.fixWithIngenious")}
                         }
+                        button { class: OUTLINE, r#type: "button", disabled: busy(), onclick: ask_bot,
+                            {t("security.detail.askBot")}
+                        }
                     }
+                    p { class: NOTE, {t("security.detail.askBotAbout")} }
                 }
             }
             section { class: "flex flex-col gap-2 rounded-md border p-3", "aria-label": t("security.detail.triage"),

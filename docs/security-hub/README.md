@@ -172,3 +172,24 @@ as threats in the Threats section, de-duplicated per scenario, title and path.
 Host routes: `GET /api/security/scenarios`, `GET`/`POST
 /api/security/simulations`, `POST /api/security/simulations/{id}/approve` and
 `/reject` (409 once decided).
+
+## The Security Bot (#552)
+
+Each repository gets a Security Bot: a bot in the roster, named after the
+repository, that works in its folder. Open a finding and choose **Ask the
+Security Bot**. Its chat opens with the question already asked: how serious
+the finding is here, whether it looks like a false positive, and how to fix
+it.
+
+- **It sees the findings.** The chat is told about the repository's open
+  findings, worst first (up to 30). When the chat is not working, asking
+  again opens it with the findings as they are now.
+- **Fixes need approval.** The bot always uses the Ask approval mode, so
+  every file it changes and every command it runs waits for your approval.
+  Editing the bot to another mode is refused.
+- **Conversations are kept.** The chat is the bot's own chat, so it stays in
+  the Chats list and opens again from the Bots page.
+
+The bot suggests dismissing a finding but never does it; you decide in the
+Findings list. `POST /api/security/bot` takes `{ "repo": "/path" }` or
+`{ "finding_id": "…" }` and answers the bot.

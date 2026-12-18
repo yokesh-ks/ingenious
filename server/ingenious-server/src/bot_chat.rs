@@ -52,7 +52,12 @@ pub(crate) async fn bot_tools(
     let beside_pad = services::scratchpads::for_chat(&state.db, session_id)
         .await
         .is_ok_and(|pad| pad.is_some());
-    let tools = ToolBox::for_chat(folder).with_chat_instructions(Some(instructions(bot)));
+    // A Security Bot also sees its repository's open findings (#552).
+    let told = match crate::security_bot::findings_context(state, bot).await {
+        Some(findings) => format!("{}\n\n{findings}", instructions(bot)),
+        None => instructions(bot),
+    };
+    let tools = ToolBox::for_chat(folder).with_chat_instructions(Some(told));
     if beside_pad {
         tools.with_scratchpad()
     } else {
@@ -70,7 +75,7 @@ fn live(state: &AppState, mut session: Session) -> Session {
 /// `POST /api/bots/{id}/chat`: the bot's chat, opened for the agent, made
 /// the first time with the bot's model (or the saved default) and approval
 /// mode, titled after the bot.
-async fn open_chat(
+pub(crate) async fn open_chat(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<Session>, ApiFailure> {

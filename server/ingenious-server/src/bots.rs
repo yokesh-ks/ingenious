@@ -236,6 +236,7 @@ async fn edit_bot(
 ) -> Result<Json<Bot>, ApiFailure> {
     let row = found(&state, &id).await?;
     let checked = check(body)?;
+    crate::security_bot::check_edit(&state, &id, checked.approval_mode).await?;
     let folder = match &checked.folder {
         Some(folder) => {
             make_folder(folder)?;
@@ -279,7 +280,7 @@ async fn remove_bot(
 }
 
 /// A random id in the store's usual shape: 32 lowercase hex digits.
-fn uuid_like() -> String {
+pub(crate) fn uuid_like() -> String {
     use ring::rand::{SecureRandom, SystemRandom};
     let mut bytes = [0u8; 16];
     SystemRandom::new()

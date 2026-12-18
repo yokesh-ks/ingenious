@@ -3271,6 +3271,7 @@ pub fn typescript_bindings() -> String {
         SecuritySimulation::decl(&cfg),
         RequestSecuritySimulation::decl(&cfg),
         SecurityScenario::decl(&cfg),
+        AskSecurityBot::decl(&cfg),
         Bot::decl(&cfg),
         SaveBot::decl(&cfg),
         BotEngine::decl(&cfg),

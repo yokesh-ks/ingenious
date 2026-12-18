@@ -53,6 +53,7 @@ mod schedules;
 mod scratchpads;
 mod search_settings;
 mod security;
+mod security_bot;
 mod security_connections;
 mod security_red_team;
 mod server_info;
