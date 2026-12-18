@@ -30,7 +30,7 @@ pub const BUILT_IN: &[(&str, &str)] = &[
 fn built_in(name: &str) -> &'static str {
     use tools::*;
     match name {
-        READ | WRITE | EDIT | GLOB | GREP => "files",
+        READ | WRITE | EDIT | GLOB | GREP | CODE_SEARCH | DEPENDENTS => "files",
         BASH => "shell",
         WEB_FETCH => "web",
         PREVIEW_OPEN | PUBLISH_ARTIFACT => "preview",

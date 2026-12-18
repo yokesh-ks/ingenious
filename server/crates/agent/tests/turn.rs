@@ -630,6 +630,8 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "session_search",
             "memory_save",
             "memory_read",
+            "code_search",
+            "dependents",
             "skill_save"
         ]
     );

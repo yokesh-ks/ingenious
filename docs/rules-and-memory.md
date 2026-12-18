@@ -47,15 +47,22 @@ Helpers started with the subagent tool can't use either. Settings → Rules
 edit and delete them. Notes live in the `agent_memories` table of the
 host's database.
 
+### Impact check before edits (#510)
+
+Settings → Rules & Memory also sets how many files may import a file before
+the agent lists them and says its plan before its first change to it. See
+[Code index](code-index.md).
+
 ## API
 
 | Endpoint | What it does |
 | :--- | :--- |
-| `GET /api/settings/rules` | The global rules, preferences, the 50 most recent repositories' `AGENTS.md`, and the memory controls. |
+| `GET /api/settings/rules` | The global rules, preferences, the 50 most recent repositories' `AGENTS.md`, the memory controls and the impact threshold. |
 | `PUT /api/settings/rules/global` | `{"text": "…", "enabled": true}`; writes `AGENTS.md` in the app-data folder. |
 | `PUT /api/settings/rules/preferences` | The same for `PREFERENCES.md`. |
 | `PUT /api/settings/rules/projects/{id}` | Writes the repository's own `AGENTS.md` and sets its switch. An empty text never creates a file the repository did not have. |
 | `PUT /api/settings/memory` | `{"nudges": true, "retention_days": 90}`. |
+| `PUT /api/settings/impact` | `{"threshold": 10}`; 0 to 10,000, and 0 turns the check off. |
 | `GET /api/settings/memory/entries` | The saved memories, newest first. |
 | `POST /api/settings/memory/entries` | `{"text": "…"}`; adds one. |
 | `PUT /api/settings/memory/entries/{id}` | `{"text": "…"}`; changes one. |

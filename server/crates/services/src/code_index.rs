@@ -569,6 +569,148 @@ pub async fn symbols(
     Ok(db::code_index::symbols(pool, project_id, query.trim(), limit).await?)
 }
 
+/// Most symbols or dependents one agent answer lists (#510).
+pub const MAX_LISTED: usize = 50;
+
+/// The files that import a file, for the agent's check before it edits
+/// one (#510).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Impact {
+    pub path: String,
+    /// Each importing file once, with the line of its first import.
+    pub dependents: Vec<(String, u32)>,
+}
+
+/// The code index as the agent reads it (#510): the index of the folder a
+/// session works in, kept under the project opened at that folder or, for
+/// any other folder, under the folder itself.
+#[derive(Clone)]
+pub struct Index {
+    pool: SqlitePool,
+}
+
+impl Index {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+
+    /// The key the folder's index is kept under.
+    async fn key(&self, root: &Path) -> Result<String, IndexError> {
+        let given = root.to_string_lossy().into_owned();
+        if let Some(project) = db::project_by_path(&self.pool, &given).await? {
+            return Ok(project.id);
+        }
+        let canonical = std::fs::canonicalize(root)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or(given.clone());
+        if canonical != given {
+            if let Some(project) = db::project_by_path(&self.pool, &canonical).await? {
+                return Ok(project.id);
+            }
+        }
+        Ok(format!("folder:{canonical}"))
+    }
+
+    /// The folder's key, with its index brought up to date.
+    async fn ready(&self, root: &Path) -> Result<String, IndexError> {
+        let key = self.key(root).await?;
+        refresh(&self.pool, &key, root).await?;
+        Ok(key)
+    }
+
+    /// Where the symbols named like `query` are defined (`code_search`).
+    pub async fn search(
+        &self,
+        root: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<String, IndexError> {
+        let key = self.ready(root).await?;
+        let limit = limit.clamp(1, MAX_LISTED);
+        let found = symbols(&self.pool, &key, query, limit as i64).await?;
+        if found.is_empty() {
+            return Ok(format!(
+                "No symbols named like `{}` are indexed.",
+                query.trim()
+            ));
+        }
+        let mut out = format!("{} symbol(s) named like `{}`:\n", found.len(), query.trim());
+        for (row, language) in found {
+            out.push_str(&format!(
+                "{}:{} {} {} ({language})\n",
+                row.path, row.line, row.kind, row.name
+            ));
+        }
+        Ok(out)
+    }
+
+    /// The files that import `target`, a file path or a symbol's name
+    /// (`dependents`).
+    pub async fn dependents(&self, root: &Path, target: &str) -> Result<String, IndexError> {
+        let key = self.ready(root).await?;
+        let target = target.trim().trim_start_matches("./");
+        let files = db::code_index::stamps(&self.pool, &key).await?;
+        let defined: Vec<String> = if files.contains_key(target) {
+            vec![target.to_string()]
+        } else {
+            let mut paths: Vec<String> = symbols(&self.pool, &key, target, MAX_LISTED as i64)
+                .await?
+                .into_iter()
+                .filter(|(row, _)| row.name == target)
+                .map(|(row, _)| row.path)
+                .collect();
+            paths.sort();
+            paths.dedup();
+            paths
+        };
+        if defined.is_empty() {
+            return Ok(format!(
+                "`{target}` is neither an indexed file nor an indexed symbol."
+            ));
+        }
+        let mut out = String::new();
+        for path in defined {
+            let users = file_dependents(&self.pool, &key, &path).await?;
+            if users.is_empty() {
+                out.push_str(&format!("No indexed file imports {path}.\n"));
+                continue;
+            }
+            out.push_str(&format!("{} file(s) import {path}:\n", users.len()));
+            for (user, line) in users.iter().take(MAX_LISTED) {
+                out.push_str(&format!("- {user}:{line}\n"));
+            }
+            if users.len() > MAX_LISTED {
+                out.push_str(&format!("- and {} more\n", users.len() - MAX_LISTED));
+            }
+        }
+        Ok(out)
+    }
+
+    /// What imports the file at `path`, relative to `root`.
+    pub async fn impact(&self, root: &Path, path: &str) -> Result<Impact, IndexError> {
+        let key = self.ready(root).await?;
+        let path = path.trim_start_matches("./").to_string();
+        let dependents = file_dependents(&self.pool, &key, &path).await?;
+        Ok(Impact { path, dependents })
+    }
+}
+
+/// Each file that imports `path` once, with its first import's line.
+async fn file_dependents(
+    pool: &SqlitePool,
+    key: &str,
+    path: &str,
+) -> Result<Vec<(String, u32)>, IndexError> {
+    let mut out: Vec<(String, u32)> = Vec::new();
+    for row in db::code_index::dependents(pool, key, path).await? {
+        if out.last().is_some_and(|(p, _)| *p == row.path) {
+            continue;
+        }
+        out.push((row.path, u32::try_from(row.line).unwrap_or(u32::MAX)));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -690,5 +832,53 @@ mod tests {
         assert_eq!(r("app/db.py", ".models").as_deref(), Some("app/models.py"));
         assert_eq!(r("main.py", "app.db").as_deref(), Some("app/db.py"));
         assert_eq!(r("main.py", "app").as_deref(), Some("app/__init__.py"));
+    }
+
+    #[tokio::test]
+    async fn the_agent_index_searches_and_lists_what_imports_a_file() {
+        let pool = db::connect(":memory:").await.unwrap();
+        let dir = std::env::temp_dir().join(format!(
+            "ig-agent-index-{}-{}",
+            std::process::id(),
+            crate::projects::now_ms()
+        ));
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(
+            dir.join("src/lib.rs"),
+            "mod a;\nmod b;\npub fn start() {}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("src/a.rs"),
+            "use crate::start;\nuse crate::start as s;\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("src/b.rs"), "use crate::start;\n").unwrap();
+        let index = Index::new(pool);
+
+        let found = index.search(&dir, "start", 10).await.unwrap();
+        assert!(found.contains("src/lib.rs:3 function start"), "{found}");
+        let by_file = index.dependents(&dir, "src/lib.rs").await.unwrap();
+        assert!(
+            by_file.starts_with("2 file(s) import src/lib.rs"),
+            "{by_file}"
+        );
+        assert_eq!(index.dependents(&dir, "start").await.unwrap(), by_file);
+        let impact = index.impact(&dir, "./src/lib.rs").await.unwrap();
+        assert_eq!(
+            impact.dependents,
+            vec![("src/a.rs".to_string(), 1), ("src/b.rs".to_string(), 1)]
+        );
+        // `mod a;` in lib.rs leads to a.rs.
+        assert_eq!(
+            index.impact(&dir, "src/a.rs").await.unwrap().dependents,
+            vec![("src/lib.rs".to_string(), 1)]
+        );
+        assert!(index
+            .dependents(&dir, "missing")
+            .await
+            .unwrap()
+            .contains("neither"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

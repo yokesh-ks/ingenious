@@ -509,6 +509,8 @@ async fn build_state(
             .with_scratchpads(services::scratchpads::Pads::new(pool.clone()))
             // memory_save and memory_read keep notes between sessions (#508).
             .with_memories(services::agent_memory::Memories::new(pool.clone()))
+            // code_search, dependents and the impact check before edits (#510).
+            .with_code_index(services::code_index::Index::new(pool.clone()))
             // Every web_fetch is audited (#515).
             .with_web_audit(web_fetch::sink(pool.clone())),
         terminals: services::terminal::Terminals::default(),

@@ -3480,6 +3480,7 @@ pub fn typescript_bindings() -> String {
         RuleText::decl(&cfg),
         ProjectRules::decl(&cfg),
         MemorySettings::decl(&cfg),
+        ImpactSettings::decl(&cfg),
         RulesSettings::decl(&cfg),
         SaveRule::decl(&cfg),
         MemoryEntry::decl(&cfg),

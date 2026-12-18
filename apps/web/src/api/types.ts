@@ -2726,11 +2726,18 @@ nudges: boolean,
  */
 retention_days: number, };
 
+export type ImpactSettings = { 
+/**
+ * Editing a file imported by more files than this first lists them;
+ * 0 turns the check off.
+ */
+threshold: number, };
+
 export type RulesSettings = { global: RuleText, preferences: RuleText, 
 /**
  * Recently opened repositories, newest first.
  */
-projects: Array<ProjectRules>, memory: MemorySettings, };
+projects: Array<ProjectRules>, memory: MemorySettings, impact: ImpactSettings, };
 
 export type SaveRule = { text: string, enabled: boolean, };
 

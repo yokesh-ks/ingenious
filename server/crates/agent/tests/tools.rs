@@ -90,6 +90,8 @@ fn specs_describe_the_file_tools_and_the_shell() {
             "session_search",
             "memory_save",
             "memory_read",
+            "code_search",
+            "dependents",
             agent::skills::SAVE
         ]
     );

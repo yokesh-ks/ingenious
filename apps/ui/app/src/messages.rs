@@ -35,6 +35,10 @@ pub const HOST_ERRORS: &[(&str, &str)] = &[
     ("scratchpad_too_long", "hostError.scratchpadTooLong"),
     ("memory_empty", "hostError.memoryEmpty"),
     ("memory_too_long", "hostError.memoryTooLong"),
+    (
+        "impact_threshold_too_high",
+        "hostError.impactThresholdTooHigh",
+    ),
     ("share_link_revoked", "hostError.shareLinkRevoked"),
     ("share_role_forbids", "hostError.shareRoleForbids"),
     ("ollama_bad_url", "hostError.ollamaBadUrl"),

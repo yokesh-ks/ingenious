@@ -869,6 +869,8 @@ mod tests {
                 "session_search",
                 "memory_save",
                 "memory_read",
+                "code_search",
+                "dependents",
                 "skill_save"
             ]
         );

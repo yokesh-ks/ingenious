@@ -35,6 +35,14 @@ pub struct MemorySettings {
     pub retention_days: u32,
 }
 
+/// When the agent shows what imports a file before editing it (#510).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ImpactSettings {
+    /// Editing a file imported by more files than this first lists them;
+    /// 0 turns the check off.
+    pub threshold: u32,
+}
+
 /// The Rules & Memory page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RulesSettings {
@@ -43,6 +51,7 @@ pub struct RulesSettings {
     /// Recently opened repositories, newest first.
     pub projects: Vec<ProjectRules>,
     pub memory: MemorySettings,
+    pub impact: ImpactSettings,
 }
 
 /// New text for an instructions file, and whether sessions use it.

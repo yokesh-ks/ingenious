@@ -4,7 +4,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    MemoryEntry, MemorySettings, ProjectRules, RuleText, RulesSettings, SaveMemoryEntry, SaveRule,
+    ImpactSettings, MemoryEntry, MemorySettings, ProjectRules, RuleText, RulesSettings,
+    SaveMemoryEntry, SaveRule,
 };
 
 use super::{DANGER, Failure, GHOST, INPUT, Load, OUTLINE, PRIMARY, SELECT, Toggle, use_load};
@@ -17,6 +18,18 @@ const TEXTAREA: &str = "min-h-40 w-full rounded-md border border-input bg-transp
 
 /// The longest memory may be kept, in days, as the host allows.
 pub const MAX_RETENTION_DAYS: u32 = 3650;
+
+/// The highest impact threshold the host accepts (#510).
+pub const MAX_IMPACT_THRESHOLD: u32 = 10_000;
+
+/// The impact threshold typed in the box, when the host accepts it.
+pub fn impact_threshold(typed: &str) -> Option<u32> {
+    typed
+        .trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|n| *n <= MAX_IMPACT_THRESHOLD)
+}
 
 /// The retention typed in the box, when it is a whole number of days the
 /// host accepts.
@@ -63,6 +76,7 @@ pub fn RulesMemorySection() -> Element {
         RepositoryRules { projects: settings.projects.clone(), failure, again }
         MemoryCard { memory: settings.memory.clone(), failure, again }
         MemoryEntries {}
+        ImpactCard { impact: settings.impact.clone(), failure, again }
     }
 }
 
@@ -463,6 +477,77 @@ fn MemoryCard(
     }
 }
 
+/// How many importing files an edit may touch before the agent lists
+/// them and says its plan first (#510).
+#[component]
+fn ImpactCard(
+    impact: ImpactSettings,
+    failure: Signal<Option<String>>,
+    again: Signal<u32>,
+) -> Element {
+    let host = use_host();
+    let mut typed = use_signal(|| impact.threshold.to_string());
+    let valid = impact_threshold(&typed());
+    let kept = impact.threshold;
+    let max = MAX_IMPACT_THRESHOLD.to_string();
+    let save = move |e: FormEvent| {
+        e.prevent_default();
+        let Some(threshold) = impact_threshold(&typed()) else {
+            return;
+        };
+        let host = host.clone();
+        let mut failure = failure;
+        let mut again = again;
+        failure.set(None);
+        spawn(async move {
+            let body = ImpactSettings { threshold };
+            match host
+                .put::<_, RulesSettings>("/api/settings/impact", &body)
+                .await
+            {
+                Ok(_) => again += 1,
+                Err(e) => failure.set(Some(host_error(&e))),
+            }
+        });
+    };
+    rsx! {
+        section {
+            aria_label: t("settings.rules.impactTitle"),
+            class: "flex flex-col gap-3 rounded-lg border p-4",
+            h3 { class: "text-sm font-semibold", {t("settings.rules.impactTitle")} }
+            form { class: "flex flex-col gap-1", onsubmit: save,
+                label { class: "text-sm", r#for: "impact-threshold", {t("settings.rules.impactThreshold")} }
+                div { class: "flex max-w-xs gap-2",
+                    input {
+                        id: "impact-threshold",
+                        class: INPUT,
+                        r#type: "number",
+                        min: "0",
+                        max: "{max}",
+                        value: "{typed}",
+                        oninput: move |e| typed.set(e.value()),
+                    }
+                    button {
+                        r#type: "submit",
+                        class: PRIMARY,
+                        disabled: valid.is_none() || valid == Some(kept),
+                        {t("settings.rules.save")}
+                    }
+                }
+                p {
+                    class: "text-xs",
+                    class: if valid.is_none() { "text-destructive" } else { "text-muted-foreground" },
+                    if valid.is_none() {
+                        {tf("settings.rules.impactInvalid", &[("max", &max)])}
+                    } else {
+                        {t("settings.rules.impactHint")}
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -577,5 +662,25 @@ mod tests {
         let html = render(view);
         assert!(html.contains(&t("settings.rules.nudges")), "{html}");
         assert!(html.contains("value=\"90\""));
+    }
+
+    #[test]
+    fn the_impact_card_shows_the_threshold() {
+        fn view() -> Element {
+            use_hook(|| provide_context(crate::host::offline_host()));
+            let failure = use_signal(|| None);
+            let again = use_signal(|| 0);
+            let impact = ImpactSettings { threshold: 12 };
+            rsx! { ImpactCard { impact, failure, again } }
+        }
+        let html = render(view);
+        assert!(
+            html.contains(&t("settings.rules.impactThreshold")),
+            "{html}"
+        );
+        assert!(html.contains("value=\"12\""));
+        assert_eq!(impact_threshold(" 0 "), Some(0));
+        assert_eq!(impact_threshold("10001"), None);
+        assert_eq!(impact_threshold("x"), None);
     }
 }

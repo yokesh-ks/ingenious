@@ -22,6 +22,12 @@ pub const CONFIG_FILE: &str = "rules.json";
 
 /// How long memory entries are kept, in days, unless the user says.
 pub const DEFAULT_RETENTION_DAYS: u32 = 90;
+/// How many importing files an edit may touch before the impact check
+/// shows them first (#510).
+pub const DEFAULT_IMPACT_THRESHOLD: u32 = 10;
+/// The highest impact threshold the user may set.
+pub const MAX_IMPACT_THRESHOLD: u32 = 10_000;
+
 /// The longest the user may keep memory entries, in days.
 pub const MAX_RETENTION_DAYS: u32 = 3650;
 
@@ -39,6 +45,9 @@ pub struct RulesConfig {
     pub memory_nudges: bool,
     /// How many days memory entries are kept.
     pub memory_retention_days: u32,
+    /// Editing a file imported by more files than this first shows what
+    /// depends on it; 0 turns the check off (#510).
+    pub impact_threshold: u32,
 }
 
 impl Default for RulesConfig {
@@ -49,6 +58,7 @@ impl Default for RulesConfig {
             disabled_projects: Vec::new(),
             memory_nudges: true,
             memory_retention_days: DEFAULT_RETENTION_DAYS,
+            impact_threshold: DEFAULT_IMPACT_THRESHOLD,
         }
     }
 }

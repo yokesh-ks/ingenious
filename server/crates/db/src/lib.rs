@@ -448,6 +448,17 @@ pub async fn get_project(pool: &SqlitePool, id: &str) -> Result<Option<ProjectRo
     Ok(row.map(project))
 }
 
+/// The project opened at `path`, if any (#510).
+pub async fn project_by_path(pool: &SqlitePool, path: &str) -> Result<Option<ProjectRow>, DbError> {
+    let row: Option<ProjectTuple> = sqlx::query_as(
+        "SELECT id, path, name, last_opened_at, allow_network FROM projects WHERE path = ?1",
+    )
+    .bind(path)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(project))
+}
+
 /// Sets a project's name; `false` when there is no such project.
 pub async fn rename_project(pool: &SqlitePool, id: &str, name: &str) -> Result<bool, DbError> {
     let result = sqlx::query("UPDATE projects SET name = ?2 WHERE id = ?1")

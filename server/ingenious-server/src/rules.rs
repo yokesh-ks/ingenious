@@ -5,9 +5,10 @@
 
 use std::{path::Path as FsPath, sync::Arc};
 
-use agent::user_rules::{UserRules, MAX_RETENTION_DAYS};
+use agent::user_rules::{UserRules, MAX_IMPACT_THRESHOLD, MAX_RETENTION_DAYS};
 use api_types::{
-    MemoryEntry, MemorySettings, ProjectRules, RuleText, RulesSettings, SaveMemoryEntry, SaveRule,
+    ImpactSettings, MemoryEntry, MemorySettings, ProjectRules, RuleText, RulesSettings,
+    SaveMemoryEntry, SaveRule,
 };
 use axum::{
     extract::{Path, State},
@@ -32,6 +33,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/settings/rules/preferences", put(save_preferences))
         .route("/api/settings/rules/projects/{id}", put(save_project))
         .route("/api/settings/memory", put(save_memory))
+        .route("/api/settings/impact", put(save_impact))
         .route(
             "/api/settings/memory/entries",
             get(list_entries).post(add_entry),
@@ -107,6 +109,9 @@ async fn settings(state: &AppState) -> ApiResult<RulesSettings> {
         memory: MemorySettings {
             nudges: config.memory_nudges,
             retention_days: config.memory_retention_days,
+        },
+        impact: ImpactSettings {
+            threshold: config.impact_threshold,
         },
     }))
 }
@@ -184,6 +189,25 @@ async fn save_memory(
     let mut config = rules.config();
     config.memory_nudges = body.nudges;
     config.memory_retention_days = body.retention_days;
+    rules.save_config(&config).map_err(failure)?;
+    settings(&state).await
+}
+
+/// `PUT /api/settings/impact`.
+async fn save_impact(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<ImpactSettings>,
+) -> ApiResult<RulesSettings> {
+    if body.threshold > MAX_IMPACT_THRESHOLD {
+        return Err(
+            ApiFailure::new(StatusCode::BAD_REQUEST, "the impact threshold is too high")
+                .code("impact_threshold_too_high")
+                .param("limit", MAX_IMPACT_THRESHOLD.to_string()),
+        );
+    }
+    let rules = rules(&state);
+    let mut config = rules.config();
+    config.impact_threshold = body.threshold;
     rules.save_config(&config).map_err(failure)?;
     settings(&state).await
 }
@@ -369,6 +393,12 @@ mod tests {
             page["memory"],
             json!({"nudges": false, "retention_days": 30})
         );
+        assert_eq!(page["impact"]["threshold"], 10);
+        let (high, _) = put(format!("{base}/impact"), json!({"threshold": 10_001})).await;
+        assert_eq!(high, 400);
+        let (_, page) = put(format!("{base}/impact"), json!({"threshold": 0})).await;
+        assert_eq!(page["impact"], json!({"threshold": 0}));
+        assert_eq!(rules(&state).config().impact_threshold, 0);
 
         let (big, _) = put(
             format!("{base}/rules/global"),

@@ -50,6 +50,10 @@ pub const SCRATCHPAD_INSERT: &str = "scratchpad_insert";
 pub const MEMORY_SAVE: &str = "memory_save";
 /// Reads the notes kept for later sessions (#508).
 pub const MEMORY_READ: &str = "memory_read";
+/// Looks up where symbols are defined in the code index (#510).
+pub const CODE_SEARCH: &str = "code_search";
+/// Lists the files that import a file or a symbol's file (#510).
+pub const DEPENDENTS: &str = "dependents";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -68,6 +72,8 @@ const WITHOUT_EFFECT: &[&str] = &[
     DOCUMENT_SEARCH,
     SCRATCHPAD_READ,
     MEMORY_READ,
+    CODE_SEARCH,
+    DEPENDENTS,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -793,6 +799,31 @@ impl ToolBox {
                     "properties": {
                         "query": { "type": "string", "description": "Words the notes must contain. Leave it out for the newest notes." }
                     },
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: CODE_SEARCH,
+                description: "Look up where a function, type, constant or module is defined in this project, from its code index. Matches the exact name first, then names that start with it. Faster than grep for finding a definition.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "The symbol's name, or how it starts." },
+                        "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Most results. Defaults to 20." }
+                    },
+                    "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: DEPENDENTS,
+                description: "List the files in this project that import a file, or the file a symbol is defined in, from its code index. Check it before changing something widely used, so you know what else may need to change.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "target": { "type": "string", "description": "A file path relative to the project folder, or a symbol's exact name." }
+                    },
+                    "required": ["target"],
                     "additionalProperties": false
                 }),
             },

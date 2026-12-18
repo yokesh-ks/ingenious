@@ -169,6 +169,8 @@ struct SessionState {
     /// Each file the agent edited, with its content before the first edit
     /// (`None` when the agent created it).
     originals: BTreeMap<String, Option<String>>,
+    /// Files whose importers the impact check already showed (#510).
+    impact_shown: BTreeSet<String>,
     /// Notes for the model, sent with the user's next message.
     notes: Vec<String>,
     /// The system prompt: the project's `AGENTS.md`, read when the session
@@ -376,6 +378,8 @@ pub struct Agent {
     /// What `memory_save` and `memory_read` keep (#508); `None` keeps
     /// nothing.
     memories: Option<services::agent_memory::Memories>,
+    /// The code index the agent searches and checks before edits (#510).
+    code_index: Option<services::code_index::Index>,
     /// What `document_search` searches: the chats' attached documents.
     documents: Option<services::chat_documents::Library>,
     /// What the scratchpad tools read and write (#474).
@@ -418,6 +422,7 @@ impl Agent {
             web: Arc::default(),
             recall: None,
             memories: None,
+            code_index: None,
             documents: None,
             scratchpads: None,
             turn_gates: Arc::default(),
@@ -527,6 +532,11 @@ impl Agent {
     }
 
     /// Lets chats search their attached documents with `document_search`.
+    pub fn with_code_index(mut self, index: services::code_index::Index) -> Self {
+        self.code_index = Some(index);
+        self
+    }
+
     pub fn with_documents(mut self, documents: services::chat_documents::Library) -> Self {
         self.documents = Some(documents);
         self
@@ -2687,6 +2697,10 @@ impl Agent {
             let blocked = tools::ToolOutcome::error(reason);
             return self.finish_tool(session_id, call_id, blocked, services::log::now_ms());
         }
+        if let Some(outcome) = self.impact_check(session_id, tools, &name, &input).await {
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, services::log::now_ms());
+        }
         if let Some(denied) = self
             .approve(
                 session_id,
@@ -2759,6 +2773,11 @@ impl Agent {
         }
         if name == tools::MEMORY_SAVE || name == tools::MEMORY_READ {
             let outcome = self.use_memory(session_id, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::CODE_SEARCH || name == tools::DEPENDENTS {
+            let outcome = self.use_code_index(tools, &name, &input).await;
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
@@ -3434,6 +3453,117 @@ impl Agent {
             },
             Err(err) => tools::ToolOutcome::error(err),
         }
+    }
+
+    /// Looks a symbol up or lists what imports a file (`code_search`,
+    /// `dependents`, #510).
+    async fn use_code_index(
+        &self,
+        tools: &ToolBox,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(index) = &self.code_index else {
+            return tools::ToolOutcome::error("the code index is not available here");
+        };
+        let done = if name == tools::CODE_SEARCH {
+            let Some(query) = input["query"].as_str().filter(|q| !q.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: query");
+            };
+            let limit = input["limit"].as_u64().unwrap_or(20) as usize;
+            index.search(tools.root(), query, limit).await
+        } else {
+            let Some(target) = input["target"].as_str().filter(|t| !t.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: target");
+            };
+            let target = tools
+                .project_path(target)
+                .unwrap_or_else(|_| target.to_string());
+            index.dependents(tools.root(), &target).await
+        };
+        match done {
+            Ok(output) => tools::ToolOutcome {
+                output,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(format!("cannot read the code index: {err}")),
+        }
+    }
+
+    /// Before the session's first edit of a file that more files import
+    /// than the user's threshold, lists them in place of the edit, so the
+    /// agent tells the user the impact and its plan first (#510).
+    async fn impact_check(
+        &self,
+        session_id: &str,
+        tools: &ToolBox,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> Option<tools::ToolOutcome> {
+        if name != tools::EDIT && name != tools::WRITE {
+            return None;
+        }
+        let index = self.code_index.as_ref()?;
+        let threshold = self.memory_config().impact_threshold;
+        if threshold == 0 {
+            return None;
+        }
+        let rel = ToolBox::changed_path(name, input).and_then(|p| tools.project_path(&p).ok())?;
+        if !tools.root().join(&rel).is_file() {
+            return None;
+        }
+        let shown = self
+            .sessions
+            .lock()
+            .unwrap()
+            .get(session_id)
+            .is_some_and(|s| s.impact_shown.contains(&rel));
+        if shown {
+            return None;
+        }
+        let impact = match index.impact(tools.root(), &rel).await {
+            Ok(impact) => impact,
+            Err(err) => {
+                tracing::warn!(%err, path = %rel, "impact check skipped");
+                return None;
+            }
+        };
+        let count = impact.dependents.len();
+        if count <= threshold as usize {
+            return None;
+        }
+        if let Some(session) = self.sessions.lock().unwrap().get_mut(session_id) {
+            session.impact_shown.insert(rel.clone());
+        }
+        let listed = &impact.dependents[..count.min(services::code_index::MAX_LISTED)];
+        let mut output = format!(
+            "Not changed yet: {rel} is imported by {count} files, more than the {threshold} the user set. \
+             Before changing it, tell the user what may need to change with it and your plan. \
+             Then call {name} again with the same input to make the change.\n"
+        );
+        for (path, line) in listed {
+            output.push_str(&format!("- {path}:{line}\n"));
+        }
+        if count > listed.len() {
+            output.push_str(&format!("- and {} more\n", count - listed.len()));
+        }
+        let dependents: Vec<_> = listed
+            .iter()
+            .map(|(path, line)| serde_json::json!({"path": path, "line": line}))
+            .collect();
+        Some(tools::ToolOutcome {
+            output,
+            is_error: false,
+            meta: Some(serde_json::json!({
+                "impact": {
+                    "path": rel,
+                    "count": count,
+                    "threshold": threshold,
+                    "dependents": dependents,
+                }
+            })),
+        })
     }
 
     /// The user's memory controls, or the defaults.
@@ -4718,6 +4848,8 @@ async fn run_subagent_tool(
             | tools::SCRATCHPAD_INSERT
             | tools::MEMORY_SAVE
             | tools::MEMORY_READ
+            | tools::CODE_SEARCH
+            | tools::DEPENDENTS
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);

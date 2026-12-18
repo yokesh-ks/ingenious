@@ -2677,6 +2677,10 @@
       "source": "edabb6e55cd2f9e5",
       "status": "draft"
     },
+    "hostError.impactThresholdTooHigh": {
+      "source": "ff7dc09d790f4d43",
+      "status": "draft"
+    },
     "hostError.mcpServerNotFound": {
       "source": "0afc29182738b5dd",
       "status": "draft"
@@ -5869,6 +5873,22 @@
       "source": "03c36146612b41fc",
       "status": "draft"
     },
+    "session.impact.hint": {
+      "source": "65bd8a5b3c6fc54d",
+      "status": "draft"
+    },
+    "session.impact.more": {
+      "source": "bdb37f2bc1177fca",
+      "status": "draft"
+    },
+    "session.impact.summary": {
+      "source": "f7ced3225df95dc0",
+      "status": "draft"
+    },
+    "session.impact.title": {
+      "source": "837153ac8c593fe8",
+      "status": "draft"
+    },
     "session.moveToProjectDialog.choose": {
       "source": "b7b0f30bf8a9e8fc",
       "status": "draft"
@@ -8195,6 +8215,22 @@
     },
     "settings.rules.globalTitle": {
       "source": "0e23c0fe3d3c115d",
+      "status": "draft"
+    },
+    "settings.rules.impactHint": {
+      "source": "a1a746a0a7f5e6e2",
+      "status": "draft"
+    },
+    "settings.rules.impactInvalid": {
+      "source": "ded35330e7cca24f",
+      "status": "draft"
+    },
+    "settings.rules.impactThreshold": {
+      "source": "ad17575743681064",
+      "status": "draft"
+    },
+    "settings.rules.impactTitle": {
+      "source": "67153ed7f320c46f",
       "status": "draft"
     },
     "settings.rules.intro": {

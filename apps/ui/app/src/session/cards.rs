@@ -398,6 +398,9 @@ pub fn BashCard(tool: ToolItem) -> Element {
 #[component]
 pub fn EditCard(tool: ToolItem) -> Element {
     let meta = tool.meta.as_ref();
+    if let Some(impact) = meta.and_then(|m| m.get("impact")) {
+        return rsx! { ImpactCard { impact: impact.clone() } };
+    }
     let Some(diff) = field(meta, "diff").map(str::to_string) else {
         return rsx! {
             p { "data-testid": "tool-output", class: "text-xs whitespace-pre-wrap",
@@ -424,6 +427,61 @@ pub fn EditCard(tool: ToolItem) -> Element {
             }
             div { class: "max-h-72 overflow-auto px-2 pb-2",
                 DiffView { diff }
+            }
+        }
+    }
+}
+
+/// The files that import a file the agent was about to change, shown in
+/// place of the edit so the user sees the impact first (#510).
+#[component]
+pub fn ImpactCard(impact: Value) -> Element {
+    let path = impact
+        .get("path")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let count = impact
+        .get("count")
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+        .to_string();
+    let dependents: Vec<String> = impact
+        .get("dependents")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|d| {
+                    let file = d.get("path")?.as_str()?;
+                    let line = d.get("line")?.as_u64()?;
+                    Some(format!("{file}:{line}"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let more = impact
+        .get("count")
+        .and_then(Value::as_u64)
+        .map(|n| n.saturating_sub(dependents.len() as u64))
+        .unwrap_or(0);
+    rsx! {
+        figure {
+            "data-testid": "impact-card",
+            aria_label: tf("session.impact.title", &[("path", &path)]),
+            class: CARD,
+            figcaption { class: "px-4 py-2 text-xs font-medium",
+                {tf("session.impact.summary", &[("path", &path), ("count", &count)])}
+            }
+            p { class: "px-4 text-xs text-muted-foreground", {t("session.impact.hint")} }
+            ul { class: "max-h-48 overflow-auto px-4 py-2 font-mono text-[11px]",
+                for dependent in dependents {
+                    li { "{dependent}" }
+                }
+                if more > 0 {
+                    li { class: "text-muted-foreground",
+                        {tf("session.impact.more", &[("count", &more.to_string())])}
+                    }
+                }
             }
         }
     }
@@ -1002,6 +1060,26 @@ mod tests {
         assert!(html.contains("data-kind=\"added\""));
         assert!(html.contains("+new"));
         assert!(html.contains("+1"));
+    }
+
+    #[test]
+    fn an_edit_held_for_its_impact_lists_the_importing_files() {
+        let html = render(|| {
+            let mut edit = tool("edit");
+            edit.meta = Some(json!({"impact": {
+                "path": "src/lib.rs",
+                "count": 3,
+                "threshold": 2,
+                "dependents": [{"path": "src/a.rs", "line": 1}, {"path": "src/b.rs", "line": 4}],
+            }}));
+            rsx! { EditCard { tool: edit } }
+        });
+        assert!(html.contains("data-testid=\"impact-card\""), "{html}");
+        assert!(html.contains("src/b.rs:4"), "{html}");
+        assert!(
+            html.contains(&tf("session.impact.more", &[("count", "1")])),
+            "{html}"
+        );
     }
 
     #[test]
