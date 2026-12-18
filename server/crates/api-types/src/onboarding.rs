@@ -23,3 +23,24 @@ pub struct Prerequisite {
     /// what is wrong and how to fix it.
     pub detail: String,
 }
+
+/// The first-run checklist (`GET /api/onboarding/checklist`, #608): what a
+/// new user has done so far.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FirstRunChecklist {
+    /// A model provider can serve a session.
+    pub provider: bool,
+    /// A project is open.
+    pub project: bool,
+    /// A chat was started.
+    pub chat: bool,
+    /// A session was started in a project.
+    pub session: bool,
+}
+
+impl FirstRunChecklist {
+    /// True once every item is done.
+    pub fn complete(&self) -> bool {
+        self.provider && self.project && self.chat && self.session
+    }
+}

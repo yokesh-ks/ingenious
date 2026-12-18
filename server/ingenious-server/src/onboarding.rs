@@ -1,17 +1,21 @@
 //! What the first-run guide checks (PRD §6.2 Onboarding):
 //! `GET /api/prerequisites` says whether git can run and whether the
 //! agent's commands have a sandbox. It needs no session or provider.
+//! `GET /api/onboarding/checklist` says which first-run steps are done
+//! (#608).
 
 use std::sync::Arc;
 
 use agent::sandbox::Sandbox;
-use api_types::{Prerequisite, PrerequisiteKind};
+use api_types::{FirstRunChecklist, Prerequisite, PrerequisiteKind};
 use axum::{extract::State, routing::get, Json, Router};
 
 use crate::state::AppState;
 
 pub fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/prerequisites", get(prerequisites))
+    Router::new()
+        .route("/prerequisites", get(prerequisites))
+        .route("/onboarding/checklist", get(checklist))
 }
 
 async fn prerequisites(State(state): State<Arc<AppState>>) -> Json<Vec<Prerequisite>> {
@@ -19,6 +23,34 @@ async fn prerequisites(State(state): State<Arc<AppState>>) -> Json<Vec<Prerequis
         .await
         .unwrap_or_else(|err| Err(err.to_string()));
     Json(check(git, state.agent.sandbox()))
+}
+
+/// Which first-run steps are done, read from what exists: a provider
+/// that can serve a session, an open project, a chat and a project
+/// session, archived ones included.
+async fn checklist(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<FirstRunChecklist>, crate::projects::ApiFailure> {
+    let internal = |e: sqlx::Error| crate::projects::ApiFailure::internal(e.to_string());
+    let has = |sql: &'static str| {
+        let pool = state.db.clone();
+        async move { sqlx::query_scalar::<_, bool>(sql).fetch_one(&pool).await }
+    };
+    let project = has("SELECT EXISTS (SELECT 1 FROM projects)")
+        .await
+        .map_err(internal)?;
+    let chat = has("SELECT EXISTS (SELECT 1 FROM sessions WHERE kind = 'chat')")
+        .await
+        .map_err(internal)?;
+    let session = has("SELECT EXISTS (SELECT 1 FROM sessions WHERE kind = 'project')")
+        .await
+        .map_err(internal)?;
+    Ok(Json(FirstRunChecklist {
+        provider: state.agent.providers().catalog().default.is_some(),
+        project,
+        chat,
+        session,
+    }))
 }
 
 /// The prerequisites, given what running `git --version` gave and the
@@ -98,6 +130,51 @@ mod tests {
             found[1].detail,
             "The agent's commands will not run: bubblewrap (bwrap) is not installed."
         );
+    }
+
+    #[tokio::test]
+    async fn the_checklist_ticks_as_projects_chats_and_sessions_appear() {
+        crate::test_support::chat_data_dir();
+        let events = services::EventService::new();
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: agent::Agent::with_providers(Default::default(), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let read = || async { checklist(State(state.clone())).await.unwrap().0 };
+        assert_eq!(read().await, FirstRunChecklist::default());
+
+        let repo = std::env::temp_dir().join(format!("ig-checklist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        git::init(&repo).unwrap();
+        let project = services::projects::open_project(&state.db, &repo.to_string_lossy())
+            .await
+            .unwrap();
+        let add = |id: &'static str, project: Option<String>, kind: &'static str| {
+            let pool = state.db.clone();
+            async move {
+                sqlx::query(
+                    "INSERT INTO sessions (id, project_id, title, created_at, updated_at, kind) \
+                     VALUES (?1, ?2, 't', 1, 1, ?3)",
+                )
+                .bind(id)
+                .bind(project)
+                .bind(kind)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+        };
+        add("c1", None, "chat").await;
+        let found = read().await;
+        assert!(found.project && found.chat && !found.session && !found.provider);
+        add("s1", Some(project.id), "project").await;
+        assert!(read().await.session);
+        assert!(!read().await.complete());
+        std::fs::remove_dir_all(repo).ok();
     }
 
     #[tokio::test]

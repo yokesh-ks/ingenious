@@ -3009,6 +3009,34 @@
       "source": "a31c8369058044aa",
       "status": "draft"
     },
+    "onboarding.checklist.chat": {
+      "source": "a79f55736fea0a3a",
+      "status": "draft"
+    },
+    "onboarding.checklist.dismiss": {
+      "source": "fddee420b8bb9d85",
+      "status": "draft"
+    },
+    "onboarding.checklist.progress": {
+      "source": "ab6523bf00be9112",
+      "status": "draft"
+    },
+    "onboarding.checklist.project": {
+      "source": "5b1170467599442b",
+      "status": "draft"
+    },
+    "onboarding.checklist.provider": {
+      "source": "e87a1a1299e65f8b",
+      "status": "draft"
+    },
+    "onboarding.checklist.session": {
+      "source": "0ac59305e94e3b19",
+      "status": "draft"
+    },
+    "onboarding.checklist.title": {
+      "source": "2e0883b74575047e",
+      "status": "draft"
+    },
     "onboarding.missing.project": {
       "source": "41fcc2b48ddc8ae8",
       "status": "draft"

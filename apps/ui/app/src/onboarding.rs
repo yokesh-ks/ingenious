@@ -5,7 +5,8 @@
 
 use dioxus::prelude::*;
 use protocol::types::{
-    OpenProjectRequest, Prerequisite, PrerequisiteKind, Project, ProviderKeyStatus,
+    FirstRunChecklist, OpenProjectRequest, Prerequisite, PrerequisiteKind, Project,
+    ProviderKeyStatus,
 };
 
 use crate::app::Route;
@@ -21,6 +22,12 @@ use components::icon::{Icon, IconType};
 
 /// Where this device remembers that the guide was put away.
 pub const DISMISSED: &str = "ingenious.onboarding-dismissed";
+/// Where this device remembers that the first-run checklist was put away.
+pub const CHECKLIST_DISMISSED: &str = "ingenious.checklist-dismissed";
+// i18n: not translatable (host paths).
+const CHECKLIST: &str = "/api/onboarding/checklist";
+/// How often the open checklist reads what is done.
+const CHECKLIST_POLL: std::time::Duration = std::time::Duration::from_secs(10);
 
 const STEP: &str = "flex gap-3 p-4";
 const NOTE: &str = "text-sm text-muted-foreground";
@@ -103,11 +110,105 @@ pub fn EmptyMainView() -> Element {
         let _ = platform.preferences.set(DISMISSED, "true");
         put_away.set(true);
     };
-    if put_away() {
-        return rsx! { SelectProjectHint {} };
-    }
     rsx! {
-        OnboardingGuide { ondismiss, onstarted }
+        div { class: "flex min-h-0 flex-1 flex-col",
+            Checklist {}
+            if put_away() {
+                SelectProjectHint {}
+            } else {
+                OnboardingGuide { ondismiss, onstarted }
+            }
+        }
+    }
+}
+
+/// The checklist's items: whether each is done, its label key and where
+/// it is done.
+pub fn checklist_items(done: &FirstRunChecklist) -> [(bool, &'static str, Route); 4] {
+    [
+        (
+            done.provider,
+            "onboarding.checklist.provider",
+            Route::Settings {
+                // i18n: not translatable (an address)
+                section: "providers".into(),
+            },
+        ),
+        (done.project, "onboarding.checklist.project", Route::Work {}),
+        (done.chat, "onboarding.checklist.chat", Route::ChatHome {}),
+        (done.session, "onboarding.checklist.session", Route::Work {}),
+    ]
+}
+
+/// The first-run checklist (#608): provider, project, first chat and first
+/// session, ticked as they happen, until all are done or it is put away.
+#[component]
+fn Checklist() -> Element {
+    let host = use_host();
+    let platform = use_platform();
+    let away = platform.preferences.get(CHECKLIST_DISMISSED).as_deref() == Some("true");
+    let mut put_away = use_signal(move || away);
+    let mut done = use_signal(|| None::<FirstRunChecklist>);
+    let _read = use_resource(move || {
+        let host = host.clone();
+        async move {
+            let timer = transport::DefaultConnector::default();
+            loop {
+                if put_away() {
+                    break;
+                }
+                if let Ok(found) = host.get::<FirstRunChecklist>(CHECKLIST).await {
+                    let complete = found.complete();
+                    done.set(Some(found));
+                    if complete {
+                        break;
+                    }
+                }
+                transport::Connector::sleep(&timer, CHECKLIST_POLL).await;
+            }
+        }
+    });
+    let Some(found) = done() else {
+        return rsx! {};
+    };
+    if put_away() || found.complete() {
+        return rsx! {};
+    }
+    let items = checklist_items(&found);
+    let ticked = items.iter().filter(|(d, ..)| *d).count();
+    let dismiss = move |_| {
+        // Without storage the checklist stays away until the page reloads.
+        let _ = platform.preferences.set(CHECKLIST_DISMISSED, "true");
+        put_away.set(true);
+    };
+    rsx! {
+        section { aria_labelledby: "checklist-title", class: "mx-auto mt-6 w-full max-w-2xl rounded-lg border p-4",
+            header { class: "flex items-start gap-3",
+                div { class: "min-w-0 flex-1",
+                    h2 { id: "checklist-title", class: "font-medium", {t("onboarding.checklist.title")} }
+                    p { role: "status", class: NOTE,
+                        {tf("onboarding.checklist.progress", &[("done", &ticked.to_string()), ("total", &items.len().to_string())])}
+                    }
+                }
+                button { r#type: "button", class: GHOST, onclick: dismiss,
+                    Icon { icon: IconType::X, class: "size-4" }
+                    {t("onboarding.checklist.dismiss")}
+                }
+            }
+            ul { class: "mt-3 flex flex-col gap-2",
+                for (is_done , key , to) in items {
+                    li { key: "{key}", class: "flex items-center gap-2 text-sm",
+                        if is_done {
+                            Icon { icon: IconType::CircleCheck, class: DONE_ICON }
+                            span { class: "{MET} line-through", {t(key)} }
+                        } else {
+                            Icon { icon: IconType::Circle, class: TODO_ICON }
+                            Link { class: "underline underline-offset-2", to, {t(key)} }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -592,6 +693,27 @@ mod tests {
             missing_for_first_task(&ready),
             vec![t("onboarding.missing.project")]
         );
+    }
+
+    #[test]
+    fn the_checklist_lists_its_four_items_in_order() {
+        let done = FirstRunChecklist {
+            provider: true,
+            project: false,
+            chat: true,
+            session: false,
+        };
+        let items = checklist_items(&done);
+        assert_eq!(
+            items.iter().map(|(d, k, _)| (*d, *k)).collect::<Vec<_>>(),
+            [
+                (true, "onboarding.checklist.provider"),
+                (false, "onboarding.checklist.project"),
+                (true, "onboarding.checklist.chat"),
+                (false, "onboarding.checklist.session"),
+            ]
+        );
+        assert_eq!(items[2].2, Route::ChatHome {});
     }
 
     #[test]

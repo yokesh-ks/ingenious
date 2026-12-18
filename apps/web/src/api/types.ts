@@ -1562,6 +1562,24 @@ export type Prerequisite = { kind: PrerequisiteKind, ok: boolean,
  */
 detail: string, };
 
+export type FirstRunChecklist = { 
+/**
+ * A model provider can serve a session.
+ */
+provider: boolean, 
+/**
+ * A project is open.
+ */
+project: boolean, 
+/**
+ * A chat was started.
+ */
+chat: boolean, 
+/**
+ * A session was started in a project.
+ */
+session: boolean, };
+
 export type SessionKind = "project" | "chat";
 
 export type Session = { id: string, 

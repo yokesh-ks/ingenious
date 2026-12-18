@@ -3319,6 +3319,7 @@ pub fn typescript_bindings() -> String {
         UpdateCheck::decl(&cfg),
         PrerequisiteKind::decl(&cfg),
         Prerequisite::decl(&cfg),
+        FirstRunChecklist::decl(&cfg),
         SessionKind::decl(&cfg),
         Session::decl(&cfg),
         SessionWorktree::decl(&cfg),
