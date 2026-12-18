@@ -225,6 +225,9 @@ pub struct SessionState {
     /// The turn's place in line for a local model, while it waits behind
     /// another local model (issue #478).
     pub queued: Option<u32>,
+    /// Questions suggested after the last answer (issue #471), until the
+    /// next turn starts.
+    pub follow_ups: Vec<String>,
 }
 
 /// The prompt size of the latest request and the model's context window,
@@ -275,6 +278,7 @@ impl SessionState {
     pub fn sent(&mut self) {
         self.running = true;
         self.error = None;
+        self.follow_ups.clear();
     }
 
     /// Sending failed here, before the host saw it.
@@ -350,6 +354,7 @@ impl SessionState {
                 self.running = true;
                 self.queued = None;
                 self.streaming = None;
+                self.follow_ups.clear();
                 self.turns.push(Turn {
                     turn: *turn,
                     start: self.items.len(),
@@ -557,6 +562,13 @@ impl SessionState {
                         ToolStatus::Done
                     };
                     call.output = Some(output.clone());
+                }
+            }
+            SessionEvent::FollowUps {
+                turn, questions, ..
+            } => {
+                if self.turns.last().is_some_and(|last| last.turn == *turn) {
+                    self.follow_ups = questions.clone();
                 }
             }
             SessionEvent::ChangesReverted { paths, .. } => {
@@ -848,6 +860,23 @@ pub(crate) mod tests {
             Body::Message { text, .. } | Body::Reasoning(text) => text,
             _ => "",
         }
+    }
+
+    #[test]
+    fn follow_ups_show_for_the_last_turn_until_the_next_starts() {
+        let mut s = state(&[
+            json!({"type":"turn_started","turn":1}),
+            json!({"type":"turn_ended","turn":1,"reason":{"kind":"completed"}}),
+            json!({"type":"follow_ups","turn":1,"questions":["Why?","How?"]}),
+        ]);
+        assert_eq!(s.follow_ups, ["Why?", "How?"]);
+        s.apply(&ev(
+            4,
+            json!({"type":"follow_ups","turn":0,"questions":["Old?"]}),
+        ));
+        assert_eq!(s.follow_ups, ["Why?", "How?"]);
+        s.sent();
+        assert!(s.follow_ups.is_empty());
     }
 
     #[test]

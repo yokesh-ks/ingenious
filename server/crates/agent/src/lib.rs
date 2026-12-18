@@ -11,6 +11,7 @@ pub mod commands;
 pub mod compaction;
 pub mod docker;
 pub mod extensions;
+pub mod follow_ups;
 pub mod hooks;
 pub mod images;
 pub mod instructions;
@@ -77,6 +78,8 @@ pub enum AgentError {
     NothingToCompact,
     #[error("could not compact the session: {0}")]
     Compaction(String),
+    #[error("could not suggest follow-up questions: {0}")]
+    FollowUps(String),
     /// The last message cannot be undone, and why.
     #[error("{0}")]
     Undo(UndoRefusal),
@@ -2083,6 +2086,68 @@ impl Agent {
             return Err("the model returned an empty summary".into());
         }
         Ok((summary.to_string(), usage))
+    }
+
+    /// Asks the session's model for up to three questions the user might
+    /// ask after its last answer (issue #471) and publishes them as
+    /// `FollowUps`. Returns them; empty when the last turn left no written
+    /// answer, or the model suggested none.
+    pub async fn suggest_follow_ups(&self, session_id: &str) -> Result<Vec<String>, AgentError> {
+        let (exchange, model, turn) = {
+            let sessions = self.sessions.lock().unwrap();
+            let session = sessions
+                .get(session_id)
+                .filter(|s| s.tools.is_some())
+                .ok_or(AgentError::UnknownSession)?;
+            let model = session.model.clone().ok_or(ModelError::NoProvider)?;
+            (
+                follow_ups::last_exchange(&session.history),
+                model,
+                session.turns,
+            )
+        };
+        let Some((question, answer)) = exchange else {
+            return Ok(Vec::new());
+        };
+        let mut rx = model.stream(ModelRequest {
+            messages: vec![ChatMessage::user_text(follow_ups::request_text(
+                &question, &answer,
+            ))],
+            tools: Vec::new(),
+            system: Some(follow_ups::SYSTEM.to_string()),
+            effort: None,
+            max_tokens: Some(300),
+        });
+        let mut text = String::new();
+        let mut message = None;
+        let mut usage = None;
+        while let Some(item) = rx.recv().await {
+            match item.map_err(|err| AgentError::FollowUps(err.to_string()))? {
+                ModelEvent::TextDelta(chunk) => text.push_str(&chunk),
+                ModelEvent::Message(content) => message = Some(content),
+                ModelEvent::Usage(reported) => usage = Some(reported),
+                ModelEvent::ReasoningDelta(_)
+                | ModelEvent::ToolCallDelta
+                | ModelEvent::Queued(_) => {}
+            }
+        }
+        if let Some(content) = message {
+            text = content
+                .into_iter()
+                .filter_map(|block| match block {
+                    ContentBlock::Text { text } => Some(text),
+                    _ => None,
+                })
+                .collect();
+        }
+        let questions = follow_ups::parse(&text);
+        self.events.publish(SessionEvent::FollowUps {
+            session_id: session_id.to_string(),
+            turn,
+            questions: questions.clone(),
+            usage,
+        });
+        Ok(questions)
     }
 
     /// Stops the running turn in `session_id` at its next step. Returns

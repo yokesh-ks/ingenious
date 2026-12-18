@@ -60,6 +60,9 @@ impl Recorder {
             } => (usage.unwrap_or_default(), *first_token_ms, *generation_ms),
             SessionEvent::Compacted {
                 usage: Some(usage), ..
+            }
+            | SessionEvent::FollowUps {
+                usage: Some(usage), ..
             } => (*usage, None, None),
             _ => return None,
         };

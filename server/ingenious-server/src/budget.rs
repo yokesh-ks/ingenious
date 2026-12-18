@@ -184,6 +184,9 @@ impl Budget {
             }
             | SessionEvent::Compacted {
                 usage: Some(usage), ..
+            }
+            | SessionEvent::FollowUps {
+                usage: Some(usage), ..
             } => usage,
             _ => return false,
         };

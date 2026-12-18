@@ -85,3 +85,21 @@ pub struct MediaHit {
 pub struct MediaResults {
     pub hits: Vec<MediaHit>,
 }
+
+/// One search kept in this machine's history (issue #471), listed by `GET
+/// /api/search-history`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SearchHistoryEntry {
+    #[ts(type = "number")]
+    pub id: i64,
+    /// The chat it ran in, while that chat exists.
+    #[ts(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    pub query: String,
+    /// `web`, `images` or `videos`.
+    pub kind: String,
+    /// When it ran, in milliseconds since 1970.
+    #[ts(type = "number")]
+    pub at: i64,
+}

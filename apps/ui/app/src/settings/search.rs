@@ -2,9 +2,11 @@
 //! which every web search goes to, and which of its engines searches use.
 
 use dioxus::prelude::*;
-use protocol::types::{SaveSearchInstance, SearchEngine, SearchEngines, SetSearchEngine};
+use protocol::types::{
+    SaveSearchInstance, SearchEngine, SearchEngines, SearchHistoryEntry, SetSearchEngine,
+};
 
-use super::{Failure, INPUT, Load, PRIMARY, Toggle, use_load};
+use super::{Failure, GHOST, INPUT, Load, OUTLINE, PRIMARY, Toggle, use_load};
 use crate::host::use_host;
 use crate::i18n::{t, tf};
 use crate::messages::host_error;
@@ -43,7 +45,104 @@ pub fn SearchSection() -> Element {
             p { class: "text-sm text-muted-foreground", {t("common.loading")} }
         },
         Load::Failed(why) => rsx! { Failure { text: Some(why.clone()) } },
-        Load::Ready(list) => rsx! { SearchForm { list: list.clone() } },
+        Load::Ready(list) => rsx! {
+            SearchForm { list: list.clone() }
+            SearchHistory {}
+        },
+    }
+}
+
+const HISTORY: &str = "/api/search-history";
+
+/// A kind of search as the user reads it.
+pub fn kind_label(kind: &str) -> String {
+    t(match kind {
+        "images" => "settings.search.historyImages",
+        "videos" => "settings.search.historyVideos",
+        _ => "settings.search.historyWeb",
+    })
+}
+
+/// The searches kept on this machine (issue #471), to browse and clear.
+#[component]
+fn SearchHistory() -> Element {
+    let (loaded, _) = use_load::<Vec<SearchHistoryEntry>>(HISTORY);
+    let host = use_host();
+    let mut removed = use_signal(Vec::<i64>::new);
+    let mut cleared = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let clear_host = host.clone();
+    let clear = use_callback(move |_: ()| {
+        let host = clear_host.clone();
+        spawn(async move {
+            match host.delete(HISTORY).await {
+                Ok(_) => {
+                    cleared.set(true);
+                    error.set(None);
+                }
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    });
+    let forget = use_callback(move |id: i64| {
+        let host = host.clone();
+        spawn(async move {
+            match host.delete(&format!("{HISTORY}/{id}")).await {
+                Ok(_) => removed.write().push(id),
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    });
+    let entries: Vec<SearchHistoryEntry> = match &*loaded.read() {
+        Load::Ready(list) if !cleared() => list
+            .iter()
+            .filter(|entry| !removed.read().contains(&entry.id))
+            .cloned()
+            .collect(),
+        _ => Vec::new(),
+    };
+    rsx! {
+        section { class: "mt-8 space-y-3", "data-testid": "search-history",
+            div { class: "flex items-center justify-between gap-2",
+                h3 { class: "text-sm font-medium", {t("settings.search.history")} }
+                if !entries.is_empty() {
+                    button { r#type: "button", class: OUTLINE, onclick: move |_| clear.call(()),
+                        {t("settings.search.historyClear")}
+                    }
+                }
+            }
+            p { class: "text-sm text-muted-foreground", {t("settings.search.historyHint")} }
+            if let Some(why) = error() {
+                p { role: "alert", class: "text-sm text-destructive", "{why}" }
+            }
+            if let Load::Failed(why) = &*loaded.read() {
+                Failure { text: Some(why.clone()) }
+            }
+            if entries.is_empty() {
+                p { class: "text-sm text-muted-foreground", {t("settings.search.historyEmpty")} }
+            } else {
+                ul { class: "divide-y rounded-md border text-sm",
+                    for entry in entries {
+                        li { key: "{entry.id}", class: "flex items-center gap-3 px-3 py-2",
+                            span { class: "min-w-0 flex-1 truncate", "{entry.query}" }
+                            span { class: "text-xs text-muted-foreground", {kind_label(&entry.kind)} }
+                            span { class: "text-xs text-muted-foreground", {crate::i18n::relative(entry.at)} }
+                            button {
+                                r#type: "button",
+                                class: GHOST,
+                                aria_label: t("settings.search.historyForget"),
+                                title: t("settings.search.historyForget"),
+                                onclick: {
+                                    let id = entry.id;
+                                    move |_| forget.call(id)
+                                },
+                                {t("settings.search.historyForget")}
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -200,5 +299,12 @@ mod tests {
             engine_path("google images"),
             "/api/settings/search/engines/google%20images"
         );
+    }
+
+    #[test]
+    fn each_search_kind_has_a_label() {
+        assert_eq!(kind_label("images"), "Images");
+        assert_eq!(kind_label("videos"), "Videos");
+        assert_eq!(kind_label("web"), "Web");
     }
 }

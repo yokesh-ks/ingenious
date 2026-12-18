@@ -3433,6 +3433,10 @@
       "source": "c667745dd255a2a2",
       "status": "draft"
     },
+    "hostError.searchHistoryNotFound": {
+      "source": "c0e30ecd45c688de",
+      "status": "draft"
+    },
     "hostError.searchInstanceUnreachable": {
       "source": "c39afcd79b5c0e6d",
       "status": "draft"
@@ -6973,6 +6977,10 @@
       "source": "9390216b3fff44f6",
       "status": "draft"
     },
+    "session.followUps.label": {
+      "source": "0a3c53fcf84953d4",
+      "status": "draft"
+    },
     "session.imageChips.attachedImages": {
       "source": "7f08dd20ea884fc5",
       "status": "draft"
@@ -9723,6 +9731,38 @@
     },
     "settings.search.filter": {
       "source": "28a34d322529c9b5",
+      "status": "draft"
+    },
+    "settings.search.history": {
+      "source": "fa8681ab98bf39d5",
+      "status": "draft"
+    },
+    "settings.search.historyClear": {
+      "source": "17ea5197a736908e",
+      "status": "draft"
+    },
+    "settings.search.historyEmpty": {
+      "source": "c419adfe9f693472",
+      "status": "draft"
+    },
+    "settings.search.historyForget": {
+      "source": "ea4f08110bb8f15d",
+      "status": "draft"
+    },
+    "settings.search.historyHint": {
+      "source": "d97613af30c931ac",
+      "status": "draft"
+    },
+    "settings.search.historyImages": {
+      "source": "fc8531b2fd0f31cb",
+      "status": "draft"
+    },
+    "settings.search.historyVideos": {
+      "source": "fdd8a3510a8b1bed",
+      "status": "draft"
+    },
+    "settings.search.historyWeb": {
+      "source": "74aa0119e62b2b51",
       "status": "draft"
     },
     "settings.search.instance": {

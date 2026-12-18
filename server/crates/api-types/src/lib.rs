@@ -2580,6 +2580,17 @@ pub enum SessionEvent {
         step: u32,
         error: String,
     },
+    /// Up to three questions the user might ask next, suggested after an
+    /// answer in a chat (PRD 2.0 §7, issue #471).
+    FollowUps {
+        session_id: String,
+        /// The turn whose answer they follow.
+        turn: u32,
+        questions: Vec<String>,
+        /// Tokens the suggestion request used; `None` when not reported.
+        #[serde(default)]
+        usage: Option<Usage>,
+    },
     /// The session's conversation so far was summarised, and later requests
     /// send the summary in its place (PRD §6.1 Context management).
     Compacted {
@@ -3206,6 +3217,7 @@ impl SessionEvent {
             | Self::AssistantMessage { session_id, .. }
             | Self::AssistantAttempt { session_id, .. }
             | Self::Compacted { session_id, .. }
+            | Self::FollowUps { session_id, .. }
             | Self::MessageUndone { session_id }
             | Self::RequestHeader { session_id, .. }
             | Self::RequestContext { session_id, .. }
@@ -3687,6 +3699,7 @@ pub fn typescript_bindings() -> String {
         MediaKind::decl(&cfg),
         MediaHit::decl(&cfg),
         MediaResults::decl(&cfg),
+        SearchHistoryEntry::decl(&cfg),
         ArtifactToolCall::decl(&cfg),
         ArtifactToolResult::decl(&cfg),
         ArtifactToolGrant::decl(&cfg),

@@ -101,6 +101,11 @@ pub fn Transcript(live: LiveSession) -> Element {
         };
     }
     let waiting = waiting_for_reply(&read);
+    let follow_ups = if read.running {
+        Vec::new()
+    } else {
+        read.follow_ups.clone()
+    };
     let footer_error = read.error.clone().filter(|error| {
         // A failed turn already says why in its own last row.
         !matches!(
@@ -152,6 +157,15 @@ pub fn Transcript(live: LiveSession) -> Element {
             },
             header,
             footer: rsx! {
+                if !follow_ups.is_empty() {
+                    FollowUps {
+                        questions: follow_ups,
+                        onpick: {
+                            let host = host.clone();
+                            move |question: String| live.send(&host, question, true)
+                        },
+                    }
+                }
                 if waiting {
                     p { role: "status", class: "text-sm text-muted-foreground",
                         {t("session.sessionView.ingeniousIsThinking")}
@@ -179,6 +193,28 @@ fn waiting_for_reply(state: &SessionState) -> bool {
             Some(Body::Tool(tool)) => tool.status != ToolStatus::Running,
             _ => false,
         }
+}
+
+/// Up to three questions the user might ask next; a click sends one
+/// (issue #471).
+#[component]
+pub fn FollowUps(questions: Vec<String>, onpick: EventHandler<String>) -> Element {
+    rsx! {
+        div { class: "flex flex-wrap gap-2", aria_label: t("session.followUps.label"), role: "group",
+            for question in questions {
+                button {
+                    key: "{question}",
+                    r#type: "button",
+                    class: "rounded-full border px-3 py-1 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground",
+                    onclick: {
+                        let question = question.clone();
+                        move |_| onpick.call(question.clone())
+                    },
+                    "{question}"
+                }
+            }
+        }
+    }
 }
 
 #[component]

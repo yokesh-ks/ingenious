@@ -67,6 +67,7 @@ mod sample_project;
 mod schedules;
 mod scratchpads;
 mod search_engines;
+mod search_history;
 mod search_settings;
 mod security;
 mod security_bot;
@@ -315,6 +316,7 @@ async fn main() -> anyhow::Result<()> {
     // Runs scheduled chats while the server is up (PRD §6.2 Scheduled chats).
     schedules::spawn(state.clone(), Arc::new(services::projects::now_ms));
     inbox::spawn(state.clone());
+    search_history::spawn(state.clone());
     artifacts::spawn(state.clone());
     let backups = backup::Backups::for_db(&args.db_path);
     backup::spawn(state.clone(), backups.clone());

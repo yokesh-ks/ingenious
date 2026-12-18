@@ -75,6 +75,7 @@ async fn media(
         .map_err(|why| {
             ApiFailure::new(StatusCode::BAD_GATEWAY, why).code("search_instance_unreachable")
         })?;
+    crate::search_history::record(&state, &id, text, params.kind.category()).await;
     let hits = found
         .hits
         .into_iter()

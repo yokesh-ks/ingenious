@@ -163,6 +163,7 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
                 helper, call_id, ..
             } => format!("helper-result:{helper}:{call_id}"),
             SessionEvent::Compacted { trigger, .. } => format!("compacted:{trigger:?}"),
+            SessionEvent::FollowUps { questions, .. } => format!("follow-ups:{}", questions.len()),
             SessionEvent::MessageUndone { .. } => "undone".to_string(),
             SessionEvent::SkillLoaded { name, .. } => format!("skill:{name}"),
             SessionEvent::ModelQueued { position, .. } => format!("queued:{position:?}"),

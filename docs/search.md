@@ -66,6 +66,27 @@ no referrer.
 `MediaResults`. Errors: `media_query_empty` (400), `search_not_set` (409),
 `search_instance_unreachable` (502).
 
+## History and follow-ups (issue #471)
+
+Every `web_search` the agent runs and every gallery search the user runs is
+kept in this machine's database (`search_history`), with its chat, words,
+kind (`web`, `images`, `videos`) and time. Settings → Search lists the
+newest 200; each can be removed, or the whole history cleared. Nothing
+sends it anywhere.
+
+| Route | What it does |
+|---|---|
+| `GET /api/search-history` | `SearchHistoryEntry[]`, newest first |
+| `DELETE /api/search-history` | clears it |
+| `DELETE /api/search-history/{id}` | removes one; `search_history_not_found` (404) |
+
+After each completed answer in a chat, the server asks the chat's model
+for up to three follow-up questions about the last question and answer
+(one request, no tools, at most 300 tokens). They arrive as a `follow_ups`
+session event, with the tokens they used, which count in the session's
+usage and budget. The transcript shows them under the answer until the
+next turn starts; a click sends one.
+
 ## API
 
 | Route | What it does |

@@ -3477,6 +3477,20 @@ image?: string, engine: string, };
 
 export type MediaResults = { hits: Array<MediaHit>, };
 
+export type SearchHistoryEntry = { id: number, 
+/**
+ * The chat it ran in, while that chat exists.
+ */
+session_id?: string, query: string, 
+/**
+ * `web`, `images` or `videos`.
+ */
+kind: string, 
+/**
+ * When it ran, in milliseconds since 1970.
+ */
+at: number, };
+
 export type ArtifactToolCall = { 
 /**
  * The tool's name as the agent sees it, such as `mcp__weather__now`.
@@ -3793,7 +3807,15 @@ first_token_ms: number | null,
 /**
  * First streamed delta to the settled reply.
  */
-generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "compacted", session_id: string, trigger: CompactionTrigger, summary: string, 
+generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "follow_ups", session_id: string, 
+/**
+ * The turn whose answer they follow.
+ */
+turn: number, questions: Array<string>, 
+/**
+ * Tokens the suggestion request used; `None` when not reported.
+ */
+usage: Usage | null, } | { "type": "compacted", session_id: string, trigger: CompactionTrigger, summary: string, 
 /**
  * Tokens the summary request used; `None` when not reported.
  */
@@ -3896,7 +3918,15 @@ first_token_ms: number | null,
 /**
  * First streamed delta to the settled reply.
  */
-generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "compacted", session_id: string, trigger: CompactionTrigger, summary: string, 
+generation_ms: number | null, } | { "type": "reasoning_delta", session_id: string, turn: number, step: number, chunk: string, } | { "type": "assistant_message", session_id: string, turn: number, step: number, content: Array<JsonValue>, provider: string, model: string, usage: Usage | null, } | { "type": "assistant_attempt", session_id: string, turn: number, step: number, error: string, } | { "type": "follow_ups", session_id: string, 
+/**
+ * The turn whose answer they follow.
+ */
+turn: number, questions: Array<string>, 
+/**
+ * Tokens the suggestion request used; `None` when not reported.
+ */
+usage: Usage | null, } | { "type": "compacted", session_id: string, trigger: CompactionTrigger, summary: string, 
 /**
  * Tokens the summary request used; `None` when not reported.
  */
