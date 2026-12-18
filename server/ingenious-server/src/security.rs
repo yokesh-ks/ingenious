@@ -34,6 +34,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/security/findings/{id}/work-item", post(link_work_item))
         .route("/security/findings/{id}/fix", post(fix_finding))
         .route("/security/sessions", get(list_sessions))
+        .merge(crate::security_connections::router())
 }
 
 fn counts(by: [i64; 5]) -> SeverityCounts {

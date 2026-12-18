@@ -363,6 +363,125 @@ pub async fn set_remediation_pr_state(
     Ok(())
 }
 
+/// An external tool the Hub syncs findings from.
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct ConnectionRow {
+    pub id: String,
+    pub provider: String,
+    pub name: String,
+    pub project_id: String,
+    pub url: Option<String>,
+    /// `new`, `syncing`, `ok` or `error`.
+    pub status: String,
+    pub last_sync_at: Option<i64>,
+    pub last_error: Option<String>,
+    pub findings: i64,
+    pub rate_limit: Option<i64>,
+    pub rate_remaining: Option<i64>,
+    pub created_at: i64,
+}
+
+const CONNECTION_COLUMNS: &str = "id, provider, name, project_id, url, status, last_sync_at, \
+     last_error, findings, rate_limit, rate_remaining, created_at";
+
+/// Adds a connection; answers its id.
+pub async fn add_connection(
+    pool: &SqlitePool,
+    provider: &str,
+    name: &str,
+    project_id: &str,
+    url: Option<&str>,
+    now: i64,
+) -> Result<String, DbError> {
+    let (id,): (String,) = sqlx::query_as(
+        "INSERT INTO security_connections (id, provider, name, project_id, url, created_at) \
+         VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5) RETURNING id",
+    )
+    .bind(provider)
+    .bind(name)
+    .bind(project_id)
+    .bind(url)
+    .bind(now)
+    .fetch_one(pool)
+    .await?;
+    Ok(id)
+}
+
+/// Every connection, oldest first.
+pub async fn connections(pool: &SqlitePool) -> Result<Vec<ConnectionRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {CONNECTION_COLUMNS} FROM security_connections ORDER BY created_at, rowid"
+    ))
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn connection(pool: &SqlitePool, id: &str) -> Result<Option<ConnectionRow>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {CONNECTION_COLUMNS} FROM security_connections WHERE id = ?1"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// Removes a connection. False when there is no such connection.
+pub async fn remove_connection(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
+    let done = sqlx::query("DELETE FROM security_connections WHERE id = ?1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Marks a connection as syncing. False when it already is, so two syncs
+/// never run at once.
+pub async fn start_sync(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE security_connections SET status = 'syncing' WHERE id = ?1 AND status != 'syncing'",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// How a sync ended.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncResult<'a> {
+    pub error: Option<&'a str>,
+    pub findings: i64,
+    pub rate_limit: Option<i64>,
+    pub rate_remaining: Option<i64>,
+}
+
+/// Ends a sync: `ok`, or `error` with why. A failed sync keeps the last
+/// finding count.
+pub async fn finish_sync(
+    pool: &SqlitePool,
+    id: &str,
+    result: &SyncResult<'_>,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE security_connections SET \
+           status = CASE WHEN ?2 IS NULL THEN 'ok' ELSE 'error' END, \
+           last_error = ?2, last_sync_at = ?3, \
+           findings = CASE WHEN ?2 IS NULL THEN ?4 ELSE findings END, \
+           rate_limit = coalesce(?5, rate_limit), rate_remaining = coalesce(?6, rate_remaining) \
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(result.error)
+    .bind(now)
+    .bind(result.findings)
+    .bind(result.rate_limit)
+    .bind(result.rate_remaining)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Open findings and threats by severity, in [`SEVERITIES`] order, and
 /// the scans.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -418,6 +537,40 @@ mod tests {
             title: "Prototype pollution",
             ..Default::default()
         }
+    }
+
+    #[tokio::test]
+    async fn connections_sync_one_at_a_time_and_keep_their_last_result() {
+        let pool = crate::connect(":memory:").await.unwrap();
+        let id = add_connection(&pool, "osv", "OSV", "p1", None, 1)
+            .await
+            .unwrap();
+        assert!(start_sync(&pool, &id).await.unwrap());
+        assert!(!start_sync(&pool, &id).await.unwrap());
+        let ok = SyncResult {
+            findings: 3,
+            rate_limit: Some(100),
+            rate_remaining: Some(99),
+            ..Default::default()
+        };
+        finish_sync(&pool, &id, &ok, 2).await.unwrap();
+        assert!(start_sync(&pool, &id).await.unwrap());
+        let failed = SyncResult {
+            error: Some("offline"),
+            ..Default::default()
+        };
+        finish_sync(&pool, &id, &failed, 3).await.unwrap();
+        let seen = connection(&pool, &id).await.unwrap().unwrap();
+        assert_eq!(seen.status, "error");
+        assert_eq!(seen.last_error.as_deref(), Some("offline"));
+        assert_eq!((seen.findings, seen.last_sync_at), (3, Some(3)));
+        assert_eq!(
+            (seen.rate_limit, seen.rate_remaining),
+            (Some(100), Some(99))
+        );
+        assert_eq!(connections(&pool).await.unwrap().len(), 1);
+        assert!(remove_connection(&pool, &id).await.unwrap());
+        assert!(!remove_connection(&pool, &id).await.unwrap());
     }
 
     #[tokio::test]

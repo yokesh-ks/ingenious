@@ -4733,6 +4733,66 @@
       "source": "280bcbc8dee89ae4",
       "status": "draft"
     },
+    "security.connection.add": {
+      "source": "5b9fbd476c3fe80c",
+      "status": "draft"
+    },
+    "security.connection.apiKey": {
+      "source": "ffc7a064de65d42c",
+      "status": "draft"
+    },
+    "security.connection.keyHint": {
+      "source": "b2d9630b5318f637",
+      "status": "draft"
+    },
+    "security.connection.lastSync": {
+      "source": "14986f3755941b8b",
+      "status": "draft"
+    },
+    "security.connection.name": {
+      "source": "ef49aec68fd1dc66",
+      "status": "draft"
+    },
+    "security.connection.neverSynced": {
+      "source": "44636fb746bddd8d",
+      "status": "draft"
+    },
+    "security.connection.provider": {
+      "source": "5a71f1fb3a12c6a7",
+      "status": "draft"
+    },
+    "security.connection.rate": {
+      "source": "1748c0930bdd1d7f",
+      "status": "draft"
+    },
+    "security.connection.remove": {
+      "source": "ea4f08110bb8f15d",
+      "status": "draft"
+    },
+    "security.connection.status.error": {
+      "source": "35e26615d150280f",
+      "status": "draft"
+    },
+    "security.connection.status.new": {
+      "source": "7027f69a8bee08a4",
+      "status": "draft"
+    },
+    "security.connection.status.ok": {
+      "source": "a968b0c395c8592b",
+      "status": "draft"
+    },
+    "security.connection.status.syncing": {
+      "source": "3c78ac5747dbe7e6",
+      "status": "draft"
+    },
+    "security.connection.sync": {
+      "source": "05073d2537b45d1a",
+      "status": "draft"
+    },
+    "security.connection.url": {
+      "source": "fcdd8e672c75b713",
+      "status": "draft"
+    },
     "security.detail.advisory": {
       "source": "a3288f0c45fa84ce",
       "status": "draft"

@@ -126,3 +126,31 @@ pull request shows its state, read from GitHub until it is merged or
 closed (the last state read is kept for when GitHub cannot be reached).
 When it is merged, an open finding becomes `fixed`, with the pull
 request's address as the reason.
+
+## Connections (#550)
+
+A connection syncs findings from an external security tool into the
+Hub. It names a provider, the repository it checks, and optionally a
+name and another address for the provider's API (a mirror). A provider
+that signs requests needs an API key, which goes to the secret store and
+is sent as a bearer token; the list shows only its last characters.
+
+- `GET /api/security/providers` lists the providers. The first is
+  [OSV](https://osv.dev), the open vulnerability database, which needs
+  no key.
+- `GET`/`POST /api/security/connections` lists and adds connections;
+  `DELETE /api/security/connections/{id}` removes one and its key (the
+  findings it synced stay).
+- `POST /api/security/connections/{id}/sync` answers 202 and syncs in
+  the background; a second sync while one runs answers 409.
+
+An OSV sync reads the pinned packages from the repository's
+`Cargo.lock`, `package-lock.json` and `requirements.txt` files (outside
+`node_modules` and `vendor`), asks OSV's batch query about them, reads
+each vulnerability's record, and keeps one finding per package and
+vulnerability with scanner `osv-<ecosystem>`, the record's severity
+(its database's word, else its CVSS vector, else medium), the first
+fixed version and the lock file it came from. A connection shows its
+status (`new`, `syncing`, `ok`, `error` with the reason), its last sync,
+the findings the last good sync reported, and the provider's rate limit
+when it sends the usual rate limit headers. OAuth providers come later.

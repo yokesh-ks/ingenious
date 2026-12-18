@@ -30,6 +30,7 @@ pub mod search;
 pub mod search_settings;
 pub mod secrets;
 pub mod security;
+pub mod security_sources;
 pub mod session_search;
 pub mod stats;
 pub mod terminal;

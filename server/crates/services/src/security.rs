@@ -273,7 +273,7 @@ impl Scanner for CargoAudit {
 
 /// A CVSS 3 vector's severity, read from its impact metrics: a rough
 /// rating that needs no score tables. `None` for anything else.
-fn cvss_severity(vector: &str) -> Option<&'static str> {
+pub(crate) fn cvss_severity(vector: &str) -> Option<&'static str> {
     if !vector.starts_with("CVSS:3") {
         return None;
     }

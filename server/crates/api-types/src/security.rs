@@ -156,3 +156,59 @@ pub struct SecuritySession {
     #[ts(type = "number")]
     pub created_at: i64,
 }
+
+/// An external security tool the Hub syncs findings from (`GET
+/// /api/security/connections`, PRD 2.0 §13, #550).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityConnection {
+    pub id: String,
+    /// The provider's id, e.g. `osv`.
+    pub provider: String,
+    pub name: String,
+    /// The repository it checks.
+    pub project_id: String,
+    /// Its API, when not the provider's own.
+    pub url: Option<String>,
+    /// `new`, `syncing`, `ok` or `error`.
+    pub status: String,
+    #[ts(type = "number | null")]
+    pub last_sync_at: Option<i64>,
+    pub last_error: Option<String>,
+    /// Findings the last good sync reported.
+    #[ts(type = "number")]
+    pub findings: i64,
+    /// Requests the provider allows, and how many are left, when it says.
+    #[ts(type = "number | null")]
+    pub rate_limit: Option<i64>,
+    #[ts(type = "number | null")]
+    pub rate_remaining: Option<i64>,
+    /// The end of its API key, when it has one.
+    pub key_hint: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// `POST /api/security/connections`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CreateSecurityConnection {
+    pub provider: String,
+    pub project_id: String,
+    /// The provider's name when left out.
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    /// For a provider that signs requests; kept in the secret store.
+    #[serde(default)]
+    pub api_key: Option<String>,
+}
+
+/// A tool a connection can use (`GET /api/security/providers`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecurityProvider {
+    pub id: String,
+    pub name: String,
+    /// `none` or `api_key`.
+    pub auth: String,
+    pub default_url: String,
+}

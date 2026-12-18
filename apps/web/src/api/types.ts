@@ -1145,6 +1145,52 @@ running: boolean, scan_id: string | null, finding_id: string | null, finding_tit
  */
 pull_request: SessionPullRequest | null, created_at: number, };
 
+export type SecurityConnection = { id: string, 
+/**
+ * The provider's id, e.g. `osv`.
+ */
+provider: string, name: string, 
+/**
+ * The repository it checks.
+ */
+project_id: string, 
+/**
+ * Its API, when not the provider's own.
+ */
+url: string | null, 
+/**
+ * `new`, `syncing`, `ok` or `error`.
+ */
+status: string, last_sync_at: number | null, last_error: string | null, 
+/**
+ * Findings the last good sync reported.
+ */
+findings: number, 
+/**
+ * Requests the provider allows, and how many are left, when it says.
+ */
+rate_limit: number | null, rate_remaining: number | null, 
+/**
+ * The end of its API key, when it has one.
+ */
+key_hint: string | null, created_at: number, };
+
+export type CreateSecurityConnection = { provider: string, project_id: string, 
+/**
+ * The provider's name when left out.
+ */
+name: string | null, url: string | null, 
+/**
+ * For a provider that signs requests; kept in the secret store.
+ */
+api_key: string | null, };
+
+export type SecurityProvider = { id: string, name: string, 
+/**
+ * `none` or `api_key`.
+ */
+auth: string, default_url: string, };
+
 export type CreateWorkViewRequest = { name: string, filters: WorkItemFilters, display: WorkViewDisplay, };
 
 export type UpdateWorkViewRequest = { name?: string, filters?: WorkItemFilters, display?: WorkViewDisplay, };

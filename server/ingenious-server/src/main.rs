@@ -47,6 +47,7 @@ mod schedules;
 mod scratchpads;
 mod search_settings;
 mod security;
+mod security_connections;
 mod server_info;
 mod settings;
 mod share;
