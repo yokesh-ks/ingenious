@@ -6925,6 +6925,10 @@
       "source": "64f9b1287e744c9a",
       "status": "draft"
     },
+    "settings.localApi.mcpUrl": {
+      "source": "89a99dd9c47d280a",
+      "status": "draft"
+    },
     "settings.localApi.name": {
       "source": "ef49aec68fd1dc66",
       "status": "draft"
@@ -6959,6 +6963,10 @@
     },
     "settings.localApi.scopeChat": {
       "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "settings.localApi.scopeMcp": {
+      "source": "1e8c4519b588d223",
       "status": "draft"
     },
     "settings.localApi.scopeModels": {

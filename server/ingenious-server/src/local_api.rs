@@ -178,7 +178,7 @@ fn within_rate(id: &str, limit: i64) -> bool {
 
 /// The key a request carries, if it is valid, has `scope` and is within
 /// its rate limit.
-async fn authorize(
+pub(crate) async fn authorize(
     state: &AppState,
     headers: &HeaderMap,
     scope: ApiKeyScope,
@@ -280,7 +280,7 @@ fn text_of(content: &Value) -> String {
 
 /// `provider/model`, or a bare model id the first configured provider
 /// offering it serves.
-fn choose(state: &AppState, model: &str) -> Option<ModelChoice> {
+pub(crate) fn choose(state: &AppState, model: &str) -> Option<ModelChoice> {
     let catalog = state.agent.providers().catalog();
     let pick = |provider: &str, id: &str| {
         catalog

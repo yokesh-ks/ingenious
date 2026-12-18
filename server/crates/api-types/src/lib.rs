@@ -1598,6 +1598,8 @@ pub enum ApiKeyScope {
     Models,
     /// Chat with them (`POST /v1/chat/completions`).
     Chat,
+    /// Use Ingenious as an MCP server at `/mcp` (Issue #481).
+    Mcp,
 }
 
 impl ApiKeyScope {
@@ -1605,6 +1607,7 @@ impl ApiKeyScope {
         match self {
             Self::Models => "models",
             Self::Chat => "chat",
+            Self::Mcp => "mcp",
         }
     }
 
@@ -1612,6 +1615,7 @@ impl ApiKeyScope {
         match text {
             "models" => Some(Self::Models),
             "chat" => Some(Self::Chat),
+            "mcp" => Some(Self::Mcp),
             _ => None,
         }
     }

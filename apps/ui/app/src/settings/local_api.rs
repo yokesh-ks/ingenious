@@ -15,14 +15,20 @@ use crate::views::copy_button::CopyButton;
 // i18n: not translatable (API path)
 const PATH: &str = "/api/settings/api-keys";
 const DEFAULT_RATE: u32 = 60;
-const SCOPES: [(ApiKeyScope, &str); 2] = [
+const SCOPES: [(ApiKeyScope, &str); 3] = [
     (ApiKeyScope::Chat, "settings.localApi.scopeChat"),
     (ApiKeyScope::Models, "settings.localApi.scopeModels"),
+    (ApiKeyScope::Mcp, "settings.localApi.scopeMcp"),
 ];
 
 /// Where clients point their OpenAI base URL.
 pub fn api_base(host_base: &str) -> String {
     format!("{}/v1", host_base.trim_end_matches('/'))
+}
+
+/// Where MCP clients connect over Streamable HTTP (#481).
+pub fn mcp_url(host_base: &str) -> String {
+    format!("{}/mcp", host_base.trim_end_matches('/'))
 }
 
 fn scope_label(scope: ApiKeyScope) -> String {
@@ -38,6 +44,7 @@ fn scope_label(scope: ApiKeyScope) -> String {
 pub fn LocalApiSection() -> Element {
     let host = use_host();
     let base = api_base(host.base());
+    let mcp = mcp_url(host.base());
     let mut keys = use_signal(|| None::<Result<Vec<ApiKey>, String>>);
     let mut shown = use_signal(|| None::<CreatedApiKey>);
     let reader = host.clone();
@@ -56,6 +63,11 @@ pub fn LocalApiSection() -> Element {
                     span { class: "text-muted-foreground", {t("settings.localApi.baseUrl")} }
                     code { "data-api-base": "", class: "rounded bg-muted px-1.5 py-0.5 font-mono text-xs", "{base}" }
                     CopyButton { text: base.clone() }
+                }
+                div { class: "flex flex-wrap items-center gap-2",
+                    span { class: "text-muted-foreground", {t("settings.localApi.mcpUrl")} }
+                    code { "data-mcp-url": "", class: "rounded bg-muted px-1.5 py-0.5 font-mono text-xs", "{mcp}" }
+                    CopyButton { text: mcp.clone() }
                 }
             }
             NewKeyForm {
@@ -96,6 +108,7 @@ fn NewKeyForm(oncreated: EventHandler<CreatedApiKey>) -> Element {
     let mut name = use_signal(String::new);
     let mut chat = use_signal(|| true);
     let mut models = use_signal(|| true);
+    let mut mcp = use_signal(|| false);
     let mut rate = use_signal(|| DEFAULT_RATE.to_string());
     let mut busy = use_signal(|| false);
     let mut failure = use_signal(|| None::<String>);
@@ -108,6 +121,9 @@ fn NewKeyForm(oncreated: EventHandler<CreatedApiKey>) -> Element {
         }
         if models() {
             scopes.push(ApiKeyScope::Models);
+        }
+        if mcp() {
+            scopes.push(ApiKeyScope::Mcp);
         }
         let body = CreateApiKeyRequest {
             name: name().trim().to_string(),
@@ -127,7 +143,7 @@ fn NewKeyForm(oncreated: EventHandler<CreatedApiKey>) -> Element {
             busy.set(false);
         });
     };
-    let ready = !name().trim().is_empty() && (chat() || models()) && !busy();
+    let ready = !name().trim().is_empty() && (chat() || models() || mcp()) && !busy();
     rsx! {
         form {
             aria_label: t("settings.localApi.newKey"),
@@ -165,6 +181,10 @@ fn NewKeyForm(oncreated: EventHandler<CreatedApiKey>) -> Element {
                 label { class: "flex items-center gap-2",
                     input { r#type: "checkbox", checked: models(), onchange: move |e| models.set(e.checked()) }
                     {t("settings.localApi.scopeModels")}
+                }
+                label { class: "flex items-center gap-2",
+                    input { r#type: "checkbox", checked: mcp(), onchange: move |e| mcp.set(e.checked()) }
+                    {t("settings.localApi.scopeMcp")}
                 }
             }
             if let Some(e) = failure() {
@@ -297,6 +317,14 @@ mod tests {
         assert!(html.contains("30 a minute"), "{html}");
         assert!(html.contains("Never used"), "{html}");
         assert!(render(vec![]).contains("No keys yet"));
+    }
+
+    #[test]
+    fn mcp_clients_point_at_the_mcp_path() {
+        assert_eq!(
+            mcp_url("http://127.0.0.1:3000/"),
+            "http://127.0.0.1:3000/mcp"
+        );
     }
 
     #[test]

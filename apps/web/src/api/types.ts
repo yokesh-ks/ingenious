@@ -1937,7 +1937,7 @@ reachable: boolean,
  */
 models: Array<string>, };
 
-export type ApiKeyScope = "models" | "chat";
+export type ApiKeyScope = "models" | "chat" | "mcp";
 
 export type ApiKey = { id: string, name: string, 
 /**

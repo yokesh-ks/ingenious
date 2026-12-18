@@ -30,6 +30,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .merge(crate::preview::router())
         .merge(crate::artifacts::router())
         .merge(crate::local_api::public_router())
+        .merge(crate::mcp_server::router())
 }
 
 /// Projects are called Repositories (PRD 2.0 §8.1, #499): every

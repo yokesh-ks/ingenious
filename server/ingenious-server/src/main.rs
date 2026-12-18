@@ -26,6 +26,7 @@ mod inbox;
 mod local_api;
 mod local_memory;
 mod logs;
+mod mcp_server;
 mod memory_feed;
 mod onboarding;
 mod package_grants;
@@ -147,6 +148,9 @@ enum Command {
     // PRD 2.0 §14 Usage.
     /// Print each usage account's meters, balances and resets
     Usage(usage_cli::UsageArgs),
+    // PRD 2.0 §7 MCP server (#481).
+    /// Serve Ingenious to other agents over MCP
+    Mcp(mcp_server::McpArgs),
 }
 
 #[tokio::main]
@@ -223,6 +227,19 @@ async fn main() -> anyhow::Result<()> {
     }
     if let Some(db_path) = db_path_for_run {
         args.db_path = db_path;
+    }
+
+    if let Some(Command::Mcp(mcp_args)) = &args.command {
+        // stdout carries the protocol; logs go to stderr.
+        tracing_subscriber::fmt()
+            .with_writer(std::io::stderr)
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
+            )
+            .init();
+        let code = mcp_server::main(&args.db_path, args.builtin_skills_dir.clone(), mcp_args).await;
+        std::process::exit(code);
     }
 
     if let Some(Command::Exec(exec_args)) = args.command {
