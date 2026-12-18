@@ -9,13 +9,21 @@
 //! (`/init`, `/review`) work the same; the gateway adds `/new` to start a
 //! fresh conversation, `/stop` to stop a reply, and `/help`. The token is
 //! kept in the secret store and never sent back.
+//!
+//! Only paired people are answered (#528). In `pairing` mode an unknown
+//! sender is given a code instead of a reply; the owner approves that code
+//! on the gateway page, and from then on the sender is paired. In
+//! `allowlist` mode unknown senders are refused without a code. Paired
+//! senders are listed on the gateway page and can be removed.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use api_types::{CreateSessionRequest, Gateway, GatewayChat, SaveGateway};
+use api_types::{
+    CreateSessionRequest, Gateway, GatewayChat, GatewayPairing, GatewaySender, SaveGateway,
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -24,7 +32,7 @@ use axum::{
 };
 use db::{
     bots::BotRow,
-    gateways::{GatewayFields, GatewayRow},
+    gateways::{GatewayFields, GatewayRow, PairingRow},
 };
 use tokio::task::AbortHandle;
 
@@ -33,6 +41,13 @@ use crate::{projects::ApiFailure, state::AppState};
 
 /// The platforms a gateway can connect.
 pub const PLATFORMS: &[&str] = &["telegram"];
+/// Who may message a gateway's bot.
+pub const ACCESS: &[&str] = &["pairing", "allowlist"];
+/// How long a pairing code can be approved.
+const PAIRING_MS: i64 = 60 * 60 * 1000;
+/// The most pairing codes waiting at once; past it unknown senders are told
+/// to try later, so strangers cannot fill the list.
+const MAX_PAIRINGS: usize = 20;
 /// How long one read waits for a new message.
 const WAIT: Duration = Duration::from_secs(25);
 /// How long to wait after a platform could not be reached.
@@ -49,6 +64,13 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/gateways/{id}", get(read).put(edit).delete(remove))
         .route("/gateways/{id}/chats", get(chats))
         .route("/gateways/{id}/chats/{chat}", delete(forget_chat))
+        .route("/gateways/{id}/senders", get(senders))
+        .route("/gateways/{id}/senders/{sender}", delete(remove_sender))
+        .route("/gateways/{id}/pairings", get(pairings))
+        .route(
+            "/gateways/{id}/pairings/{code}",
+            axum::routing::post(approve).delete(decline),
+        )
 }
 
 fn internal(e: impl ToString) -> ApiFailure {
@@ -90,6 +112,7 @@ fn gateway_of(row: GatewayRow) -> Gateway {
         account: row.account,
         status: row.status,
         created_at: row.created_at,
+        access: row.access,
     }
 }
 
@@ -128,6 +151,11 @@ async fn check(
 ) -> Result<Option<String>, ApiFailure> {
     if body.name.trim().is_empty() {
         return Err(bad_request("give the gateway a name"));
+    }
+    if let Some(access) = &body.access {
+        if !ACCESS.contains(&access.as_str()) {
+            return Err(bad_request("access is pairing or allowlist"));
+        }
     }
     crate::bots::found(state, &body.bot_id).await?;
     let Some(token) = body.token.as_deref().map(str::trim) else {
@@ -178,6 +206,7 @@ async fn create(
         enabled: body.enabled,
         api_base: &api_base,
         account: &account,
+        access: body.access.as_deref().unwrap_or("pairing"),
     };
     db::gateways::add(&state.db, &id, &fields, services::projects::now_ms())
         .await
@@ -219,6 +248,7 @@ async fn edit(
         enabled: body.enabled,
         api_base: &before.api_base,
         account: &account,
+        access: body.access.as_deref().unwrap_or(&before.access),
     };
     db::gateways::update(&state.db, &id, &fields, services::projects::now_ms())
         .await
@@ -289,6 +319,176 @@ async fn forget_chat(
         .await
         .map_err(internal)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn senders(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<GatewaySender>>, ApiFailure> {
+    found(&state, &id).await?;
+    let rows = db::gateways::senders(&state.db, &id)
+        .await
+        .map_err(internal)?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| GatewaySender {
+                sender: row.sender,
+                name: row.name,
+                paired_at: row.paired_at,
+            })
+            .collect(),
+    ))
+}
+
+/// Stops a sender messaging the bot; in pairing mode they can ask again.
+async fn remove_sender(
+    State(state): State<Arc<AppState>>,
+    Path((id, sender)): Path<(String, String)>,
+) -> Result<StatusCode, ApiFailure> {
+    found(&state, &id).await?;
+    if !db::gateways::remove_sender(&state.db, &id, &sender)
+        .await
+        .map_err(internal)?
+    {
+        return Err(ApiFailure::new(StatusCode::NOT_FOUND, "no such sender"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The pairing codes that can still be approved.
+async fn pairings(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<GatewayPairing>>, ApiFailure> {
+    found(&state, &id).await?;
+    let since = services::projects::now_ms() - PAIRING_MS;
+    let rows = db::gateways::pairings(&state.db, &id, since)
+        .await
+        .map_err(internal)?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| GatewayPairing {
+                sender: row.sender,
+                name: row.name,
+                code: row.code,
+                created_at: row.created_at,
+            })
+            .collect(),
+    ))
+}
+
+/// Approves pairing code `code`: its sender may message the bot from now
+/// on, and is told so.
+async fn approve(
+    State(state): State<Arc<AppState>>,
+    Path((id, code)): Path<(String, String)>,
+) -> Result<Json<GatewaySender>, ApiFailure> {
+    let gateway = found(&state, &id).await?;
+    let now = services::projects::now_ms();
+    let pairing = db::gateways::take_pairing(&state.db, &id, code.trim())
+        .await
+        .map_err(internal)?
+        .filter(|p| p.created_at > now - PAIRING_MS)
+        .ok_or_else(|| {
+            ApiFailure::new(
+                StatusCode::NOT_FOUND,
+                "no such pairing code, or it is more than an hour old",
+            )
+        })?;
+    db::gateways::add_sender(&state.db, &id, &pairing.sender, &pairing.name, now)
+        .await
+        .map_err(internal)?;
+    if let Ok(Some(token)) = token(&state, &id).await {
+        let bot = bot_name(&state, &gateway).await;
+        let text = format!("You're paired with {bot}. Send a message to start.");
+        send(&state, &gateway, &token, &pairing.chat, &text).await;
+    }
+    Ok(Json(GatewaySender {
+        sender: pairing.sender,
+        name: pairing.name,
+        paired_at: now,
+    }))
+}
+
+/// Turns pairing code `code` down; its sender can ask for a new one.
+async fn decline(
+    State(state): State<Arc<AppState>>,
+    Path((id, code)): Path<(String, String)>,
+) -> Result<StatusCode, ApiFailure> {
+    found(&state, &id).await?;
+    db::gateways::take_pairing(&state.db, &id, code.trim())
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, "no such pairing code"))?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The name of gateway `gateway`'s bot.
+async fn bot_name(state: &AppState, gateway: &GatewayRow) -> String {
+    db::bots::bot(&state.db, &gateway.bot_id)
+        .await
+        .ok()
+        .flatten()
+        .map_or_else(|| "this bot".to_owned(), |b| b.name)
+}
+
+/// A six-digit pairing code.
+fn new_code() -> String {
+    use ring::rand::{SecureRandom, SystemRandom};
+    let mut bytes = [0u8; 4];
+    let _ = SystemRandom::new().fill(&mut bytes);
+    format!("{:06}", u32::from_le_bytes(bytes) % 1_000_000)
+}
+
+/// What an unknown sender is told: a pairing code to have approved, or in
+/// allowlist mode that the bot does not answer them.
+async fn admit(state: &AppState, gateway: &GatewayRow, message: &Incoming) -> String {
+    let bot = bot_name(state, gateway).await;
+    if gateway.access == "allowlist" {
+        return format!("Sorry, {bot} only answers people its owner has allowed.");
+    }
+    let now = services::projects::now_ms();
+    let since = now - PAIRING_MS;
+    let kept = db::gateways::pairing(&state.db, &gateway.id, &message.sender)
+        .await
+        .ok()
+        .flatten()
+        .filter(|p| p.created_at > since);
+    let code = match kept {
+        Some(pairing) => pairing.code,
+        None => {
+            let waiting = db::gateways::pairings(&state.db, &gateway.id, since)
+                .await
+                .unwrap_or_default();
+            if waiting.len() >= MAX_PAIRINGS {
+                return format!("{bot} can't take new people right now. Please try later.");
+            }
+            let mut code = new_code();
+            while waiting.iter().any(|p| p.code == code) {
+                code = new_code();
+            }
+            let pairing = PairingRow {
+                sender: message.sender.clone(),
+                name: message.sender_name.clone(),
+                chat: message.chat.clone(),
+                code: code.clone(),
+                created_at: now,
+            };
+            if let Err(err) = db::gateways::set_pairing(&state.db, &gateway.id, &pairing).await {
+                tracing::warn!(%err, "cannot keep a pairing code");
+            }
+            code
+        }
+    };
+    pairing_prompt(&bot, &code)
+}
+
+/// What a sender who is not paired yet is told.
+pub fn pairing_prompt(bot: &str, code: &str) -> String {
+    format!(
+        "Hi! {bot} doesn't know you yet. To pair, ask its owner to approve the code {code} in \
+         Ingenious, under Bots, Messaging gateways. The code works for an hour."
+    )
 }
 
 /// Starts reading every gateway that is switched on, when the server
@@ -365,6 +565,14 @@ async fn read_messages(state: Arc<AppState>, id: String) {
 async fn take(state: &Arc<AppState>, gateway: &GatewayRow, token: &str, message: Incoming) {
     let _ = db::gateways::set_read(&state.db, &gateway.id, message.update_id).await;
     let key = format!("{} {}", gateway.id, message.chat);
+    let paired = db::gateways::is_paired(&state.db, &gateway.id, &message.sender)
+        .await
+        .unwrap_or(false);
+    if !paired {
+        let reply = admit(state, gateway, &message).await;
+        send(state, gateway, token, &message.chat, &reply).await;
+        return;
+    }
     if let Some(reply) = command_reply(state, gateway, &message, &key).await {
         send(state, gateway, token, &message.chat, &reply).await;
         return;
@@ -415,11 +623,7 @@ async fn command_reply(
     key: &str,
 ) -> Option<String> {
     let (word, _) = command(&message.text)?;
-    let bot = db::bots::bot(&state.db, &gateway.bot_id)
-        .await
-        .ok()
-        .flatten()
-        .map_or_else(|| "this bot".to_owned(), |b| b.name);
+    let bot = bot_name(state, gateway).await;
     Some(match word.as_str() {
         "start" | "help" => help(&bot),
         "new" => {
@@ -748,6 +952,7 @@ mod tests {
             enabled: true,
             api_base: &base,
             account: "@ada_bot",
+            access: "pairing",
         };
         db::gateways::add(&state.db, "g1", &fields, 1)
             .await
@@ -756,18 +961,66 @@ mod tests {
         let (status, listed) = call("GET", "/api/gateways".into(), json!(null)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(listed[0]["account"], "@ada_bot");
+        assert_eq!(listed[0]["access"], "pairing");
         assert!(
             !listed.to_string().contains("secret-token"),
             "the token is never sent back"
         );
 
+        // A stranger gets a pairing code, the same one each time, instead
+        // of a reply.
         fake.queued.lock().unwrap().extend([
             update(1, 42, "Grace", "/start"),
             update(2, 42, "Grace", "Hello"),
-            update(3, 43, "Linus", "Hi there"),
         ]);
         restart(state.clone(), "g1");
+        let sent = sent_until(&fake, 2).await;
+        let (_, waiting) = call("GET", "/api/gateways/g1/pairings".into(), json!(null)).await;
+        assert_eq!(waiting.as_array().unwrap().len(), 1, "{waiting}");
+        assert_eq!(waiting[0]["name"], "Grace");
+        let code = waiting[0]["code"].as_str().unwrap().to_owned();
+        assert_eq!(code.len(), 6);
+        assert_eq!(sent[0].1, pairing_prompt("Ada", &code));
+        assert_eq!(sent[1].1, sent[0].1);
+        assert!(
+            db::gateways::chat(&state.db, "g1", "42")
+                .await
+                .unwrap()
+                .is_none(),
+            "no session for a stranger"
+        );
+
+        // Approving the code pairs them, and tells them.
+        let (status, paired) = call(
+            "POST",
+            format!("/api/gateways/g1/pairings/{code}"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{paired}");
+        assert_eq!(paired["sender"], "42");
         let sent = sent_until(&fake, 3).await;
+        assert!(sent[2].1.starts_with("You're paired with Ada"));
+        let (status, _) = call(
+            "POST",
+            format!("/api/gateways/g1/pairings/{code}"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "a code works once");
+        db::gateways::add_sender(&state.db, "g1", "43", "Linus", 2)
+            .await
+            .unwrap();
+        let (_, listed) = call("GET", "/api/gateways/g1/senders".into(), json!(null)).await;
+        assert_eq!(listed.as_array().unwrap().len(), 2);
+
+        fake.queued.lock().unwrap().extend([
+            update(3, 42, "Grace", "/start"),
+            update(4, 42, "Grace", "Hello"),
+            update(5, 43, "Linus", "Hi there"),
+        ]);
+        let sent = sent_until(&fake, 6).await;
+        let sent = &sent[3..];
         assert!(sent
             .iter()
             .any(|(chat, text)| chat == "42" && text.contains("/new")));
@@ -785,14 +1038,14 @@ mod tests {
             .unwrap();
         assert_eq!(stored.title, "Ada on Telegram: Grace");
         let row = db::gateways::get(&state.db, "g1").await.unwrap().unwrap();
-        assert!(row.last_update >= 3, "read messages are not read again");
+        assert!(row.last_update >= 5, "read messages are not read again");
 
         // The same chat carries on in its session; /new starts another.
         fake.queued
             .lock()
             .unwrap()
-            .push(update(4, 42, "Grace", "Again"));
-        sent_until(&fake, 4).await;
+            .push(update(6, 42, "Grace", "Again"));
+        sent_until(&fake, 7).await;
         let carried = db::gateways::chat(&state.db, "g1", "42")
             .await
             .unwrap()
@@ -801,8 +1054,8 @@ mod tests {
         fake.queued
             .lock()
             .unwrap()
-            .push(update(5, 42, "Grace", "/new@ada_bot"));
-        let sent = sent_until(&fake, 5).await;
+            .push(update(7, 42, "Grace", "/new@ada_bot"));
+        let sent = sent_until(&fake, 8).await;
         assert!(sent
             .last()
             .unwrap()
@@ -812,6 +1065,54 @@ mod tests {
             .await
             .unwrap()
             .is_none());
+
+        // In allowlist mode strangers are refused without a code, and a
+        // removed sender is a stranger again.
+        let (status, saved) = call(
+            "PUT",
+            "/api/gateways/g1".into(),
+            json!({ "name": "Ada on Telegram", "bot_id": bot_id, "enabled": true,
+                    "access": "allowlist" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["access"], "allowlist");
+        assert_eq!(saved["account"], "@ada_bot", "kept without a new token");
+        fake.queued
+            .lock()
+            .unwrap()
+            .push(update(8, 44, "Ken", "hey"));
+        let sent = sent_until(&fake, 9).await;
+        assert_eq!(
+            sent.last().unwrap(),
+            &(
+                "44".into(),
+                "Sorry, Ada only answers people its owner has allowed.".into()
+            )
+        );
+        assert!(db::gateways::pairing(&state.db, "g1", "44")
+            .await
+            .unwrap()
+            .is_none());
+        let (status, _) = call("DELETE", "/api/gateways/g1/senders/43".into(), json!(null)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        fake.queued
+            .lock()
+            .unwrap()
+            .push(update(9, 43, "Linus", "still there?"));
+        let sent = sent_until(&fake, 10).await;
+        assert!(sent
+            .last()
+            .unwrap()
+            .1
+            .starts_with("Sorry, Ada only answers"));
+        let (status, _) = call(
+            "PUT",
+            "/api/gateways/g1".into(),
+            json!({ "name": "Ada", "bot_id": bot_id, "enabled": true, "access": "anyone" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
 
         // Removing the bot removes its gateway and stops it.
         let (status, _) = call("DELETE", format!("/api/bots/{bot_id}"), json!(null)).await;

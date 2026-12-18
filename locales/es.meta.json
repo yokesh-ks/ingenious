@@ -1493,8 +1493,24 @@
       "source": "e9ce689805ff0f82",
       "status": "draft"
     },
+    "bots.gateways.access": {
+      "source": "a2392ab3b0478440",
+      "status": "draft"
+    },
+    "bots.gateways.allowlist": {
+      "source": "e6750083f1cda43b",
+      "status": "draft"
+    },
+    "bots.gateways.allowlistHint": {
+      "source": "6fbb5d35d9ee3f3e",
+      "status": "draft"
+    },
     "bots.gateways.answers": {
       "source": "f0c6e96e4aebd420",
+      "status": "draft"
+    },
+    "bots.gateways.approve": {
+      "source": "e5d01bef737e2e3a",
       "status": "draft"
     },
     "bots.gateways.bot": {
@@ -1507,6 +1523,10 @@
     },
     "bots.gateways.confirmRemove": {
       "source": "52a03535263b281f",
+      "status": "draft"
+    },
+    "bots.gateways.decline": {
+      "source": "32322dc45e502559",
       "status": "draft"
     },
     "bots.gateways.edit": {
@@ -1537,12 +1557,32 @@
       "source": "1f80b992d0759cd8",
       "status": "draft"
     },
+    "bots.gateways.noPeople": {
+      "source": "feff3aa39831decd",
+      "status": "draft"
+    },
     "bots.gateways.off": {
       "source": "302cbb19bf9a174a",
       "status": "draft"
     },
     "bots.gateways.on": {
       "source": "091d5807b5b33550",
+      "status": "draft"
+    },
+    "bots.gateways.pairing": {
+      "source": "61adaffb2c0aa3ca",
+      "status": "draft"
+    },
+    "bots.gateways.pairingHint": {
+      "source": "372971dbf631b24d",
+      "status": "draft"
+    },
+    "bots.gateways.people": {
+      "source": "4854cd48f30ff8ee",
+      "status": "draft"
+    },
+    "bots.gateways.peopleAbout": {
+      "source": "125136561d1b677b",
       "status": "draft"
     },
     "bots.gateways.title": {
@@ -1563,6 +1603,10 @@
     },
     "bots.gateways.trouble": {
       "source": "b629edce8047965b",
+      "status": "draft"
+    },
+    "bots.gateways.wants": {
+      "source": "bc83f5185e73c868",
       "status": "draft"
     },
     "bots.name": {

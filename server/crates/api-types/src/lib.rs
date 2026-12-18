@@ -3351,6 +3351,8 @@ pub fn typescript_bindings() -> String {
         Gateway::decl(&cfg),
         SaveGateway::decl(&cfg),
         GatewayChat::decl(&cfg),
+        GatewaySender::decl(&cfg),
+        GatewayPairing::decl(&cfg),
         ResponderRule::decl(&cfg),
         BotChannel::decl(&cfg),
         SaveBotChannel::decl(&cfg),

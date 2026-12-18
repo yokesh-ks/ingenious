@@ -173,12 +173,27 @@ wait or send `/stop`. The gateway page lists each gateway's chats; **Forget**
 does what `/new` does. When Telegram cannot be reached the gateway shows why
 and tries again every few seconds. Removing a bot removes its gateways.
 
-Until pairing lands (#528), anyone who finds the bot's username can write to
-it, so keep the username private and switch the gateway off when not in use.
+### Who can message the bot (#528)
+
+Only paired people are answered. Each gateway has an access mode:
+
+- **Paired people, new people get a code** (the default). Someone new is sent
+  a six-digit pairing code instead of a reply. Open **People** on the
+  gateway, check the code matches the one they were sent, and **Approve**;
+  they're told they're paired and answered from then on. Codes work for an
+  hour, a sender keeps the same code while it lasts, and at most 20 codes
+  wait at once.
+- **Paired people only**. Everyone not already paired is turned away without
+  a code.
+
+**People** lists paired people; removing one makes them a stranger again.
 
 | API | |
 | --- | --- |
-| `GET`, `POST /api/gateways` | List, or add (`name`, `bot_id`, `token`, `enabled`) |
+| `GET`, `POST /api/gateways` | List, or add (`name`, `bot_id`, `token`, `enabled`, `access`: `pairing` or `allowlist`) |
 | `GET`, `PUT`, `DELETE /api/gateways/{id}` | Read, edit (a missing `token` keeps the stored one), remove |
 | `GET /api/gateways/{id}/chats` | The chats it has answered, newest first |
 | `DELETE /api/gateways/{id}/chats/{chat}` | Forget a chat's conversation |
+| `GET /api/gateways/{id}/senders`, `DELETE …/senders/{sender}` | Paired people; remove one |
+| `GET /api/gateways/{id}/pairings` | Pairing codes waiting for approval |
+| `POST`, `DELETE /api/gateways/{id}/pairings/{code}` | Approve or decline a code |

@@ -2,10 +2,12 @@
 //! messaging app, starting with Telegram. The page lists the gateways,
 //! adds and edits one (its name, bot, bot token and whether it is on), and
 //! shows the chats it has answered, each with its own conversation that
-//! can be forgotten so the next message starts a new one.
+//! can be forgotten so the next message starts a new one. Only paired people
+//! are answered (#528): the People list approves or declines the pairing
+//! codes strangers were given and removes paired people.
 
 use dioxus::prelude::*;
-use protocol::types::{Bot, Gateway, GatewayChat, SaveGateway};
+use protocol::types::{Bot, Gateway, GatewayChat, GatewayPairing, GatewaySender, SaveGateway};
 
 use crate::app::Route;
 use crate::host::use_host;
@@ -18,6 +20,10 @@ use crate::shell::encode;
 const GATEWAYS: &str = "/api/gateways";
 // i18n: not translatable (host paths).
 const BOTS: &str = "/api/bots";
+// i18n: not translatable (access modes the host takes).
+const PAIRING: &str = "pairing";
+// i18n: not translatable (access modes the host takes).
+const ALLOWLIST: &str = "allowlist";
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 
@@ -29,6 +35,25 @@ pub fn gateway_path(id: &str) -> String {
 /// The path of chat `chat` of gateway `id`.
 pub fn chat_path(id: &str, chat: &str) -> String {
     format!("{}/chats/{}", gateway_path(id), encode(chat))
+}
+
+/// The path of pairing code `code` of gateway `id`.
+pub fn pairing_path(id: &str, code: &str) -> String {
+    format!("{}/pairings/{}", gateway_path(id), encode(code))
+}
+
+/// The path of paired sender `sender` of gateway `id`.
+pub fn sender_path(id: &str, sender: &str) -> String {
+    format!("{}/senders/{}", gateway_path(id), encode(sender))
+}
+
+/// What access mode `access` is called.
+pub fn access_label(access: &str) -> String {
+    if access == ALLOWLIST {
+        t("bots.gateways.allowlist")
+    } else {
+        t("bots.gateways.pairing")
+    }
 }
 
 /// The token the form sends: a new one when typed, or none to keep the
@@ -116,6 +141,7 @@ fn GatewayRow(
     let host = use_host();
     let mut confirming = use_signal(|| false);
     let mut showing = use_signal(|| false);
+    let mut people = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let path = gateway_path(&gateway.id);
     let remove = move |_| {
@@ -143,7 +169,11 @@ fn GatewayRow(
                 span { class: "font-medium", {gateway.name.clone()} }
                 span { class: SMALL, {tf("bots.gateways.answers", &[("bot", &bot), ("account", &gateway.account)])} }
                 span { class: "rounded-full border px-2 py-0.5 text-xs", {state} }
+                span { class: SMALL, {access_label(&gateway.access)} }
                 div { class: "ml-auto flex items-center gap-2",
+                    button { class: OUTLINE, r#type: "button", onclick: move |_| people.toggle(),
+                        {t("bots.gateways.people")}
+                    }
                     button { class: OUTLINE, r#type: "button", onclick: move |_| showing.toggle(),
                         {t("bots.gateways.chats")}
                     }
@@ -165,8 +195,102 @@ fn GatewayRow(
             if let Some(why) = gateway.status.clone() {
                 p { class: "text-xs text-destructive", {why} }
             }
+            if people() {
+                People { id: gateway.id.clone() }
+            }
             if showing() {
                 Chats { id: gateway.id.clone() }
+            }
+            if let Some(why) = error() {
+                Failure { text: Some(why) }
+            }
+        }
+    }
+}
+
+#[component]
+fn People(id: String) -> Element {
+    let host = use_host();
+    let (waiting, mut again_waiting) =
+        use_load::<Vec<GatewayPairing>>(format!("{}/pairings", gateway_path(&id)));
+    let (senders, mut again_senders) =
+        use_load::<Vec<GatewaySender>>(format!("{}/senders", gateway_path(&id)));
+    let mut error = use_signal(|| None::<String>);
+    let act = move |approve: bool, path: String| {
+        let host = host.clone();
+        spawn(async move {
+            error.set(None);
+            let done = if approve {
+                host.post::<_, GatewaySender>(&path, &()).await.map(|_| ())
+            } else {
+                host.delete(&path).await
+            };
+            match done {
+                Ok(()) => {
+                    again_waiting += 1;
+                    again_senders += 1;
+                }
+                Err(e) => error.set(Some(host_error(&e))),
+            }
+        });
+    };
+    rsx! {
+        div { class: "flex flex-col gap-2 rounded-md bg-muted/40 p-2",
+            p { class: SMALL, {t("bots.gateways.peopleAbout")} }
+            match waiting() {
+                Load::Ready(all) if !all.is_empty() => rsx! {
+                    for pairing in all {
+                        div { key: "{pairing.code}", class: "flex flex-wrap items-center gap-2 text-sm",
+                            span { class: "flex-1",
+                                {tf("bots.gateways.wants", &[("name", &pairing.name), ("code", &pairing.code)])}
+                            }
+                            button {
+                                class: PRIMARY,
+                                r#type: "button",
+                                onclick: {
+                                    let path = pairing_path(&id, &pairing.code);
+                                    let act = act.clone();
+                                    move |_| act(true, path.clone())
+                                },
+                                {t("bots.gateways.approve")}
+                            }
+                            button {
+                                class: GHOST,
+                                r#type: "button",
+                                onclick: {
+                                    let path = pairing_path(&id, &pairing.code);
+                                    let act = act.clone();
+                                    move |_| act(false, path.clone())
+                                },
+                                {t("bots.gateways.decline")}
+                            }
+                        }
+                    }
+                },
+                Load::Failed(why) => rsx! { Failure { text: Some(why) } },
+                _ => rsx! {},
+            }
+            match senders() {
+                Load::Reading => rsx! { p { class: SMALL, {t("common.loading")} } },
+                Load::Failed(why) => rsx! { Failure { text: Some(why) } },
+                Load::Ready(all) if all.is_empty() => rsx! { p { class: SMALL, {t("bots.gateways.noPeople")} } },
+                Load::Ready(all) => rsx! {
+                    for sender in all {
+                        div { key: "{sender.sender}", class: "flex items-center gap-2 text-sm",
+                            span { class: "flex-1", {sender.name.clone()} }
+                            button {
+                                class: GHOST,
+                                r#type: "button",
+                                onclick: {
+                                    let path = sender_path(&id, &sender.sender);
+                                    let act = act.clone();
+                                    move |_| act(false, path.clone())
+                                },
+                                {t("common.remove")}
+                            }
+                        }
+                    }
+                },
             }
             if let Some(why) = error() {
                 Failure { text: Some(why) }
@@ -231,6 +355,11 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
     let mut bot = use_signal(|| gateway.as_ref().map_or(first_bot, |g| g.bot_id.clone()));
     let mut token = use_signal(String::new);
     let mut enabled = use_signal(|| gateway.as_ref().is_none_or(|g| g.enabled));
+    let mut access = use_signal(|| {
+        gateway
+            .as_ref()
+            .map_or_else(|| PAIRING.to_owned(), |g| g.access.clone())
+    });
     let mut error = use_signal(|| None::<String>);
     let mut busy = use_signal(|| false);
     let save = move |e: FormEvent| {
@@ -242,6 +371,7 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
             bot_id: bot(),
             token: typed_token(&token()),
             enabled: enabled(),
+            access: Some(access()),
         };
         let editing = existing.clone();
         spawn(async move {
@@ -295,6 +425,16 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
                 }
                 span { class: SMALL, {token_hint} }
             }
+            label { class: "flex flex-col gap-1 text-sm",
+                {t("bots.gateways.access")}
+                select { class: SELECT, value: "{access}", onchange: move |e| access.set(e.value()),
+                    option { value: PAIRING, selected: access() == PAIRING, {t("bots.gateways.pairing")} }
+                    option { value: ALLOWLIST, selected: access() == ALLOWLIST, {t("bots.gateways.allowlist")} }
+                }
+                span { class: SMALL,
+                    if access() == ALLOWLIST { {t("bots.gateways.allowlistHint")} } else { {t("bots.gateways.pairingHint")} }
+                }
+            }
             label { class: "flex items-center gap-2 text-sm",
                 input { r#type: "checkbox", checked: enabled(), onchange: move |e| enabled.set(e.checked()) }
                 {t("bots.gateways.enabled")}
@@ -318,6 +458,11 @@ mod tests {
     fn paths_encode_their_parts() {
         assert_eq!(gateway_path("g 1"), "/api/gateways/g%201");
         assert_eq!(chat_path("g1", "-100 2"), "/api/gateways/g1/chats/-100%202");
+        assert_eq!(
+            pairing_path("g1", "123456"),
+            "/api/gateways/g1/pairings/123456"
+        );
+        assert_eq!(sender_path("g1", "7 8"), "/api/gateways/g1/senders/7%208");
     }
 
     #[test]

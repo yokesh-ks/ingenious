@@ -1326,15 +1326,33 @@ account: string,
 /**
  * The last problem reaching the platform, if any.
  */
-status: string | null, created_at: number, };
+status: string | null, created_at: number, 
+/**
+ * Who may message the bot: `pairing` (unknown senders get a code to
+ * approve) or `allowlist` (only paired senders).
+ */
+access: string, };
 
 export type SaveGateway = { 
 /**
  * `telegram`; only read when creating.
  */
-platform: string | null, name: string, bot_id: string, token: string | null, enabled: boolean, };
+platform: string | null, name: string, bot_id: string, token: string | null, enabled: boolean, 
+/**
+ * `pairing` or `allowlist`; a new gateway starts with `pairing`, and
+ * leaving it out of a change keeps what it was.
+ */
+access: string | null, };
 
 export type GatewayChat = { chat: string, title: string, session_id: string, last_at: number, };
+
+export type GatewaySender = { 
+/**
+ * The platform's id for them.
+ */
+sender: string, name: string, paired_at: number, };
+
+export type GatewayPairing = { sender: string, name: string, code: string, created_at: number, };
 
 export type ResponderRule = { keyword: string, bot_id: string, };
 

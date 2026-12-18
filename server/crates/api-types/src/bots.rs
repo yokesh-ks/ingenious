@@ -179,6 +179,9 @@ pub struct Gateway {
     pub status: Option<String>,
     #[ts(type = "number")]
     pub created_at: i64,
+    /// Who may message the bot: `pairing` (unknown senders get a code to
+    /// approve) or `allowlist` (only paired senders).
+    pub access: String,
 }
 
 /// Body of `POST /api/gateways` and `PUT /api/gateways/{id}`. `token` is
@@ -195,6 +198,10 @@ pub struct SaveGateway {
     pub token: Option<String>,
     #[serde(default)]
     pub enabled: bool,
+    /// `pairing` or `allowlist`; a new gateway starts with `pairing`, and
+    /// leaving it out of a change keeps what it was.
+    #[serde(default)]
+    pub access: Option<String>,
 }
 
 /// One platform chat a gateway answers, with the session it continues in.
@@ -205,4 +212,25 @@ pub struct GatewayChat {
     pub session_id: String,
     #[ts(type = "number")]
     pub last_at: i64,
+}
+
+/// A person allowed to message a gateway's bot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GatewaySender {
+    /// The platform's id for them.
+    pub sender: String,
+    pub name: String,
+    #[ts(type = "number")]
+    pub paired_at: i64,
+}
+
+/// A pairing code an unknown sender was given, waiting for approval: the
+/// sender sees the same code in their chat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GatewayPairing {
+    pub sender: String,
+    pub name: String,
+    pub code: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
 }
