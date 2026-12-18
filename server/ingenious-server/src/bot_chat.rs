@@ -41,6 +41,13 @@ pub fn instructions(bot: &BotRow) -> String {
     }
 }
 
+/// What every bot is told about learning from its work (#524): it may
+/// propose a skill, or a better version of one, which the user approves.
+pub const SKILL_HINT: &str = "When you finish a task you expect to do again, or find a better way \
+     to follow a skill you used, you may propose it with skill_save: a new skill, or the \
+     changed skill with replace: true. Write SKILL.md in the Agent Skills format. The user \
+     sees the change as a diff, and nothing is saved unless they approve it.";
+
 /// The provider id of bot `bot_id`'s own engine.
 fn engine_provider(bot_id: &str) -> String {
     format!("bot-engine-{bot_id}")
@@ -92,6 +99,7 @@ pub(crate) async fn bot_tools(
         Some(findings) => format!("{}\n\n{findings}", instructions(bot)),
         None => instructions(bot),
     };
+    let told = format!("{told}\n\n{SKILL_HINT}");
     let tools = ToolBox::for_chat(folder).with_chat_instructions(Some(told));
     if beside_pad {
         tools.with_scratchpad()
@@ -351,6 +359,7 @@ mod tests {
         say(&state, &model, &id, "where are we?", 1).await;
         let system = model.last();
         assert!(system.contains("You are Ada."), "{system}");
+        assert!(system.contains("skill_save"), "{system}");
         assert!(system.contains("ship's navigator"), "{system}");
 
         // The transcript is kept with the session.

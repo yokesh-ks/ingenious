@@ -203,6 +203,52 @@ pub fn parse(text: &str) -> Result<(String, String), String> {
     Ok((name, description))
 }
 
+/// The frontmatter fields the Agent Skills format allows (#524).
+pub const FORMAT_FIELDS: [&str; 6] = [
+    "name",
+    "description",
+    "license",
+    "compatibility",
+    "metadata",
+    "allowed-tools",
+];
+/// The longest description the Agent Skills format allows, in characters.
+pub const MAX_DESCRIPTION: usize = 1024;
+/// The longest `compatibility` the Agent Skills format allows.
+pub const MAX_COMPATIBILITY: usize = 500;
+
+/// Checks a drafted `SKILL.md` against the Agent Skills format: a valid
+/// name and a description of at most 1,024 characters, a `compatibility`
+/// of at most 500, and no frontmatter field the format does not define.
+/// Skills already installed are read leniently; this is for new drafts.
+pub fn check_format(text: &str) -> Result<(String, String), String> {
+    let (name, description) = parse(text)?;
+    if description.chars().count() > MAX_DESCRIPTION {
+        return Err(format!(
+            "the description must be at most {MAX_DESCRIPTION} characters"
+        ));
+    }
+    let fields = frontmatter(text).unwrap_or_default();
+    if let Some((_, value)) = fields.iter().find(|(k, _)| k == "compatibility") {
+        if value.chars().count() > MAX_COMPATIBILITY {
+            return Err(format!(
+                "compatibility must be at most {MAX_COMPATIBILITY} characters"
+            ));
+        }
+    }
+    if let Some((key, _)) = fields
+        .iter()
+        .find(|(k, _)| !FORMAT_FIELDS.contains(&k.as_str()))
+    {
+        return Err(format!(
+            "the frontmatter field {key:?} is not part of the Agent Skills format; use {}, \
+             and put anything else under metadata",
+            FORMAT_FIELDS.join(", ")
+        ));
+    }
+    Ok((name, description))
+}
+
 /// The text after the frontmatter, or all of it when there is none.
 pub(crate) fn body(text: &str) -> &str {
     let Some(rest) = strip_open(text) else {
@@ -364,7 +410,8 @@ pub fn parse_draft(input: &serde_json::Value) -> Result<Draft, String> {
         .iter()
         .find(|(path, _)| path == FILE_NAME)
         .ok_or("files must include SKILL.md")?;
-    let (declared, _) = parse(&skill_md.1).map_err(|err| format!("invalid SKILL.md: {err}"))?;
+    let (declared, _) =
+        check_format(&skill_md.1).map_err(|err| format!("invalid SKILL.md: {err}"))?;
     if declared != name {
         return Err(format!(
             "SKILL.md names the skill {declared:?}, but the call saves {name:?}"
@@ -447,5 +494,36 @@ pub fn save_spec() -> ToolSpec {
             "required": ["name", "files"],
             "additionalProperties": false
         }),
+    }
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+
+    fn skill(front: &str) -> String {
+        format!("---\n{front}\n---\n\nDo the thing.\n")
+    }
+
+    #[test]
+    fn drafts_follow_the_agent_skills_format() {
+        let ok = skill("name: weekly-report\ndescription: Writes the weekly report\nlicense: MIT\nmetadata:\n  author: ada");
+        assert_eq!(check_format(&ok).unwrap().0, "weekly-report");
+        let long = skill(&format!(
+            "name: a\ndescription: {}",
+            "x".repeat(MAX_DESCRIPTION + 1)
+        ));
+        assert!(check_format(&long).unwrap_err().contains("1024"));
+        let odd = skill("name: a\ndescription: b\nauthor: ada");
+        assert!(check_format(&odd).unwrap_err().contains("\"author\""));
+        let wide = skill(&format!(
+            "name: a\ndescription: b\ncompatibility: {}",
+            "y".repeat(501)
+        ));
+        assert!(check_format(&wide).is_err());
+        let draft = serde_json::json!({ "name": "a", "files": { "SKILL.md": odd } });
+        assert!(parse_draft(&draft)
+            .unwrap_err()
+            .contains("Agent Skills format"));
     }
 }

@@ -608,6 +608,8 @@ pub fn channel_instructions(bot: &BotRow, channel: &ChannelRow, others: &[String
              is needed, end your reply with {DONE}."
         ));
     }
+    text.push_str("\n\n");
+    text.push_str(crate::bot_chat::SKILL_HINT);
     if !channel.instructions.trim().is_empty() {
         text.push_str("\n\nThe channel's instructions:\n");
         text.push_str(channel.instructions.trim());

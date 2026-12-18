@@ -126,3 +126,19 @@ the bot's page, or in Scheduled, to let it run. Routines also show in
 Scheduled with every other task. Removing a bot pauses its routines.
 
 API: `GET/POST /api/bots/{id}/routines` (body: `name`, `prompt`, `rule`).
+
+## Skills from experience (#524)
+
+Every bot is told that, after a task it expects to repeat, or when it finds
+a better way to follow a skill it used, it may propose a skill with
+`skill_save`: a new one, or the changed skill with `replace: true`. The
+proposal shows in the chat as an approval card with the skill's diff, and
+nothing is saved unless the user approves it. An approved skill is saved
+with a version (see Settings → Skills → Versions), so a change can be
+compared and undone.
+
+Drafts are checked against the Agent Skills format before the card shows:
+`SKILL.md` needs frontmatter with a kebab-case `name` (the folder's name,
+at most 64 characters) and a `description` of at most 1,024 characters;
+`license`, `compatibility` (at most 500 characters), `metadata` and
+`allowed-tools` are the only other fields allowed.
