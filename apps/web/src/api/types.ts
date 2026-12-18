@@ -1312,7 +1312,7 @@ export type CreateBotRoutine = { name: string, prompt: string, rule: ScheduleRul
 
 export type Gateway = { id: string, 
 /**
- * `telegram`, `discord`, `slack` or `email`.
+ * `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`.
  */
 platform: string, name: string, bot_id: string, 
 /**
@@ -1334,13 +1334,15 @@ status: string | null, created_at: number,
 access: string, 
 /**
  * Platform settings that are not secret, such as an email gateway's
- * servers and address (#529).
+ * servers and address (#529), or the verify token a WhatsApp gateway
+ * made for Meta's webhook check (#530).
  */
 settings: { [key in string]: string }, };
 
 export type SaveGateway = { 
 /**
- * `telegram`, `discord`, `slack` or `email`; only read when creating.
+ * `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`;
+ * only read when creating. Signal needs no token.
  */
 platform: string | null, name: string, bot_id: string, token: string | null, enabled: boolean, 
 /**
@@ -1349,15 +1351,17 @@ platform: string | null, name: string, bot_id: string, token: string | null, ena
  */
 access: string | null, 
 /**
- * Slack's app-level token, for its live events; kept unchanged when
- * left out of a change.
+ * Slack's app-level token, for its live events, or the WhatsApp app's
+ * secret, which signs its webhook deliveries; kept unchanged when left
+ * out of a change.
  */
 app_token: string | null, 
 /**
  * Platform settings that are not secret; left out of a change, they
  * stay as they were. An email gateway needs `address`, `imap_host`
  * and `smtp_host`, and may give `username`, `imap_port` and
- * `smtp_port`.
+ * `smtp_port`. WhatsApp needs `phone_number_id`; Signal needs `number`
+ * and may give `service`, the signal-cli REST service's address.
  */
 settings: { [key in string]: string } | null, };
 

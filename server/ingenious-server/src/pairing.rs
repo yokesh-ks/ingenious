@@ -686,7 +686,9 @@ pub async fn restore(state: &AppState, pairing: &Pairing) {
 /// Whether a request from another device may go through without a token:
 /// the app's own files, pairing itself, the protocol handshake and shared
 /// sessions, which carry their own secret. A browser's preflight for the
-/// agent event stream carries no token either, and answers nothing.
+/// agent event stream carries no token either, and answers nothing. So do
+/// WhatsApp's webhook deliveries (#530), which are signed with the app's
+/// secret instead.
 fn open(method: &Method, path: &str) -> bool {
     let guarded = path == "/ws" || path.starts_with("/api/") || path.starts_with("/preview/");
     !guarded
@@ -694,6 +696,7 @@ fn open(method: &Method, path: &str) -> bool {
         || path == protocol::PROTOCOL_PATH
         || path == protocol::HANDSHAKE_PATH
         || path.starts_with("/api/shared/")
+        || path.starts_with(crate::whatsapp::HOOKS)
         || (method == Method::OPTIONS && crate::agent_events::is_agent_events(path))
 }
 
@@ -933,6 +936,8 @@ mod tests {
         assert!(open(&Method::POST, CLAIM_PATH));
         assert!(open(&Method::GET, protocol::PROTOCOL_PATH));
         assert!(open(&Method::GET, "/api/shared/abc"));
+        assert!(open(&Method::POST, "/api/hooks/whatsapp/abc"));
+        assert!(!open(&Method::GET, "/api/gateways/abc"));
         assert!(!open(&Method::GET, "/api/projects"));
         assert!(!open(&Method::GET, "/api/pairing"));
         assert!(!open(&Method::GET, "/ws"));

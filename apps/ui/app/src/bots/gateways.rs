@@ -28,13 +28,22 @@ const PAIRING: &str = "pairing";
 // i18n: not translatable (access modes the host takes).
 const ALLOWLIST: &str = "allowlist";
 // i18n: not translatable (platforms the host takes).
-pub const PLATFORMS: [&str; 4] = ["telegram", "discord", "slack", "email"];
+pub const PLATFORMS: [&str; 6] = [
+    "telegram", "discord", "slack", "email", "whatsapp", "signal",
+];
 // i18n: not translatable (product names).
 const TELEGRAM: &str = "Telegram";
 // i18n: not translatable (product names).
 const DISCORD: &str = "Discord";
 // i18n: not translatable (product names).
 const SLACK: &str = "Slack";
+// i18n: not translatable (product names).
+const WHATSAPP: &str = "WhatsApp";
+// i18n: not translatable (product names).
+const SIGNAL: &str = "Signal";
+/// Where Meta delivers a WhatsApp gateway's messages, before its id.
+// i18n: not translatable (a path the host serves).
+const WHATSAPP_HOOKS: &str = "/api/hooks/whatsapp/";
 /// The email settings the form shows, with their labels and whether each
 /// is needed.
 // i18n: not translatable (setting names the host takes; labels are keys).
@@ -46,6 +55,21 @@ const EMAIL_FIELDS: [(&str, &str, bool); 6] = [
     ("smtp_host", "bots.gateways.mail.smtpHost", true),
     ("smtp_port", "bots.gateways.mail.smtpPort", false),
 ];
+/// The WhatsApp settings the form shows (#530).
+// i18n: not translatable (setting names the host takes; labels are keys).
+const WHATSAPP_FIELDS: [(&str, &str, bool); 1] = [(
+    "phone_number_id",
+    "bots.gateways.whatsapp.phoneNumberId",
+    true,
+)];
+/// The Signal settings the form shows (#530).
+// i18n: not translatable (setting names the host takes; labels are keys).
+const SIGNAL_FIELDS: [(&str, &str, bool); 2] = [
+    ("number", "bots.gateways.signal.number", true),
+    ("service", "bots.gateways.signal.service", false),
+];
+// i18n: not translatable (HTML input types).
+const INPUT_TYPES: [&str; 4] = ["text", "email", "url", "numeric"];
 const NOTE: &str = "text-sm text-muted-foreground";
 const SMALL: &str = "text-xs text-muted-foreground";
 
@@ -84,19 +108,57 @@ pub fn platform_label(platform: &str) -> String {
         "discord" => DISCORD.to_owned(),
         "slack" => SLACK.to_owned(),
         "email" => t("bots.gateways.mail.name"),
+        "whatsapp" => WHATSAPP.to_owned(),
+        "signal" => SIGNAL.to_owned(),
         _ => TELEGRAM.to_owned(),
     }
 }
 
-/// The settings the form sends for `platform`: an email gateway's, with
-/// empty ones left out; none for the other platforms.
+/// The settings the form asks for on `platform`, with their labels and
+/// whether each is needed.
+pub fn setting_fields(platform: &str) -> &'static [(&'static str, &'static str, bool)] {
+    match platform {
+        "email" => &EMAIL_FIELDS,
+        "whatsapp" => &WHATSAPP_FIELDS,
+        "signal" => &SIGNAL_FIELDS,
+        _ => &[],
+    }
+}
+
+/// The input type and keyboard for setting `key`.
+fn input_kind(key: &str) -> (&'static str, &'static str) {
+    let [text, email, url, numeric] = INPUT_TYPES;
+    match key {
+        "address" => (email, text),
+        "service" => (url, text),
+        _ if key.ends_with("port") || key.ends_with("_id") => (text, numeric),
+        _ => (text, text),
+    }
+}
+
+/// Whether `platform` keeps a second secret: Slack's app-level token or
+/// the WhatsApp app's secret.
+pub fn has_app_token(platform: &str) -> bool {
+    matches!(platform, "slack" | "whatsapp")
+}
+
+/// Where Meta must deliver WhatsApp gateway `id`'s messages, after the
+/// server's public address.
+pub fn whatsapp_hook(id: &str) -> String {
+    format!("{WHATSAPP_HOOKS}{}", encode(id))
+}
+
+/// The settings the form sends for `platform`: the ones it asks for,
+/// with empty ones left out; none for platforms that have none.
 pub fn typed_settings(
     platform: &str,
     typed: &BTreeMap<String, String>,
 ) -> Option<BTreeMap<String, String>> {
-    (platform == "email").then(|| {
+    let fields = setting_fields(platform);
+    (!fields.is_empty()).then(|| {
         typed
             .iter()
+            .filter(|(k, _)| fields.iter().any(|(key, _, _)| key == k))
             .map(|(k, v)| (k.clone(), v.trim().to_owned()))
             .filter(|(_, v)| !v.is_empty())
             .collect()
@@ -432,7 +494,7 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
             token: typed_token(&token()),
             enabled: enabled(),
             access: Some(access()),
-            app_token: typed_token(&app_token()).filter(|_| platform() == "slack"),
+            app_token: typed_token(&app_token()).filter(|_| has_app_token(&platform())),
             settings: typed_settings(&platform(), &settings()),
         };
         let editing = existing.clone();
@@ -456,24 +518,52 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
         t("bots.gateways.new")
     };
     let creating = gateway.is_none();
-    let by_mail = platform() == "email";
-    let on_slack = platform() == "slack";
+    let kind = platform();
+    let fields = setting_fields(&kind);
+    let about = match kind.as_str() {
+        "email" => Some(t("bots.gateways.mail.about")),
+        "whatsapp" => Some(t("bots.gateways.whatsapp.about")),
+        "signal" => Some(t("bots.gateways.signal.about")),
+        _ => None,
+    };
+    let second_secret = has_app_token(&kind);
+    let token_needed = creating && kind != "signal";
     let token_hint = if !creating {
         t("bots.gateways.tokenKeep")
     } else {
-        match platform().as_str() {
+        match kind.as_str() {
             "discord" => t("bots.gateways.tokenHintDiscord"),
             "slack" => t("bots.gateways.tokenHintSlack"),
             "email" => t("bots.gateways.mail.passwordHint"),
+            "whatsapp" => t("bots.gateways.whatsapp.tokenHint"),
+            "signal" => t("bots.gateways.signal.tokenHint"),
             _ => t("bots.gateways.tokenHint"),
         }
     };
-    let token_label = match platform().as_str() {
+    let token_label = match kind.as_str() {
         "discord" => t("bots.gateways.tokenDiscord"),
         "slack" => t("bots.gateways.tokenSlack"),
         "email" => t("bots.gateways.mail.password"),
+        "whatsapp" => t("bots.gateways.whatsapp.token"),
+        "signal" => t("bots.gateways.signal.token"),
         _ => t("bots.gateways.token"),
     };
+    let (app_token_label, app_token_hint) = if kind == "whatsapp" {
+        (
+            t("bots.gateways.whatsapp.appSecret"),
+            t("bots.gateways.whatsapp.appSecretHint"),
+        )
+    } else {
+        (t("bots.gateways.appToken"), t("bots.gateways.appTokenHint"))
+    };
+    // Meta's webhook needs the gateway's address and verify token.
+    let hook = gateway
+        .as_ref()
+        .filter(|g| g.platform == "whatsapp")
+        .map(|g| {
+            let verify = g.settings.get("verify_token").cloned().unwrap_or_default();
+            (whatsapp_hook(&g.id), verify)
+        });
     rsx! {
         form { class: "flex flex-col gap-3 rounded-md border p-4", onsubmit: save,
             h2 { class: "font-medium", {title} }
@@ -499,17 +589,19 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
                     }
                 }
             }
-            if by_mail {
-                p { class: SMALL, {t("bots.gateways.mail.about")} }
+            if let Some(about) = about {
+                p { class: SMALL, {about} }
+            }
+            if !fields.is_empty() {
                 div { class: "grid gap-3 sm:grid-cols-2",
-                    for (key, label, needed) in EMAIL_FIELDS {
+                    for (key, label, needed) in fields.iter().copied() {
                         label { key: "{key}", class: "flex flex-col gap-1 text-sm",
                             {t(label)}
                             input {
                                 class: INPUT,
                                 required: needed,
-                                r#type: if key == "address" { "email" } else { "text" },
-                                inputmode: if key.ends_with("port") { "numeric" } else { "text" },
+                                r#type: input_kind(key).0,
+                                inputmode: input_kind(key).1,
                                 value: settings().get(key).cloned().unwrap_or_default(),
                                 oninput: move |e| {
                                     settings.write().insert(key.to_owned(), e.value());
@@ -525,15 +617,15 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
                     class: INPUT,
                     r#type: "password",
                     autocomplete: "off",
-                    required: gateway.is_none(),
+                    required: token_needed,
                     value: "{token}",
                     oninput: move |e| token.set(e.value()),
                 }
                 span { class: SMALL, {token_hint} }
             }
-            if on_slack {
+            if second_secret {
                 label { class: "flex flex-col gap-1 text-sm",
-                    {t("bots.gateways.appToken")}
+                    {app_token_label}
                     input {
                         class: INPUT,
                         r#type: "password",
@@ -543,8 +635,17 @@ fn GatewayForm(gateway: Option<Gateway>, bots: Vec<Bot>, on_done: EventHandler<(
                         oninput: move |e| app_token.set(e.value()),
                     }
                     span { class: SMALL,
-                        if creating { {t("bots.gateways.appTokenHint")} } else { {t("bots.gateways.tokenKeep")} }
+                        if creating { {app_token_hint} } else { {t("bots.gateways.tokenKeep")} }
                     }
+                }
+            }
+            if let Some((path, verify)) = hook {
+                div { class: "flex flex-col gap-1 rounded-md border p-3 text-sm",
+                    span { class: "font-medium", {t("bots.gateways.whatsapp.webhook")} }
+                    span { class: SMALL, {t("bots.gateways.whatsapp.webhookHint")} }
+                    code { class: "break-all text-xs", {path} }
+                    span { class: "font-medium", {t("bots.gateways.whatsapp.verifyToken")} }
+                    code { class: "break-all text-xs", {verify} }
                 }
             }
             label { class: "flex flex-col gap-1 text-sm",
@@ -636,7 +737,7 @@ mod tests {
     }
 
     #[test]
-    fn only_email_sends_settings_without_empty_ones() {
+    fn each_platform_sends_its_own_settings_without_empty_ones() {
         let mut typed = BTreeMap::new();
         typed.insert("address".to_owned(), " ada@example.com ".to_owned());
         typed.insert("username".to_owned(), " ".to_owned());
@@ -645,6 +746,15 @@ mod tests {
         assert_eq!(sent.len(), 1);
         assert_eq!(sent["address"], "ada@example.com");
         assert_eq!(platform_label("discord"), "Discord");
+
+        let mut typed = BTreeMap::new();
+        typed.insert("phone_number_id".to_owned(), "1234".to_owned());
+        typed.insert("verify_token".to_owned(), "made".to_owned());
+        let sent = typed_settings("whatsapp", &typed).unwrap();
+        assert_eq!(sent.keys().collect::<Vec<_>>(), ["phone_number_id"]);
+        assert!(has_app_token("whatsapp") && !has_app_token("signal"));
+        assert_eq!(whatsapp_hook("g 1"), "/api/hooks/whatsapp/g%201");
+        assert_eq!(platform_label("signal"), "Signal");
     }
 
     #[test]

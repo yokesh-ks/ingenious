@@ -221,15 +221,44 @@ belong to.
   are marked as automatic, so two answering machines cannot write to each
   other forever.
 
+### WhatsApp and Signal (#530)
+
+- **WhatsApp.** Uses Meta's WhatsApp Business Cloud API. In a Meta app with
+  the WhatsApp product, copy the *phone number ID*, make a permanent access
+  token for a system user of the business account, and copy the app secret
+  from the app's basic settings; give all three when adding the gateway.
+  Meta delivers messages to a webhook, so the server must be reachable at a
+  public HTTPS address, for example through a tunnel such as Cloudflare
+  Tunnel or ngrok. After saving, the gateway shows its callback path
+  (`/api/hooks/whatsapp/{id}`) and a verify token it made: in the app's
+  WhatsApp configuration, give the public address followed by that path and
+  the verify token, then subscribe to the `messages` field. The webhook
+  needs no device token, but every delivery must be signed with the app
+  secret (`X-Hub-Signature-256`) and anything else is refused. Text messages
+  are answered; replies longer than 4,096 characters are split. WhatsApp
+  only lets a business reply freely for 24 hours after a person writes.
+  Deliveries that arrive while the gateway is off are refused, so Meta
+  tries them again later.
+- **Signal.** Signal has no bot API, so the gateway talks to a
+  [signal-cli REST service](https://github.com/bbernhard/signal-cli-rest-api)
+  running beside the server, with the bot's number registered or linked in
+  it. Give the number in international form (`+447700900123`) and, if the
+  service is not at `http://localhost:8080`, its address; any address off
+  this computer must use HTTPS. A token is only needed when a proxy in front
+  of the service asks for one. The gateway reads new messages every second
+  or so (or from the service's live stream in `json-rpc` mode) and answers
+  direct messages only. Replies longer than 2,000 characters are split.
+
 Sessions are titled "*Bot* on *Platform*: *chat*". When a platform cannot be
 reached the gateway shows why and connects again after a few seconds.
 
 | API | |
 | --- | --- |
-| `GET`, `POST /api/gateways` | List, or add (`platform`: `telegram`, `discord`, `slack` or `email`; `name`, `bot_id`, `token`, `enabled`, `access`: `pairing` or `allowlist`; Slack's `app_token`; email's `settings`: `address`, `imap_host`, `smtp_host`, and optionally `username`, `imap_port`, `smtp_port`) |
+| `GET`, `POST /api/gateways` | List, or add (`platform`: `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`; `name`, `bot_id`, `token` (optional for Signal), `enabled`, `access`: `pairing` or `allowlist`; `app_token`: Slack's app-level token or WhatsApp's app secret; `settings`: email's `address`, `imap_host`, `smtp_host`, and optionally `username`, `imap_port`, `smtp_port`; WhatsApp's `phone_number_id`; Signal's `number` and optionally `service`) |
 | `GET`, `PUT`, `DELETE /api/gateways/{id}` | Read, edit (a missing `token`, `app_token` or `settings` keeps the stored one), remove |
 | `GET /api/gateways/{id}/chats` | The chats it has answered, newest first |
 | `DELETE /api/gateways/{id}/chats/{chat}` | Forget a chat's conversation |
 | `GET /api/gateways/{id}/senders`, `DELETE …/senders/{sender}` | Paired people; remove one |
 | `GET /api/gateways/{id}/pairings` | Pairing codes waiting for approval |
 | `POST`, `DELETE /api/gateways/{id}/pairings/{code}` | Approve or decline a code |
+| `GET`, `POST /api/hooks/whatsapp/{id}` | Meta's subscription check and message deliveries for a WhatsApp gateway; open to other devices, checked by the verify token and the app secret's signature |

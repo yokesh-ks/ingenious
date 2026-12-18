@@ -87,8 +87,9 @@ fn token_name(id: &str) -> String {
     format!("gateway-token:{id}")
 }
 
-/// The secret a Slack gateway's app-level token is kept under.
-fn app_token_name(id: &str) -> String {
+/// The secret a Slack gateway's app-level token, or a WhatsApp app's
+/// secret, is kept under.
+pub(crate) fn app_token_name(id: &str) -> String {
     format!("gateway-app-token:{id}")
 }
 
@@ -145,6 +146,7 @@ async fn link(state: &AppState, row: &GatewayRow) -> Result<Link, String> {
         .ok_or("its token is missing")?;
     let app_token = secret(state, &app_token_name(&row.id)).await?;
     Ok(Link {
+        gateway: row.id.clone(),
         platform: row.platform.clone(),
         api_base: row.api_base.clone(),
         token,
@@ -182,6 +184,7 @@ async fn check(state: &AppState, body: &SaveGateway) -> Result<(), ApiFailure> {
 /// A given token, trimmed; an empty one is a mistake.
 fn given(token: Option<&str>, platform: &str) -> Result<Option<String>, ApiFailure> {
     match token.map(str::trim) {
+        Some("") if gateway_platforms::token_optional(platform) => Ok(None),
         Some("") => Err(bad_request(gateway_platforms::token_hint(platform))),
         other => Ok(other.map(str::to_owned)),
     }
@@ -193,6 +196,11 @@ async fn verify(link: &Link) -> Result<String, ApiFailure> {
         let platform = gateway_platforms::label(&link.platform);
         bad_request(format!("{platform} did not accept the details: {e}"))
     })
+}
+
+/// Whether `platform` has a second secret.
+fn keeps_app_token(platform: &str) -> bool {
+    matches!(platform, "slack" | "whatsapp")
 }
 
 /// Keeps gateway `id`'s new secrets.
@@ -226,29 +234,46 @@ async fn create(
         )));
     }
     check(&state, &body).await?;
-    let token = given(body.token.as_deref(), platform)?
-        .ok_or_else(|| bad_request(gateway_platforms::token_hint(platform)))?;
+    let token = match given(body.token.as_deref(), platform)? {
+        Some(token) => token,
+        None if gateway_platforms::token_optional(platform) => String::new(),
+        None => return Err(bad_request(gateway_platforms::token_hint(platform))),
+    };
     let app_token = given(body.app_token.as_deref(), platform)?;
-    if platform == "slack" && app_token.is_none() {
-        return Err(bad_request(
-            "give the Slack app's app-level token, which starts with xapp-",
-        ));
+    if app_token.is_none() {
+        match platform {
+            "slack" => {
+                return Err(bad_request(
+                    "give the Slack app's app-level token, which starts with xapp-",
+                ))
+            }
+            "whatsapp" => {
+                return Err(bad_request(
+                    "give the app secret from the Meta app's basic settings",
+                ))
+            }
+            _ => {}
+        }
     }
-    let settings =
+    let mut settings =
         gateway_platforms::clean_settings(platform, body.settings.clone().unwrap_or_default())
             .map_err(bad_request)?;
+    if platform == "whatsapp" {
+        settings.insert("verify_token".into(), crate::whatsapp::new_verify_token());
+    }
     if state.settings.secrets.is_none() {
         return Err(internal("tokens cannot be stored here"));
     }
+    let id = crate::bots::uuid_like();
     let link = Link {
+        gateway: id.clone(),
         platform: platform.to_owned(),
         api_base: gateway_platforms::api_base(platform),
         token,
-        app_token: app_token.filter(|_| platform == "slack"),
+        app_token: app_token.filter(|_| keeps_app_token(platform)),
         settings,
     };
     let account = verify(&link).await?;
-    let id = crate::bots::uuid_like();
     keep_secrets(&state, &id, &link).await?;
     let settings = serde_json::to_string(&link.settings).map_err(internal)?;
     let fields = GatewayFields {
@@ -280,11 +305,17 @@ async fn edit(
     check(&state, &body).await?;
     let platform = before.platform.as_str();
     let token = given(body.token.as_deref(), platform)?;
-    let app_token = given(body.app_token.as_deref(), platform)?.filter(|_| platform == "slack");
+    let app_token =
+        given(body.app_token.as_deref(), platform)?.filter(|_| keeps_app_token(platform));
     let old_settings = settings_of(&before);
     let settings = match body.settings.clone() {
         Some(settings) => {
-            gateway_platforms::clean_settings(platform, settings).map_err(bad_request)?
+            let mut settings =
+                gateway_platforms::clean_settings(platform, settings).map_err(bad_request)?;
+            if let Some(verify_token) = old_settings.get("verify_token") {
+                settings.insert("verify_token".into(), verify_token.clone());
+            }
+            settings
         }
         None => old_settings.clone(),
     };
@@ -1104,6 +1135,382 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(stored.title, "Ada on Email: Grace");
+        forget(&state, &id).await;
+    }
+
+    /// A server for one test, with its bots, gateways and WhatsApp hooks.
+    async fn test_app(name: &str) -> (Arc<AppState>, Router, std::path::PathBuf) {
+        crate::test_support::chat_data_dir();
+        let dir = std::env::temp_dir().join(format!("ig-gateways-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pool = db::connect(":memory:").await.unwrap();
+        let secrets =
+            services::secrets::SecretStore::open(pool.clone(), &dir.join("secret.key")).unwrap();
+        let events = services::EventService::new();
+        let state = Arc::new(AppState {
+            db: pool,
+            agent: agent::Agent::new(Arc::new(OkModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: crate::settings::Settings {
+                secrets: Some(secrets),
+                ..Default::default()
+            },
+        });
+        let app = Router::new()
+            .nest(
+                "/api",
+                crate::bots::router()
+                    .merge(router())
+                    .merge(crate::whatsapp::router()),
+            )
+            .with_state(state.clone());
+        (state, app, dir)
+    }
+
+    async fn send(
+        app: &Router,
+        method: &str,
+        uri: String,
+        headers: &[(&str, String)],
+        body: String,
+    ) -> (StatusCode, Value, String) {
+        let mut request = axum::http::Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/json");
+        for (name, value) in headers {
+            request = request.header(*name, value);
+        }
+        let res = app
+            .clone()
+            .oneshot(request.body(axum::body::Body::from(body)).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        (
+            status,
+            serde_json::from_str(&text).unwrap_or(Value::Null),
+            text,
+        )
+    }
+
+    async fn api(app: &Router, method: &str, uri: String, body: Value) -> (StatusCode, Value) {
+        let (status, value, _) = send(app, method, uri, &[], body.to_string()).await;
+        (status, value)
+    }
+
+    /// What a fake platform was asked to send: who to, and what.
+    type Outbox = Arc<StdMutex<Vec<(String, String)>>>;
+
+    async fn sent(outbox: &Outbox, count: usize) -> Vec<(String, String)> {
+        for _ in 0..200 {
+            let sent = outbox.lock().unwrap().clone();
+            if sent.len() >= count {
+                return sent;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("only {:?} was sent", outbox.lock().unwrap());
+    }
+
+    async fn serve(app: Router) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{address}")
+    }
+
+    async fn a_bot(app: &Router, dir: &std::path::Path) -> String {
+        let (_, bot) = api(
+            app,
+            "POST",
+            "/api/bots".into(),
+            json!({ "name": "Ada", "folder": dir.join("ada"), "persona": "I am Ada." }),
+        )
+        .await;
+        bot["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Approves the one pairing gateway `id` is waiting on.
+    async fn approve_the_pairing(app: &Router, id: &str) {
+        let (_, waiting) = api(
+            app,
+            "GET",
+            format!("/api/gateways/{id}/pairings"),
+            json!(null),
+        )
+        .await;
+        let code = waiting[0]["code"].as_str().unwrap().to_owned();
+        let (status, _) = api(
+            app,
+            "POST",
+            format!("/api/gateways/{id}/pairings/{code}"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn a_whatsapp_gateway_takes_signed_deliveries_only() {
+        let (state, app, dir) = test_app("whatsapp").await;
+        let bot_id = a_bot(&app, &dir).await;
+        let outbox: Outbox = Default::default();
+        let graph = Router::new()
+            .route(
+                "/1234",
+                get(|| async {
+                    Json(json!({ "display_phone_number": "+44 7700 900000", "verified_name": "Ada" }))
+                }),
+            )
+            .route(
+                "/1234/messages",
+                post({
+                    let outbox = outbox.clone();
+                    move |headers: axum::http::HeaderMap, Json(body): Json<Value>| async move {
+                        assert_eq!(headers["authorization"], "Bearer access");
+                        outbox.lock().unwrap().push((
+                            body["to"].as_str().unwrap().to_owned(),
+                            body["text"]["body"].as_str().unwrap().to_owned(),
+                        ));
+                        Json(json!({ "messages": [{ "id": "wamid.1" }] }))
+                    }
+                }),
+            );
+        std::env::set_var("INGENIOUS_WHATSAPP_API", serve(graph).await);
+
+        // The app secret is needed, and so is a phone number ID.
+        let (status, _) = api(
+            &app,
+            "POST",
+            "/api/gateways".into(),
+            json!({ "platform": "whatsapp", "name": "Ada on WhatsApp", "bot_id": bot_id,
+                    "token": "access", "settings": { "phone_number_id": "1234" } }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, made) = api(
+            &app,
+            "POST",
+            "/api/gateways".into(),
+            json!({ "platform": "whatsapp", "name": "Ada on WhatsApp", "bot_id": bot_id,
+                    "token": "access", "app_token": "app-secret", "enabled": true,
+                    "settings": { "phone_number_id": "1234", "verify_token": "mine" } }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{made}");
+        assert_eq!(made["account"], "Ada (+44 7700 900000)");
+        let id = made["id"].as_str().unwrap().to_owned();
+        let verify_token = made["settings"]["verify_token"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert_ne!(verify_token, "mine", "the gateway makes its own");
+
+        // Meta's subscription check is answered only with that token.
+        let hook = format!("/api/hooks/whatsapp/{id}");
+        let (status, _, _) = send(
+            &app,
+            "GET",
+            format!("{hook}?hub.mode=subscribe&hub.verify_token=mine&hub.challenge=42"),
+            &[],
+            String::new(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        let (status, _, challenge) = send(
+            &app,
+            "GET",
+            format!("{hook}?hub.mode=subscribe&hub.verify_token={verify_token}&hub.challenge=42"),
+            &[],
+            String::new(),
+        )
+        .await;
+        assert_eq!((status, challenge.as_str()), (StatusCode::OK, "42"));
+
+        let delivery = |text: &str| {
+            json!({ "entry": [{ "changes": [{ "value": {
+                "contacts": [{ "wa_id": "447700900001", "profile": { "name": "Grace" } }],
+                "messages": [{ "from": "447700900001", "type": "text", "text": { "body": text } }],
+            } }] }] })
+            .to_string()
+        };
+        let sign = |body: &str| {
+            let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, b"app-secret");
+            let tag = ring::hmac::sign(&key, body.as_bytes());
+            let hex: String = tag.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+            format!("sha256={hex}")
+        };
+        // Wait for the gateway to listen.
+        for _ in 0..100 {
+            let body = json!({ "entry": [] }).to_string();
+            let (status, _, _) = send(
+                &app,
+                "POST",
+                hook.clone(),
+                &[("x-hub-signature-256", sign(&body))],
+                body,
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            let listening = crate::whatsapp::is_listening(&id);
+            if listening {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+
+        // Unsigned or wrongly signed deliveries are refused.
+        let body = delivery("Are you there?");
+        let (status, _, _) = send(&app, "POST", hook.clone(), &[], body.clone()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _, _) = send(
+            &app,
+            "POST",
+            hook.clone(),
+            &[("x-hub-signature-256", sign("other"))],
+            body.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(outbox.lock().unwrap().is_empty());
+
+        // A signed one is answered with a pairing code, then by the bot.
+        let (status, _, _) = send(
+            &app,
+            "POST",
+            hook.clone(),
+            &[("x-hub-signature-256", sign(&body))],
+            body,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(sent(&outbox, 1).await[0].0, "447700900001");
+        approve_the_pairing(&app, &id).await;
+        sent(&outbox, 2).await;
+        let body = delivery("Are you there now?");
+        send(
+            &app,
+            "POST",
+            hook.clone(),
+            &[("x-hub-signature-256", sign(&body))],
+            body,
+        )
+        .await;
+        assert_eq!(
+            sent(&outbox, 3).await[2],
+            ("447700900001".into(), "ok".into())
+        );
+        let (_, chats) = api(
+            &app,
+            "GET",
+            format!("/api/gateways/{id}/chats"),
+            json!(null),
+        )
+        .await;
+        let session = chats[0]["session_id"].as_str().unwrap().to_owned();
+        let stored = services::projects::get_session(&state.db, &session)
+            .await
+            .unwrap();
+        assert_eq!(stored.title, "Ada on WhatsApp: Grace");
+        forget(&state, &id).await;
+    }
+
+    #[tokio::test]
+    async fn a_signal_gateway_answers_direct_messages() {
+        let (state, app, dir) = test_app("signal").await;
+        let bot_id = a_bot(&app, &dir).await;
+        let outbox: Outbox = Default::default();
+        let inbox: Arc<StdMutex<Vec<Value>>> = Default::default();
+        let service = Router::new()
+            .route(
+                "/v1/accounts",
+                get(|| async { Json(json!(["+447700900000"])) }),
+            )
+            .route(
+                "/v1/receive/{number}",
+                get({
+                    let inbox = inbox.clone();
+                    move |Path(number): Path<String>| async move {
+                        assert_eq!(number, "+447700900000");
+                        Json(Value::Array(std::mem::take(&mut *inbox.lock().unwrap())))
+                    }
+                }),
+            )
+            .route(
+                "/v2/send",
+                post({
+                    let outbox = outbox.clone();
+                    move |Json(body): Json<Value>| async move {
+                        assert_eq!(body["number"], "+447700900000");
+                        outbox.lock().unwrap().push((
+                            body["recipients"][0].as_str().unwrap().to_owned(),
+                            body["message"].as_str().unwrap().to_owned(),
+                        ));
+                        (StatusCode::CREATED, Json(json!({ "timestamp": "1" })))
+                    }
+                }),
+            );
+        let base = serve(service).await;
+
+        // The number must be one the service knows; no token is needed.
+        let (status, refused) = api(
+            &app,
+            "POST",
+            "/api/gateways".into(),
+            json!({ "platform": "signal", "name": "Ada on Signal", "bot_id": bot_id,
+                    "settings": { "number": "+447700900999", "service": base } }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(refused.to_string().contains("not registered"), "{refused}");
+        let (status, made) = api(
+            &app,
+            "POST",
+            "/api/gateways".into(),
+            json!({ "platform": "signal", "name": "Ada on Signal", "bot_id": bot_id,
+                    "token": "", "enabled": true,
+                    "settings": { "number": "+447700900000", "service": base } }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{made}");
+        assert_eq!(made["account"], "+447700900000");
+        let id = made["id"].as_str().unwrap().to_owned();
+
+        let message = |text: &str, group: bool| {
+            let mut data = json!({ "message": text });
+            if group {
+                data["groupInfo"] = json!({ "groupId": "g" });
+            }
+            json!({ "envelope": { "sourceNumber": "+447700900001", "sourceName": "Grace",
+                                  "dataMessage": data } })
+        };
+        inbox.lock().unwrap().push(message("Hello all", true));
+        inbox.lock().unwrap().push(message("Are you there?", false));
+        let replies = sent(&outbox, 1).await;
+        assert_eq!(replies[0].0, "+447700900001");
+        approve_the_pairing(&app, &id).await;
+        sent(&outbox, 2).await;
+        inbox
+            .lock()
+            .unwrap()
+            .push(message("Are you there now?", false));
+        assert_eq!(
+            sent(&outbox, 3).await[2],
+            ("+447700900001".into(), "ok".into())
+        );
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(
+            outbox.lock().unwrap().len(),
+            3,
+            "the group message is left alone"
+        );
         forget(&state, &id).await;
     }
 

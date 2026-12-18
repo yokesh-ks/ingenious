@@ -1,5 +1,5 @@
-//! The platforms a messaging gateway connects (#527, #529): Telegram,
-//! Discord, Slack and email. Each one checks its credentials, listens for
+//! The platforms a messaging gateway connects (#527, #529, #530):
+//! Telegram, Discord, Slack, email, WhatsApp and Signal. Each one checks its credentials, listens for
 //! new messages and sends replies; the gateway does the rest the same way
 //! for all of them.
 
@@ -8,10 +8,12 @@ use std::time::Duration;
 
 use tokio::sync::mpsc;
 
-use crate::{discord, email, slack, telegram};
+use crate::{discord, email, signal, slack, telegram, whatsapp};
 
 /// The platforms a gateway can connect.
-pub const PLATFORMS: &[&str] = &["telegram", "discord", "slack", "email"];
+pub const PLATFORMS: &[&str] = &[
+    "telegram", "discord", "slack", "email", "whatsapp", "signal",
+];
 
 /// How long one Telegram read waits for a new message.
 const WAIT: Duration = Duration::from_secs(25);
@@ -51,12 +53,17 @@ pub enum Event {
 /// One gateway's way into its platform.
 #[derive(Debug, Clone, Default)]
 pub struct Link {
+    /// The gateway it belongs to.
+    pub gateway: String,
     pub platform: String,
     /// Where the platform's API is; tests point it at a fake.
     pub api_base: String,
-    /// The bot token, or an email account's password.
+    /// The bot token, an email account's password, WhatsApp's access
+    /// token, or the token in front of a Signal service (which may be
+    /// empty).
     pub token: String,
-    /// Slack's app-level token, for its live events.
+    /// Slack's app-level token, for its live events, or the WhatsApp
+    /// app's secret, which signs its webhook deliveries.
     pub app_token: Option<String>,
     pub settings: BTreeMap<String, String>,
 }
@@ -68,6 +75,8 @@ pub fn label(platform: &str) -> &'static str {
         "discord" => "Discord",
         "slack" => "Slack",
         "email" => "Email",
+        "whatsapp" => "WhatsApp",
+        "signal" => "Signal",
         _ => "the platform",
     }
 }
@@ -79,6 +88,8 @@ pub fn api_base(platform: &str) -> String {
         "telegram" => telegram::API,
         "discord" => discord::API,
         "slack" => slack::API,
+        "whatsapp" => whatsapp::API,
+        "signal" => signal::API,
         _ => "",
     };
     std::env::var(format!("INGENIOUS_{}_API", platform.to_ascii_uppercase()))
@@ -93,9 +104,14 @@ pub fn token_hint(platform: &str) -> &'static str {
         "discord" => "give the bot token from the Discord Developer Portal",
         "slack" => "give the Slack app's bot token, which starts with xoxb-",
         "email" => "give the email account's password, or an app password",
+        "whatsapp" => "give the access token of the WhatsApp Business app",
+        "signal" => "",
         _ => "give the bot token Telegram's BotFather gave you",
     }
 }
+
+/// What checks a platform's settings.
+type CheckSettings = fn(&BTreeMap<String, String>) -> Result<(), String>;
 
 /// `settings` with only what `platform` uses, trimmed, or what is wrong
 /// with them.
@@ -103,18 +119,26 @@ pub fn clean_settings(
     platform: &str,
     settings: BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, String>, String> {
-    if platform != "email" {
-        return Ok(BTreeMap::new());
-    }
+    let (keys, check): (&[&str], CheckSettings) = match platform {
+        "email" => (email::SETTINGS, email::check_settings),
+        "whatsapp" => (whatsapp::SETTINGS, whatsapp::check_settings),
+        "signal" => (signal::SETTINGS, signal::check_settings),
+        _ => return Ok(BTreeMap::new()),
+    };
     let mut out = BTreeMap::new();
     for (key, value) in settings {
         let value = value.trim();
-        if email::SETTINGS.contains(&key.as_str()) && !value.is_empty() {
+        if keys.contains(&key.as_str()) && !value.is_empty() {
             out.insert(key, value.to_owned());
         }
     }
-    email::check_settings(&out)?;
+    check(&out)?;
     Ok(out)
+}
+
+/// Whether `platform` works without a token.
+pub fn token_optional(platform: &str) -> bool {
+    platform == "signal"
 }
 
 impl Link {
@@ -125,6 +149,8 @@ impl Link {
             "discord" => discord::account(&self.api_base, &self.token).await,
             "slack" => slack::account(self).await,
             "email" => email::account(self).await,
+            "whatsapp" => whatsapp::account(self).await,
+            "signal" => signal::account(self).await,
             other => Err(format!("{other} is not a platform the gateway knows")),
         }
     }
@@ -142,6 +168,8 @@ impl Link {
             "discord" => discord::send(&self.api_base, &self.token, chat, text).await,
             "slack" => slack::send(&self.api_base, &self.token, chat, text).await,
             "email" => email::send(self, chat, text, answering).await,
+            "whatsapp" => whatsapp::send(self, chat, text).await,
+            "signal" => signal::send(self, chat, text).await,
             other => Err(format!("{other} is not a platform the gateway knows")),
         }
     }
@@ -155,6 +183,8 @@ impl Link {
             "discord" => discord::listen(self, events).await,
             "slack" => slack::listen(self, events).await,
             "email" => email::listen(self, last, events).await,
+            "whatsapp" => whatsapp::listen(self, events).await,
+            "signal" => signal::listen(self, events).await,
             other => Err(format!("{other} is not a platform the gateway knows")),
         }
     }
@@ -215,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn only_email_keeps_settings() {
+    fn settings_are_kept_per_platform() {
         let mut given = BTreeMap::new();
         given.insert("address".to_owned(), " ada@example.com ".to_owned());
         assert!(clean_settings("slack", given.clone()).unwrap().is_empty());
@@ -226,5 +256,12 @@ mod tests {
         let kept = clean_settings("email", given).unwrap();
         assert_eq!(kept.get("address").unwrap(), "ada@example.com");
         assert!(!kept.contains_key("colour"));
+
+        let mut given = BTreeMap::new();
+        given.insert("phone_number_id".to_owned(), "1234".to_owned());
+        given.insert("verify_token".to_owned(), "chosen".to_owned());
+        let kept = clean_settings("whatsapp", given).unwrap();
+        assert!(!kept.contains_key("verify_token"));
+        assert!(clean_settings("signal", BTreeMap::new()).is_err());
     }
 }

@@ -1490,7 +1490,7 @@
       "status": "draft"
     },
     "bots.gateways.about": {
-      "source": "1952653df8992a35",
+      "source": "7d3de40e3b0b58d7",
       "status": "draft"
     },
     "bots.gateways.access": {
@@ -1641,6 +1641,26 @@
       "source": "9f1e48f8bf5de69c",
       "status": "draft"
     },
+    "bots.gateways.signal.about": {
+      "source": "3588a4375edf8ca2",
+      "status": "draft"
+    },
+    "bots.gateways.signal.number": {
+      "source": "6f3f99afd3c59f4a",
+      "status": "draft"
+    },
+    "bots.gateways.signal.service": {
+      "source": "cbe30df3ab7565dc",
+      "status": "draft"
+    },
+    "bots.gateways.signal.token": {
+      "source": "be33e7ecd499e8a9",
+      "status": "draft"
+    },
+    "bots.gateways.signal.tokenHint": {
+      "source": "6333acf0d8d701ec",
+      "status": "draft"
+    },
     "bots.gateways.statusAbout": {
       "source": "d35bd3f559d7e4e8",
       "status": "draft"
@@ -1683,6 +1703,42 @@
     },
     "bots.gateways.wants": {
       "source": "bc83f5185e73c868",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.about": {
+      "source": "fa2523b24af74ea2",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.appSecret": {
+      "source": "c30a482d534b11a8",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.appSecretHint": {
+      "source": "39aeef9f4f3f7dec",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.phoneNumberId": {
+      "source": "36b8761e572a7735",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.token": {
+      "source": "92a42b627ac792a6",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.tokenHint": {
+      "source": "b31eccacac0f8ebd",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.verifyToken": {
+      "source": "c28f7b3bcfdf7e89",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.webhook": {
+      "source": "01088b6625d2443b",
+      "status": "draft"
+    },
+    "bots.gateways.whatsapp.webhookHint": {
+      "source": "bd131a9c40f95c3e",
       "status": "draft"
     },
     "bots.name": {

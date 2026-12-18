@@ -169,7 +169,7 @@ pub struct CreateBotRoutine {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Gateway {
     pub id: String,
-    /// `telegram`, `discord`, `slack` or `email`.
+    /// `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`.
     pub platform: String,
     pub name: String,
     pub bot_id: String,
@@ -185,7 +185,8 @@ pub struct Gateway {
     /// approve) or `allowlist` (only paired senders).
     pub access: String,
     /// Platform settings that are not secret, such as an email gateway's
-    /// servers and address (#529).
+    /// servers and address (#529), or the verify token a WhatsApp gateway
+    /// made for Meta's webhook check (#530).
     #[serde(default)]
     pub settings: BTreeMap<String, String>,
 }
@@ -195,7 +196,8 @@ pub struct Gateway {
 /// is never sent back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveGateway {
-    /// `telegram`, `discord`, `slack` or `email`; only read when creating.
+    /// `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`;
+    /// only read when creating. Signal needs no token.
     #[serde(default)]
     pub platform: Option<String>,
     pub name: String,
@@ -208,14 +210,16 @@ pub struct SaveGateway {
     /// leaving it out of a change keeps what it was.
     #[serde(default)]
     pub access: Option<String>,
-    /// Slack's app-level token, for its live events; kept unchanged when
-    /// left out of a change.
+    /// Slack's app-level token, for its live events, or the WhatsApp app's
+    /// secret, which signs its webhook deliveries; kept unchanged when left
+    /// out of a change.
     #[serde(default)]
     pub app_token: Option<String>,
     /// Platform settings that are not secret; left out of a change, they
     /// stay as they were. An email gateway needs `address`, `imap_host`
     /// and `smtp_host`, and may give `username`, `imap_port` and
-    /// `smtp_port`.
+    /// `smtp_port`. WhatsApp needs `phone_number_id`; Signal needs `number`
+    /// and may give `service`, the signal-cli REST service's address.
     #[serde(default)]
     pub settings: Option<BTreeMap<String, String>>,
 }
