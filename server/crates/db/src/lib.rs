@@ -2,6 +2,7 @@ pub mod agent_memory;
 pub mod api_keys;
 pub mod artifact_tools;
 pub mod artifacts;
+pub mod bot_channels;
 pub mod bots;
 pub mod branches;
 pub mod chat_documents;

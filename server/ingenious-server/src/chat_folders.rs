@@ -53,6 +53,11 @@ pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::P
     if let Some(bot) = crate::bot_chat::bot_of_chat(state, id).await {
         return crate::bot_chat::bot_tools(state, id, &bot, folder).await;
     }
+    // A bot answering in a channel works with the channel's instructions
+    // too (#521).
+    if let Some(tools) = crate::bot_channels::member_tools(state, id, folder).await {
+        return tools;
+    }
     let snapshot = services::chats::instruction_snapshot(&state.db, id)
         .await
         .unwrap_or_else(|err| {

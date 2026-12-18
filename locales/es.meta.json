@@ -1309,6 +1309,106 @@
       "source": "9aa40d06adbedb66",
       "status": "draft"
     },
+    "bots.channels.about": {
+      "source": "9663965befbe8b49",
+      "status": "draft"
+    },
+    "bots.channels.addRule": {
+      "source": "ad489663eaa69cc2",
+      "status": "draft"
+    },
+    "bots.channels.answering": {
+      "source": "3a068c845548a8c2",
+      "status": "draft"
+    },
+    "bots.channels.back": {
+      "source": "f41b4221cfd58ab4",
+      "status": "draft"
+    },
+    "bots.channels.confirmRemove": {
+      "source": "bb01d01fcf2ede36",
+      "status": "draft"
+    },
+    "bots.channels.defaultBot": {
+      "source": "bf5bb0070f7cdee3",
+      "status": "draft"
+    },
+    "bots.channels.edit": {
+      "source": "8d55c2aa586d642a",
+      "status": "draft"
+    },
+    "bots.channels.empty": {
+      "source": "f21ec46f935a0c6f",
+      "status": "draft"
+    },
+    "bots.channels.firstBot": {
+      "source": "7ed22a68115c725b",
+      "status": "draft"
+    },
+    "bots.channels.folderHint": {
+      "source": "55bfcbad45136fd7",
+      "status": "draft"
+    },
+    "bots.channels.goneBot": {
+      "source": "242282f8ea7e581d",
+      "status": "draft"
+    },
+    "bots.channels.instructions": {
+      "source": "34bc4cc9fb5b7aa4",
+      "status": "draft"
+    },
+    "bots.channels.instructionsHint": {
+      "source": "f083abf452097c0a",
+      "status": "draft"
+    },
+    "bots.channels.keyword": {
+      "source": "105481c8262fdb04",
+      "status": "draft"
+    },
+    "bots.channels.new": {
+      "source": "a9c860230fabd46a",
+      "status": "draft"
+    },
+    "bots.channels.pickBot": {
+      "source": "99fc8a2b3d25036a",
+      "status": "draft"
+    },
+    "bots.channels.placeholder": {
+      "source": "6b2381030b0b8dbf",
+      "status": "draft"
+    },
+    "bots.channels.quiet": {
+      "source": "ca5b214dcfffbd9a",
+      "status": "draft"
+    },
+    "bots.channels.roster": {
+      "source": "535d15fb62d20d79",
+      "status": "draft"
+    },
+    "bots.channels.rules": {
+      "source": "8cdff998e13f45aa",
+      "status": "draft"
+    },
+    "bots.channels.rulesHint": {
+      "source": "8055a5ada6fd59f2",
+      "status": "draft"
+    },
+    "bots.channels.send": {
+      "source": "57adf424d57c8a0f",
+      "status": "draft"
+    },
+    "bots.channels.session": {
+      "source": "cb8cc1713fe47b1f",
+      "status": "draft"
+    },
+    "bots.channels.title": {
+      "source": "37114ce595691035",
+      "status": "draft"
+    },
+    "bots.channels.you": {
+      "source": "cb6a9c1a1757adbc",
+      "status": "draft"
+    },
     "bots.chat.back": {
       "source": "038d2afa92032246",
       "status": "draft"

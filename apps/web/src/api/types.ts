@@ -1265,6 +1265,58 @@ export type BotEngine = { id: string, name: string,
  */
 available: boolean, };
 
+export type ResponderRule = { keyword: string, bot_id: string, };
+
+export type BotChannel = { id: string, name: string, 
+/**
+ * What every bot in the channel is told.
+ */
+instructions: string, 
+/**
+ * The folder the channel's bots work in.
+ */
+folder: string, 
+/**
+ * The bots in the channel, by id.
+ */
+roster: Array<string>, 
+/**
+ * Checked in order after an @mention; the first match answers.
+ */
+rules: Array<ResponderRule>, 
+/**
+ * The bot that answers when no mention or rule picks one; the first
+ * bot of the roster when `None`.
+ */
+default_bot: string | null, 
+/**
+ * The bot answering now, if one is.
+ */
+answering: string | null, created_at: number, updated_at: number, };
+
+export type SaveBotChannel = { name: string, instructions: string, 
+/**
+ * Left out or empty, a new channel gets a folder of its own in the
+ * data folder, and an edited one keeps its folder.
+ */
+folder: string | null, roster: Array<string>, rules: Array<ResponderRule>, default_bot: string | null, };
+
+export type BotChannelMessage = { id: number, 
+/**
+ * `user`, `bot` or `notice`.
+ */
+author: string, bot_id: string | null, 
+/**
+ * The bot's name as it is now, for a bot's message.
+ */
+bot_name: string | null, text: string, 
+/**
+ * The session the bot answered in, to follow or approve its work.
+ */
+session_id: string | null, created_at: number, };
+
+export type PostBotChannelMessage = { text: string, };
+
 export type Toolset = { 
 /**
  * `files`, `shell` and the other built-in ids, or `mcp:<server>`,

@@ -78,3 +78,26 @@ The engine works as a provider of the bot's own and is not offered in model
 pickers. The tool does its own work in the folder, so Ingenious's tool rows
 and approval cards don't apply to it. Changing the engine moves the bot's
 chat to it the next time the chat opens.
+
+## Channels (#521)
+
+A channel is a place such as Work, Personal or one per project. Each keeps
+its own transcript, instructions, folder, roster of bots and responder
+rules. Open **Bots → Channels** to add one.
+
+When you post in a channel, the responder rules pick the bot that answers:
+
+1. a bot you **@mention** by name (the longest matching name wins);
+2. otherwise the first **rule** whose keyword the message holds, ignoring case;
+3. otherwise the channel's **default bot**;
+4. otherwise the first bot in the roster.
+
+Each bot answers a channel in a session of its own, titled "Bot in Channel",
+that works in the channel's folder with the bot's persona, engine or model
+and approval mode, plus the channel's instructions. The bot is shown what
+was said in the channel since it last spoke. Its reply joins the transcript,
+with a link to the session so its tool rows and approvals can be followed.
+One bot answers at a time; posting while one answers is refused.
+
+API: `GET/POST /api/bot-channels`, `GET/PUT/DELETE /api/bot-channels/{id}`,
+`GET/POST /api/bot-channels/{id}/messages`.

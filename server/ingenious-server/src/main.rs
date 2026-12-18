@@ -5,6 +5,7 @@ mod artifact_shares;
 mod artifact_tools;
 mod artifacts;
 mod backup;
+mod bot_channels;
 mod bot_chat;
 mod bots;
 mod branches;

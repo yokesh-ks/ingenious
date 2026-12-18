@@ -106,6 +106,7 @@ pub fn BotsPage() -> Element {
                     h1 { class: "text-2xl font-semibold", {t("layout.section.bots")} }
                     p { class: NOTE, {t("bots.about")} }
                 }
+                Link { class: OUTLINE, to: Route::BotChannels {}, {t("bots.channels.title")} }
                 if editing().is_none() {
                     button { class: PRIMARY, r#type: "button", onclick: move |_| editing.set(Some(None)),
                         {t("bots.new")}

@@ -61,3 +61,79 @@ pub struct BotEngine {
     /// False when the engine cannot run on this machine.
     pub available: bool,
 }
+
+/// A responder rule (#521): a message that mentions `keyword` goes to
+/// bot `bot_id`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ResponderRule {
+    pub keyword: String,
+    pub bot_id: String,
+}
+
+/// A bot channel (`GET /api/bot-channels`, PRD 2.0 §9, #521): a place such
+/// as Work or Personal with its own transcript, instructions, folder,
+/// roster and responder rules.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BotChannel {
+    pub id: String,
+    pub name: String,
+    /// What every bot in the channel is told.
+    pub instructions: String,
+    /// The folder the channel's bots work in.
+    pub folder: String,
+    /// The bots in the channel, by id.
+    pub roster: Vec<String>,
+    /// Checked in order after an @mention; the first match answers.
+    pub rules: Vec<ResponderRule>,
+    /// The bot that answers when no mention or rule picks one; the first
+    /// bot of the roster when `None`.
+    pub default_bot: Option<String>,
+    /// The bot answering now, if one is.
+    pub answering: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+/// Body of `POST /api/bot-channels` and `PUT /api/bot-channels/{id}`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SaveBotChannel {
+    pub name: String,
+    #[serde(default)]
+    pub instructions: String,
+    /// Left out or empty, a new channel gets a folder of its own in the
+    /// data folder, and an edited one keeps its folder.
+    #[serde(default)]
+    pub folder: Option<String>,
+    #[serde(default)]
+    pub roster: Vec<String>,
+    #[serde(default)]
+    pub rules: Vec<ResponderRule>,
+    #[serde(default)]
+    pub default_bot: Option<String>,
+}
+
+/// A message in a channel's transcript
+/// (`GET /api/bot-channels/{id}/messages`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BotChannelMessage {
+    #[ts(type = "number")]
+    pub id: i64,
+    /// `user`, `bot` or `notice`.
+    pub author: String,
+    pub bot_id: Option<String>,
+    /// The bot's name as it is now, for a bot's message.
+    pub bot_name: Option<String>,
+    pub text: String,
+    /// The session the bot answered in, to follow or approve its work.
+    pub session_id: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// Body of `POST /api/bot-channels/{id}/messages`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PostBotChannelMessage {
+    pub text: String,
+}
