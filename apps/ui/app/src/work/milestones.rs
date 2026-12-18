@@ -27,7 +27,7 @@ const LABEL: &str = "flex flex-col gap-1 text-sm";
 const CARD: &str = "flex flex-col gap-3 rounded-md border p-4";
 
 /// Reads a list from the host again whenever `version` moves.
-fn use_list<T: serde::de::DeserializeOwned + Clone + 'static>(
+pub(super) fn use_list<T: serde::de::DeserializeOwned + Clone + 'static>(
     path: &'static str,
     version: Signal<u32>,
 ) -> Signal<Load<Vec<T>>> {

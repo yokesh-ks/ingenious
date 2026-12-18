@@ -11933,6 +11933,66 @@
       "source": "675b8e00674af12f",
       "status": "draft"
     },
+    "work.plans.addEpic": {
+      "source": "219805bdaeed28d1",
+      "status": "draft"
+    },
+    "work.plans.addInitiative": {
+      "source": "c69091632d42972e",
+      "status": "draft"
+    },
+    "work.plans.addRelease": {
+      "source": "c83d89eddc1332f1",
+      "status": "draft"
+    },
+    "work.plans.initiativesIntro": {
+      "source": "c5a72c125f335bf8",
+      "status": "draft"
+    },
+    "work.plans.newInitiative": {
+      "source": "3b9518bd68f0d0e5",
+      "status": "draft"
+    },
+    "work.plans.newRelease": {
+      "source": "7552a13eaab15a30",
+      "status": "draft"
+    },
+    "work.plans.noEpics": {
+      "source": "c953f9d98df462af",
+      "status": "draft"
+    },
+    "work.plans.noInitiatives": {
+      "source": "03f40306d640983b",
+      "status": "draft"
+    },
+    "work.plans.noReleases": {
+      "source": "e3923c2514d66668",
+      "status": "draft"
+    },
+    "work.plans.notes": {
+      "source": "df1d745af5aa858f",
+      "status": "draft"
+    },
+    "work.plans.releasesIntro": {
+      "source": "3e3a544c1e7889b2",
+      "status": "draft"
+    },
+    "work.plans.shipDate": {
+      "source": "a5134c638375b801",
+      "status": "draft"
+    },
+    "work.plans.target": {
+      "source": "c34c6c396c2929e8",
+      "status": "draft"
+    },
+    "work.plans.targetAndDescription": {
+      "source": "456857b6da9fc477",
+      "status": "draft"
+    },
+    "work.plans.targetDate": {
+      "source": "3329afa7447596ec",
+      "status": "draft"
+    },
     "work.priority.high": {
       "source": "9deeefd89ca8a81d",
       "status": "draft"
@@ -12141,12 +12201,20 @@
       "source": "35765108578d61d6",
       "status": "draft"
     },
+    "work.sidebar.initiatives": {
+      "source": "335ecf58229a94b4",
+      "status": "draft"
+    },
     "work.sidebar.label": {
       "source": "9ae6ef0237d899a0",
       "status": "draft"
     },
     "work.sidebar.milestones": {
       "source": "165d4497c9a6b52a",
+      "status": "draft"
+    },
+    "work.sidebar.releases": {
+      "source": "be02a381dab90e77",
       "status": "draft"
     },
     "work.sidebar.repositories": {

@@ -19,7 +19,7 @@ pub struct WorkspacePage {
 }
 
 /// The Workspace pages, in the order the sidebar lists them.
-pub const WORKSPACE: [WorkspacePage; 11] = [
+pub const WORKSPACE: [WorkspacePage; 13] = [
     WorkspacePage {
         slug: "repositories",
         label: "work.sidebar.repositories",
@@ -35,6 +35,14 @@ pub const WORKSPACE: [WorkspacePage; 11] = [
     WorkspacePage {
         slug: "milestones",
         label: "work.sidebar.milestones",
+    },
+    WorkspacePage {
+        slug: "initiatives",
+        label: "work.sidebar.initiatives",
+    },
+    WorkspacePage {
+        slug: "releases",
+        label: "work.sidebar.releases",
     },
     WorkspacePage {
         slug: "analytics",
@@ -314,15 +322,19 @@ pub fn WorkspacePageView(page: String) -> Element {
                 super::types::TypesPage {}
             } else if entry.slug == WORKSPACE[3].slug {
                 super::milestones::MilestonesPage {}
+            } else if entry.slug == WORKSPACE[4].slug {
+                super::plans::InitiativesPage {}
             } else if entry.slug == WORKSPACE[5].slug {
-                super::bin::BinPage { trash: false }
+                super::plans::ReleasesPage {}
             } else if entry.slug == WORKSPACE[7].slug {
-                super::bin::BinPage { trash: true }
-            } else if entry.slug == WORKSPACE[8].slug {
-                super::wiki::WikiView {}
+                super::bin::BinPage { trash: false }
             } else if entry.slug == WORKSPACE[9].slug {
-                super::automations::AutomationsPage {}
+                super::bin::BinPage { trash: true }
             } else if entry.slug == WORKSPACE[10].slug {
+                super::wiki::WikiView {}
+            } else if entry.slug == WORKSPACE[11].slug {
+                super::automations::AutomationsPage {}
+            } else if entry.slug == WORKSPACE[12].slug {
                 super::customers::CustomersPage {}
             } else {
                 p { class: "text-sm text-muted-foreground", {t("pages.comingSoonPage.comingSoon")} }

@@ -6,6 +6,7 @@ pub mod bin;
 pub mod board;
 pub mod customers;
 pub mod milestones;
+pub mod plans;
 pub mod relations;
 pub mod sessions;
 pub mod sidebar;

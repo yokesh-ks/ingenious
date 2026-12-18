@@ -25,6 +25,7 @@ mod wiki;
 mod work_automations;
 mod work_groups;
 mod work_items;
+mod work_plans;
 mod work_relations;
 mod work_types;
 mod work_views;
@@ -60,6 +61,7 @@ pub use wiki::*;
 pub use work_automations::*;
 pub use work_groups::*;
 pub use work_items::*;
+pub use work_plans::*;
 pub use work_relations::*;
 pub use work_types::*;
 pub use work_views::*;
@@ -3382,6 +3384,10 @@ pub fn typescript_bindings() -> String {
         CreateWorkCycleRequest::decl(&cfg),
         CreateWorkModuleRequest::decl(&cfg),
         AddWorkGroupItemRequest::decl(&cfg),
+        InitiativeEpic::decl(&cfg),
+        WorkInitiative::decl(&cfg),
+        WorkRelease::decl(&cfg),
+        CreateWorkPlanRequest::decl(&cfg),
         WikiPage::decl(&cfg),
         CreateWikiPageRequest::decl(&cfg),
         UpdateWikiPageRequest::decl(&cfg),

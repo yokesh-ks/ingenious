@@ -1549,6 +1549,43 @@ export type CreateWorkModuleRequest = { name: string, description: string, };
 
 export type AddWorkGroupItemRequest = { number: bigint, };
 
+export type InitiativeEpic = { item: WorkItemLink, 
+/**
+ * How many of its sub-items are done or cancelled; an epic with no
+ * sub-items counts as one, itself.
+ */
+done: number, total: number, };
+
+export type WorkInitiative = { id: string, name: string, description: string, 
+/**
+ * The day it aims for, as YYYY-MM-DD.
+ */
+target_date: string | null, epics: Array<InitiativeEpic>, 
+/**
+ * Progress over all its epics' sub-items.
+ */
+done: number, total: number, };
+
+export type WorkRelease = { id: string, 
+/**
+ * The version, such as `2.1`.
+ */
+name: string, description: string, 
+/**
+ * The day it ships, as YYYY-MM-DD.
+ */
+target_date: string | null, items: Array<WorkItemLink>, 
+/**
+ * How many of `items` are done or cancelled.
+ */
+done: number, 
+/**
+ * Release notes in Markdown, made from its done items.
+ */
+notes: string, };
+
+export type CreateWorkPlanRequest = { name: string, description: string, target_date: string | null, };
+
 export type WikiPage = { id: string, 
 /**
  * The page it sits under, or `null` at the top.

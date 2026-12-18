@@ -46,6 +46,7 @@ pub mod wiki;
 pub mod work_automations;
 pub mod work_groups;
 pub mod work_items;
+pub mod work_plans;
 pub mod work_relations;
 pub mod work_states;
 pub mod work_types;

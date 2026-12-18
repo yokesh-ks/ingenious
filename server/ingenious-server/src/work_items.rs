@@ -22,6 +22,7 @@ use api_types::{
 use api_types::{
     CreateWorkItemTypeRequest, CreateWorkPropertyRequest, WorkItemProperty, WorkItemType,
 };
+use api_types::{CreateWorkPlanRequest, WorkInitiative, WorkRelease};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -31,6 +32,7 @@ use axum::{
 use services::wiki;
 use services::work_groups;
 use services::work_items::{self, WorkItemError};
+use services::work_plans;
 use services::work_relations;
 use services::work_states::{self, WorkStateError};
 use services::work_types;
@@ -99,6 +101,26 @@ pub fn router() -> Router<Arc<AppState>> {
         .route(
             "/work-modules/{id}/items/{item}",
             axum::routing::delete(remove_from_module),
+        )
+        .route(
+            "/work-initiatives",
+            get(list_initiatives).post(create_initiative),
+        )
+        .route(
+            "/work-initiatives/{id}",
+            axum::routing::delete(delete_initiative),
+        )
+        .route("/work-initiatives/{id}/items", post(add_to_initiative))
+        .route(
+            "/work-initiatives/{id}/items/{item}",
+            axum::routing::delete(remove_from_initiative),
+        )
+        .route("/work-releases", get(list_releases).post(create_release))
+        .route("/work-releases/{id}", axum::routing::delete(delete_release))
+        .route("/work-releases/{id}/items", post(add_to_release))
+        .route(
+            "/work-releases/{id}/items/{item}",
+            axum::routing::delete(remove_from_release),
         )
         .route("/wiki-pages", get(list_pages).post(create_page))
         .route(
@@ -278,6 +300,88 @@ async fn remove_from_module(
 ) -> ApiResult<WorkModule> {
     Ok(Json(
         work_groups::remove_from_module(&state.db, &id, &item).await?,
+    ))
+}
+
+async fn list_initiatives(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkInitiative>> {
+    Ok(Json(work_plans::initiatives(&state.db).await?))
+}
+
+async fn create_initiative(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWorkPlanRequest>,
+) -> ApiResult<WorkInitiative> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_plans::create_initiative(&state.db, body, now).await?,
+    ))
+}
+
+async fn delete_initiative(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_plans::delete_initiative(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_to_initiative(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<AddWorkGroupItemRequest>,
+) -> ApiResult<WorkInitiative> {
+    Ok(Json(
+        work_plans::add_to_initiative(&state.db, &id, body.number).await?,
+    ))
+}
+
+async fn remove_from_initiative(
+    State(state): State<Arc<AppState>>,
+    Path((id, item)): Path<(String, String)>,
+) -> ApiResult<WorkInitiative> {
+    Ok(Json(
+        work_plans::remove_from_initiative(&state.db, &id, &item).await?,
+    ))
+}
+
+async fn list_releases(State(state): State<Arc<AppState>>) -> ApiResult<Vec<WorkRelease>> {
+    Ok(Json(work_plans::releases(&state.db).await?))
+}
+
+async fn create_release(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CreateWorkPlanRequest>,
+) -> ApiResult<WorkRelease> {
+    let now = services::projects::now_ms();
+    Ok(Json(
+        work_plans::create_release(&state.db, body, now).await?,
+    ))
+}
+
+async fn delete_release(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiFailure> {
+    work_plans::delete_release(&state.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_to_release(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<AddWorkGroupItemRequest>,
+) -> ApiResult<WorkRelease> {
+    Ok(Json(
+        work_plans::add_to_release(&state.db, &id, body.number).await?,
+    ))
+}
+
+async fn remove_from_release(
+    State(state): State<Arc<AppState>>,
+    Path((id, item)): Path<(String, String)>,
+) -> ApiResult<WorkRelease> {
+    Ok(Json(
+        work_plans::remove_from_release(&state.db, &id, &item).await?,
     ))
 }
 
@@ -1132,6 +1236,94 @@ mod tests {
         );
         let Json(left) = list_pages(State(state.clone())).await.unwrap();
         assert!(left.is_empty());
+    }
+
+    #[tokio::test]
+    async fn initiatives_hold_epics_and_releases_write_notes() {
+        let state = state().await;
+        let new = |title: &str, kind: &str| CreateWorkItemRequest {
+            title: title.into(),
+            item_type: Some(kind.into()),
+            ..Default::default()
+        };
+        let Json(epic) = create(State(state.clone()), Json(new("Billing", "epic")))
+            .await
+            .unwrap();
+        let Json(task) = create(State(state.clone()), Json(new("Invoices", "task")))
+            .await
+            .unwrap();
+        db::work_relations::set_parent(&state.db, &task.id, Some(&epic.id))
+            .await
+            .unwrap();
+        let plan = |name: &str| CreateWorkPlanRequest {
+            name: name.into(),
+            description: String::new(),
+            target_date: None,
+        };
+        let Json(goal) = create_initiative(State(state.clone()), Json(plan("Get paid")))
+            .await
+            .unwrap();
+        let not_epic = add_to_initiative(
+            State(state.clone()),
+            Path(goal.id.clone()),
+            Json(AddWorkGroupItemRequest {
+                number: task.number,
+            }),
+        )
+        .await;
+        assert_eq!(
+            not_epic.unwrap_err().into_response().status(),
+            StatusCode::BAD_REQUEST
+        );
+        let Json(goal) = add_to_initiative(
+            State(state.clone()),
+            Path(goal.id.clone()),
+            Json(AddWorkGroupItemRequest {
+                number: epic.number,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(goal.epics[0].item.id, epic.id);
+        assert_eq!((goal.done, goal.total), (0, 1));
+
+        let Json(version) = create_release(State(state.clone()), Json(plan("2.1")))
+            .await
+            .unwrap();
+        let Json(version) = add_to_release(
+            State(state.clone()),
+            Path(version.id.clone()),
+            Json(AddWorkGroupItemRequest {
+                number: task.number,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(version.items.len(), 1);
+        assert!(version.notes.contains("Nothing finished yet."));
+        let Json(listed) = list_releases(State(state.clone())).await.unwrap();
+        assert_eq!(listed.len(), 1);
+        let Json(version) = remove_from_release(
+            State(state.clone()),
+            Path((version.id.clone(), task.id.clone())),
+        )
+        .await
+        .unwrap();
+        assert!(version.items.is_empty());
+        assert_eq!(
+            delete_initiative(State(state.clone()), Path(version.id.clone()))
+                .await
+                .unwrap_err()
+                .into_response()
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            delete_release(State(state.clone()), Path(version.id))
+                .await
+                .unwrap(),
+            StatusCode::NO_CONTENT
+        );
     }
 
     #[tokio::test]
