@@ -98,6 +98,7 @@ pub fn LocalApiSection() -> Element {
                     }
                 },
             }
+            super::api_playground::Playground { fresh_key: shown().map(|s| s.key) }
         }
     }
 }

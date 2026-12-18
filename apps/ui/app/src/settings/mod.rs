@@ -1,6 +1,7 @@
 //! Settings (issue #631): one page per sidebar entry, each reading and
 //! saving through the host. Shared pieces for the pages live here.
 
+mod api_playground;
 pub mod archived;
 pub mod backup;
 pub mod basics;

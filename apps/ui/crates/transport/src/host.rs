@@ -238,6 +238,34 @@ impl Host {
         }
     }
 
+    /// Sends `method` to `path` with a local API `key` in place of the
+    /// device token, and hands back the status and body whatever the
+    /// status (Issue #480: the Local API playground shows an error answer
+    /// as the answer).
+    pub async fn try_with_key(
+        &self,
+        method: &str,
+        path: &str,
+        key: &str,
+        body: Option<String>,
+    ) -> Result<(u16, String), HostError> {
+        let method = reqwest::Method::from_bytes(method.as_bytes())
+            .map_err(|e| HostError::Http(e.to_string()))?;
+        let mut request = self
+            .http
+            .request(method, format!("{}{path}", self.base))
+            .bearer_auth(key);
+        if let Some(body) = body {
+            request = request
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body);
+        }
+        let response = request.send().await?;
+        let status = response.status().as_u16();
+        let text = response.text().await?;
+        Ok((status, text))
+    }
+
     /// `GET` a JSON resource at `path` (for example `/api/sessions`).
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, HostError> {
         let response = self.request(reqwest::Method::GET, path).send().await?;

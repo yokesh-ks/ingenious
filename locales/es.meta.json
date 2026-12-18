@@ -7761,6 +7761,46 @@
       "source": "b37f0fe285d967b9",
       "status": "draft"
     },
+    "settings.localApi.playground.body": {
+      "source": "94fed8b78b9f53ca",
+      "status": "draft"
+    },
+    "settings.localApi.playground.endpoint": {
+      "source": "526a525cdc79bbdc",
+      "status": "draft"
+    },
+    "settings.localApi.playground.intro": {
+      "source": "4e701e5d39a5a244",
+      "status": "draft"
+    },
+    "settings.localApi.playground.key": {
+      "source": "ffc7a064de65d42c",
+      "status": "draft"
+    },
+    "settings.localApi.playground.keyHint": {
+      "source": "3b618bb56dd50abb",
+      "status": "draft"
+    },
+    "settings.localApi.playground.needsScope": {
+      "source": "a6d20cfe1f809fa7",
+      "status": "draft"
+    },
+    "settings.localApi.playground.send": {
+      "source": "1be0c2529780107a",
+      "status": "draft"
+    },
+    "settings.localApi.playground.sending": {
+      "source": "0d1ec2ca1edf2abf",
+      "status": "draft"
+    },
+    "settings.localApi.playground.status": {
+      "source": "1af13d48fdfbb533",
+      "status": "draft"
+    },
+    "settings.localApi.playground.title": {
+      "source": "1311c2f640bf372c",
+      "status": "draft"
+    },
     "settings.localApi.rateLimit": {
       "source": "385c6aba5d0af290",
       "status": "draft"

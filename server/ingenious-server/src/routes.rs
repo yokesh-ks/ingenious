@@ -92,6 +92,7 @@ fn api() -> Router<Arc<AppState>> {
         .merge(crate::artifact_tools::api_router())
         .merge(crate::artifact_shares::router())
         .merge(crate::local_api::router())
+        .merge(crate::openapi::router())
         .merge(crate::skills::router())
         .merge(crate::extensions::router())
         .merge(crate::package_grants::router())

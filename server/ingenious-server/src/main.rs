@@ -36,6 +36,7 @@ mod mcp_server;
 mod memory_feed;
 mod model_stats;
 mod onboarding;
+mod openapi;
 mod package_grants;
 mod packages_cli;
 mod pairing;
