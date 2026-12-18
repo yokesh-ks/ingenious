@@ -28,6 +28,35 @@ cd apps/android
 
 The app's version follows the workspace version in `server/Cargo.toml`.
 
+## Release APK
+
+`.github/workflows/android.yml` builds the release APK and uploads it as
+the workflow artefact `ingenious-android-<version>`, with the version from
+`server/Cargo.toml`. Run it from the Actions tab for the artefact alone; a
+version tag such as `v2.0.0` runs it from `desktop.yml`, which also checks
+that the tag matches the version and puts the APK on the draft GitHub
+Release beside the desktop installers.
+
+The APK is signed only when the repository has all four secrets:
+
+- `ANDROID_KEYSTORE_BASE64` — the keystore file, base64-encoded
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Without them the APK is unsigned and its file and artefact names end in
+`-unsigned`. Android won't install an unsigned APK, so sign one with
+`apksigner` before installing it. Nothing in CI publishes to Google Play.
+
+To build one locally, set the same four values as `ANDROID_KEYSTORE` (a
+path to the keystore), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD`, or leave them out for an unsigned build:
+
+```sh
+cd apps/android
+./gradlew assembleRelease
+```
+
 ## Strings
 
 Every string the app shows comes from the shared catalogue in `locales/`

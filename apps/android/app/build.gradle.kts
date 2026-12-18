@@ -44,9 +44,24 @@ android {
         versionCode = versionCodeOf(workspaceVersion).coerceAtLeast(1)
     }
 
+    // CI signs the release APK only when it has a key (#596,
+    // .github/workflows/android.yml); otherwise the APK is left unsigned.
+    val keystore = System.getenv("ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
