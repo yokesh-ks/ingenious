@@ -45,6 +45,12 @@ a phone or an emulator.
   AES-GCM key kept in the Android Keystore and stored in private
   preferences. The offline queue is a short list kept as JSON in private
   storage. Room and DataStore wait until a story needs a real cache.
+- **Notifications by polling.** WorkManager polls the inbox about every
+  15 minutes, the shortest Android allows, and raises new events as
+  notifications in one channel per kind of event (#592). A foreground
+  service holding a socket open would be faster but shows a notice the
+  whole time and drains the battery; push needs a cloud relay the host
+  doesn't have.
 - **QR scanning by ZXing.** `zxing-android-embedded` reads the pairing QR
   code without Google Play services. The user can also paste the link or
   type the code, as in the extension.

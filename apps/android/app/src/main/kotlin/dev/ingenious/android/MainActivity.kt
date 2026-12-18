@@ -1,5 +1,6 @@
 package dev.ingenious.android
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +17,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.ingenious.android.home.HomeScreen
+import dev.ingenious.android.notify.inboxItem
 import dev.ingenious.android.pair.PairScreen
 import dev.ingenious.android.pair.PairViewModel
 import dev.ingenious.android.ui.IngeniousTheme
@@ -29,6 +31,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as IngeniousApp).container
+        intent?.inboxItem()?.let { container.opening.value = it }
         setContent {
             IngeniousTheme {
                 Surface(
@@ -47,5 +50,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** A notification tapped while the app is open opens its inbox event (#592). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.inboxItem()?.let { (application as IngeniousApp).container.opening.value = it }
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.ingenious.android.data.OkHttpTransport
 import dev.ingenious.android.data.PairingStore
+import dev.ingenious.android.notify.InboxWorker
 import dev.ingenious.core.Connection
 import dev.ingenious.core.Http
 import dev.ingenious.core.InboxItem
@@ -34,6 +35,12 @@ class AppContainer(app: Application) {
     val opening = MutableStateFlow<InboxItem?>(null)
 
     init {
+        // Inbox notifications poll in the background while a host is paired (#592).
+        scope.launch {
+            pairings.pairing.collect { pairing ->
+                if (pairing == null) InboxWorker.cancel(app) else InboxWorker.schedule(app)
+            }
+        }
         scope.launch {
             ProcessLifecycleOwner.get().lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 pairings.pairing.collectLatest { pairing ->

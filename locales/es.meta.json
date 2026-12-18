@@ -433,6 +433,34 @@
       "source": "978e956f5e3073c9",
       "status": "draft"
     },
+    "android.notify.channel.approvals": {
+      "source": "1a880c6c50a6d983",
+      "status": "draft"
+    },
+    "android.notify.channel.captures": {
+      "source": "de31c4647341aa9a",
+      "status": "draft"
+    },
+    "android.notify.channel.reviews": {
+      "source": "50fe88798c4aa9c5",
+      "status": "draft"
+    },
+    "android.notify.channel.routines": {
+      "source": "492c44b33d583ad0",
+      "status": "draft"
+    },
+    "android.notify.channel.runs": {
+      "source": "86650b26b79426bb",
+      "status": "draft"
+    },
+    "android.notify.channel.usage": {
+      "source": "076cb695fbae169f",
+      "status": "draft"
+    },
+    "android.notify.settings": {
+      "source": "5470f559b6b73e57",
+      "status": "draft"
+    },
     "android.overview.granted": {
       "source": "269e151d0e29926b",
       "status": "draft"

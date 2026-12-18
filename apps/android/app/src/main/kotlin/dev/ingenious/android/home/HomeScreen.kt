@@ -1,5 +1,12 @@
 package dev.ingenious.android.home
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,10 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ingenious.android.AppContainer
 import dev.ingenious.android.R
@@ -64,6 +73,7 @@ fun HomeScreen(container: AppContainer, pairing: Pairing) {
     LaunchedEffect(opening, screens) {
         if (opening != null && Screen.Inbox in screens) selected = Screen.Inbox.name
     }
+    AskForNotifications(enabled = Screen.Inbox in screens)
 
     Scaffold(
         topBar = {
@@ -168,7 +178,36 @@ private fun Overview(pairing: Pairing, link: Link, onForget: () -> Unit) {
                 }
             }
         }
+        val context = LocalContext.current
+        OutlinedButton(
+            onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            },
+        ) { Text(tr(R.string.android_notify_settings)) }
         OutlinedButton(onClick = onForget) { Text(tr(R.string.android_home_forget)) }
+    }
+}
+
+/**
+ * Asks once for permission to post notifications (Android 13 and newer)
+ * when the host lets this phone read its inbox (#592).
+ */
+@Composable
+private fun AskForNotifications(enabled: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(enabled) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (enabled && !granted && !asked) {
+            asked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 
