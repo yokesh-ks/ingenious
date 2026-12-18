@@ -646,7 +646,10 @@ fn needs(method: &Method, path: &str) -> Needs {
         return Needs::Capability(BotApprovals);
     }
     let reading = method == Method::GET || method == Method::HEAD;
-    if path == "/ws" || matches!(first, "chats" | "chat-folders" | "captures") {
+    if path == "/ws"
+        || matches!(first, "chats" | "chat-folders" | "captures")
+        || (first == "bots" && segments.get(2) == Some(&"chat"))
+    {
         return Needs::Capability(Chat);
     }
     if first == "sessions" && !has(&["git", "changes", "worktree", "open-in", "preview"]) {
@@ -1230,6 +1233,8 @@ mod tests {
             (&post, "/api/devices/d1/revoke", Needs::ThisMachine),
             (&get, "/api/pairing", Needs::ThisMachine),
             (&get, "/api/logs", Needs::ThisMachine),
+            (&post, "/api/bots/b1/chat", Needs::Capability(Chat)),
+            (&put, "/api/bots/b1", Needs::Capability(WorkbenchControl)),
         ];
         for (method, path, expected) in cases {
             assert_eq!(needs(method, path), expected, "{method} {path}");

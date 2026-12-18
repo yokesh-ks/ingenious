@@ -133,6 +133,71 @@ pub async fn set_bot_session(
     Ok(())
 }
 
+/// The bot whose chat session is `session_id`, if any (#519).
+pub async fn bot_for_session(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<Option<BotRow>, DbError> {
+    Ok(
+        sqlx::query_as(&format!("SELECT {COLUMNS} FROM bots WHERE session_id = ?1"))
+            .bind(session_id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// Adds the bot's chat: a chat session titled `title` that works in the
+/// bot's own `folder` rather than a scratch folder, and ties it to the bot
+/// (#519).
+pub async fn add_bot_chat(
+    pool: &SqlitePool,
+    bot_id: &str,
+    session_id: &str,
+    folder: &str,
+    title: &str,
+    model: Option<(&str, &str, &str)>,
+    now: i64,
+) -> Result<(), DbError> {
+    let (provider, model, effort) =
+        model.map_or((None, None, None), |(p, m, e)| (Some(p), Some(m), Some(e)));
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "INSERT INTO sessions (id, project_id, kind, folder, title, created_at, updated_at, \
+           provider, model, effort) \
+         VALUES (?1, NULL, 'chat', ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
+    )
+    .bind(session_id)
+    .bind(folder)
+    .bind(title)
+    .bind(now)
+    .bind(provider)
+    .bind(model)
+    .bind(effort)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE bots SET session_id = ?2 WHERE id = ?1")
+        .bind(bot_id)
+        .bind(session_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Points the bot's chat at the bot's folder after the folder changed.
+pub async fn move_bot_chat(
+    pool: &SqlitePool,
+    session_id: &str,
+    folder: &str,
+) -> Result<(), DbError> {
+    sqlx::query("UPDATE sessions SET folder = ?2 WHERE id = ?1 AND kind = 'chat'")
+        .bind(session_id)
+        .bind(folder)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// Removes a bot; false when there is no such bot.
 pub async fn remove_bot(pool: &SqlitePool, id: &str) -> Result<bool, DbError> {
     let done = sqlx::query("DELETE FROM bots WHERE id = ?1")

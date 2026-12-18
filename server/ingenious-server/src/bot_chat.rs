@@ -1,0 +1,359 @@
+//! Bot chat (PRD 2.0 §9, #519): each bot talks in a chat of its own that
+//! runs on the session engine with the bot's persona, model, folder and
+//! approval mode. Its messages stream with tool, subagent and approval rows
+//! like any chat's, and its transcript is kept with the session.
+
+use std::{path::Path as FsPath, sync::Arc};
+
+use agent::tools::ToolBox;
+use api_types::{CreateSessionRequest, Session};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    routing::post,
+    Json, Router,
+};
+use db::bots::BotRow;
+
+use crate::{projects::ApiFailure, state::AppState};
+
+pub fn router() -> Router<Arc<AppState>> {
+    Router::new().route("/bots/{id}/chat", post(open_chat))
+}
+
+/// The bot whose chat `session_id` is, if any.
+pub(crate) async fn bot_of_chat(state: &AppState, session_id: &str) -> Option<BotRow> {
+    db::bots::bot_for_session(&state.db, session_id)
+        .await
+        .unwrap_or_else(|err| {
+            tracing::warn!(%err, %session_id, "cannot look up the chat's bot");
+            None
+        })
+}
+
+/// What the bot is told about itself: its name, then its persona.
+pub fn instructions(bot: &BotRow) -> String {
+    let persona = bot.persona.trim();
+    if persona.is_empty() {
+        format!("You are {}, a teammate working in this folder.", bot.name)
+    } else {
+        format!("You are {}.\n\n{persona}", bot.name)
+    }
+}
+
+/// The tools a bot's chat works with: a chat's tools in the bot's own
+/// folder, with the bot's persona as the chat's instructions.
+pub(crate) async fn bot_tools(
+    state: &AppState,
+    session_id: &str,
+    bot: &BotRow,
+    folder: &FsPath,
+) -> ToolBox {
+    let beside_pad = services::scratchpads::for_chat(&state.db, session_id)
+        .await
+        .is_ok_and(|pad| pad.is_some());
+    let tools = ToolBox::for_chat(folder).with_chat_instructions(Some(instructions(bot)));
+    if beside_pad {
+        tools.with_scratchpad()
+    } else {
+        tools
+    }
+}
+
+/// The session with whether it is running or waiting now.
+fn live(state: &AppState, mut session: Session) -> Session {
+    session.running = state.agent.is_running(&session.id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&session.id);
+    session
+}
+
+/// `POST /api/bots/{id}/chat`: the bot's chat, opened for the agent, made
+/// the first time with the bot's model (or the saved default) and approval
+/// mode, titled after the bot.
+async fn open_chat(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<Session>, ApiFailure> {
+    let bot = crate::bots::found(&state, &id).await?;
+    if let Some(session_id) = bot.session_id.as_deref() {
+        // A chat deleted from the Chats list is made again.
+        if let Ok(session) = services::projects::get_session(&state.db, session_id).await {
+            crate::routes::ensure_open(&state, session_id).await;
+            return Ok(Json(live(&state, session)));
+        }
+    }
+    let shown = crate::bots::bot_of(&state, bot.clone());
+    let request = CreateSessionRequest {
+        model: shown.model.clone(),
+        approval_mode: Some(shown.approval_mode),
+        ..Default::default()
+    };
+    let (choice, approval_mode) = crate::projects::new_session_choices(&state, &request).await?;
+    let folder = std::path::PathBuf::from(&bot.folder);
+    std::fs::create_dir_all(&folder).map_err(|e| {
+        ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            format!("cannot use {}: {e}", folder.display()),
+        )
+    })?;
+    let session_id = db::new_id(&state.db)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    db::bots::add_bot_chat(
+        &state.db,
+        &bot.id,
+        &session_id,
+        &bot.folder,
+        &bot.name,
+        Some((
+            choice.provider.as_str(),
+            choice.model.as_str(),
+            choice.effort.as_str(),
+        )),
+        services::projects::now_ms(),
+    )
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    let session = services::projects::get_session(&state.db, &session_id).await?;
+    let tools = bot_tools(&state, &session_id, &bot, &folder).await;
+    let session =
+        crate::projects::start_session(&state, session, tools, &choice, approval_mode).await?;
+    let session = crate::projects::in_default_work_mode(&state, session).await?;
+    Ok(Json(live(&state, session)))
+}
+
+/// Brings the bot's chat in line after the bot was edited: the chat moves
+/// to the bot's folder and takes its model, and a chat that is not running
+/// is closed so it opens again with the new persona. A running chat takes
+/// the persona and folder once it opens again.
+pub(crate) async fn follow_bot(state: &AppState, before: &BotRow, after: &BotRow) {
+    let Some(session_id) = after.session_id.as_deref() else {
+        return;
+    };
+    if before.folder != after.folder {
+        if let Err(err) = db::bots::move_bot_chat(&state.db, session_id, &after.folder).await {
+            tracing::warn!(%err, %session_id, "cannot move the bot's chat");
+        }
+    }
+    if let Some(model) = crate::bots::bot_of(state, after.clone()).model {
+        let changed = (
+            &before.model_provider,
+            &before.model_name,
+            &before.model_effort,
+        ) != (
+            &after.model_provider,
+            &after.model_name,
+            &after.model_effort,
+        );
+        if changed {
+            if let Err(err) =
+                services::projects::set_session_model(&state.db, session_id, &model).await
+            {
+                tracing::warn!(%err, %session_id, "cannot change the bot chat's model");
+            }
+        }
+    }
+    if state.agent.is_open(session_id) && !state.agent.is_running(session_id) {
+        state.agent.close_session(session_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{sync::Mutex, time::Duration};
+
+    use agent::{
+        model::{ModelClient, ModelError, ModelEvent, ModelRequest},
+        Agent,
+    };
+    use reqwest::Method;
+    use serde_json::{json, Value};
+    use services::{log::SessionLog, EventService};
+    use tokio::sync::mpsc;
+
+    use super::*;
+
+    /// Records each request's system prompt and replies "ok".
+    #[derive(Default)]
+    struct RecordingModel(Mutex<Vec<String>>);
+
+    impl RecordingModel {
+        fn last(&self) -> String {
+            self.0.lock().unwrap().last().cloned().unwrap()
+        }
+    }
+
+    impl ModelClient for RecordingModel {
+        fn stream(&self, request: ModelRequest) -> mpsc::Receiver<Result<ModelEvent, ModelError>> {
+            self.0
+                .lock()
+                .unwrap()
+                .push(request.system.unwrap_or_default());
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(ModelEvent::TextDelta("ok".into()))).await;
+            });
+            rx
+        }
+    }
+
+    async fn start(model: Arc<RecordingModel>) -> (String, Arc<AppState>) {
+        crate::test_support::chat_data_dir();
+        let logs = std::env::temp_dir().join(format!("ig-bot-chat-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&logs);
+        let events = EventService::with_log(Arc::new(SessionLog::open(logs).unwrap()));
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::new(model, events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new()
+            .nest(
+                "/api",
+                crate::projects::router()
+                    .merge(crate::bots::router())
+                    .merge(router()),
+            )
+            .with_state(state.clone());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{addr}/api"), state)
+    }
+
+    async fn send(method: Method, url: &str, body: Value) -> (reqwest::StatusCode, Value) {
+        let res = reqwest::Client::new()
+            .request(method, url)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        let status = res.status();
+        (status, res.json().await.unwrap_or(Value::Null))
+    }
+
+    /// Sends `text` in `id` and waits until the model has seen `count`
+    /// requests and the turn is over.
+    async fn say(state: &AppState, model: &RecordingModel, id: &str, text: &str, count: usize) {
+        crate::routes::handle_client_message(
+            state,
+            &json!({ "type": "send_message", "session_id": id, "text": text }).to_string(),
+        )
+        .await;
+        for _ in 0..300 {
+            if model.0.lock().unwrap().len() >= count && !state.agent.is_running(id) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the model was not called");
+    }
+
+    #[tokio::test]
+    async fn a_bot_chats_in_its_folder_with_its_persona_and_keeps_its_transcript() {
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start(model.clone()).await;
+        let folder = std::env::temp_dir().join(format!("ig-bot-chat-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let (status, bot) = send(
+            Method::POST,
+            &format!("{api}/bots"),
+            json!({
+                "name": "Ada",
+                "persona": "Answer like a ship's navigator.",
+                "folder": folder,
+                "approval_mode": "auto_edit",
+            }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::CREATED, "{bot}");
+        let bot_id = bot["id"].as_str().unwrap().to_string();
+
+        let (status, session) = send(
+            Method::POST,
+            &format!("{api}/bots/{bot_id}/chat"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::OK, "{session}");
+        let id = session["id"].as_str().unwrap().to_string();
+        assert_eq!(session["kind"], "chat");
+        assert_eq!(session["title"], "Ada");
+        assert_eq!(session["approval_mode"], "auto_edit");
+        assert_eq!(session["folder"], folder.display().to_string());
+        assert!(folder.is_dir());
+
+        // The roster ties the chat to the bot, and opening it again reuses it.
+        let (_, shown) = send(Method::GET, &format!("{api}/bots/{bot_id}"), Value::Null).await;
+        assert_eq!(shown["session_id"], id.as_str());
+        let (_, again) = send(
+            Method::POST,
+            &format!("{api}/bots/{bot_id}/chat"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(again["id"], id.as_str());
+
+        say(&state, &model, &id, "where are we?", 1).await;
+        let system = model.last();
+        assert!(system.contains("You are Ada."), "{system}");
+        assert!(system.contains("ship's navigator"), "{system}");
+
+        // The transcript is kept with the session.
+        let (_, events) = send(
+            Method::GET,
+            &format!("{api}/sessions/{id}/events"),
+            Value::Null,
+        )
+        .await;
+        assert!(events.to_string().contains("where are we?"), "{events}");
+
+        // An edited persona and approval mode reach the chat.
+        let (status, _) = send(
+            Method::PUT,
+            &format!("{api}/bots/{bot_id}"),
+            json!({ "name": "Ada", "persona": "Answer in rhyme.", "approval_mode": "ask" }),
+        )
+        .await;
+        assert_eq!(status, reqwest::StatusCode::OK);
+        let (_, session) = send(
+            Method::POST,
+            &format!("{api}/bots/{bot_id}/chat"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(session["approval_mode"], "ask");
+        say(&state, &model, &id, "and now?", 2).await;
+        assert!(model.last().contains("Answer in rhyme."));
+        assert!(!model.last().contains("navigator"));
+
+        // A bot that no longer exists has no chat to open.
+        let (status, _) = send(Method::POST, &format!("{api}/bots/nope/chat"), json!({})).await;
+        assert_eq!(status, reqwest::StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_bot_without_a_persona_is_still_told_its_name() {
+        let mut bot = BotRow {
+            id: "b".into(),
+            name: "Ada".into(),
+            persona: "  ".into(),
+            model_provider: None,
+            model_name: None,
+            model_effort: None,
+            folder: "/tmp/b".into(),
+            approval_mode: "ask".into(),
+            engine: "ingenious".into(),
+            connected_apps: String::new(),
+            session_id: None,
+            created_at: 0,
+            updated_at: 0,
+        };
+        assert!(instructions(&bot).starts_with("You are Ada, a teammate"));
+        bot.persona = "Be brief.".into();
+        assert_eq!(instructions(&bot), "You are Ada.\n\nBe brief.");
+    }
+}

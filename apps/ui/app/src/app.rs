@@ -57,6 +57,8 @@ pub enum Route {
         Scheduled {},
         #[route("/bots")]
         Bots {},
+        #[route("/bots/:id")]
+        BotChat { id: String },
         #[route("/artifacts")]
         Artifacts {},
         #[route("/reviewer")]
@@ -172,6 +174,11 @@ fn Bots() -> Element {
 }
 
 #[component]
+fn BotChat(id: ReadSignal<String>) -> Element {
+    rsx! { crate::bots::chat::BotChatPage { id } }
+}
+
+#[component]
 fn Artifacts() -> Element {
     rsx! { crate::artifacts::page::ArtifactsPage {} }
 }
@@ -250,6 +257,7 @@ mod tests {
             ),
             ("/scheduled", Route::Scheduled {}),
             ("/bots", Route::Bots {}),
+            ("/bots/b1", Route::BotChat { id: "b1".into() }),
             ("/artifacts", Route::Artifacts {}),
             ("/reviewer", Route::Reviewer {}),
             ("/security", Route::Security {}),

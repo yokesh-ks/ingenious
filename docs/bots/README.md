@@ -28,3 +28,24 @@ A bot stores the PRD fields:
 
 Host routes: `GET`/`POST /api/bots`, `GET`/`PUT`/`DELETE /api/bots/{id}`
 and `GET /api/bots/engines`. The table is `bots` (migration 0550).
+
+## Chat (#519)
+
+**Chat** on a roster row opens the bot's own chat at `/bots/<id>`. The
+first time, the host makes a chat session titled after the bot, in the
+bot's workspace folder, with the bot's model (or the saved default) and
+approval mode; later it reopens the same chat. A chat removed from the
+Chats list is made again the next time.
+
+The chat runs on the session engine, so replies stream with tool calls,
+subagent calls and approval cards like any chat, and its transcript is
+kept with the session. The bot's name and persona are the chat's
+instructions, in place of `AGENTS.md`.
+
+Editing a bot carries over to its chat: the approval mode at once, and the
+model, folder and persona from the next message (a chat in the middle of a
+turn takes them once it opens again). Removing a bot keeps its chat in the
+Chats list as an ordinary chat.
+
+Host route: `POST /api/bots/{id}/chat` returns the chat session. A paired
+device needs the Chat capability to open it.

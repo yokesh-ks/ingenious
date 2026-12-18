@@ -1309,6 +1309,22 @@
       "source": "9aa40d06adbedb66",
       "status": "draft"
     },
+    "bots.chat.back": {
+      "source": "038d2afa92032246",
+      "status": "draft"
+    },
+    "bots.chat.open": {
+      "source": "1d318e9d0ccba86b",
+      "status": "draft"
+    },
+    "bots.chat.opening": {
+      "source": "684eb8f649cab5b2",
+      "status": "draft"
+    },
+    "bots.chat.title": {
+      "source": "d87201a32dd54dce",
+      "status": "draft"
+    },
     "bots.confirmRemove": {
       "source": "eae6f0938fe9b98c",
       "status": "draft"

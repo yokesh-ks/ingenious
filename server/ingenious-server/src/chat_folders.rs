@@ -48,6 +48,11 @@ const MAX_FILE_BYTES: usize = 25 * 1024 * 1024;
 /// prompt and its `reference/` copies kept read-only. The chat beside a
 /// scratchpad can read and add to it (#474).
 pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::Path) -> ToolBox {
+    // A bot's chat works in the bot's folder with its persona as the
+    // chat's instructions (#519).
+    if let Some(bot) = crate::bot_chat::bot_of_chat(state, id).await {
+        return crate::bot_chat::bot_tools(state, id, &bot, folder).await;
+    }
     let snapshot = services::chats::instruction_snapshot(&state.db, id)
         .await
         .unwrap_or_else(|err| {

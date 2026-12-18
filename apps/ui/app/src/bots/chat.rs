@@ -1,0 +1,92 @@
+//! A bot's chat (#519): opens the bot's own chat, made the first time with
+//! its persona, model, folder and approval mode, and shows it like any
+//! chat, with streaming replies, tool rows and approval cards.
+
+use dioxus::prelude::*;
+use protocol::types::{Bot, Session};
+
+use crate::app::Route;
+use crate::host::use_host;
+use crate::i18n::{t, tf};
+use crate::messages::host_error;
+use crate::session::page::SessionPage;
+use crate::settings::{Failure, Load, use_load};
+use crate::shell::encode;
+
+// i18n: not translatable (host paths).
+const BOTS: &str = "/api/bots";
+
+/// What opening the chat came to.
+#[derive(Clone, PartialEq)]
+enum Opening {
+    Waiting,
+    Open(String),
+    Failed(String),
+}
+
+/// The path that opens bot `id`'s chat.
+pub fn chat_path(id: &str) -> String {
+    format!("{BOTS}/{}/chat", encode(id))
+}
+
+#[component]
+pub fn BotChatPage(id: ReadSignal<String>) -> Element {
+    let host = use_host();
+    let (bot, _) = use_load::<Bot>(&format!("{BOTS}/{}", encode(&id())));
+    let mut opening = use_signal(|| Opening::Waiting);
+    let mut session_id = use_signal(String::new);
+    use_effect(move || {
+        let host = host.clone();
+        let path = chat_path(&id());
+        opening.set(Opening::Waiting);
+        spawn(async move {
+            match host.post::<_, Session>(&path, &serde_json::json!({})).await {
+                Ok(session) => {
+                    session_id.set(session.id.clone());
+                    opening.set(Opening::Open(session.id));
+                }
+                Err(e) => opening.set(Opening::Failed(host_error(&e))),
+            }
+        });
+    });
+    let name = match bot() {
+        Load::Ready(bot) => Some(bot.name),
+        _ => None,
+    };
+    rsx! {
+        div { class: "flex h-full min-h-0 flex-col",
+            div { class: "flex items-center gap-3 border-b px-4 py-2 text-sm",
+                Link { to: Route::Bots {}, class: "text-muted-foreground hover:text-foreground",
+                    {t("bots.chat.back")}
+                }
+                if let Some(name) = name {
+                    span { class: "font-medium", {tf("bots.chat.title", &[("name", &name)])} }
+                }
+            }
+            match opening() {
+                Opening::Waiting => rsx! {
+                    p { class: "p-4 text-sm text-muted-foreground", {t("bots.chat.opening")} }
+                },
+                Opening::Failed(why) => rsx! {
+                    div { class: "p-4", Failure { text: Some(why) } }
+                },
+                Opening::Open(_) => rsx! {
+                    div { class: "flex min-h-0 flex-1 flex-col",
+                        SessionPage { session_id, chat: true }
+                    }
+                },
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_chat_path_names_the_bot() {
+        assert_eq!(chat_path("b1"), "/api/bots/b1/chat");
+        assert_eq!(chat_path("a b"), "/api/bots/a%20b/chat");
+    }
+}

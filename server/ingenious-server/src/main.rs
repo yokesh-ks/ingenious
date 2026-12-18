@@ -4,6 +4,7 @@ mod artifact_comments;
 mod artifact_shares;
 mod artifacts;
 mod backup;
+mod bot_chat;
 mod bots;
 mod branches;
 mod budget;

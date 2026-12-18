@@ -2,4 +2,5 @@
 //! AI teammates, each with its persona, model, workspace folder, approval
 //! mode, engine and connected apps, and what it is doing now.
 
+pub mod chat;
 pub mod roster;

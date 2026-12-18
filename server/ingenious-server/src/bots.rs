@@ -252,8 +252,15 @@ async fn edit_bot(
         state
             .agent
             .set_approval_mode(session, checked.approval_mode);
+        if let Err(err) =
+            services::projects::set_approval_mode(&state.db, session, checked.approval_mode).await
+        {
+            tracing::warn!(%err, %session, "cannot change the bot chat's approval mode");
+        }
     }
-    Ok(Json(bot_of(&state, found(&state, &id).await?)))
+    let edited = found(&state, &id).await?;
+    crate::bot_chat::follow_bot(&state, &row, &edited).await;
+    Ok(Json(bot_of(&state, edited)))
 }
 
 /// `DELETE /api/bots/{id}`: takes the bot off the roster. Its folder and

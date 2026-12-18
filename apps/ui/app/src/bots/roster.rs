@@ -6,6 +6,7 @@ use protocol::types::{ApprovalMode, Bot, BotEngine, ModelCatalog, SaveBot};
 use transport::{Connector, DefaultConnector};
 
 use crate::ai_elements::dot_matrix::{DotMatrix, DotMatrixState};
+use crate::app::Route;
 use crate::host::use_host;
 use crate::i18n::t;
 use crate::messages::host_error;
@@ -190,6 +191,9 @@ fn BotRow(
                 span { class: BADGE, {engine} }
                 span { class: BADGE, {t(approval_key(bot.approval_mode))} }
                 div { class: "ml-auto flex items-center gap-2",
+                    Link { class: PRIMARY, to: Route::BotChat { id: bot.id.clone() },
+                        {t("bots.chat.open")}
+                    }
                     button { class: OUTLINE, r#type: "button", onclick: move |_| on_edit.call(edit_bot.clone()),
                         {t("common.edit")}
                     }
