@@ -44,3 +44,52 @@ impl FirstRunChecklist {
         self.provider && self.project && self.chat && self.session
     }
 }
+
+/// One step of a playbook (#610): a prompt the agent runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlaybookStep {
+    pub title: String,
+    /// What the agent is asked to do.
+    pub prompt: String,
+    /// True when the step needs the user's approval before it runs.
+    pub risky: bool,
+}
+
+/// A playbook: a Markdown file with front matter and steps the agent runs
+/// in order (#610).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Playbook {
+    /// Lowercase letters, digits and hyphens; unique in a gallery.
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    #[ts(type = "number")]
+    pub version: i64,
+    pub tags: Vec<String>,
+    /// The text before the first step.
+    pub overview: String,
+    pub steps: Vec<PlaybookStep>,
+}
+
+/// Something wrong with a playbook file, at a line counted from 1, or 0
+/// for the file as a whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlaybookProblem {
+    #[ts(type = "number")]
+    pub line: i64,
+    pub message: String,
+}
+
+/// Body of `POST /api/playbooks/validate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ValidatePlaybook {
+    pub text: String,
+}
+
+/// What `POST /api/playbooks/validate` found: the playbook, or its
+/// problems.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlaybookCheck {
+    pub playbook: Option<Playbook>,
+    pub problems: Vec<PlaybookProblem>,
+}

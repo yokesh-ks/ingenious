@@ -17,6 +17,7 @@ pub mod model;
 pub mod ollama;
 pub mod openai_compat;
 mod openai_responses;
+pub mod playbooks;
 pub mod preview;
 pub mod providers;
 pub mod sandbox;

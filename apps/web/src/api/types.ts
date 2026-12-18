@@ -1580,6 +1580,32 @@ chat: boolean,
  */
 session: boolean, };
 
+export type PlaybookStep = { title: string, 
+/**
+ * What the agent is asked to do.
+ */
+prompt: string, 
+/**
+ * True when the step needs the user's approval before it runs.
+ */
+risky: boolean, };
+
+export type Playbook = { 
+/**
+ * Lowercase letters, digits and hyphens; unique in a gallery.
+ */
+name: string, title: string, description: string, version: number, tags: Array<string>, 
+/**
+ * The text before the first step.
+ */
+overview: string, steps: Array<PlaybookStep>, };
+
+export type PlaybookProblem = { line: number, message: string, };
+
+export type ValidatePlaybook = { text: string, };
+
+export type PlaybookCheck = { playbook: Playbook | null, problems: Array<PlaybookProblem>, };
+
 export type SessionKind = "project" | "chat";
 
 export type Session = { id: string, 

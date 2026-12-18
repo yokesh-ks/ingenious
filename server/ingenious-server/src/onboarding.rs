@@ -2,13 +2,20 @@
 //! `GET /api/prerequisites` says whether git can run and whether the
 //! agent's commands have a sandbox. It needs no session or provider.
 //! `GET /api/onboarding/checklist` says which first-run steps are done
-//! (#608).
+//! (#608). `POST /api/playbooks/validate` checks a playbook file and
+//! `GET /api/playbooks/bundled` lists the ones Ingenious ships (#610).
 
 use std::sync::Arc;
 
 use agent::sandbox::Sandbox;
-use api_types::{FirstRunChecklist, Prerequisite, PrerequisiteKind};
-use axum::{extract::State, routing::get, Json, Router};
+use api_types::{
+    FirstRunChecklist, Playbook, PlaybookCheck, Prerequisite, PrerequisiteKind, ValidatePlaybook,
+};
+use axum::{
+    extract::State,
+    routing::{get, post},
+    Json, Router,
+};
 
 use crate::state::AppState;
 
@@ -16,6 +23,28 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/prerequisites", get(prerequisites))
         .route("/onboarding/checklist", get(checklist))
+        .route("/playbooks/validate", post(validate_playbook))
+        .route("/playbooks/bundled", get(bundled_playbooks))
+}
+
+/// Checks a playbook file: the playbook when it is valid, or every
+/// problem with its line.
+async fn validate_playbook(Json(body): Json<ValidatePlaybook>) -> Json<PlaybookCheck> {
+    Json(match agent::playbooks::parse(&body.text) {
+        Ok(playbook) => PlaybookCheck {
+            playbook: Some(playbook),
+            problems: Vec::new(),
+        },
+        Err(problems) => PlaybookCheck {
+            playbook: None,
+            problems,
+        },
+    })
+}
+
+/// The playbooks Ingenious ships with.
+async fn bundled_playbooks() -> Json<Vec<Playbook>> {
+    Json(agent::playbooks::bundled())
 }
 
 async fn prerequisites(State(state): State<Arc<AppState>>) -> Json<Vec<Prerequisite>> {
@@ -213,5 +242,37 @@ mod tests {
                 detail: "The agent's commands will not run: no sandbox here.".into(),
             }
         );
+
+        let client = reqwest::Client::new();
+        let check = |text: &'static str| {
+            let client = client.clone();
+            async move {
+                client
+                    .post(format!("http://{addr}/api/playbooks/validate"))
+                    .json(&ValidatePlaybook { text: text.into() })
+                    .send()
+                    .await
+                    .unwrap()
+                    .json::<PlaybookCheck>()
+                    .await
+                    .unwrap()
+            }
+        };
+        let good = check("---\nname: hi\ndescription: Says hi.\n---\n## Greet\nSay hi.\n").await;
+        assert_eq!(good.playbook.unwrap().steps[0].title, "Greet");
+        assert!(good.problems.is_empty());
+        let bad = check("---\nname: hi\n---\n").await;
+        assert!(bad.playbook.is_none());
+        assert!(bad
+            .problems
+            .iter()
+            .any(|p| p.message.contains("description")));
+        let bundled: Vec<Playbook> = reqwest::get(format!("http://{addr}/api/playbooks/bundled"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(bundled.len(), agent::playbooks::BUNDLED.len());
     }
 }

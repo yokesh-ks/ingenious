@@ -31,3 +31,58 @@ without a key and says how many models it found. When Ollama isn't running,
 or has no models, the step says so with a **Check** button that looks
 again. The checklist's provider item refreshes Ollama before it reads the
 model catalogue, so a runtime started later ticks it too.
+
+## Playbook format (#610)
+
+A playbook is a Markdown file that the agent runs step by step. It opens
+with front matter between `---` lines, then an optional overview, then one
+`## ` heading per step. The text under a step's heading is the prompt the
+agent runs for that step.
+
+```markdown
+---
+name: bug-fix-loop
+title: Bug Fix Loop
+description: Reproduce a bug, fix it, test it and open a pull request.
+version: 1
+tags: code, git
+---
+
+# Bug Fix Loop
+
+What the playbook is for, shown before it runs.
+
+## Reproduce the bug
+Write the smallest test that shows the bug.
+
+## Open a pull request [risky]
+Push the branch and open a pull request.
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | Lowercase letters, digits and single hyphens, at most 64 characters. It names the file (`<name>.md`) and is unique in a gallery. |
+| `description` | yes | One line on what the playbook does. |
+| `title` | no | The name people see. Defaults to `name`. |
+| `version` | no | A whole number above 0. Defaults to 1. |
+| `tags` | no | Comma-separated words for search, stored in lowercase. |
+
+Other keys, or a key given twice, are errors.
+
+Steps:
+
+- A playbook has between 1 and 50 steps.
+- A step's title is its heading text. Titles must be unique, ignoring case.
+- A step needs a prompt: some text under its heading.
+- A heading that ends in `[risky]` marks a step that needs the user's
+  approval before it runs, such as pushing or opening a pull request.
+- A `# ` title line before the first step is skipped. `## ` lines inside a
+  fenced code block belong to the step's prompt.
+
+The validator is `agent::playbooks::parse`. It returns the playbook or every
+problem, each with its line (0 means the file as a whole). The server
+offers it as `POST /api/playbooks/validate` with `{ "text": "…" }`, which
+answers `{ "playbook": …, "problems": [ { "line", "message" } ] }`.
+`GET /api/playbooks/bundled` lists the playbooks Ingenious ships with, kept
+in `server/crates/agent/playbooks/`: `morning-triage`, `bug-fix-loop` and
+`release-notes`. A test checks that each of them validates.
