@@ -76,7 +76,7 @@ gh issue create \
   --repo "$R" \
   --type "<type>" \
   --title "<title>" \
-  --label "<type-label>,<area-label(s)>" \
+  --label "<area-label(s)>" \
   --body-file "$BODY_FILE" \
   [--milestone "<milestone>"] \
   --format json --jq .number
@@ -84,8 +84,9 @@ gh issue create \
 
 Capture the returned issue number as `ISSUE_NUM`.
 
-Type → label mapping: Epic → `epic`, Story → `story`, Bug → `bug`,
-Chore → `chore`.
+Type is GitHub's native Issue Type field (`--type`) only — `.github/labels.json`
+defines no `epic`/`story`/`bug`/`chore` label, so the type must not also be
+passed as a `--label` or `gh issue create` fails with "could not add label".
 
 
 
