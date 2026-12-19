@@ -7,7 +7,7 @@
     },
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
-  "postCreateCommand": "scripts/setup-dev.sh && cd apps/web && npm install",
+  "postCreateCommand": "scripts/setup-dev.sh",
   "customizations": {
     "vscode": {
       "extensions": [
