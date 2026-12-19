@@ -1,6 +1,6 @@
 use api_types::{
-    typescript_bindings, ClientMessage, MessageSource, ServerMessage, SessionEvent, TurnEndReason,
-    UpdateSessionRequest, Usage,
+    ClientMessage, MessageSource, ServerMessage, SessionEvent, TurnEndReason, UpdateSessionRequest,
+    Usage,
 };
 use serde_json::json;
 
@@ -275,26 +275,6 @@ fn tool_call_and_result_share_a_call_id() {
 }
 
 #[test]
-fn bindings_declare_every_payload_type() {
-    let ts = typescript_bindings();
-    assert!(ts.contains("export type SessionEvent"));
-    assert!(ts.contains("export type ClientMessage"));
-    assert!(ts.contains("\"type\": \"output\""));
-    assert!(ts.contains("\"type\": \"send_message\""));
-}
-
-#[test]
-fn bindings_declare_every_type_they_reference() {
-    let ts = typescript_bindings();
-    if ts.contains("JsonValue") {
-        assert!(
-            ts.contains("export type JsonValue"),
-            "JsonValue is used but not declared"
-        );
-    }
-}
-
-#[test]
 fn client_interrupt_parses() {
     let msg: ClientMessage =
         serde_json::from_value(json!({ "type": "interrupt", "session_id": "s1" })).unwrap();
@@ -510,10 +490,6 @@ fn project_and_picked_folder_types_serialize_as_the_frontend_expects() {
         serde_json::to_value(PickedFolder { path: None }).unwrap(),
         json!({ "path": null })
     );
-    let ts = typescript_bindings();
-    assert!(ts.contains("last_opened_at: number"), "{ts}");
-    assert!(ts.contains("export type OpenProjectRequest"));
-    assert!(ts.contains("export type ApiError"));
 }
 
 #[test]
@@ -532,7 +508,6 @@ fn an_envelope_puts_seq_beside_the_event_fields() {
     );
     let back: api_types::SessionEnvelope = serde_json::from_value(value).unwrap();
     assert_eq!((back.seq, back.ts), (7, 1_700_000_000_000));
-    assert!(typescript_bindings().contains("export type SessionEnvelope"));
 }
 
 #[test]
@@ -591,9 +566,6 @@ fn turn_and_step_events_serialize() {
             "generation_ms": null
         })
     );
-    let ts = typescript_bindings();
-    assert!(ts.contains("export type TurnEndReason"));
-    assert!(ts.contains("export type Usage"));
 }
 
 #[test]
@@ -687,12 +659,6 @@ fn session_model_and_catalog_serialize_as_the_frontend_expects() {
     assert_eq!(details["input_price"]["value"], 75_000);
     assert_eq!(details["input_price"]["source"]["kind"], "catalog");
     assert_eq!(details["output_price"], json!(null));
-
-    let ts = typescript_bindings();
-    assert!(ts.contains("export type ReasoningEffort"), "{ts}");
-    assert!(ts.contains("export type ModelCatalog"), "{ts}");
-    assert!(ts.contains("export type CreateSessionRequest"), "{ts}");
-    assert!(ts.contains("model: SessionModel | null"), "{ts}");
 }
 
 #[test]
@@ -767,7 +733,6 @@ fn approval_modes_serialize_in_snake_case() {
         json!({ "type": "approval_mode_changed", "session_id": "s", "mode": "auto_edit" })
     );
     assert_eq!(changed.session_id(), "s");
-    assert!(typescript_bindings().contains("export type ApprovalMode"));
 }
 
 #[test]
@@ -846,8 +811,6 @@ fn file_list_and_content_serialize() {
         serde_json::to_value(&file).unwrap(),
         json!({ "path": "a.rs", "content": "x" })
     );
-    let ts = typescript_bindings();
-    assert!(ts.contains("export type FileList") && ts.contains("export type FileContent"));
 }
 
 #[test]
@@ -868,7 +831,6 @@ fn terminal_input_and_exit_serialize() {
         serde_json::to_value(TerminalNotice::Exit).unwrap(),
         json!({ "type": "exit" })
     );
-    assert!(typescript_bindings().contains("export type TerminalInput"));
 }
 
 #[test]

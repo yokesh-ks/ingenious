@@ -20,7 +20,6 @@ anyhow = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "migrate"] }
-ts-rs = { version = "12", features = ["serde-json-impl"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 tokio-tungstenite = "0.30"
 # TLS for the messaging gateways' own connections (PRD 2.0 §9, #529):

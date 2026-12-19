@@ -2,10 +2,9 @@
 //! chats, sessions, projects, work items and artifacts by title, ranked.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// What a palette result is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchKind {
     Chat,
@@ -30,7 +29,7 @@ impl SearchKind {
 }
 
 /// One thing the palette found.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchHit {
     pub kind: SearchKind,
     pub id: String,
@@ -42,7 +41,6 @@ pub struct SearchHit {
     /// Higher is a better match.
     pub score: f32,
     /// Unix milliseconds of its last activity.
-    #[ts(type = "number")]
     pub updated_at: i64,
     /// For a [`SearchKind::Message`] hit, the words around the match.
     #[serde(default)]
@@ -50,14 +48,14 @@ pub struct SearchHit {
 }
 
 /// A piece of an excerpt: matched words, or the text around them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExcerptPart {
     pub text: String,
     pub hit: bool,
 }
 
 /// The hits of one kind, best first.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchGroup {
     pub kind: SearchKind,
     pub hits: Vec<SearchHit>,
@@ -65,7 +63,7 @@ pub struct SearchGroup {
 
 /// Body of `GET /api/search`: groups that found something, in the order
 /// of [`SearchKind::ALL`].
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PaletteResults {
     pub groups: Vec<SearchGroup>,
 }

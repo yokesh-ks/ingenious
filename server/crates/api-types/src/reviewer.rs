@@ -3,12 +3,11 @@
 //! and its memory (#541, #542).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::SessionModel;
 
 /// Where the repositories under review live.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewProvider {
     #[default]
@@ -18,7 +17,7 @@ pub enum ReviewProvider {
 }
 
 /// How hard a review judges the change.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewStyle {
     Strict,
@@ -31,7 +30,7 @@ pub enum ReviewStyle {
 
 /// The lowest severity of finding that fails the pull request's check;
 /// `Off` never fails it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewGate {
     Off,
@@ -43,7 +42,7 @@ pub enum ReviewGate {
 }
 
 /// Which repositories are reviewed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewScope {
     #[default]
@@ -52,7 +51,7 @@ pub enum ReviewScope {
 }
 
 /// How reviews run unless a repository says otherwise.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewDefaults {
     /// The model and thinking effort; the session default when `None`.
     #[serde(default)]
@@ -101,7 +100,7 @@ impl Default for ReviewDefaults {
 }
 
 /// Body and answer of `GET`/`PUT /api/reviewer/config`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewerConfig {
     #[serde(default)]
     pub provider: ReviewProvider,
@@ -123,7 +122,7 @@ pub struct ReviewerConfig {
 
 /// One repository's changes to [`ReviewDefaults`]; a field left `None`
 /// follows the default.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewOverride {
     /// `owner/name`.
     pub repo: String,
@@ -148,7 +147,7 @@ pub struct ReviewOverride {
 }
 
 /// A repository the GitHub connection can reach.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewRepo {
     /// `owner/name`.
     pub full_name: String,
@@ -156,7 +155,7 @@ pub struct ReviewRepo {
 }
 
 /// Answer of `GET /api/reviewer/repos`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewRepos {
     /// False when the configured provider, GitHub or GitLab, is not
     /// connected; then `repos` is empty.
@@ -167,7 +166,7 @@ pub struct ReviewRepos {
 }
 
 /// Where a review job stands (#539).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewJobState {
     #[default]
@@ -195,7 +194,7 @@ impl ReviewJobState {
 }
 
 /// What started a review job.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewTrigger {
     /// The pull request's first review.
@@ -210,7 +209,7 @@ pub enum ReviewTrigger {
 }
 
 /// What a posted review said.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewVerdict {
     Commented,
@@ -220,7 +219,7 @@ pub enum ReviewVerdict {
 
 /// One review of one pull request at one commit, as Reviewer → Jobs
 /// lists it (`GET /api/reviewer/jobs`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewJob {
     pub id: String,
     /// `owner/name`.
@@ -249,9 +248,7 @@ pub struct ReviewJob {
 }
 
 /// How serious a review finding is (#540).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewSeverity {
     Critical,
@@ -262,7 +259,7 @@ pub enum ReviewSeverity {
 }
 
 /// One problem a review found, with the diff lines around it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewFinding {
     pub severity: ReviewSeverity,
     pub path: Option<String>,
@@ -279,7 +276,7 @@ pub struct ReviewFinding {
 
 /// One job with everything Reviewer → Jobs shows when it is opened
 /// (`GET /api/reviewer/jobs/{id}`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ReviewJobDetail {
     pub job: ReviewJob,
     pub findings: Vec<ReviewFinding>,
@@ -296,7 +293,7 @@ pub struct ReviewJobDetail {
 }
 
 /// What a memory entry is about (#541).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewMemoryKind {
     #[default]
@@ -325,7 +322,7 @@ impl ReviewMemoryKind {
 }
 
 /// Where a memory entry came from (#541).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewMemorySource {
     /// Written on the Memory page.
@@ -357,7 +354,7 @@ impl ReviewMemorySource {
 }
 
 /// Something reviews keep in mind, for every repository or one (#541).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMemory {
     pub id: String,
     /// `owner/name`, or none for every repository.
@@ -372,7 +369,7 @@ pub struct ReviewMemory {
 }
 
 /// A memory entry to add or change (#541).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMemoryInput {
     /// `owner/name`, or none for every repository.
     #[serde(default)]
@@ -383,7 +380,7 @@ pub struct ReviewMemoryInput {
 
 /// Which memory entries a bulk clear deletes; an empty field matches any
 /// (#541).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMemoryClear {
     /// `global` for the entries for every repository, or `owner/name`.
     #[serde(default)]
@@ -398,13 +395,13 @@ pub struct ReviewMemoryClear {
 }
 
 /// How many entries a bulk clear deleted (#541).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMemoryCleared {
     pub removed: u64,
 }
 
 /// How reviews use memory and how long it is kept (#541).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMemorySettings {
     /// Reviews read the memory for their repository.
     pub use_in_reviews: bool,
@@ -435,7 +432,7 @@ impl Default for ReviewMemorySettings {
 }
 
 /// How one repository's REVIEW.md import went (#542).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewImportState {
     /// Read and turned into entries.
@@ -450,7 +447,7 @@ pub enum ReviewImportState {
 }
 
 /// One repository's REVIEW.md import (#542).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewImport {
     /// `owner/name`.
     pub repo: String,
@@ -466,7 +463,7 @@ pub struct ReviewImport {
 
 /// Where feeding memory stands (#542): each repository's REVIEW.md import
 /// and the last look at resolved review threads.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMemorySync {
     #[serde(default)]
     pub imports: Vec<ReviewImport>,
@@ -488,7 +485,7 @@ pub struct ReviewMemorySync {
 
 /// One week of Reviewer's throughput (#543), Monday to Sunday in the
 /// host's time zone.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMetricsWeek {
     /// When the week starts, in milliseconds.
     pub start: i64,
@@ -508,7 +505,7 @@ pub struct ReviewMetricsWeek {
 }
 
 /// Reviewer's throughput over recent weeks (#543), oldest week first.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewMetrics {
     pub weeks: Vec<ReviewMetricsWeek>,
     /// Medians and totals over every week shown.

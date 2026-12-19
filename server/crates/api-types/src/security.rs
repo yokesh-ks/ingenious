@@ -2,20 +2,14 @@
 //! and the Overview's counts (#545).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// Open findings or threats by severity.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeverityCounts {
-    #[ts(type = "number")]
     pub critical: i64,
-    #[ts(type = "number")]
     pub high: i64,
-    #[ts(type = "number")]
     pub medium: i64,
-    #[ts(type = "number")]
     pub low: i64,
-    #[ts(type = "number")]
     pub info: i64,
 }
 
@@ -26,25 +20,22 @@ impl SeverityCounts {
 }
 
 /// `GET /api/security/overview`: what the Security Hub's Overview shows.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityOverview {
     /// Open findings.
     pub findings: SeverityCounts,
     /// Open threats.
     pub threats: SeverityCounts,
     /// Scans run so far.
-    #[ts(type = "number")]
     pub scans: i64,
     /// Scans queued or running.
-    #[ts(type = "number")]
     pub running: i64,
     /// When the latest scan started, in milliseconds.
-    #[ts(type = "number | null")]
     pub last_scan_at: Option<i64>,
 }
 
 /// `POST /api/security/scans`: what to scan.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartSecurityScan {
     /// The repository (project) to scan.
     pub project_id: String,
@@ -56,7 +47,7 @@ pub struct StartSecurityScan {
 }
 
 /// A scan, as the Scans list shows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityScan {
     pub id: String,
     /// The repository's folder.
@@ -68,20 +59,16 @@ pub struct SecurityScan {
     /// The session the scan made in its repository.
     pub session_id: Option<String>,
     /// Findings it reported.
-    #[ts(type = "number")]
     pub findings: i64,
     /// Why it failed, or what it skipped.
     pub error: Option<String>,
-    #[ts(type = "number")]
     pub created_at: i64,
-    #[ts(type = "number | null")]
     pub started_at: Option<i64>,
-    #[ts(type = "number | null")]
     pub finished_at: Option<i64>,
 }
 
 /// A finding in the one model every scanner reports into.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityFinding {
     pub id: String,
     /// `finding` or `threat`.
@@ -99,26 +86,22 @@ pub struct SecurityFinding {
     /// What to upgrade to, when a fix is known.
     pub fix: Option<String>,
     pub path: Option<String>,
-    #[ts(type = "number | null")]
     pub line: Option<i64>,
     /// `open`, `dismissed`, `false_positive` or `fixed`.
     pub status: String,
     /// Why it was dismissed or marked a false positive.
     pub status_reason: Option<String>,
     /// When its status last changed.
-    #[ts(type = "number | null")]
     pub status_at: Option<i64>,
     /// The work item that tracks its fix.
     pub work_item_id: Option<String>,
-    #[ts(type = "number")]
     pub created_at: i64,
-    #[ts(type = "number")]
     pub updated_at: i64,
 }
 
 /// `PUT /api/security/findings/{id}/status`: reopens a finding, or
 /// dismisses it or marks it a false positive, which needs a reason.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetFindingStatus {
     /// `open`, `dismissed` or `false_positive`.
     pub status: String,
@@ -128,7 +111,7 @@ pub struct SetFindingStatus {
 
 /// `POST /api/security/findings/{id}/work-item`: links a work item to a
 /// finding, or creates one for it when none is named.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkFindingWorkItem {
     #[serde(default)]
     pub work_item_id: Option<String>,
@@ -137,7 +120,7 @@ pub struct LinkFindingWorkItem {
 /// A session the Security Hub started (`GET /api/security/sessions`): a
 /// scan's, or one fixing a finding with the state of its pull request
 /// (PRD 2.0 §13, #549).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecuritySession {
     pub session_id: String,
     /// The project the session works in, to open it.
@@ -153,13 +136,12 @@ pub struct SecuritySession {
     /// The pull request a remediation opened. Its state is the last one
     /// read from GitHub.
     pub pull_request: Option<crate::SessionPullRequest>,
-    #[ts(type = "number")]
     pub created_at: i64,
 }
 
 /// An external security tool the Hub syncs findings from (`GET
 /// /api/security/connections`, PRD 2.0 §13, #550).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityConnection {
     pub id: String,
     /// The provider's id, e.g. `osv`.
@@ -171,25 +153,20 @@ pub struct SecurityConnection {
     pub url: Option<String>,
     /// `new`, `syncing`, `ok` or `error`.
     pub status: String,
-    #[ts(type = "number | null")]
     pub last_sync_at: Option<i64>,
     pub last_error: Option<String>,
     /// Findings the last good sync reported.
-    #[ts(type = "number")]
     pub findings: i64,
     /// Requests the provider allows, and how many are left, when it says.
-    #[ts(type = "number | null")]
     pub rate_limit: Option<i64>,
-    #[ts(type = "number | null")]
     pub rate_remaining: Option<i64>,
     /// The end of its API key, when it has one.
     pub key_hint: Option<String>,
-    #[ts(type = "number")]
     pub created_at: i64,
 }
 
 /// `POST /api/security/connections`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateSecurityConnection {
     pub provider: String,
     pub project_id: String,
@@ -204,7 +181,7 @@ pub struct CreateSecurityConnection {
 }
 
 /// A tool a connection can use (`GET /api/security/providers`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityProvider {
     pub id: String,
     pub name: String,
@@ -215,7 +192,7 @@ pub struct SecurityProvider {
 
 /// A red-team simulation (`GET /api/security/simulations`, PRD 2.0 §13,
 /// #551). It waits for approval, then runs in a sandboxed session.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecuritySimulation {
     pub id: String,
     pub project_id: String,
@@ -226,27 +203,23 @@ pub struct SecuritySimulation {
     pub state: String,
     pub session_id: Option<String>,
     /// Threats it logged.
-    #[ts(type = "number")]
     pub threats: i64,
     pub error: Option<String>,
-    #[ts(type = "number")]
     pub requested_at: i64,
-    #[ts(type = "number | null")]
     pub decided_at: Option<i64>,
-    #[ts(type = "number | null")]
     pub finished_at: Option<i64>,
 }
 
 /// `POST /api/security/simulations`: asks for a simulation of a
 /// repository with these scenarios.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RequestSecuritySimulation {
     pub project_id: String,
     pub scenarios: Vec<String>,
 }
 
 /// A scenario a simulation can run (`GET /api/security/scenarios`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityScenario {
     pub id: String,
     pub title: String,
@@ -256,7 +229,7 @@ pub struct SecurityScenario {
 /// Opens a repository's Security Bot (`POST /api/security/bot`, PRD 2.0
 /// §13, #552): name the repository, or a finding to ask the bot about in
 /// its chat.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AskSecurityBot {
     #[serde(default)]
     pub repo: Option<String>,
@@ -265,7 +238,7 @@ pub struct AskSecurityBot {
 }
 
 /// A repository's Security Bot (#552).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityBotEntry {
     pub repo: String,
     pub bot_id: String,
@@ -274,7 +247,7 @@ pub struct SecurityBotEntry {
 /// Who may ask the Security Bot (`GET /api/security/bot`, PRD 2.0 §13,
 /// #553): the plan saved in settings, whether it unlocks the bot, the
 /// plans to choose from, and each repository's bot.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityBotAccess {
     pub plan: String,
     pub unlocked: bool,
@@ -283,7 +256,7 @@ pub struct SecurityBotAccess {
 }
 
 /// Saves the plan (`PUT /api/security/plan`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetSecurityPlan {
     pub plan: String,
 }
