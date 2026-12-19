@@ -1,7 +1,6 @@
 //! Filters, grouping and saved Views of work items (PRD 2.0 §8.1, #487).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::{WorkItemPriority, WorkItemState, WorkPropertyFilter};
 
@@ -9,7 +8,7 @@ use crate::{WorkItemPriority, WorkItemState, WorkPropertyFilter};
 /// items to those matching one of its entries, and the lists combine: an
 /// item shows when it passes every filter. Dates are `YYYY-MM-DD` and
 /// include the day named; an item without that date fails a date filter.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WorkItemFilters {
     pub states: Vec<WorkItemState>,
@@ -19,19 +18,13 @@ pub struct WorkItemFilters {
     pub item_types: Vec<String>,
     /// Repositories, by project id.
     pub project_ids: Vec<String>,
-    #[ts(type = "string | null")]
     pub start_from: Option<String>,
-    #[ts(type = "string | null")]
     pub start_to: Option<String>,
-    #[ts(type = "string | null")]
     pub due_from: Option<String>,
-    #[ts(type = "string | null")]
     pub due_to: Option<String>,
     /// Words to find in the title or description, or `#N` for item N.
-    #[ts(type = "string | null")]
     pub search: Option<String>,
     /// `true` keeps items linked to a pull request, `false` those without.
-    #[ts(type = "boolean | null")]
     pub with_pull_request: Option<bool>,
     /// An item shows when one of these agents works on it.
     pub agents: Vec<String>,
@@ -49,7 +42,7 @@ impl WorkItemFilters {
 }
 
 /// How the list groups items.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkGroupBy {
     #[default]
@@ -77,7 +70,7 @@ impl WorkGroupBy {
 }
 
 /// The order of items in the list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkOrderBy {
     /// Most recently changed first.
@@ -118,7 +111,7 @@ impl WorkOrderBy {
 }
 
 /// A column the list can show besides the number and title.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkProperty {
     State,
@@ -168,7 +161,7 @@ fn default_properties() -> Vec<WorkProperty> {
 }
 
 /// Whether the items show as a list or as a Kanban board (#488).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkLayout {
     #[default]
@@ -189,7 +182,7 @@ impl WorkLayout {
 }
 
 /// How the list shows the items: layout, grouping, order and columns.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WorkViewDisplay {
     pub layout: WorkLayout,
@@ -211,7 +204,7 @@ impl Default for WorkViewDisplay {
 
 /// Body of `POST /api/work-items/query`: the items that pass the filters,
 /// in this order.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WorkItemQuery {
     pub filters: WorkItemFilters,
@@ -219,7 +212,7 @@ pub struct WorkItemQuery {
 }
 
 /// A saved View: a name for filters and display options.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkView {
     pub id: String,
     pub name: String,
@@ -230,7 +223,7 @@ pub struct WorkView {
 }
 
 /// Body of `POST /api/work-views`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CreateWorkViewRequest {
     pub name: String,
@@ -239,16 +232,13 @@ pub struct CreateWorkViewRequest {
 }
 
 /// Body of `PATCH /api/work-views/{id}`: only what changes.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct UpdateWorkViewRequest {
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filters: Option<WorkItemFilters>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display: Option<WorkViewDisplay>,
 }

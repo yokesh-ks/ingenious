@@ -1,12 +1,11 @@
 //! Running a project on another machine (PRD §6.2 Remote execution).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// The other machine a project's new sessions run on: an Ingenious server
 /// there, reached over SSH or at a URL. Body of
 /// `PUT /api/projects/{id}/remote`, and what `GET` returns.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectRemote {
     /// `user@host` or `user@host:port` to reach the machine over SSH, or
     /// the `http://` or `https://` address of an Ingenious server.
@@ -20,7 +19,7 @@ pub struct ProjectRemote {
 
 /// Whether a project's remote machine answers
 /// (`POST /api/projects/{id}/remote/check`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RemoteCheck {
     pub reachable: bool,
     /// Why it cannot be reached; `None` when it can.
@@ -29,7 +28,7 @@ pub struct RemoteCheck {
 
 /// Where a session runs when it runs on another machine
 /// (`GET /api/sessions/{id}/remote`; `null` for a session that runs here).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RemoteSession {
     /// The machine, as the project's remote names it.
     pub target: String,

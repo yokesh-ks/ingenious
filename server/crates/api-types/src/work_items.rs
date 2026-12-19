@@ -3,12 +3,11 @@
 //! repository, and a log of what changed.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// Where a work item stands, as one of five groups. An item in a
 /// repository also names the workflow state it is in (`state_id`), and its
 /// `state` follows that state's group.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkItemState {
     Backlog,
@@ -43,7 +42,7 @@ impl WorkItemState {
 }
 
 /// The five groups a workflow state belongs to (#484).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkStateGroup {
     Backlog,
@@ -100,7 +99,7 @@ impl WorkStateGroup {
 }
 
 /// One state in a repository's workflow.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkState {
     pub id: String,
     /// The repository, by project id.
@@ -113,33 +112,31 @@ pub struct WorkState {
 }
 
 /// Body of `POST /api/projects/{id}/work-states`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateWorkStateRequest {
     pub name: String,
     pub group: WorkStateGroup,
 }
 
 /// Body of `PATCH /api/work-states/{id}`: the name, the group or both.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct UpdateWorkStateRequest {
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<WorkStateGroup>,
 }
 
 /// Body of `PUT /api/projects/{id}/work-states/order`: every state of the
 /// repository, by id, in the new order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReorderWorkStatesRequest {
     pub ids: Vec<String>,
 }
 
 /// How urgent a work item is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkItemPriority {
     Urgent,
@@ -177,7 +174,7 @@ impl WorkItemPriority {
 
 /// One work item. Dates are `YYYY-MM-DD`; times are milliseconds since
 /// the Unix epoch.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorkItem {
     pub id: String,
     /// A short number for people, counted from 1 as items are created.
@@ -187,27 +184,20 @@ pub struct WorkItem {
     pub state: WorkItemState,
     pub priority: WorkItemPriority,
     pub labels: Vec<String>,
-    #[ts(type = "string | null")]
     pub start_date: Option<String>,
-    #[ts(type = "string | null")]
     pub due_date: Option<String>,
     /// Points, hours or whatever unit the person uses.
-    #[ts(type = "number | null")]
     pub estimate: Option<f64>,
     /// What kind of item it is, such as `task` or `bug` (#485 adds more).
     pub item_type: String,
     /// The repository it belongs to, by project id.
-    #[ts(type = "string | null")]
     pub project_id: Option<String>,
     /// The repository workflow state it stands in, when it has a
     /// repository.
-    #[ts(type = "string | null")]
     pub state_id: Option<String>,
     /// The pull request it is linked to, as a link or a number.
-    #[ts(type = "string | null")]
     pub pull_request: Option<String>,
     /// The agent working on it.
-    #[ts(type = "string | null")]
     pub agent: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
@@ -221,98 +211,72 @@ pub struct WorkItem {
 }
 
 /// Body of `POST /api/work-items`. Only the title is needed.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CreateWorkItemRequest {
     pub title: String,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<WorkItemState>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub priority: Option<WorkItemPriority>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<Vec<String>>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start_date: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimate: Option<f64>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_type: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
     /// A state of the repository's workflow; without one, the item takes
     /// the first state in the group of `state`.
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_id: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pull_request: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }
 
 /// Body of `PATCH /api/work-items/{id}`: only the fields that change. A
 /// `null` clears a date, the estimate or the repository.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct UpdateWorkItemRequest {
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<WorkItemState>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub priority: Option<WorkItemPriority>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<Vec<String>>,
-    #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start_date: Option<Option<String>>,
-    #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_date: Option<Option<String>>,
-    #[ts(optional, type = "number | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimate: Option<Option<f64>>,
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_type: Option<String>,
-    #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project_id: Option<Option<String>>,
     /// Moves the item to this state of its repository's workflow.
-    #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_id: Option<String>,
     /// A `null` or empty text unlinks the pull request.
-    #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pull_request: Option<Option<String>>,
     /// A `null` or empty text clears the agent.
-    #[ts(optional, type = "string | null")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<Option<String>>,
     /// Sets custom properties by id; a `null` or empty value clears one.
-    #[ts(optional, type = "Record<string, string | null>")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub properties: Option<std::collections::BTreeMap<String, Option<String>>>,
 }
@@ -374,15 +338,13 @@ impl<'de> Deserialize<'de> for UpdateWorkItemRequest {
 }
 
 /// One change in a work item's activity.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkItemActivity {
     pub id: i64,
     pub work_item_id: String,
     /// `created`, or the field that changed, such as `state`.
     pub field: String,
-    #[ts(type = "string | null")]
     pub from: Option<String>,
-    #[ts(type = "string | null")]
     pub to: Option<String>,
     pub at: i64,
 }
@@ -418,7 +380,7 @@ mod tests {
 
 /// Where a session started from a work item stands, as its card shows it
 /// (PRD 2.0 §8.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkSessionStatus {
     /// The agent is working.
@@ -446,7 +408,7 @@ impl WorkSessionStatus {
 }
 
 /// A session started from a work item (#489).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkItemSession {
     pub work_item_id: String,
     pub session: crate::Session,
@@ -454,12 +416,11 @@ pub struct WorkItemSession {
     pub parent_session_id: Option<String>,
     pub status: WorkSessionStatus,
     /// When it was started from the item.
-    #[ts(type = "number")]
     pub linked_at: i64,
 }
 
 /// Body of `POST /api/work-items/{id}/sessions`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartWorkSessionRequest {
     /// Starts a sub-session under this session of the same item.
     #[serde(default)]
@@ -471,7 +432,7 @@ pub struct StartWorkSessionRequest {
 }
 
 /// Where a pull request's checks stand on GitHub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChecksState {
     Pending,
@@ -481,7 +442,7 @@ pub enum ChecksState {
 
 /// Body of `GET /api/work-items/{id}/pull-request`: the item's pull request
 /// as GitHub reports it now, with its checks; `null` when it has none.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkItemPullRequest {
     pub pull_request: crate::SessionPullRequest,
     /// `None` when the pull request has no checks.
@@ -489,7 +450,7 @@ pub struct WorkItemPullRequest {
 }
 
 /// An item in Archives or Trash, with when it went there (#500).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BinnedWorkItem {
     pub item: WorkItem,
     /// When it was archived or moved to Trash.

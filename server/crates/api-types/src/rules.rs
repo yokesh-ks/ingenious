@@ -3,10 +3,9 @@
 //! controls.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// One instructions file and whether sessions use it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleText {
     pub text: String,
     pub enabled: bool,
@@ -15,7 +14,7 @@ pub struct RuleText {
 }
 
 /// A repository's own `AGENTS.md`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectRules {
     pub project_id: String,
     pub name: String,
@@ -27,7 +26,7 @@ pub struct ProjectRules {
 }
 
 /// How the agent keeps memory.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemorySettings {
     /// Whether the agent suggests keeping a lasting preference.
     pub nudges: bool,
@@ -36,7 +35,7 @@ pub struct MemorySettings {
 }
 
 /// When the agent shows what imports a file before editing it (#510).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImpactSettings {
     /// Editing a file imported by more files than this first lists them;
     /// 0 turns the check off.
@@ -44,7 +43,7 @@ pub struct ImpactSettings {
 }
 
 /// The Rules & Memory page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RulesSettings {
     pub global: RuleText,
     pub preferences: RuleText,
@@ -55,26 +54,25 @@ pub struct RulesSettings {
 }
 
 /// New text for an instructions file, and whether sessions use it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveRule {
     pub text: String,
     pub enabled: bool,
 }
 
 /// Something the agent keeps between sessions (#508).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryEntry {
     pub id: String,
     pub text: String,
     /// The session that saved it; `None` when the user added it.
-    #[ts(type = "string | null")]
     pub session_id: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
 
 /// Body of `POST /api/settings/memory/entries` and of `PUT` on one entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveMemoryEntry {
     pub text: String,
 }

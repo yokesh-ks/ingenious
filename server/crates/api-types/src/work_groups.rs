@@ -2,12 +2,11 @@
 //! work, and modules group items across cycles.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::WorkItemLink;
 
 /// A dated stretch of work and the items planned into it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkCycle {
     pub id: String,
     pub name: String,
@@ -21,7 +20,7 @@ pub struct WorkCycle {
 }
 
 /// A group of items that can span cycles.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkModule {
     pub id: String,
     pub name: String,
@@ -31,14 +30,14 @@ pub struct WorkModule {
     pub done: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateWorkCycleRequest {
     pub name: String,
     pub start_date: String,
     pub end_date: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateWorkModuleRequest {
     pub name: String,
     #[serde(default)]
@@ -46,7 +45,7 @@ pub struct CreateWorkModuleRequest {
 }
 
 /// Adds the item with this number to a cycle or module.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AddWorkGroupItemRequest {
     pub number: i64,
 }

@@ -2,10 +2,9 @@
 //! routines, reviews and scans that may need the user.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// What an inbox event is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InboxKind {
     ApprovalRequested,
@@ -44,7 +43,7 @@ impl InboxKind {
 
 /// One inbox event (`GET /api/inbox`; pushed live as an `inbox_event`
 /// message on the WebSocket).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InboxEvent {
     pub id: String,
     pub kind: InboxKind,
@@ -56,6 +55,5 @@ pub struct InboxEvent {
     pub call_id: Option<String>,
     pub read: bool,
     /// Milliseconds since the Unix epoch.
-    #[ts(type = "number")]
     pub created_at: i64,
 }

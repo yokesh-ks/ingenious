@@ -2,10 +2,9 @@
 //! turns speech into text and replies into speech.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// The speech provider (`GET /api/speech`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpeechSettings {
     /// `openai`, `custom`, or `None` when voice is not set up.
     pub provider: Option<String>,
@@ -23,7 +22,7 @@ pub struct SpeechSettings {
 }
 
 /// `PUT /api/speech`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveSpeechSettings {
     pub provider: Option<String>,
     #[serde(default)]
@@ -41,14 +40,14 @@ pub struct SaveSpeechSettings {
 }
 
 /// What speech was heard as (`PUT /api/speech/transcribe`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpeechText {
     pub text: String,
 }
 
 /// A spoken turn with a bot (`PUT /api/bots/{id}/voice`): what was heard,
 /// sent to the bot, and its reply, to be spoken.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BotVoiceReply {
     pub heard: String,
     pub reply: String,
