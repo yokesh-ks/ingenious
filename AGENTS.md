@@ -112,8 +112,9 @@ the author of record.
 - The shipped desktop and web apps MUST NOT contain React, TypeScript or
   other JavaScript application code. Node.js MAY be used only to build
   Tailwind CSS, for the non-Rust surfaces, and for optional JS/TS SDKs
-  published for external developers. The React app in `apps/web/` stays
-  only until the Dioxus UI replaces it (Epic #615).
+  published for external developers. The shipped desktop and web apps are
+  the Dioxus UI only; the transitional React app in `apps/web/` was
+  removed (#636).
 - A new surface's framework (for example the Chrome extension's) MUST
   be chosen in an ADR under `docs/decisions/` before code for it lands.
 - A change SHOULD NOT add code, config or docs that no current PRD
@@ -133,7 +134,7 @@ working.
   redefined, MINOR when one is added or materially expanded, PATCH for
   wording. Dates are ISO 8601.
 
-**Version** 3.0.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-16
+**Version** 3.0.1 · **Ratified** 2026-10-30 · **Last amended** 2026-12-19
 
 ## Repository layout
 
