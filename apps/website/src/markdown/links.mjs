@@ -1,8 +1,9 @@
 // Links in the docs the website publishes (#600). Docs link to each other
 // as files ("../backup.md#export"); on the website those become pages. A
 // relative link to a published doc becomes its page under the site's base
-// path, and any other relative link points at the file in the repository
-// on GitHub, so no link on the site leads nowhere.
+// path (ADR 0034: under its Guide/Reference tab), and any other relative
+// link points at the file in the repository on GitHub, so no link on the
+// site leads nowhere.
 
 import { dirname, relative, resolve, sep } from "node:path";
 
@@ -14,7 +15,8 @@ export function rewriteLink(url, { file, docsRoot, repoRoot, published, base, re
   const fragment = hash ? `#${hash}` : "";
   if (!inDocs.startsWith("..") && inDocs.endsWith(".md")) {
     const id = inDocs.slice(0, -3);
-    if (published.includes(id)) return `${base}docs/${id}/${fragment}`;
+    const tab = published[id];
+    if (tab) return `${base}docs/${tab}/${id}/${fragment}`;
   }
   const inRepo = relative(repoRoot, target).split(sep).join("/");
   return `${repository}/blob/${branch}/${inRepo}${fragment}`;

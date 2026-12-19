@@ -1,0 +1,38 @@
+---
+// Every /docs page (ADR 0034), from the Fumadocs source over
+// content/docs/*.mdx (scripts/sync-docs.mjs).
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import { Docs } from "../../components/docs";
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { source } from "../../lib/source";
+
+export const prerender = true;
+
+export const getStaticPaths = (() => {
+  return source.getPages().map((page) => ({
+    params: { slug: decodeURI(page.slugs.join("/")) || undefined },
+    props: { page },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { page } = Astro.props;
+const { body: Content, toc } = await page.data.load();
+const pageTree = await source.serializePageTree(source.getPageTree());
+---
+
+<DocsLayout title={page.data.title} description={page.data.description}>
+  <Docs
+    client:load
+    transition:persist="docs"
+    pathname={Astro.url.pathname}
+    params={Astro.params}
+    tree={pageTree}
+    title={page.data.title}
+    description={page.data.description}
+    toc={toc}
+  >
+    <Content />
+  </Docs>
+</DocsLayout>

@@ -2,14 +2,16 @@
   "name": "ingenious-website",
   "version": "0.1.0",
   "private": true,
-  "description": "The public Ingenious website (PRD 2.0 \u00a718), built with Astro",
+  "description": "The public Ingenious website (PRD 2.0 §18), built with Astro",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "predev": "node scripts/sync-docs.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/sync-docs.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "lint": "astro check && node scripts/lint.mjs",
@@ -17,7 +19,16 @@
     "check-pages": "node scripts/check-pages.mjs"
   },
   "dependencies": {
-    "astro": "7.5.2"
+    "@astrojs/react": "^7.1.10",
+    "@fumadocs/astro": "^0.5.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "astro": "7.5.2",
+    "fumadocs-core": "^17.0.2",
+    "fumadocs-ui": "^17.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

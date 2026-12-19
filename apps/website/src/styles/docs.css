@@ -1,0 +1,5 @@
+/* Loaded only by DocsLayout.astro (ADR 0034), so Tailwind and Fumadocs'
+   component styles stay off every other page. */
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";

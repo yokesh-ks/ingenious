@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .astro/
+# Generated from docs/*.md by scripts/sync-docs.mjs (ADR 0034); never
+# edit by hand.
+content/
