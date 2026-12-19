@@ -258,10 +258,11 @@ working.
     skills that could be adapted; scans `.agents/skills/` frontmatter, searches
     upstream GitHub sources and routes skill creation to `skill-creator`; adapted
     from https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
-  - `web-design-guidelines/`: reviews `apps/web/src/` files against the live
+  - `web-design-guidelines/`: reviewed `apps/web/src/` files against the live
     Vercel Web Interface Guidelines and Ingenious stack conventions (Tailwind,
     Shadcn UI, Biome, feature structure, ADRs 0002/0009/0010/0013); reports
-    findings in `file:line` format; adapted from
+    findings in `file:line` format. `apps/web/` is removed (#636);
+    retargeting this skill to `apps/ui` is tracked in #721. Adapted from
     https://github.com/bytedance/deer-flow (MIT, see its `LICENSE`).
   - `skill-reviewer/`: audits an existing skill for readiness, trigger
     accuracy, workflow completeness and safety boundaries; runs `check_skill.py`
@@ -410,11 +411,12 @@ working.
     recorded reason (Principle VIII); one line per finding, applies
     nothing; adapted from https://github.com/StarQuant/ponytail-skill
     (MIT, see its `LICENSE`).
-  - `frontend-design/`: designs and builds `apps/web` screens and
+  - `frontend-design/`: designed and built `apps/web` screens and
     components inside the `docs/design/` system — load the system, write a
     short design plan with every state, check it for default choices,
     build with tokens and Shadcn, then look at the rendered result before
-    handing off to `web-design-guidelines`.
+    handing off to `web-design-guidelines`. `apps/web/` is removed (#636);
+    retargeting this skill to `apps/ui` is tracked in #721.
   - `grilling/`: interviews the maintainer in rounds of numbered questions
     with recommended answers until every decision a story, plan or design
     needs is settled, looking up facts itself; adapted from
@@ -432,10 +434,12 @@ working.
     as an exception, on `docs/design/` tokens; adapted from
     https://github.com/cathrynlavery/diagram-design (MIT, see its
     `LICENSE`).
-  - `webapp-testing/`: drives the running web UI with the Playwright
+  - `webapp-testing/`: drove the running web UI with the Playwright
     already in `apps/web` — screenshots in light and dark at several
-    widths, console and network errors, scripted flows; adapted from
-    https://github.com/anthropics/skills (Apache-2.0, see its `LICENSE`).
+    widths, console and network errors, scripted flows. `apps/web/` is
+    removed (#636); retargeting this skill to `apps/ui` is tracked in
+    #721. Adapted from https://github.com/anthropics/skills (Apache-2.0,
+    see its `LICENSE`).
   - `code-graph/`: builds an offline, code-only Graphify graph of the
     repository and answers structural questions with `query`, `path` and
     `explain`; install and `.gitignore` changes need the maintainer;
@@ -506,9 +510,9 @@ For any meaningful engineering request, start with front-door triage:
   instead when CI is already green and only review comments remain.
 - **Debugging**: Use `systematic-debugging` for any bug, test or CI
   failure whose root cause is not yet known, before changing code.
-- **UI work**: Use `frontend-design` to build or reshape an `apps/web`
-  screen or component; `webapp-testing` shows it rendered;
-  `web-design-guidelines` reviews the result.
+- **UI work**: `frontend-design`, `webapp-testing` and
+  `web-design-guidelines` still target the removed `apps/web/` (#636);
+  retargeting them to `apps/ui` is tracked in #721.
 - **Codebase questions**: Use `code-graph` for structural questions
   (callers, dependency paths, how parts connect) that one search will not
   answer.
