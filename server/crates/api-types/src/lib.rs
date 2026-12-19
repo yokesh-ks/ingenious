@@ -3256,8 +3256,9 @@ impl SessionEvent {
     }
 }
 
-/// TypeScript declarations for every type the frontend exchanges with the
-/// server, written to `apps/web/src/api/types.ts` (PRD §6.2 Typed API).
+/// TypeScript declarations for every type the client exchanges with the
+/// server. No shipped surface renders them since the React web app was
+/// removed (#636); removal is tracked in #720.
 pub fn typescript_bindings() -> String {
     let cfg = ts_rs::Config::default();
     let decls = [

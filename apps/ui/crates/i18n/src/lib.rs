@@ -349,7 +349,7 @@ mod pseudo_tests {
         assert!(
             translate(PSEUDO.id, "session.chatsNav.newChatIn", &[("name", "Ops")]).contains("Ops")
         );
-        let counted = translate_count(PSEUDO.id, "trajectory.ledger.steps", 3, &[]);
+        let counted = translate_count(PSEUDO.id, "aiElements.sources.used", 3, &[]);
         assert!(
             counted.starts_with('⟦') && counted.contains('3'),
             "{counted}"
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn a_key_falls_back_to_english_then_to_itself() {
-        assert_eq!(lookup("es", "app.name"), "Ingenious");
+        assert_eq!(lookup("es", "agentUi.reasoning"), "Reasoning");
         assert_eq!(
             lookup("xx", "layout.section.chat"),
             lookup("en", "layout.section.chat")
@@ -404,16 +404,16 @@ mod tests {
     #[test]
     fn counted_messages_pick_their_form() {
         assert_eq!(
-            translate_count("en", "trajectory.ledger.steps", 1, &[]),
+            translate_count("en", "aiElements.sources.used", 1, &[]),
             format(
-                lookup("en", "trajectory.ledger.steps.one"),
+                lookup("en", "aiElements.sources.used.one"),
                 &[("count", "1")]
             )
         );
         assert_eq!(
-            translate_count("en", "trajectory.ledger.steps", 3, &[]),
+            translate_count("en", "aiElements.sources.used", 3, &[]),
             format(
-                lookup("en", "trajectory.ledger.steps.other"),
+                lookup("en", "aiElements.sources.used.other"),
                 &[("count", "3")]
             )
         );

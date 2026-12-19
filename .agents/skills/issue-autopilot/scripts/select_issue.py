@@ -51,7 +51,7 @@ DEFAULT_STATUS = "Todo"
 
 
 
-HOT_FILES = ["AGENTS.md", "docs/PRD.md", "apps/web/src/api/types.ts"]
+HOT_FILES = ["AGENTS.md", "docs/PRD.md", "server/crates/api-types/src/lib.rs"]
 
 BLOCKED_BY = re.compile(r"blocked\s+by\s+#(\d+)", re.IGNORECASE)
 CLOSES_RE = re.compile(r"(?:closes|fixes|resolves)\s+#(\d+)", re.IGNORECASE)

@@ -4,8 +4,6 @@ use api_types::{
 };
 use serde_json::json;
 
-const GENERATED_TS: &str = "../../../apps/web/src/api/types.ts";
-
 #[test]
 fn client_send_message_uses_snake_case_tag() {
     let msg: ClientMessage = serde_json::from_value(json!({
@@ -294,25 +292,6 @@ fn bindings_declare_every_type_they_reference() {
             "JsonValue is used but not declared"
         );
     }
-}
-
-/// The frontend's types are generated from this crate. Run
-/// `UPDATE_API_TYPES=1 cargo test -p api-types` to regenerate them; CI runs
-/// this test without the variable, so a drift fails the build.
-#[test]
-fn generated_typescript_matches_committed_file() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(GENERATED_TS);
-    let expected = typescript_bindings();
-    if std::env::var_os("UPDATE_API_TYPES").is_some() {
-        std::fs::write(&path, &expected).unwrap();
-        return;
-    }
-    let committed = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(
-        committed == expected,
-        "{} is out of date; run `UPDATE_API_TYPES=1 cargo test -p api-types`",
-        path.display()
-    );
 }
 
 #[test]

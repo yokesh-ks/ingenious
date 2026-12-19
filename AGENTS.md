@@ -4,11 +4,12 @@
 
 Ingenious is a web-native coding harness (Agent, web platform and
 board). The repository holds a working implementation: a Rust backend
-(`server/`) that runs an agent over a local project, and a React web UI
-(`apps/web/`) with the session view, workspace panel, and Trajectory and
-Statistics tabs. The React UI is being replaced by one Pure-Rust Dioxus UI
-for desktop and web in `apps/ui/` (Epic #615, ADR
-[0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)). It is pre-release. The PRD is Draft v2.0: Part I is
+(`server/`) that runs an agent over a local project, and one shared
+Pure-Rust Dioxus UI for desktop and web in `apps/ui/` (Epic #615, ADR
+[0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)),
+with the session view, workspace panel, and Trajectory and Statistics
+tabs. The earlier React web UI in `apps/web/` is removed (#636). It is
+pre-release. The PRD is Draft v2.0: Part I is
 Ingenious 2.0 (nine SideRail features, packages, and desktop, Android,
 Chrome extension and website surfaces, tracked by Epic #399 on the branch
 `epic/ingenious-2.0`), and Appendix A keeps the first-release
@@ -136,34 +137,6 @@ working.
 
 ## Repository layout
 
-- `apps/web/`: the React + TypeScript SPA (Vite, Tailwind CSS, Shadcn UI
-  conventions, Biome for lint/format), being replaced by `apps/ui/`. Builds
-  to `apps/web/dist`; pass that as `--static-dir` to serve it. `src/` is organized feature-first: each domain lives
-  under `src/features/<domain>/` (currently `session`, `chat`, `stats`, `trajectory`, `workspace-panel`,
-  `git`, `sandbox`, `terminal`), holding that domain's `components/`, `hooks/`, `api/`,
-  `store/` (session's paged event store) and `model/` (chat's pure
-  projection) as needed. Only genuinely cross-cutting code stays in the top-level
-  shared layers: `components/ui/` (CLI-owned Shadcn primitives),
-  `components/ai-elements/` (the hand-copied chat primitives —
-  `message-scroller`, `message`, `bubble` — kept apart from `ui/` since
-  they are not CLI-managed; see ADR
-  [0002](docs/decisions/0002-shadcn-tailwind-web-ui.md) and
-  [0010](docs/decisions/0010-full-shadcn-component-catalog.md)),
-  `components/markdown/` (the shared Markdown renderer and code card; ADR
-  [0013](docs/decisions/0013-render-markdown-with-react-markdown-and-shiki.md)),
-  `hooks/` (`use-theme`, `use-mobile`), `lib/` (utils, router, platform,
-  approval-modes, slash-commands, open-file, models, highlight), `i18n/` (the UI's string
-  catalogue, `locales/en.json` and its translations, and the `t()` lookup every
-  user-visible string goes through; `npm run check:i18n` fails on a key the catalogue
-  lacks and reports keys nothing uses),
-  `api/` (typed client, generated types), `pages/` (route-level composition) and `test/`
-  (test helpers).
-  Tests live in a sibling `__tests__/` folder next to the code they
-  cover, mirroring its subfolders (for example
-  `features/git/__tests__/components/GitBadge.test.tsx` tests
-  `features/git/components/GitBadge.tsx`; `pages/__tests__/HomePage.test.tsx`
-  tests `pages/HomePage.tsx`), rather than sitting beside the source file.
-  See ADR [0009](docs/decisions/0009-feature-based-web-ui-structure.md).
 - `apps/ui/`: the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
   `tw_merge`, Lucide icons) that builds as both the desktop app and the
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
@@ -172,9 +145,10 @@ working.
   `./dev-start.sh` runs the host with `dx serve` for hot reload
   (`--desktop` for the desktop app). `scripts/build-ui-desktop.sh` builds
   the desktop app with the host beside it; the app starts that host with
-  `--no-ui` when none answers. It replaces `apps/web/` feature by feature (Epic #615, ADR
-  [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
-  Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
+  `--no-ui` when none answers. It replaced the earlier React web UI in
+  `apps/web/` feature by feature (Epic #615, ADR
+  [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md));
+  that app is now removed (#636). Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
   and never write words in place; the test `app/tests/catalogue.rs`
   fails on a missing or unused key, on a translation whose placeholders
   differ from English, and on words written in a view (mark a literal
@@ -233,12 +207,10 @@ working.
   hook specification and porting guide. Personal overrides go in the
   Git-ignored `.claude/settings.local.json`.
 - `.claude/rules/`: scoped rules files that Claude Code loads only when
-  working in a matching path (`paths:` frontmatter). `frontend.md` for
-  `apps/web/`, `server.md` for `server/`, `skills.md` for `.agents/skills/`
-  and `.claude/`.
+  working in a matching path (`paths:` frontmatter). `server.md` for
+  `server/`, `skills.md` for `.agents/skills/` and `.claude/`.
 - `.claude/commands/`: project slash commands, one markdown file per command,
-  invoked as `/<name>`. Currently: `/check`, `/build-web`, `/build-server`,
-  `/fmt`.
+  invoked as `/<name>`. Currently: `/check`, `/build-server`, `/fmt`.
 - `.claude/agents/`: pre-defined subagent profiles, one markdown file per
   role. Currently: `reviewer` (independent code review with CRITICAL/WARNING/NOTE
   format) and `researcher` (evidence gathering with verified/plausible/unverified
@@ -371,8 +343,8 @@ working.
     in-progress branches before work starts or before a merge — computes
     changed-file sets per branch via `git diff --name-only`, reports
     overlapping files and conflicting branch pairs, flags hot files
-    (`AGENTS.md`, `docs/PRD.md`, `apps/web/src/api/types.ts`,
-    `.claude/settings.json`), recommends a landing order, and outputs a
+    (`AGENTS.md`, `docs/PRD.md`, `.claude/settings.json`,
+    `server/crates/api-types/src/lib.rs`), recommends a landing order, and outputs a
     machine-readable JSON summary consumed by `auto-ship`.
   - `pr-heal/`: one integrated pipeline that fixes all open CI failures
     and addresses all open PR review comments on the current branch's
@@ -602,10 +574,10 @@ human gates is in [`docs/feature-delivery.md`](docs/feature-delivery.md).
 
 ## Development and validation
 
-`apps/web` (Biome, TypeScript, Vite) and `server` (Cargo) have their own
-build, lint and test commands, listed below alongside the git hook tests
-and repo-hygiene checks. Do not claim a check ran unless its exact command
-was run after the last edit.
+`apps/ui` and `server` (both Cargo) have their own build, lint and test
+commands, listed below alongside the git hook tests and repo-hygiene
+checks. Do not claim a check ran unless its exact command was run after
+the last edit.
 
 Run `scripts/setup-dev.sh` once after cloning. It enables the shared git
 hooks in `.githooks/` (`git config core.hooksPath .githooks`), which apply
@@ -628,17 +600,11 @@ code. Change checks and patterns there only.
 
 - `scripts/check-all.sh` — run every CI check locally (see "Continuous
   integration"). Run it before reporting work as done.
-- `cd apps/web && npm run build` — type-check and build the web SPA.
-- `cd apps/web && npx biome check .` — lint and format-check the web SPA
-  (`npx biome check --write .` to apply fixes).
-- `cd apps/web && npm test` — run the web SPA's unit tests (Vitest).
-- `cd server && UPDATE_API_TYPES=1 cargo test -p api-types` — regenerate
-  `apps/web/src/api/types.ts` after changing `api-types`.
-- `scripts/check-server.sh`, `scripts/check-web.sh` and
-  `scripts/check-ui.sh` — the `build` CI workflow's checks, runnable
-  locally (`scripts/check-ui.sh --build` also runs `dx build` for web and
-  desktop; install the CLI with `cargo install dioxus-cli --version 0.7.9 --locked`;
-  `--wasm` runs the transport contract against the browser socket).
+- `scripts/check-server.sh` and `scripts/check-ui.sh` — the `build` CI
+  workflow's checks, runnable locally (`scripts/check-ui.sh --build` also
+  runs `dx build` for web and desktop; install the CLI with
+  `cargo install dioxus-cli --version 0.7.9 --locked`; `--wasm` runs the
+  transport contract against the browser socket).
 - `scripts/check-rust.sh` — `cargo deny`, `cargo audit` and `typos`
   (install with `cargo install --locked cargo-deny cargo-audit typos-cli`;
   `cargo install --locked cargo-nextest` makes the other checks run tests
@@ -698,13 +664,11 @@ status check with a stable name, and each runs one script, so
 | `names` | `scripts/check-names.sh` | a tracked file contains the old product name (word-boundary, case-insensitive) outside the allowlisted paths |
 
 `.github/workflows/build.yml` runs `scripts/check-server.sh` (job
-`server`: `cargo fmt --check`, clippy with warnings denied, tests; the
-`api-types` tests fail when `apps/web/src/api/types.ts` drifts from the
-Rust types), `scripts/check-web.sh` (job `web`: biome, Vitest, type
-check and build) and `scripts/check-ui.sh` (job `ui`: fmt, clippy for the
-desktop and WebAssembly builds, tests for `apps/ui`, the transport
-contract on both sockets, and a check that no view names a transport or
-a target's capabilities), plus `scripts/check-rust.sh` (job
+`server`: `cargo fmt --check`, clippy with warnings denied, tests) and
+`scripts/check-ui.sh` (job `ui`: fmt, clippy for the desktop and
+WebAssembly builds, tests for `apps/ui`, the transport contract on both
+sockets, and a check that no view names a transport or a target's
+capabilities), plus `scripts/check-rust.sh` (job
 `rust-quality`, on every change: `cargo deny` with `deny.toml` and
 `cargo audit` for both Rust workspaces, and `typos` with `_typos.toml`)
 on every pull request and push to `main`. Tests run under `cargo

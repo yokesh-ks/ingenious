@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PostToolUse hook: auto-format a file after a Write or Edit call.
-# - apps/web/** files: runs Biome
 # - server/** files: runs cargo fmt --all
+# - apps/ui/** files: runs cargo fmt --all
 # Fails open on any error.
 
 trap 'exit 0' ERR
@@ -13,10 +13,10 @@ FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 
 case "$FILE" in
-  *apps/web/*)
-    cd "$ROOT/apps/web" 2>/dev/null || exit 0
-    command -v npx >/dev/null 2>&1 || exit 0
-    npx biome check --write "$FILE" >/dev/null 2>&1 || true
+  *apps/ui/*)
+    cd "$ROOT/apps/ui" 2>/dev/null || exit 0
+    command -v cargo >/dev/null 2>&1 || exit 0
+    cargo fmt --all >/dev/null 2>&1 || true
     ;;
   *server/*)
     cd "$ROOT/server" 2>/dev/null || exit 0

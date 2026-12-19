@@ -1,11 +1,10 @@
 //! The views and the shared catalogue agree (Issue #621, ADR 0026): every
 //! key the Dioxus app looks up is in `locales/en.json`, and every key in
-//! the catalogue is used by the Dioxus app or the React app it replaces.
-//! Every translation keeps the English placeholders, and no view writes
-//! words in place of a key (Issue #643). The Chrome extension's keys are
-//! checked here too (Issue #654), and so are the Android app's, which it
-//! names as `R.string.android_…` resources (Issue #653). The same rules as
-//! `apps/web/scripts/check-i18n.mjs`, plus the hard-coded text check.
+//! the catalogue is used by the Dioxus app. Every translation keeps the
+//! English placeholders, and no view writes words in place of a key (Issue
+//! #643). The Chrome extension's keys are checked here too (Issue #654),
+//! and so are the Android app's, which it names as `R.string.android_…`
+//! resources (Issue #653).
 //!
 //! A view literal that must stay as written (a product name, a tool for
 //! developers) is marked with a `// i18n: not translatable` comment on the
@@ -403,7 +402,6 @@ fn every_key_in_the_catalogue_is_used() {
         manifest_keys.clone(),
         fs::read_to_string(&manifest_keys).unwrap(),
     ));
-    sources(&root().join("apps/web/src"), &[".ts", ".tsx"], &mut files);
     let mut used: BTreeSet<String> = files
         .iter()
         .flat_map(|(_, text)| key_literals(text))

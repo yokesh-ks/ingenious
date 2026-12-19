@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-16
 - **PRD:** §2 Product surfaces, §5.1 Shared Pure-Rust UI, §19, §20
-- **Supersedes:** 0002, 0009, 0010, 0011
+- **Supersedes:** 0002, 0009, 0010, 0011, 0013
 
 ## Context
 

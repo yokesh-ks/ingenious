@@ -123,7 +123,6 @@ Check each changed file against the hot-file list:
 ```
 AGENTS.md
 docs/PRD.md
-apps/web/src/api/types.ts
 .claude/settings.json
 server/crates/api-types/src/lib.rs
 ```
@@ -154,12 +153,12 @@ Base: origin/main  Branches: <n>
 Branch overview
   feat/slug-318   12 files  (no hot files)
   feat/slug-319    8 files  ⚠️ hot: AGENTS.md
-  feat/slug-320   21 files  ⚠️ hot: apps/web/src/api/types.ts, AGENTS.md
+  feat/slug-320   21 files  ⚠️ hot: server/crates/api-types/src/lib.rs, AGENTS.md
 
 Overlaps
   feat/slug-318 ✗ feat/slug-320  — 3 files
-    apps/web/src/features/session/hooks/useSession.ts
-    apps/web/src/api/types.ts
+    apps/ui/app/src/work/sessions.rs
+    server/crates/api-types/src/lib.rs
     AGENTS.md
   feat/slug-319 ✗ feat/slug-320  — 1 file
     AGENTS.md
@@ -196,8 +195,8 @@ the human report on stderr):
     {
       "pair": ["feat/slug-318", "feat/slug-320"],
       "files": [
-        "apps/web/src/features/session/hooks/useSession.ts",
-        "apps/web/src/api/types.ts",
+        "apps/ui/app/src/work/sessions.rs",
+        "server/crates/api-types/src/lib.rs",
         "AGENTS.md"
       ],
       "hot": true
@@ -205,7 +204,7 @@ the human report on stderr):
   ],
   "hot_files_touched": {
     "feat/slug-319": ["AGENTS.md"],
-    "feat/slug-320": ["apps/web/src/api/types.ts", "AGENTS.md"]
+    "feat/slug-320": ["server/crates/api-types/src/lib.rs", "AGENTS.md"]
   },
   "recommended_order": ["feat/slug-318", "feat/slug-319", "feat/slug-320"],
   "cycle": false

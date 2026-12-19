@@ -20,7 +20,7 @@ new ADR that supersedes the old one. See
 | [0010](0010-full-shadcn-component-catalog.md) | Pre-install the full Shadcn component catalog | Superseded by 0025 | 2026-11-06 |
 | [0011](0011-use-the-radix-vega-shadcn-preset.md) | Use the radix-vega Shadcn preset and its dependencies | Superseded by 0025 | 2026-11-07 |
 | [0012](0012-record-timing-steps-and-usage-in-the-session-log.md) | Record timing, model steps and token usage in the session log | Accepted | 2026-11-07 |
-| [0013](0013-render-markdown-with-react-markdown-and-shiki.md) | Render Markdown with react-markdown, remark-gfm and Shiki | Proposed | 2026-11-07 |
+| [0013](0013-render-markdown-with-react-markdown-and-shiki.md) | Render Markdown with react-markdown, remark-gfm and Shiki | Superseded by 0025 | 2026-11-07 |
 | [0014](0014-search-files-with-ignore-globset-and-regex.md) | Search files with ignore, globset and regex; strip HTML in-house | Proposed | 2026-11-07 |
 | [0015](0015-preview-documents-with-pdfjs-fortunesheet-and-a-libreoffice-kit.md) | Preview documents with PDF.js, FortuneSheet and a LibreOffice kit | Superseded by 0027 | 2026-11-08 |
 | [0016](0016-rename-the-product-to-ingenious.md) | Rename the product to Ingenious | Proposed | 2026-12-02 |
