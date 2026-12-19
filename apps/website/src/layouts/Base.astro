@@ -1,0 +1,52 @@
+---
+// Every page sits in this layout, which loads the shared design tokens
+// from docs/design so the site and the app share one palette, spacing
+// scale and type (#597).
+import "../../../../docs/design/tokens.css";
+import "../styles/site.css";
+import icon from "../../../../docs/design/assets/Logos/clan-app-icon.svg?url";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const fullTitle = title === "Ingenious" ? title : `${title} · Ingenious`;
+// The page's address on the published site, when the build knows it.
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href={icon} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <title>{fullTitle}</title>
+    <script is:inline>
+      // Follow the reader's light or dark setting before the page paints.
+      const dark = window.matchMedia("(prefers-color-scheme: dark)");
+      const apply = () =>
+        document.documentElement.setAttribute("data-theme", dark.matches ? "dark" : "light");
+      apply();
+      dark.addEventListener("change", apply);
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <SiteHeader />
+    <main id="main">
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

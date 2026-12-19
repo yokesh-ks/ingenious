@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- --ground and --proof from docs/design/tokens.css. -->
+    <color name="ground">#ECEEEA</color>
+    <color name="proof">#0B6673</color>
+</resources>

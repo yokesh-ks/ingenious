@@ -4,7 +4,7 @@ import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import logoUrl from "/logo.svg";
 
-/** The far-left global navigation: one icon and label per app section. */
+/** The far-left SideRail: one icon and label per feature (PRD Part I §6.1). */
 export default function AppRail({ path }: { path: string }) {
   const active = sectionForPath(path);
 
@@ -22,7 +22,7 @@ export default function AppRail({ path }: { path: string }) {
           height={28}
         />
       </div>
-      {APP_SECTIONS.filter((section) => !section.comingSoon).map((section) => {
+      {APP_SECTIONS.map((section) => {
         const isActive = section.id === active?.id;
         const Icon = section.icon;
         return (

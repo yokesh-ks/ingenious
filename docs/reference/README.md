@@ -27,6 +27,12 @@ project's own `LICENSE`, plus its `NOTICE` where the project provides one.
 | `vibe-kanban/` | https://github.com/BloopAI/vibe-kanban | Apache-2.0 |
 | `void/` | https://github.com/voideditor/void | Apache-2.0 |
 
+## Ingenious 2.0 references
+
+[ingenious-2.0-references.md](ingenious-2.0-references.md) lists the
+products and protocols that informed PRD Part I. It is a research note
+with links only, so it has no folder or licence file.
+
 ## Adding a project
 
 When you add a folder with `scripts/generate-docs.mjs`, also copy the

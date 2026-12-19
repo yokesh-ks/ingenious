@@ -121,6 +121,12 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
             } => format!("result:{call_id}:{is_error}:{output}"),
             SessionEvent::ToolOutput { text, .. } => format!("line:{text}"),
             SessionEvent::ApprovalModeChanged { mode, .. } => format!("mode:{mode:?}"),
+            SessionEvent::WorkModeChanged { mode, .. } => format!("work:{mode:?}"),
+            SessionEvent::CheckpointCreated { checkpoint, .. } => {
+                format!("checkpoint:{}", checkpoint.label)
+            }
+            SessionEvent::CheckpointRestored { number, .. } => format!("restored:{number}"),
+            SessionEvent::ArtifactPublished { title, .. } => format!("artifact:{title}"),
             SessionEvent::ApprovalRequested { call_id, .. } => format!("ask:{call_id}"),
             SessionEvent::ApprovalResolved { call_id, .. } => format!("answered:{call_id}"),
             SessionEvent::SandboxChanged { .. } => "sandbox".to_string(),
@@ -157,8 +163,10 @@ fn describe(events: &[SessionEvent]) -> Vec<String> {
                 helper, call_id, ..
             } => format!("helper-result:{helper}:{call_id}"),
             SessionEvent::Compacted { trigger, .. } => format!("compacted:{trigger:?}"),
+            SessionEvent::FollowUps { questions, .. } => format!("follow-ups:{}", questions.len()),
             SessionEvent::MessageUndone { .. } => "undone".to_string(),
             SessionEvent::SkillLoaded { name, .. } => format!("skill:{name}"),
+            SessionEvent::ModelQueued { position, .. } => format!("queued:{position:?}"),
         })
         .collect()
 }
@@ -607,6 +615,7 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "edit",
             "glob",
             "grep",
+            "web_search",
             "web_fetch",
             "browser_open",
             "browser_state",
@@ -620,6 +629,13 @@ async fn every_request_offers_the_file_tools_and_the_shell() {
             "ask_user_question",
             "subagent",
             "preview_open",
+            "publish_artifact",
+            "session_search",
+            "memory_save",
+            "memory_read",
+            "code_search",
+            "dependents",
+            "widget",
             "skill_save"
         ]
     );
@@ -1152,6 +1168,7 @@ mod restart {
             turn: 0,
             quick_answer: false,
             agent: None,
+            search_mode: None,
         })
         .unwrap();
         drop(log);
@@ -1212,6 +1229,7 @@ mod restart {
                 turn,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             })
             .unwrap();
             log.append_event(&SessionEvent::TurnEnded {
@@ -1638,4 +1656,88 @@ async fn a_tool_call_in_a_quick_answer_is_refused() {
     let (is_error, output) = refused.unwrap();
     assert!(is_error);
     assert!(output.contains("quick answer"), "{output}");
+}
+
+#[tokio::test]
+async fn plan_mode_refuses_changes_until_the_session_switches_to_build() {
+    let root = project(&[("a.txt", "old")]);
+    let (agent, model, mut rx) = setup_in(
+        FakeModel::replying(vec![
+            vec![edit("e1", "a.txt", "old", "new")],
+            vec![text("Here is the plan.")],
+            vec![edit("e2", "a.txt", "old", "new")],
+            vec![text("Done.")],
+        ]),
+        root.clone(),
+    );
+    assert!(agent.set_work_mode("s1", api_types::WorkMode::Plan));
+    assert_eq!(agent.work_mode("s1"), Some(api_types::WorkMode::Plan));
+
+    agent.send_message("s1", "plan the change").unwrap();
+    let events = describe(&turn_events(&mut rx, "s1").await);
+    assert!(
+        events
+            .iter()
+            .any(|e| e
+                .starts_with("result:e1:true:edit is not available: the session is in Plan mode")),
+        "{events:?}"
+    );
+    assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "old");
+    let offered: Vec<_> = model.requests.lock().unwrap()[0]
+        .tools
+        .iter()
+        .map(|t| t.name)
+        .collect();
+    assert!(
+        !offered.contains(&"edit") && !offered.contains(&"bash"),
+        "{offered:?}"
+    );
+    assert!(offered.contains(&"read"), "{offered:?}");
+
+    assert!(agent.set_work_mode("s1", api_types::WorkMode::Build));
+    agent.send_message("s1", "go ahead").unwrap();
+    let events = describe(&turn_events(&mut rx, "s1").await);
+    assert!(
+        events
+            .iter()
+            .any(|e| e.starts_with("result:e2:false:Edited a.txt")),
+        "{events:?}"
+    );
+    assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "new");
+}
+
+#[tokio::test]
+async fn a_closed_gate_refuses_new_turns_but_lets_a_running_turn_be_steered() {
+    let hold = Arc::new(Semaphore::new(0));
+    let model = FakeModel {
+        hold: Some(hold.clone()),
+        ..FakeModel::replying(vec![vec![text("one")], vec![text("two")]])
+    };
+    let (agent, model, mut rx) = setup(model);
+    let closed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let gate_closed = closed.clone();
+    agent.add_turn_gate(Arc::new(move |request: agent::TurnRequest<'_>| {
+        assert_eq!(request.session_id, "s1");
+        gate_closed
+            .load(std::sync::atomic::Ordering::SeqCst)
+            .then(|| "the daily spend cap is reached".to_string())
+    }));
+
+    agent.send_message("s1", "first").unwrap();
+    closed.store(true, std::sync::atomic::Ordering::SeqCst);
+    // The turn already running takes the message as steering.
+    agent.send_message("s1", "steer").unwrap();
+    hold.add_permits(2);
+    turn_events(&mut rx, "s1").await;
+
+    assert_eq!(
+        agent.send_message("s1", "again"),
+        Err(AgentError::Refused("the daily spend cap is reached".into()))
+    );
+    closed.store(false, std::sync::atomic::Ordering::SeqCst);
+    let before = model.requests.lock().unwrap().len();
+    agent.send_message("s1", "now").unwrap();
+    hold.add_permits(1);
+    turn_events(&mut rx, "s1").await;
+    assert!(model.requests.lock().unwrap().len() > before);
 }

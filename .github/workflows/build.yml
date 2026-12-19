@@ -1,5 +1,9 @@
-# Build checks for the shipped code: the Rust server and the web SPA.
-# All logic lives in scripts/check-server.sh and scripts/check-web.sh.
+# Build checks for the shipped code: the Rust server, the web SPA and the
+# shared Pure-Rust UI, plus supply-chain and spelling checks. All logic
+# lives in scripts/check-server.sh, scripts/check-rust.sh,
+# scripts/check-web.sh, scripts/check-ui.sh, scripts/check-agent-sdk.sh,
+# scripts/check-extension.sh, scripts/check-website.sh and
+# scripts/check-android.sh.
 # Uses the Rust and Node toolchains preinstalled on the runner.
 #
 # A paths-filter job detects which areas changed so the server and web
@@ -24,6 +28,11 @@ jobs:
     outputs:
       server: ${{ steps.filter.outputs.server }}
       web: ${{ steps.filter.outputs.web }}
+      ui: ${{ steps.filter.outputs.ui }}
+      agent-sdk: ${{ steps.filter.outputs.agent-sdk }}
+      extension: ${{ steps.filter.outputs.extension }}
+      website: ${{ steps.filter.outputs.website }}
+      android: ${{ steps.filter.outputs.android }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -34,12 +43,40 @@ jobs:
           filters: |
             server:
               - "server/**"
+              - "apps/ui/crates/protocol/**"
+              - "packages/ai-elements/ingenious.package.json"
+              - "packages/ai-elements/src/**"
               - "scripts/check-server.sh"
               - "Cargo.toml"
               - "Cargo.lock"
             web:
               - "apps/web/**"
               - "scripts/check-web.sh"
+            ui:
+              - "apps/ui/**"
+              - "packages/agent-client/**"
+              - "packages/agent-ui/**"
+              - "packages/agent-bridge/**"
+              - "packages/ai-elements/**"
+              - "server/crates/api-types/**"
+              - "scripts/check-ui.sh"
+            agent-sdk:
+              - "packages/agent-sdk-js/**"
+              - "docs/protocol/agent-events.schema.json"
+              - "apps/ui/**"
+              - "scripts/check-agent-sdk.sh"
+            extension:
+              - "apps/extension/**"
+              - "scripts/check-extension.sh"
+            website:
+              - "apps/website/**"
+              - "docs/**"
+              - "scripts/check-website.sh"
+            android:
+              - "apps/android/**"
+              - "locales/**"
+              - "docs/design/tokens.css"
+              - "scripts/check-android.sh"
 
   server:
     name: server
@@ -48,6 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: cargo install cargo-nextest --version 0.9.154 --locked
       - run: scripts/check-server.sh
 
   web:
@@ -60,3 +98,104 @@ jobs:
       - run: npm ci
         working-directory: apps/web
       - run: scripts/check-web.sh
+
+  ui:
+    name: ui
+    needs: paths-filter
+    if: needs.paths-filter.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install the desktop webview libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libxdo-dev
+      - run: rustup target add wasm32-unknown-unknown
+      # The browser socket's contract run needs Node's built-in WebSocket
+      # (Node 22) and the wasm test runner matching the pinned wasm-bindgen.
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: cargo install cargo-nextest --version 0.9.154 --locked
+      - run: scripts/check-ui.sh --wasm
+
+  # The JS agent SDK for apps outside Ingenious (#659), and the check that
+  # the shipped app doesn't depend on it.
+  agent-sdk:
+    name: agent-sdk
+    needs: paths-filter
+    if: needs.paths-filter.outputs.agent-sdk == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: packages/agent-sdk-js
+      - run: scripts/check-agent-sdk.sh
+
+  # The Chrome extension: type check, lint, build to dist/ and test
+  # (#579, ADR 0031).
+  extension:
+    name: extension
+    needs: paths-filter
+    if: needs.paths-filter.outputs.extension == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: apps/extension
+      - run: scripts/check-extension.sh
+
+  # The marketing website: astro check, the token lint and a static build
+  # (#597, ADR 0032).
+  website:
+    name: website
+    needs: paths-filter
+    if: needs.paths-filter.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: apps/website
+      - run: scripts/check-website.sh
+
+  # Licences, bans, sources and advisories for both Rust workspaces, and
+  # spelling across the repository (Issue #637). It runs on every change,
+  # since typos reads every file and new advisories appear without one.
+  rust-quality:
+    name: rust-quality
+    runs-on: ubuntu-latest
+    env:
+      INGENIOUS_REQUIRE_TOOLS: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo install typos-cli --version 1.53.0 --locked
+      - run: scripts/check-rust.sh
+
+  # The Android companion: the JVM core's tests, the app's unit tests and
+  # a debug APK (#585, ADR 0033). The runner image has the Android SDK.
+  android:
+    name: android
+    needs: paths-filter
+    if: needs.paths-filter.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - uses: gradle/actions/setup-gradle@da187c8e6ffbd3802e00f2477aa5a822b25f2dda # v4.4.4
+      - run: scripts/check-android.sh

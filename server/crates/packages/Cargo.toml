@@ -1,0 +1,22 @@
+[package]
+name = "packages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Ingenious package manifests, dependency resolution and lockfiles (PRD 2.0 §4)"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+# SemVer versions and ranges (PRD 2.0 §4.1); already in the lockfile
+# through other crates, so this adds no new code to the build.
+semver = { workspace = true }
+# Verifying and unpacking package archives (PRD 2.0 §4.1, §22).
+sha2 = { workspace = true }
+base64 = { workspace = true }
+flate2 = { workspace = true }
+tar = { workspace = true }
+# Ed25519 package signatures (PRD 2.0 §22).
+ring = { workspace = true }

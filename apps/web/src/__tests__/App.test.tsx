@@ -60,7 +60,7 @@ describe("App", () => {
     expect(within(breadcrumb).queryByText("ingenious")).not.toBeInTheDocument();
   });
 
-  it("shows a chat with its title at /chats/:sid, in the Work section", async () => {
+  it("shows a chat with its title at /chats/:sid, in the Chat section", async () => {
     window.history.replaceState(null, "", "/chats/c1");
     fakeFetch({
       "GET /api/projects": [],
@@ -81,7 +81,7 @@ describe("App", () => {
     render(<App />);
     const breadcrumb = await screen.findByRole("navigation", { name: /breadcrumb/i });
     expect(await within(breadcrumb).findByText("Plan the trip")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Work" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Chat" })).toBeInTheDocument();
     expect(await screen.findByPlaceholderText(/ask ingenious/i)).toBeInTheDocument();
   });
 
@@ -93,10 +93,11 @@ describe("App", () => {
   });
 
   it.each([
+    ["/bots", "Bots"],
     ["/artifacts", "Artifacts"],
-    ["/plugins", "Plugins"],
-    ["/sites", "Sites"],
-    ["/code-review", "Code Review"],
+    ["/reviewer", "Reviewer"],
+    ["/security", "Security"],
+    ["/usage", "Usage"],
   ])("shows a coming soon page without the project sidebar at %s", async (path, title) => {
     window.history.replaceState(null, "", path);
     fakeFetch({ "GET /api/projects": [] });
@@ -124,7 +125,33 @@ describe("App", () => {
     fakeFetch({ "GET /api/projects": [] });
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Work" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Work" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Work" })).toHaveAttribute("href", "/work");
+  });
+
+  it.each(["/", "/work"])("opens the Work home at %s", async (path) => {
+    window.history.replaceState(null, "", path);
+    fakeFetch({ "GET /api/projects": [] });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Work" })).toBeInTheDocument();
+    const rail = screen.getByRole("navigation", { name: "Sections" });
+    expect(within(rail).getByRole("link", { name: "Work" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("shows the Chat list at /chat", async () => {
+    window.history.replaceState(null, "", "/chat");
+    fakeFetch({ "GET /api/projects": [], "GET /api/chats": [] });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Chat" })).toBeInTheDocument();
+    expect(await screen.findByText(/no chats yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/select a chat or start a new one/i)).toBeInTheDocument();
+    const rail = screen.getByRole("navigation", { name: "Sections" });
+    expect(within(rail).getByRole("link", { name: "Chat" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("toggles the sidebar with Cmd+B, except while typing in a text field", async () => {

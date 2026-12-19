@@ -3,6 +3,7 @@ name = "ingenious-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Ingenious local HTTP server"
 
 [[bin]]
@@ -11,7 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
+tower.workspace = true
 tower-http.workspace = true
 clap.workspace = true
 tracing.workspace = true
@@ -22,15 +24,34 @@ db.workspace = true
 services.workspace = true
 git.workspace = true
 api-types.workspace = true
+protocol.workspace = true
 sqlx.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 agent.workspace = true
 reqwest.workspace = true
 utils.workspace = true
+packages.workspace = true
+semver.workspace = true
 futures-util.workspace = true
 tokio-tungstenite.workspace = true
+tokio-rustls.workspace = true
+rustls-platform-verifier.workspace = true
+base64.workspace = true
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
+syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-fancy", "dump-load"] }
+hayro = "0.10"
+calamine = "0.40"
+csv = "1"
+# Pairing codes and device tokens.
+ring.workspace = true
+sha2.workspace = true
+
+jiff.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
-jiff.workspace = true
 reqwest.workspace = true
+# Building package archives for the install tests.
+flate2.workspace = true
+tar.workspace = true

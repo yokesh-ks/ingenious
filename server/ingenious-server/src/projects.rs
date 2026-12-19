@@ -4,12 +4,15 @@ use std::sync::Arc;
 
 use agent::{model::ModelError, sandbox, tools::ToolBox, AgentError};
 use api_types::{
-    ApiError, ApprovalMode, CommitMessageDraft, CommitRequest, CommitResult, CreateBranchRequest,
-    CreateSessionRequest, DirectoryListing, FileApplications, FileContent, FileList, GitStatus,
-    ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest, PickedFolder, Project,
-    PullRequestResult, PushResult, RenameProjectRequest, SandboxInfo, SandboxPolicyRequest,
-    Session, SessionEnvelope, SessionEvent, SessionModel, SetApprovalModeRequest,
-    SetProjectNetworkRequest, SetSessionModelRequest, TitleSource, UpdateSessionRequest,
+    ApiError, ApprovalMode, Checkpoint, CheckpointChange, CommitMessageDraft, CommitRequest,
+    CommitResult, CreateBranchRequest, CreateCheckpointRequest, CreateSessionRequest,
+    DirectoryListing, DiscardRequest, FileApplications, FileContent, FileList, GitStatus,
+    MessageSource, ModelCatalog, MoveToProjectRequest, OpenInRequest, OpenProjectRequest,
+    PickedFolder, Project, PullRequestResult, PushResult, RenameProjectRequest,
+    RestoreCheckpointRequest, SandboxInfo, SandboxPolicyRequest, SaveFileRequest, SearchMatch,
+    SearchResults, Session, SessionEnvelope, SessionEvent, SessionModel, SetApprovalModeRequest,
+    SetProjectNetworkRequest, SetSessionModelRequest, SetWorkModeRequest, StageRequest,
+    TitleSource, UpdateSessionRequest, WorkingChange,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -20,7 +23,9 @@ use axum::{
 };
 use serde::Deserialize;
 use services::{
-    folders, office,
+    folders,
+    log::LogRecord,
+    office,
     projects::{self, ProjectError},
 };
 
@@ -38,6 +43,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/projects/{id}/network", put(set_project_network))
         .route("/projects/{id}/open-in", post(open_project_in))
         .route("/sessions/search", get(search_sessions))
+        .route("/search", get(search_palette))
         .route(
             "/sessions/{id}",
             axum::routing::patch(update_session).delete(delete_session),
@@ -45,11 +51,27 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/fork", post(fork_session))
         .route("/sessions/{id}/move-to-project", post(move_to_project))
         .route("/projects/{id}/files", get(project_files::<PROJECT>))
-        .route("/projects/{id}/file", get(project_file::<PROJECT>))
+        .route(
+            "/projects/{id}/file",
+            get(project_file::<PROJECT>).put(save_file::<PROJECT>),
+        )
+        .route("/projects/{id}/search", get(search_files::<PROJECT>))
         .route("/projects/{id}/file/raw", get(project_file_raw::<PROJECT>))
         .route(
             "/projects/{id}/file/office-pdf",
             get(project_file_office_pdf::<PROJECT>),
+        )
+        .route(
+            "/projects/{id}/file/pdf",
+            get(crate::documents::file_pdf::<PROJECT>),
+        )
+        .route(
+            "/projects/{id}/file/pdf/page",
+            get(crate::documents::file_pdf_page::<PROJECT>),
+        )
+        .route(
+            "/projects/{id}/file/table",
+            get(crate::documents::file_table::<PROJECT>),
         )
         .route(
             "/projects/{id}/file/applications",
@@ -61,11 +83,27 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         // A session's twins of the folder routes, for a chat's scratch folder.
         .route("/sessions/{id}/files", get(project_files::<SESSION>))
-        .route("/sessions/{id}/file", get(project_file::<SESSION>))
+        .route(
+            "/sessions/{id}/file",
+            get(project_file::<SESSION>).put(save_file::<SESSION>),
+        )
+        .route("/sessions/{id}/search", get(search_files::<SESSION>))
         .route("/sessions/{id}/file/raw", get(project_file_raw::<SESSION>))
         .route(
             "/sessions/{id}/file/office-pdf",
             get(project_file_office_pdf::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/pdf",
+            get(crate::documents::file_pdf::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/pdf/page",
+            get(crate::documents::file_pdf_page::<SESSION>),
+        )
+        .route(
+            "/sessions/{id}/file/table",
+            get(crate::documents::file_table::<SESSION>),
         )
         .route(
             "/sessions/{id}/file/applications",
@@ -77,11 +115,17 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/sessions/{id}/open-in", post(open_session_folder_in))
         .route("/projects/{id}/git/status", get(git_status::<PROJECT>))
+        .route("/projects/{id}/git/changes", get(git_changes::<PROJECT>))
+        .route("/projects/{id}/git/stage", post(git_stage::<PROJECT>))
+        .route("/projects/{id}/git/discard", post(git_discard::<PROJECT>))
         .route("/projects/{id}/git/branch", post(create_branch::<PROJECT>))
         .route("/projects/{id}/git/commit", post(commit::<PROJECT>))
         .route("/projects/{id}/git/push", post(push::<PROJECT>))
         .route("/sessions/{id}/worktree", delete(remove_worktree))
         .route("/sessions/{id}/git/status", get(git_status::<SESSION>))
+        .route("/sessions/{id}/git/changes", get(git_changes::<SESSION>))
+        .route("/sessions/{id}/git/stage", post(git_stage::<SESSION>))
+        .route("/sessions/{id}/git/discard", post(git_discard::<SESSION>))
         .route("/sessions/{id}/git/branch", post(create_branch::<SESSION>))
         .route("/sessions/{id}/git/commit", post(commit::<SESSION>))
         .route("/sessions/{id}/git/push", post(push::<SESSION>))
@@ -113,6 +157,23 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/sessions/{id}/undo", post(undo_message))
         .route("/sessions/{id}/transcript", get(session_transcript))
         .route("/sessions/{id}/approval-mode", put(set_approval_mode))
+        .route("/sessions/{id}/work-mode", put(set_work_mode))
+        .route(
+            "/sessions/{id}/checkpoints",
+            get(list_checkpoints).post(create_checkpoint),
+        )
+        .route(
+            "/sessions/{id}/checkpoints/{number}/changes",
+            get(checkpoint_changes),
+        )
+        .route(
+            "/sessions/{id}/checkpoints/{number}/restore",
+            post(restore_checkpoint),
+        )
+        .route(
+            "/sessions/{id}/checkpoints/{number}/pin",
+            put(set_checkpoint_pin),
+        )
         .route("/sessions/{id}/model", put(set_session_model))
         .route(
             "/sessions/{id}/sandbox",
@@ -126,26 +187,54 @@ pub fn router() -> Router<Arc<AppState>> {
 
 /// A failed request: its status and a message for the user.
 #[derive(Debug)]
-pub struct ApiFailure(StatusCode, String);
+pub struct ApiFailure {
+    pub(crate) status: StatusCode,
+    message: String,
+    pub(crate) code: Option<&'static str>,
+    params: std::collections::BTreeMap<String, String>,
+}
 
 impl ApiFailure {
     pub fn new(status: StatusCode, message: impl Into<String>) -> Self {
-        Self(status, message.into())
+        Self {
+            status,
+            message: message.into(),
+            code: None,
+            params: Default::default(),
+        }
     }
 
     pub fn internal(message: impl Into<String>) -> Self {
-        Self(StatusCode::INTERNAL_SERVER_ERROR, message.into())
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, message)
+    }
+
+    /// Names the failure so the UI can show it in the user's language
+    /// (issue #649). The English message stays as the fallback.
+    pub fn code(mut self, code: &'static str) -> Self {
+        self.code = Some(code);
+        self
+    }
+
+    /// A value the localized text fills in.
+    pub fn param(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.params.insert(name.to_owned(), value.into());
+        self
     }
 
     /// Why the request failed, as the browser is told.
     pub fn message(&self) -> &str {
-        &self.1
+        &self.message
     }
 }
 
 impl IntoResponse for ApiFailure {
     fn into_response(self) -> Response {
-        (self.0, Json(ApiError { error: self.1 })).into_response()
+        let body = ApiError {
+            error: self.message,
+            code: self.code.map(str::to_owned),
+            params: self.params,
+        };
+        (self.status, Json(body)).into_response()
     }
 }
 
@@ -175,7 +264,7 @@ impl From<ProjectError> for ApiFailure {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
         };
-        Self(status, err.to_string())
+        Self::new(status, err.to_string())
     }
 }
 
@@ -199,11 +288,28 @@ async fn recent_projects(
     }))
 }
 
+/// Opens a repository. One opened for the first time takes the default
+/// backend from Settings (#572).
 async fn open_project(
     State(state): State<Arc<AppState>>,
     Json(body): Json<OpenProjectRequest>,
 ) -> ApiResult<Project> {
-    Ok(Json(projects::open_project(&state.db, &body.path).await?))
+    let canonical = std::fs::canonicalize(&body.path)
+        .map(|path| path.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let known = db::project_by_path(&state.db, &canonical)
+        .await
+        .map_err(ProjectError::from)?
+        .is_some();
+    let project = projects::open_project(&state.db, &body.path).await?;
+    if !known {
+        if let Some(image) = crate::settings::defaults(&state).await.docker_image {
+            db::execution::set_docker_image(&state.db, &project.id, Some(&image))
+                .await
+                .map_err(ProjectError::from)?;
+        }
+    }
+    Ok(Json(project))
 }
 
 async fn get_project(
@@ -242,14 +348,19 @@ pub(crate) async fn apply_project_network(
     session_id: &str,
     folder: &std::path::Path,
 ) {
-    match projects::session_allows_network(&state.db, session_id).await {
-        Ok(true) => {
-            let mut policy = sandbox::Policy::project(folder);
-            policy.network = true;
-            state.agent.set_sandbox_policy(session_id, policy);
+    let network = match projects::session_allows_network(&state.db, session_id).await {
+        Ok(network) => network,
+        Err(err) => {
+            tracing::warn!(%err, %session_id, "cannot look up the project's network rule");
+            return;
         }
-        Ok(false) => {}
-        Err(err) => tracing::warn!(%err, %session_id, "cannot look up the project's network rule"),
+    };
+    let docker = crate::execution::session_backend(state, session_id).await;
+    if network || docker.is_some() {
+        let mut policy = sandbox::Policy::project(folder);
+        policy.network = network;
+        policy.docker = docker;
+        state.agent.set_sandbox_policy(session_id, policy);
     }
 }
 
@@ -304,6 +415,7 @@ async fn open_session_folder_in(
     open_folder_in(root, body).await?;
     let mut session = projects::get_session(&state.db, &id).await?;
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -313,7 +425,7 @@ async fn open_folder_in(root: String, body: OpenInRequest) -> Result<(), ApiFail
         .path
         .map(|rel| ToolBox::new(&root).project_path(&rel))
         .transpose()
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let root = std::path::PathBuf::from(root);
     let application = body.application;
     tokio::task::spawn_blocking(move || match (file, application) {
@@ -329,12 +441,17 @@ async fn open_folder_in(root: String, body: OpenInRequest) -> Result<(), ApiFail
 }
 
 /// Refuses work that needs the session idle.
-fn ensure_idle(state: &AppState, session_id: &str, action: &str) -> Result<(), ApiFailure> {
+pub(crate) fn ensure_idle(
+    state: &AppState,
+    session_id: &str,
+    action: &str,
+) -> Result<(), ApiFailure> {
     if state.agent.is_running(session_id) {
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
             format!("this session is still running; stop it before {action} it"),
-        ));
+        )
+        .code("session_running"));
     }
     Ok(())
 }
@@ -387,6 +504,7 @@ async fn update_session(
         });
     }
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -453,6 +571,7 @@ async fn move_to_project(
     }
     tracing::info!(session = %id, project = %project.id, "moved a chat into a project");
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
 }
 
@@ -468,7 +587,8 @@ async fn remove_worktree(
         return Err(ApiFailure::new(
             StatusCode::CONFLICT,
             "this session is still running; stop it before removing its worktree",
-        ));
+        )
+        .code("session_running"));
     }
     // Its terminal and agent worked in the folder that goes.
     state
@@ -479,15 +599,27 @@ async fn remove_worktree(
     Ok(Json(session))
 }
 
-/// Starts a new session from a copy of this one's conversation and events.
+/// Where a fork ends: after the reply to the user's message numbered
+/// `through`, or with the whole session when it is absent.
+#[derive(Deserialize)]
+struct ForkQuery {
+    through: Option<u64>,
+}
+
+/// Starts a new session from a copy of this one's conversation and events,
+/// or of them up to one of the user's messages and its reply.
 async fn fork_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
+    Query(query): Query<ForkQuery>,
 ) -> ApiResult<Session> {
     ensure_idle(&state, &id, "forking")?;
+    if let Some(seq) = query.through {
+        ensure_user_message(&state, &id, seq)?;
+    }
     let fork = projects::create_fork(&state.db, &id).await?;
     if let Some(log) = state.events.log() {
-        if let Err(err) = log.fork(&id, &fork.id) {
+        if let Err(err) = log.fork(&id, &fork.id, query.through) {
             projects::delete_session(&state.db, &fork.id).await?;
             return Err(ApiFailure::internal(format!(
                 "could not copy the session: {err}"
@@ -495,6 +627,38 @@ async fn fork_session(
         }
     }
     Ok(Json(fork))
+}
+
+/// Refuses a fork point that is not a message the user typed to start a
+/// turn in this session.
+fn ensure_user_message(state: &AppState, id: &str, seq: u64) -> Result<(), ApiFailure> {
+    let records = match state.events.log() {
+        Some(log) => log
+            .read(id)
+            .map_err(|err| ApiFailure::internal(format!("could not read the session: {err}")))?,
+        None => Vec::new(),
+    };
+    let found = records.iter().any(|record| {
+        matches!(
+            record,
+            LogRecord::Event {
+                seq: at,
+                event: SessionEvent::UserMessage {
+                    source: MessageSource::Human,
+                    ..
+                },
+                ..
+            } if *at == seq
+        )
+    });
+    if found {
+        Ok(())
+    } else {
+        Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "the session has no message of yours to branch from there",
+        ))
+    }
 }
 
 /// A folder route's id names a project.
@@ -512,7 +676,10 @@ pub(crate) async fn folder_root<const BY_SESSION: bool>(
         projects::session_folder(&state.db, id)
             .await?
             .map(|folder| folder.to_string_lossy().into_owned())
-            .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+            .ok_or_else(|| {
+                ApiFailure::new(StatusCode::NOT_FOUND, "session not found")
+                    .code("session_not_found")
+            })
     } else {
         Ok(projects::get_project(&state.db, id).await?.path)
     }
@@ -530,7 +697,7 @@ async fn project_files<const BY_SESSION: bool>(
         services::workspace::list_files(std::path::Path::new(&root), MAX_LISTED_FILES)
     })
     .await
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(list))
 }
 
@@ -557,7 +724,54 @@ async fn in_folder<const BY_SESSION: bool, T: Send + 'static>(
     tokio::task::spawn_blocking(move || op(std::path::Path::new(&root)))
         .await
         .map_err(|e| ApiFailure::internal(e.to_string()))?
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))
+}
+
+/// Every file with uncommitted changes and its diff (Issue #627).
+async fn git_changes<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<WorkingChange>> {
+    in_folder::<BY_SESSION, _>(&state, &id, git::changes)
+        .await
+        .map(Json)
+}
+
+/// A path inside the folder, refused when it leads outside.
+fn inside(root: &std::path::Path, requested: &str) -> Result<String, String> {
+    let path = ToolBox::new(root).project_path(requested)?;
+    if path.is_empty() {
+        return Err("name a file".into());
+    }
+    Ok(path)
+}
+
+/// Stages one file's changes, or unstages them; returns the new list.
+async fn git_stage<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<StageRequest>,
+) -> ApiResult<Vec<WorkingChange>> {
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| {
+        git::stage(dir, &inside(dir, &body.path)?, body.staged)?;
+        git::changes(dir)
+    })
+    .await
+    .map(Json)
+}
+
+/// Throws away one file's uncommitted changes; returns the new list.
+async fn git_discard<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<DiscardRequest>,
+) -> ApiResult<Vec<WorkingChange>> {
+    in_folder::<BY_SESSION, _>(&state, &id, move |dir| {
+        git::discard(dir, &inside(dir, &body.path)?)?;
+        git::changes(dir)
+    })
+    .await
+    .map(Json)
 }
 
 /// Creates and checks out a branch; returns the new status.
@@ -619,7 +833,7 @@ async fn draft_commit_message(
         .agent
         .draft_commit_message(&id, &changes)
         .await
-        .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_GATEWAY, err.to_string()))?;
     Ok(Json(CommitMessageDraft { message }))
 }
 
@@ -652,7 +866,7 @@ async fn open_pull_request(
         .agent
         .draft_pull_request(&id, &changes)
         .await
-        .map_err(|err| ApiFailure(StatusCode::BAD_GATEWAY, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_GATEWAY, err.to_string()))?;
     let (title, body) = draft.split_once("\n\n").unwrap_or((draft.as_str(), ""));
     let title = title.lines().next().unwrap_or("");
     let pr = crate::github::open_pull_request(
@@ -698,7 +912,7 @@ async fn session_pull_request(
 /// Largest file the viewer shows.
 const MAX_VIEWED_BYTES: usize = 2_000_000;
 /// Images and PDFs are larger than text but still read whole.
-const MAX_RAW_BYTES: u64 = 64_000_000;
+pub(crate) const MAX_RAW_BYTES: u64 = 64_000_000;
 
 #[derive(Deserialize)]
 struct FileQuery {
@@ -716,8 +930,141 @@ async fn project_file<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     tokio::task::spawn_blocking(move || read_viewed_file(&root, &query.path))
         .await
-        .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .map(Json)
+}
+
+/// Saves an existing text file from the workspace panel's editor (Issue
+/// #627). Only a regular file inside the folder can be saved, with the
+/// same limits the viewer has, so the editor never creates or follows links.
+async fn save_file<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SaveFileRequest>,
+) -> ApiResult<FileContent> {
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    tokio::task::spawn_blocking(move || {
+        if body.content.len() > MAX_VIEWED_BYTES || body.content.contains('\0') {
+            return Err(ApiFailure::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!("{} is too large to save", body.path),
+            ));
+        }
+        let (path, full, _) = viewed_path(&root, &body.path)?;
+        std::fs::write(&full, &body.content).map_err(|err| {
+            ApiFailure::new(
+                StatusCode::BAD_REQUEST,
+                format!("cannot save {path}: {err}"),
+            )
+        })?;
+        Ok(FileContent {
+            path,
+            content: body.content,
+        })
+    })
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))?
+    .map(Json)
+}
+
+#[derive(Deserialize)]
+struct FileSearchQuery {
+    q: String,
+}
+
+/// Most lines a search lists.
+const MAX_SEARCH_MATCHES: usize = 500;
+
+/// Longest line text a search match carries.
+const MAX_MATCH_CHARS: usize = 240;
+
+/// The lines of the folder's text files that hold the query, ignoring case
+/// (Issue #627). It reads the files the file tree lists, skipping ones
+/// too large to view or not text.
+async fn search_files<const BY_SESSION: bool>(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Query(query): Query<FileSearchQuery>,
+) -> ApiResult<SearchResults> {
+    let needle = query.q.trim().to_lowercase();
+    if needle.is_empty() {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "type something to search for",
+        ));
+    }
+    let root = folder_root::<BY_SESSION>(&state, &id).await?;
+    let project_id = if BY_SESSION {
+        projects::get_session(&state.db, &id).await?.project_id
+    } else {
+        Some(id.clone())
+    };
+    let members = crate::workspaces::roots(&state, project_id.as_deref()).await;
+    tokio::task::spawn_blocking(move || {
+        search_workspace(std::path::Path::new(&root), &members, &needle)
+    })
+    .await
+    .map_err(|e| ApiFailure::internal(e.to_string()))
+    .map(Json)
+}
+
+/// Searches the folder, then each other repository in its workspace,
+/// naming the repository on their matches (#502).
+fn search_workspace(
+    root: &std::path::Path,
+    members: &[(String, std::path::PathBuf)],
+    needle: &str,
+) -> SearchResults {
+    let mut matches = Vec::new();
+    let mut truncated = search_into(root, None, needle, &mut matches);
+    for (name, folder) in members {
+        if truncated {
+            break;
+        }
+        truncated = search_into(folder, Some(name), needle, &mut matches);
+    }
+    SearchResults { matches, truncated }
+}
+
+/// Adds the folder's matching lines to `matches`; true when it stopped at
+/// the most a search lists or the folder held more files than are read.
+fn search_into(
+    root: &std::path::Path,
+    repository: Option<&str>,
+    needle: &str,
+    matches: &mut Vec<SearchMatch>,
+) -> bool {
+    let list = services::workspace::list_files(root, MAX_LISTED_FILES);
+    for path in list.files {
+        let full = root.join(&path);
+        let Ok(meta) = std::fs::symlink_metadata(&full) else {
+            continue;
+        };
+        if !meta.is_file() || meta.len() > MAX_VIEWED_BYTES as u64 {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&full) else {
+            continue;
+        };
+        if text.contains('\0') {
+            continue;
+        }
+        for (index, line) in text.lines().enumerate() {
+            if !line.to_lowercase().contains(needle) {
+                continue;
+            }
+            if matches.len() == MAX_SEARCH_MATCHES {
+                return true;
+            }
+            matches.push(SearchMatch {
+                path: path.clone(),
+                line: u32::try_from(index + 1).unwrap_or(u32::MAX),
+                text: line.trim().chars().take(MAX_MATCH_CHARS).collect(),
+                repository: repository.map(str::to_string),
+            });
+        }
+    }
+    list.truncated
 }
 
 /// The programs that can open a project file.
@@ -729,7 +1076,7 @@ async fn project_file_applications<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let relative = ToolBox::new(&root)
         .project_path(&query.path)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let file = std::path::PathBuf::from(&root).join(relative);
     let applications =
         tokio::task::spawn_blocking(move || services::file_apps::applications_for(&file))
@@ -795,7 +1142,7 @@ async fn project_file_office_pdf<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let (_, full, meta) = viewed_path(&root, &query.path)?;
     if meta.len() > office::MAX_INPUT_BYTES {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             office::OfficeError::TooLarge.to_string(),
         ));
@@ -811,7 +1158,7 @@ async fn project_file_office_pdf<const BY_SESSION: bool>(
                 office::OfficeError::Timeout => StatusCode::GATEWAY_TIMEOUT,
                 office::OfficeError::Failed => StatusCode::BAD_GATEWAY,
             };
-            ApiFailure(status, error.to_string())
+            ApiFailure::new(status, error.to_string())
         })?;
     let fonts = serde_json::to_string(&converted.missing_fonts)
         .map_err(|e| ApiFailure::internal(e.to_string()))?;
@@ -839,19 +1186,21 @@ async fn project_file_office_pdf<const BY_SESSION: bool>(
 fn read_raw_file(root: &str, requested: &str) -> Result<(Vec<u8>, &'static str), ApiFailure> {
     let (path, full, meta) = viewed_path(root, requested)?;
     let media = raw_media_type(&path).ok_or_else(|| {
-        ApiFailure(
+        ApiFailure::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             format!("{path} has no viewer"),
         )
     })?;
     if meta.len() > MAX_RAW_BYTES {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             format!("{path} is too large to show ({} bytes)", meta.len()),
-        ));
+        )
+        .code("file_too_large")
+        .param("path", path.to_string()));
     }
     let bytes = std::fs::read(&full).map_err(|err| {
-        ApiFailure(
+        ApiFailure::new(
             StatusCode::BAD_REQUEST,
             format!("cannot read {path}: {err}"),
         )
@@ -861,31 +1210,32 @@ fn read_raw_file(root: &str, requested: &str) -> Result<(Vec<u8>, &'static str),
 
 /// A requested project file's relative path, full path and metadata; it
 /// must exist and be a regular file.
-fn viewed_path(
+pub(crate) fn viewed_path(
     root: &str,
     requested: &str,
 ) -> Result<(String, std::path::PathBuf, std::fs::Metadata), ApiFailure> {
     let path = ToolBox::new(root)
         .project_path(requested)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let full = std::path::Path::new(root).join(&path);
     let meta = match std::fs::symlink_metadata(&full) {
         Ok(meta) => meta,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Err(ApiFailure(
-                StatusCode::NOT_FOUND,
-                format!("{path} does not exist"),
-            ));
+            return Err(
+                ApiFailure::new(StatusCode::NOT_FOUND, format!("{path} does not exist"))
+                    .code("path_not_found")
+                    .param("path", path.to_string()),
+            );
         }
         Err(err) => {
-            return Err(ApiFailure(
+            return Err(ApiFailure::new(
                 StatusCode::BAD_REQUEST,
                 format!("cannot read {path}: {err}"),
             ));
         }
     };
     if !meta.is_file() {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             format!("{path} is not a regular file"),
         ));
@@ -896,20 +1246,22 @@ fn viewed_path(
 pub(crate) fn read_viewed_file(root: &str, requested: &str) -> Result<FileContent, ApiFailure> {
     let (path, full, meta) = viewed_path(root, requested)?;
     if meta.len() > MAX_VIEWED_BYTES as u64 {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             format!("{path} is too large to show ({} bytes)", meta.len()),
-        ));
+        )
+        .code("file_too_large")
+        .param("path", path.to_string()));
     }
     let bytes = std::fs::read(&full).map_err(|err| {
-        ApiFailure(
+        ApiFailure::new(
             StatusCode::BAD_REQUEST,
             format!("cannot read {path}: {err}"),
         )
     })?;
     match String::from_utf8(bytes) {
         Ok(content) if !content.contains('\0') => Ok(FileContent { path, content }),
-        _ => Err(ApiFailure(
+        _ => Err(ApiFailure::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             format!("{path} is not a UTF-8 text file"),
         )),
@@ -935,28 +1287,29 @@ async fn project_directory<const BY_SESSION: bool>(
     let root = folder_root::<BY_SESSION>(&state, &id).await?;
     let rel = ToolBox::new(&root)
         .project_path(&query.path)
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     let dir = std::path::Path::new(&root).join(&rel);
     tokio::task::spawn_blocking(move || {
         services::workspace::list_directory(&dir, MAX_LISTED_ENTRIES)
     })
     .await
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
     .map(Json)
     .map_err(|err| match err.kind() {
         std::io::ErrorKind::NotFound => {
-            ApiFailure(StatusCode::NOT_FOUND, format!("{rel} does not exist"))
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("{rel} does not exist"))
         }
         std::io::ErrorKind::NotADirectory => {
-            ApiFailure(StatusCode::BAD_REQUEST, format!("{rel} is not a folder"))
+            ApiFailure::new(StatusCode::BAD_REQUEST, format!("{rel} is not a folder"))
         }
-        _ => ApiFailure(StatusCode::BAD_REQUEST, format!("cannot read {rel}: {err}")),
+        _ => ApiFailure::new(StatusCode::BAD_REQUEST, format!("cannot read {rel}: {err}")),
     })
 }
 
 /// The models to pick from, with the saved default model pre-selected
 /// when it is still offered.
 async fn model_catalog(State(state): State<Arc<AppState>>) -> Json<ModelCatalog> {
+    crate::settings::refresh_ollama(&state).await;
     Json(catalog(&state).await)
 }
 
@@ -987,14 +1340,14 @@ fn unusable_model(err: ModelError) -> ApiFailure {
         ModelError::MissingApiKey { .. } | ModelError::NoProvider => StatusCode::CONFLICT,
         _ => StatusCode::BAD_REQUEST,
     };
-    ApiFailure(status, err.to_string())
+    ApiFailure::new(status, err.to_string())
 }
 
 /// Creates a session with the chosen model, or the catalog default, in its
 /// own new git worktree when the body asks for one. Refused before anything
 /// is stored when no configured provider can serve it or the worktree
 /// cannot be made.
-async fn create_session(
+pub(crate) async fn create_session(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     body: Option<Json<CreateSessionRequest>>,
@@ -1038,6 +1391,8 @@ async fn create_session(
         approval_mode,
     )
     .await?;
+    let session = in_default_work_mode(&state, session).await?;
+    with_default_toolsets(&state, &session.id).await?;
     if let Some(message) = unreachable {
         state.events.publish(SessionEvent::Error {
             session_id: session.id.clone(),
@@ -1050,19 +1405,29 @@ async fn create_session(
 /// Starts a chat: a session with no project whose agent works in a new
 /// scratch folder (PRD §6.2 Chats), in a chat folder when the body names
 /// one, starting with that folder's instruction.
-async fn create_chat(
+pub(crate) async fn create_chat(
     State(state): State<Arc<AppState>>,
     body: Option<Json<CreateSessionRequest>>,
 ) -> ApiResult<Session> {
-    let body = body.map(|Json(body)| body).unwrap_or_default();
+    let mut body = body.map(|Json(body)| body).unwrap_or_default();
+    // A chat started in a project takes the project's model unless the
+    // request names one.
+    if body.model.is_none() {
+        if let Some(folder_id) = body.folder_id.as_deref() {
+            body.model = services::chat_folders::get(&state.db, folder_id)
+                .await?
+                .model;
+        }
+    }
     let (choice, approval_mode) = new_session_choices(&state, &body).await?;
     let (session, folder) =
         services::chats::create_chat_in(&state.db, Some(&choice), body.folder_id.as_deref())
             .await?;
     let tools = crate::chat_folders::chat_tools(&state, &session.id, &folder).await;
-    start_session(&state, session, tools, &choice, approval_mode)
-        .await
-        .map(Json)
+    let session = start_session(&state, session, tools, &choice, approval_mode).await?;
+    let session = in_default_work_mode(&state, session).await?;
+    with_default_toolsets(&state, &session.id).await?;
+    Ok(Json(session))
 }
 
 /// Every chat, pinned ones first, with whether each is running.
@@ -1070,6 +1435,7 @@ async fn list_chats(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Session
     let mut chats = services::chats::list_chats(&state.db).await?;
     for chat in &mut chats {
         chat.running = state.agent.is_running(&chat.id);
+        chat.awaiting_approval = state.agent.is_awaiting_approval(&chat.id);
     }
     Ok(Json(chats))
 }
@@ -1110,10 +1476,12 @@ pub(crate) async fn start_session(
     }
     let folder = tools.root().to_path_buf();
     let cwd = folder.to_string_lossy().into_owned();
+    let tools =
+        crate::workspaces::with_workspace(state, session.project_id.as_deref(), tools).await;
     state
         .agent
         .open_session_with(&session.id, tools, &choice.into())
-        .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string()))?;
     apply_project_network(state, &session.id, &folder).await;
     state
         .agent
@@ -1126,7 +1494,157 @@ pub(crate) async fn start_session(
         approval_mode: session.approval_mode,
         sandbox: state.agent.sandbox_info(&session.id),
     });
+    // A snapshot before the agent touches anything, so the user can go back
+    // to it (PRD 2.0 §8.3). A folder outside git has nothing to snapshot,
+    // and a failure must not stop the session.
+    let id = session.id.clone();
+    let label = "Session start".to_string();
+    let point = tokio::task::spawn_blocking(move || {
+        git::is_repository(&folder).then(|| git::checkpoint(&folder, &id, &label))
+    })
+    .await;
+    match point {
+        Ok(Some(Ok(point))) => {
+            announce_checkpoint(state, &session.id, point);
+        }
+        Ok(Some(Err(err))) => {
+            tracing::warn!(%err, session_id = %session.id, "no checkpoint at session start");
+        }
+        Ok(None) => {}
+        Err(err) => {
+            tracing::warn!(%err, session_id = %session.id, "no checkpoint at session start");
+        }
+    }
     Ok(session)
+}
+
+/// A git checkpoint as the API shows it.
+fn api_checkpoint(point: git::Checkpoint) -> Checkpoint {
+    Checkpoint {
+        number: point.number,
+        ref_name: point.ref_name,
+        commit: point.commit,
+        label: point.label,
+        created_at: point.created_at.saturating_mul(1000),
+        pinned: point.pinned,
+    }
+}
+
+/// Puts a new checkpoint in the session's timeline.
+fn announce_checkpoint(state: &AppState, session_id: &str, point: git::Checkpoint) -> Checkpoint {
+    let checkpoint = api_checkpoint(point);
+    state.events.publish(SessionEvent::CheckpointCreated {
+        session_id: session_id.to_string(),
+        checkpoint: checkpoint.clone(),
+    });
+    checkpoint
+}
+
+/// A session's checkpoints, oldest first.
+async fn list_checkpoints(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<Checkpoint>> {
+    let session = id.clone();
+    let points = in_folder::<true, _>(&state, &id, move |root| {
+        if !git::is_repository(root) {
+            return Ok(Vec::new());
+        }
+        git::checkpoints(root, &session)
+    })
+    .await?;
+    Ok(Json(points.into_iter().map(api_checkpoint).collect()))
+}
+
+/// What changed in the session's working tree since checkpoint `number`.
+async fn checkpoint_changes(
+    State(state): State<Arc<AppState>>,
+    Path((id, number)): Path<(String, u32)>,
+) -> ApiResult<Vec<CheckpointChange>> {
+    let session = id.clone();
+    let changes = in_folder::<true, _>(&state, &id, move |root| {
+        git::checkpoint_changes(root, &session, number)
+    })
+    .await?;
+    Ok(Json(
+        changes
+            .into_iter()
+            .map(|c| CheckpointChange {
+                path: c.path,
+                change: c.change,
+                diff: c.diff,
+                additions: c.additions,
+                deletions: c.deletions,
+            })
+            .collect(),
+    ))
+}
+
+/// Puts the session's files back as they were at checkpoint `number`, once
+/// the user has confirmed, after saving them as they are now. Refused while
+/// the agent works, so it cannot write over what the agent is changing. The
+/// restore is kept in the session's log, which is its audit record.
+async fn restore_checkpoint(
+    State(state): State<Arc<AppState>>,
+    Path((id, number)): Path<(String, u32)>,
+    Json(body): Json<RestoreCheckpointRequest>,
+) -> ApiResult<Checkpoint> {
+    if !body.confirm {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            "confirm the restore: it rewrites the session's files",
+        )
+        .code("confirm_restore"));
+    }
+    if state.agent.is_running(&id) {
+        return Err(ApiFailure::new(
+            StatusCode::CONFLICT,
+            "the session is working; stop it or wait before restoring a checkpoint",
+        )
+        .code("turn_running"));
+    }
+    let session = id.clone();
+    let saved = in_folder::<true, _>(&state, &id, move |root| {
+        git::restore_checkpoint(root, &session, number)
+    })
+    .await?;
+    let saved = announce_checkpoint(&state, &id, saved);
+    tracing::info!(session_id = %id, number, saved = saved.number, "checkpoint restored");
+    state.events.publish(SessionEvent::CheckpointRestored {
+        session_id: id.clone(),
+        number,
+        saved: saved.number,
+    });
+    Ok(Json(saved))
+}
+
+/// Pins or unpins checkpoint `number`, so retention keeps or may remove it.
+async fn set_checkpoint_pin(
+    State(state): State<Arc<AppState>>,
+    Path((id, number)): Path<(String, u32)>,
+    Json(body): Json<api_types::PinCheckpointRequest>,
+) -> ApiResult<Checkpoint> {
+    let session = id.clone();
+    let point = in_folder::<true, _>(&state, &id, move |root| {
+        git::pin_checkpoint(root, &session, number, body.pinned)
+    })
+    .await?;
+    Ok(Json(api_checkpoint(point)))
+}
+
+/// Takes a checkpoint of the session's working tree now, on the user's word.
+async fn create_checkpoint(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<CreateCheckpointRequest>,
+) -> ApiResult<Checkpoint> {
+    let session = id.clone();
+    let label = body.label.unwrap_or_default();
+    let point = in_folder::<true, _>(&state, &id, move |root| {
+        git::checkpoint(root, &session, &label)
+    })
+    .await?;
+    Ok(Json(announce_checkpoint(&state, &id, point)))
 }
 
 /// The sandbox and writable folders of a session's commands.
@@ -1135,11 +1653,9 @@ async fn session_sandbox(
     Path(id): Path<String>,
 ) -> ApiResult<SandboxInfo> {
     crate::routes::ensure_open(&state, &id).await;
-    state
-        .agent
-        .sandbox_info(&id)
-        .map(Json)
-        .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+    state.agent.sandbox_info(&id).map(Json).ok_or_else(|| {
+        ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+    })
 }
 
 /// Updates a session's sandbox policy; the agent uses it from its next
@@ -1152,10 +1668,11 @@ async fn update_sandbox(
     crate::routes::ensure_open(&state, &id).await;
     // Prevent changing sandbox policy while a turn is running
     if state.agent.is_running(&id) {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::CONFLICT,
-            "the sandbox policy can change once this turn has finished".into(),
-        ));
+            "the sandbox policy can change once this turn has finished",
+        )
+        .code("turn_running"));
     }
     // Get the session's project folder for the fallback policy
     let project_folder = services::projects::session_folder(&state.db, &id)
@@ -1174,19 +1691,16 @@ async fn update_sandbox(
     };
     let success = state.agent.set_sandbox_policy(&id, policy);
     if !success {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     }
     if let Some(on) = body.use_my_browser {
         state.agent.set_use_my_browser(&id, on);
     }
-    state
-        .agent
-        .sandbox_info(&id)
-        .map(Json)
-        .ok_or_else(|| ApiFailure(StatusCode::NOT_FOUND, "session not found".into()))
+    state.agent.sandbox_info(&id).map(Json).ok_or_else(|| {
+        ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+    })
 }
 
 /// Changes a session's approval mode; the agent uses it from its next
@@ -1210,7 +1724,65 @@ async fn set_approval_mode(
         mode: body.mode,
     });
     session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
     Ok(Json(session))
+}
+
+/// Switches a session between Plan and Build (PRD 2.0 §8.2); the next
+/// message uses it.
+async fn set_work_mode(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SetWorkModeRequest>,
+) -> ApiResult<Session> {
+    let mut session = projects::set_work_mode(&state.db, &id, body.mode).await?;
+    // The remote server applies it and announces the change.
+    if let Some(row) = crate::remote::remote_row(&state, &id).await {
+        crate::remote::forward_setting(&row, "work-mode", &body).await?;
+        session.running = crate::remote::is_running(&id);
+        return Ok(Json(session));
+    }
+    crate::routes::ensure_open(&state, &id).await;
+    state.agent.set_work_mode(&id, body.mode);
+    state.events.publish(SessionEvent::WorkModeChanged {
+        session_id: id.clone(),
+        mode: body.mode,
+    });
+    session.running = state.agent.is_running(&id);
+    session.awaiting_approval = state.agent.is_awaiting_approval(&id);
+    Ok(Json(session))
+}
+
+/// Puts a session the user just started in the default work mode from
+/// Settings. Automations keep Build, so a schedule or `exec` run can work.
+pub(crate) async fn in_default_work_mode(
+    state: &AppState,
+    session: Session,
+) -> Result<Session, ApiFailure> {
+    let mode = crate::settings::defaults(state).await.work_mode;
+    if mode == session.work_mode {
+        return Ok(session);
+    }
+    let mut changed = projects::set_work_mode(&state.db, &session.id, mode).await?;
+    state.agent.set_work_mode(&changed.id, mode);
+    changed.running = session.running;
+    Ok(changed)
+}
+
+/// Gives a session the user just started the default toolsets from
+/// Settings, when they chose some (#572).
+pub(crate) async fn with_default_toolsets(
+    state: &AppState,
+    session_id: &str,
+) -> Result<(), ApiFailure> {
+    let Some(on) = crate::settings::defaults(state).await.toolsets else {
+        return Ok(());
+    };
+    db::toolsets::set_session_toolsets(&state.db, session_id, Some(&on))
+        .await
+        .map_err(|err| ApiFailure::internal(err.to_string()))?;
+    state.agent.set_toolsets(session_id, Some(on));
+    Ok(())
 }
 
 /// Changes a session's model between turns; the next message uses it.
@@ -1234,16 +1806,17 @@ async fn set_session_model(
         .map_err(unusable_model)?;
     crate::routes::ensure_open(&state, &id).await;
     if state.agent.is_running(&id) {
-        return Err(ApiFailure(
+        return Err(ApiFailure::new(
             StatusCode::CONFLICT,
-            "the model can change once this turn has finished".into(),
-        ));
+            "the model can change once this turn has finished",
+        )
+        .code("turn_running"));
     }
     let session = projects::set_session_model(&state.db, &id, &body.model).await?;
     state
         .agent
         .set_model(&id, &choice)
-        .map_err(|err| ApiFailure(StatusCode::BAD_REQUEST, err.to_string()))?;
+        .map_err(|err| ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string()))?;
     Ok(Json(session))
 }
 
@@ -1255,6 +1828,7 @@ async fn list_sessions(
     for session in &mut sessions {
         session.running =
             state.agent.is_running(&session.id) || crate::remote::is_running(&session.id);
+        session.awaiting_approval = state.agent.is_awaiting_approval(&session.id);
     }
     Ok(Json(sessions))
 }
@@ -1279,8 +1853,36 @@ async fn search_sessions(
     let mut found = projects::search_sessions(&state.db, &query.q, limit).await?;
     for item in &mut found {
         item.session.running = state.agent.is_running(&item.session.id);
+        item.session.awaiting_approval = state.agent.is_awaiting_approval(&item.session.id);
     }
     Ok(Json(found))
+}
+
+#[derive(Deserialize)]
+struct PaletteQuery {
+    #[serde(default)]
+    q: String,
+}
+
+/// The command palette's search (PRD 2.0 §6.2): chats, sessions and
+/// projects whose titles match `q`, ranked and grouped by kind.
+async fn search_palette(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<PaletteQuery>,
+) -> ApiResult<api_types::PaletteResults> {
+    let mut results = services::search::search(&state.db, &query.q).await?;
+    // Sessions whose messages match, not only their titles (#507).
+    if let Some(log) = state.events.log() {
+        let now = services::projects::now_ms();
+        if let Some(group) =
+            services::session_search::palette_group(&state.db, log, &query.q, now).await?
+        {
+            results.groups.push(group);
+            let place = |kind| api_types::SearchKind::ALL.iter().position(|k| *k == kind);
+            results.groups.sort_by_key(|group| place(group.kind));
+        }
+    }
+    Ok(Json(results))
 }
 
 #[derive(Deserialize)]
@@ -1331,14 +1933,13 @@ async fn session_events(
         .map_err(ProjectError::from)?
         .is_some();
     if !known {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     }
     let page = query
         .page()
-        .map_err(|message| ApiFailure(StatusCode::BAD_REQUEST, message))?;
+        .map_err(|message| ApiFailure::new(StatusCode::BAD_REQUEST, message))?;
     // Opening restores the session, closing a turn the server cut off.
     crate::routes::ensure_open(&state, &id).await;
     let Some(log) = state.events.log().cloned() else {
@@ -1349,8 +1950,8 @@ async fn session_events(
         EventsPage::Before { before, limit } => log.events_before(&id, before, limit),
     })
     .await
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-    .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(events))
 }
 
@@ -1361,10 +1962,9 @@ async fn whole_log(state: &AppState, id: &str) -> Result<Vec<SessionEnvelope>, A
         .map_err(ProjectError::from)?
         .is_some();
     if !known {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     }
     let Some(log) = state.events.log().cloned() else {
         return Ok(Vec::new());
@@ -1372,8 +1972,8 @@ async fn whole_log(state: &AppState, id: &str) -> Result<Vec<SessionEnvelope>, A
     let id = id.to_string();
     tokio::task::spawn_blocking(move || log.events_after(&id, 0))
         .await
-        .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .map_err(|e| ApiFailure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+        .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map_err(|e| ApiFailure::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 /// A session's totals for the composer metrics and Statistics view,
@@ -1413,7 +2013,7 @@ async fn compact_session(
             }
             _ => StatusCode::BAD_GATEWAY,
         };
-        ApiFailure(status, err.to_string())
+        ApiFailure::new(status, err.to_string())
     })?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1433,7 +2033,7 @@ async fn undo_message(
             AgentError::UnknownSession => StatusCode::NOT_FOUND,
             _ => StatusCode::CONFLICT,
         };
-        ApiFailure(status, err.to_string())
+        ApiFailure::new(status, err.to_string())
     })?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1449,10 +2049,9 @@ async fn session_transcript(
         .await
         .map_err(ProjectError::from)?
     else {
-        return Err(ApiFailure(
-            StatusCode::NOT_FOUND,
-            "session not found".into(),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, "session not found").code("session_not_found")
+        );
     };
     let events = match state.events.log().cloned() {
         Some(log) => {
@@ -1872,6 +2471,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn documents_are_previewed_as_pages_and_tables() {
+        let (api, _) = start().await;
+        let repo = folders().join("repo");
+        fs::write(repo.join("a.pdf"), crate::documents::tests::tiny_pdf()).unwrap();
+        fs::write(repo.join("b.csv"), "x,y\n1,2\n").unwrap();
+        fs::write(repo.join("c.txt"), "text").unwrap();
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let id = project["id"].as_str().unwrap();
+        let at = |route: &str| format!("{api}/projects/{id}/file/{route}");
+
+        let info: serde_json::Value = reqwest::get(at("pdf?path=a.pdf"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(info["pages"], json!([{ "width": 200, "height": 100 }]));
+        assert_eq!(info["missing_fonts"], json!([]));
+
+        let page = reqwest::get(at("pdf/page?path=a.pdf&page=1&scale=1"))
+            .await
+            .unwrap();
+        assert_eq!(page.status(), StatusCode::OK);
+        assert_eq!(page.headers()["content-type"], "image/png");
+        let missing = reqwest::get(at("pdf/page?path=a.pdf&page=9"))
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        let not_pdf = reqwest::get(at("pdf?path=c.txt")).await.unwrap();
+        assert_eq!(not_pdf.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        let table: serde_json::Value = reqwest::get(at("table?path=b.csv"))
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(table["rows"], json!([["x", "y"], ["1", "2"]]));
+        let not_table = reqwest::get(at("table?path=c.txt")).await.unwrap();
+        assert_eq!(not_table.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        let outside = reqwest::get(at("table?path=../x.csv")).await.unwrap();
+        assert_eq!(outside.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
     async fn raw_files_are_served_only_for_their_viewers() {
         let (api, _) = start().await;
         let repo = folders().join("repo");
@@ -2012,7 +2656,13 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let app = Router::new()
-            .nest("/api", router().merge(crate::settings::router()))
+            .nest(
+                "/api",
+                router()
+                    .merge(crate::settings::router())
+                    .merge(crate::toolsets::router())
+                    .merge(crate::execution::router()),
+            )
             .with_state(state.clone());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         (format!("http://{addr}/api"), state)
@@ -2022,6 +2672,41 @@ mod tests {
         let repo = folders().join("repo");
         let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
         project["id"].as_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn a_chat_in_a_project_starts_with_the_project_s_model() {
+        let (api, state) = start_with_models().await;
+        let folder = services::chat_folders::create(&state.db, "Client A", "Be brief.")
+            .await
+            .unwrap();
+        let smart = api_types::SessionModel {
+            provider: "stub".into(),
+            model: "smart".into(),
+            effort: ReasoningEffort::Max,
+        };
+        services::chat_folders::set_model(&state.db, &folder.id, Some(&smart))
+            .await
+            .unwrap();
+
+        let (status, chat) =
+            post_json(&format!("{api}/chats"), json!({ "folder_id": folder.id })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(chat["model"]["model"], "smart");
+        assert_eq!(chat["chat_folder_id"], folder.id.as_str());
+
+        // A model named in the request wins over the project's.
+        let (_, chosen) = post_json(
+            &format!("{api}/chats"),
+            json!({ "folder_id": folder.id,
+                    "model": { "provider": "stub", "model": "fast", "effort": "low" } }),
+        )
+        .await;
+        assert_eq!(chosen["model"]["model"], "fast");
+
+        // Outside a project the saved default applies.
+        let (_, plain) = post_json(&format!("{api}/chats"), json!({})).await;
+        assert_eq!(plain["model"]["model"], "fast");
     }
 
     #[tokio::test]
@@ -2230,7 +2915,10 @@ mod tests {
 
         let defaults = json!({
             "model": { "provider": "stub", "model": "smart", "effort": "low" },
-            "approval_mode": "full_auto"
+            "approval_mode": "full_auto",
+            "work_mode": "build",
+            "toolsets": null,
+            "docker_image": null
         });
         let (status, saved) = put_json(&format!("{api}/settings/defaults"), defaults.clone()).await;
         assert_eq!(status, StatusCode::OK);
@@ -2273,7 +2961,16 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let (_, got) = get_json(&format!("{api}/settings/defaults")).await;
-        assert_eq!(got, json!({ "model": null, "approval_mode": "ask" }));
+        assert_eq!(
+            got,
+            json!({
+                "model": null,
+                "approval_mode": "ask",
+                "work_mode": "build",
+                "toolsets": null,
+                "docker_image": null,
+            })
+        );
     }
 
     #[tokio::test]
@@ -2352,6 +3049,114 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_session_starts_in_the_default_work_mode_and_can_switch() {
+        let (api, state) = start().await;
+        let id = new_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        assert_eq!(session["work_mode"], "build");
+
+        db::set_setting(
+            &state.db,
+            crate::settings::DEFAULTS,
+            r#"{"model":null,"approval_mode":"ask","work_mode":"plan"}"#,
+        )
+        .await
+        .unwrap();
+        let (_, planning) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let sid = planning["id"].as_str().unwrap().to_string();
+        assert_eq!(planning["work_mode"], "plan");
+        assert_eq!(state.agent.work_mode(&sid), Some(api_types::WorkMode::Plan));
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        assert_eq!(chat["work_mode"], "plan");
+
+        let mut rx = state.events.subscribe();
+        let (status, changed) = put_json(
+            &format!("{api}/sessions/{sid}/work-mode"),
+            json!({ "mode": "build" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(changed["work_mode"], "build");
+        assert_eq!(
+            state.agent.work_mode(&sid),
+            Some(api_types::WorkMode::Build)
+        );
+        let event = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+            .await
+            .unwrap()
+            .unwrap()
+            .event;
+        assert!(matches!(
+            event,
+            SessionEvent::WorkModeChanged {
+                mode: api_types::WorkMode::Build,
+                ..
+            }
+        ));
+        let (status, _) = put_json(
+            &format!("{api}/sessions/nope/work-mode"),
+            json!({ "mode": "plan" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn new_sessions_and_new_repositories_take_the_default_toolsets_and_backend() {
+        let (api, _) = start_with_models().await;
+        let url = format!("{api}/settings/defaults");
+        let (status, refused) = put_json(
+            &url,
+            json!({ "model": null, "approval_mode": "ask", "toolsets": ["nope"] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["code"], "toolset_unknown");
+        let (status, refused) = put_json(
+            &url,
+            json!({ "model": null, "approval_mode": "ask", "docker_image": "rust; rm -rf /" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["code"], "docker_image_invalid");
+        let (status, saved) = put_json(
+            &url,
+            json!({
+                "model": null,
+                "approval_mode": "ask",
+                "toolsets": ["files", "files"],
+                "docker_image": " rust:1.85 ",
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["toolsets"], json!(["files"]));
+        assert_eq!(saved["docker_image"], "rust:1.85");
+
+        let id = new_project(&api).await;
+        let (_, backend) = get_json(&format!("{api}/projects/{id}/execution")).await;
+        assert_eq!(backend["docker_image"], "rust:1.85");
+        let (_, session) = post_json(&format!("{api}/projects/{id}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+        let (_, on) = get_json(&format!("{api}/sessions/{sid}/toolsets")).await;
+        assert_eq!(on["toolsets"], json!(["files"]));
+        let (_, chat) = post_json(&format!("{api}/chats"), json!({})).await;
+        let cid = chat["id"].as_str().unwrap();
+        let (_, on) = get_json(&format!("{api}/sessions/{cid}/toolsets")).await;
+        assert_eq!(on["toolsets"], json!(["files"]));
+
+        // A repository opened before keeps its own choice.
+        put_json(
+            &format!("{api}/projects/{id}/execution"),
+            json!({ "docker_image": null }),
+        )
+        .await;
+        new_project(&api).await;
+        let (_, backend) = get_json(&format!("{api}/projects/{id}/execution")).await;
+        assert_eq!(backend["docker_image"], Value::Null);
+    }
+
+    #[tokio::test]
     async fn a_session_can_change_model_and_an_unusable_choice_changes_nothing() {
         let (api, _) = start_with_models().await;
         let id = new_project(&api).await;
@@ -2400,6 +3205,31 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_named_failure_carries_its_code_and_values() {
+        let failure = ApiFailure::new(StatusCode::NOT_FOUND, "no skill x")
+            .code("skill_not_found")
+            .param("id", "x")
+            .into_response();
+        assert_eq!(failure.status(), StatusCode::NOT_FOUND);
+        let bytes = axum::body::to_bytes(failure.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            body,
+            json!({ "error": "no skill x", "code": "skill_not_found", "params": { "id": "x" } })
+        );
+        let plain = ApiFailure::internal("boom").into_response();
+        let bytes = axum::body::to_bytes(plain.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+            json!({ "error": "boom" })
+        );
     }
 
     #[tokio::test]
@@ -2603,6 +3433,248 @@ mod tests {
         }
         let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
         (project["id"].as_str().unwrap().to_string(), repo)
+    }
+
+    #[tokio::test]
+    async fn a_session_is_checkpointed_at_start_and_on_demand_without_moving_head() {
+        let (api, state) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        let git_out = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        let head = git_out(&["rev-parse", "HEAD"]);
+        let mut rx = state.events.subscribe();
+
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap().to_string();
+        let (status, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+        assert_eq!(list[0]["label"], "Session start");
+        assert_eq!(list[0]["number"], 1);
+        let mut started = false;
+        while let Ok(Ok(item)) =
+            tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv()).await
+        {
+            if let SessionEvent::CheckpointCreated { checkpoint, .. } = item.event {
+                assert_eq!(checkpoint.label, "Session start");
+                started = true;
+                break;
+            }
+        }
+        assert!(started, "the session start checkpoint is in the timeline");
+
+        fs::write(repo.join("a.txt"), "changed\n").unwrap();
+        let (status, point) = post_json(
+            &format!("{api}/sessions/{sid}/checkpoints"),
+            json!({ "label": "Before refactor" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{point}");
+        assert_eq!(point["number"], 2);
+        assert_eq!(point["label"], "Before refactor");
+        let commit = point["commit"].as_str().unwrap();
+        assert_eq!(git_out(&["show", &format!("{commit}:a.txt")]), "changed");
+        assert_eq!(git_out(&["rev-parse", "HEAD"]), head);
+        assert_eq!(git_out(&["status", "--porcelain"]), "M a.txt");
+        let (_, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
+        assert_eq!(list.as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_checkpoint_is_compared_and_restored_only_once_confirmed() {
+        let (api, state) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap().to_string();
+        fs::write(repo.join("a.txt"), "changed\n").unwrap();
+        fs::write(repo.join("b.txt"), "new\n").unwrap();
+
+        let (status, changes) =
+            get_json(&format!("{api}/sessions/{sid}/checkpoints/1/changes")).await;
+        assert_eq!(status, StatusCode::OK, "{changes}");
+        assert_eq!(changes[0]["path"], "a.txt");
+        assert_eq!(changes[0]["change"], "modified");
+        assert!(changes[0]["diff"].as_str().unwrap().contains("+changed"));
+        assert_eq!(changes[1]["change"], "added");
+
+        let restore = format!("{api}/sessions/{sid}/checkpoints/1/restore");
+        let (status, body) = post_json(&restore, json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["code"], "confirm_restore");
+        assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "changed\n");
+
+        let mut rx = state.events.subscribe();
+        let (status, saved) = post_json(&restore, json!({ "confirm": true })).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["number"], 2);
+        assert_eq!(saved["label"], "Before restoring checkpoint 1");
+        assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "a\n");
+        assert!(!repo.join("b.txt").exists());
+        let mut restored = None;
+        while let Ok(Ok(item)) =
+            tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv()).await
+        {
+            if let SessionEvent::CheckpointRestored { number, saved, .. } = item.event {
+                restored = Some((number, saved));
+                break;
+            }
+        }
+        assert_eq!(restored, Some((1, 2)));
+
+        let (status, body) = get_json(&format!("{api}/sessions/{sid}/checkpoints/7/changes")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"].as_str().unwrap().contains("no checkpoint 7"));
+    }
+
+    #[tokio::test]
+    async fn a_session_outside_git_has_no_checkpoints() {
+        let (api, _) = start().await;
+        let pid = new_project(&api).await;
+        let (_, session) = post_json(&format!("{api}/projects/{pid}/sessions"), json!({})).await;
+        let sid = session["id"].as_str().unwrap();
+
+        let (status, list) = get_json(&format!("{api}/sessions/{sid}/checkpoints")).await;
+        assert_eq!((status, list), (StatusCode::OK, json!([])));
+        let (status, body) =
+            post_json(&format!("{api}/sessions/{sid}/checkpoints"), json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"]
+            .as_str()
+            .unwrap()
+            .contains("not a git repository"));
+    }
+
+    #[tokio::test]
+    async fn changed_files_are_listed_staged_and_discarded() {
+        let (api, _) = start().await;
+        let (pid, repo) = git_project(&api).await;
+        fs::write(repo.join("a.txt"), "b\n").unwrap();
+        fs::write(repo.join("new.txt"), "n\n").unwrap();
+
+        let (status, list) = get_json(&format!("{api}/projects/{pid}/git/changes")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().unwrap().len(), 2, "{list}");
+        assert_eq!(list[0]["path"], "a.txt");
+        assert!(list[0]["diff"].as_str().unwrap().contains("+b"));
+
+        let (status, list) = post_json(
+            &format!("{api}/projects/{pid}/git/stage"),
+            json!({ "path": "a.txt", "staged": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list[0]["staged"], true, "{list}");
+
+        let (status, list) = post_json(
+            &format!("{api}/projects/{pid}/git/discard"),
+            json!({ "path": "new.txt" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+        assert!(!repo.join("new.txt").exists());
+
+        let (status, body) = post_json(
+            &format!("{api}/projects/{pid}/git/discard"),
+            json!({ "path": "../outside.txt" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(
+            body["error"].as_str().unwrap().contains("outside"),
+            "{body}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_editor_saves_only_existing_files_inside_the_project() {
+        let (api, _) = start().await;
+        let repo = folders().join("repo");
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+        fs::write(repo.join("a.txt"), "old\n").unwrap();
+
+        let (status, body) = put_json(
+            &format!("{api}/projects/{pid}/file"),
+            json!({ "path": "a.txt", "content": "new\n" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "new\n");
+
+        let (status, _) = put_json(
+            &format!("{api}/projects/{pid}/file"),
+            json!({ "path": "missing.txt", "content": "x" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(!repo.join("missing.txt").exists());
+
+        let (status, _) = put_json(
+            &format!("{api}/projects/{pid}/file"),
+            json!({ "path": "../../escape.txt", "content": "x" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_search_lists_matching_lines_ignoring_case() {
+        let (api, _) = start().await;
+        let repo = folders().join("repo");
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+        fs::create_dir_all(repo.join("src")).unwrap();
+        fs::write(repo.join("src/main.rs"), "fn main() {\n    Hello();\n}\n").unwrap();
+        fs::write(repo.join("bin.dat"), [b'h', 0, b'e']).unwrap();
+
+        let (status, body) = get_json(&format!("{api}/projects/{pid}/search?q=hello")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body,
+            json!({
+                "matches": [{ "path": "src/main.rs", "line": 2, "text": "Hello();" }],
+                "truncated": false
+            })
+        );
+
+        let (status, _) = get_json(&format!("{api}/projects/{pid}/search?q=%20")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_search_covers_the_other_repositories_in_the_workspace() {
+        let (api, state) = start().await;
+        let dir = folders();
+        let (repo, lib) = (dir.join("repo"), dir.join("lib"));
+        fs::create_dir_all(lib.join(".git")).unwrap();
+        let (_, project) = post_json(&format!("{api}/projects"), json!({ "path": repo })).await;
+        let pid = project["id"].as_str().unwrap();
+        let (_, other) = post_json(&format!("{api}/projects"), json!({ "path": lib })).await;
+        let lib_id = other["id"].as_str().unwrap();
+        fs::write(repo.join("app.rs"), "use lib::greet;\n").unwrap();
+        fs::write(lib.join("lib.rs"), "pub fn greet() {}\n").unwrap();
+
+        let members = services::workspaces::set(&state.db, pid, &[lib_id.to_string()])
+            .await
+            .unwrap();
+        assert_eq!(members[0].name, "lib");
+
+        let (status, body) = get_json(&format!("{api}/projects/{pid}/search?q=greet")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body["matches"],
+            json!([
+                { "path": "app.rs", "line": 1, "text": "use lib::greet;" },
+                { "path": "lib.rs", "line": 1, "text": "pub fn greet() {}", "repository": "lib" }
+            ])
+        );
     }
 
     #[tokio::test]
@@ -2964,6 +4036,109 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_fork_through_a_message_ends_before_the_next_one() {
+        let (api, state) = start().await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let sid = sessions[0]["id"].as_str().unwrap();
+        let log = state.events.log().unwrap();
+        let said = |text: &str| SessionEvent::UserMessage {
+            session_id: sid.to_string(),
+            text: text.to_string(),
+            source: MessageSource::Human,
+            images: Vec::new(),
+        };
+        let first = log.append_event(&said("one")).unwrap().unwrap();
+        log.append_event(&said("two")).unwrap();
+
+        let (status, fork) = post_json(
+            &format!("{api}/sessions/{sid}/fork?through={first}"),
+            json!(null),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK);
+        let fid = fork["id"].as_str().unwrap();
+        let (_, events) = get_json(&format!("{api}/sessions/{fid}/events")).await;
+        let texts: Vec<&str> = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|e| e["text"].as_str())
+            .collect();
+        assert_eq!(texts, ["one"]);
+
+        let (status, body) = post_json(
+            &format!("{api}/sessions/{sid}/fork?through=999"),
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"].as_str().unwrap().contains("branch"));
+    }
+
+    #[tokio::test]
+    async fn an_edit_branches_before_the_message_and_another_reply_branches_again() {
+        let (api, state) = start_with(Arc::new(HangModel::default())).await;
+        let (_, sessions) = project_with_sessions(&api, 1).await;
+        let sid = sessions[0]["id"].as_str().unwrap().to_string();
+        let log = state.events.log().unwrap();
+        let said = |text: &str| SessionEvent::UserMessage {
+            session_id: sid.clone(),
+            text: text.to_string(),
+            source: MessageSource::Human,
+            images: Vec::new(),
+        };
+        log.append_event(&said("one")).unwrap();
+        let second = log.append_event(&said("two")).unwrap().unwrap();
+        let typed = |id: &str| -> Vec<String> {
+            log.read(id)
+                .unwrap()
+                .into_iter()
+                .filter_map(|record| match record {
+                    LogRecord::Event {
+                        event: SessionEvent::UserMessage { text, .. },
+                        ..
+                    } => Some(text),
+                    _ => None,
+                })
+                .collect()
+        };
+
+        let Json(edited) = crate::branches::branch(
+            State(state.clone()),
+            Path(sid.clone()),
+            Json(api_types::BranchSessionRequest {
+                seq: second,
+                text: Some("two, edited".into()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_ne!(edited.id, sid);
+        assert_eq!(typed(&edited.id), ["one", "two, edited"]);
+        assert_eq!(typed(&sid), ["one", "two"], "the original stays");
+
+        let Json(again) = crate::branches::branch(
+            State(state.clone()),
+            Path(sid.clone()),
+            Json(api_types::BranchSessionRequest {
+                seq: second,
+                text: None,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(typed(&again.id), ["one", "two"]);
+
+        let Json(group) = crate::branches::branches(State(state.clone()), Path(again.id.clone()))
+            .await
+            .unwrap();
+        let ids: Vec<_> = group.iter().map(|b| b.session_id.as_str()).collect();
+        assert_eq!(ids, [sid.as_str(), edited.id.as_str(), again.id.as_str()]);
+        assert_eq!(group[1].seq, Some(second));
+    }
+
+    #[tokio::test]
     async fn a_fork_copies_the_history_under_its_own_id() {
         let (api, state) = start().await;
         let (project_id, sessions) = project_with_sessions(&api, 1).await;
@@ -3292,6 +4467,7 @@ mod tests {
             turn: 1,
             quick_answer: false,
             agent: None,
+            search_mode: None,
         });
         state.events.publish(SessionEvent::StepEnded {
             session_id: id.into(),
@@ -3526,6 +4702,50 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_palette_search_groups_and_ranks_chats_sessions_and_projects() {
+        let (api, _state) = start_with(Arc::new(HangModel::default())).await;
+        let (project_id, sessions) = project_with_sessions(&api, 2).await;
+        for (session, title) in sessions.iter().zip(["Fix the login bug", "Login"]) {
+            let id = session["id"].as_str().unwrap();
+            reqwest::Client::new()
+                .patch(format!("{api}/sessions/{id}"))
+                .json(&json!({ "title": title }))
+                .send()
+                .await
+                .unwrap();
+        }
+
+        let (status, found) = get_json(&format!("{api}/search?q=login")).await;
+        assert_eq!(status, StatusCode::OK);
+        let groups = found["groups"].as_array().unwrap();
+        let session_group = groups.iter().find(|g| g["kind"] == "session").unwrap();
+        let titles: Vec<_> = session_group["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| h["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(titles, ["Login", "Fix the login bug"]);
+        let path = session_group["hits"][0]["path"].as_str().unwrap();
+        assert!(path.starts_with(&format!("/repositories/{project_id}/sessions/")));
+
+        let (_, nothing) = get_json(&format!("{api}/search?q=zzzz")).await;
+        assert_eq!(nothing["groups"].as_array().unwrap().len(), 0);
+
+        let (_, recent) = get_json(&format!("{api}/search")).await;
+        let kinds: Vec<_> = recent["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|g| g["kind"].as_str().unwrap())
+            .collect();
+        assert!(
+            kinds.contains(&"session") && kinds.contains(&"project"),
+            "{kinds:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn the_last_message_is_undone_on_request_and_the_reason_given_when_not() {
         let (api, state) = start_with(Arc::new(ReportsUsage(api_types::Usage::default()))).await;
         let (_, sessions) = project_with_sessions(&api, 1).await;
@@ -3719,7 +4939,10 @@ mod tests {
         let (api, _) = start().await;
         let (status, body) = get_json(&format!("{api}/sessions/nope/events")).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(body, json!({ "error": "session not found" }));
+        assert_eq!(
+            body,
+            json!({ "error": "session not found", "code": "session_not_found" })
+        );
     }
 
     #[tokio::test]
@@ -4052,7 +5275,14 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
 
         for escape in ["..%2F..%2Fetc%2Fpasswd", "%2Fetc%2Fpasswd"] {
-            for route in ["file", "file/raw", "file/office-pdf", "file/applications"] {
+            for route in [
+                "file",
+                "file/raw",
+                "file/office-pdf",
+                "file/applications",
+                "file/pdf",
+                "file/table",
+            ] {
                 let (status, _) = get_json(&format!("{session}/{route}?path={escape}")).await;
                 assert_eq!(status, StatusCode::BAD_REQUEST, "{route}?path={escape}");
             }

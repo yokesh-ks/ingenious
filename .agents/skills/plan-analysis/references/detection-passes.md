@@ -74,15 +74,15 @@ principle number and the rule. Common checks:
 
 | Principle | Look for |
 | --- | --- |
-| I | A feature with no `docs/PRD.md` section; scope added beyond the referenced PRD section; a desktop app, terminal UI or editor extension as a delivery surface. |
+| I | A feature with no `docs/PRD.md` section; scope added beyond the referenced PRD section; a delivery surface that `docs/PRD.md` does not name, or a terminal UI or editor extension as one. |
 | II | A plan that starts application code before the spec and plan are approved. |
 | IV | A step where an agent approves or merges its own work. |
 | V | Copied third-party code or text with no licence file or `NOTICE` entry. |
 | VI | A project skill outside `.agents/skills/`, or rules placed in tool-specific wiring. |
 | VII | AI attribution (`Co-Authored-By` an AI, "Generated with", an AI as author); a competing product named in product docs; a verification gate or evidence report described in product docs. |
-| VIII | A new language, service, datastore or runtime dependency not in PRD §8 with no simpler option recorded. |
+| VIII | A new language, service, datastore or runtime dependency outside the stacks Principle VIII names with no simpler option recorded; a new surface framework with no ADR. |
 
-SHOULD rules (such as VIII's second bullet) give MEDIUM findings, not
+SHOULD rules (such as VIII's last bullet) give MEDIUM findings, not
 CRITICAL.
 
 Example: `Commit each step with a Co-Authored-By: Claude … trailer`

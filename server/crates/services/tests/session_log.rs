@@ -372,3 +372,103 @@ fn a_remote_session_s_log_is_kept_and_adopted_without_file_baselines() {
     assert!(log.copy("l1").unwrap().is_none());
     let _ = fs::remove_dir_all(path);
 }
+
+fn said(session: &str, text: &str, source: api_types::MessageSource) -> SessionEvent {
+    SessionEvent::UserMessage {
+        session_id: session.into(),
+        text: text.into(),
+        source,
+        images: Vec::new(),
+    }
+}
+
+#[test]
+fn a_fork_through_a_message_keeps_its_reply_and_stops_at_the_next_turn() {
+    use api_types::MessageSource::{Human, Steering};
+    let log = SessionLog::open(dir()).unwrap();
+    let first = log.append_event(&said("a", "one", Human)).unwrap().unwrap();
+    log.append(
+        "a",
+        &LogRecord::Message {
+            message: json!({"role":"user","content":"one"}),
+        },
+    )
+    .unwrap();
+    log.append_event(&output("a", "reply")).unwrap();
+    log.append_event(&said("a", "also", Steering)).unwrap();
+    log.append_event(&said("a", "two", Human)).unwrap();
+    log.append_event(&output("a", "second reply")).unwrap();
+
+    log.fork("a", "b", Some(first)).unwrap();
+
+    let texts: Vec<String> = log
+        .read("b")
+        .unwrap()
+        .into_iter()
+        .filter_map(|record| match record {
+            LogRecord::Event { event, .. } => match event {
+                SessionEvent::UserMessage {
+                    text, session_id, ..
+                } => {
+                    assert_eq!(session_id, "b");
+                    Some(text)
+                }
+                SessionEvent::Output { chunk, .. } => Some(chunk),
+                _ => None,
+            },
+            LogRecord::Message { .. } => Some("message".into()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, ["one", "message", "reply", "also"]);
+    log.fork("a", "c", None).unwrap();
+    assert_eq!(log.read("c").unwrap().len(), 6);
+}
+
+#[test]
+fn a_branch_before_a_message_keeps_what_came_before_it() {
+    use api_types::MessageSource::Human;
+    let log = SessionLog::open(dir()).unwrap();
+    log.append_event(&said("a", "one", Human)).unwrap();
+    log.append(
+        "a",
+        &LogRecord::Message {
+            message: json!({"role":"user","content":"one"}),
+        },
+    )
+    .unwrap();
+    log.append_event(&output("a", "reply")).unwrap();
+    let second = log.append_event(&said("a", "two", Human)).unwrap().unwrap();
+    log.append_event(&output("a", "second reply")).unwrap();
+
+    log.fork_before("a", "b", second).unwrap();
+    let kept: Vec<String> = log
+        .read("b")
+        .unwrap()
+        .into_iter()
+        .filter_map(|record| match record {
+            LogRecord::Event { event, .. } => match event {
+                SessionEvent::UserMessage { text, .. } => Some(text),
+                SessionEvent::Output { chunk, .. } => Some(chunk),
+                _ => None,
+            },
+            LogRecord::Message { .. } => Some("message".into()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kept, ["one", "message", "reply"]);
+
+    let first = log
+        .read("a")
+        .unwrap()
+        .into_iter()
+        .find_map(|record| match record {
+            LogRecord::Event { seq, .. } => Some(seq),
+            _ => None,
+        });
+    log.fork_before("a", "c", first.unwrap()).unwrap();
+    assert!(
+        log.read("c").unwrap().is_empty(),
+        "nothing before the first message"
+    );
+}

@@ -53,11 +53,21 @@ pub fn router() -> Router<Arc<AppState>> {
 /// Loads the plugins and starts every saved MCP server, without waiting
 /// for the servers.
 pub async fn load(state: &AppState) {
-    state.agent.load_plugins().await;
+    load_plugins(state).await;
     for saved in saved_servers(&state.db).await {
         let config = config(state, &saved).await;
         state.agent.extensions().start_mcp(config);
     }
+}
+
+/// Loads the plugins folder's plugins and the plugins installed as
+/// packages that may load (#525): switched on, every permission granted,
+/// and passing an integrity check against what was installed.
+pub async fn load_plugins(state: &AppState) -> Vec<PluginStatus> {
+    let dir = services::packages::installed_dir();
+    let packages = crate::plugin_catalogue::loadable_plugins(&state.db, &dir).await;
+    state.agent.extensions().set_package_plugins(packages);
+    state.agent.load_plugins().await
 }
 
 fn describe_plugin(plugin: PluginStatus) -> Plugin {
@@ -78,6 +88,11 @@ fn describe_plugin(plugin: PluginStatus) -> Plugin {
                 models: p.models,
             })
             .collect(),
+        permissions: plugin.permissions,
+        package: plugin
+            .package
+            .map(|(id, version)| format!("{id}@{version}")),
+        hooks: u32::try_from(plugin.hooks).unwrap_or(u32::MAX),
     }
 }
 
@@ -97,7 +112,7 @@ fn plugin_list(state: &AppState, plugins: Vec<PluginStatus>) -> PluginList {
 /// server, so a changed one is used from the next request. One that fails
 /// keeps its earlier version in use and says why.
 async fn reload(State(state): State<Arc<AppState>>) -> Json<ReloadedExtensions> {
-    let plugins = state.agent.load_plugins().await;
+    let plugins = load_plugins(&state).await;
     // Held throughout, so a server removed meanwhile is not started again.
     let _saving = SAVING.lock().await;
     let saved = saved_servers(&state.db).await;
@@ -409,10 +424,11 @@ async fn update_mcp(
     let saved = {
         let _saving = SAVING.lock().await;
         let mut servers = saved_servers(&state.db).await;
-        let slot = servers
-            .iter_mut()
-            .find(|s| s.id == id)
-            .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, format!("no MCP server {id}")))?;
+        let slot = servers.iter_mut().find(|s| s.id == id).ok_or_else(|| {
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("no MCP server {id}"))
+                .code("mcp_server_not_found")
+                .param("id", id.to_string())
+        })?;
         slot.secrets = store_secrets(&state, &id, &request.secrets, &slot.secrets).await?;
         slot.name = request.name;
         slot.transport = request.transport;
@@ -436,10 +452,11 @@ async fn remove_mcp(
     let _saving = SAVING.lock().await;
     let mut servers = saved_servers(&state.db).await;
     let Some(at) = servers.iter().position(|s| s.id == id) else {
-        return Err(ApiFailure::new(
-            StatusCode::NOT_FOUND,
-            format!("no MCP server {id}"),
-        ));
+        return Err(
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("no MCP server {id}"))
+                .code("mcp_server_not_found")
+                .param("id", id.to_string()),
+        );
     };
     let removed = servers.remove(at);
     save_servers(&state.db, &servers).await?;

@@ -1,0 +1,78 @@
+---
+// A command in a box with a button that copies it. Without the clipboard
+// the button selects the command so it can be copied by hand.
+interface Props {
+  command: string;
+  label: string;
+}
+
+const { command, label } = Astro.props;
+---
+
+<div class="copy-command">
+  <code>{command}</code>
+  <button type="button" data-copy={command} aria-label={label}>Copy</button>
+  <span class="status" role="status" aria-live="polite"></span>
+</div>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+    button.addEventListener("click", async () => {
+      const box = button.closest(".copy-command");
+      const status = box?.querySelector<HTMLElement>(".status");
+      const code = box?.querySelector("code");
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy ?? "");
+        if (status) status.textContent = "Copied to the clipboard.";
+      } catch {
+        if (code) window.getSelection()?.selectAllChildren(code);
+        if (status) status.textContent = "Selected. Press Ctrl+C or Command+C to copy.";
+      }
+    });
+  }
+</script>
+
+<style>
+  .copy-command {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--iron);
+    color: var(--on-iron);
+    border-radius: var(--radius-lg);
+  }
+  code {
+    font-size: 1.0625rem;
+  }
+  code::before {
+    content: "$ ";
+    color: var(--on-iron-muted);
+  }
+  button {
+    min-height: var(--control-md);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--on-iron-muted);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--on-iron);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--iron-raised);
+  }
+  button:focus-visible {
+    outline-color: var(--on-iron);
+  }
+  .status {
+    flex-basis: 100%;
+    color: var(--on-iron-muted);
+    font-size: 0.875rem;
+  }
+  .status:empty {
+    display: none;
+  }
+</style>

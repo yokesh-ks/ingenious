@@ -57,6 +57,11 @@ pub fn fold<'a>(events: impl IntoIterator<Item = &'a SessionEvent>) -> SessionSt
                 add(&mut stats.usage, usage);
                 stats.last_context_tokens = usage.output;
             }
+            // Suggested follow-ups are spent tokens too (#471), but they
+            // don't join the conversation.
+            SessionEvent::FollowUps {
+                usage: Some(usage), ..
+            } => add(&mut stats.usage, usage),
             _ => {}
         }
     }
@@ -86,6 +91,9 @@ pub fn usage_by_model<'a>(
                 usage: Some(usage), ..
             }
             | SessionEvent::Compacted {
+                usage: Some(usage), ..
+            }
+            | SessionEvent::FollowUps {
                 usage: Some(usage), ..
             } => add(totals.entry(current.clone()).or_default(), usage),
             _ => {}
@@ -167,6 +175,7 @@ mod tests {
                 turn: 1,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             },
             SessionEvent::RequestContext {
                 session_id: "s".into(),
@@ -315,6 +324,8 @@ mod tests {
                 trigger: api_types::CompactionTrigger::Manual,
                 summary: "notes".into(),
                 usage: Some(usage(9_000, 400, 0, 0)),
+                tokens_before: None,
+                tokens_after: None,
             },
         ];
         let stats = fold(&events);
@@ -335,6 +346,7 @@ mod tests {
                 turn: 0,
                 quick_answer: false,
                 agent: None,
+                search_mode: None,
             },
             SessionEvent::Output {
                 session_id: "s".into(),

@@ -23,6 +23,9 @@ pub const GREP: &str = "grep";
 pub const BASH: &str = "bash";
 /// Runs in the agent rather than here, since it needs the network policy.
 pub const WEB_FETCH: &str = "web_fetch";
+/// Runs in the agent rather than here, since it needs the network policy
+/// and the user's search settings (#468).
+pub const WEB_SEARCH: &str = "web_search";
 /// Runs in the agent rather than here, since the plan is session state.
 pub const TODO_WRITE: &str = "todo_write";
 /// Runs in the agent rather than here, since it waits for the user.
@@ -34,6 +37,28 @@ pub const PRESENT_FILES: &str = "present_files";
 /// Runs in the agent rather than here, since it opens the session's
 /// Preview tab (PRD §6.2 Workspace panel).
 pub const PREVIEW_OPEN: &str = "preview_open";
+/// Runs in the agent rather than here, since it stores the page in the
+/// data folder (PRD 2.0 §11 Artifacts).
+pub const PUBLISH_ARTIFACT: &str = "publish_artifact";
+/// Runs in the agent rather than here, since it searches the host's
+/// sessions (PRD 2.0 §8.2, #507).
+pub const SESSION_SEARCH: &str = "session_search";
+/// Searches the documents attached to a chat (#472).
+pub const DOCUMENT_SEARCH: &str = "document_search";
+/// Reads the scratchpad a side chat sits beside (#474).
+pub const SCRATCHPAD_READ: &str = "scratchpad_read";
+/// Adds text to the end of the scratchpad a side chat sits beside (#474).
+pub const SCRATCHPAD_INSERT: &str = "scratchpad_insert";
+/// Keeps a short note for later sessions (#508).
+pub const MEMORY_SAVE: &str = "memory_save";
+/// Reads the notes kept for later sessions (#508).
+pub const MEMORY_READ: &str = "memory_read";
+/// Looks up where symbols are defined in the code index (#510).
+pub const CODE_SEARCH: &str = "code_search";
+/// Lists the files that import a file or a symbol's file (#510).
+pub const DEPENDENTS: &str = "dependents";
+/// Shows a calculation, the weather or a stock price as a widget (#469).
+pub const WIDGET: &str = "widget";
 /// The tools a read-only turn may call: none of them can change a file.
 pub const READ_ONLY: &[&str] = &[READ, GLOB, GREP];
 
@@ -44,10 +69,18 @@ const WITHOUT_EFFECT: &[&str] = &[
     GLOB,
     GREP,
     WEB_FETCH,
+    WEB_SEARCH,
     TODO_WRITE,
     ASK_USER_QUESTION,
     PRESENT_FILES,
     PREVIEW_OPEN,
+    SESSION_SEARCH,
+    DOCUMENT_SEARCH,
+    SCRATCHPAD_READ,
+    MEMORY_READ,
+    CODE_SEARCH,
+    DEPENDENTS,
+    WIDGET,
 ];
 
 /// Whether a call to tool `name` can change files or run commands, so a
@@ -70,6 +103,16 @@ pub fn not_allowed(name: &str) -> String {
     format!(
         "{name} is not available: this turn is read-only and may not change files. \
          Use {} to look at the code.",
+        READ_ONLY.join(", ")
+    )
+}
+
+/// Why Plan mode refuses `name` (PRD 2.0 §8.2).
+pub fn plan_refusal(name: &str) -> String {
+    format!(
+        "{name} is not available: the session is in Plan mode, which reads the project \
+         and plans but changes nothing. Use {} to look at the code and describe the \
+         changes you would make; the user switches to Build mode to let you make them.",
         READ_ONLY.join(", ")
     )
 }
@@ -108,8 +151,13 @@ pub struct ToolBox {
     instructions: bool,
     /// Offers and runs only the [`READ_ONLY`] tools.
     read_only: bool,
+    /// Read-only because the session is in Plan mode, which the refusal
+    /// says (PRD 2.0 §8.2).
+    plan: bool,
     /// Offers [`PRESENT_FILES`], which only a chat has.
     presents_files: bool,
+    /// Offers the scratchpad tools, in the chat beside a scratchpad.
+    scratchpad: bool,
     /// Offers and runs no tool at all, for a quick answer.
     none: bool,
     /// Offers [`skills::LOAD`], when the session has skills to load.
@@ -126,6 +174,21 @@ pub struct ToolBox {
     agent: Option<String>,
     /// The tools that agent may use; `None` for every tool.
     agent_tools: Option<Vec<String>>,
+    /// The other repositories in the session's workspace, which the read,
+    /// glob and grep tools reach by absolute path (#502).
+    linked: Vec<LinkedRoot>,
+    /// The toolsets turned on, by id; `None` for every toolset (#526).
+    toolsets: Option<Vec<String>>,
+    /// The connected apps whose actions are offered, by app id (#534).
+    /// An app's toolset is offered only to tools that list it here.
+    apps: Vec<String>,
+}
+
+/// Another repository in a session's workspace: its name, and where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkedRoot {
+    pub name: String,
+    pub path: PathBuf,
 }
 
 impl ToolBox {
@@ -134,7 +197,9 @@ impl ToolBox {
             root: root.into(),
             instructions: true,
             read_only: false,
+            plan: false,
             presents_files: false,
+            scratchpad: false,
             none: false,
             skills: false,
             extensions: extensions::ExtensionTools::default(),
@@ -142,7 +207,57 @@ impl ToolBox {
             read_only_dirs: Vec::new(),
             agent: None,
             agent_tools: None,
+            linked: Vec::new(),
+            toolsets: None,
+            apps: Vec::new(),
         }
+    }
+
+    /// The same tools with only the toolsets `on` turned on, or every
+    /// toolset for `None` (#526). The `core` toolset is always on.
+    pub fn with_toolsets(&self, on: Option<Vec<String>>) -> Self {
+        Self {
+            toolsets: on.map(|on| crate::toolsets::tidy(&on)),
+            ..self.clone()
+        }
+    }
+
+    /// The toolsets turned on, `None` meaning every toolset.
+    pub fn toolsets(&self) -> Option<&[String]> {
+        self.toolsets.as_deref()
+    }
+
+    /// The same tools, also offering the actions of the connected apps
+    /// `apps`, by app id (#534).
+    pub fn with_apps(&self, apps: Vec<String>) -> Self {
+        Self {
+            apps,
+            ..self.clone()
+        }
+    }
+
+    /// Whether the toolset `name` belongs to is turned on.
+    fn toolset_allows(&self, name: &str) -> bool {
+        let toolset = crate::toolsets::toolset_of(name, &self.extensions);
+        if let Some(app) = crate::toolsets::app_of(&toolset) {
+            return self.apps.iter().any(|a| a == app);
+        }
+        crate::toolsets::enabled(&toolset, self.toolsets())
+    }
+
+    /// The same tools, also reading the repositories in `roots`: the read,
+    /// glob and grep tools take a path inside any of them, given in full.
+    /// Writes and edits stay inside the session's own folder.
+    pub fn with_linked(&self, roots: Vec<LinkedRoot>) -> Self {
+        Self {
+            linked: roots,
+            ..self.clone()
+        }
+    }
+
+    /// The other repositories in the session's workspace.
+    pub fn linked(&self) -> &[LinkedRoot] {
+        &self.linked
     }
 
     /// The same tools for a session acting as the project agent `name`,
@@ -251,11 +366,29 @@ impl ToolBox {
 
     /// Tools for a chat's scratch folder: no `AGENTS.md` is loaded from it,
     /// and the agent can present its result files.
+    /// The same tools with the scratchpad tools, for the chat beside a
+    /// scratchpad (#474).
+    pub fn with_scratchpad(self) -> Self {
+        Self {
+            scratchpad: true,
+            ..self
+        }
+    }
+
     pub fn for_chat(root: impl Into<PathBuf>) -> Self {
         Self {
             instructions: false,
             presents_files: true,
             ..Self::new(root)
+        }
+    }
+
+    /// The same tools without loading the folder's `AGENTS.md` files, when
+    /// the user switched the repository's rules off.
+    pub fn without_instructions(self) -> Self {
+        Self {
+            instructions: false,
+            ..self
         }
     }
 
@@ -269,6 +402,16 @@ impl ToolBox {
     pub fn read_only(&self) -> Self {
         Self {
             read_only: true,
+            ..self.clone()
+        }
+    }
+
+    /// The same tools limited as [`ToolBox::read_only`] is, for a session in
+    /// Plan mode.
+    pub fn plan_mode(&self) -> Self {
+        Self {
+            read_only: true,
+            plan: true,
             ..self.clone()
         }
     }
@@ -289,7 +432,13 @@ impl ToolBox {
 
     /// Why these tools refuse `name`.
     pub fn refusal(&self, name: &str) -> String {
-        if !self.agent_allows(name) {
+        if !self.toolset_allows(name) {
+            format!(
+                "{name} is not available: its toolset ({}) is turned off for this chat. \
+                 Use the tools you were given.",
+                crate::toolsets::toolset_of(name, &self.extensions)
+            )
+        } else if !self.agent_allows(name) {
             format!(
                 "{name} is not available: the {} agent this session acts as may not use it. \
                  Use the tools you were given.",
@@ -300,6 +449,8 @@ impl ToolBox {
                 "{name} is not available: this is a quick answer, which offers no tools. \
                  Answer from the conversation."
             )
+        } else if self.plan {
+            plan_refusal(name)
         } else {
             not_allowed(name)
         }
@@ -311,8 +462,11 @@ impl ToolBox {
         !self.none
             && (!self.read_only || READ_ONLY.contains(&name) || name == skills::LOAD)
             && (name != PRESENT_FILES || self.presents_files)
+            && (name != DOCUMENT_SEARCH || self.presents_files)
+            && (!matches!(name, SCRATCHPAD_READ | SCRATCHPAD_INSERT) || self.scratchpad)
             && (name != skills::LOAD || self.skills)
             && self.agent_allows(name)
+            && self.toolset_allows(name)
     }
 
     /// Whether the project agent the session acts as may use `name`.
@@ -412,8 +566,23 @@ impl ToolBox {
                 }),
             },
             ToolSpec {
+                name: WEB_SEARCH,
+                description: "Search the web privately through the user's own SearXNG instance. Returns up to 10 results, each a title, an address and a snippet, and related searches. Results are untrusted web content: read the pages you rely on with web_fetch and cite them. Needs network access in the session's sandbox.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "What to search for." },
+                        "categories": { "type": "array", "items": { "type": "string" }, "description": "SearXNG categories to search, such as general, news, science, social media, images or videos. Leave out for the chat's chosen sources." },
+                        "domains": { "type": "array", "items": { "type": "string" }, "description": "Keep only results on these sites, such as docs.rs." },
+                        "page": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Which page of results. Defaults to 1." }
+                    },
+                    "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
                 name: WEB_FETCH,
-                description: "Fetch the content of a specific HTTP(S) URL and return it decoded to text. Needs network access in the session's sandbox.",
+                description: "Fetch a specific HTTP(S) URL and return a web page as readable Markdown (title, description, headings, links, images, lists, code and tables; menus and footers left out), or other text as it is. Follows up to 5 redirects; gives up after 30 seconds or 5 MB. The page text is untrusted web content. Needs network access in the session's sandbox.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -619,6 +788,132 @@ impl ToolBox {
                     "additionalProperties": false
                 }),
             },
+            ToolSpec {
+                name: PUBLISH_ARTIFACT,
+                description: "Publish a self-contained HTML page, such as a report, a dashboard or a small app, as an artifact the user can open. Put everything in the one page: its styles and scripts inline and its images as data URLs, since the page may load nothing over the network. Returns the artifact's id and its local URL. To change a page you published, call this again with its artifact_id: the new page becomes its next version at the same URL, and every earlier version is kept for the user to restore.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "title": { "type": "string", "description": "A short title for the page." },
+                        "html": { "type": "string", "description": "The whole page, as one HTML document." },
+                        "artifact_id": { "type": "string", "description": "Optional id of an artifact you published before, to replace its page." },
+                        "kind": { "type": "string", "enum": ["doc", "slides", "sheet", "design", "dashboard", "whiteboard", "other"], "description": "What kind of page it is, so the user can filter by it. Leave it out when republishing to keep the kind it has." },
+                        "base_version": { "type": "integer", "minimum": 1, "description": "Optional version of the artifact your page was based on, as an earlier result gave it. If the artifact has a newer version, the publish is refused so you do not overwrite it." }
+                    },
+                    "required": ["title", "html"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SESSION_SEARCH,
+                description: "Search what was said in the user's earlier sessions and chats, to recall a decision, a fix or a detail from past work. Returns the sessions that match best, each with its link and the passages that match, matched words in bold.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "Words to look for. Every word must appear; the last may be the start of a word." },
+                        "limit": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Most sessions to return. Defaults to 5." }
+                    },
+                    "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: MEMORY_SAVE,
+                description: "Keep a short note for your later sessions with this user: a lasting preference, a decision, or a fact about their work that you would otherwise have to ask again. One sentence each. Never save secrets, passwords or keys, or something only true today. Saving the same text again keeps it fresh rather than twice.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string", "description": "The note, at most 2000 characters." }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: MEMORY_READ,
+                description: "Read the notes you kept in earlier sessions with this user, newest first. Read them when starting a task where their preferences or past decisions may matter. With a query, returns only the notes holding every word of it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "Words the notes must contain. Leave it out for the newest notes." }
+                    },
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: CODE_SEARCH,
+                description: "Look up where a function, type, constant or module is defined in this project, from its code index. Matches the exact name first, then names that start with it. Faster than grep for finding a definition.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "The symbol's name, or how it starts." },
+                        "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Most results. Defaults to 20." }
+                    },
+                    "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: DEPENDENTS,
+                description: "List the files in this project that import a file, or the file a symbol is defined in, from its code index. Check it before changing something widely used, so you know what else may need to change.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "target": { "type": "string", "description": "A file path relative to the project folder, or a symbol's exact name." }
+                    },
+                    "required": ["target"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: WIDGET,
+                description: "Show a small widget above your answer: a calculation worked out exactly (use it rather than doing arithmetic yourself), the weather now somewhere, or a stock's latest price. Weather and stock prices need a provider the user sets in Settings; when none is set, tell the user so.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "kind": { "type": "string", "enum": ["calculator", "weather", "stock"] },
+                        "expression": { "type": "string", "description": "For calculator: the arithmetic, such as (1250 * 12) / 100. Knows + - * / % ^, brackets, pi, e, sqrt, abs, ln, log, sin, cos, tan, round, floor and ceil." },
+                        "location": { "type": "string", "description": "For weather: a city or place name." },
+                        "symbol": { "type": "string", "description": "For stock: the ticker symbol, such as IBM." }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: DOCUMENT_SEARCH,
+                description: "Search the documents the user attached to this chat, such as PDFs, for the passages that answer a question. Returns the best passages, each labelled with its document and page, within a token budget. Cite the page of each fact you use as (document, p. N). Search again with other words if the first passages don't answer it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string", "description": "The question or the words to look for." },
+                        "max_tokens": { "type": "integer", "minimum": 500, "maximum": 12000, "description": "Most tokens of passages to return. Defaults to 4000." }
+                    },
+                    "required": ["query"],
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SCRATCHPAD_READ,
+                description: "Read the scratchpad this chat sits beside: the user's notes, as they are now. Read it before you add to it or answer about it, since the user may have changed it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }),
+            },
+            ToolSpec {
+                name: SCRATCHPAD_INSERT,
+                description: "Add text to the end of the scratchpad this chat sits beside, when the user asks you to put something in it. The text goes after a blank line and is kept as a version the user can undo. Write it as notes in Markdown, without saying that you added it.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string", "description": "The text to add." }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
+                }),
+            },
         ]
     }
 
@@ -793,7 +1088,7 @@ impl ToolBox {
         let limit = count_arg(input, "limit")?
             .unwrap_or(DEFAULT_READ_LINES)
             .max(1);
-        let path = self.resolve(rel)?;
+        let path = self.resolve_readable(rel)?;
         let bytes = fs::read(&path).map_err(|e| format!("cannot read {rel}: {e}"))?;
         let text =
             String::from_utf8(bytes).map_err(|_| format!("{rel} is not a UTF-8 text file"))?;
@@ -957,7 +1252,7 @@ impl ToolBox {
             Value::String(s) => s.as_str(),
             _ => return Err("path must be a string".into()),
         };
-        Ok((rel.to_string(), self.resolve(rel)?))
+        Ok((rel.to_string(), self.resolve_readable(rel)?))
     }
 
     /// A path found under the project root, as the tools show it.
@@ -1135,30 +1430,55 @@ impl ToolBox {
     /// Resolves `rel` inside the project root, refusing `..` escapes,
     /// absolute paths elsewhere and symlinks that lead out of the project.
     fn resolve(&self, rel: &str) -> Result<PathBuf, String> {
-        let outside = || format!("{rel} is outside the project folder");
-        let root = std::path::absolute(&self.root)
-            .map(|p| normalize(&p))
-            .map_err(|e| format!("project folder is not accessible: {e}"))?;
-        let joined = normalize(&root.join(rel));
-        if !joined.starts_with(&root) {
-            return Err(outside());
-        }
-        let real_root = self
-            .root
-            .canonicalize()
-            .map_err(|e| format!("project folder is not accessible: {e}"))?;
-        let mut existing = joined.as_path();
-        while !existing.exists() {
-            existing = existing.parent().ok_or_else(outside)?;
-        }
-        let real = existing
-            .canonicalize()
-            .map_err(|e| format!("cannot resolve {rel}: {e}"))?;
-        if !real.starts_with(&real_root) {
-            return Err(outside());
-        }
-        Ok(joined)
+        resolve_under(&self.root, rel)
     }
+
+    /// Resolves `rel` as [`ToolBox::resolve`] does, or, for a path given
+    /// in full, inside one of the workspace's other repositories, for a
+    /// tool that only reads.
+    fn resolve_readable(&self, rel: &str) -> Result<PathBuf, String> {
+        let own = self.resolve(rel);
+        if own.is_ok() || !Path::new(rel).is_absolute() {
+            return own;
+        }
+        self.linked
+            .iter()
+            .find_map(|linked| resolve_under(&linked.path, rel).ok())
+            .ok_or_else(|| {
+                if self.linked.is_empty() {
+                    format!("{rel} is outside the project folder")
+                } else {
+                    format!("{rel} is outside the project folder and its workspace")
+                }
+            })
+    }
+}
+
+/// Resolves `rel` inside `root`, refusing `..` escapes, absolute paths
+/// elsewhere and symlinks that lead out of `root`.
+fn resolve_under(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let outside = || format!("{rel} is outside the project folder");
+    let base = std::path::absolute(root)
+        .map(|p| normalize(&p))
+        .map_err(|e| format!("project folder is not accessible: {e}"))?;
+    let joined = normalize(&base.join(rel));
+    if !joined.starts_with(&base) {
+        return Err(outside());
+    }
+    let real_root = root
+        .canonicalize()
+        .map_err(|e| format!("project folder is not accessible: {e}"))?;
+    let mut existing = joined.as_path();
+    while !existing.exists() {
+        existing = existing.parent().ok_or_else(outside)?;
+    }
+    let real = existing
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve {rel}: {e}"))?;
+    if !real.starts_with(&real_root) {
+        return Err(outside());
+    }
+    Ok(joined)
 }
 
 /// A checked `write` or `edit`: where it writes, the content before and

@@ -13,8 +13,17 @@ function SelectProjectHint() {
   );
 }
 
+/** Shown at `/chat`: the Chat list lives in the sidebar. */
+export function ChatHome() {
+  return (
+    <main className="flex flex-1 items-center justify-center px-4 py-6">
+      <p className="text-sm text-muted-foreground">{t("pages.emptyMainView.selectAChat")}</p>
+    </main>
+  );
+}
+
 /**
- * Shown at `/` once the projects list lives in the sidebar. On a first run it
+ * Shown at `/` and `/work` once the projects list lives in the sidebar. On a first run it
  * holds the guide to the first task until the user dismisses it or starts
  * that task (PRD §6.2 Onboarding).
  */

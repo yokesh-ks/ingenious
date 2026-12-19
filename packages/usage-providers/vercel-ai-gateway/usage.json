@@ -1,0 +1,21 @@
+{
+  "provider": "vercel",
+  "name": "Vercel AI Gateway",
+  "kind": "credits",
+  "key_provider": "vercel",
+  "base_url": "https://ai-gateway.vercel.sh/v1",
+  "path": "/credits",
+  "meters": [
+    {
+      "label": "token_pass",
+      "limit": "/token_pass/granted",
+      "remaining": "/token_pass/remaining",
+      "resets_at": "/token_pass/resets_at",
+      "optional": true
+    }
+  ],
+  "balances": [
+    { "label": "balance", "amount": "/balance", "currency": "USD" },
+    { "label": "spent", "amount": "/total_used", "currency": "USD" }
+  ]
+}

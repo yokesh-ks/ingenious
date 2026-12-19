@@ -1,0 +1,215 @@
+---
+import Base from "../layouts/Base.astro";
+import CopyCommand from "../components/CopyCommand.astro";
+import { areas } from "../data/areas";
+import { everywhere, surfaces } from "../data/surfaces";
+import { installCommand, repository, withBase } from "../data/site";
+---
+
+<Base
+  title="Ingenious"
+  description="Ingenious is an open-source engineering workbench where one developer supervises AI agents across the whole software lifecycle."
+>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <p class="eyebrow">Open source · Runs on your machine</p>
+      <h1 id="hero-title">One developer, working like a full engineering team.</h1>
+      <p class="lead">
+        Ingenious is a workbench where you supervise AI agents across the whole software
+        lifecycle: chat, plan, code, review, secure your code and track what it costs. Agents do
+        the repeatable work, and you decide at the checkpoints.
+      </p>
+      <div class="actions">
+        <CopyCommand command={installCommand} label="Copy the command that starts Ingenious" />
+        <a class="button" href={repository}>View the source</a>
+      </div>
+      <p class="note">Needs Node.js 22 and Git. It starts the host on your machine and opens Ingenious in your browser.</p>
+    </div>
+  </section>
+
+  <section class="principles wrap" aria-label="How Ingenious works">
+    <div>
+      <h2 class="small">Local first</h2>
+      <p>The host runs on your machine and keeps your history there. There is no cloud service and no telemetry by default.</p>
+    </div>
+    <div>
+      <h2 class="small">You hold the checkpoints</h2>
+      <p>Approval cards, policy rules, checkpoints and one Activity Inbox let you review decisions instead of watching every step.</p>
+    </div>
+    <div>
+      <h2 class="small">Built from packages</h2>
+      <p>Every capability is a versioned, open package you can inspect, replace or publish, under the Apache 2.0 licence.</p>
+    </div>
+  </section>
+
+  <section id="features" class="wrap section" aria-labelledby="features-title">
+    <h2 id="features-title">Nine areas, one workbench</h2>
+    <p class="intro">Each area has its own place in the app's side rail.</p>
+    <ul class="grid areas">
+      {
+        areas.map((area) => (
+          <li class="card linked">
+            <h3>
+              <a href={withBase(`/features/${area.slug}/`)}>{area.name}</a>
+            </h3>
+            <p>{area.summary}</p>
+          </li>
+        ))
+      }
+    </ul>
+    <h3 class="subhead">Across every area</h3>
+    <ul class="grid everywhere">
+      {
+        everywhere.map((item) => (
+          <li>
+            <strong>{item.name}.</strong> {item.summary}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section id="surfaces" class="wrap section" aria-labelledby="surfaces-title">
+    <h2 id="surfaces-title">Wherever you work</h2>
+    <p class="intro">Every surface talks to the same host on your machine over one protocol.</p>
+    <ul class="grid surfaces">
+      {
+        surfaces.map((surface) => (
+          <li class="card">
+            <h3>{surface.name}</h3>
+            <p>{surface.summary}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    padding-block: var(--space-7);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .eyebrow {
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .hero h1 {
+    max-width: 18ch;
+  }
+  .lead {
+    max-width: 62ch;
+    font-size: 1.1875rem;
+    color: var(--ink-muted);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin-block: var(--space-5) var(--space-3);
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-lg);
+    padding: 0 var(--space-5);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    color: var(--ink);
+    background: var(--surface-raised);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .button:hover {
+    background: var(--surface-sunken);
+  }
+  .note {
+    color: var(--ink-muted);
+    font-size: 0.9375rem;
+  }
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-5);
+    padding-block: var(--space-6);
+  }
+  .small {
+    font-size: 1.375rem;
+  }
+  .principles p {
+    color: var(--ink-muted);
+    margin: 0;
+  }
+  .section {
+    padding-block: var(--space-6);
+  }
+  .intro {
+    color: var(--ink-muted);
+    margin-bottom: var(--space-5);
+  }
+  .grid {
+    display: grid;
+    gap: var(--space-4);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .areas {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+  .surfaces {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+  .everywhere {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    color: var(--ink-muted);
+  }
+  .everywhere strong {
+    color: var(--ink);
+  }
+  .card {
+    padding: var(--space-5);
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+  }
+  .card h3 {
+    margin-bottom: var(--space-2);
+  }
+  .linked {
+    position: relative;
+  }
+  .linked a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  /* The whole card opens the area's page; the link stays the h3's text. */
+  .linked a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+  }
+  .linked:hover {
+    border-color: var(--line-strong);
+  }
+  .linked:hover a {
+    text-decoration: underline;
+  }
+  .linked:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .card p {
+    margin: 0;
+    color: var(--ink-muted);
+  }
+  .subhead {
+    margin-top: var(--space-6);
+  }
+</style>

@@ -50,6 +50,12 @@ describe("ScheduleForm", () => {
       folder_id: "f1",
       paused: false,
       created_at: 1,
+      rule_set_at: 1,
+      target: { kind: "new" },
+      reserved_session_id: null,
+      state: "active",
+      ended_at: null,
+      template: null,
       next_run_at: null,
     };
     rerender(
@@ -69,20 +75,20 @@ describe("ScheduleForm", () => {
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ folder_id: null }));
   });
 
-  it("builds hourly, weekly and cron rules", async () => {
+  it("builds interval, weekly and cron rules", async () => {
     const onSubmit = vi.fn();
     render(<ScheduleForm catalog={catalog} onSubmit={onSubmit} onCancel={vi.fn()} />);
     await fillNameAndPrompt();
-    const repeat = screen.getByLabelText("Repeat");
+    const repeat = screen.getByLabelText("Runs");
     const create = screen.getByRole("button", { name: "Create schedule" });
 
-    await userEvent.selectOptions(repeat, "hourly");
-    const minute = screen.getByLabelText("Minutes past the hour");
-    await userEvent.clear(minute);
-    await userEvent.type(minute, "15");
+    await userEvent.selectOptions(repeat, "every");
+    const minutes = screen.getByLabelText("Every");
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, "15");
     await userEvent.click(create);
     expect(onSubmit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ rule: { kind: "hourly", minute: 15 } }),
+      expect.objectContaining({ rule: { kind: "every", seconds: 900 } }),
     );
 
     await userEvent.selectOptions(repeat, "weekly");

@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- A plain HTML page that shows a session's run through the
+     WebComponent. Build with ../build.sh, serve this folder's parent (for
+     example `python3 -m http.server -d packages/agent-bridge`), and open
+     examples/index.html?host=http://127.0.0.1:3001&session=<id>. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ingenious agent: WebComponent example</title>
+    <link rel="stylesheet" href="../dist/agent-bridge.css" />
+    <script type="module" src="../dist/agent-bridge.js"></script>
+  </head>
+  <body class="bg-background p-6 text-foreground">
+    <main id="main" class="mx-auto max-w-2xl"></main>
+    <script type="module">
+      const params = new URLSearchParams(location.search);
+      const agent = document.createElement("ingenious-agent");
+      agent.setAttribute("host", params.get("host") ?? "http://127.0.0.1:3001");
+      agent.setAttribute("session", params.get("session") ?? "");
+      // A paired device's token, which any page the host doesn't serve
+      // needs. It comes from the fragment, so it isn't sent to this
+      // page's server: #token=…
+      const token = new URLSearchParams(location.hash.slice(1)).get("token");
+      if (token) agent.token = token;
+      document.getElementById("main").append(agent);
+    </script>
+  </body>
+</html>

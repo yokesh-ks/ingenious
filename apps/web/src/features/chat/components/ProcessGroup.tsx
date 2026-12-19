@@ -1,5 +1,6 @@
 import { BrainIcon, ChevronDownIcon, ChevronUpIcon, FileInputIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { Trace } from "@/components/ai-elements/trace";
 import { cn } from "@/lib/utils";
 import type { ChatGroup } from "../model/build-chat";
 import ChatRow, { type RowHandlers } from "./ChatRow";
@@ -30,11 +31,11 @@ export default function ProcessGroup({
 
   if (live) {
     return (
-      <div className="flex flex-col gap-1">
+      <Trace>
         {group.items.map((item) => (
           <ChatRow key={item.id} item={item} {...handlers} />
         ))}
-      </div>
+      </Trace>
     );
   }
   return (
@@ -66,14 +67,14 @@ export default function ProcessGroup({
         {group.title}
       </button>
       {open && (
-        <div
+        <Trace
           id={bodyId}
-          className="flex max-h-[min(400px,50vh)] flex-col gap-1 overflow-y-auto pl-0.5 [mask-image:linear-gradient(to_bottom,transparent,black_24px,black_calc(100%-24px),transparent)] py-6 -my-6"
+          className="max-h-[min(400px,50vh)] overflow-y-auto pl-0.5 [mask-image:linear-gradient(to_bottom,transparent,black_24px,black_calc(100%-24px),transparent)] py-6 -my-6"
         >
           {group.items.map((item) => (
             <ChatRow key={item.id} item={item} {...handlers} />
           ))}
-        </div>
+        </Trace>
       )}
     </section>
   );

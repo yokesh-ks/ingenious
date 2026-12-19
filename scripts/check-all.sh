@@ -29,6 +29,17 @@ run notice sh "$root/scripts/check-notice.sh"
 run links node "$root/scripts/check-links.mjs"
 run prd-names sh "$root/scripts/check-prd-names.sh"
 run names sh "$root/scripts/check-names.sh"
+if command -v cargo >/dev/null 2>&1; then
+	run ui sh "$root/scripts/check-ui.sh"
+	run rust sh "$root/scripts/check-rust.sh"
+else
+	echo "== ui"
+	echo "skipped: cargo is not installed"
+	echo
+	echo "== rust"
+	echo "skipped: cargo is not installed"
+	echo
+fi
 
 if [ -n "$failed" ]; then
 	echo "check-all: failed:$failed"

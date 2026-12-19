@@ -1,0 +1,47 @@
+# The Chrome extension zip for release (issue #584). It checks the
+# extension, sets its manifest version to the workspace version in
+# server/Cargo.toml and uploads release/ingenious-extension-<version>.zip
+# as a workflow artefact.
+#
+# Run it from the Actions tab (workflow_dispatch) for the artefact only.
+# desktop.yml calls it on a version tag, so the zip joins the installers
+# on the draft GitHub Release. Nothing here publishes to the Chrome Web
+# Store: a person uploads the zip there (apps/extension/README.md).
+#
+# Third-party actions are pinned to a full commit SHA.
+
+name: extension
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: apps/extension
+      - run: scripts/check-extension.sh
+      - name: Package
+        working-directory: apps/extension
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            npm run package -- --tag "$GITHUB_REF_NAME"
+          else
+            npm run package
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ingenious-extension
+          path: apps/extension/release/
+          if-no-files-found: error

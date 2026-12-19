@@ -7,6 +7,7 @@ import { sectionForPath } from "@/components/layout/app-sections";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { InboxBell } from "@/features/inbox/components/InboxBell";
 import SchedulesPage from "@/features/scheduled/components/SchedulesPage";
 import { SessionTabsBar } from "@/features/session/components/SessionTabs";
 import SettingsSidebar from "@/features/settings/components/SettingsSidebar";
@@ -21,12 +22,13 @@ import { useLocale } from "@/i18n/use-locale";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
 import ChatPage from "@/pages/ChatPage";
 import ComingSoonPage from "@/pages/ComingSoonPage";
-import EmptyMainView from "@/pages/EmptyMainView";
+import EmptyMainView, { ChatHome } from "@/pages/EmptyMainView";
 import ProjectPage from "@/pages/ProjectPage";
 import SettingsPage from "@/pages/SettingsPage";
 
 function Page({ path }: { path: string }) {
-  if (matchPath("/", path)) return <EmptyMainView />;
+  if (matchPath("/", path) || matchPath("/work", path)) return <EmptyMainView />;
+  if (matchPath("/chat", path)) return <ChatHome />;
   const settingsPage = settingsSectionForPath(path);
   if (settingsPage) return <SettingsPage key={settingsPage.id} section={settingsPage.id} />;
   // Replaced straight away: see `useSettingsOpensItsFirstPage`.
@@ -100,7 +102,7 @@ function useSettingsOpensItsFirstPage(path: string) {
 function AppShell() {
   const path = usePath();
   const sectionId = sectionForPath(path)?.id;
-  const onWork = sectionId === "work";
+  const sidebarFeature = sectionId === "work" || sectionId === "chat" ? sectionId : null;
   const onSettings = sectionId === "settings";
   const onSession =
     !!matchPath("/projects/:id/sessions/:sessionId", path) ||
@@ -123,20 +125,25 @@ function AppShell() {
             className="h-full min-h-0 contain-layout"
             style={{ "--sidebar-width": "15.625rem" } as React.CSSProperties}
           >
-            {onWork && <AppSidebar />}
+            {sidebarFeature && <AppSidebar feature={sidebarFeature} />}
             {onSettings && <SettingsSidebar path={path} />}
             <WorkspacePanelProvider>
               <SidebarInset className="min-h-0 min-w-0">
                 <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-                  {(onWork || onSettings) && <ReopenSidebarTrigger />}
+                  {(sidebarFeature || onSettings) && <ReopenSidebarTrigger />}
                   <AppBreadcrumb path={path} />
-                  {onSession && (
+                  {onSession ? (
                     <>
                       <div className="ml-auto">
                         <SessionTabsBar />
                       </div>
+                      <InboxBell />
                       <WorkspacePanelTrigger />
                     </>
+                  ) : (
+                    <div className="ml-auto">
+                      <InboxBell />
+                    </div>
                   )}
                 </header>
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">

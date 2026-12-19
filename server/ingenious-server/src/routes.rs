@@ -5,35 +5,131 @@ use api_types::{BrowserControlAction, ClientMessage, ServerMessage, SessionEvent
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
+        Request, State,
     },
-    response::Response,
-    routing::get,
+    http::Uri,
+    response::{IntoResponse, Response},
+    routing::{any, get},
     Router,
 };
 use tokio::sync::broadcast;
+use tower::ServiceExt;
 
 use crate::state::AppState;
 
 /// The API and WebSocket routes, without the static SPA fallback.
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
-        .nest(
-            "/api",
-            crate::projects::router()
-                .merge(crate::settings::router())
-                .merge(crate::github::router())
-                .merge(crate::skills::router())
-                .merge(crate::extensions::router())
-                .merge(crate::schedules::router())
-                .merge(crate::chat_folders::router())
-                .merge(crate::agents::router())
-                .merge(crate::onboarding::router())
-                .merge(crate::remote::router())
-                .merge(crate::share::router()),
+        .nest("/api", api())
+        .route(REPOSITORIES, any(repositories_alias))
+        .route(
+            &format!("{REPOSITORIES}/{{*rest}}"),
+            any(repositories_alias),
         )
         .route("/ws", get(ws_handler))
         .merge(crate::preview::router())
+        .merge(crate::artifacts::router())
+        .merge(crate::local_api::public_router())
+        .merge(crate::mcp_server::router())
+}
+
+/// Projects are called Repositories (PRD 2.0 §8.1, #499): every
+/// `/api/projects` address also answers at `/api/repositories`.
+const REPOSITORIES: &str = "/api/repositories";
+
+/// The same address with `/api/repositories` read as `/api/projects`.
+fn as_projects(uri: &Uri) -> Option<Uri> {
+    let path = uri.path();
+    let rest = path.strip_prefix(REPOSITORIES)?;
+    if !(rest.is_empty() || rest.starts_with('/')) {
+        return None;
+    }
+    let mut renamed = format!("/api/projects{rest}");
+    if let Some(query) = uri.query() {
+        renamed.push('?');
+        renamed.push_str(query);
+    }
+    renamed.parse().ok()
+}
+
+/// Answers a `/api/repositories` request with the `/api/projects` route
+/// it names. The request has already been through every layer, so the
+/// pairing guard judged it by the same segments either way.
+async fn repositories_alias(State(state): State<Arc<AppState>>, mut req: Request) -> Response {
+    let Some(uri) = as_projects(req.uri()) else {
+        return axum::http::StatusCode::NOT_FOUND.into_response();
+    };
+    *req.uri_mut() = uri;
+    static API: std::sync::OnceLock<Router<Arc<AppState>>> = std::sync::OnceLock::new();
+    let api = API
+        .get_or_init(|| Router::new().nest("/api", api()))
+        .clone();
+    match api.with_state(state).oneshot(req).await {
+        Ok(response) => response,
+        Err(never) => match never {},
+    }
+}
+
+/// Everything under `/api`.
+fn api() -> Router<Arc<AppState>> {
+    crate::projects::router()
+        .merge(crate::agent_events::router())
+        .merge(crate::logs::router())
+        .merge(crate::settings::router())
+        .merge(crate::github::router())
+        .merge(crate::gitlab::router())
+        .merge(crate::security::router())
+        .merge(crate::security_bot::router())
+        .merge(crate::bots::router())
+        .merge(crate::bot_chat::router())
+        .merge(crate::bot_channels::router())
+        .merge(crate::gateways::router())
+        .merge(crate::bot_computer::router())
+        .merge(crate::bot_memory::router())
+        .merge(crate::bot_audit::router())
+        .merge(crate::connectors::router())
+        .merge(crate::speech::router())
+        .merge(crate::whatsapp::router())
+        .merge(crate::bot_routines::router())
+        .merge(crate::toolsets::router())
+        .merge(crate::inbox::router())
+        .merge(crate::captures::router())
+        .merge(crate::artifacts::api_router())
+        .merge(crate::artifact_tools::api_router())
+        .merge(crate::artifact_shares::router())
+        .merge(crate::local_api::router())
+        .merge(crate::openapi::router())
+        .merge(crate::skills::router())
+        .merge(crate::extensions::router())
+        .merge(crate::package_grants::router())
+        .merge(crate::plugin_catalogue::router())
+        .merge(crate::schedules::router())
+        .merge(crate::chat_folders::router())
+        .merge(crate::scratchpads::router())
+        .merge(crate::checkpoints::router())
+        .merge(crate::web_fetch::router())
+        .merge(crate::widgets::router())
+        .merge(crate::search_engines::router())
+        .merge(crate::search_history::router())
+        .merge(crate::discover::router())
+        .merge(crate::model_stats::router())
+        .merge(crate::code_index::router())
+        .merge(crate::work_items::router())
+        .merge(crate::timesheet::router())
+        .merge(crate::inspect::router())
+        .merge(crate::work_automations::router())
+        .merge(crate::customers::router())
+        .merge(crate::workspaces::router())
+        .merge(crate::execution::router())
+        .merge(crate::branches::router())
+        .merge(crate::search_settings::router())
+        .merge(crate::chat_documents::router())
+        .merge(crate::agents::router())
+        .merge(crate::onboarding::router())
+        .merge(crate::playbook_runs::router())
+        .merge(crate::sample_project::router())
+        .merge(crate::remote::router())
+        .merge(crate::share::router())
 }
 
 /// The largest message the browser may send: room for a message's images
@@ -49,6 +145,8 @@ pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     tracing::info!("WebSocket connected");
     let mut rx = state.events.subscribe();
+    let mut inbox = services::inbox::subscribe();
+    let mut interface = services::interface::subscribe();
     let mut frames = state.agent.browser_frames();
     // The sessions whose browser this socket watches (PRD §6.2 Workspace
     // panel); frames of any other session are not sent.
@@ -98,6 +196,27 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             },
+            event = inbox.recv() => match event {
+                Ok(event) => {
+                    if !send_json(&mut socket, &ServerMessage::InboxEvent { event }).await {
+                        break;
+                    }
+                }
+                // The inbox list holds what a slow tab missed.
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
+            preferences = interface.recv() => match preferences {
+                Ok(preferences) => {
+                    let message = ServerMessage::InterfaceChanged { preferences };
+                    if !send_json(&mut socket, &message).await {
+                        break;
+                    }
+                }
+                // A surface that missed a change reads the saved ones.
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
             // Frames are read only while watching, so an idle socket does
             // not copy every frame.
             frame = frames.recv(), if !watching.is_empty() => match frame {
@@ -142,21 +261,25 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         crate::remote::reconnect_in_background(state, row);
         return;
     }
-    let (mode, chat, agent) = match services::projects::get_session(&state.db, session_id).await {
-        Ok(session) => (
-            session.approval_mode,
-            session.kind == api_types::SessionKind::Chat,
-            session.agent,
-        ),
-        Err(_) => return,
-    };
+    let (mode, work_mode, chat, agent, project_id) =
+        match services::projects::get_session(&state.db, session_id).await {
+            Ok(session) => (
+                session.approval_mode,
+                session.work_mode,
+                session.kind == api_types::SessionKind::Chat,
+                session.agent,
+                session.project_id,
+            ),
+            Err(_) => return,
+        };
+    let project_id = project_id.as_deref();
     let tools_in = |folder: &std::path::Path| {
         let folder = folder.to_path_buf();
         async move {
             if chat {
                 crate::chat_folders::chat_tools(state, session_id, &folder).await
             } else {
-                ToolBox::new(folder)
+                crate::workspaces::with_workspace(state, project_id, ToolBox::new(folder)).await
             }
         }
     };
@@ -190,6 +313,11 @@ pub(crate) async fn ensure_open(state: &AppState, session_id: &str) {
         Err(err) => tracing::warn!(%err, %session_id, "cannot look up session"),
     }
     state.agent.set_approval_mode(session_id, mode);
+    state.agent.set_work_mode(session_id, work_mode);
+    crate::toolsets::restore(state, session_id).await;
+    if chat {
+        crate::search_settings::restore(state, session_id).await;
+    }
 }
 
 fn parse_client_message(text: &str) -> Option<ClientMessage> {
@@ -210,7 +338,7 @@ pub(crate) async fn handle_client_message(state: &AppState, text: &str) {
     }
 }
 
-async fn handle_message(state: &AppState, message: ClientMessage) {
+pub(crate) async fn handle_message(state: &AppState, message: ClientMessage) {
     if crate::remote::forward(state, &message).await {
         return;
     }
@@ -238,10 +366,13 @@ async fn handle_message(state: &AppState, message: ClientMessage) {
                         None
                     }
                 };
+            // A chat with documents attached reminds the model of them.
+            let note = services::chat_documents::note(&state.db, &session_id).await;
             let options = agent::MessageOptions {
                 offer_tools: tools,
                 skill,
                 images,
+                note,
             };
             if let Err(err) = state.agent.send_message_opts(&session_id, &text, options) {
                 state.events.publish(SessionEvent::Error {
@@ -891,5 +1022,92 @@ mod tests {
             let lag = got.duration_since(*sent);
             assert!(lag < Duration::from_millis(200), "lag {lag:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod repositories_alias {
+    use super::*;
+    use agent::Agent;
+    use serde_json::{json, Value};
+    use services::EventService;
+
+    struct NoModel;
+    impl agent::model::ModelClient for NoModel {
+        fn stream(
+            &self,
+            _: agent::model::ModelRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<agent::model::ModelEvent, agent::model::ModelError>>
+        {
+            tokio::sync::mpsc::channel(1).1
+        }
+    }
+
+    #[test]
+    fn repository_addresses_read_as_project_addresses() {
+        let renamed = |path: &str| as_projects(&path.parse().unwrap()).map(|u| u.to_string());
+        assert_eq!(
+            renamed("/api/repositories").as_deref(),
+            Some("/api/projects")
+        );
+        assert_eq!(
+            renamed("/api/repositories/p1/files?path=src").as_deref(),
+            Some("/api/projects/p1/files?path=src")
+        );
+        assert_eq!(renamed("/api/repositoriesx"), None);
+        assert_eq!(renamed("/api/projects"), None);
+    }
+
+    #[tokio::test]
+    async fn the_api_answers_at_both_names() {
+        let events = EventService::new();
+        let state = Arc::new(AppState {
+            db: db::connect(":memory:").await.unwrap(),
+            agent: Agent::new(Arc::new(NoModel), events.clone()),
+            events,
+            terminals: Default::default(),
+            settings: Default::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, router().with_state(state))
+                .await
+                .unwrap()
+        });
+        let folder = std::env::temp_dir().join(format!("ig-repositories-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        let client = reqwest::Client::new();
+        let made: Value = client
+            .post(format!("http://{addr}/api/repositories"))
+            .json(&json!({ "path": folder }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let id = made["id"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{made}"))
+            .to_owned();
+        for path in ["/api/projects", "/api/repositories"] {
+            let listed: Value = client
+                .get(format!("http://{addr}{path}"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(listed[0]["id"], id.as_str(), "{path}");
+        }
+        let missing = client
+            .get(format!("http://{addr}/api/repositories/{id}/no-such-page"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), reqwest::StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

@@ -54,6 +54,7 @@ import {
 } from "@/features/session/hooks/use-project-sessions";
 import { t } from "@/i18n";
 import { Link, matchPath, navigate, usePath } from "@/lib/router";
+import { SessionIndicator } from "./SessionIndicator";
 
 const ICON_BUTTON =
   "flex size-5 items-center justify-center rounded-md text-sidebar-foreground outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 ring-sidebar-ring disabled:opacity-50 [&>svg]:size-3.5";
@@ -252,13 +253,7 @@ function ChatRow({
             event.dataTransfer.effectAllowed = "move";
           }}
         >
-          {chat.running && (
-            <span
-              role="status"
-              aria-label={t("session.chatsNav.running")}
-              className="size-2 shrink-0 animate-pulse rounded-full bg-primary"
-            />
-          )}
+          <SessionIndicator running={chat.running} awaitingApproval={chat.awaiting_approval} />
           {chat.pinned && (
             <PinIcon aria-label={t("session.chatsNav.pinned")} className="shrink-0" />
           )}

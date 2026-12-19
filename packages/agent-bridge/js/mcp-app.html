@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The MCP Apps view (#658): serve it as a ui:// resource with the
+     text/html;profile=mcp-app type. It shows the tool call and its result
+     that the MCP host sends. See README.md. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./agent-bridge.css" />
+    <title>Ingenious tool call</title>
+  </head>
+  <body class="bg-background p-3 text-foreground">
+    <div id="main"></div>
+    <script type="module">
+      import init, { mountMcpApp } from "./agent_bridge.js";
+      await init();
+      mountMcpApp(document.getElementById("main"));
+    </script>
+  </body>
+</html>

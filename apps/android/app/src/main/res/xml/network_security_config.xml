@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The host serves plain HTTP on the local network (docs/pairing.md), at
+     an address the app can't know ahead of time, so cleartext is allowed.
+     Every request after pairing carries the device token. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

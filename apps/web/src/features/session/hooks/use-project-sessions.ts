@@ -18,6 +18,8 @@ const REFRESH_ON = new Set([
   "interrupted",
   "approval_mode_changed",
   "session_title",
+  "approval_requested",
+  "approval_resolved",
 ]);
 
 /** Tells every mounted copy of a project's list (page, sidebar, breadcrumb) to refetch. */

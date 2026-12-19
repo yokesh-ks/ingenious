@@ -142,6 +142,13 @@ async fn long_output_is_cut_for_the_model_but_keeps_its_end() {
 // ---- stopping ----
 
 fn alive(pid: &str) -> bool {
+    // A killed process whose parent has gone stays a zombie until PID 1
+    // reaps it, and some containers' PID 1 never does. A zombie has exited,
+    // so read its state where /proc has it.
+    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        let state = stat.rsplit(')').next().unwrap_or_default().trim_start();
+        return !state.starts_with('Z');
+    }
     std::process::Command::new("kill")
         .args(["-0", pid])
         .status()

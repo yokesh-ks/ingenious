@@ -63,6 +63,7 @@ async fn login_for(api: &str, token: &str) -> Result<String, ApiFailure> {
         .await
         .map_err(|e| {
             ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+                .code("github_unreachable")
         })?;
     match res.status() {
         status if status.is_success() => res.json::<User>().await.map(|u| u.login).map_err(|e| {
@@ -122,6 +123,7 @@ pub async fn open_pull_request(
         .await
         .map_err(|e| {
             ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+                .code("github_unreachable")
         })?;
     let status = res.status();
     if status.is_success() {
@@ -160,6 +162,99 @@ struct PullRequestDetails {
     merged_at: Option<String>,
     #[serde(default)]
     draft: bool,
+    #[serde(default)]
+    head: Option<PullRequestHead>,
+}
+
+#[derive(Deserialize)]
+struct PullRequestHead {
+    sha: String,
+}
+
+#[derive(Deserialize)]
+struct CheckRuns {
+    #[serde(default)]
+    check_runs: Vec<CheckRun>,
+}
+
+#[derive(Deserialize)]
+struct CheckRun {
+    /// `queued`, `in_progress` or `completed`.
+    status: String,
+    conclusion: Option<String>,
+}
+
+/// Where the checks of `runs` stand together: failing when any failed,
+/// pending while any runs, passing when all passed; `None` with no checks.
+fn checks_state(runs: &[CheckRun]) -> Option<api_types::ChecksState> {
+    use api_types::ChecksState;
+    if runs.is_empty() {
+        return None;
+    }
+    let failed = |run: &CheckRun| {
+        matches!(
+            run.conclusion.as_deref(),
+            Some("failure" | "cancelled" | "timed_out" | "action_required" | "startup_failure")
+        )
+    };
+    Some(if runs.iter().any(failed) {
+        ChecksState::Failing
+    } else if runs.iter().any(|run| run.status != "completed") {
+        ChecksState::Pending
+    } else {
+        ChecksState::Passing
+    })
+}
+
+/// Where pull request `number` on `owner/repo` stands now, with its
+/// checks. A failure to read the checks leaves them out rather than
+/// failing the whole answer.
+pub async fn pull_request_with_checks(
+    state: &AppState,
+    owner: &str,
+    repo: &str,
+    number: i64,
+) -> Result<api_types::WorkItemPullRequest, ApiFailure> {
+    let (pull_request, head) = pull_request_details(state, owner, repo, number).await?;
+    let checks = match head {
+        Some(sha) => check_runs(state, owner, repo, &sha).await,
+        None => None,
+    };
+    Ok(api_types::WorkItemPullRequest {
+        pull_request,
+        checks,
+    })
+}
+
+async fn check_runs(
+    state: &AppState,
+    owner: &str,
+    repo: &str,
+    sha: &str,
+) -> Option<api_types::ChecksState> {
+    let api = state.settings.github_api.as_deref().unwrap_or(DEFAULT_API);
+    let mut req = reqwest::Client::new()
+        .get(format!(
+            "{api}/repos/{owner}/{repo}/commits/{sha}/check-runs"
+        ))
+        .header("user-agent", "ingenious")
+        .header("accept", "application/vnd.github+json");
+    if let Some(token) = token(state).await {
+        req = req.bearer_auth(token);
+    }
+    let res = match req.send().await {
+        Ok(res) if res.status().is_success() => res,
+        Ok(res) => {
+            tracing::debug!(status = %res.status(), "GitHub would not show the checks");
+            return None;
+        }
+        Err(err) => {
+            tracing::debug!(%err, "cannot reach GitHub for the checks");
+            return None;
+        }
+    };
+    let runs = res.json::<CheckRuns>().await.ok()?;
+    checks_state(&runs.check_runs)
 }
 
 /// Where pull request `number` on `owner/repo` stands now, read with the
@@ -170,6 +265,16 @@ pub async fn pull_request_status(
     repo: &str,
     number: i64,
 ) -> Result<SessionPullRequest, ApiFailure> {
+    Ok(pull_request_details(state, owner, repo, number).await?.0)
+}
+
+/// The pull request and the commit at its head.
+async fn pull_request_details(
+    state: &AppState,
+    owner: &str,
+    repo: &str,
+    number: i64,
+) -> Result<(SessionPullRequest, Option<String>), ApiFailure> {
     let api = state.settings.github_api.as_deref().unwrap_or(DEFAULT_API);
     let mut req = reqwest::Client::new()
         .get(format!("{api}/repos/{owner}/{repo}/pulls/{number}"))
@@ -180,6 +285,7 @@ pub async fn pull_request_status(
     }
     let res = req.send().await.map_err(|e| {
         ApiFailure::new(StatusCode::BAD_GATEWAY, format!("cannot reach GitHub: {e}"))
+            .code("github_unreachable")
     })?;
     let status = res.status();
     if !status.is_success() {
@@ -208,12 +314,32 @@ pub async fn pull_request_status(
     } else {
         PullRequestState::Open
     };
-    Ok(SessionPullRequest {
-        number: pr.number,
-        url: pr.html_url,
-        title: pr.title,
-        state,
-    })
+    Ok((
+        SessionPullRequest {
+            number: pr.number,
+            url: pr.html_url,
+            title: pr.title,
+            state,
+        },
+        pr.head.map(|head| head.sha),
+    ))
+}
+
+/// The owner, repository and number of a GitHub pull request link such as
+/// `https://github.com/acme/widgets/pull/12`.
+pub fn parse_pull_request_link(link: &str) -> Option<(String, String, i64)> {
+    let rest = link
+        .trim()
+        .strip_prefix("https://github.com/")
+        .or_else(|| link.trim().strip_prefix("http://github.com/"))?;
+    let mut parts = rest.split(['/', '?', '#']);
+    let owner = parts.next().filter(|p| !p.is_empty())?;
+    let repo = parts.next().filter(|p| !p.is_empty())?;
+    if parts.next() != Some("pull") {
+        return None;
+    }
+    let number = parts.next()?.parse().ok().filter(|n: &i64| *n > 0)?;
+    Some((owner.to_string(), repo.to_string(), number))
 }
 
 /// Checks a personal access token with GitHub and stores it.
@@ -267,6 +393,48 @@ mod tests {
     use services::{secrets::SecretStore, EventService};
 
     use super::*;
+
+    #[test]
+    fn a_pull_request_link_names_its_repository_and_number() {
+        assert_eq!(
+            parse_pull_request_link("https://github.com/acme/widgets/pull/12/files"),
+            Some(("acme".into(), "widgets".into(), 12))
+        );
+        assert_eq!(
+            parse_pull_request_link("https://github.com/acme/widgets/issues/3"),
+            None
+        );
+        assert_eq!(parse_pull_request_link("#12"), None);
+        assert_eq!(
+            parse_pull_request_link("https://gitlab.com/a/b/pull/1"),
+            None
+        );
+    }
+
+    #[test]
+    fn checks_fail_on_any_failure_and_pass_only_when_all_pass() {
+        use api_types::ChecksState;
+        let run = |status: &str, conclusion: Option<&str>| CheckRun {
+            status: status.into(),
+            conclusion: conclusion.map(Into::into),
+        };
+        assert_eq!(checks_state(&[]), None);
+        assert_eq!(
+            checks_state(&[
+                run("completed", Some("success")),
+                run("completed", Some("skipped"))
+            ]),
+            Some(ChecksState::Passing)
+        );
+        assert_eq!(
+            checks_state(&[run("completed", Some("success")), run("in_progress", None)]),
+            Some(ChecksState::Pending)
+        );
+        assert_eq!(
+            checks_state(&[run("in_progress", None), run("completed", Some("failure"))]),
+            Some(ChecksState::Failing)
+        );
+    }
     use crate::settings::Settings;
 
     struct NoModel;

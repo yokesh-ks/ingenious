@@ -2,7 +2,7 @@
 
 Forge is now Ingenious; see ADR 0016.
 
-- **Status:** Proposed
+- **Status:** Superseded by 0025
 - **Date:** 2026-11-07
 - **Supersedes:** the `cn()` helper detail in [0002](0002-shadcn-tailwind-web-ui.md) and the `react-resizable-panels` pin in [0010](0010-full-shadcn-component-catalog.md)
 - **PRD:** §8 Architecture (Frontend: React and TypeScript SPA), §6.2 App navigation

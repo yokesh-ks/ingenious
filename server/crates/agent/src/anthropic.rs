@@ -851,6 +851,7 @@ mod tests {
                 "edit",
                 "glob",
                 "grep",
+                "web_search",
                 "web_fetch",
                 "browser_open",
                 "browser_state",
@@ -865,6 +866,13 @@ mod tests {
                 "ask_user_question",
                 "subagent",
                 "preview_open",
+                "publish_artifact",
+                "session_search",
+                "memory_save",
+                "memory_read",
+                "code_search",
+                "dependents",
+                "widget",
                 "skill_save"
             ]
         );

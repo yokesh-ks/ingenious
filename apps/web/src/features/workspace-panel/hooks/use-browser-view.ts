@@ -43,7 +43,7 @@ export function useBrowserView(
       try {
         const data = JSON.parse(message.data) as ServerMessage | { type: string };
         if (data.type !== "browser_frame") return;
-        const sent = data as ServerMessage;
+        const sent = data as Extract<ServerMessage, { type: "browser_frame" }>;
         if (sent.session_id === sessionId) {
           setShown({ session: sessionId, frame: { url: sent.url, data: sent.data } });
         }

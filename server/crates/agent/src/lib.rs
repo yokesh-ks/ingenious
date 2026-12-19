@@ -6,23 +6,35 @@ pub mod anthropic;
 pub mod browser;
 pub mod catalog;
 pub mod changes;
+pub mod cli_engine;
 pub mod commands;
 pub mod compaction;
+pub mod docker;
 pub mod extensions;
+pub mod follow_ups;
 pub mod hooks;
 pub mod images;
 pub mod instructions;
+pub mod local_queue;
 pub mod model;
+pub mod ollama;
 pub mod openai_compat;
 mod openai_responses;
+pub mod playbooks;
 pub mod preview;
 pub mod providers;
 pub mod sandbox;
+pub mod searxng;
 pub mod shell;
 pub mod skill_versions;
 pub mod skills;
 mod sse;
+pub mod supply_chain;
 pub mod tools;
+pub mod toolsets;
+pub mod user_rules;
+pub mod web;
+pub mod widgets;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -39,7 +51,7 @@ use tokio::sync::{broadcast, watch};
 
 use model::{ChatMessage, ContentBlock, ModelClient, ModelError, ModelEvent, ModelRequest};
 use providers::{ModelChoice, Providers};
-use tools::ToolBox;
+use tools::{ToolBox, ToolSpec};
 
 /// Model calls allowed in one turn before the agent gives up, so a model
 /// that keeps calling tools cannot run forever.
@@ -66,13 +78,30 @@ pub enum AgentError {
     NothingToCompact,
     #[error("could not compact the session: {0}")]
     Compaction(String),
+    #[error("could not suggest follow-up questions: {0}")]
+    FollowUps(String),
     /// The last message cannot be undone, and why.
     #[error("{0}")]
     Undo(UndoRefusal),
     /// An attached image cannot be sent, and why (PRD §6.1 Image input).
     #[error("{0}")]
     Image(String),
+    /// A new turn may not start now, and why, such as a spend cap reached
+    /// (PRD 2.0 §14 Budget caps).
+    #[error("{0}")]
+    Refused(String),
 }
+
+/// What a new turn would run on, for the gate that may refuse it.
+#[derive(Debug, Clone, Copy)]
+pub struct TurnRequest<'a> {
+    pub session_id: &'a str,
+    /// The provider and model the session sends to, when it has one.
+    pub model: Option<(&'a str, &'a str)>,
+}
+
+/// Decides whether a new turn may start: `Some(reason)` refuses it.
+pub type TurnGate = Arc<dyn Fn(TurnRequest<'_>) -> Option<String> + Send + Sync>;
 
 /// Why the last message cannot be undone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -115,6 +144,9 @@ pub struct MessageOptions {
     pub skill: Option<String>,
     /// Images attached to the message, sent to the model as image parts.
     pub images: Vec<api_types::ImageAttachment>,
+    /// Text the model gets before the message but the user doesn't see,
+    /// such as the documents attached to the chat (#472).
+    pub note: Option<String>,
 }
 
 impl Default for MessageOptions {
@@ -123,6 +155,7 @@ impl Default for MessageOptions {
             offer_tools: true,
             skill: None,
             images: Vec::new(),
+            note: None,
         }
     }
 }
@@ -143,6 +176,8 @@ struct SessionState {
     /// Each file the agent edited, with its content before the first edit
     /// (`None` when the agent created it).
     originals: BTreeMap<String, Option<String>>,
+    /// Files whose importers the impact check already showed (#510).
+    impact_shown: BTreeSet<String>,
     /// Notes for the model, sent with the user's next message.
     notes: Vec<String>,
     /// The system prompt: the project's `AGENTS.md`, read when the session
@@ -159,6 +194,17 @@ struct SessionState {
     /// `None` until set: a session opened without a mode runs without
     /// approvals.
     approval_mode: Option<api_types::ApprovalMode>,
+    /// Plan or Build (PRD 2.0 §8.2): a turn started in Plan mode offers and
+    /// runs only tools that change nothing.
+    work_mode: api_types::WorkMode,
+    /// A chat's search mode (issue #465): it caps the pages one answer may
+    /// fetch and their tokens. `None` fetches without a cap.
+    search_mode: Option<api_types::SearchMode>,
+    /// Pages the current turn fetched and the tokens they added.
+    search_used: (u32, u64),
+    /// Where a chat's searches look (issue #466): SearXNG categories, and
+    /// the only sites results may come from. Empty lists don't restrict.
+    search_scope: searxng::Scope,
     /// Approval cards waiting for an answer, by tool call id.
     approvals: HashMap<String, tokio::sync::oneshot::Sender<ApprovalDecision>>,
     /// The folder the user chose for a drafted skill, by tool call id.
@@ -331,6 +377,30 @@ pub struct Agent {
     hooks: Option<PathBuf>,
     /// Where to find the user's own browser for Use my browser.
     user_browser: browser::user_tab::Locator,
+    /// The user's global rules, preferences and switches (PRD 2.0 §15
+    /// Rules & Memory); `None` adds nothing to the prompt.
+    user_rules: Option<user_rules::UserRules>,
+    /// Fetches pages for web_fetch and keeps them for a while (PRD 2.0
+    /// §8.5).
+    web: Arc<web::Fetcher>,
+    /// What `session_search` searches (#507); `None` finds nothing.
+    recall: Option<services::session_search::Recall>,
+    /// What `memory_save` and `memory_read` keep (#508); `None` keeps
+    /// nothing.
+    memories: Option<services::agent_memory::Memories>,
+    /// The code index the agent searches and checks before edits (#510).
+    code_index: Option<services::code_index::Index>,
+    /// Where the `widget` tool gets weather and stock prices (#469).
+    widgets: Arc<Mutex<widgets::Config>>,
+    /// Where `web_search` searches: the user's SearXNG instance (#468).
+    searxng: Arc<Mutex<searxng::Config>>,
+    /// What `document_search` searches: the chats' attached documents.
+    documents: Option<services::chat_documents::Library>,
+    /// What the scratchpad tools read and write (#474).
+    scratchpads: Option<services::scratchpads::Pads>,
+    /// Checked in order before each new turn a message starts; the first
+    /// to refuse stops it.
+    turn_gates: Arc<Mutex<Vec<TurnGate>>>,
 }
 
 impl Agent {
@@ -361,8 +431,51 @@ impl Agent {
             skills: skills::SkillFolders::default(),
             extensions,
             hooks: None,
+            user_rules: None,
             user_browser: browser::user_tab::Locator::default(),
+            web: Arc::default(),
+            recall: None,
+            memories: None,
+            code_index: None,
+            widgets: Default::default(),
+            searxng: Default::default(),
+            documents: None,
+            scratchpads: None,
+            turn_gates: Arc::default(),
         }
+    }
+
+    /// Checks `gate`, after any added before it, before each new turn a
+    /// message starts. A message that steers a running turn is not a new
+    /// turn, so no gate stops it. A gate may also only take note of the
+    /// turn, such as to warn about it, and let it start.
+    pub fn add_turn_gate(&self, gate: TurnGate) {
+        self.turn_gates.lock().unwrap().push(gate);
+    }
+
+    /// Runs the turn gates for `request` in order, and gives the first
+    /// refusal, or `None` when the turn may start.
+    pub fn check_turn(&self, request: TurnRequest<'_>) -> Option<String> {
+        let gates = self.turn_gates.lock().unwrap().clone();
+        gates.iter().find_map(|gate| gate(request))
+    }
+
+    /// Fetches pages for web_fetch within `limits` instead of the defaults.
+    pub fn with_web_limits(mut self, limits: web::Limits) -> Self {
+        self.web = Arc::new(web::Fetcher::new(limits));
+        self
+    }
+
+    /// Puts the user's WebFetch settings in force (PRD 2.0 §8.5).
+    pub fn set_web_policy(&self, policy: api_types::WebFetchPolicy) {
+        self.web.set_policy(policy);
+    }
+
+    /// Sends a line for every page fetched, refused or declined to
+    /// `audit`.
+    pub fn with_web_audit(self, audit: web::Audit) -> Self {
+        self.web.set_audit(audit);
+        self
     }
 
     /// Finds the user's own browser through `locator` instead of the
@@ -422,6 +535,63 @@ impl Agent {
         self
     }
 
+    /// Lets `session_search` search the host's sessions (#507).
+    pub fn with_recall(mut self, recall: services::session_search::Recall) -> Self {
+        self.recall = Some(recall);
+        self
+    }
+
+    /// Lets the agent keep notes between sessions (#508).
+    pub fn with_memories(mut self, memories: services::agent_memory::Memories) -> Self {
+        self.memories = Some(memories);
+        self
+    }
+
+    /// Lets chats search their attached documents with `document_search`.
+    /// Sets where the `widget` tool gets weather and stock prices.
+    pub fn set_widgets(&self, config: widgets::Config) {
+        *self.widgets.lock().unwrap() = config;
+    }
+
+    /// Sets the SearXNG instance `web_search` uses, and its engines.
+    pub fn set_searxng(&self, config: searxng::Config) {
+        *self.searxng.lock().unwrap() = config;
+    }
+
+    /// The SearXNG instance `web_search` uses now.
+    pub fn searxng(&self) -> searxng::Config {
+        self.searxng.lock().unwrap().clone()
+    }
+
+    pub fn with_code_index(mut self, index: services::code_index::Index) -> Self {
+        self.code_index = Some(index);
+        self
+    }
+
+    pub fn with_documents(mut self, documents: services::chat_documents::Library) -> Self {
+        self.documents = Some(documents);
+        self
+    }
+
+    /// Lets the chat beside a scratchpad read and add to it.
+    pub fn with_scratchpads(mut self, pads: services::scratchpads::Pads) -> Self {
+        self.scratchpads = Some(pads);
+        self
+    }
+
+    /// Puts the rules kept in `folder` in every new session's system prompt
+    /// (PRD 2.0 §15 Rules & Memory). The files are read as each session
+    /// opens, so a change applies from the next session.
+    pub fn with_user_rules(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.user_rules = Some(user_rules::UserRules::new(folder));
+        self
+    }
+
+    /// Where the user's rules are kept, when the agent uses them.
+    pub fn user_rules(&self) -> Option<&user_rules::UserRules> {
+        self.user_rules.as_ref()
+    }
+
     /// True when the preview proxy may show `port` for `session_id`: a
     /// program one of the session's commands started listens on it (PRD
     /// §6.2 Workspace panel).
@@ -438,13 +608,23 @@ impl Agent {
         input: &serde_json::Value,
         stop: watch::Receiver<bool>,
     ) -> hooks::HookRun {
-        let Some(folder) = &self.hooks else {
+        let extra = self.extensions.plugin_hooks();
+        if self.hooks.is_none() && extra.is_empty() {
             return hooks::HookRun::none();
-        };
+        }
         let policy = self
             .policy(session_id)
             .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
-        hook_run(folder, tools, &self.sandbox, policy, name, input, stop)
+        hook_run(
+            self.hooks.as_deref(),
+            extra,
+            tools,
+            &self.sandbox,
+            policy,
+            name,
+            input,
+            stop,
+        )
     }
 
     /// Runs shell commands under `sandbox`. Without this, commands are
@@ -460,7 +640,10 @@ impl Agent {
 
     /// Closes a session that no longer exists, so nothing can use it again.
     pub fn close_session(&self, session_id: &str) {
-        self.sessions.lock().unwrap().remove(session_id);
+        let closed = self.sessions.lock().unwrap().remove(session_id);
+        if closed.is_some_and(|s| s.policy.is_some_and(|p| p.docker.is_some())) {
+            docker::stop_session(session_id);
+        }
         if let Ok(mut browsers) = self.browsers.try_lock() {
             browsers.remove(session_id);
         }
@@ -690,6 +873,13 @@ impl Agent {
             .clone()
             .unwrap_or_else(|| sandbox::Policy::project(tools.root()));
         policy.read_only = tools.read_only_paths();
+        // Workspace repositories are read where they are on the host; a
+        // container needs them mounted to see them (#502, #516).
+        if policy.docker.is_some() {
+            policy
+                .read_only
+                .extend(tools.linked().iter().map(|root| root.path.clone()));
+        }
         Some(policy)
     }
 
@@ -698,13 +888,18 @@ impl Agent {
         session_id: &str,
         policy: &sandbox::Policy,
     ) -> api_types::SandboxInfo {
-        let (active, problem) = match &self.sandbox {
-            sandbox::Sandbox::Off => (false, None),
-            sandbox::Sandbox::Unavailable(reason) => (false, Some(reason.clone())),
+        let (active, problem) = match (&policy.docker, &self.sandbox) {
+            (Some(_), _) => (true, None),
+            (None, sandbox::Sandbox::Off) => (false, None),
+            (None, sandbox::Sandbox::Unavailable(reason)) => (false, Some(reason.clone())),
             _ => (true, None),
         };
+        let name = match &policy.docker {
+            Some(_) => "docker",
+            None => self.sandbox.name(),
+        };
         api_types::SandboxInfo {
-            name: self.sandbox.name().to_string(),
+            name: name.to_string(),
             active,
             writable: policy
                 .writable
@@ -786,7 +981,19 @@ impl Agent {
         if self.is_open(session_id) {
             return;
         }
-        let project_instructions = instructions::system_prompt(&tools);
+        let tools = match &self.user_rules {
+            Some(rules) if !rules.project_enabled(tools.root()) => tools.without_instructions(),
+            _ => tools,
+        };
+        let project_instructions = instructions::with_user_rules(
+            self.user_rules
+                .as_ref()
+                .and_then(user_rules::UserRules::prompt),
+            instructions::with_workspace(
+                instructions::system_prompt(&tools),
+                instructions::workspace_note(&tools),
+            ),
+        );
         let skills = self.skills_for(&tools);
         let mut sessions = self.sessions.lock().unwrap();
         let session = sessions.entry(session_id.to_string()).or_default();
@@ -951,8 +1158,121 @@ impl Agent {
         }
     }
 
-    /// Moves an open session to the model in `choice`, from its next model
-    /// call. False when the session is not open.
+    /// The work mode of an open session.
+    pub fn work_mode(&self, session_id: &str) -> Option<api_types::WorkMode> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .filter(|s| s.tools.is_some())
+            .map(|s| s.work_mode)
+    }
+
+    /// Switches an open session between Plan and Build; it applies from the
+    /// next turn. False when the session is not open.
+    pub fn set_work_mode(&self, session_id: &str, mode: api_types::WorkMode) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+            Some(session) => {
+                session.work_mode = mode;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The search mode of an open session; `None` when it has none or is
+    /// not open.
+    pub fn search_mode(&self, session_id: &str) -> Option<api_types::SearchMode> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .filter(|s| s.tools.is_some())
+            .and_then(|s| s.search_mode)
+    }
+
+    /// Sets how much an open session's answers may fetch from the web
+    /// (issue #465); `None` lifts the cap. It applies from the next turn.
+    /// False when the session is not open.
+    pub fn set_search_mode(&self, session_id: &str, mode: Option<api_types::SearchMode>) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+            Some(session) => {
+                session.search_mode = mode;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sets where an open session's searches look (issue #466). False
+    /// when the session is not open.
+    pub fn set_search_scope(&self, session_id: &str, scope: searxng::Scope) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id).filter(|s| s.tools.is_some()) {
+            Some(session) => {
+                session.search_scope = scope;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Where an open session's searches look.
+    pub fn search_scope(&self, session_id: &str) -> searxng::Scope {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .map(|s| s.search_scope.clone())
+            .unwrap_or_default()
+    }
+
+    /// Turns on only the toolsets `on` for an open session from its next
+    /// request, or every toolset for `None` (#526). False when the session
+    /// is not open.
+    pub fn set_toolsets(&self, session_id: &str, on: Option<Vec<String>>) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        match sessions.get_mut(session_id) {
+            Some(session) => match session.tools.as_mut() {
+                Some(tools) => {
+                    *tools = tools.with_toolsets(on);
+                    true
+                }
+                None => false,
+            },
+            None => false,
+        }
+    }
+
+    /// The toolsets turned on for an open session; `None` for every one,
+    /// or when the session is not open.
+    pub fn session_toolsets(&self, session_id: &str) -> Option<Vec<String>> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .and_then(|s| s.tools.as_ref())
+            .and_then(|tools| tools.toolsets().map(<[String]>::to_vec))
+    }
+
+    /// Every tool the agent could offer now, built-in and from extensions,
+    /// for listing toolsets: the names with what each tool does.
+    pub fn every_tool(&self) -> (Vec<ToolSpec>, extensions::ExtensionTools) {
+        let extensions = self.extensions.tools();
+        let mut specs = ToolBox::new(".")
+            .with_skill_tool(true)
+            .with_scratchpad()
+            .with_extensions(extensions.clone())
+            .specs();
+        specs.extend(
+            ToolBox::for_chat(".")
+                .specs()
+                .into_iter()
+                .filter(|s| extensions.get(s.name).is_none()),
+        );
+        let mut seen = std::collections::HashSet::new();
+        specs.retain(|s| seen.insert(s.name));
+        (specs, extensions)
+    }
+
     /// Makes `session_id` act as the project agent `agent` from its next
     /// request, or as the default agent for `None` (PRD §6.2 Composer): the
     /// agent's instructions join the system prompt and only the tools it
@@ -1272,7 +1592,8 @@ impl Agent {
                 ModelEvent::Message(content) => message = Some(content),
                 ModelEvent::ReasoningDelta(_)
                 | ModelEvent::ToolCallDelta
-                | ModelEvent::Usage(_) => {}
+                | ModelEvent::Usage(_)
+                | ModelEvent::Queued(_) => {}
             }
         }
         if let Some(content) = message {
@@ -1294,6 +1615,15 @@ impl Agent {
     pub fn is_running(&self, session_id: &str) -> bool {
         let sessions = self.sessions.lock().unwrap();
         sessions.get(session_id).is_some_and(|s| s.running)
+    }
+
+    /// True while an approval card or a question in `session_id` waits for
+    /// the user's answer.
+    pub fn is_awaiting_approval(&self, session_id: &str) -> bool {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .get(session_id)
+            .is_some_and(|s| s.running && !s.approvals.is_empty())
     }
 
     /// Starts a turn for `text` in `session_id` and returns at once; the
@@ -1335,6 +1665,7 @@ impl Agent {
             offer_tools,
             skill,
             images,
+            note,
         } = options;
         let text = text.trim();
         if text.is_empty() && skill.is_none() && images.is_empty() {
@@ -1345,16 +1676,18 @@ impl Agent {
             self.check_reads_images(session_id)?;
         }
         // Each image follows a line naming it, so the user can refer to it.
-        let image_blocks: Vec<ContentBlock> = images
-            .iter()
-            .flat_map(|image| {
+        // A note for the model goes first.
+        let note_block = note.map(|text| ContentBlock::Text { text });
+        let image_blocks: Vec<ContentBlock> = note_block
+            .into_iter()
+            .chain(images.iter().flat_map(|image| {
                 [
                     ContentBlock::Text {
                         text: format!("[Attached image: {}]", image.name),
                     },
                     images::block(image),
                 ]
-            })
+            }))
             .collect();
         // A skill run by name is shown as the user typed it.
         let shown = match &skill {
@@ -1377,7 +1710,7 @@ impl Agent {
             }
             self.events.publish(user_message(MessageSource::Steering));
         };
-        let (tools, agent_name) = {
+        let (tools, agent_name, model_ref) = {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions
                 .get_mut(session_id)
@@ -1395,8 +1728,15 @@ impl Agent {
             (
                 session.tools.clone(),
                 session.agent.as_ref().map(|a| a.name.clone()),
+                session.model_ref.clone(),
             )
         };
+        if let Some(reason) = self.check_turn(TurnRequest {
+            session_id,
+            model: model_ref.as_ref().map(|(p, m)| (p.as_str(), m.as_str())),
+        }) {
+            return Err(AgentError::Refused(reason));
+        }
         // The agent's file is read again, so an edit to it applies from this
         // message; a file broken since keeps the version last read.
         let agent = agent_name.and_then(|name| {
@@ -1644,12 +1984,17 @@ impl Agent {
         session.cancel = None;
         let result = match summary {
             Ok((summary, usage)) => {
-                self.replace_history(session_id, session, compaction::summary_history(&summary));
+                let tokens_before = compaction::estimate_tokens(&history);
+                let replaced = compaction::summary_history(&summary);
+                let tokens_after = compaction::estimate_tokens(&replaced);
+                self.replace_history(session_id, session, replaced);
                 self.events.publish(SessionEvent::Compacted {
                     session_id: session_id.to_string(),
                     trigger: CompactionTrigger::Manual,
                     summary,
                     usage,
+                    tokens_before: Some(tokens_before),
+                    tokens_after: Some(tokens_after),
                 });
                 Ok(())
             }
@@ -1722,7 +2067,9 @@ impl Agent {
                 ModelEvent::TextDelta(chunk) => text.push_str(&chunk),
                 ModelEvent::Message(content) => message = Some(content),
                 ModelEvent::Usage(reported) => usage = Some(reported),
-                ModelEvent::ReasoningDelta(_) | ModelEvent::ToolCallDelta => {}
+                ModelEvent::ReasoningDelta(_)
+                | ModelEvent::ToolCallDelta
+                | ModelEvent::Queued(_) => {}
             }
         }
         if let Some(content) = message {
@@ -1739,6 +2086,68 @@ impl Agent {
             return Err("the model returned an empty summary".into());
         }
         Ok((summary.to_string(), usage))
+    }
+
+    /// Asks the session's model for up to three questions the user might
+    /// ask after its last answer (issue #471) and publishes them as
+    /// `FollowUps`. Returns them; empty when the last turn left no written
+    /// answer, or the model suggested none.
+    pub async fn suggest_follow_ups(&self, session_id: &str) -> Result<Vec<String>, AgentError> {
+        let (exchange, model, turn) = {
+            let sessions = self.sessions.lock().unwrap();
+            let session = sessions
+                .get(session_id)
+                .filter(|s| s.tools.is_some())
+                .ok_or(AgentError::UnknownSession)?;
+            let model = session.model.clone().ok_or(ModelError::NoProvider)?;
+            (
+                follow_ups::last_exchange(&session.history),
+                model,
+                session.turns,
+            )
+        };
+        let Some((question, answer)) = exchange else {
+            return Ok(Vec::new());
+        };
+        let mut rx = model.stream(ModelRequest {
+            messages: vec![ChatMessage::user_text(follow_ups::request_text(
+                &question, &answer,
+            ))],
+            tools: Vec::new(),
+            system: Some(follow_ups::SYSTEM.to_string()),
+            effort: None,
+            max_tokens: Some(300),
+        });
+        let mut text = String::new();
+        let mut message = None;
+        let mut usage = None;
+        while let Some(item) = rx.recv().await {
+            match item.map_err(|err| AgentError::FollowUps(err.to_string()))? {
+                ModelEvent::TextDelta(chunk) => text.push_str(&chunk),
+                ModelEvent::Message(content) => message = Some(content),
+                ModelEvent::Usage(reported) => usage = Some(reported),
+                ModelEvent::ReasoningDelta(_)
+                | ModelEvent::ToolCallDelta
+                | ModelEvent::Queued(_) => {}
+            }
+        }
+        if let Some(content) = message {
+            text = content
+                .into_iter()
+                .filter_map(|block| match block {
+                    ContentBlock::Text { text } => Some(text),
+                    _ => None,
+                })
+                .collect();
+        }
+        let questions = follow_ups::parse(&text);
+        self.events.publish(SessionEvent::FollowUps {
+            session_id: session_id.to_string(),
+            turn,
+            questions: questions.clone(),
+            usage,
+        });
+        Ok(questions)
     }
 
     /// Stops the running turn in `session_id` at its next step. Returns
@@ -1767,12 +2176,19 @@ impl Agent {
         conversation: Vec<ChatMessage>,
         tools: ToolBox,
     ) {
+        // Plan mode holds for the whole turn, whichever way it started.
+        let tools = match session.work_mode {
+            api_types::WorkMode::Plan if tools.offers_tools() => tools.plan_mode(),
+            _ => tools,
+        };
         let (cancel, cancelled) = watch::channel(false);
         session.running = true;
         session.cancel = Some(cancel);
         session.turns += 1;
-        // A plan belongs to the turn that wrote it.
+        // A plan belongs to the turn that wrote it, and so does what the
+        // search mode allows.
         session.todos.clear();
+        session.search_used = (0, 0);
         let turn = session.turns;
         let agent = self.clone();
         tokio::spawn(async move {
@@ -1790,11 +2206,13 @@ impl Agent {
         cancelled: watch::Receiver<bool>,
         tools: ToolBox,
     ) {
+        let search_mode = self.search_mode(&session_id);
         self.events.publish(SessionEvent::TurnStarted {
             session_id: session_id.clone(),
             turn,
             quick_answer: !tools.offers_tools(),
             agent: tools.agent().map(str::to_string),
+            search_mode,
         });
         let result = self
             .run_steps(&session_id, turn, &mut conversation, cancelled, &tools)
@@ -2154,6 +2572,9 @@ impl Agent {
             }
         };
         let history = compaction::summary_history(&summary);
+        let tokens_before = compaction::estimate_tokens(conversation);
+        let tokens_after =
+            compaction::estimate_tokens(&history) + compaction::estimate_tokens(&rest);
         {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions.entry(session_id.to_string()).or_default();
@@ -2164,6 +2585,8 @@ impl Agent {
             trigger: CompactionTrigger::Auto,
             summary,
             usage,
+            tokens_before: Some(tokens_before),
+            tokens_after: Some(tokens_after),
         });
         *turn_start = history.len();
         *conversation = history;
@@ -2260,6 +2683,14 @@ impl Agent {
         if !reads_images {
             images::replace_images(&mut messages);
         }
+        // A long session is reminded to keep what it learned (#508).
+        if self.memories.is_some()
+            && specs.iter().any(|spec| spec.name == tools::MEMORY_SAVE)
+            && self.memory_config().memory_nudges
+            && services::agent_memory::nudge_due(replies_since_save(&messages))
+        {
+            add_nudge(&mut messages);
+        }
         let request = ModelRequest {
             messages,
             tools: specs,
@@ -2322,6 +2753,17 @@ impl Agent {
                     });
                 }
                 ModelEvent::ToolCallDelta => {}
+                ModelEvent::Queued(position) => {
+                    if position.is_none() {
+                        // Time to first token counts from when the model
+                        // started, not from when the request joined the line.
+                        timing.started = std::time::Instant::now();
+                    }
+                    self.events.publish(SessionEvent::ModelQueued {
+                        session_id: session_id.to_string(),
+                        position,
+                    });
+                }
                 ModelEvent::Usage(usage) => timing.usage = Some(usage),
                 ModelEvent::Message(content) => message = Some(content),
             }
@@ -2394,6 +2836,10 @@ impl Agent {
             let blocked = tools::ToolOutcome::error(reason);
             return self.finish_tool(session_id, call_id, blocked, services::log::now_ms());
         }
+        if let Some(outcome) = self.impact_check(session_id, tools, &name, &input).await {
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, services::log::now_ms());
+        }
         if let Some(denied) = self
             .approve(
                 session_id,
@@ -2427,6 +2873,11 @@ impl Agent {
                 .run_web_fetch(session_id, call_id, &input, started_at, &mut hooks)
                 .await;
         }
+        if name == tools::WEB_SEARCH {
+            let outcome = self.run_web_search(session_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
         if matches!(
             name.as_str(),
             browser::OPEN
@@ -2451,6 +2902,42 @@ impl Agent {
         }
         if name == tools::PREVIEW_OPEN {
             let outcome = self.open_preview(session_id, &call_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::DOCUMENT_SEARCH {
+            let outcome = self.search_documents(session_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::SCRATCHPAD_READ || name == tools::SCRATCHPAD_INSERT {
+            let outcome = self.use_scratchpad(session_id, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::MEMORY_SAVE || name == tools::MEMORY_READ {
+            let outcome = self.use_memory(session_id, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::CODE_SEARCH || name == tools::DEPENDENTS {
+            let outcome = self.use_code_index(tools, &name, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::WIDGET {
+            let config = self.widgets.lock().unwrap().clone();
+            let outcome = widgets::run(&config, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::SESSION_SEARCH {
+            let outcome = self.search_sessions(session_id, &input).await;
+            let outcome = hooks.finish(outcome).await;
+            return self.finish_tool(session_id, call_id, outcome, started_at);
+        }
+        if name == tools::PUBLISH_ARTIFACT {
+            let outcome = self.publish_artifact(session_id, &call_id, &input).await;
             let outcome = hooks.finish(outcome).await;
             return self.finish_tool(session_id, call_id, outcome, started_at);
         }
@@ -2670,6 +3157,16 @@ impl Agent {
                 input["command"].as_str()?.to_string(),
             ),
             browser::CLICK | browser::TYPE => (ApprovalKind::Command, browser_risk?),
+            // A page on an ask-first domain, when the fetch could run at
+            // all: with network access off it is refused without asking.
+            tools::WEB_FETCH => {
+                let url = input["url"].as_str()?;
+                let network = self.policy(session_id).is_some_and(|p| p.network);
+                if !network || self.web.decide(url) != web::Decision::Ask {
+                    return None;
+                }
+                (ApprovalKind::WebFetch, url.to_string())
+            }
             // A tool an extension adds acts outside Ingenious's view, so it
             // is asked about like a command, with the arguments it gets.
             name if tools.extension(name).is_some() => {
@@ -2678,26 +3175,42 @@ impl Agent {
             _ => return None,
         };
         let allowed_key = format!("{kind:?}:{key}");
+        // A tool that acts for the user, such as a click in their own
+        // browser, is asked about every time, in every mode (#583).
+        let always = tools.extension(name).is_some_and(|tool| tool.always_ask);
+        // A shell command that installs a flagged package is asked about
+        // in every approval mode (PRD 2.0 §8.4).
+        let package_warnings = if name == tools::BASH {
+            let (command, root) = (key.clone(), tools.root().to_path_buf());
+            tokio::task::spawn_blocking(move || supply_chain::warnings(&command, &root))
+                .await
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let (tx, rx) = tokio::sync::oneshot::channel();
         {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions.get_mut(session_id)?;
             let mode = session.approval_mode.unwrap_or(ApprovalMode::FullAuto);
-            let needed = match kind {
-                ApprovalKind::Edit => mode == ApprovalMode::Ask,
-                ApprovalKind::Command => mode != ApprovalMode::FullAuto,
-                ApprovalKind::Skill | ApprovalKind::BrowserTab => true,
-            };
-            if !needed || session.allowed.contains(&allowed_key) {
+            let needed = always
+                || !package_warnings.is_empty()
+                || match kind {
+                    ApprovalKind::Edit => mode == ApprovalMode::Ask,
+                    ApprovalKind::Command => mode != ApprovalMode::FullAuto,
+                    ApprovalKind::Skill | ApprovalKind::BrowserTab | ApprovalKind::WebFetch => true,
+                };
+            if !needed || (!always && session.allowed.contains(&allowed_key)) {
                 return None;
             }
             session.approvals.insert(call_id.to_string(), tx);
         }
 
         let (command, path, diff) = match kind {
-            ApprovalKind::Command | ApprovalKind::Skill | ApprovalKind::BrowserTab => {
-                (Some(key.clone()), None, None)
-            }
+            ApprovalKind::Command
+            | ApprovalKind::Skill
+            | ApprovalKind::BrowserTab
+            | ApprovalKind::WebFetch => (Some(key.clone()), None, None),
             ApprovalKind::Edit => {
                 let preview = {
                     let (tools, input, name) = (tools.clone(), input.clone(), name.to_string());
@@ -2732,6 +3245,7 @@ impl Agent {
             diff,
             skill_folders: Vec::new(),
             skill_update: false,
+            package_warnings,
         });
 
         let decision = tokio::select! {
@@ -2742,7 +3256,7 @@ impl Agent {
             let mut sessions = self.sessions.lock().unwrap();
             if let Some(session) = sessions.get_mut(session_id) {
                 session.approvals.remove(call_id);
-                if decision == ApprovalDecision::AlwaysAllow {
+                if decision == ApprovalDecision::AlwaysAllow && !always {
                     session.allowed.insert(allowed_key);
                 }
             }
@@ -2754,6 +3268,10 @@ impl Agent {
         });
         if decision != ApprovalDecision::Deny {
             return None;
+        }
+        if kind == ApprovalKind::WebFetch {
+            self.web
+                .record(session_id, &key, api_types::WebFetchOutcome::Declined);
         }
         let output = if *cancelled.borrow() {
             INTERRUPTED_TOOL.to_string()
@@ -2899,6 +3417,7 @@ impl Agent {
             diff: Some(diff),
             skill_folders: folders.clone(),
             skill_update: update.is_some(),
+            package_warnings: Vec::new(),
         });
         let decision = tokio::select! {
             answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
@@ -3031,6 +3550,313 @@ impl Agent {
                     "in_progress": in_progress,
                     "completed": completed,
                 },
+            })),
+        }
+    }
+
+    /// The passages of the chat's documents that match the query
+    /// (`document_search`, #472).
+    async fn search_documents(
+        &self,
+        session_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(query) = input["query"].as_str().filter(|q| !q.trim().is_empty()) else {
+            return tools::ToolOutcome::error("missing string argument: query");
+        };
+        let Some(documents) = &self.documents else {
+            return tools::ToolOutcome::error("searching documents is not available here");
+        };
+        let max_tokens = input["max_tokens"]
+            .as_u64()
+            .map(|n| n as usize)
+            .unwrap_or(services::chat_documents::DEFAULT_TOKENS);
+        match documents.text(session_id, query, max_tokens).await {
+            Ok(text) => tools::ToolOutcome {
+                output: text,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(format!("cannot search the documents: {err}")),
+        }
+    }
+
+    /// Reads or adds to the scratchpad beside the chat (#474).
+    async fn use_scratchpad(
+        &self,
+        session_id: &str,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(pads) = &self.scratchpads else {
+            return tools::ToolOutcome::error("scratchpads are not available here");
+        };
+        let done = if name == tools::SCRATCHPAD_READ {
+            pads.read(session_id).await
+        } else {
+            let Some(text) = input["text"].as_str().filter(|t| !t.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: text");
+            };
+            pads.insert(session_id, text).await
+        };
+        match done {
+            Ok(output) => tools::ToolOutcome {
+                output,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(err),
+        }
+    }
+
+    /// Looks a symbol up or lists what imports a file (`code_search`,
+    /// `dependents`, #510).
+    async fn use_code_index(
+        &self,
+        tools: &ToolBox,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(index) = &self.code_index else {
+            return tools::ToolOutcome::error("the code index is not available here");
+        };
+        let done = if name == tools::CODE_SEARCH {
+            let Some(query) = input["query"].as_str().filter(|q| !q.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: query");
+            };
+            let limit = input["limit"].as_u64().unwrap_or(20) as usize;
+            index.search(tools.root(), query, limit).await
+        } else {
+            let Some(target) = input["target"].as_str().filter(|t| !t.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: target");
+            };
+            let target = tools
+                .project_path(target)
+                .unwrap_or_else(|_| target.to_string());
+            index.dependents(tools.root(), &target).await
+        };
+        match done {
+            Ok(output) => tools::ToolOutcome {
+                output,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(format!("cannot read the code index: {err}")),
+        }
+    }
+
+    /// Before the session's first edit of a file that more files import
+    /// than the user's threshold, lists them in place of the edit, so the
+    /// agent tells the user the impact and its plan first (#510).
+    async fn impact_check(
+        &self,
+        session_id: &str,
+        tools: &ToolBox,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> Option<tools::ToolOutcome> {
+        if name != tools::EDIT && name != tools::WRITE {
+            return None;
+        }
+        let index = self.code_index.as_ref()?;
+        let threshold = self.memory_config().impact_threshold;
+        if threshold == 0 {
+            return None;
+        }
+        let rel = ToolBox::changed_path(name, input).and_then(|p| tools.project_path(&p).ok())?;
+        if !tools.root().join(&rel).is_file() {
+            return None;
+        }
+        let shown = self
+            .sessions
+            .lock()
+            .unwrap()
+            .get(session_id)
+            .is_some_and(|s| s.impact_shown.contains(&rel));
+        if shown {
+            return None;
+        }
+        let impact = match index.impact(tools.root(), &rel).await {
+            Ok(impact) => impact,
+            Err(err) => {
+                tracing::warn!(%err, path = %rel, "impact check skipped");
+                return None;
+            }
+        };
+        let count = impact.dependents.len();
+        if count <= threshold as usize {
+            return None;
+        }
+        if let Some(session) = self.sessions.lock().unwrap().get_mut(session_id) {
+            session.impact_shown.insert(rel.clone());
+        }
+        let listed = &impact.dependents[..count.min(services::code_index::MAX_LISTED)];
+        let mut output = format!(
+            "Not changed yet: {rel} is imported by {count} files, more than the {threshold} the user set. \
+             Before changing it, tell the user what may need to change with it and your plan. \
+             Then call {name} again with the same input to make the change.\n"
+        );
+        for (path, line) in listed {
+            output.push_str(&format!("- {path}:{line}\n"));
+        }
+        if count > listed.len() {
+            output.push_str(&format!("- and {} more\n", count - listed.len()));
+        }
+        let dependents: Vec<_> = listed
+            .iter()
+            .map(|(path, line)| serde_json::json!({"path": path, "line": line}))
+            .collect();
+        Some(tools::ToolOutcome {
+            output,
+            is_error: false,
+            meta: Some(serde_json::json!({
+                "impact": {
+                    "path": rel,
+                    "count": count,
+                    "threshold": threshold,
+                    "dependents": dependents,
+                }
+            })),
+        })
+    }
+
+    /// The user's memory controls, or the defaults.
+    fn memory_config(&self) -> user_rules::RulesConfig {
+        self.user_rules
+            .as_ref()
+            .map(user_rules::UserRules::config)
+            .unwrap_or_default()
+    }
+
+    /// Keeps or reads notes between sessions (`memory_save`,
+    /// `memory_read`, #508).
+    async fn use_memory(
+        &self,
+        session_id: &str,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(memories) = &self.memories else {
+            return tools::ToolOutcome::error("memory is not available here");
+        };
+        let done = if name == tools::MEMORY_READ {
+            let query = input["query"].as_str().unwrap_or_default();
+            memories
+                .read(query, self.memory_config().memory_retention_days)
+                .await
+        } else {
+            let Some(text) = input["text"].as_str().filter(|t| !t.trim().is_empty()) else {
+                return tools::ToolOutcome::error("missing string argument: text");
+            };
+            memories.save(text, session_id).await
+        };
+        match done {
+            Ok(output) => tools::ToolOutcome {
+                output,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(err),
+        }
+    }
+
+    /// Recalls earlier sessions that mention the query (`session_search`,
+    /// #507).
+    async fn search_sessions(
+        &self,
+        session_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let Some(query) = input["query"].as_str().filter(|q| !q.trim().is_empty()) else {
+            return tools::ToolOutcome::error("missing string argument: query");
+        };
+        let Some(recall) = &self.recall else {
+            return tools::ToolOutcome::error("searching earlier sessions is not available here");
+        };
+        let limit = input["limit"].as_u64().unwrap_or(5).clamp(1, 10) as usize;
+        match recall.text(query, limit, session_id).await {
+            Ok(text) => tools::ToolOutcome {
+                output: text,
+                is_error: false,
+                meta: None,
+            },
+            Err(err) => tools::ToolOutcome::error(format!("cannot search sessions: {err}")),
+        }
+    }
+
+    /// Stores a page the agent wrote as an artifact (`publish_artifact`,
+    /// PRD 2.0 §11), or as the next version of the artifact it names.
+    async fn publish_artifact(
+        &self,
+        session_id: &str,
+        call_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let (Some(title), Some(html)) = (input["title"].as_str(), input["html"].as_str()) else {
+            return tools::ToolOutcome::error("missing string arguments: title and html");
+        };
+        let id = input["artifact_id"]
+            .as_str()
+            .filter(|id| !id.trim().is_empty());
+        let base = input["base_version"]
+            .as_u64()
+            .and_then(|v| u32::try_from(v).ok());
+        let kind = input["kind"].as_str().map(str::to_string);
+        let (session, title, html, id) = (
+            session_id.to_string(),
+            title.to_string(),
+            html.to_string(),
+            id.map(str::to_string),
+        );
+        let stored = tokio::task::spawn_blocking(move || {
+            services::artifacts::publish(
+                &services::artifacts::default_root(),
+                services::artifacts::Publish {
+                    session_id: &session,
+                    id: id.as_deref(),
+                    base,
+                    title: &title,
+                    html: &html,
+                    kind: kind.as_deref(),
+                },
+                services::log::now_ms() as i64,
+            )
+            .map_err(|err| err.to_string())
+        })
+        .await
+        .unwrap_or_else(|err| Err(format!("cannot store the artifact: {err}")));
+        let stored = match stored {
+            Ok(stored) => stored,
+            Err(err) => return tools::ToolOutcome::error(err),
+        };
+        let url = services::artifacts::url(&stored.id);
+        self.events.publish(SessionEvent::ArtifactPublished {
+            session_id: session_id.to_string(),
+            call_id: call_id.to_string(),
+            artifact_id: stored.id.clone(),
+            title: stored.title.clone(),
+            version: stored.version,
+            url: url.clone(),
+        });
+        let output = if stored.version == 1 {
+            format!(
+                "Published the artifact \"{}\" (id {}) at {url}. Call publish_artifact with this \
+                 artifact_id to replace the page.",
+                stored.title, stored.id
+            )
+        } else {
+            format!(
+                "Replaced the page of the artifact \"{}\" (id {}, version {}) at {url}.",
+                stored.title, stored.id, stored.version
+            )
+        };
+        tools::ToolOutcome {
+            output,
+            is_error: false,
+            meta: Some(serde_json::json!({
+                "artifact_id": stored.id,
+                "version": stored.version,
+                "url": url,
             })),
         }
     }
@@ -3444,6 +4270,7 @@ impl Agent {
             diff: None,
             skill_folders: Vec::new(),
             skill_update: false,
+            package_warnings: Vec::new(),
         });
         let decision = tokio::select! {
             answer = rx => answer.unwrap_or(ApprovalDecision::Deny),
@@ -3458,6 +4285,28 @@ impl Agent {
             decision,
         });
         decision != ApprovalDecision::Deny
+    }
+
+    /// Runs `web_search` on the user's SearXNG instance, when the session
+    /// may use the network (#468).
+    async fn run_web_search(
+        &self,
+        session_id: &str,
+        input: &serde_json::Value,
+    ) -> tools::ToolOutcome {
+        let query = match searxng::query_of(input) {
+            Ok(query) => query,
+            Err(why) => return tools::ToolOutcome::error(why),
+        };
+        if !self.policy(session_id).is_some_and(|policy| policy.network) {
+            return tools::ToolOutcome::error(
+                "Network access is off for this session, so the web was not searched. \
+                 The user can allow network access in the session's sandbox settings.",
+            );
+        }
+        let config = self.searxng();
+        let query = self.search_scope(session_id).apply(query);
+        searxng::run(&config, query).await
     }
 
     async fn run_web_fetch(
@@ -3481,7 +4330,32 @@ impl Agent {
                 ),
                 None,
             ),
-            Some(url) => fetch_text(url).await,
+            Some(_) if !self.take_search_fetch(session_id) => (
+                tools::ToolOutcome::error(self.search_spent_note(session_id)),
+                None,
+            ),
+            Some(url) => {
+                use api_types::WebFetchOutcome as Outcome;
+                match self.web.decide(url) {
+                    web::Decision::Block(why) => {
+                        self.web.record(session_id, url, Outcome::Blocked);
+                        (tools::ToolOutcome::error(why), None)
+                    }
+                    web::Decision::Go | web::Decision::Ask => {
+                        let (outcome, meta) = self.web.fetch(url).await;
+                        let cached = meta.as_ref().is_some_and(|m| m["cached"] == true);
+                        let done = if outcome.is_error {
+                            Outcome::Failed
+                        } else if cached {
+                            Outcome::Cached
+                        } else {
+                            Outcome::Fetched
+                        };
+                        self.web.record(session_id, url, done);
+                        (self.within_search_tokens(session_id, outcome), meta)
+                    }
+                }
+            }
         };
         let outcome = hooks.finish(outcome).await;
         let ended_at = services::log::now_ms();
@@ -3502,6 +4376,71 @@ impl Agent {
         }
     }
 
+    /// Counts one page fetch against the turn's search mode; false, and
+    /// nothing counted, when the mode allows no more (issue #465).
+    fn take_search_fetch(&self, session_id: &str) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        let Some(session) = sessions.get_mut(session_id) else {
+            return true;
+        };
+        let Some(mode) = session.search_mode else {
+            return true;
+        };
+        let (fetches, tokens) = session.search_used;
+        if fetches >= mode.fetch_limit() || tokens >= mode.token_limit() {
+            return false;
+        }
+        session.search_used.0 += 1;
+        true
+    }
+
+    /// What the model reads when the search mode has no fetches left.
+    fn search_spent_note(&self, session_id: &str) -> String {
+        let mode = self.search_mode(session_id).unwrap_or_default();
+        format!(
+            "This chat's {} search mode allows {} page fetches and about {} tokens of pages \
+             per answer, and this answer has used them. Answer from what you have read.",
+            mode.as_str(),
+            mode.fetch_limit(),
+            mode.token_limit()
+        )
+    }
+
+    /// Cuts a fetched page to the tokens the search mode has left, at
+    /// about four characters a token, and counts what it keeps.
+    fn within_search_tokens(
+        &self,
+        session_id: &str,
+        mut outcome: tools::ToolOutcome,
+    ) -> tools::ToolOutcome {
+        if outcome.is_error {
+            return outcome;
+        }
+        let mut sessions = self.sessions.lock().unwrap();
+        let Some(session) = sessions.get_mut(session_id) else {
+            return outcome;
+        };
+        let Some(mode) = session.search_mode else {
+            return outcome;
+        };
+        let left = mode.token_limit().saturating_sub(session.search_used.1);
+        let tokens = (outcome.output.chars().count() as u64).div_ceil(4);
+        if tokens > left {
+            let keep = usize::try_from(left * 4).unwrap_or(usize::MAX);
+            let cut: String = outcome.output.chars().take(keep).collect();
+            outcome.output = format!(
+                "{cut}\n\n[The rest of the page was left out: this chat's {} search mode \
+                 allows about {} tokens of pages per answer.]",
+                mode.as_str(),
+                mode.token_limit()
+            );
+            session.search_used.1 = mode.token_limit();
+        } else {
+            session.search_used.1 += tokens;
+        }
+        outcome
+    }
+
     /// Runs a shell command, publishing each output line as it arrives.
     /// Runs a tool an MCP server or a plugin adds. A plugin's tool runs
     /// like a shell command: in the project folder, inside the sandbox.
@@ -3520,6 +4459,10 @@ impl Agent {
         let outcome = match &tool.source {
             extensions::ToolSource::Mcp { client, tool } => {
                 let outcome = client.call_tool(tool, input, cancelled).await;
+                hooks.finish(outcome).await
+            }
+            extensions::ToolSource::Rpc { bridge, tool } => {
+                let outcome = bridge.call_tool(tool, input, cancelled).await;
                 hooks.finish(outcome).await
             }
             extensions::ToolSource::Plugin { dir, command, .. } => {
@@ -4013,10 +4956,13 @@ impl HelperScope {
     }
 }
 
-/// The user's hooks in `folder` for one call of `name` in the folder
-/// `tools` works in, run under `sandbox` and `policy` like its commands.
+/// The user's hooks in `folder`, then the plugins' `extra` hooks, for one
+/// call of `name` in the folder `tools` works in, run under `sandbox` and
+/// `policy` like its commands.
+#[allow(clippy::too_many_arguments)]
 fn hook_run(
-    folder: &Path,
+    folder: Option<&Path>,
+    extra: Vec<hooks::Hook>,
     tools: &ToolBox,
     sandbox: &sandbox::Sandbox,
     policy: sandbox::Policy,
@@ -4033,7 +4979,7 @@ fn hook_run(
         root: tools.root().to_path_buf(),
         stop,
     };
-    hooks::HookRun::load(folder, runner, name, input, file)
+    hooks::HookRun::load(folder, extra, runner, name, input, file)
 }
 
 /// Execute a tool for the subagent without holding MutexGuard across await points.
@@ -4072,8 +5018,18 @@ async fn run_subagent_tool(
         tools::ASK_USER_QUESTION
             | tools::TODO_WRITE
             | tools::WEB_FETCH
+            | tools::WEB_SEARCH
             | tools::SUBAGENT
             | tools::PREVIEW_OPEN
+            | tools::PUBLISH_ARTIFACT
+            | tools::SESSION_SEARCH
+            | tools::DOCUMENT_SEARCH
+            | tools::SCRATCHPAD_READ
+            | tools::SCRATCHPAD_INSERT
+            | tools::MEMORY_SAVE
+            | tools::MEMORY_READ
+            | tools::CODE_SEARCH
+            | tools::DEPENDENTS
     ) {
         let output = format!("Subagents cannot use {name}");
         return scope.result(events, call_id, output, true, None, started_at);
@@ -4082,7 +5038,8 @@ async fn run_subagent_tool(
     // A helper's calls run the same hooks as the agent's own.
     let mut hooks = match hooks_folder {
         Some(folder) => hook_run(
-            folder,
+            Some(folder),
+            Vec::new(),
             tools,
             sandbox,
             policy.clone(),
@@ -4109,12 +5066,21 @@ async fn run_subagent_tool(
         _ => (None, None),
     };
 
-    if let (Some(kind), Some(_key)) = (kind, key) {
-        let needed = match kind {
-            api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
-            api_types::ApprovalKind::Command => approval_mode != api_types::ApprovalMode::FullAuto,
-            api_types::ApprovalKind::Skill | api_types::ApprovalKind::BrowserTab => true,
-        };
+    if let (Some(kind), Some(key)) = (kind, key) {
+        // An install of a flagged package needs the user in every mode,
+        // and a helper cannot ask (PRD 2.0 §8.4).
+        let flagged = kind == api_types::ApprovalKind::Command
+            && !supply_chain::warnings(&key, tools.root()).is_empty();
+        let needed = flagged
+            || match kind {
+                api_types::ApprovalKind::Edit => approval_mode == api_types::ApprovalMode::Ask,
+                api_types::ApprovalKind::Command => {
+                    approval_mode != api_types::ApprovalMode::FullAuto
+                }
+                api_types::ApprovalKind::Skill
+                | api_types::ApprovalKind::BrowserTab
+                | api_types::ApprovalKind::WebFetch => true,
+            };
         if needed {
             // For subagents, we don't have an approval mechanism, so deny
             let output = format!("Subagent requires approval for {name} but cannot prompt user");
@@ -4158,110 +5124,6 @@ async fn run_subagent_tool(
         outcome.is_error,
         None,
         started_at,
-    )
-}
-
-/// The most a fetched page may weigh, and the most text kept from it.
-const MAX_FETCH_BYTES: usize = 5_000_000;
-const MAX_FETCH_CHARS: usize = 100_000;
-
-/// Fetches `url` and returns its text and details, or why it failed.
-async fn fetch_text(url: &str) -> (tools::ToolOutcome, Option<serde_json::Value>) {
-    let parsed = match reqwest::Url::parse(url) {
-        Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => parsed,
-        Ok(_) => {
-            return (
-                tools::ToolOutcome::error("only http and https URLs can be fetched"),
-                None,
-            )
-        }
-        Err(err) => {
-            return (
-                tools::ToolOutcome::error(format!("invalid URL: {err}")),
-                None,
-            )
-        }
-    };
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .user_agent("ingenious")
-        .build()
-    {
-        Ok(client) => client,
-        Err(err) => {
-            return (
-                tools::ToolOutcome::error(format!("cannot fetch: {err}")),
-                None,
-            )
-        }
-    };
-    let mut response = match client.get(parsed.clone()).send().await {
-        Ok(response) => response,
-        Err(err) => {
-            return (
-                tools::ToolOutcome::error(format!("cannot fetch {url}: {err}")),
-                None,
-            )
-        }
-    };
-    let status = response.status();
-    let content_type = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .to_string();
-    let mut body = Vec::new();
-    let mut cut = false;
-    loop {
-        match response.chunk().await {
-            Ok(Some(chunk)) => {
-                body.extend_from_slice(&chunk);
-                if body.len() > MAX_FETCH_BYTES {
-                    body.truncate(MAX_FETCH_BYTES);
-                    cut = true;
-                    break;
-                }
-            }
-            Ok(None) => break,
-            Err(err) => {
-                return (
-                    tools::ToolOutcome::error(format!("cannot read {url}: {err}")),
-                    None,
-                )
-            }
-        }
-    }
-    let raw = String::from_utf8_lossy(&body);
-    let mut text = if content_type.contains("html") || raw.trim_start().starts_with('<') {
-        tools::html_to_text(&raw)
-    } else {
-        raw.into_owned()
-    };
-    if text.chars().count() > MAX_FETCH_CHARS {
-        text = text.chars().take(MAX_FETCH_CHARS).collect();
-        cut = true;
-    }
-    if cut {
-        text.push_str("\n\n[The page was longer; this is its beginning.]");
-    }
-    let meta = serde_json::json!({
-        "url": parsed.as_str(),
-        "status": status.as_u16(),
-        "bytes": body.len(),
-        "content_type": content_type,
-    });
-    if !status.is_success() {
-        let outcome = tools::ToolOutcome::error(format!("HTTP {status}\n\n{text}"));
-        return (outcome, Some(meta));
-    }
-    (
-        tools::ToolOutcome {
-            output: text,
-            is_error: false,
-            meta: Some(meta.clone()),
-        },
-        Some(meta),
     )
 }
 
@@ -4315,6 +5177,40 @@ fn set_skills(session: &mut SessionState, skills: &[skills::Skill]) {
     session.system = (!parts.is_empty()).then(|| parts.join("\n\n"));
     if let Some(tools) = session.tools.take() {
         session.tools = Some(tools.with_skill_tool(!skills.is_empty()));
+    }
+}
+
+/// How many replies the agent has made since it last saved a memory, or
+/// since the session began.
+fn replies_since_save(messages: &[ChatMessage]) -> usize {
+    let mut replies = 0;
+    for message in messages.iter().rev() {
+        if message.role != model::Role::Assistant {
+            continue;
+        }
+        let saved = message.content.iter().any(
+            |block| matches!(block, ContentBlock::ToolUse { name, .. } if name == tools::MEMORY_SAVE),
+        );
+        if saved {
+            break;
+        }
+        replies += 1;
+    }
+    replies
+}
+
+/// Adds the reminder to keep what was learned to the message the model
+/// answers next; the log keeps no copy of it.
+fn add_nudge(messages: &mut Vec<ChatMessage>) {
+    let note = ContentBlock::Text {
+        text: format!(
+            "<system-reminder>{}</system-reminder>",
+            services::agent_memory::NUDGE
+        ),
+    };
+    match messages.last_mut() {
+        Some(last) if last.role == model::Role::User => last.content.push(note),
+        _ => messages.push(ChatMessage::user(vec![note])),
     }
 }
 

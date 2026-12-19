@@ -1,0 +1,13 @@
+{
+  "provider": "moonshot",
+  "name": "Moonshot AI (Kimi)",
+  "kind": "credits",
+  "key_provider": "moonshot",
+  "base_url": "https://api.moonshot.ai/v1",
+  "path": "/users/me/balance",
+  "balances": [
+    { "label": "balance", "amount": "/data/available_balance", "currency": "USD" },
+    { "label": "cash", "amount": "/data/cash_balance", "currency": "USD" },
+    { "label": "voucher", "amount": "/data/voucher_balance", "currency": "USD" }
+  ]
+}

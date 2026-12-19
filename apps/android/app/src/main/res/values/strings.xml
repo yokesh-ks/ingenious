@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The product name, which is not translated. Every other string comes
+     from the shared catalogue in locales/ (ADR 0026). -->
+<resources>
+    <string name="app_name" translatable="false">Ingenious</string>
+</resources>

@@ -3,10 +3,12 @@ name = "agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Ingenious Agent loop, model providers and tools"
 
 [dependencies]
 api-types.workspace = true
+packages.workspace = true
 services.workspace = true
 git.workspace = true
 tokio.workspace = true
@@ -23,4 +25,5 @@ tokio-tungstenite.workspace = true
 futures-util.workspace = true
 
 [dev-dependencies]
+db.workspace = true
 axum.workspace = true

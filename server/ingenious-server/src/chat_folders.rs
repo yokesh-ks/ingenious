@@ -1,11 +1,19 @@
 //! HTTP API for chat folders (PRD §6.2 Chats): folders that group chats
 //! under a shared instruction and reference files. Starting a chat in a
 //! folder is `POST /api/chats` with the folder's id.
+//!
+//! A waypoint (PRD 2.0 §7, issue #473) is a folder of kind `waypoint`,
+//! made with the same routes: it adds context that its chats read, and a
+//! scheduled task whose `folder_id` names it delivers into chats started
+//! from it.
 
 use std::sync::Arc;
 
 use agent::tools::ToolBox;
-use api_types::{ChatFolder, CreateChatFolderRequest, UpdateChatFolderRequest};
+use api_types::{
+    ChatFolder, CreateChatFolderRequest, CreateSessionRequest, SessionModel,
+    UpdateChatFolderRequest,
+};
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Path, State},
@@ -37,15 +45,34 @@ const MAX_FILE_BYTES: usize = 25 * 1024 * 1024;
 
 /// The tools of chat `id`, working in its scratch folder `folder`: a chat
 /// started in a chat folder has that folder's instruction in its system
-/// prompt and its `reference/` copies kept read-only.
+/// prompt and its `reference/` copies kept read-only. The chat beside a
+/// scratchpad can read and add to it (#474).
 pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::Path) -> ToolBox {
+    // A bot's chat works in the bot's folder with its persona as the
+    // chat's instructions (#519).
+    if let Some(bot) = crate::bot_chat::bot_of_chat(state, id).await {
+        return crate::bot_chat::bot_tools(state, id, &bot, folder).await;
+    }
+    // A bot answering in a channel works with the channel's instructions
+    // too (#521).
+    if let Some(tools) = crate::bot_channels::member_tools(state, id, folder).await {
+        return tools;
+    }
     let snapshot = services::chats::instruction_snapshot(&state.db, id)
         .await
         .unwrap_or_else(|err| {
             tracing::warn!(%err, session_id = %id, "cannot read the chat's folder instruction");
             None
         });
+    let beside_pad = services::scratchpads::for_chat(&state.db, id)
+        .await
+        .is_ok_and(|pad| pad.is_some());
     let tools = ToolBox::for_chat(folder);
+    let tools = if beside_pad {
+        tools.with_scratchpad()
+    } else {
+        tools
+    };
     match snapshot {
         Some(text) => tools
             .with_chat_instructions(Some(text))
@@ -56,9 +83,17 @@ pub(crate) async fn chat_tools(state: &AppState, id: &str, folder: &std::path::P
 
 impl From<ChatFolderError> for ApiFailure {
     fn from(err: ChatFolderError) -> Self {
+        if let ChatFolderError::OwnsTasks(count) = &err {
+            return ApiFailure::new(StatusCode::CONFLICT, err.to_string())
+                .code("waypoint_owns_tasks")
+                .param("count", count.to_string());
+        }
         let status = match &err {
             ChatFolderError::NotFound | ChatFolderError::FileNotFound(_) => StatusCode::NOT_FOUND,
-            ChatFolderError::BlankName | ChatFolderError::BadFileName(_) => StatusCode::BAD_REQUEST,
+            ChatFolderError::BlankName
+            | ChatFolderError::BadFileName(_)
+            | ChatFolderError::ContextOnWaypoint => StatusCode::BAD_REQUEST,
+            ChatFolderError::OwnsTasks(_) => StatusCode::CONFLICT,
             ChatFolderError::Files(e) => {
                 tracing::error!(error = %e, "cannot store a chat folder's files");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -79,12 +114,39 @@ async fn list(State(state): State<Arc<AppState>>) -> ApiResult<Vec<ChatFolder>> 
     Ok(Json(chat_folders::list(&state.db).await?))
 }
 
+/// Refuses a default model no configured provider can serve, so the
+/// project does not fail later, when a chat starts in it.
+async fn check_model(state: &AppState, model: Option<&SessionModel>) -> Result<(), ApiFailure> {
+    if let Some(model) = model {
+        let request = CreateSessionRequest {
+            model: Some(model.clone()),
+            ..Default::default()
+        };
+        crate::projects::new_session_choices(state, &request).await?;
+    }
+    Ok(())
+}
+
+/// Makes a chat project with its instruction and, optionally, the model
+/// its new chats start with.
 async fn create(
     State(state): State<Arc<AppState>>,
     Json(body): Json<CreateChatFolderRequest>,
 ) -> ApiResult<ChatFolder> {
+    check_model(&state, body.model.as_ref()).await?;
+    let made = chat_folders::create_of_kind(
+        &state.db,
+        &body.name,
+        &body.instruction,
+        body.kind.unwrap_or_default(),
+        body.context.as_deref().unwrap_or_default(),
+    )
+    .await?;
+    if body.model.is_none() {
+        return Ok(Json(made));
+    }
     Ok(Json(
-        chat_folders::create(&state.db, &body.name, &body.instruction).await?,
+        chat_folders::set_model(&state.db, &made.id, body.model.as_ref()).await?,
     ))
 }
 
@@ -95,15 +157,24 @@ async fn update(
     Path(id): Path<String>,
     Json(body): Json<UpdateChatFolderRequest>,
 ) -> ApiResult<ChatFolder> {
-    Ok(Json(
-        chat_folders::update(
-            &state.db,
-            &id,
-            body.name.as_deref(),
-            body.instruction.as_deref(),
-        )
-        .await?,
-    ))
+    check_model(&state, body.model.as_ref()).await?;
+    let updated = chat_folders::update_with_context(
+        &state.db,
+        &id,
+        body.name.as_deref(),
+        body.instruction.as_deref(),
+        body.context.as_deref(),
+    )
+    .await?;
+    if body.clear_model {
+        return Ok(Json(chat_folders::set_model(&state.db, &id, None).await?));
+    }
+    match &body.model {
+        Some(model) => Ok(Json(
+            chat_folders::set_model(&state.db, &id, Some(model)).await?,
+        )),
+        None => Ok(Json(updated)),
+    }
 }
 
 /// Adds a reference file, the request's body, to a folder, replacing one
@@ -230,6 +301,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_project_refuses_a_model_no_provider_serves() {
+        let (api, _) = start(Arc::new(RecordingModel::default())).await;
+        let (status, _) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client A",
+                    "model": { "provider": "nowhere", "model": "x", "effort": "low" } }),
+        )
+        .await;
+        assert!(status.is_client_error(), "{status}");
+        let (_, made) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client B" }),
+        )
+        .await;
+        assert_eq!(made["model"], Value::Null);
+        let id = made["id"].as_str().unwrap();
+        let (status, cleared) = send(
+            Method::PATCH,
+            &format!("{api}/chat-folders/{id}"),
+            json!({ "clear_model": true }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(cleared["model"], Value::Null);
+    }
+
+    #[tokio::test]
     async fn folders_are_created_listed_edited_and_deleted() {
         let (api, _) = start(Arc::new(RecordingModel::default())).await;
         let (status, folder) = send(
@@ -348,6 +448,153 @@ mod tests {
             .collect();
         assert!(!logged.is_empty());
         assert!(logged.iter().all(|text| text.contains("Answer in French.")));
+    }
+
+    #[tokio::test]
+    async fn a_waypoint_chat_reads_its_instruction_and_context() {
+        let model = Arc::new(RecordingModel::default());
+        let (api, state) = start(model.clone()).await;
+        let (status, waypoint) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Garden", "kind": "waypoint",
+                    "instruction": "Be brief.", "context": "  I grow tomatoes in pots.\n" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{waypoint}");
+        assert_eq!(waypoint["kind"], "waypoint");
+        assert_eq!(waypoint["context"], "I grow tomatoes in pots.");
+        let wid = waypoint["id"].as_str().unwrap();
+
+        let (_, chat) = send(
+            Method::POST,
+            &format!("{api}/chats"),
+            json!({ "folder_id": wid }),
+        )
+        .await;
+        let chat = chat["id"].as_str().unwrap().to_string();
+        say(&state, &model, &chat, 1).await;
+        let system = model.0.lock().unwrap()[0].clone();
+        assert!(system.contains("Be brief."), "{system}");
+        assert!(
+            system.contains("Context:\nI grow tomatoes in pots."),
+            "{system}"
+        );
+
+        // Editing the context changes chats started afterwards.
+        let (status, edited) = send(
+            Method::PATCH,
+            &format!("{api}/chat-folders/{wid}"),
+            json!({ "context": "I grow peppers." }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(edited["context"], "I grow peppers.");
+        assert_eq!(edited["instruction"], "Be brief.");
+        let (_, second) = send(
+            Method::POST,
+            &format!("{api}/chats"),
+            json!({ "folder_id": wid }),
+        )
+        .await;
+        let second = second["id"].as_str().unwrap().to_string();
+        say(&state, &model, &second, 2).await;
+        assert!(model.0.lock().unwrap()[1].contains("I grow peppers."));
+
+        // A waypoint with no instruction still gives its chats the context.
+        let (_, bare) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Notes", "kind": "waypoint", "context": "Call me Sam." }),
+        )
+        .await;
+        let (_, third) = send(
+            Method::POST,
+            &format!("{api}/chats"),
+            json!({ "folder_id": bare["id"] }),
+        )
+        .await;
+        let third = third["id"].as_str().unwrap();
+        assert_eq!(
+            services::chats::instruction_snapshot(&state.db, third)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("Context:\nCall me Sam.")
+        );
+    }
+
+    #[tokio::test]
+    async fn only_a_waypoint_takes_context() {
+        let (api, _) = start(Arc::new(RecordingModel::default())).await;
+        let (status, _) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client", "context": "Secret plans" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (_, project) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Client" }),
+        )
+        .await;
+        assert_eq!(project["kind"], "project");
+        assert_eq!(project["context"], "");
+        let id = project["id"].as_str().unwrap();
+        let (status, _) = send(
+            Method::PATCH,
+            &format!("{api}/chat-folders/{id}"),
+            json!({ "context": "x" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_waypoint_keeps_its_scheduled_tasks_until_they_end() {
+        let (api, state) = start(Arc::new(RecordingModel::default())).await;
+        let (_, waypoint) = send(
+            Method::POST,
+            &format!("{api}/chat-folders"),
+            json!({ "name": "Morning", "kind": "waypoint" }),
+        )
+        .await;
+        let wid = waypoint["id"].as_str().unwrap();
+        let request: api_types::CreateScheduleRequest = serde_json::from_value(json!({
+            "name": "Digest",
+            "prompt": "Summarise",
+            "rule": { "kind": "daily", "hour": 9, "minute": 0 },
+            "model": { "provider": "anthropic", "model": "m", "effort": "low" },
+            "folder_id": wid,
+        }))
+        .unwrap();
+        let now = services::projects::now_ms();
+        let tz = services::schedules::local_zone();
+        let task = services::schedules::create_schedule(&state.db, &request, now, &tz)
+            .await
+            .unwrap();
+
+        let res = reqwest::Client::new()
+            .delete(format!("{api}/chat-folders/{wid}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        let body: Value = res.json().await.unwrap();
+        assert_eq!(body["code"], "waypoint_owns_tasks");
+        assert_eq!(body["params"]["count"], "1");
+
+        services::schedules::end_schedule(&state.db, &task.id, now)
+            .await
+            .unwrap();
+        let res = reqwest::Client::new()
+            .delete(format!("{api}/chat-folders/{wid}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
     }
 
     #[tokio::test]

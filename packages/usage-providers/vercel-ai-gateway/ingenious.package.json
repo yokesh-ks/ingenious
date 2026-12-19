@@ -1,0 +1,14 @@
+{
+  "name": "@ingenious/usage-provider-vercel-ai-gateway",
+  "id": "dev.ingenious.usage-provider-vercel-ai-gateway",
+  "version": "1.0.0",
+  "description": "Vercel AI Gateway credit balance, spend and Token Pass for the Usage page",
+  "author": "Ingenious",
+  "license": "Apache-2.0",
+  "capabilities": ["provider"],
+  "permissions": ["network"],
+  "dependencies": {},
+  "entrypoints": { "usage": "usage.json" },
+  "compatibility": { "ingenious": ">=2.0.0, <3.0.0" },
+  "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+}

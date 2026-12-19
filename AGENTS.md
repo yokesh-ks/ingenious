@@ -6,9 +6,14 @@ Ingenious is a web-native coding harness (Agent, web platform and
 board). The repository holds a working implementation: a Rust backend
 (`server/`) that runs an agent over a local project, and a React web UI
 (`apps/web/`) with the session view, workspace panel, and Trajectory and
-Statistics tabs. It is pre-release: the PRD is Draft v0.5, and
-`docs/ROADMAP.md` tracks Phases 0 and 1 mostly closed, Phases 2 and 3
-still unplanned, and the npm release not yet published.
+Statistics tabs. The React UI is being replaced by one Pure-Rust Dioxus UI
+for desktop and web in `apps/ui/` (Epic #615, ADR
+[0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)). It is pre-release. The PRD is Draft v2.0: Part I is
+Ingenious 2.0 (nine SideRail features, packages, and desktop, Android,
+Chrome extension and website surfaces, tracked by Epic #399 on the branch
+`epic/ingenious-2.0`), and Appendix A keeps the first-release
+requirements. `docs/ROADMAP.md` tracks Phases 0 and 1 mostly closed and
+the npm release not yet published.
 
 ## Principles
 
@@ -23,8 +28,16 @@ violate principle N?" with yes or no.
 - Development-process tooling (skills, git and agent hooks, CI, `scripts/`
   and `docs/process/`) is not a product feature. It MUST trace to a GitHub
   issue instead, and MUST NOT be added to the PRD.
-- Ingenious MUST ship as a web UI launched with `npx ingenious`. Plans
-  MUST NOT add a desktop app, terminal UI or editor extension as a delivery
+- Ingenious MUST ship as one local host with one shared Pure-Rust UI
+  that builds as both the desktop app and the web app. The desktop app
+  runs or connects to a local host; the web app is served by a paired
+  host. The other delivery surfaces are only those that `docs/PRD.md`
+  names: the Android app, the Chrome extension and the marketing website.
+  Each one MUST talk to the same host through the same versioned protocol
+  and MUST NOT carry product logic the host lacks.
+- The desktop and web apps MUST NOT fork their views per platform.
+  Platform differences MUST go through platform capability traits.
+- Plans MUST NOT add a terminal UI or an editor extension as a delivery
   surface. `ingenious exec` stays only as a headless entry point for automation.
 
 *Reason:* one document settles scope arguments, so work does not drift.
@@ -88,8 +101,20 @@ the author of record.
 
 **VIII. Simplicity first.**
 - A change MUST NOT add a language, service, datastore or runtime
-  dependency beyond what `docs/PRD.md` §8 names, unless its plan records
-  the simpler option considered and why it falls short.
+  dependency beyond what `docs/PRD.md` names for its architecture,
+  unless its plan records the simpler option considered and why it falls
+  short. The named stacks are Rust (host, CLI and packages), Rust with
+  Dioxus, vendored Rust/UI components and Tailwind CSS (the shared desktop
+  and web UI), Kotlin with Jetpack Compose (Android), a browser-extension
+  stack chosen in an ADR (Chrome extension) and Astro (marketing website),
+  each only in its own surface.
+- The shipped desktop and web apps MUST NOT contain React, TypeScript or
+  other JavaScript application code. Node.js MAY be used only to build
+  Tailwind CSS, for the non-Rust surfaces, and for optional JS/TS SDKs
+  published for external developers. The React app in `apps/web/` stays
+  only until the Dioxus UI replaces it (Epic #615).
+- A new surface's framework (for example the Chrome extension's) MUST
+  be chosen in an ADR under `docs/decisions/` before code for it lands.
 - A change SHOULD NOT add code, config or docs that no current PRD
   requirement uses.
 
@@ -107,13 +132,13 @@ working.
   redefined, MINOR when one is added or materially expanded, PATCH for
   wording. Dates are ISO 8601.
 
-**Version** 1.2.1 · **Ratified** 2026-10-30 · **Last amended** 2026-12-04
+**Version** 3.0.0 · **Ratified** 2026-10-30 · **Last amended** 2026-12-16
 
 ## Repository layout
 
 - `apps/web/`: the React + TypeScript SPA (Vite, Tailwind CSS, Shadcn UI
-  conventions, Biome for lint/format). Builds to `apps/web/dist`, served by
-  the Rust server. `src/` is organized feature-first: each domain lives
+  conventions, Biome for lint/format), being replaced by `apps/ui/`. Builds
+  to `apps/web/dist`; pass that as `--static-dir` to serve it. `src/` is organized feature-first: each domain lives
   under `src/features/<domain>/` (currently `session`, `chat`, `stats`, `trajectory`, `workspace-panel`,
   `git`, `sandbox`, `terminal`), holding that domain's `components/`, `hooks/`, `api/`,
   `store/` (session's paged event store) and `model/` (chat's pure
@@ -139,11 +164,42 @@ working.
   `features/git/components/GitBadge.tsx`; `pages/__tests__/HomePage.test.tsx`
   tests `pages/HomePage.tsx`), rather than sitting beside the source file.
   See ADR [0009](docs/decisions/0009-feature-based-web-ui-structure.md).
+- `apps/ui/`: the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
+  `tw_merge`, Lucide icons) that builds as both the desktop app and the
+  web app; a Cargo workspace whose `app/` crate `dx` builds for each
+  target. `scripts/build-ui-web.sh` builds the web bundle into
+  `apps/ui/dist`, which `ingenious-server` serves by default, and
+  `./dev-start.sh` runs the host with `dx serve` for hot reload
+  (`--desktop` for the desktop app). `scripts/build-ui-desktop.sh` builds
+  the desktop app with the host beside it; the app starts that host with
+  `--no-ui` when none answers. It replaces `apps/web/` feature by feature (Epic #615, ADR
+  [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)).
+  Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
+  and never write words in place; the test `app/tests/catalogue.rs`
+  fails on a missing or unused key, on a translation whose placeholders
+  differ from English, and on words written in a view (mark a literal
+  that must stay, such as the product name, with
+  `// i18n: not translatable`). `scripts/check-ui.sh` prints each
+  language's coverage.
+- `locales/`: the one catalogue of interface text every surface reads,
+  `en.json` first, with English filling any missing key (ADR
+  [0026](docs/decisions/0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md)).
+  Views write numbers, money, dates and relative times with the app's
+  `i18n::number`, `money`, `date`, `relative` and the rest, never with
+  `format!`; a test in `apps/ui/app/tests/catalogue.rs` enforces it.
+- `apps/android/`, `apps/extension/`, `apps/website/`: the Ingenious 2.0
+  companion surfaces (PRD Part I §2), placeholders with a README until
+  their epics land. `apps/desktop/` only points to `apps/ui`, which builds
+  the desktop app. `packages/`: the launcher and the shared
+  packages listed in `packages/README.md`. Each JavaScript folder is its
+  own npm project with its own lockfile; there is no root workspace.
 - `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the
-  binary, wiring only) and `crates/{api-types,db,services,agent,git,utils}`
-  mapping to the PRD §8 module list. `agent` holds the model providers, tools,
-  shell and sandbox; `git` holds the git integration; `services` holds
-  projects, workspace, terminal and stats (see ADR
+  binary, wiring only) and
+  `crates/{api-types,db,services,agent,git,utils,packages}` mapping to the
+  PRD §8 module list. `agent` holds the model providers, tools, shell and
+  sandbox; `git` holds the git integration; `services` holds projects,
+  workspace, terminal and stats; `packages` reads and checks package
+  manifests (PRD Part I §4; see ADR
   [0003](docs/decisions/0003-server-cargo-workspace.md)).
 - `docs/PRD.md`: product requirements document — the source of truth for
   scope and features.
@@ -578,8 +634,15 @@ code. Change checks and patterns there only.
 - `cd apps/web && npm test` — run the web SPA's unit tests (Vitest).
 - `cd server && UPDATE_API_TYPES=1 cargo test -p api-types` — regenerate
   `apps/web/src/api/types.ts` after changing `api-types`.
-- `scripts/check-server.sh` and `scripts/check-web.sh` — the `build` CI
-  workflow's checks, runnable locally.
+- `scripts/check-server.sh`, `scripts/check-web.sh` and
+  `scripts/check-ui.sh` — the `build` CI workflow's checks, runnable
+  locally (`scripts/check-ui.sh --build` also runs `dx build` for web and
+  desktop; install the CLI with `cargo install dioxus-cli --version 0.7.9 --locked`;
+  `--wasm` runs the transport contract against the browser socket).
+- `scripts/check-rust.sh` — `cargo deny`, `cargo audit` and `typos`
+  (install with `cargo install --locked cargo-deny cargo-audit typos-cli`;
+  `cargo install --locked cargo-nextest` makes the other checks run tests
+  under nextest).
 - `cd server && cargo build --workspace` — build the Rust backend
   workspace.
 - `cd server && cargo clippy --workspace --all-targets` — lint the Rust
@@ -637,8 +700,21 @@ status check with a stable name, and each runs one script, so
 `.github/workflows/build.yml` runs `scripts/check-server.sh` (job
 `server`: `cargo fmt --check`, clippy with warnings denied, tests; the
 `api-types` tests fail when `apps/web/src/api/types.ts` drifts from the
-Rust types) and `scripts/check-web.sh` (job `web`: biome, Vitest, type
-check and build) on every pull request and push to `main`.
+Rust types), `scripts/check-web.sh` (job `web`: biome, Vitest, type
+check and build) and `scripts/check-ui.sh` (job `ui`: fmt, clippy for the
+desktop and WebAssembly builds, tests for `apps/ui`, the transport
+contract on both sockets, and a check that no view names a transport or
+a target's capabilities), plus `scripts/check-rust.sh` (job
+`rust-quality`, on every change: `cargo deny` with `deny.toml` and
+`cargo audit` for both Rust workspaces, and `typos` with `_typos.toml`)
+on every pull request and push to `main`. Tests run under `cargo
+nextest` where it is installed, with doc tests run separately.
+`scripts/check-all.sh` also runs `scripts/check-ui.sh` and
+`scripts/check-rust.sh` when `cargo` is installed; `check-rust.sh` skips
+a tool that is not installed, and CI sets `INGENIOUS_REQUIRE_TOOLS=1` so
+a missing tool fails there. An advisory is ignored only in both
+`deny.toml` and the workspace's `.cargo/audit.toml`, with the reason in
+a comment.
 
 `validate_sop.py` rejects any file not named `*.sop.md`, but the agent-sop
 references follow the same structure, so `check-sop.sh` validates each

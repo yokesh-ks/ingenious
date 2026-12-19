@@ -16,9 +16,9 @@ use agent::{
 };
 use api_types::{
     AddCustomProviderRequest, ApiProtocol, FetchCustomModelsRequest, FetchModelsRequest,
-    FigureSourceKind, KeySource, ModelDetails, ProviderCustomization, ProviderKeyStatus,
-    ProviderKeyTest, ProviderModel, SessionDefaults, SetProviderCustomizationRequest,
-    SetProviderKeyRequest,
+    FigureSourceKind, InterfacePreferences, KeySource, ModelDetails, OllamaStatus,
+    ProviderCustomization, ProviderKeyStatus, ProviderKeyTest, ProviderModel, SessionDefaults,
+    SetProviderCustomizationRequest, SetProviderKeyRequest, UpdateOllamaRequest,
 };
 use axum::{
     extract::{Path, State},
@@ -77,6 +77,8 @@ pub struct Settings {
     pub providers: Arc<RwLock<BTreeMap<String, ProviderKey>>>,
     /// The GitHub API base URL; GitHub's own when `None`.
     pub github_api: Option<String>,
+    /// Local models through Ollama, when the server offers them.
+    pub ollama: Option<agent::ollama::OllamaProvider>,
 }
 
 /// The name a provider's key is stored under.
@@ -85,6 +87,25 @@ fn secret_name(provider: &str) -> String {
 }
 
 impl Settings {
+    /// The key provider `id`'s clients use now, saved or from the
+    /// environment, if it has one.
+    pub fn key(&self, id: &str) -> Option<String> {
+        let providers = self.providers.read().unwrap();
+        agent::providers::current_key(&providers.get(id)?.handle)
+    }
+
+    /// The address provider `id`'s clients use now: the user's own, or
+    /// the one it ships with.
+    pub fn base_url(&self, id: &str) -> Option<String> {
+        let providers = self.providers.read().unwrap();
+        let provider = providers.get(id)?;
+        provider
+            .customization
+            .base_url
+            .clone()
+            .or_else(|| provider.adapter.as_ref().map(|a| a.default_base_url()))
+    }
+
     fn snapshot(&self) -> Vec<(String, ProviderKey)> {
         let providers = self.providers.read().unwrap();
         providers
@@ -252,9 +273,82 @@ pub fn router() -> Router<Arc<AppState>> {
             delete(remove_custom_provider),
         )
         .route("/settings/defaults", get(get_defaults).put(set_defaults))
+        .route("/settings/interface", get(get_interface).put(set_interface))
+        .route("/settings/ollama", get(get_ollama).put(set_ollama))
 }
 
-const DEFAULTS: &str = "session-defaults";
+/// Where the Ollama address is saved; `OLLAMA_HOST` or the default otherwise.
+pub const OLLAMA_BASE_URL: &str = "ollama-base-url";
+
+/// Reads Ollama's models again, so the picker shows what is pulled now.
+pub async fn refresh_ollama(state: &AppState) {
+    if let Some(ollama) = &state.settings.ollama {
+        let _ = ollama.refresh().await;
+    }
+}
+
+async fn ollama_status(ollama: &agent::ollama::OllamaProvider) -> OllamaStatus {
+    let found = ollama.refresh().await;
+    OllamaStatus {
+        base_url: ollama.base_url(),
+        reachable: found.is_ok(),
+        models: found.unwrap_or_default(),
+    }
+}
+
+fn no_ollama() -> ApiFailure {
+    ApiFailure::new(StatusCode::NOT_FOUND, "this server does not offer Ollama")
+        .code("ollama_unavailable")
+}
+
+async fn get_ollama(State(state): State<Arc<AppState>>) -> Result<Json<OllamaStatus>, ApiFailure> {
+    let ollama = state.settings.ollama.as_ref().ok_or_else(no_ollama)?;
+    Ok(Json(ollama_status(ollama).await))
+}
+
+/// Points Ollama at another address, saves it and reads its models there.
+async fn set_ollama(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<UpdateOllamaRequest>,
+) -> Result<Json<OllamaStatus>, ApiFailure> {
+    let ollama = state.settings.ollama.as_ref().ok_or_else(no_ollama)?;
+    let url = agent::ollama::check_base_url(&body.base_url)
+        .map_err(|e| ApiFailure::new(StatusCode::BAD_REQUEST, e).code("ollama_bad_url"))?;
+    db::set_setting(&state.db, OLLAMA_BASE_URL, &url)
+        .await
+        .map_err(|e| ApiFailure::internal(e.to_string()))?;
+    ollama.set_base_url(&url);
+    Ok(Json(ollama_status(ollama).await))
+}
+
+/// The interface preferences every surface shares.
+async fn get_interface(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<InterfacePreferences>, ApiFailure> {
+    services::interface::preferences(&state.db)
+        .await
+        .map(Json)
+        .map_err(|e| ApiFailure::internal(e.to_string()))
+}
+
+/// Saves the interface preferences and tells every open socket.
+async fn set_interface(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<InterfacePreferences>,
+) -> Result<Json<InterfacePreferences>, ApiFailure> {
+    use services::interface::InterfaceError;
+    services::interface::set_preferences(&state.db, body)
+        .await
+        .map(Json)
+        .map_err(|err| match err {
+            InterfaceError::BadLanguage(_) => {
+                ApiFailure::new(StatusCode::BAD_REQUEST, err.to_string())
+            }
+            InterfaceError::Db(e) => ApiFailure::internal(e.to_string()),
+        })
+}
+
+pub(crate) const DEFAULTS: &str = "session-defaults";
 
 /// The saved new-session defaults; the built-in ones when none are saved
 /// or they cannot be read.
@@ -276,8 +370,12 @@ async fn get_defaults(State(state): State<Arc<AppState>>) -> Json<SessionDefault
 /// Saves the new-session defaults. Sessions already created keep theirs.
 async fn set_defaults(
     State(state): State<Arc<AppState>>,
-    Json(body): Json<SessionDefaults>,
+    Json(mut body): Json<SessionDefaults>,
 ) -> Result<Json<SessionDefaults>, ApiFailure> {
+    body.toolsets = crate::toolsets::checked(api_types::ToolsetChoice {
+        toolsets: body.toolsets,
+    })?;
+    body.docker_image = crate::execution::checked_image(body.docker_image)?;
     if let Some(model) = &body.model {
         state
             .agent
@@ -309,7 +407,11 @@ fn provider(state: &AppState, id: &str) -> Result<ProviderKey, ApiFailure> {
         .unwrap()
         .get(id)
         .cloned()
-        .ok_or_else(|| ApiFailure::new(StatusCode::NOT_FOUND, format!("unknown provider: {id}")))
+        .ok_or_else(|| {
+            ApiFailure::new(StatusCode::NOT_FOUND, format!("unknown provider: {id}"))
+                .code("provider_unknown")
+                .param("id", id.to_string())
+        })
 }
 
 fn store(state: &AppState) -> Result<&SecretStore, ApiFailure> {
@@ -330,7 +432,9 @@ async fn set_key(
     let provider = provider(&state, &id)?;
     let key = body.key.trim();
     if key.is_empty() {
-        return Err(ApiFailure::new(StatusCode::BAD_REQUEST, "enter an API key"));
+        return Err(
+            ApiFailure::new(StatusCode::BAD_REQUEST, "enter an API key").code("api_key_missing")
+        );
     }
     store(&state)?
         .set(&secret_name(&id), key)
@@ -602,7 +706,9 @@ async fn fetch_provider_models(
         .filter(|key| !key.is_empty())
         .map(String::from)
         .or_else(|| current_key(&provider.handle))
-        .ok_or_else(|| bad("enter an API key to fetch models".to_string()))?;
+        .ok_or_else(|| {
+            bad("enter an API key to fetch models".to_string()).code("api_key_missing")
+        })?;
     let base_url = match body.base_url.as_deref().map(str::trim) {
         None | Some("") => adapter.default_base_url(),
         Some(url) => check_base_url(url).map_err(bad)?,
@@ -700,7 +806,7 @@ async fn fetch_custom_models(
     let base_url = check_base_url(&body.base_url).map_err(bad)?;
     let key = body.key.trim();
     if key.is_empty() {
-        return Err(bad("enter an API key to fetch models".to_string()));
+        return Err(bad("enter an API key to fetch models".to_string()).code("api_key_missing"));
     }
     let (adapter, _) = custom_adapter(&CustomProvider {
         id: "draft".into(),
@@ -732,7 +838,7 @@ async fn add_custom_provider(
     let base_url = check_base_url(&body.base_url).map_err(bad)?;
     let key = body.key.trim();
     if key.is_empty() {
-        return Err(bad("enter an API key".to_string()));
+        return Err(bad("enter an API key".to_string()).code("api_key_missing"));
     }
     let mut models = clean_models(Some(body.models))
         .ok_or_else(|| bad("enter at least one model id".to_string()))?;
@@ -858,6 +964,7 @@ mod tests {
             secrets: Some(SecretStore::open(pool, &dir.join("secret.key")).unwrap()),
             providers: Arc::new(RwLock::new(providers)),
             github_api: None,
+            ollama: None,
         };
         settings.load().await;
         (settings, handle)
@@ -877,6 +984,48 @@ mod tests {
         let app = Router::new().nest("/api", router()).with_state(state);
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         format!("http://{addr}/api/settings/providers")
+    }
+
+    #[tokio::test]
+    async fn ollama_reports_its_models_and_says_when_it_is_not_reachable() {
+        let fake = Router::new().route(
+            "/api/tags",
+            get(|| async { Json(json!({"models": [{"name": "llama3.2:latest"}]})) }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ollama_url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, fake).await.unwrap() });
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed_url = format!("http://{}", closed.local_addr().unwrap());
+        drop(closed);
+
+        let (mut settings, _) = settings(&temp(), None).await;
+        settings.ollama = Some(agent::ollama::OllamaProvider::new(ollama_url.clone()));
+        let url = start(settings).await.replace("/providers", "/ollama");
+
+        let (status, body) = call(reqwest::Method::GET, &url, None).await;
+        assert_eq!(status, 200, "{body}");
+        let found: OllamaStatus = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            found,
+            OllamaStatus {
+                base_url: ollama_url,
+                reachable: true,
+                models: vec!["llama3.2:latest".into()],
+            }
+        );
+
+        let moved = json!({"base_url": format!("{closed_url}/")});
+        let (status, body) = call(reqwest::Method::PUT, &url, Some(moved)).await;
+        assert_eq!(status, 200, "{body}");
+        let found: OllamaStatus = serde_json::from_str(&body).unwrap();
+        assert_eq!((found.base_url, found.reachable), (closed_url, false));
+        assert!(found.models.is_empty());
+
+        let bad = json!({"base_url": "ftp://x"});
+        let (status, body) = call(reqwest::Method::PUT, &url, Some(bad)).await;
+        assert_eq!(status, 400, "{body}");
+        assert!(body.contains("ollama_bad_url"), "{body}");
     }
 
     async fn call(method: reqwest::Method, url: &str, body: Option<Value>) -> (u16, String) {

@@ -118,6 +118,9 @@ fn temp_dir(kind: &str) -> PathBuf {
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
+    // A process id comes round again, so a folder from an earlier run may
+    // still hold a session's log.
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -215,6 +218,16 @@ async fn compacting_on_demand_summarises_the_conversation_and_the_next_turn_cont
     assert!(asked.contains("The tests live in tests/."), "{asked}");
 
     let event = next(&mut rx).await;
+    // It says about how much the conversation held before and after.
+    let SessionEvent::Compacted {
+        tokens_before: Some(before),
+        tokens_after: Some(after),
+        ..
+    } = &event
+    else {
+        panic!("no saving in {event:?}");
+    };
+    assert!(before > &0 && after > &0, "{before} -> {after}");
     assert_eq!(
         compacted(&[event]),
         [(
@@ -510,5 +523,52 @@ async fn a_turn_compacted_between_its_steps_keeps_its_own_tool_calls() {
     assert!(matches!(
         sent[4].content[..],
         [ContentBlock::ToolResult { ref tool_use_id, .. }] if tool_use_id == "r1"
+    ));
+}
+
+/// Follow-up questions (#471) use the same one-off request: the last
+/// question and answer as text, no tools.
+#[tokio::test]
+async fn follow_ups_come_from_one_request_about_the_last_answer() {
+    let logs = temp_dir("logs");
+    let model = FakeModel::replying(vec![
+        reply("SearXNG is a private metasearch engine."),
+        reply_with_usage(
+            "1. How do I host it?\n2. Which engines does it use?",
+            summary_usage(),
+        ),
+    ]);
+    let (agent, mut rx) = start(model.clone(), None, &logs);
+    agent.send_message("s1", "What is SearXNG?").unwrap();
+    turn_events(&mut rx).await;
+
+    let questions = agent.suggest_follow_ups("s1").await.unwrap();
+    assert_eq!(
+        questions,
+        ["How do I host it?", "Which engines does it use?"]
+    );
+    let request = &model.requests()[1];
+    assert!(request.tools.is_empty());
+    assert_eq!(request.system.as_deref(), Some(agent::follow_ups::SYSTEM));
+    let asked = serde_json::to_string(&request.messages[0].content).unwrap();
+    assert!(asked.contains("What is SearXNG?"), "{asked}");
+    assert!(asked.contains("private metasearch engine"), "{asked}");
+
+    let SessionEvent::FollowUps {
+        turn,
+        questions: published,
+        usage,
+        ..
+    } = next(&mut rx).await
+    else {
+        panic!("no follow-ups");
+    };
+    assert_eq!(
+        (turn, published, usage),
+        (1, questions, Some(summary_usage()))
+    );
+    assert!(matches!(
+        agent.suggest_follow_ups("nope").await,
+        Err(AgentError::UnknownSession)
     ));
 }

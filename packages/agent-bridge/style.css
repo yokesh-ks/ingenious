@@ -1,0 +1,4 @@
+/* The bridges' stylesheet: apps/ui's tokens and Tailwind setup, scanning
+   agent-ui and this crate. build.sh compiles it to dist/agent-bridge.css. */
+@import "../../apps/ui/app/tailwind.css";
+@source "./src/**/*.rs";

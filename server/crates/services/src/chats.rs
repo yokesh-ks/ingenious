@@ -30,6 +30,17 @@ pub async fn create_chat_in(
     model: Option<&SessionModel>,
     chat_folder: Option<&str>,
 ) -> Result<(Session, PathBuf), ProjectError> {
+    create_chat_as(pool, None, model, chat_folder).await
+}
+
+/// Like [`create_chat_in`], with the id `id` when given, such as one a
+/// scheduled task reserved for the session it delivers into.
+pub async fn create_chat_as(
+    pool: &SqlitePool,
+    id: Option<&str>,
+    model: Option<&SessionModel>,
+    chat_folder: Option<&str>,
+) -> Result<(Session, PathBuf), ProjectError> {
     if let Some(id) = chat_folder {
         if db::get_chat_folder(pool, id).await?.is_none() {
             return Err(ProjectError::ChatFolderNotFound);
@@ -40,8 +51,13 @@ pub async fn create_chat_in(
         model: m.model.clone(),
         effort: m.effort.as_str().to_string(),
     });
-    let row = db::create_chat_session_in(
+    let id = match id {
+        Some(id) => id.to_owned(),
+        None => db::new_id(pool).await?,
+    };
+    let row = db::create_chat_session_as(
         pool,
+        &id,
         &chats_root(),
         NEW_SESSION_TITLE,
         now_ms(),

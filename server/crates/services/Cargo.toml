@@ -3,6 +3,7 @@ name = "services"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Project, session and live-event services"
 
 [dependencies]
@@ -18,7 +19,16 @@ git.workspace = true
 sqlx.workspace = true
 portable-pty.workspace = true
 aes-gcm.workspace = true
+ring.workspace = true
+flate2.workspace = true
+tar.workspace = true
 jiff.workspace = true
+regex.workspace = true
+packages.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+# The OS keychain for secrets (ADR 0028); Linux keeps the encrypted store.
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native"] }
 
 [dev-dependencies]
 tokio.workspace = true

@@ -17,17 +17,24 @@ pub fn info(db_path: &str) -> ServerInfo {
     }
 }
 
-/// `GET /api/server`. It needs no session, agent or provider, so it answers
-/// whatever state the rest of the server is in.
+/// `GET /api/server`, and `GET /api/protocol`: the protocol version and
+/// capabilities the UI negotiates against (ADR 0025). Neither needs a
+/// session, agent or provider, so both answer whatever state the rest of
+/// the server is in.
 pub fn router<S: Clone + Send + Sync + 'static>(info: ServerInfo) -> Router<S> {
     let info = Arc::new(info);
-    Router::new().route(
-        "/api/server",
-        get(move || {
-            let info = info.clone();
-            async move { Json(ServerInfo::clone(&info)) }
-        }),
-    )
+    Router::new()
+        .route(
+            "/api/server",
+            get(move || {
+                let info = info.clone();
+                async move { Json(ServerInfo::clone(&info)) }
+            }),
+        )
+        .route(
+            protocol::PROTOCOL_PATH,
+            get(|| async { Json(protocol::HostInfo::current()) }),
+        )
 }
 
 #[cfg(test)]
@@ -47,6 +54,25 @@ mod tests {
             bare.data_dir,
             std::env::current_dir().unwrap().display().to_string()
         );
+    }
+
+    #[tokio::test]
+    async fn the_protocol_is_served_and_a_ui_from_this_tree_agrees_with_it() {
+        let app: Router = router(info("/data/ingenious/ingenious.db"));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let host: protocol::HostInfo =
+            reqwest::get(format!("http://{addr}{}", protocol::PROTOCOL_PATH))
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+
+        let agreed = protocol::negotiate(&host).unwrap();
+        assert_eq!(agreed.version, protocol::PROTOCOL_VERSION);
     }
 
     #[tokio::test]

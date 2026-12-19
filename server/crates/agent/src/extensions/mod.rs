@@ -14,6 +14,7 @@
 pub mod mcp;
 pub mod plugins;
 pub mod provider;
+pub mod rpc;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -46,13 +47,20 @@ pub enum ToolSource {
         tool: String,
         command: Vec<String>,
     },
+    /// Tool `tool` of the program connected over the RPC tool bridge.
+    Rpc {
+        bridge: Arc<rpc::RpcBridge>,
+        tool: String,
+    },
 }
 
 impl ToolSource {
     /// The extension's own name for the tool.
     pub fn tool(&self) -> &str {
         match self {
-            ToolSource::Mcp { tool, .. } | ToolSource::Plugin { tool, .. } => tool,
+            ToolSource::Mcp { tool, .. }
+            | ToolSource::Plugin { tool, .. }
+            | ToolSource::Rpc { tool, .. } => tool,
         }
     }
 }
@@ -62,6 +70,10 @@ impl ToolSource {
 pub struct ExtensionTool {
     pub spec: ToolSpec,
     pub source: ToolSource,
+    /// The toolset it belongs to, such as `mcp:github` (#526).
+    pub toolset: &'static str,
+    /// Asked about before every call in every approval mode (#583).
+    pub always_ask: bool,
 }
 
 /// The tools extensions add, as one model request sees them.
@@ -128,6 +140,13 @@ pub struct PluginStatus {
     pub dir: PathBuf,
     pub status: Status,
     pub providers: Vec<PluginProviderInfo>,
+    /// What its package manifest says it may do (#525).
+    pub permissions: Vec<String>,
+    /// Its package id and version, when it was installed as a package or
+    /// carries a package manifest.
+    pub package: Option<(String, String)>,
+    /// How many hooks it runs.
+    pub hooks: usize,
 }
 
 /// A model provider a plugin adds, as Settings shows it.
@@ -151,6 +170,9 @@ struct PluginEntry {
 #[derive(Default)]
 struct PluginState {
     folder: Option<PathBuf>,
+    /// The plugins installed as packages that may load (#525): package id,
+    /// folder, and why one may not, such as a failed integrity check.
+    packages: Vec<(String, PathBuf, Option<String>)>,
     entries: BTreeMap<String, PluginEntry>,
     /// Where plugins' model providers are registered, once set.
     registry: Option<Providers>,
@@ -163,6 +185,13 @@ struct PluginState {
 pub struct Extensions {
     mcp: Arc<Mutex<BTreeMap<String, McpEntry>>>,
     plugins: Arc<Mutex<PluginState>>,
+    /// The programs connected over the RPC tool bridge, by bridge name.
+    rpc: Arc<Mutex<BTreeMap<String, RpcEntry>>>,
+}
+
+struct RpcEntry {
+    bridge: Arc<rpc::RpcBridge>,
+    tools: Vec<ExtensionTool>,
 }
 
 impl Extensions {
@@ -279,8 +308,69 @@ impl Extensions {
             let state = self.plugins.lock().unwrap();
             tools.extend(state.entries.values().flat_map(|e| e.tools.clone()));
         }
+        {
+            let bridges = self.rpc.lock().unwrap();
+            tools.extend(bridges.values().flat_map(|e| e.tools.clone()));
+        }
         tools.retain(|t| seen.insert(t.spec.name));
         ExtensionTools(Arc::new(tools))
+    }
+
+    /// Registers the tools a program offers over the RPC tool bridge,
+    /// replacing any it or another program registered under the same
+    /// bridge name. Returns the names the model sees.
+    pub fn register_rpc(
+        &self,
+        bridge: Arc<rpc::RpcBridge>,
+        defs: Vec<rpc::RpcToolDef>,
+    ) -> Vec<String> {
+        let toolset = intern(&crate::toolsets::rpc(bridge.name()));
+        let tools: Vec<ExtensionTool> = defs
+            .into_iter()
+            .map(|def| ExtensionTool {
+                spec: ToolSpec {
+                    name: intern(&tool_name(rpc::PREFIX, bridge.name(), &def.name)),
+                    description: intern(&def.description),
+                    input_schema: def.input_schema,
+                },
+                always_ask: def.always_ask,
+                source: ToolSource::Rpc {
+                    bridge: bridge.clone(),
+                    tool: def.name,
+                },
+                toolset,
+            })
+            .collect();
+        let names = tools.iter().map(|t| t.spec.name.to_string()).collect();
+        let replaced = self.rpc.lock().unwrap().insert(
+            bridge.name().to_string(),
+            RpcEntry {
+                bridge: bridge.clone(),
+                tools,
+            },
+        );
+        if let Some(old) = replaced.filter(|old| !Arc::ptr_eq(&old.bridge, &bridge)) {
+            old.bridge.close();
+        }
+        names
+    }
+
+    /// Drops the tools `bridge` registered, unless another program has
+    /// since registered under its name.
+    pub fn remove_rpc(&self, bridge: &Arc<rpc::RpcBridge>) {
+        let mut bridges = self.rpc.lock().unwrap();
+        if bridges
+            .get(bridge.name())
+            .is_some_and(|entry| Arc::ptr_eq(&entry.bridge, bridge))
+        {
+            bridges.remove(bridge.name());
+        }
+        bridge.close();
+    }
+
+    /// The names of the bridges connected now.
+    pub fn rpc_bridges(&self) -> Vec<String> {
+        self.rpc.lock().unwrap().keys().cloned().collect()
     }
 
     /// Loads plugins from `folder` from now on.
@@ -299,6 +389,25 @@ impl Extensions {
         state.registered.iter().cloned().collect()
     }
 
+    /// Loads these plugins installed as packages too, from the next
+    /// [`Extensions::load_plugins`] (#525): each package's id, folder and
+    /// why it may not load.
+    pub fn set_package_plugins(&self, packages: Vec<(String, PathBuf, Option<String>)>) {
+        self.plugins.lock().unwrap().packages = packages;
+    }
+
+    /// The hooks of every loaded plugin, in plugin order, bounded by each
+    /// plugin's permissions (#525).
+    pub fn plugin_hooks(&self) -> Vec<crate::hooks::Hook> {
+        let state = self.plugins.lock().unwrap();
+        state
+            .entries
+            .values()
+            .filter_map(|entry| entry.plugin.as_ref())
+            .flat_map(plugins::Plugin::runner_hooks)
+            .collect()
+    }
+
     /// The folder plugins are loaded from, once set.
     pub fn plugin_folder(&self) -> Option<PathBuf> {
         self.plugins.lock().unwrap().folder.clone()
@@ -309,19 +418,37 @@ impl Extensions {
     /// is dropped. A plugin that fails to load adds no tools; one that
     /// loaded before keeps its earlier version in use, with the reason.
     pub async fn load_plugins(&self) -> Vec<PluginStatus> {
-        let Some(folder) = self.plugin_folder() else {
-            return Vec::new();
+        let (folder, packages) = {
+            let state = self.plugins.lock().unwrap();
+            (state.folder.clone(), state.packages.clone())
         };
-        let found = tokio::task::spawn_blocking(move || plugins::load_folder(&folder))
-            .await
-            .unwrap_or_default();
+        if folder.is_none() && packages.is_empty() {
+            return Vec::new();
+        }
+        let found = tokio::task::spawn_blocking(move || {
+            let mut found = folder
+                .map(|folder| plugins::load_folder(&folder))
+                .unwrap_or_default();
+            // A package plugin never replaces one copied in by hand.
+            for package in plugins::load_packages(&packages) {
+                if !found.iter().any(|f| f.id == package.id) {
+                    found.push(package);
+                }
+            }
+            found
+        })
+        .await
+        .unwrap_or_default();
         {
             let mut state = self.plugins.lock().unwrap();
             let mut before = std::mem::take(&mut state.entries);
             state.entries = found
                 .into_iter()
                 .map(|found| {
-                    let earlier = before.remove(&found.id).and_then(|e| e.plugin);
+                    let earlier = before
+                        .remove(&found.id)
+                        .and_then(|e| e.plugin)
+                        .filter(|_| !found.refused);
                     let entry = match (found.loaded, earlier) {
                         (Ok(plugin), _) => PluginEntry {
                             dir: found.dir,
@@ -396,6 +523,13 @@ impl Extensions {
                             .collect()
                     })
                     .unwrap_or_default(),
+                permissions: entry
+                    .plugin
+                    .as_ref()
+                    .map(|p| p.permissions.clone())
+                    .unwrap_or_default(),
+                package: entry.plugin.as_ref().and_then(|p| p.package.clone()),
+                hooks: entry.plugin.as_ref().map_or(0, |p| p.hooks.len()),
             })
             .collect()
     }
@@ -459,6 +593,8 @@ fn plugin_tools(plugin: &plugins::Plugin) -> Vec<ExtensionTool> {
                 tool: tool.name.clone(),
                 command: tool.command.clone(),
             },
+            toolset: intern(&crate::toolsets::plugin(&plugin.id)),
+            always_ask: false,
         })
         .collect()
 }
@@ -478,6 +614,8 @@ fn mcp_tools(server: &str, client: Arc<mcp::McpClient>) -> Vec<ExtensionTool> {
                 client: client.clone(),
                 tool: tool.name.clone(),
             },
+            toolset: intern(&crate::toolsets::mcp(server)),
+            always_ask: false,
         })
         .collect()
 }

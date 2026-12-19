@@ -80,12 +80,13 @@ export function checkCatalogue({ english, translations, sources }) {
 
 function main() {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const localesDir = join(root, "src/i18n/locales");
+  const localesDir = join(root, "../../locales");
   const read = (name) => JSON.parse(readFileSync(join(localesDir, name), "utf8"));
   const english = read("en.json");
   const translations = {};
   for (const name of readdirSync(localesDir)) {
-    if (name.endsWith(".json") && name !== "en.json") translations[name.slice(0, -5)] = read(name);
+    if (/^[A-Za-z-]+\.json$/.test(name) && name !== "en.json" && name !== "glossary.json")
+      translations[name.slice(0, -5)] = read(name);
   }
   const sources = sourceFiles(join(root, "src")).map((path) => ({
     file: relative(root, path),
@@ -94,7 +95,7 @@ function main() {
   const result = checkCatalogue({ english, translations, sources });
 
   for (const { file, line, key } of result.missing) {
-    console.error(`${file}:${line}: "${key}" is not in the catalogue (src/i18n/locales/en.json)`);
+    console.error(`${file}:${line}: "${key}" is not in the catalogue (locales/en.json)`);
   }
   for (const { locale, key } of result.mismatched) {
     console.error(

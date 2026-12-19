@@ -1,0 +1,251 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  padding-bottom: 8px;
+}
+
+h1 {
+  font-size: 16px;
+  margin: 0;
+}
+
+#version {
+  opacity: 0.6;
+  font-size: 12px;
+}
+
+#status h2 {
+  font-size: 14px;
+  margin: 16px 0 4px;
+}
+
+#status p {
+  margin: 0;
+  opacity: 0.8;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+form {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  justify-self: start;
+}
+
+button[type="submit"] {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#pair-error {
+  margin: 0;
+  color: #dc2626;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#chat {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+#messages li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+#messages li.user {
+  background: color-mix(in srgb, #2563eb 14%, transparent);
+  justify-self: end;
+  max-width: 85%;
+}
+
+#messages li.user.pending {
+  opacity: 0.6;
+}
+
+#messages li.assistant {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+#messages li.note {
+  font-size: 12px;
+  opacity: 0.7;
+  padding: 0 2px;
+}
+
+#messages .page {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+#messages li.working {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+#composer {
+  display: grid;
+  gap: 6px;
+}
+
+textarea {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-row .spacer {
+  flex: 1;
+}
+
+.attach {
+  font-weight: normal;
+  font-size: 12px;
+}
+
+#chat-error {
+  margin: 0;
+  color: #dc2626;
+}
+
+#capture {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 8px;
+}
+
+#capture h2 {
+  font-size: 14px;
+  margin: 0 0 2px;
+}
+
+#capture-source {
+  margin: 0 0 8px;
+  opacity: 0.7;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#capture-image {
+  display: block;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 4px;
+}
+
+#capture-text {
+  max-height: 8em;
+  overflow: hidden;
+  white-space: pre-wrap;
+  opacity: 0.85;
+  margin: 0;
+}
+
+#capture-targets {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 4px;
+}
+
+#capture-targets legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+#capture-targets label {
+  font-weight: normal;
+}
+
+#capture-error {
+  color: #dc2626;
+  margin: 8px 0 0;
+}
+
+#capture-saved {
+  margin: 8px 0 0;
+}
+
+#capture-send {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+}
