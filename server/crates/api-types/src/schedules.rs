@@ -1,7 +1,6 @@
 //! Scheduled chats (PRD §6.2 Scheduled chats).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::SessionModel;
 
@@ -9,7 +8,7 @@ use crate::SessionModel;
 /// and never turned into another kind. Times of day are in the local time
 /// zone of the machine running Ingenious. Hours run 0–23, minutes 0–59,
 /// weekdays 0 (Sunday) to 6. A value a kind does not accept is refused.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScheduleRule {
     /// Once, `seconds` after the rule was set.
@@ -35,7 +34,7 @@ pub enum ScheduleRule {
 
 /// Where a scheduled task delivers its prompt (PRD 2.0 §10). Managing a
 /// task never creates or opens a session; only a delivery does.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScheduleTarget {
     /// Into the existing session `session_id`, opened only to deliver.
@@ -61,7 +60,7 @@ impl ScheduleTarget {
 
 /// Where a scheduled task is in its life (PRD 2.0 §10). Only an inactive
 /// task, paused or ended, can be deleted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScheduleState {
     /// It runs at its times.
@@ -74,7 +73,7 @@ pub enum ScheduleState {
 
 /// A prompt that runs as a new chat at each due time. Times are
 /// milliseconds since the Unix epoch.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Schedule {
     pub id: String,
     pub name: String,
@@ -86,16 +85,12 @@ pub struct Schedule {
     pub paused: bool,
     pub state: ScheduleState,
     /// When it ended; `None` unless its state is `ended`.
-    #[ts(type = "number | null")]
     pub ended_at: Option<i64>,
-    #[ts(type = "number")]
     pub created_at: i64,
     /// When the rule was last set, which `after` and `every` count from.
-    #[ts(type = "number")]
     pub rule_set_at: i64,
     /// When it next runs; `None` while paused or once a rule that runs
     /// once (`after`, `at`, or an `rrule` that ends) has no time left.
-    #[ts(type = "number | null")]
     pub next_run_at: Option<i64>,
     pub target: ScheduleTarget,
     /// The session a `new_once` target delivers into: reserved when the
@@ -108,7 +103,7 @@ pub struct Schedule {
 }
 
 /// A ready-made scheduled task, from `GET /api/schedules/templates`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleTemplate {
     pub id: String,
     pub name: String,
@@ -121,53 +116,44 @@ pub struct ScheduleTemplate {
 
 /// Body of `POST /api/schedules/templates/{id}`: the model the task runs
 /// with; everything else comes from the template.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateFromTemplateRequest {
     pub model: SessionModel,
     #[serde(default)]
-    #[ts(optional)]
     pub folder_id: Option<String>,
 }
 
 /// Body of `POST /api/schedules`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateScheduleRequest {
     pub name: String,
     pub prompt: String,
     pub rule: ScheduleRule,
     pub model: SessionModel,
     #[serde(default)]
-    #[ts(optional)]
     pub folder_id: Option<String>,
     /// Where it delivers; a new session for each delivery when left out.
     #[serde(default)]
-    #[ts(optional)]
     pub target: Option<ScheduleTarget>,
 }
 
 /// Body of `PATCH /api/schedules/{id}`: what to change; a missing field
 /// stays as it is.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct UpdateScheduleRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub prompt: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub rule: Option<ScheduleRule>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub model: Option<SessionModel>,
     /// The chat folder to file runs' chats in, or `null` for none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional, type = "string | null")]
     pub folder_id: Option<Option<String>>,
     /// Where it delivers. A new `new_once` target reserves a new session.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub target: Option<ScheduleTarget>,
 }
 
@@ -211,7 +197,7 @@ where
 }
 
 /// How a schedule's run went.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScheduleRunStatus {
     Running,
@@ -255,19 +241,16 @@ impl std::str::FromStr for ScheduleRunStatus {
 
 /// One run of a schedule, in its history. Times are milliseconds since the
 /// Unix epoch.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleRun {
     pub id: String,
     pub schedule_id: String,
     /// The chat the run started; `None` when it could not start one.
     pub session_id: Option<String>,
     /// When the run was due.
-    #[ts(type = "number")]
     pub due_at: i64,
-    #[ts(type = "number")]
     pub started_at: i64,
     /// `None` while it runs.
-    #[ts(type = "number | null")]
     pub finished_at: Option<i64>,
     pub status: ScheduleRunStatus,
     /// True when it started late because Ingenious was not running at its

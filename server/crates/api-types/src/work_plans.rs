@@ -3,12 +3,11 @@
 //! notes.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::WorkItemLink;
 
 /// An epic in an initiative, with how far its sub-items have got.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InitiativeEpic {
     pub item: WorkItemLink,
     /// How many of its sub-items are done or cancelled; an epic with no
@@ -18,13 +17,12 @@ pub struct InitiativeEpic {
 }
 
 /// A goal and the epics that work toward it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkInitiative {
     pub id: String,
     pub name: String,
     pub description: String,
     /// The day it aims for, as YYYY-MM-DD.
-    #[ts(type = "string | null")]
     pub target_date: Option<String>,
     pub epics: Vec<InitiativeEpic>,
     /// Progress over all its epics' sub-items.
@@ -33,14 +31,13 @@ pub struct WorkInitiative {
 }
 
 /// A version and the items it ships.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkRelease {
     pub id: String,
     /// The version, such as `2.1`.
     pub name: String,
     pub description: String,
     /// The day it ships, as YYYY-MM-DD.
-    #[ts(type = "string | null")]
     pub target_date: Option<String>,
     pub items: Vec<WorkItemLink>,
     /// How many of `items` are done or cancelled.
@@ -49,13 +46,12 @@ pub struct WorkRelease {
     pub notes: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateWorkPlanRequest {
     pub name: String,
     #[serde(default)]
     pub description: String,
     #[serde(default)]
-    #[ts(type = "string | null")]
     pub target_date: Option<String>,
 }
 

@@ -1,12 +1,11 @@
 //! Time logged on work items (PRD 2.0 §8.1, #496), by a timer or by hand.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::WorkItemLink;
 
 /// Where an entry stands in the timesheet's approval flow (#497).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkLogStatus {
     /// Still being written; can be changed or deleted.
@@ -35,7 +34,7 @@ impl WorkLogStatus {
 }
 
 /// One entry of logged time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkLog {
     pub id: String,
     pub work_item_id: String,
@@ -50,7 +49,6 @@ pub struct WorkLog {
     pub status: WorkLogStatus,
     /// When it was last approved or sent back.
     #[serde(default)]
-    #[ts(type = "number | null")]
     pub reviewed_at: Option<i64>,
     #[serde(default)]
     pub created_at: i64,
@@ -59,7 +57,7 @@ pub struct WorkLog {
 }
 
 /// An item's logged time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkLogs {
     /// Newest first.
     pub entries: Vec<WorkLog>,
@@ -68,7 +66,7 @@ pub struct WorkLogs {
 }
 
 /// A hand-written entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AddWorkLogRequest {
     /// Also read as `duration`, as Plane's worklog API names it.
     #[serde(alias = "duration")]
@@ -78,27 +76,24 @@ pub struct AddWorkLogRequest {
     pub note: String,
     /// When the work started; now when left out.
     #[serde(default)]
-    #[ts(optional)]
     pub started_at: Option<i64>,
 }
 
 /// Changes to a finished entry.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct UpdateWorkLogRequest {
     #[serde(default, alias = "duration", skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
     pub minutes: Option<i64>,
     #[serde(
         default,
         alias = "description",
         skip_serializing_if = "Option::is_none"
     )]
-    #[ts(optional)]
     pub note: Option<String>,
 }
 
 /// One work item's line on a timesheet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimesheetRow {
     pub item: WorkItemLink,
     /// Minutes logged on each of the timesheet's days, in order.
@@ -109,7 +104,7 @@ pub struct TimesheetRow {
 }
 
 /// Time logged over a range of days, by item and by day.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Timesheet {
     /// Each day of the range, as YYYY-MM-DD.
     pub days: Vec<String>,
@@ -124,7 +119,7 @@ pub struct Timesheet {
 }
 
 /// A range of days to submit or approve, in the device's time zone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimesheetRangeRequest {
     /// The first day, as YYYY-MM-DD.
     pub from: String,

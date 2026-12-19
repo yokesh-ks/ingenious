@@ -2,10 +2,9 @@
 //! turns on.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// A toolset the agent can offer (`GET /api/toolsets`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Toolset {
     /// `files`, `shell` and the other built-in ids, or `mcp:<server>`,
     /// `plugin:<id>` and `rpc:<bridge>`.
@@ -23,7 +22,7 @@ pub struct Toolset {
 /// The toolsets a session or a bot has turned on
 /// (`GET`/`PUT /api/sessions/{id}/toolsets`, `/api/bots/{id}/toolsets`).
 /// `None` turns every toolset on.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolsetChoice {
     #[serde(default)]
     pub toolsets: Option<Vec<String>>,

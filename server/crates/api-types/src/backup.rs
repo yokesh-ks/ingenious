@@ -2,10 +2,9 @@
 //! on this machine, on a schedule or by hand, and restoring one.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// How often a backup is made by itself.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BackupSchedule {
     #[default]
@@ -43,7 +42,7 @@ impl BackupSchedule {
 }
 
 /// Where and how often backups are made.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupSettings {
     /// The folder on the host, `None` until one is chosen.
     pub folder: Option<String>,
@@ -59,7 +58,7 @@ pub struct BackupSettings {
 
 /// S3-compatible storage for backups (AWS S3, Cloudflare R2, MinIO and the
 /// like). The keys are kept in the host's secret store and never sent back.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct S3Settings {
     pub enabled: bool,
     /// `https://…`; `http` only to this machine.
@@ -75,7 +74,7 @@ pub struct S3Settings {
 }
 
 /// Save the S3-compatible storage settings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveS3Settings {
     pub enabled: bool,
     pub endpoint: String,
@@ -90,7 +89,7 @@ pub struct SaveS3Settings {
 }
 
 /// One backup file in the folder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupEntry {
     pub name: String,
     pub path: String,
@@ -100,7 +99,7 @@ pub struct BackupEntry {
 }
 
 /// What a backup says of itself, once its passphrase opens it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupInfo {
     pub format: u32,
     /// Unix milliseconds.
@@ -109,7 +108,7 @@ pub struct BackupInfo {
 }
 
 /// The Backup & Export page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupState {
     pub settings: BackupSettings,
     /// When the last backup finished, Unix milliseconds.
@@ -130,7 +129,7 @@ pub struct BackupState {
 }
 
 /// Save the backup settings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveBackupSettings {
     pub folder: Option<String>,
     pub schedule: BackupSchedule,
@@ -140,13 +139,13 @@ pub struct SaveBackupSettings {
 }
 
 /// Make a backup now. The saved passphrase is used when none is given.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunBackup {
     pub passphrase: Option<String>,
 }
 
 /// Open a backup with its passphrase: to read it, or to restore it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenBackup {
     pub path: String,
     pub passphrase: String,
