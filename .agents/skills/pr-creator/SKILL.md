@@ -39,15 +39,18 @@ user for the issue number. Do not guess.
 
 ### 2. Check commit hygiene
 
-Scan every commit on the branch for AI attribution before pushing:
+Scan every commit on the branch for AI attribution and title format before
+pushing, with the same checker CI runs (`.githooks/ai-attribution-patterns.txt`
+is `<kind> <pattern>` lines for `ig_attribution_hits` in `.githooks/lib/checks.sh`,
+not a raw grep pattern file — piping it straight into `grep -f` treats its
+blank separator lines as an empty pattern that matches every commit):
 
 ```bash
-BASE=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)
-git log --format='%B' "$BASE"..HEAD | grep -iEf .githooks/ai-attribution-patterns.txt
+sh scripts/check-commits.sh origin/main..HEAD
 ```
 
-If any line matches, stop and report which commit(s). Do not push or create the
-PR — shipping AI attribution violates Principle VII.
+If it reports a failure, stop and report which commit(s). Do not push or create
+the PR — shipping AI attribution violates Principle VII.
 
 Also verify every commit title follows one of:
 - `[#N]: subject` (preferred)
