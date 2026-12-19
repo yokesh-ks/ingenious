@@ -245,11 +245,18 @@ def main():
     parser = argparse.ArgumentParser(description="Create GitHub issue with validation")
     parser.add_argument("--type", required=True, choices=VALID_TYPES, help="Issue type")
     parser.add_argument("--title", required=True, help="Issue title")
-    parser.add_argument("--body", required=True, help="Issue body")
+    parser.add_argument("--body", help="Issue body")
+    parser.add_argument("--body-file", help="Path to a file holding the issue body (alternative to --body)")
     parser.add_argument("--parent", help="Parent issue number")
     parser.add_argument("--area", action="append", required=True, choices=VALID_AREAS, help="Area label(s)")
     parser.add_argument("--milestone", help="Milestone (for Epic type)")
     args = parser.parse_args()
+
+    if args.body_file:
+        args.body = Path(args.body_file).read_text()
+    if not args.body:
+        print("Provide --body or --body-file", file=sys.stderr)
+        sys.exit(1)
 
     # Run validations
     if not validate_type(args.type):
@@ -271,8 +278,9 @@ def main():
     if not check_gh_cli():
         sys.exit(1)
 
-    # Build labels array — type label + area labels only
-    labels = [args.type] + args.area
+    # Type is GitHub's native Issue Type (set via --type below), not a
+    # label: .github/labels.json defines no story/epic/bug/task label.
+    labels = args.area
 
     # Create temp file for body
     with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
