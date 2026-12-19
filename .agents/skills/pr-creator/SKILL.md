@@ -52,13 +52,11 @@ sh scripts/check-commits.sh origin/main..HEAD
 If it reports a failure, stop and report which commit(s). Do not push or create
 the PR — shipping AI attribution violates Principle VII.
 
-Also verify every commit title follows one of:
-- `[#N]: subject` (preferred)
-- conventional commit: `type(scope)?: subject` where type is one of `feat`,
-  `fix`, `docs`, `chore`, `refactor`, `test`, `build`, `ci`, `perf`, `revert`
-
-If a title does not match, invoke `write-commit` to amend it or ask the user
-to approve the fix before continuing.
+`scripts/check-commits.sh` already verifies every commit title is
+`[#N]: subject` (or Git's own `Merge`/`Revert`/`fixup!`/`squash!`/`amend!`);
+it accepts no conventional-commit alternative. If it reports a failure,
+invoke `write-commit` to amend the title or ask the user to approve the
+fix before continuing.
 
 ### 3. Push the branch
 
@@ -71,23 +69,16 @@ Never force-push.
 
 ### 4. Derive the PR title
 
-The PR title must follow conventional-commit form: `type(scope)?: subject`.
+The PR title must be `[#N]: subject` — `scripts/check-pr-body.sh`'s
+`ig_check_title` (the same function CI's `pr-body` job runs) only accepts
+that form (plus Git's own `Merge`/`Revert`/`fixup!`/`squash!`/`amend!`
+titles); it does not accept a conventional-commit title, despite that
+script's own header comment and other project docs suggesting otherwise.
 
-Derive `type` from the branch prefix:
-
-| Branch prefix | PR type |
-|---|---|
-| `feat/` | `feat` |
-| `fix/` | `fix` |
-| `docs/` | `docs` |
-| `chore/` | `chore` |
-| `refactor/` | `refactor` |
-| `test/` | `test` |
-| `task/` | `chore` |
-
-Derive `subject` from the first commit on the branch (the part after `[#N]: `
-or after the conventional-commit prefix). Keep the total title under 72
-characters. If the type cannot be derived, ask the user. Do not guess.
+Derive `subject` from the commit on the branch that best represents the
+whole PR (usually the main change, not an incidental fix commit). Keep the
+subject under `INGENIOUS_MAX_SUBJECT` characters (72). If the branch holds
+several unrelated commits, ask the user which one the title should reflect.
 
 ### 5. Build the PR body
 
