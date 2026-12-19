@@ -36,7 +36,16 @@ for (const path of files(src)) {
       problems.push(`${name}:${i + 1}: use a token from docs/design/tokens.css, not a colour literal`);
     }
   });
-  if (name.startsWith("src/pages/") && path.endsWith(".astro") && !/import Base from/.test(text)) {
+  // The /docs route (ADR 0034) uses Fumadocs' own layout, not Base, by
+  // design: it is the one place the site's framework-free rule (0032)
+  // does not apply.
+  const usesDocsLayout = /import DocsLayout from/.test(text);
+  if (
+    name.startsWith("src/pages/") &&
+    path.endsWith(".astro") &&
+    !/import Base from/.test(text) &&
+    !usesDocsLayout
+  ) {
     problems.push(`${name}: wrap the page in the Base layout so it loads the shared tokens`);
   }
 }

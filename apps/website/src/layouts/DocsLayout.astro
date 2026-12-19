@@ -1,0 +1,27 @@
+---
+// The /docs route's own layout (ADR 0034): Fumadocs' chrome, not the
+// rest of the site's Base.astro. Only this file imports Tailwind and
+// Fumadocs' CSS, so no other page is touched.
+import { ClientRouter } from "astro:transitions";
+import "../styles/docs.css";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<html lang="en" transition:animate="none">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · Ingenious Docs</title>
+    {description && <meta name="description" content={description} />}
+    <ClientRouter />
+  </head>
+  <body class="flex flex-col min-h-screen">
+    <slot />
+  </body>
+</html>

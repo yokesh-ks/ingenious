@@ -6,15 +6,15 @@ const options = {
   file: "/repo/docs/reviewer/config.md",
   docsRoot: "/repo/docs",
   repoRoot: "/repo",
-  published: ["reviewer/config", "reviewer/memory", "backup"],
+  published: { "reviewer/config": "guide", "reviewer/memory": "guide", backup: "guide" },
   base: "/ingenious/",
   repository: "https://github.com/o/r",
   branch: "main",
 };
 
-test("a link to a published doc becomes its page", () => {
-  assert.equal(rewriteLink("memory.md", options), "/ingenious/docs/reviewer/memory/");
-  assert.equal(rewriteLink("../backup.md#export", options), "/ingenious/docs/backup/#export");
+test("a link to a published doc becomes its page under its tab", () => {
+  assert.equal(rewriteLink("memory.md", options), "/ingenious/docs/guide/reviewer/memory/");
+  assert.equal(rewriteLink("../backup.md#export", options), "/ingenious/docs/guide/backup/#export");
 });
 
 test("any other relative link points at the file on GitHub", () => {
@@ -31,6 +31,6 @@ test("absolute links and fragments are kept", () => {
 test("hrefs in rendered HTML are rewritten", () => {
   assert.equal(
     rewriteHtmlLinks('<p><a href="memory.md">Memory</a> <a href="https://e.org/?a=1&amp;b=2">x</a></p>', options),
-    '<p><a href="/ingenious/docs/reviewer/memory/">Memory</a> <a href="https://e.org/?a=1&amp;b=2">x</a></p>',
+    '<p><a href="/ingenious/docs/guide/reviewer/memory/">Memory</a> <a href="https://e.org/?a=1&amp;b=2">x</a></p>',
   );
 });

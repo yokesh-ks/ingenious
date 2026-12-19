@@ -6,6 +6,8 @@
 // repository's name, such as https://yokesh-ks.github.io/ingenious/.
 // Without them the site builds for the root of any host.
 import { defineConfig } from "astro/config";
+import tailwindcss from "@tailwindcss/vite";
+import fumadocs from "@fumadocs/astro";
 
 export default defineConfig({
   site: process.env.SITE_URL || undefined,
@@ -13,6 +15,13 @@ export default defineConfig({
   output: "static",
   trailingSlash: "ignore",
   build: { format: "directory" },
+  // Fumadocs (ADR 0034) renders only the /docs route; its Tailwind CSS
+  // and React islands are loaded by src/layouts/DocsLayout.astro alone,
+  // every other page stays the plain .astro, no-framework site of 0032.
+  integrations: [fumadocs({ components: "./src/components/mdx.tsx" })],
+  vite: {
+    plugins: [tailwindcss()],
+  },
   markdown: {
     // Both themes are written into the page; site.css shows the one that
     // matches the reader's setting.
