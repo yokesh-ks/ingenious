@@ -41,3 +41,7 @@ isntall = "isntall"
 reqeusts = "reqeusts"
 # Windows tasklist's /FO (output format) flag, which the background host uses.
 FO = "FO"
+# IST (India Standard Time, UTC+5:30) in a timesheet test.
+ist = "ist"
+# A glob-pattern fixture in a branch-matching test, not English prose.
+ba = "ba"
