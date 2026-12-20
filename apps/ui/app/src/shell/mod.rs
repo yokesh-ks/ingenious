@@ -78,10 +78,16 @@ pub fn Shell() -> Element {
             if !focus {
                 SideRail { active: section }
             }
-            if let Some(section) = sidebar {
-                aside {
-                    class: "flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
-                    style: "width: {SIDEBAR_WIDTH}",
+            // Stays mounted across routes, with only its content swapped: a
+            // route change that both drops the sidebar and swaps the page
+            // can otherwise unmount this whole subtree in one diff, which
+            // crashes the web interpreter's ReplaceWith op on some browsers
+            // (ingenious-ui.js, ReplaceWith reads `.listening` off a node id
+            // the diff already dropped, with no guard unlike its Remove op).
+            aside {
+                class: "flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+                style: if sidebar.is_some() { "width: {SIDEBAR_WIDTH}" } else { "width: 0; border: none; overflow: hidden" },
+                if let Some(section) = sidebar {
                     SectionSidebar { section }
                 }
             }
