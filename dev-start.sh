@@ -66,7 +66,9 @@ if [[ ! -f "$STATIC_DIR/index.html" ]]; then
 fi
 
 info "Starting backend server (cargo run)..."
-(cd "$ROOT_DIR/server" && cargo run -- --static-dir "$STATIC_DIR" --builtin-skills-dir "$ROOT_DIR/packages/launcher/skills/builtin") >"$BACKEND_LOG" 2>&1 &
+# The dx proxy below forwards /api writes with the dev server's Origin but
+# a rewritten Host, which the CSRF guard would otherwise refuse (csrf.rs).
+(cd "$ROOT_DIR/server" && INGENIOUS_ALLOWED_ORIGINS="$FRONTEND_URL" cargo run -- --static-dir "$STATIC_DIR" --builtin-skills-dir "$ROOT_DIR/packages/launcher/skills/builtin") >"$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
 
 if wait_for_url "$BACKEND_URL" "$BACKEND_PID" "backend"; then
