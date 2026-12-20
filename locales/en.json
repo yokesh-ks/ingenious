@@ -857,6 +857,7 @@
   "inspect.viewer.env": ".env files",
   "inspect.viewer.postgres": "Postgres",
   "inspect.viewer.sqlite": "SQLite",
+  "layout.appHeader.wordmark": "Ingenious",
   "layout.appRail.ingeniousClan": "Ingenious Clan",
   "layout.appRail.sections": "Sections",
   "layout.appSidebar.collapseSidebar": "Collapse sidebar",

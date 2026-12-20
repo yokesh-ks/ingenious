@@ -1,7 +1,8 @@
-//! The frame every page sits in (Issue #621): the SideRail of sections,
-//! the sidebar the section owns, and the header with its breadcrumb and
-//! theme switch. Mirrors the React shell it replaces, with the same
-//! catalogue keys and the same stored preferences.
+//! The frame every page sits in (Issue #621): a full-width app header
+//! (Issue #729), the SideRail of sections, the sidebar the section owns,
+//! and the content header with its breadcrumb and focus-mode switch.
+//! Mirrors the React shell it replaces, with the same catalogue keys and
+//! the same stored preferences.
 
 pub mod keys;
 pub mod palette;
@@ -74,29 +75,82 @@ pub fn Shell() -> Element {
         div {
             "data-theme": prefs.drawn(),
             "data-focus": if focus { "on" } else { "off" },
-            class: "flex h-screen overflow-hidden bg-background text-foreground",
-            if !focus {
-                SideRail { active: section }
-            }
-            // Stays mounted across routes, with only its content swapped: a
-            // route change that both drops the sidebar and swaps the page
-            // can otherwise unmount this whole subtree in one diff, which
-            // crashes the web interpreter's ReplaceWith op on some browsers
-            // (ingenious-ui.js, ReplaceWith reads `.listening` off a node id
-            // the diff already dropped, with no guard unlike its Remove op).
-            aside {
-                class: "flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
-                style: if sidebar.is_some() { "width: {SIDEBAR_WIDTH}" } else { "width: 0; border: none; overflow: hidden" },
-                if let Some(section) = sidebar {
-                    SectionSidebar { section }
+            class: "flex h-screen flex-col overflow-hidden bg-background text-foreground",
+            AppHeader { onpalette: move |_| palette.set(true) }
+            div { class: "flex min-h-0 flex-1",
+                if !focus {
+                    SideRail { active: section }
                 }
-            }
-            div { class: "flex min-w-0 flex-1 flex-col",
-                Header { route: route.clone(), section, onpalette: move |_| palette.set(true) }
-                main { class: "min-h-0 flex-1 overflow-auto", Outlet::<Route> {} }
+                // Stays mounted across routes, with only its content swapped: a
+                // route change that both drops the sidebar and swaps the page
+                // can otherwise unmount this whole subtree in one diff, which
+                // crashes the web interpreter's ReplaceWith op on some browsers
+                // (ingenious-ui.js, ReplaceWith reads `.listening` off a node id
+                // the diff already dropped, with no guard unlike its Remove op).
+                aside {
+                    class: "flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+                    style: if sidebar.is_some() { "width: {SIDEBAR_WIDTH}" } else { "width: 0; border: none; overflow: hidden" },
+                    if let Some(section) = sidebar {
+                        SectionSidebar { section }
+                    }
+                }
+                div { class: "flex min-w-0 flex-1 flex-col",
+                    Header { route: route.clone(), section }
+                    main { class: "min-h-0 flex-1 overflow-auto", Outlet::<Route> {} }
+                }
             }
             if palette() {
                 Palette { onclose: move |_| palette.set(false), onrun: run, onopen: open }
+            }
+        }
+    }
+}
+
+/// The full-width bar above the rail, sidebar and content (Issue #729):
+/// the brand mark at the left, a search affordance that opens the command
+/// palette at the centre, and the utility icons at the right.
+#[component]
+fn AppHeader(onpalette: EventHandler<()>) -> Element {
+    let prefs = use_shell_prefs();
+    let dark = prefs.drawn() == "dark";
+    let switch = if dark {
+        t("themeToggle.themeToggle.switchToLightTheme")
+    } else {
+        t("themeToggle.themeToggle.switchToDarkTheme")
+    };
+    rsx! {
+        header { class: "flex h-12 shrink-0 items-center gap-3 border-b border-border bg-background px-3",
+            div { class: "flex shrink-0 items-center gap-2",
+                img {
+                    src: asset!("/public/favicon.svg"),
+                    alt: t("layout.appRail.ingeniousClan"),
+                    class: "size-6",
+                }
+                span { class: "font-display text-base font-bold", {t("layout.appHeader.wordmark")} }
+            }
+            div { class: "flex min-w-0 flex-1 justify-center",
+                button {
+                    r#type: "button",
+                    title: t("ui.command.commandPalette"),
+                    "aria-label": t("ui.command.commandPalette"),
+                    "aria-keyshortcuts": "Control+K Meta+K",
+                    class: "flex w-full max-w-md items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent",
+                    onclick: move |_| onpalette.call(()),
+                    Icon { icon: IconType::Search, class: "size-4 shrink-0" }
+                    span { class: "truncate", {t("palette.placeholder")} }
+                }
+            }
+            div { class: "flex shrink-0 items-center gap-2",
+                crate::settings::remote_control::RemoteIndicator {}
+                crate::inbox::bell::InboxBell {}
+                button {
+                    r#type: "button",
+                    title: switch.clone(),
+                    "aria-label": switch,
+                    class: "rounded-md p-1 hover:bg-accent",
+                    onclick: move |_| set_theme(prefs, if dark { Theme::Light } else { Theme::Dark }),
+                    Icon { icon: if dark { IconType::Sun } else { IconType::Moon }, class: "size-4" }
+                }
             }
         }
     }
@@ -109,11 +163,6 @@ fn SideRail(active: Option<Section>) -> Element {
         nav {
             "aria-label": t("layout.appRail.sections"),
             class: "flex w-14 shrink-0 flex-col items-center gap-1 bg-iron py-3 text-on-iron",
-            img {
-                src: asset!("/public/favicon.svg"),
-                alt: t("layout.appRail.ingeniousClan"),
-                class: "mb-3 size-7",
-            }
             for section in Section::ALL {
                 Link {
                     key: "{section.label()}",
@@ -267,7 +316,7 @@ pub fn crumbs(route: &Route, section: Option<Section>, project: Option<String>) 
 /// The bar across the top: the sidebar's opener, the breadcrumb and the
 /// theme switch.
 #[component]
-fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -> Element {
+fn Header(route: Route, section: Option<Section>) -> Element {
     let prefs = use_shell_prefs();
     let host = use_host();
     let project_id = match &route {
@@ -290,12 +339,6 @@ fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -
         t("layout.focusMode.leave")
     } else {
         t("layout.focusMode.enter")
-    };
-    let dark = prefs.drawn() == "dark";
-    let switch = if dark {
-        t("themeToggle.themeToggle.switchToLightTheme")
-    } else {
-        t("themeToggle.themeToggle.switchToDarkTheme")
     };
     rsx! {
         header { class: "flex h-12 shrink-0 items-center gap-2 border-b border-border px-3",
@@ -332,15 +375,6 @@ fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -
             }
             button {
                 r#type: "button",
-                title: t("ui.command.commandPalette"),
-                "aria-label": t("ui.command.commandPalette"),
-                "aria-keyshortcuts": "Control+K Meta+K",
-                class: "rounded-md p-1 hover:bg-accent",
-                onclick: move |_| onpalette.call(()),
-                Icon { icon: IconType::Search, class: "size-4" }
-            }
-            button {
-                r#type: "button",
                 title: focus_label.clone(),
                 "aria-label": focus_label,
                 "aria-pressed": if focus { "true" } else { "false" },
@@ -350,16 +384,6 @@ fn Header(route: Route, section: Option<Section>, onpalette: EventHandler<()>) -
                     icon: if focus { IconType::Minimize2 } else { IconType::Maximize2 },
                     class: "size-4",
                 }
-            }
-            crate::settings::remote_control::RemoteIndicator {}
-            crate::inbox::bell::InboxBell {}
-            button {
-                r#type: "button",
-                title: switch.clone(),
-                "aria-label": switch,
-                class: "rounded-md p-1 hover:bg-accent",
-                onclick: move |_| set_theme(prefs, if dark { Theme::Light } else { Theme::Dark }),
-                Icon { icon: if dark { IconType::Sun } else { IconType::Moon }, class: "size-4" }
             }
         }
     }
@@ -520,6 +544,31 @@ mod tests {
         let normal = render("/settings/general", None, None);
         assert!(normal.contains("data-focus=\"off\""));
         assert!(normal.contains("Turn on Focus Mode"));
+
+        // Focus Mode hides the rail and sidebar, but the app header stays.
+        assert!(html.contains(&t("palette.placeholder")), "{html}");
+    }
+
+    #[test]
+    fn the_app_header_spans_the_top_with_brand_search_and_utilities() {
+        let html = render("/chat", None, None);
+        assert!(html.contains(&format!("alt=\"{}\"", t("layout.appRail.ingeniousClan"))));
+        assert!(html.contains(&t("layout.appHeader.wordmark")), "{html}");
+        assert!(html.contains(&t("palette.placeholder")), "{html}");
+        assert!(
+            html.contains(&format!(
+                "aria-label=\"{}\"",
+                t("ui.command.commandPalette")
+            )),
+            "{html}"
+        );
+        assert!(
+            html.contains(&format!(
+                "aria-label=\"{}\"",
+                t("themeToggle.themeToggle.switchToDarkTheme")
+            )),
+            "{html}"
+        );
     }
 
     #[test]

@@ -80,7 +80,7 @@ Use Lucide at 16px with a 2px stroke, in the text colour of its context. Compone
 
 ## Ingenious
 
-Ingenious is the first trade built on this system, and the rail labels it Work. Its screen has four columns: `TradeRail`, `TradeSidebar` at `sidebar-width` holding `ProjectTree`, the conversation, and the workspace panel at `panel-width`, which starts collapsed. There is no app header. The sidebar is titled with the rail label in `sign-md`, and its foot holds `DaemonStatus` and the theme toggle. The first row of each column is `header-height`, so their rules line up.
+Ingenious is the first trade built on this system, and the rail labels it Work. Its screen has four columns: `TradeRail`, `TradeSidebar` at `sidebar-width` holding `ProjectTree`, the conversation, and the workspace panel at `panel-width`, which starts collapsed. A full-width `AppHeader` sits above the four columns, at `header-height`: the Ingenious Clan mark and wordmark at the left, a search affordance that opens the command palette at the centre, and the remote-control indicator, the inbox bell and the theme toggle at the right. The sidebar is titled with the rail label in `sign-md`, and its foot holds `DaemonStatus`. The first row of each column is `header-height`, so their rules line up.
 
 - **Completed is not proved.** `TurnStatus` and `TaskList` report what the agent says it finished, so they stay neutral. `proof` appears only on a `Hallmark` or an `EvidenceBlock` backed by a check that ran.
 - **Held work is brass everywhere.** `ToolApproval` and `AgentQuestion` appear in the conversation, the session shows `held` in `SessionHeader` and `ProjectTree`, and `TradeRail` carries the count.
