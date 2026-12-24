@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { setLanguage } from "@/i18n";
 import type { SessionEnvelope } from "@/protocol";
 import { useHandshake, useHost } from "./context";
 import { type Batch, EventSocket, isSessionEvent, type LinkStatus } from "./events";
@@ -50,6 +51,8 @@ export function LiveProvider({ socket, children }: { socket?: EventSocket; child
             void queries.invalidateQueries({ queryKey: hostKeys.all("inbox") });
           } else if (message.type === "interface_changed") {
             queries.setQueryData(["interface"], message.preferences);
+            // The language follows the choice made on any surface (PRD §5.2).
+            if (message.preferences.language) void setLanguage(message.preferences.language);
           }
         }
       }),

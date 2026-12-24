@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { t } from "@/i18n";
 import { HostError } from "./client";
 import { useHandshake } from "./context";
 
@@ -6,32 +7,29 @@ import { useHandshake } from "./context";
 export function HostGate({ children }: { children: ReactNode }) {
   const handshake = useHandshake();
   if (handshake.isPending) {
-    return <GateScreen title="Connecting to the host" body="This takes a moment." />;
+    return (
+      <GateScreen title={t("web.host.connecting.title")} body={t("web.host.connecting.body")} />
+    );
   }
   if (handshake.isError) {
     const error = handshake.error;
     if (error instanceof HostError && error.kind === "mismatch") {
       return (
         <GateScreen
-          title="This app and the host need updating to match"
-          body={error.message}
-          action={{ label: "Check again", onClick: () => handshake.refetch() }}
+          title={t("web.host.mismatch.title")}
+          body={mismatchText(error)}
+          action={{ label: t("web.host.checkAgain"), onClick: () => handshake.refetch() }}
         />
       );
     }
     if (error instanceof HostError && error.status === 401) {
-      return (
-        <GateScreen
-          title="This device is not paired with the host"
-          body="Open a pairing link from the host's Settings, Pairing page."
-        />
-      );
+      return <GateScreen title={t("web.host.unpaired.title")} body={t("web.host.unpaired.body")} />;
     }
     return (
       <GateScreen
-        title="The host is not answering"
-        body="Start it with `ingenious`, or check that this device can reach it."
-        action={{ label: "Try again", onClick: () => handshake.refetch() }}
+        title={t("web.host.offline.title")}
+        body={t("web.host.offline.body")}
+        action={{ label: t("web.host.tryAgain"), onClick: () => handshake.refetch() }}
       />
     );
   }
@@ -64,4 +62,12 @@ function GateScreen({
       </section>
     </main>
   );
+}
+
+function mismatchText(error: HostError): string {
+  const m = error.mismatch;
+  if (!m) return error.message;
+  return m.kind === "host-too-new"
+    ? t("web.host.mismatch.hostTooNew", { hostMin: m.hostMin, uiVersion: m.uiVersion })
+    : t("web.host.mismatch.hostTooOld", { hostVersion: m.hostVersion, uiMin: m.uiMin });
 }
