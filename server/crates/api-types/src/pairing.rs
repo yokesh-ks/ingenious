@@ -2,10 +2,11 @@
 //! §5).
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// What a paired device may do on this host (PRD 2.0 §15 Settings → Remote
 /// Control, §17). Every one is off for a new device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteCapability {
     /// Read and send chat messages, and follow sessions as they run.
@@ -57,7 +58,7 @@ impl RemoteCapability {
 
 /// How a paired device's changes are approved (PRD 2.0 §15 Settings →
 /// Remote Control).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum RemotePolicy {
     /// Every change the device asks for waits until someone allows it on
@@ -88,7 +89,7 @@ impl RemotePolicy {
 }
 
 /// Who can reach the host over the network.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum NetworkAccess {
     /// Only this machine: the host listens on 127.0.0.1.
@@ -100,7 +101,7 @@ pub enum NetworkAccess {
 
 /// The pairing page: the link another device opens to pair, when it stops
 /// working, and how the host can be reached.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PairingStatus {
     /// The address another device opens to pair; it carries a one-time
     /// code.
@@ -116,32 +117,33 @@ pub struct PairingStatus {
 }
 
 /// Switches who can reach the host.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct NetworkRequest {
     pub network: NetworkAccess,
 }
 
 /// A device pairing with the code from the pairing link.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PairRequest {
     pub code: String,
     /// What the user calls the device, such as `Ana's phone`.
     pub name: String,
     /// The kind of device, such as `android`, `web` or `extension`.
     #[serde(default)]
+    #[ts(optional)]
     pub platform: Option<String>,
 }
 
 /// A newly paired device: its id and the token it sends with every request
 /// as `Authorization: Bearer <token>`. The token is shown only once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PairedDevice {
     pub device_id: String,
     pub token: String,
 }
 
 /// One paired device in Settings → Pairing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DeviceInfo {
     pub id: String,
     pub name: String,
@@ -160,19 +162,19 @@ pub struct DeviceInfo {
 }
 
 /// Every paired device, newest first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DeviceList {
     pub devices: Vec<DeviceInfo>,
 }
 
 /// A new name for a paired device.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RenameDevice {
     pub name: String,
 }
 
 /// What a paired device may do and how its changes are approved.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DeviceAccess {
     pub capabilities: Vec<RemoteCapability>,
     pub policy: RemotePolicy,
@@ -180,7 +182,7 @@ pub struct DeviceAccess {
 
 /// A change a paired device asked for, waiting for an answer on this
 /// machine.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RemoteApproval {
     pub id: String,
     pub device_id: String,
@@ -194,13 +196,13 @@ pub struct RemoteApproval {
 }
 
 /// An answer to a [`RemoteApproval`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ApprovalAnswer {
     pub approve: bool,
 }
 
 /// One thing a paired device did, or was refused.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RemoteAuditEntry {
     pub device_id: String,
     /// The device's name now; empty when it is no longer known.
@@ -215,7 +217,7 @@ pub struct RemoteAuditEntry {
 
 /// The Remote Control page: every device's access, the changes waiting for
 /// an answer, and what devices did lately.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RemoteControlStatus {
     pub devices: Vec<DeviceInfo>,
     pub pending: Vec<RemoteApproval>,

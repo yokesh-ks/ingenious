@@ -1,9 +1,10 @@
 //! Customers that work items can be linked to (PRD 2.0 §8.1, #495).
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// A customer: a contact the work is for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Customer {
     pub id: String,
     pub name: String,
@@ -17,7 +18,7 @@ pub struct Customer {
 }
 
 /// Body of `POST /api/customers` and `PUT /api/customers/{id}`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct SaveCustomerRequest {
     pub name: String,
     #[serde(default)]
@@ -29,7 +30,7 @@ pub struct SaveCustomerRequest {
 }
 
 /// Body of `POST /api/work-items/{id}/customers`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct LinkCustomerRequest {
     pub customer_id: String,
 }

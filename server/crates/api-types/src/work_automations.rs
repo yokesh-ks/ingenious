@@ -3,11 +3,12 @@
 //! changes; and templates that start new items with fields filled in.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::{WorkItemPriority, WorkItemState};
 
 /// When a rule is checked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum AutomationTrigger {
     /// A new item was made.
@@ -19,7 +20,7 @@ pub enum AutomationTrigger {
 }
 
 /// The field a condition looks at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum AutomationField {
     /// The state group, such as `done`.
@@ -36,14 +37,14 @@ pub enum AutomationField {
 
 /// A condition the item must meet for the rule to act: the field holds
 /// the value, or for labels, the item has it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AutomationCondition {
     pub field: AutomationField,
     pub value: String,
 }
 
 /// What a rule does to the item it matched.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AutomationAction {
     SetState {
@@ -62,7 +63,7 @@ pub enum AutomationAction {
 
 /// One rule: when `trigger` happens to an item meeting every condition,
 /// its actions run in order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkAutomation {
     pub id: String,
     pub name: String,
@@ -74,7 +75,7 @@ pub struct WorkAutomation {
 }
 
 /// Body of `POST /api/work-automations` and `PUT /api/work-automations/{id}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveWorkAutomationRequest {
     pub name: String,
     #[serde(default = "enabled")]
@@ -90,7 +91,7 @@ fn enabled() -> bool {
 }
 
 /// One time a rule acted on an item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkAutomationRun {
     pub id: i64,
     pub automation_id: String,
@@ -100,11 +101,12 @@ pub struct WorkAutomationRun {
     /// Sessions the run archived.
     pub archived_sessions: u32,
     /// Why the run could not finish, if it failed.
+    #[ts(type = "string | null")]
     pub error: Option<String>,
 }
 
 /// A template for new work items.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkTemplate {
     pub id: String,
     pub name: String,
@@ -118,7 +120,7 @@ pub struct WorkTemplate {
 }
 
 /// Body of `POST /api/work-templates` and `PUT /api/work-templates/{id}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveWorkTemplateRequest {
     pub name: String,
     #[serde(default)]
@@ -143,9 +145,11 @@ fn task() -> String {
 
 /// Body of `POST /api/work-templates/{id}/items`: what the new item
 /// changes from the template.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct UseWorkTemplateRequest {
+    #[ts(type = "string | null")]
     pub title: Option<String>,
+    #[ts(type = "string | null")]
     pub project_id: Option<String>,
 }

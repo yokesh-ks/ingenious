@@ -37,6 +37,7 @@ mod work_views;
 mod worklogs;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 pub use agent_events::*;
 pub use agents::*;
@@ -78,11 +79,12 @@ pub use worklogs::*;
 
 /// A folder the user opened in Ingenious. Times are milliseconds since the
 /// Unix epoch.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Project {
     pub id: String,
     pub name: String,
     pub path: String,
+    #[ts(type = "number")]
     pub last_opened_at: i64,
     /// True when the project's folder is no longer on disk.
     pub missing: bool,
@@ -93,7 +95,9 @@ pub struct Project {
 
 /// How hard the model thinks before answering (PRD §6.1 Models and
 /// reasoning effort), from least to most.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum ReasoningEffort {
     Low,
@@ -130,7 +134,7 @@ impl std::str::FromStr for ReasoningEffort {
 }
 
 /// How much the agent may do without asking (PRD §6.1 Approval modes).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalMode {
     /// Approve every edit and command.
@@ -166,7 +170,7 @@ impl std::str::FromStr for ApprovalMode {
 /// Whether the agent may change the project (PRD 2.0 §8.2). In Plan mode
 /// it only reads and plans: write and shell tools are refused until the
 /// user switches the session to Build.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkMode {
     /// Reads the project and plans; changes nothing.
@@ -199,7 +203,7 @@ impl std::str::FromStr for WorkMode {
 /// How hard a chat searches the web for an answer (PRD 2.0 §7, issue
 /// #465): each mode caps the pages the agent may fetch in one answer and
 /// the tokens those pages may add to its context.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchMode {
     /// A quick answer from a couple of pages.
@@ -254,7 +258,7 @@ impl std::str::FromStr for SearchMode {
 }
 
 /// Where a chat's searches look (issue #466).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchSource {
     /// Ordinary web pages.
@@ -288,7 +292,7 @@ impl SearchSource {
 
 /// A chat's search settings, read with `GET` and saved with `PUT
 /// /api/sessions/{id}/search-mode`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SearchSettings {
     pub mode: SearchMode,
     /// The sources its searches use; empty for the search instance's own
@@ -304,7 +308,7 @@ pub struct SearchSettings {
 /// A document attached to a chat (#472), listed by `GET
 /// /api/sessions/{id}/documents` and added with `PUT
 /// /api/sessions/{id}/documents/{name}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ChatDocument {
     pub name: String,
     /// 0 for a file without pages, such as a text file.
@@ -315,7 +319,7 @@ pub struct ChatDocument {
 }
 
 /// Body of `PUT /api/sessions/{id}/work-mode`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetWorkModeRequest {
     pub mode: WorkMode,
 }
@@ -323,7 +327,7 @@ pub struct SetWorkModeRequest {
 /// A snapshot of a session's working tree, kept under
 /// `refs/ingenious/checkpoints` so HEAD and the index stay as they are
 /// (PRD 2.0 §8.3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Checkpoint {
     /// Its place among the session's checkpoints, from 1.
     pub number: u32,
@@ -342,7 +346,7 @@ pub struct Checkpoint {
 
 /// A symbol found in a repository's code index (`GET
 /// /api/projects/{id}/code-index/symbols`, PRD 2.0 §8.4).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CodeSymbol {
     pub name: String,
     /// `function`, `struct`, `enum`, `trait`, `type`, `module`, `const`,
@@ -356,7 +360,7 @@ pub struct CodeSymbol {
 
 /// A file that imports another (`GET
 /// /api/projects/{id}/code-index/dependents`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CodeDependent {
     pub path: String,
     pub line: u32,
@@ -366,7 +370,7 @@ pub struct CodeDependent {
 
 /// What a repository's code index holds (`GET
 /// /api/projects/{id}/code-index`), after bringing it up to date.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CodeIndexStatus {
     pub files: u32,
     pub symbols: u32,
@@ -378,7 +382,7 @@ pub struct CodeIndexStatus {
 }
 
 /// Body of `PUT /api/sessions/{id}/checkpoints/{number}/pin`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PinCheckpointRequest {
     pub pinned: bool,
 }
@@ -386,7 +390,7 @@ pub struct PinCheckpointRequest {
 /// How long checkpoints are kept (`/api/settings/checkpoints`, #506): those
 /// older than `days` or beyond the newest `count` of a session are removed,
 /// pinned ones aside. Zero means no limit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CheckpointRetention {
     pub days: u32,
     pub count: u32,
@@ -402,7 +406,7 @@ impl Default for CheckpointRetention {
 }
 
 /// Body of `POST /api/sessions/{id}/checkpoints`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateCheckpointRequest {
     /// What the checkpoint is for; "Checkpoint" when left out.
     #[serde(default)]
@@ -411,7 +415,7 @@ pub struct CreateCheckpointRequest {
 
 /// One file that differs between a checkpoint and the working tree now
 /// (`GET /api/sessions/{id}/checkpoints/{number}/changes`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CheckpointChange {
     /// `/`-separated, relative to the folder.
     pub path: String,
@@ -426,36 +430,37 @@ pub struct CheckpointChange {
 
 /// Body of `POST /api/sessions/{id}/checkpoints/{number}/restore`. A
 /// restore rewrites files, so the request has to say it was confirmed.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RestoreCheckpointRequest {
     #[serde(default)]
     pub confirm: bool,
 }
 
 /// Body of `PUT /api/sessions/{id}/approval-mode`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetApprovalModeRequest {
     pub mode: ApprovalMode,
 }
 
 /// Body of `PATCH /api/sessions/{id}/sandbox`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SandboxPolicyRequest {
     pub network: bool,
     /// Turns Use my browser on or off (PRD §6.1 Browser); left out, it
     /// stays as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub use_my_browser: Option<bool>,
 }
 
 /// Body of `PUT /api/projects/{id}/network`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetProjectNetworkRequest {
     pub allow: bool,
 }
 
 /// A user's rating of an agent reply (PRD §6.2 Live session view).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum ReplyRating {
     Up,
@@ -480,20 +485,20 @@ impl ReplyRating {
 }
 
 /// The rating of one turn's final reply; turns are numbered from 1.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TurnRating {
     pub turn: u32,
     pub rating: ReplyRating,
 }
 
 /// Body of `PUT /api/sessions/{id}/ratings/{turn}`; `null` clears the rating.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetRatingRequest {
     pub rating: Option<ReplyRating>,
 }
 
 /// The provider, model and reasoning effort a session talks to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionModel {
     pub provider: String,
     pub model: String,
@@ -501,13 +506,13 @@ pub struct SessionModel {
 }
 
 /// Body of `PUT /api/sessions/{id}/model`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetSessionModelRequest {
     pub model: SessionModel,
 }
 
 /// A published artifact (PRD 2.0 §11), as `GET /api/artifacts` lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Artifact {
     pub id: String,
     pub title: String,
@@ -518,9 +523,12 @@ pub struct Artifact {
     /// Where the page is served: `/a/<id>`.
     pub url: String,
     pub kind: ArtifactKind,
+    #[ts(type = "number")]
     pub created_at: i64,
+    #[ts(type = "number")]
     pub updated_at: i64,
     /// When the user last opened it.
+    #[ts(type = "number | null")]
     pub opened_at: Option<i64>,
     /// Whether the user published it, as against one shared with them.
     pub owned: bool,
@@ -532,24 +540,26 @@ pub struct Artifact {
 
 /// A folder on the Artifacts screen, as `GET /api/artifact-folders` lists
 /// it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactFolder {
     pub id: String,
     pub name: String,
+    #[ts(type = "number")]
     pub created_at: i64,
+    #[ts(type = "number")]
     pub updated_at: i64,
 }
 
 /// Body of `POST /api/artifact-folders` and
 /// `PATCH /api/artifact-folders/{id}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactFolderRequest {
     pub name: String,
 }
 
 /// Body of `POST /api/artifacts/from-template`: a new artifact of `kind`
 /// from its template, with a chat to fill it in (issue #456).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateArtifactFromTemplateRequest {
     pub kind: ArtifactKind,
     /// The page's title until the agent names it.
@@ -564,7 +574,7 @@ pub struct CreateArtifactFromTemplateRequest {
 
 /// What `POST /api/artifacts/from-template` made: the artifact and the chat
 /// that fills it in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactFromTemplate {
     pub artifact: Artifact,
     pub session: Session,
@@ -572,13 +582,13 @@ pub struct ArtifactFromTemplate {
 
 /// Body of `PUT /api/artifacts/{id}/folder`: the folder to move it to, or
 /// `null` for the top level.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct MoveArtifactRequest {
     pub folder_id: Option<String>,
 }
 
 /// What a link to an artifact lets whoever opens it do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum ShareRole {
     /// Can open the page and nothing more.
@@ -621,17 +631,18 @@ impl ShareRole {
 }
 
 /// An artifact's link, as `GET /api/artifacts/{id}/share` returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactShare {
     /// The secret part of the link, `/shared/a/<token>` in the app.
     pub token: String,
     pub role: ShareRole,
+    #[ts(type = "number")]
     pub created_at: i64,
 }
 
 /// Body of `POST /api/artifacts/{id}/share`: the role the link gives. A
 /// link that exists keeps its token and takes the new role.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ShareArtifactRequest {
     pub role: ShareRole,
 }
@@ -639,24 +650,28 @@ pub struct ShareArtifactRequest {
 /// What a link to an artifact shows, as
 /// `GET /api/shared/artifacts/{token}` returns it. The artifact's own id
 /// stays out of it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SharedArtifact {
     pub title: String,
     pub kind: ArtifactKind,
     pub version: u32,
+    #[ts(type = "number")]
     pub updated_at: i64,
     pub role: ShareRole,
 }
 
 /// A comment on an artifact. A reply names the first comment of its thread
 /// in `parent_id`; a thread is resolved on its first comment (#459).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactComment {
+    #[ts(type = "number")]
     pub id: i64,
     pub author: String,
     pub body: String,
+    #[ts(type = "number")]
     pub created_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub parent_id: Option<i64>,
     /// Whether the thread is resolved; set on its first comment.
     #[serde(default)]
@@ -666,37 +681,40 @@ pub struct ArtifactComment {
     pub by_owner: bool,
     /// The session the comment was sent to, once it was sent to the agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub sent_session_id: Option<String>,
 }
 
 /// Body of `POST /api/shared/artifacts/{token}/comments`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct NewArtifactCommentRequest {
     pub author: String,
     pub body: String,
     /// The comment this one answers, for a reply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub parent_id: Option<i64>,
 }
 
 /// Body of `POST /api/artifacts/{id}/comments`: a comment the owner leaves
 /// in the app. One that mentions `@agent` is sent to the agent at once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct OwnerArtifactCommentRequest {
     pub body: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub parent_id: Option<i64>,
 }
 
 /// Body of `POST /api/artifacts/{id}/comments/{comment_id}/resolve`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ResolveArtifactCommentRequest {
     pub resolved: bool,
 }
 
 /// The page behind an editor link, as
 /// `GET /api/shared/artifacts/{token}/source` returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SharedArtifactSource {
     pub html: String,
     pub version: u32,
@@ -704,7 +722,7 @@ pub struct SharedArtifactSource {
 
 /// Body of `PUT /api/shared/artifacts/{token}/source`: a new version from
 /// an editor link. It is refused when `base_version` is no longer current.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EditSharedArtifactRequest {
     pub html: String,
     pub base_version: u32,
@@ -712,7 +730,7 @@ pub struct EditSharedArtifactRequest {
 
 /// What kind of page an artifact is, for the Artifacts screen's Type
 /// filter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum ArtifactKind {
     Doc,
@@ -741,11 +759,12 @@ impl ArtifactKind {
 
 /// One version of an artifact, as `GET /api/artifacts/{id}/versions`
 /// lists them, oldest first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ArtifactVersion {
     pub version: u32,
     /// The session that published it; none when the user restored it.
     pub session_id: Option<String>,
+    #[ts(type = "number")]
     pub created_at: i64,
     /// The version it restored, when it is a restore.
     pub restored_from: Option<u32>,
@@ -754,7 +773,7 @@ pub struct ArtifactVersion {
 }
 
 /// A model offered by a provider.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ModelOption {
     pub id: String,
     pub name: String,
@@ -765,7 +784,7 @@ pub struct ModelOption {
 }
 
 /// Where a model figure came from (PRD §6.1 Model details).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum FigureSourceKind {
     /// The catalog that ships with Ingenious.
@@ -777,7 +796,7 @@ pub enum FigureSourceKind {
 }
 
 /// A figure's source, by name, and the day it was read or entered.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FigureSource {
     pub kind: FigureSourceKind,
     pub name: String,
@@ -787,14 +806,15 @@ pub struct FigureSource {
 }
 
 /// A whole-number model figure, such as a token count or a price.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Figure {
+    #[ts(type = "number")]
     pub value: u64,
     pub source: FigureSource,
 }
 
 /// Whether a model supports something, and who says so.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Capability {
     pub value: bool,
     pub source: FigureSource,
@@ -805,7 +825,7 @@ pub struct Capability {
 /// numbers of millionths of a US dollar per million tokens (so $0.075 is
 /// 75000), because the server's `ModelInfo` derives `Eq`, which floating point
 /// numbers do not have.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ModelDetails {
     /// How many tokens the model's context holds.
     #[serde(default)]
@@ -865,7 +885,7 @@ impl ModelDetails {
 }
 
 /// A model provider and the models it offers, the default first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderOption {
     pub id: String,
     pub name: String,
@@ -873,7 +893,7 @@ pub struct ProviderOption {
 }
 
 /// Body of `GET /api/models`: what a new session can pick from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ModelCatalog {
     pub providers: Vec<ProviderOption>,
     /// The choice used when a session is created without one; `None` when
@@ -882,7 +902,7 @@ pub struct ModelCatalog {
 }
 
 /// Body of `POST /api/projects/{id}/sessions` and of `POST /api/chats`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateSessionRequest {
     /// The model to use; the saved default when left out.
     #[serde(default)]
@@ -893,16 +913,18 @@ pub struct CreateSessionRequest {
     /// For a chat, the chat folder to start it in, whose instruction it
     /// keeps from now on (PRD §6.2 Chats).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub folder_id: Option<String>,
     /// For a project's session, true starts it in a new git worktree on a
     /// branch of its own, so its edits never touch the project's working
     /// copy (PRD §6.3 Isolated workspaces).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub worktree: Option<bool>,
 }
 
 /// What new sessions start with (`GET`/`PUT /api/settings/defaults`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionDefaults {
     /// `None` uses the first provider's first model.
     pub model: Option<SessionModel>,
@@ -921,7 +943,7 @@ pub struct SessionDefaults {
 }
 
 /// The server the web UI talks to (`GET /api/server`, PRD §6.2 Settings).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ServerInfo {
     /// The server's version.
     pub version: String,
@@ -930,7 +952,7 @@ pub struct ServerInfo {
 }
 
 /// Whether a newer Ingenious is out (`GET /api/updates`, PRD 2.0 §2).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UpdateCheck {
     /// This build's version.
     pub current: String,
@@ -945,7 +967,7 @@ pub struct UpdateCheck {
 }
 
 /// Whether a session belongs to a project or is a chat (PRD §6.2 Chats).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionKind {
     /// A session in a project, working in the project's folder.
@@ -959,30 +981,35 @@ pub enum SessionKind {
 /// Body of `POST /api/sessions/{id}/branch` (#462): carry on from just
 /// before the user's message `seq` in a new session, with `text` in its
 /// place, or the same message again for another reply when `text` is absent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BranchSessionRequest {
+    #[ts(type = "number")]
     pub seq: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub text: Option<String>,
 }
 
 /// One session of a conversation's branches, as
 /// `GET /api/sessions/{id}/branches` lists them: the first session, then
 /// each branch in the order it was made.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionBranch {
     pub session_id: String,
     /// The project it is in; absent for a chat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub project_id: Option<String>,
     pub title: String,
+    #[ts(type = "number")]
     pub created_at: i64,
     /// The user's message it split at; absent for the first session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub seq: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Session {
     pub id: String,
     /// `None` for a chat.
@@ -991,13 +1018,16 @@ pub struct Session {
     /// A chat's scratch folder; `None` for a project's session.
     pub folder: Option<String>,
     pub title: String,
+    #[ts(type = "number")]
     pub created_at: i64,
+    #[ts(type = "number")]
     pub updated_at: i64,
     /// True while the agent is working in this session.
     pub running: bool,
     /// True while an approval card or a question waits for the user's
     /// answer (PRD 2.0 §19.2); absent otherwise.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
     pub awaiting_approval: bool,
     /// The model the session was started with; `None` for sessions created
     /// before models could be picked.
@@ -1012,19 +1042,22 @@ pub struct Session {
     pub archived: bool,
     /// The chat folder a chat is filed under; absent outside one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub chat_folder_id: Option<String>,
     /// The project agent the session acts as, by name; absent for the
     /// default agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub agent: Option<String>,
     /// The git worktree the session works in instead of its project's
     /// folder; absent for every other session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub worktree: Option<SessionWorktree>,
 }
 
 /// A session's own git worktree (PRD §6.3 Isolated workspaces).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionWorktree {
     /// The worktree's folder.
     pub path: String,
@@ -1037,11 +1070,12 @@ pub struct SessionWorktree {
 /// A folder grouping chats under a shared instruction (PRD §6.2 Chats).
 /// Every chat started in it begins with its instruction in the system
 /// prompt; changing the instruction affects only chats started afterwards.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ChatFolder {
     pub id: String,
     pub name: String,
     pub instruction: String,
+    #[ts(type = "number")]
     pub created_at: i64,
     /// The names of its reference files, sorted; each new chat in it gets
     /// read-only copies in its `reference/` folder.
@@ -1061,7 +1095,7 @@ pub struct ChatFolder {
 /// What a [`ChatFolder`] is (PRD 2.0 §7). A waypoint is a personal space:
 /// a project with context, which can own scheduled tasks that deliver
 /// into chats started from it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ChatFolderKind {
     #[default]
@@ -1087,42 +1121,50 @@ impl ChatFolderKind {
 }
 
 /// Body of `POST /api/chat-folders`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateChatFolderRequest {
     pub name: String,
     #[serde(default)]
     pub instruction: String,
     #[serde(default)]
+    #[ts(optional)]
     pub model: Option<SessionModel>,
     /// A project unless given.
     #[serde(default)]
+    #[ts(optional)]
     pub kind: Option<ChatFolderKind>,
     /// A waypoint's context; refused for a project.
     #[serde(default)]
+    #[ts(optional)]
     pub context: Option<String>,
 }
 
 /// Body of `PATCH /api/chat-folders/{id}`: what to change.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UpdateChatFolderRequest {
     #[serde(default)]
+    #[ts(optional)]
     pub name: Option<String>,
     #[serde(default)]
+    #[ts(optional)]
     pub instruction: Option<String>,
     /// A new default model.
     #[serde(default)]
+    #[ts(optional)]
     pub model: Option<SessionModel>,
     /// Go back to the saved default model.
     #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
     pub clear_model: bool,
     /// A waypoint's new context; refused for a project.
     #[serde(default)]
+    #[ts(optional)]
     pub context: Option<String>,
 }
 
 /// A scratchpad: notes the user writes, saved as versions, with a chat
 /// beside it that can add to it (PRD 2.0 §7, issue #474).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Scratchpad {
     pub id: String,
     pub title: String,
@@ -1130,21 +1172,26 @@ pub struct Scratchpad {
     /// The template it was started from; `blank` when none.
     pub template: String,
     /// The chat beside it, once opened.
+    #[ts(optional)]
     pub chat_id: Option<String>,
+    #[ts(type = "number")]
     pub created_at: i64,
     /// When it last changed, by the user or by its chat; a save names it
     /// to find out whether the chat added text meanwhile.
+    #[ts(type = "number")]
     pub updated_at: i64,
     /// The Work Wiki page it was promoted to (#614).
     #[serde(default)]
+    #[ts(optional)]
     pub wiki_page_id: Option<String>,
     /// The artifact it was published as (#614).
     #[serde(default)]
+    #[ts(optional)]
     pub artifact_id: Option<String>,
 }
 
 /// What made a [`ScratchpadVersion`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ScratchpadVersionSource {
     Create,
@@ -1175,61 +1222,72 @@ impl ScratchpadVersionSource {
 }
 
 /// One saved version of a [`Scratchpad`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ScratchpadVersion {
+    #[ts(type = "number")]
     pub seq: i64,
     pub title: String,
     pub body: String,
+    #[ts(type = "number")]
     pub saved_at: i64,
     pub source: ScratchpadVersionSource,
 }
 
 /// Body of `POST /api/scratchpads`: a blank scratchpad, or one started
 /// from a template whose text the UI fills in in the user's language.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateScratchpadRequest {
     #[serde(default)]
+    #[ts(optional)]
     pub title: Option<String>,
     #[serde(default)]
+    #[ts(optional)]
     pub body: Option<String>,
     #[serde(default)]
+    #[ts(optional)]
     pub template: Option<String>,
 }
 
 /// Body of `PUT /api/scratchpads/{id}`: the text to save.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UpdateScratchpadRequest {
     pub title: String,
     pub body: String,
     /// The `updated_at` the editor last read. When the scratchpad changed
     /// since, the save is refused with `scratchpad_changed`.
     #[serde(default)]
+    #[ts(type = "number", optional)]
     pub base: Option<i64>,
 }
 
 /// A session found by `GET /api/sessions/search`, with the name of its
 /// project (`None` for a chat), for the composer's search (PRD §6.2
 /// Projects and session list).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FoundSession {
     #[serde(flatten)]
+    #[ts(flatten)]
     pub session: Session,
     pub project_name: Option<String>,
 }
 
 /// Body of `PATCH /api/sessions/{id}`: what to change about a session.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct UpdateSessionRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub pinned: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub archived: Option<bool>,
     /// For a chat, the chat folder to file it under, or `null` for none
     /// (PRD §6.2 Chats). Moving keeps the instruction and reference files
     /// the chat started with.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "string | null")]
     pub chat_folder_id: Option<Option<String>>,
 }
 
@@ -1270,7 +1328,7 @@ where
 
 /// Body of `POST /api/sessions/{id}/move-to-project`: where a chat's folder
 /// goes when it becomes a project.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct MoveToProjectRequest {
     /// The existing folder the project's folder is made in.
     pub parent: String,
@@ -1280,13 +1338,13 @@ pub struct MoveToProjectRequest {
 
 /// The `meta` of a `present_files` result: the files the agent presented
 /// to the user, shown as cards under its reply (PRD §6.2 Chats).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PresentedFiles {
     pub files: Vec<PresentedFile>,
 }
 
 /// One presented file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PresentedFile {
     /// Relative to the session's folder, `/`-separated.
     pub path: String,
@@ -1295,7 +1353,7 @@ pub struct PresentedFile {
 }
 
 /// A program that can open a project's folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenApp {
     FileManager,
@@ -1306,7 +1364,7 @@ pub enum OpenApp {
 }
 
 /// Body of `POST /api/projects/{id}/open-in`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct OpenInRequest {
     pub app: OpenApp,
     /// A file in the project to open instead of the project's folder.
@@ -1319,7 +1377,7 @@ pub struct OpenInRequest {
 }
 
 /// A program that can open a file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FileApplication {
     /// Where the program is installed; it names the program in requests.
     pub path: String,
@@ -1331,33 +1389,33 @@ pub struct FileApplication {
 }
 
 /// The reply to `GET /api/projects/{id}/file/applications`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FileApplications {
     pub applications: Vec<FileApplication>,
 }
 
 /// Body of `POST /api/projects`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct OpenProjectRequest {
     pub path: String,
 }
 
 /// Body of `PATCH /api/projects/{id}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct RenameProjectRequest {
     pub name: String,
 }
 
 /// Body of the `POST /api/fs/pick-folder` response: the folder chosen in
 /// the operating system's dialog, or `null` when it was closed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PickedFolder {
     pub path: Option<String>,
 }
 
 /// Body of `GET /api/projects/{id}/files`: the project's files for the
 /// workspace file tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FileList {
     /// `/`-separated paths relative to the project folder, sorted.
     pub files: Vec<String>,
@@ -1366,7 +1424,7 @@ pub struct FileList {
 }
 
 /// What an entry in a project folder is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum EntryKind {
     File,
@@ -1376,7 +1434,7 @@ pub enum EntryKind {
 }
 
 /// One entry of a project folder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DirectoryEntry {
     pub name: String,
     pub kind: EntryKind,
@@ -1384,7 +1442,7 @@ pub struct DirectoryEntry {
 
 /// Body of `GET /api/projects/{id}/directory?path=`: one folder's direct
 /// entries.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DirectoryListing {
     pub entries: Vec<DirectoryEntry>,
     /// True when the folder has more entries than were listed.
@@ -1392,7 +1450,7 @@ pub struct DirectoryListing {
 }
 
 /// Body of `GET /api/projects/{id}/file?path=`: one text file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FileContent {
     pub path: String,
     pub content: String,
@@ -1400,7 +1458,7 @@ pub struct FileContent {
 
 /// One page's size in PDF points, for laying the page out before its
 /// picture arrives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PdfPageSize {
     pub width: u32,
     pub height: u32,
@@ -1408,7 +1466,7 @@ pub struct PdfPageSize {
 
 /// Body of `GET /api/projects/{id}/file/pdf?path=`: a PDF, or an office
 /// file turned into one, ready to be shown a page at a time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PdfDocument {
     pub pages: Vec<PdfPageSize>,
     /// Fonts an office file asked for that this computer lacks, so the
@@ -1418,7 +1476,7 @@ pub struct PdfDocument {
 
 /// Body of `GET /api/projects/{id}/file/table?path=`: one sheet of a
 /// spreadsheet or CSV file, as text cells.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SheetTable {
     /// Every sheet's name, in the workbook's order; one for CSV.
     pub sheets: Vec<String>,
@@ -1430,7 +1488,7 @@ pub struct SheetTable {
 }
 
 /// Body of `GET /api/projects/{id}/git/status`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GitStatus {
     /// The current branch, or the short commit when `detached`; `None`
     /// only when git cannot tell.
@@ -1443,19 +1501,19 @@ pub struct GitStatus {
 }
 
 /// Body of `POST /api/projects/{id}/git/branch`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateBranchRequest {
     pub name: String,
 }
 
 /// Body of `POST /api/projects/{id}/git/commit`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CommitRequest {
     pub message: String,
 }
 
 /// A commit just made.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CommitResult {
     /// The short commit id.
     pub sha: String,
@@ -1464,7 +1522,7 @@ pub struct CommitResult {
 }
 
 /// A branch just pushed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PushResult {
     pub remote: String,
     /// The remote's URL, as git knows it.
@@ -1474,7 +1532,7 @@ pub struct PushResult {
 
 /// A file with changes not yet committed, as git sees it (`GET
 /// /api/projects/{id}/git/changes`, Issue #627).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkingChange {
     /// `/`-separated, relative to the folder.
     pub path: String,
@@ -1493,7 +1551,7 @@ pub struct WorkingChange {
 
 /// Body of `POST /api/projects/{id}/git/stage`: stage one file's changes,
 /// or with `staged` false take them back out of the index.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StageRequest {
     pub path: String,
     pub staged: bool,
@@ -1501,20 +1559,20 @@ pub struct StageRequest {
 
 /// Body of `POST /api/projects/{id}/git/discard`: throw away one file's
 /// uncommitted changes, deleting it when git does not track it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DiscardRequest {
     pub path: String,
 }
 
 /// Body of `PUT /api/projects/{id}/file`: save an existing text file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveFileRequest {
     pub path: String,
     pub content: String,
 }
 
 /// One line that matched a search of the folder's files.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SearchMatch {
     pub path: String,
     /// 1-based.
@@ -1524,19 +1582,20 @@ pub struct SearchMatch {
     /// The workspace repository the file is in, by name, when it is not the
     /// project's own folder (#502).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub repository: Option<String>,
 }
 
 /// Body of `PUT /api/projects/{id}/workspace`: the other repositories in the
 /// project's workspace, in order (#502).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetWorkspaceRequest {
     pub repository_ids: Vec<String>,
 }
 
 /// Where a project's sessions run their commands (PRD 2.0 §8.2, #516):
 /// body of `GET /api/projects/{id}/execution`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ExecutionBackend {
     /// The Docker image commands run in; `None` for the local sandbox.
     pub docker_image: Option<String>,
@@ -1546,14 +1605,14 @@ pub struct ExecutionBackend {
 
 /// Body of `PUT /api/projects/{id}/execution`: a Docker image, or `None`
 /// to go back to the local sandbox.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetExecutionBackendRequest {
     #[serde(default)]
     pub docker_image: Option<String>,
 }
 
 /// Body of `GET /api/projects/{id}/search?q=`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SearchResults {
     pub matches: Vec<SearchMatch>,
     /// True when more lines matched than were listed.
@@ -1561,22 +1620,23 @@ pub struct SearchResults {
 }
 
 /// Body of `POST /api/sessions/{id}/commit-message`: the agent's draft.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CommitMessageDraft {
     pub message: String,
 }
 
 /// Body of `POST /api/sessions/{id}/pull-request`: the pull request just
 /// opened on the project's GitHub remote.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PullRequestResult {
     /// Its page on GitHub.
     pub url: String,
+    #[ts(type = "number")]
     pub number: i64,
 }
 
 /// Where a session's pull request stands on GitHub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum PullRequestState {
     Open,
@@ -1589,8 +1649,9 @@ pub enum PullRequestState {
 
 /// Body of `GET /api/sessions/{id}/pull-request`: the pull request opened
 /// from the session, as GitHub reports it now (PRD §6.2 Pull requests).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionPullRequest {
+    #[ts(type = "number")]
     pub number: i64,
     /// Its page on GitHub.
     pub url: String,
@@ -1599,7 +1660,7 @@ pub struct SessionPullRequest {
 }
 
 /// Where a provider's API key comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum KeySource {
     /// Saved in Settings, encrypted on this machine.
@@ -1609,7 +1670,7 @@ pub enum KeySource {
 }
 
 /// What a local API key may do (Issue #479).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiKeyScope {
     /// List the models (`GET /v1/models`).
@@ -1641,7 +1702,7 @@ impl ApiKeyScope {
 
 /// A key for the local OpenAI-compatible API, as Settings shows it: never
 /// the key itself.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ApiKey {
     pub id: String,
     pub name: String,
@@ -1651,12 +1712,14 @@ pub struct ApiKey {
     /// Requests allowed per minute.
     pub rate_limit_per_minute: u32,
     /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
     pub created_at: i64,
+    #[ts(type = "number | null")]
     pub last_used_at: Option<i64>,
 }
 
 /// Body of `POST /api/settings/api-keys`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateApiKeyRequest {
     pub name: String,
     pub scopes: Vec<ApiKeyScope>,
@@ -1664,14 +1727,14 @@ pub struct CreateApiKeyRequest {
 }
 
 /// Answer to `POST /api/settings/api-keys`: the key, shown this once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreatedApiKey {
     pub key: String,
     pub record: ApiKey,
 }
 
 /// Body of `GET /api/settings/ollama`: where Ollama is and what it serves.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct OllamaStatus {
     pub base_url: String,
     /// False when Ollama did not answer at `base_url`.
@@ -1681,13 +1744,13 @@ pub struct OllamaStatus {
 }
 
 /// Body of `PUT /api/settings/ollama`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UpdateOllamaRequest {
     pub base_url: String,
 }
 
 /// A model provider's API key as Settings shows it: never the key itself.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderKeyStatus {
     pub provider: String,
     pub name: String,
@@ -1715,16 +1778,18 @@ pub struct ProviderKeyStatus {
 }
 
 /// A model a provider serves, by id and display name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderModel {
     pub id: String,
     pub name: String,
     /// How many tokens the model's context holds, as saved before `details`
     /// existed; a fetched model list fills `details` instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub context_window: Option<u64>,
     /// The figures the provider's model list reported, each with its source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub details: Option<ModelDetails>,
 }
 
@@ -1739,24 +1804,25 @@ pub struct ProviderCustomization {
 /// Body of `PUT /api/settings/providers/{id}/customization`. A new base URL is
 /// checked before it is saved, with `key` when the form holds one; this request
 /// never stores the key.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetProviderCustomizationRequest {
     pub base_url: Option<String>,
     pub models: Option<Vec<ProviderModel>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub key: Option<String>,
 }
 
 /// Body of `POST /api/settings/providers/{id}/models/fetch`: what the form
 /// currently shows, which may not be saved yet. Never stored.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FetchModelsRequest {
     pub base_url: Option<String>,
     pub key: Option<String>,
 }
 
 /// The wire format a custom provider speaks.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ApiProtocol {
     #[default]
@@ -1767,7 +1833,7 @@ pub enum ApiProtocol {
 
 /// Body of `POST /api/settings/custom-providers/models`: what the form for a
 /// new custom provider shows. Never stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FetchCustomModelsRequest {
     pub base_url: String,
     pub protocol: ApiProtocol,
@@ -1776,7 +1842,7 @@ pub struct FetchCustomModelsRequest {
 
 /// Body of `POST /api/settings/custom-providers`: an API the user adds by its
 /// base URL and protocol.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AddCustomProviderRequest {
     pub id: String,
     pub name: String,
@@ -1789,7 +1855,7 @@ pub struct AddCustomProviderRequest {
 
 /// Body of `POST /api/settings/providers/{id}/key/test`: whether the provider
 /// accepted its key.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderKeyTest {
     pub ok: bool,
     /// Why the test failed, in the provider's words where it gave a reason.
@@ -1797,13 +1863,13 @@ pub struct ProviderKeyTest {
 }
 
 /// Body of `PUT /api/settings/providers/{id}/key`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetProviderKeyRequest {
     pub key: String,
 }
 
 /// The GitHub connection as Settings shows it (`GET /api/settings/github`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GitHubConnection {
     pub connected: bool,
     /// The connected account's login.
@@ -1811,14 +1877,14 @@ pub struct GitHubConnection {
 }
 
 /// Body of `PUT /api/settings/github`: a personal access token.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ConnectGitHubRequest {
     pub token: String,
 }
 
 /// The GitLab connection as Settings shows it (`GET /api/settings/gitlab`,
 /// #544).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GitLabConnection {
     pub connected: bool,
     /// The connected account's username.
@@ -1829,7 +1895,7 @@ pub struct GitLabConnection {
 
 /// Body of `PUT /api/settings/gitlab`: a personal access token and, for a
 /// self-managed GitLab, its address.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ConnectGitLabRequest {
     pub token: String,
     #[serde(default)]
@@ -1837,7 +1903,7 @@ pub struct ConnectGitLabRequest {
 }
 
 /// A shell a terminal can run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TerminalShell {
     /// The executable's name, as a tab shows it.
     pub name: String,
@@ -1846,13 +1912,13 @@ pub struct TerminalShell {
 
 /// Body of `GET /api/terminal/shells`: the installed shells, the default
 /// first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TerminalShells {
     pub shells: Vec<TerminalShell>,
 }
 
 /// What the browser sends on a project's terminal socket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TerminalInput {
     /// Keystrokes for the shell.
@@ -1867,7 +1933,7 @@ pub enum TerminalInput {
 
 /// Text frames the server sends on a terminal socket; output itself
 /// arrives as binary frames.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TerminalNotice {
     /// The shell exited; reconnect to start a new one.
@@ -1877,14 +1943,16 @@ pub enum TerminalNotice {
 /// The body of every failed API response. `error` is English; a UI that
 /// knows `code` shows its own text for it, filled from `params`, and falls
 /// back to `error` for a code it does not know.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ApiError {
     pub error: String,
     /// A stable name for the failure, such as `session_not_found`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub code: Option<String>,
     /// Values the localized text fills in, such as a file's path.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(as = "Option<std::collections::BTreeMap<String, String>>", optional)]
     pub params: std::collections::BTreeMap<String, String>,
 }
 
@@ -1893,7 +1961,7 @@ fn offer_tools() -> bool {
 }
 
 /// An image attached to a message in the composer (PRD §6.1 Image input).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ImageAttachment {
     /// The file's name, such as `mockup.png`.
     pub name: String,
@@ -1904,16 +1972,17 @@ pub struct ImageAttachment {
 }
 
 /// An image a message carried, as the session log names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ImageInfo {
     pub name: String,
     pub media_type: String,
     /// The image's size in bytes.
+    #[ts(type = "number")]
     pub bytes: u64,
 }
 
 /// Messages the browser sends to the server over the session WebSocket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
     /// Start a turn in `session_id` with `text` as the user's message, or
@@ -1924,14 +1993,17 @@ pub enum ClientMessage {
         /// False sends the message as a quick answer: the turn offers the
         /// model no tools (PRD §6.2 Chats).
         #[serde(default = "offer_tools", skip_serializing_if = "Clone::clone")]
+        #[ts(as = "Option<bool>", optional)]
         tools: bool,
         /// A skill the user ran by name: its instructions go with the
         /// message (PRD §6.1 Skills). `text` may then be empty.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         skill: Option<String>,
         /// Images attached to the message; they reach the model as image
         /// parts (PRD §6.1 Image input). `text` may then be empty.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<ImageAttachment>>", optional)]
         images: Vec<ImageAttachment>,
     },
     /// Stop the running turn in `session_id` at its next step.
@@ -1947,6 +2019,7 @@ pub enum ClientMessage {
         /// For a drafted skill, the folder to save it to: `user` or
         /// `project`; the card's default when absent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         skill_folder: Option<SkillSource>,
     },
     /// Answer the question card for tool call `call_id`, one answer per
@@ -1979,7 +2052,7 @@ pub enum ClientMessage {
 }
 
 /// What a `browser_control` message does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum BrowserControlAction {
     Take,
@@ -1989,7 +2062,7 @@ pub enum BrowserControlAction {
 /// Input for the page of the agent's browser. A pointer position is in
 /// the pixels of the frame the user saw, `width` by `height`; the agent
 /// scales it to the page's viewport.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BrowserInput {
     Mouse {
@@ -2021,6 +2094,7 @@ pub enum BrowserInput {
         code: String,
         /// The text the key types, if any.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         text: Option<String>,
         /// The Windows virtual key code, such as 13 for Enter.
         #[serde(default)]
@@ -2030,7 +2104,7 @@ pub enum BrowserInput {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum MouseEventKind {
     Down,
@@ -2039,7 +2113,7 @@ pub enum MouseEventKind {
     Wheel,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum MouseButton {
     #[default]
@@ -2049,7 +2123,7 @@ pub enum MouseButton {
     Right,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum KeyEventKind {
     Down,
@@ -2058,7 +2132,7 @@ pub enum KeyEventKind {
 
 /// Messages the server sends over the session WebSocket besides session
 /// events. They are not written to the session log.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
     /// A frame of the page the agent's browser shows, sent to sockets
@@ -2079,18 +2153,19 @@ pub enum ServerMessage {
 
 /// Interface preferences every connected surface shares
 /// (`GET`/`PUT /api/settings/interface`, PRD 2.0 §5.2 FR2).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct InterfacePreferences {
     /// The chosen language as a BCP 47 code, such as `ta` or `zh-Hans`;
     /// absent until someone picks one, when each surface follows its
     /// system language.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub language: Option<String>,
 }
 
 /// A file the agent changed in a session and its diff from before the
 /// first change (`GET /api/sessions/{id}/changes`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FileChange {
     pub path: String,
     pub diff: String,
@@ -2102,13 +2177,14 @@ pub struct FileChange {
 /// PRD §6.1 Sessions and resume): its logged events in order, holding its
 /// messages, tool calls and their results, without the streamed pieces
 /// the settled events repeat.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct SessionTranscript {
     pub session_id: String,
     /// `None` for a chat, which has no project (PRD §6.2 Chats).
     pub project_id: Option<String>,
     pub title: String,
     /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
     pub exported_at: u64,
     /// True when a turn was still running: the transcript ends mid-turn.
     pub running: bool,
@@ -2118,7 +2194,7 @@ pub struct SessionTranscript {
 /// A session's totals for the metrics under the composer and the
 /// Statistics view (`GET /api/sessions/{id}/stats`, ADR 0012), folded from
 /// its whole log.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionStats {
     pub turns: u32,
     /// Model requests that settled.
@@ -2130,31 +2206,39 @@ pub struct SessionStats {
     /// reported it.
     pub usage: Usage,
     /// Summed time from each step's start to its settled reply.
+    #[ts(type = "number")]
     pub model_ms: u64,
     /// Summed time tool calls ran.
+    #[ts(type = "number")]
     pub tool_ms: u64,
     /// Summed time to the first token, over `ttft_steps` steps.
+    #[ts(type = "number")]
     pub ttft_ms: u64,
     pub ttft_steps: u32,
     /// Summed generation time and output tokens over steps that report
     /// both, for the output speed.
+    #[ts(type = "number")]
     pub decode_ms: u64,
+    #[ts(type = "number")]
     pub decode_tokens: u64,
     /// The prompt size of the latest request: its input, cache reads and
     /// cache writes; after a compaction, the summary's size until the next
     /// request.
+    #[ts(type = "number")]
     pub last_context_tokens: u64,
     /// The latest request's model context window, when known.
+    #[ts(type = "number | null")]
     pub context_window: Option<u64>,
     /// What the reported usage would cost at each model's prices, in
     /// millionths of a US dollar: an estimate. `None` when no usage was
     /// reported or a price the usage needs is unknown.
     #[serde(default)]
+    #[ts(type = "number | null")]
     pub estimated_cost: Option<u64>,
 }
 
 /// One question the agent asks with `ask_user_question`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Question {
     /// Stable id, echoed in the answer.
     pub id: String,
@@ -2170,7 +2254,7 @@ pub struct Question {
 }
 
 /// A choice offered for a question.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QuestionOption {
     pub label: String,
     #[serde(default)]
@@ -2179,23 +2263,24 @@ pub struct QuestionOption {
 
 /// The user's answer to one question: the option labels picked and any
 /// text typed instead.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QuestionAnswer {
     pub id: String,
     #[serde(default)]
     pub selected: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub custom: Option<String>,
 }
 
 /// One entry of the agent's plan (`todo_write`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TodoItem {
     pub content: String,
     pub status: TodoStatus,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum TodoStatus {
     Pending,
@@ -2204,7 +2289,7 @@ pub enum TodoStatus {
 }
 
 /// What an approval card asks about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalKind {
     Edit,
@@ -2222,7 +2307,7 @@ pub enum ApprovalKind {
 }
 
 /// Which sites the agent's WebFetch may read (PRD 2.0 §8.5).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WebFetchMode {
     /// Any public site but the blocked ones.
@@ -2235,7 +2320,7 @@ pub enum WebFetchMode {
 /// The WebFetch settings. A domain in a list covers its subdomains too;
 /// blocked wins over allowed, and an ask-first domain shows an approval
 /// card in every approval mode.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WebFetchPolicy {
     #[serde(default)]
     pub mode: WebFetchMode,
@@ -2265,7 +2350,7 @@ impl Default for WebFetchPolicy {
 }
 
 /// What became of one WebFetch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WebFetchOutcome {
     Fetched,
@@ -2279,9 +2364,10 @@ pub enum WebFetchOutcome {
 }
 
 /// One line of the WebFetch audit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WebFetchRecord {
     /// When, in milliseconds since the epoch.
+    #[ts(type = "number")]
     pub at: u64,
     pub session_id: String,
     pub url: String,
@@ -2289,7 +2375,7 @@ pub struct WebFetchRecord {
 }
 
 /// The registry a package an install command adds comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum PackageEcosystem {
     Npm,
@@ -2299,7 +2385,7 @@ pub enum PackageEcosystem {
 
 /// Why a package in an install command is worth a second look (PRD 2.0
 /// §8.4).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PackageConcern {
     /// On the local list of known-malicious packages.
@@ -2312,7 +2398,7 @@ pub enum PackageConcern {
 
 /// One package an approval card asks the user to check before the
 /// command that installs it runs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PackageWarning {
     pub ecosystem: PackageEcosystem,
     pub package: String,
@@ -2320,7 +2406,7 @@ pub struct PackageWarning {
 }
 
 /// The user's answer to an approval card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalDecision {
     Approve,
@@ -2332,7 +2418,7 @@ pub enum ApprovalDecision {
 
 /// The sandbox a session's commands run in, as the session header shows
 /// it (PRD §6.1 Sandbox).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SandboxInfo {
     /// `sandbox-exec`, `bubblewrap`, `none` or `unavailable`.
     pub name: String,
@@ -2350,7 +2436,7 @@ pub struct SandboxInfo {
 }
 
 /// Which output stream of a command a line came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputStream {
     Stdout,
@@ -2358,7 +2444,7 @@ pub enum OutputStream {
 }
 
 /// Events the server streams to the browser while a session runs.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SessionEvent {
     /// A new session's starting settings: its folder, model, approval mode
@@ -2380,6 +2466,7 @@ pub enum SessionEvent {
         source: MessageSource,
         /// The images attached to it, by name (PRD §6.1 Image input).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<ImageInfo>>", optional)]
         images: Vec<ImageInfo>,
     },
     /// What the next model request is sent with; logged for the session's
@@ -2399,6 +2486,7 @@ pub enum SessionEvent {
         session_id: String,
         provider: String,
         model: String,
+        #[ts(type = "number | null")]
         context_window: Option<u64>,
     },
     /// The system prompt the next requests carry; logged when it changes.
@@ -2428,14 +2516,17 @@ pub enum SessionEvent {
         /// The turn answers with no tools, as the user asked (PRD §6.2
         /// Chats); absent for an ordinary turn.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(as = "Option<bool>", optional)]
         quick_answer: bool,
         /// The project agent the turn runs as (PRD §6.2 Composer); absent
         /// for the default agent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         agent: Option<String>,
         /// The chat's search mode for this answer (issue #465); absent
         /// outside chats.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         search_mode: Option<SearchMode>,
     },
     /// One model request of a turn began; steps are numbered from 1.
@@ -2454,9 +2545,11 @@ pub enum SessionEvent {
         usage: Option<Usage>,
         /// Step start to the first streamed delta.
         #[serde(default)]
+        #[ts(type = "number | null")]
         first_token_ms: Option<u64>,
         /// First streamed delta to the settled reply.
         #[serde(default)]
+        #[ts(type = "number | null")]
         generation_ms: Option<u64>,
     },
     /// A piece of the model's reasoning in step `step`, as it streams.
@@ -2510,8 +2603,10 @@ pub enum SessionEvent {
         /// About how many tokens the conversation held before and after
         /// the summary replaced it; `None` in logs written before them.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null", optional)]
         tokens_before: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null", optional)]
         tokens_after: Option<u64>,
     },
     /// The user undid their last message: it and everything after it
@@ -2567,8 +2662,10 @@ pub enum SessionEvent {
         /// When the tool started and finished running, in milliseconds
         /// since the Unix epoch; 0 in logs written before ADR 0012.
         #[serde(default)]
+        #[ts(type = "number")]
         started_at: u64,
         #[serde(default)]
+        #[ts(type = "number")]
         ended_at: u64,
     },
     /// A tool call a helper agent made (PRD §6.1 Subagents), recorded in
@@ -2596,7 +2693,9 @@ pub enum SessionEvent {
         output: String,
         is_error: bool,
         exit_code: Option<i32>,
+        #[ts(type = "number")]
         started_at: u64,
+        #[ts(type = "number")]
         ended_at: u64,
     },
     /// A file the agent changed this session, as a unified diff from its
@@ -2664,15 +2763,18 @@ pub enum SessionEvent {
         /// The skills folders a drafted skill may be saved to, the default
         /// first; empty for any other approval.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<SkillSource>>", optional)]
         skill_folders: Vec<SkillSource>,
         /// For a skill, true when the draft updates an existing skill, in
         /// its own folder, rather than creating one.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(as = "Option<bool>", optional)]
         skill_update: bool,
         /// For a command, the packages it installs that the supply chain
         /// check flagged. Any warning makes the card show in every
         /// approval mode.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<PackageWarning>>", optional)]
         package_warnings: Vec<PackageWarning>,
     },
     /// The approval card for `call_id` was answered (a stopped turn counts
@@ -2754,13 +2856,14 @@ pub enum SessionEvent {
         path: String,
         /// The `skill_load` call that loaded it; absent when the user ran it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         call_id: Option<String>,
     },
 }
 
 /// An installed skill (PRD §6.1 Skills), as the composer's `/` list and
 /// Settings show it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Skill {
     /// Names the skill in `/api/skills/{id}`: its source, its project for
     /// a project skill, and its name.
@@ -2777,7 +2880,7 @@ pub struct Skill {
 }
 
 /// Body of `PATCH /api/skills/{id}`: turns a skill on or off.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetSkillEnabledRequest {
     pub enabled: bool,
 }
@@ -2785,10 +2888,11 @@ pub struct SetSkillEnabledRequest {
 /// A saved version of a skill (PRD §6.1 Skills), as
 /// `GET /api/skills/{id}/versions` lists it, oldest first; the last is the
 /// skill as it is now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SkillVersion {
     pub id: String,
     /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
     pub saved_at: i64,
     /// The session whose agent saved it, and its title; absent for the
     /// skill as it was before its first saved change, and for a restore.
@@ -2799,7 +2903,7 @@ pub struct SkillVersion {
 }
 
 /// One file of a skill version.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SkillVersionFile {
     /// Inside the skill's folder, e.g. `SKILL.md`.
     pub path: String,
@@ -2808,7 +2912,7 @@ pub struct SkillVersionFile {
 
 /// `GET /api/skills/{id}/versions/{v}`: a version's files and the unified
 /// diff to it from another version, by default the one before it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SkillVersionDetail {
     pub version: SkillVersion,
     pub files: Vec<SkillVersionFile>,
@@ -2819,7 +2923,7 @@ pub struct SkillVersionDetail {
 }
 
 /// Where a skill comes from (PRD §6.1 Skills).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum SkillSource {
     /// The project's `.agents/skills/`.
@@ -2832,7 +2936,7 @@ pub enum SkillSource {
 
 /// Whether an extension (an MCP server or a plugin) is usable (PRD §6.1
 /// MCP tools).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtensionState {
     /// Being started; its tools are not offered yet.
@@ -2844,7 +2948,7 @@ pub enum ExtensionState {
 }
 
 /// A tool an extension adds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ExtensionToolInfo {
     /// The extension's own name for it.
     pub name: String,
@@ -2854,7 +2958,7 @@ pub struct ExtensionToolInfo {
 }
 
 /// How Ingenious reaches an MCP server.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum McpTransport {
     /// A program Ingenious starts, talking over its standard input and output.
@@ -2869,7 +2973,7 @@ pub enum McpTransport {
 
 /// One sign-in value of an MCP server: an environment variable for a
 /// program, a request header for a remote server. Stored encrypted.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct McpSecretInput {
     pub name: String,
     /// The value; `None` keeps the one saved under this name.
@@ -2878,7 +2982,7 @@ pub struct McpSecretInput {
 
 /// Body of `POST /api/settings/mcp-servers` and `PUT .../{id}`. On a
 /// change, a saved sign-in value not listed is removed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveMcpServerRequest {
     pub name: String,
     pub transport: McpTransport,
@@ -2887,14 +2991,14 @@ pub struct SaveMcpServerRequest {
 }
 
 /// A saved sign-in value, shown only by a hint.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct McpSecret {
     pub name: String,
     pub hint: String,
 }
 
 /// An MCP server configured in Settings, and how it is doing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct McpServer {
     pub id: String,
     pub name: String,
@@ -2908,7 +3012,7 @@ pub struct McpServer {
 }
 
 /// A plugin found in the plugins folder (PRD §6.2 Plugin architecture).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Plugin {
     /// Its folder's name, which names its tools (`plugin__<id>__<tool>`).
     pub id: String,
@@ -2929,11 +3033,12 @@ pub struct Plugin {
     /// `id@version` when it carries a package manifest.
     pub package: Option<String>,
     /// How many hooks it runs around tool calls.
+    #[ts(type = "number")]
     pub hooks: u32,
 }
 
 /// The plugins a package registry offers (#525), with what is installed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PluginCatalogue {
     /// The registry read, when one is set (`INGENIOUS_REGISTRY`).
     pub registry: Option<String>,
@@ -2943,7 +3048,7 @@ pub struct PluginCatalogue {
 }
 
 /// One plugin package in the catalogue.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CataloguePlugin {
     /// Its package id.
     pub id: String,
@@ -2963,7 +3068,7 @@ pub struct CataloguePlugin {
 }
 
 /// Installs a plugin from the catalogue.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct InstallPluginRequest {
     /// Accept a package no trusted key signed.
     #[serde(default)]
@@ -2971,7 +3076,7 @@ pub struct InstallPluginRequest {
 }
 
 /// A model provider a plugin adds; its models join the model catalogue.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PluginProvider {
     /// The id it is registered under (`plugin__<plugin>__<provider>`).
     pub id: String,
@@ -2981,7 +3086,7 @@ pub struct PluginProvider {
 }
 
 /// The plugins folder and the plugins found in it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PluginList {
     pub folder: String,
     pub plugins: Vec<Plugin>,
@@ -2990,7 +3095,7 @@ pub struct PluginList {
 /// The MCP servers and plugins after a reload (PRD §6.1 MCP tools, §6.2
 /// Plugin architecture). One that failed to reload says why, and keeps its
 /// earlier version in use when it had one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ReloadedExtensions {
     pub mcp_servers: Vec<McpServer>,
     pub plugins: PluginList,
@@ -2998,16 +3103,20 @@ pub struct ReloadedExtensions {
 
 /// Tokens one model request used, normalized across providers: `input`
 /// excludes tokens served from or written to the prompt cache (ADR 0012).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Usage {
+    #[ts(type = "number")]
     pub input: u64,
+    #[ts(type = "number")]
     pub output: u64,
+    #[ts(type = "number")]
     pub cache_read: u64,
+    #[ts(type = "number")]
     pub cache_write: u64,
 }
 
 /// How a user message reached the agent.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum MessageSource {
     /// Typed to start a turn.
@@ -3018,7 +3127,7 @@ pub enum MessageSource {
 }
 
 /// A tool as a model request offers it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ToolSchema {
     pub name: String,
     pub description: String,
@@ -3027,7 +3136,7 @@ pub struct ToolSchema {
 }
 
 /// Why a `RequestHeader` was logged.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum HeaderReason {
     /// The session's first request.
@@ -3039,14 +3148,14 @@ pub enum HeaderReason {
 }
 
 /// A provider and one of its models.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ModelRef {
     pub provider: String,
     pub model: String,
 }
 
 /// What started a compaction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum CompactionTrigger {
     /// The user asked for it.
@@ -3056,7 +3165,7 @@ pub enum CompactionTrigger {
 }
 
 /// Who set a session's title.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum TitleSource {
     /// Taken from the session's first message.
@@ -3066,7 +3175,7 @@ pub enum TitleSource {
 }
 
 /// Why a turn ended.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TurnEndReason {
     Completed,
@@ -3082,14 +3191,17 @@ pub enum TurnEndReason {
 /// A session event as sent to the browser: the event's fields plus its
 /// per-session sequence number, which starts at 1, and the time it was
 /// published.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct SessionEnvelope {
+    #[ts(type = "number")]
     pub seq: u64,
     /// Milliseconds since the Unix epoch; 0 in logs written before
     /// ADR 0012.
     #[serde(default)]
+    #[ts(type = "number")]
     pub ts: u64,
     #[serde(flatten)]
+    #[ts(flatten)]
     pub event: SessionEvent,
 }
 
@@ -3144,8 +3256,517 @@ impl SessionEvent {
     }
 }
 
+/// TypeScript declarations for every type the client exchanges with the
+/// server. `scripts/gen-web-types.sh` writes them into the React app
+/// (`apps/web/src/protocol/generated/api-types.ts`, #739), and
+/// `scripts/check-web-types.sh` fails when that file is out of date.
+pub fn typescript_bindings() -> String {
+    let cfg = ts_rs::Config::default();
+    let decls = [
+        serde_json::Value::decl(&cfg),
+        Project::decl(&cfg),
+        ApprovalMode::decl(&cfg),
+        SetApprovalModeRequest::decl(&cfg),
+        WorkMode::decl(&cfg),
+        SetWorkModeRequest::decl(&cfg),
+        SearchMode::decl(&cfg),
+        SearchSource::decl(&cfg),
+        SearchSettings::decl(&cfg),
+        ChatDocument::decl(&cfg),
+        Checkpoint::decl(&cfg),
+        CreateCheckpointRequest::decl(&cfg),
+        CheckpointChange::decl(&cfg),
+        RestoreCheckpointRequest::decl(&cfg),
+        SandboxPolicyRequest::decl(&cfg),
+        SetProjectNetworkRequest::decl(&cfg),
+        ProjectRemote::decl(&cfg),
+        RemoteCheck::decl(&cfg),
+        RemoteSession::decl(&cfg),
+        SessionShare::decl(&cfg),
+        InboxKind::decl(&cfg),
+        InboxEvent::decl(&cfg),
+        InterfacePreferences::decl(&cfg),
+        SharedSession::decl(&cfg),
+        ReplyRating::decl(&cfg),
+        TurnRating::decl(&cfg),
+        SetRatingRequest::decl(&cfg),
+        ReasoningEffort::decl(&cfg),
+        SessionModel::decl(&cfg),
+        SetSessionModelRequest::decl(&cfg),
+        Artifact::decl(&cfg),
+        ArtifactVersion::decl(&cfg),
+        ArtifactKind::decl(&cfg),
+        ArtifactFolder::decl(&cfg),
+        ShareRole::decl(&cfg),
+        ArtifactShare::decl(&cfg),
+        ShareArtifactRequest::decl(&cfg),
+        SharedArtifact::decl(&cfg),
+        ArtifactComment::decl(&cfg),
+        NewArtifactCommentRequest::decl(&cfg),
+        OwnerArtifactCommentRequest::decl(&cfg),
+        ResolveArtifactCommentRequest::decl(&cfg),
+        BranchSessionRequest::decl(&cfg),
+        SessionBranch::decl(&cfg),
+        SharedArtifactSource::decl(&cfg),
+        EditSharedArtifactRequest::decl(&cfg),
+        ArtifactFolderRequest::decl(&cfg),
+        MoveArtifactRequest::decl(&cfg),
+        CreateArtifactFromTemplateRequest::decl(&cfg),
+        ArtifactFromTemplate::decl(&cfg),
+        WorkItem::decl(&cfg),
+        WorkItemState::decl(&cfg),
+        WorkSessionStatus::decl(&cfg),
+        WorkItemSession::decl(&cfg),
+        StartWorkSessionRequest::decl(&cfg),
+        ChecksState::decl(&cfg),
+        WorkItemPullRequest::decl(&cfg),
+        WorkItemPriority::decl(&cfg),
+        WorkStateGroup::decl(&cfg),
+        WorkState::decl(&cfg),
+        CreateWorkStateRequest::decl(&cfg),
+        UpdateWorkStateRequest::decl(&cfg),
+        ReorderWorkStatesRequest::decl(&cfg),
+        WorkItemFilters::decl(&cfg),
+        WorkGroupBy::decl(&cfg),
+        WorkOrderBy::decl(&cfg),
+        WorkProperty::decl(&cfg),
+        WorkLayout::decl(&cfg),
+        WorkViewDisplay::decl(&cfg),
+        WorkItemQuery::decl(&cfg),
+        WorkView::decl(&cfg),
+        AutomationTrigger::decl(&cfg),
+        AutomationField::decl(&cfg),
+        AutomationCondition::decl(&cfg),
+        AutomationAction::decl(&cfg),
+        WorkAutomation::decl(&cfg),
+        SaveWorkAutomationRequest::decl(&cfg),
+        WorkAutomationRun::decl(&cfg),
+        WorkTemplate::decl(&cfg),
+        SaveWorkTemplateRequest::decl(&cfg),
+        UseWorkTemplateRequest::decl(&cfg),
+        Customer::decl(&cfg),
+        SaveCustomerRequest::decl(&cfg),
+        LinkCustomerRequest::decl(&cfg),
+        UsageProviderKind::decl(&cfg),
+        UsageMeter::decl(&cfg),
+        UsageBalance::decl(&cfg),
+        UsageReport::decl(&cfg),
+        UsageAccount::decl(&cfg),
+        UsageModel::decl(&cfg),
+        UsagePeriodKind::decl(&cfg),
+        UsageBalanceChange::decl(&cfg),
+        UsagePeriod::decl(&cfg),
+        UsageDay::decl(&cfg),
+        UsageHistory::decl(&cfg),
+        UsagePace::decl(&cfg),
+        UsageBoardRow::decl(&cfg),
+        BudgetAction::decl(&cfg),
+        BudgetCaps::decl(&cfg),
+        BudgetPeriod::decl(&cfg),
+        BudgetLevel::decl(&cfg),
+        BudgetLine::decl(&cfg),
+        BudgetStatus::decl(&cfg),
+        MemoryAmount::decl(&cfg),
+        GpuMemory::decl(&cfg),
+        LocalModelFit::decl(&cfg),
+        LocalRuntime::decl(&cfg),
+        LocalMemory::decl(&cfg),
+        ReviewProvider::decl(&cfg),
+        ReviewStyle::decl(&cfg),
+        ReviewGate::decl(&cfg),
+        ReviewScope::decl(&cfg),
+        ReviewDefaults::decl(&cfg),
+        ReviewerConfig::decl(&cfg),
+        ReviewOverride::decl(&cfg),
+        ReviewRepo::decl(&cfg),
+        ReviewRepos::decl(&cfg),
+        ReviewJobState::decl(&cfg),
+        ReviewTrigger::decl(&cfg),
+        ReviewVerdict::decl(&cfg),
+        ReviewJob::decl(&cfg),
+        ReviewSeverity::decl(&cfg),
+        ReviewFinding::decl(&cfg),
+        ReviewJobDetail::decl(&cfg),
+        ReviewMemoryKind::decl(&cfg),
+        ReviewMemorySource::decl(&cfg),
+        ReviewMemory::decl(&cfg),
+        ReviewMemoryInput::decl(&cfg),
+        ReviewMemoryClear::decl(&cfg),
+        ReviewMemoryCleared::decl(&cfg),
+        ReviewMemorySettings::decl(&cfg),
+        ReviewImportState::decl(&cfg),
+        ReviewImport::decl(&cfg),
+        ReviewMemorySync::decl(&cfg),
+        ReviewMetricsWeek::decl(&cfg),
+        ReviewMetrics::decl(&cfg),
+        SeverityCounts::decl(&cfg),
+        SecurityOverview::decl(&cfg),
+        StartSecurityScan::decl(&cfg),
+        SecurityScan::decl(&cfg),
+        SecurityFinding::decl(&cfg),
+        SetFindingStatus::decl(&cfg),
+        LinkFindingWorkItem::decl(&cfg),
+        SecuritySession::decl(&cfg),
+        SecurityConnection::decl(&cfg),
+        CreateSecurityConnection::decl(&cfg),
+        SecurityProvider::decl(&cfg),
+        SecuritySimulation::decl(&cfg),
+        RequestSecuritySimulation::decl(&cfg),
+        SecurityScenario::decl(&cfg),
+        AskSecurityBot::decl(&cfg),
+        SecurityBotEntry::decl(&cfg),
+        SecurityBotAccess::decl(&cfg),
+        SetSecurityPlan::decl(&cfg),
+        Bot::decl(&cfg),
+        SaveBot::decl(&cfg),
+        BotEngine::decl(&cfg),
+        BotComputers::decl(&cfg),
+        BotMemory::decl(&cfg),
+        SaveBotProfile::decl(&cfg),
+        BotSessionMatch::decl(&cfg),
+        BotAuditEntry::decl(&cfg),
+        Connector::decl(&cfg),
+        ConnectorAction::decl(&cfg),
+        SaveConnectorClient::decl(&cfg),
+        ConnectorKey::decl(&cfg),
+        ConnectorAuthorize::decl(&cfg),
+        ConnectorSettings::decl(&cfg),
+        SpeechSettings::decl(&cfg),
+        SaveSpeechSettings::decl(&cfg),
+        SpeechText::decl(&cfg),
+        BotVoiceReply::decl(&cfg),
+        PluginCatalogue::decl(&cfg),
+        CataloguePlugin::decl(&cfg),
+        InstallPluginRequest::decl(&cfg),
+        CreateBotRoutine::decl(&cfg),
+        Gateway::decl(&cfg),
+        SaveGateway::decl(&cfg),
+        GatewayChat::decl(&cfg),
+        GatewaySender::decl(&cfg),
+        GatewayPairing::decl(&cfg),
+        ResponderRule::decl(&cfg),
+        BotChannel::decl(&cfg),
+        SaveBotChannel::decl(&cfg),
+        BotChannelMessage::decl(&cfg),
+        PostBotChannelMessage::decl(&cfg),
+        Toolset::decl(&cfg),
+        ToolsetChoice::decl(&cfg),
+        CreateWorkViewRequest::decl(&cfg),
+        UpdateWorkViewRequest::decl(&cfg),
+        CreateWorkItemRequest::decl(&cfg),
+        UpdateWorkItemRequest::decl(&cfg),
+        WorkItemActivity::decl(&cfg),
+        WorkPropertyKind::decl(&cfg),
+        WorkItemProperty::decl(&cfg),
+        WorkItemType::decl(&cfg),
+        CreateWorkItemTypeRequest::decl(&cfg),
+        CreateWorkPropertyRequest::decl(&cfg),
+        WorkPropertyFilter::decl(&cfg),
+        WorkRelationKind::decl(&cfg),
+        WorkItemLink::decl(&cfg),
+        WorkItemRelation::decl(&cfg),
+        WorkItemRelations::decl(&cfg),
+        SetWorkItemParentRequest::decl(&cfg),
+        AddWorkRelationRequest::decl(&cfg),
+        WorkCycle::decl(&cfg),
+        WorkModule::decl(&cfg),
+        CreateWorkCycleRequest::decl(&cfg),
+        CreateWorkModuleRequest::decl(&cfg),
+        AddWorkGroupItemRequest::decl(&cfg),
+        InitiativeEpic::decl(&cfg),
+        WorkInitiative::decl(&cfg),
+        WorkRelease::decl(&cfg),
+        CreateWorkPlanRequest::decl(&cfg),
+        WorkWidgetKind::decl(&cfg),
+        WorkWidget::decl(&cfg),
+        WorkDashboard::decl(&cfg),
+        SaveWorkDashboardRequest::decl(&cfg),
+        WorkBucket::decl(&cfg),
+        WorkTrendPoint::decl(&cfg),
+        InspectTargets::decl(&cfg),
+        EnvEntry::decl(&cfg),
+        EnvFile::decl(&cfg),
+        EnvValue::decl(&cfg),
+        DbTable::decl(&cfg),
+        DbRows::decl(&cfg),
+        PostgresRequest::decl(&cfg),
+        ContainerInfo::decl(&cfg),
+        ContainerStatus::decl(&cfg),
+        WorkAnalytics::decl(&cfg),
+        WorkBurnupPoint::decl(&cfg),
+        WorkBurnup::decl(&cfg),
+        WikiPage::decl(&cfg),
+        CreateWikiPageRequest::decl(&cfg),
+        UpdateWikiPageRequest::decl(&cfg),
+        BinnedWorkItem::decl(&cfg),
+        PinCheckpointRequest::decl(&cfg),
+        CodeSymbol::decl(&cfg),
+        CodeDependent::decl(&cfg),
+        CodeIndexStatus::decl(&cfg),
+        CheckpointRetention::decl(&cfg),
+        WorkLog::decl(&cfg),
+        WorkLogs::decl(&cfg),
+        AddWorkLogRequest::decl(&cfg),
+        UpdateWorkLogRequest::decl(&cfg),
+        WorkLogStatus::decl(&cfg),
+        TimesheetRow::decl(&cfg),
+        Timesheet::decl(&cfg),
+        TimesheetRangeRequest::decl(&cfg),
+        ModelOption::decl(&cfg),
+        FigureSourceKind::decl(&cfg),
+        FigureSource::decl(&cfg),
+        Figure::decl(&cfg),
+        Capability::decl(&cfg),
+        ModelDetails::decl(&cfg),
+        ProviderOption::decl(&cfg),
+        ModelCatalog::decl(&cfg),
+        CreateSessionRequest::decl(&cfg),
+        SessionDefaults::decl(&cfg),
+        ServerInfo::decl(&cfg),
+        UpdateCheck::decl(&cfg),
+        PrerequisiteKind::decl(&cfg),
+        Prerequisite::decl(&cfg),
+        FirstRunChecklist::decl(&cfg),
+        PlaybookStep::decl(&cfg),
+        Playbook::decl(&cfg),
+        PlaybookProblem::decl(&cfg),
+        ValidatePlaybook::decl(&cfg),
+        PlaybookCheck::decl(&cfg),
+        PlaybookRunStep::decl(&cfg),
+        PlaybookRun::decl(&cfg),
+        StartPlaybookRun::decl(&cfg),
+        GalleryPlaybook::decl(&cfg),
+        CreateSampleProject::decl(&cfg),
+        SessionKind::decl(&cfg),
+        Session::decl(&cfg),
+        SessionWorktree::decl(&cfg),
+        ChatFolder::decl(&cfg),
+        ChatFolderKind::decl(&cfg),
+        CreateChatFolderRequest::decl(&cfg),
+        UpdateChatFolderRequest::decl(&cfg),
+        Scratchpad::decl(&cfg),
+        ScratchpadVersionSource::decl(&cfg),
+        ScratchpadVersion::decl(&cfg),
+        CreateScratchpadRequest::decl(&cfg),
+        UpdateScratchpadRequest::decl(&cfg),
+        FoundSession::decl(&cfg),
+        OpenProjectRequest::decl(&cfg),
+        RenameProjectRequest::decl(&cfg),
+        UpdateSessionRequest::decl(&cfg),
+        MoveToProjectRequest::decl(&cfg),
+        PresentedFiles::decl(&cfg),
+        PresentedFile::decl(&cfg),
+        ScheduleRule::decl(&cfg),
+        ScheduleTarget::decl(&cfg),
+        ScheduleState::decl(&cfg),
+        ScheduleTemplate::decl(&cfg),
+        CreateFromTemplateRequest::decl(&cfg),
+        Schedule::decl(&cfg),
+        CreateScheduleRequest::decl(&cfg),
+        UpdateScheduleRequest::decl(&cfg),
+        ScheduleRunStatus::decl(&cfg),
+        ScheduleRun::decl(&cfg),
+        OpenApp::decl(&cfg),
+        OpenInRequest::decl(&cfg),
+        FileApplication::decl(&cfg),
+        FileApplications::decl(&cfg),
+        PickedFolder::decl(&cfg),
+        FileList::decl(&cfg),
+        EntryKind::decl(&cfg),
+        DirectoryEntry::decl(&cfg),
+        DirectoryListing::decl(&cfg),
+        FileContent::decl(&cfg),
+        PdfPageSize::decl(&cfg),
+        PdfDocument::decl(&cfg),
+        SheetTable::decl(&cfg),
+        KeySource::decl(&cfg),
+        ProviderKeyStatus::decl(&cfg),
+        OllamaStatus::decl(&cfg),
+        ApiKeyScope::decl(&cfg),
+        ApiKey::decl(&cfg),
+        CreateApiKeyRequest::decl(&cfg),
+        CreatedApiKey::decl(&cfg),
+        UpdateOllamaRequest::decl(&cfg),
+        ApiProtocol::decl(&cfg),
+        FetchCustomModelsRequest::decl(&cfg),
+        AddCustomProviderRequest::decl(&cfg),
+        ProviderKeyTest::decl(&cfg),
+        ProviderModel::decl(&cfg),
+        SetProviderCustomizationRequest::decl(&cfg),
+        FetchModelsRequest::decl(&cfg),
+        SetProviderKeyRequest::decl(&cfg),
+        GitHubConnection::decl(&cfg),
+        GitLabConnection::decl(&cfg),
+        ConnectGitLabRequest::decl(&cfg),
+        ConnectGitHubRequest::decl(&cfg),
+        GitStatus::decl(&cfg),
+        CreateBranchRequest::decl(&cfg),
+        CommitRequest::decl(&cfg),
+        CommitResult::decl(&cfg),
+        PushResult::decl(&cfg),
+        WorkingChange::decl(&cfg),
+        StageRequest::decl(&cfg),
+        DiscardRequest::decl(&cfg),
+        SaveFileRequest::decl(&cfg),
+        SearchMatch::decl(&cfg),
+        SetWorkspaceRequest::decl(&cfg),
+        ExecutionBackend::decl(&cfg),
+        SetExecutionBackendRequest::decl(&cfg),
+        SearchResults::decl(&cfg),
+        CommitMessageDraft::decl(&cfg),
+        PullRequestResult::decl(&cfg),
+        PullRequestState::decl(&cfg),
+        SessionPullRequest::decl(&cfg),
+        TerminalShell::decl(&cfg),
+        TerminalShells::decl(&cfg),
+        TerminalInput::decl(&cfg),
+        TerminalNotice::decl(&cfg),
+        ApiError::decl(&cfg),
+        ApprovalKind::decl(&cfg),
+        PackageEcosystem::decl(&cfg),
+        WebFetchMode::decl(&cfg),
+        WebFetchPolicy::decl(&cfg),
+        WebFetchOutcome::decl(&cfg),
+        WebFetchRecord::decl(&cfg),
+        PackageConcern::decl(&cfg),
+        PackageWarning::decl(&cfg),
+        ApprovalDecision::decl(&cfg),
+        ImageAttachment::decl(&cfg),
+        ImageInfo::decl(&cfg),
+        ClientMessage::decl(&cfg),
+        BrowserControlAction::decl(&cfg),
+        BrowserInput::decl(&cfg),
+        MouseEventKind::decl(&cfg),
+        MouseButton::decl(&cfg),
+        KeyEventKind::decl(&cfg),
+        ServerMessage::decl(&cfg),
+        OutputStream::decl(&cfg),
+        SandboxInfo::decl(&cfg),
+        Usage::decl(&cfg),
+        TurnEndReason::decl(&cfg),
+        MessageSource::decl(&cfg),
+        ToolSchema::decl(&cfg),
+        HeaderReason::decl(&cfg),
+        ModelRef::decl(&cfg),
+        TitleSource::decl(&cfg),
+        CompactionTrigger::decl(&cfg),
+        FileChange::decl(&cfg),
+        SessionStats::decl(&cfg),
+        Question::decl(&cfg),
+        QuestionOption::decl(&cfg),
+        QuestionAnswer::decl(&cfg),
+        TodoItem::decl(&cfg),
+        TodoStatus::decl(&cfg),
+        SkillSource::decl(&cfg),
+        Skill::decl(&cfg),
+        SetSkillEnabledRequest::decl(&cfg),
+        ExtensionState::decl(&cfg),
+        ExtensionToolInfo::decl(&cfg),
+        McpTransport::decl(&cfg),
+        McpSecretInput::decl(&cfg),
+        SaveMcpServerRequest::decl(&cfg),
+        McpSecret::decl(&cfg),
+        McpServer::decl(&cfg),
+        Plugin::decl(&cfg),
+        PluginProvider::decl(&cfg),
+        PluginList::decl(&cfg),
+        GrantState::decl(&cfg),
+        PackagePermission::decl(&cfg),
+        InstalledPackage::decl(&cfg),
+        PackageList::decl(&cfg),
+        EnableRequest::decl(&cfg),
+        NetworkAccess::decl(&cfg),
+        PairingStatus::decl(&cfg),
+        NetworkRequest::decl(&cfg),
+        PairRequest::decl(&cfg),
+        RemotePolicy::decl(&cfg),
+        DeviceAccess::decl(&cfg),
+        RemoteApproval::decl(&cfg),
+        ApprovalAnswer::decl(&cfg),
+        RemoteAuditEntry::decl(&cfg),
+        RemoteControlStatus::decl(&cfg),
+        RuleText::decl(&cfg),
+        ProjectRules::decl(&cfg),
+        MemorySettings::decl(&cfg),
+        ImpactSettings::decl(&cfg),
+        ModelStat::decl(&cfg),
+        ModelStats::decl(&cfg),
+        Widget::decl(&cfg),
+        WidgetSettings::decl(&cfg),
+        SaveWidgetSettings::decl(&cfg),
+        SearchEngine::decl(&cfg),
+        SearchEngines::decl(&cfg),
+        SaveSearchInstance::decl(&cfg),
+        SetSearchEngine::decl(&cfg),
+        MediaKind::decl(&cfg),
+        MediaHit::decl(&cfg),
+        MediaResults::decl(&cfg),
+        SearchHistoryEntry::decl(&cfg),
+        DiscoverTopic::decl(&cfg),
+        DiscoverItem::decl(&cfg),
+        DiscoverFeed::decl(&cfg),
+        AddDiscoverTopic::decl(&cfg),
+        DiscoverChat::decl(&cfg),
+        ArtifactToolCall::decl(&cfg),
+        ArtifactToolResult::decl(&cfg),
+        ArtifactToolGrant::decl(&cfg),
+        ArtifactToolAudit::decl(&cfg),
+        ArtifactTools::decl(&cfg),
+        RulesSettings::decl(&cfg),
+        SaveRule::decl(&cfg),
+        MemoryEntry::decl(&cfg),
+        SaveMemoryEntry::decl(&cfg),
+        BackupSchedule::decl(&cfg),
+        BackupSettings::decl(&cfg),
+        S3Settings::decl(&cfg),
+        SaveS3Settings::decl(&cfg),
+        BackupEntry::decl(&cfg),
+        BackupInfo::decl(&cfg),
+        BackupState::decl(&cfg),
+        SaveBackupSettings::decl(&cfg),
+        RunBackup::decl(&cfg),
+        OpenBackup::decl(&cfg),
+        ExportFile::decl(&cfg),
+        ExportCounts::decl(&cfg),
+        ExportState::decl(&cfg),
+        ExportResult::decl(&cfg),
+        SearchKind::decl(&cfg),
+        SearchHit::decl(&cfg),
+        ExcerptPart::decl(&cfg),
+        SearchGroup::decl(&cfg),
+        PaletteResults::decl(&cfg),
+        PairedDevice::decl(&cfg),
+        DeviceInfo::decl(&cfg),
+        DeviceList::decl(&cfg),
+        RenameDevice::decl(&cfg),
+        RemoteCapability::decl(&cfg),
+        GrantRequest::decl(&cfg),
+        ReloadedExtensions::decl(&cfg),
+        SkillVersion::decl(&cfg),
+        SkillVersionFile::decl(&cfg),
+        SkillVersionDetail::decl(&cfg),
+        ProjectAgent::decl(&cfg),
+        AgentProblem::decl(&cfg),
+        ProjectAgents::decl(&cfg),
+        SetSessionAgentRequest::decl(&cfg),
+        SessionEvent::decl(&cfg),
+        SessionEnvelope::decl(&cfg),
+        SessionTranscript::decl(&cfg),
+    ];
+    let mut out = String::from(
+        "// Generated from server/crates/api-types. Do not edit by hand;\n\
+         // run scripts/gen-web-types.sh from the repository root.\n",
+    );
+    for decl in decls {
+        out.push_str("\nexport ");
+        out.push_str(&decl);
+        out.push('\n');
+    }
+    out
+}
+
 /// A request to colour a code block (`POST /api/highlight`, Issue #623).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct HighlightRequest {
     /// The code, as the message shows it.
     pub code: String,
@@ -3154,7 +3775,7 @@ pub struct HighlightRequest {
 }
 
 /// One coloured run of text in a highlighted line.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct HighlightToken {
     /// The text of the run.
     pub content: String,
@@ -3172,7 +3793,7 @@ pub struct HighlightToken {
 
 /// A highlighted code block: one list of runs per line, or none when the
 /// language is unknown, so the UI keeps the plain text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Highlighted {
     pub lines: Option<Vec<Vec<HighlightToken>>>,
 }
