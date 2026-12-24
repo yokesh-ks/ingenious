@@ -46,7 +46,7 @@ const pages: Array<[string, string]> = [
   ["/shared/a/t1", "Shared artifact"],
   ["/pair?code=ABC123", "Pair this device"],
   ["/gallery", "Gallery"],
-  ["/gallery/button", "Gallery"],
+  ["/gallery/button", "Button"],
 ];
 
 describe("routes", () => {

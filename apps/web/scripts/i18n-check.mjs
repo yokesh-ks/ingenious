@@ -16,7 +16,7 @@ const CALL = /\b(t|tn|tRich)\(\s*(["'])([^"'\n]+)\2/g;
 const LITERAL = /(["'`])([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+)\1/g;
 const PLURAL = /\.(zero|one|two|few|many|other)$/;
 const IGNORE = "i18n: not translatable";
-const SKIP_DIRS = new Set(["node_modules", "generated", "test", "ui"]);
+const SKIP_DIRS = new Set(["node_modules", "generated", "test"]);
 
 export function sourceFiles(dir = join(appRoot, "src")) {
   const out = [];
@@ -53,7 +53,9 @@ const marks = (text) => [...text.matchAll(/\{(\w+)\}|<\/?(\w+)>/g)].map((m) => m
 
 /** Text written straight into a view: JSX text, or a labelling attribute. */
 function writtenText(file, text) {
-  if (!file.endsWith(".tsx")) return [];
+  // Vendored shadcn components are checked when adopted; the gallery is a developer page.
+  if (!file.endsWith(".tsx") || file.includes("/components/ui/") || file.includes("/gallery/"))
+    return [];
   const found = [];
   const lines = text.split("\n");
   lines.forEach((line, i) => {

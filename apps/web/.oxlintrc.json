@@ -29,5 +29,26 @@
     ],
     "unicorn/prefer-add-event-listener": "off"
   },
-  "ignorePatterns": ["dist", "node_modules", "src/protocol/generated", "src/routeTree.gen.ts"]
+  "ignorePatterns": ["dist", "node_modules", "src/protocol/generated", "src/routeTree.gen.ts"],
+  "overrides": [
+    {
+      "files": [
+        "src/components/ui/**",
+        "src/components/ai-elements/**",
+        "src/hooks/use-mobile.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/prefer-tag-over-role": "off",
+        "react/no-array-index-key": "off",
+        "react/jsx-no-constructed-context-values": "off",
+        "eslint/no-shadow": "off",
+        "eslint/no-underscore-dangle": "off",
+        "react/set-state-in-effect": "off",
+        "jsx-a11y/anchor-has-content": "off",
+        "jsx-a11y/click-events-have-key-events": "off",
+        "jsx-a11y/no-noninteractive-element-interactions": "off",
+        "react/exhaustive-effect-dependencies": "off"
+      }
+    }
+  ]
 }
