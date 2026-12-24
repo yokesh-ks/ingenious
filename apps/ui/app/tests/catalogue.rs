@@ -390,6 +390,8 @@ fn every_key_in_the_catalogue_is_used() {
         &[".rs"],
         &mut files,
     );
+    // The React UI that replaces this app reads the same catalogue (#742).
+    sources(&root().join("apps/web/src"), &[".ts", ".tsx"], &mut files);
     // The Chrome extension's strings come from the same catalogue (#654).
     sources(
         &root().join("apps/extension/src"),
