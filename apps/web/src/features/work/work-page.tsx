@@ -1,11 +1,17 @@
 import { t } from "@/i18n";
 import { Placeholder } from "@/routes/-placeholder";
 import { defaultDisplay, noFilters } from "./api";
+import { AutomationsPage } from "./automations-page";
 import { BinPage } from "./bin-page";
+import { CustomersPage } from "./customers-page";
+import { AnalyticsPage, DashboardsPage } from "./dashboards-page";
 import { MilestonesPage, PlansPage } from "./groups-page";
 import { WorkItems } from "./items";
 import { ViewPage, ViewsPage } from "./views-page";
 import { pageLabel, WORK_PAGES, type WorkPage, WorkNav } from "./work-nav";
+import { TimesheetPage } from "./timesheet-page";
+import { TypesPage } from "./types-page";
+import { WikiPageView } from "./wiki-page";
 import { WorkflowPage } from "./workflow-page";
 
 function Frame({ title, children }: { title?: string; children: React.ReactNode }) {
@@ -27,16 +33,6 @@ export function WorkHome() {
   );
 }
 
-const BUILT: ReadonlySet<WorkPage> = new Set([
-  "views",
-  "milestones",
-  "initiatives",
-  "releases",
-  "repositories",
-  "archives",
-  "trash",
-]);
-
 function body(page: WorkPage) {
   switch (page) {
     case "views":
@@ -52,18 +48,28 @@ function body(page: WorkPage) {
       return <BinPage which="archived" />;
     case "trash":
       return <BinPage which="trash" />;
-    default:
-      return <Placeholder title={pageLabel(page)} />;
+    case "types":
+      return <TypesPage />;
+    case "analytics":
+      return <AnalyticsPage />;
+    case "dashboards":
+      return <DashboardsPage />;
+    case "timesheet":
+      return <TimesheetPage />;
+    case "customers":
+      return <CustomersPage />;
+    case "wiki":
+      return <WikiPageView />;
+    case "automations":
+      return <AutomationsPage />;
   }
 }
 
 /** One Work page under /work/{page}. */
 export function WorkSubPage({ page }: { page: string }) {
   const known = (WORK_PAGES as readonly string[]).includes(page) ? (page as WorkPage) : null;
-  // Pages still on their placeholder carry its heading.
-  const built = known !== null && BUILT.has(known);
   return (
-    <Frame title={built ? pageLabel(known) : undefined}>
+    <Frame title={known ? pageLabel(known) : undefined}>
       <div className="min-h-0 flex-1 overflow-auto">
         {known ? body(known) : <Placeholder title={t("web.page.work")} />}
       </div>

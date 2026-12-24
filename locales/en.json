@@ -2911,6 +2911,7 @@
   "web.ui.sidebar.mobileDescription": "The side menu on a small screen.",
   "web.ui.sidebar.title": "Side menu",
   "web.ui.sidebar.toggle": "Show or hide the side menu",
+  "web.work.searchCustomers": "Search customers",
   "web.workspace.save": "Save",
   "widget.calculator.title": "Calculator",
   "widget.unavailable.hint": "Turn one on in Settings → Widgets.",

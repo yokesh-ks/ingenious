@@ -81,6 +81,15 @@ export class HostClient {
     return url.toString();
   }
 
+  /** Fetches a file (an export or a download) with the device token. */
+  async download(path: string): Promise<Blob> {
+    const headers: Record<string, string> = {};
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const reply = await this.doFetch(`${this.base}${path}`, { headers });
+    if (!reply.ok) throw new Error(`${reply.status} ${reply.statusText}`);
+    return reply.blob();
+  }
+
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
