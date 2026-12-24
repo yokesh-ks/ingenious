@@ -1,0 +1,136 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useHost, useLive, useSessionEvents } from "@/host";
+import type {
+  ApprovalDecision,
+  FileChange,
+  QuestionAnswer,
+  SessionEnvelope,
+  SkillSource,
+} from "@/protocol";
+import { sessionPaths } from "./api";
+import { emptySession, sessionReducer } from "./reducer";
+import { EventStore, PAGE_SIZE, startAtTurn } from "./store";
+
+/**
+ * One open session: its newest page of events on open, older pages on
+ * request, what was missed after a reconnect, and live events as they come
+ * (already gathered into one batch per frame by the event socket).
+ */
+export function useLiveSession(sessionId: string) {
+  const host = useHost();
+  const live = useLive();
+  const [state, dispatch] = useReducer(sessionReducer, emptySession);
+  const store = useRef(new EventStore());
+  const [loaded, setLoaded] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  const ingest = useCallback((events: SessionEnvelope[]) => {
+    const merged = store.current.merge(events);
+    if (merged.type === "appended") {
+      dispatch({ kind: "events", events: store.current.events.slice(merged.from) });
+    } else if (merged.type === "inserted") {
+      dispatch({ kind: "reset", events: store.current.events });
+    }
+  }, []);
+
+  // Listen first, so nothing sent while the first page loads is lost.
+  useSessionEvents(sessionId, ingest, () => store.current.lastSeq);
+
+  // Views mount this once per session (keyed by its id), so the first page loads once.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const page = await host.get<SessionEnvelope[]>(
+          sessionPaths.events(sessionId, `limit=${PAGE_SIZE}`),
+        );
+        if (cancelled) return;
+        const full = page.length >= PAGE_SIZE;
+        ingest(full ? startAtTurn(page) : page);
+        setHasOlder(full);
+        if (full) {
+          // Files changed before the first loaded event come from the host's list.
+          const files = await host
+            .get<FileChange[]>(sessionPaths.changes(sessionId))
+            .catch(() => null);
+          if (!cancelled && files) dispatch({ kind: "changes", files });
+        }
+      } catch (error) {
+        if (!cancelled) dispatch({ kind: "local-error", message: (error as Error).message });
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [host, sessionId, ingest]);
+
+  const loadOlder = useCallback(async () => {
+    const before = store.current.firstSeq;
+    if (before === null || !hasOlder || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await host.get<SessionEnvelope[]>(
+        sessionPaths.events(sessionId, `before=${before}&limit=${PAGE_SIZE}`),
+      );
+      const full = page.length >= PAGE_SIZE;
+      ingest(full ? startAtTurn(page) : page);
+      setHasOlder(full);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [host, sessionId, hasOlder, loadingOlder, ingest]);
+
+  const send = useCallback(
+    (text: string, tools = true) => {
+      dispatch({ kind: "sent" });
+      live.send({
+        type: "send_message",
+        session_id: sessionId,
+        text,
+        tools,
+        images: [],
+      });
+    },
+    [live, sessionId],
+  );
+
+  const answerApproval = useCallback(
+    (callId: string, decision: ApprovalDecision, skillFolder: SkillSource | null = null) =>
+      live.send({
+        type: "answer_approval",
+        session_id: sessionId,
+        call_id: callId,
+        decision,
+        ...(skillFolder ? { skill_folder: skillFolder } : {}),
+      }),
+    [live, sessionId],
+  );
+
+  const answerQuestion = useCallback(
+    (callId: string, answers: QuestionAnswer[]) =>
+      live.send({ type: "answer_question", session_id: sessionId, call_id: callId, answers }),
+    [live, sessionId],
+  );
+
+  const stop = useCallback(
+    () => live.send({ type: "interrupt", session_id: sessionId }),
+    [live, sessionId],
+  );
+
+  return {
+    state,
+    loaded,
+    hasOlder,
+    loadingOlder,
+    loadOlder,
+    send,
+    answerApproval,
+    answerQuestion,
+    stop,
+  };
+}
+
+export type LiveSession = ReturnType<typeof useLiveSession>;

@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { ChatPage } from "@/features/chat/chat-page";
 
 export const Route = createFileRoute("/_app/chat/")({
-  component: () => <Placeholder title={t("web.page.chat")} />,
+  component: () => <ChatPage />,
 });
