@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { GatewaysPage } from "@/features/bots/gateways";
 
-export const Route = createFileRoute("/_app/bot-gateways")({
-  component: () => <Placeholder title={t("web.page.botGateways")} />,
-});
+export const Route = createFileRoute("/_app/bot-gateways")({ component: GatewaysPage });
