@@ -10,6 +10,19 @@ own license:
   (commit 9fc58023), Copyright (c) 2026 Max Wells, under the MIT License.
   See apps/ui/crates/components/LICENSE and UPSTREAM.md.
 
+- apps/web/src/components/ui/ is copied from shadcn/ui
+  (https://ui.shadcn.com), Copyright (c) 2026 shadcn, under the MIT
+  License, and restyled for Ingenious. See
+  apps/web/src/components/ui/LICENSE.
+
+- apps/web/src/components/ai-elements/ adapts parts of the shadcn chatbot
+  template, Copyright (c) 2026 shadcn, under the MIT License. See
+  apps/web/src/components/ai-elements/LICENSE.chatbot-template.
+
+- apps/web/public/fonts/ibm-plex-mono/ holds IBM Plex Mono font files,
+  and the app bundles Instrument Sans from @fontsource-variable, both
+  under the SIL Open Font License 1.1. See apps/web/public/fonts/OFL.txt.
+
 - .agents/skills/adhd/ is derived from https://github.com/UditAkhourii/adhd,
   Copyright (c) 2026 ADHD contributors, under the MIT License. See
   .agents/skills/adhd/LICENSE.
