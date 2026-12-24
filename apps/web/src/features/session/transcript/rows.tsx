@@ -2,6 +2,7 @@ import { FileText, Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ai-elements/bubble";
 import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Markdown } from "@/components/markdown/markdown";
 import { type StepState, TraceStep } from "@/components/ai-elements/trace";
 import { number, t } from "@/i18n";
 import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/protocol";
@@ -46,7 +47,7 @@ export function ItemRow({ item, answers }: { item: SessionItem; answers: Answers
       ) : (
         <Message>
           <MessageContent>
-            <div className="text-[15px] leading-relaxed whitespace-pre-wrap">{item.text}</div>
+            <Markdown text={item.text} />
           </MessageContent>
         </Message>
       );
@@ -59,7 +60,9 @@ export function ItemRow({ item, answers }: { item: SessionItem; answers: Answers
           detail={firstLine(item.text)}
           state="complete"
         >
-          <p className="text-sm whitespace-pre-wrap text-ink-muted">{item.text}</p>
+          <div className="text-ink-muted [&_.markdown]:text-sm">
+            <Markdown text={item.text} />
+          </div>
         </Collapsing>
       );
     case "context":

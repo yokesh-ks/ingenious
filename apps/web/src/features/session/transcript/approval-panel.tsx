@@ -1,4 +1,5 @@
 import { ShieldAlert } from "lucide-react";
+import { DiffView } from "@/components/markdown/diff-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type MessageKey, t } from "@/i18n";
@@ -18,11 +19,6 @@ const DECIDED: Record<ApprovalDecision, MessageKey> = {
   deny: "chat.approvalPanel.denied",
   always_allow: "chat.approvalPanel.alwaysAllowed",
 };
-
-/** A diff's lines with their place, which is their key: lines of one diff never move. */
-function numbered(text: string): Array<{ n: number; line: string }> {
-  return text.split("\n").map((line, n) => ({ n, line }));
-}
 
 function warningText(warning: PackageWarning): string {
   const concern = warning.concern;
@@ -77,24 +73,7 @@ export function ApprovalPanel({
           {target}
         </pre>
       )}
-      {approval.diff && (
-        <pre className="max-h-64 overflow-auto rounded-md bg-surface-sunken px-2.5 py-1.5 font-mono text-xs">
-          {numbered(approval.diff).map(({ n, line }) => (
-            <span
-              key={n}
-              className={
-                line.startsWith("+")
-                  ? "block text-added"
-                  : line.startsWith("-")
-                    ? "block text-removed"
-                    : "block"
-              }
-            >
-              {line || " "}
-            </span>
-          ))}
-        </pre>
-      )}
+      {approval.diff && <DiffView diff={approval.diff} />}
       {approval.kind === "browser_tab" && (
         <p className="text-sm text-ink-muted">{t("chat.approvalPanel.theAgentWillActThere")}</p>
       )}

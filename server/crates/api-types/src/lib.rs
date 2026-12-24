@@ -3752,6 +3752,9 @@ pub fn typescript_bindings() -> String {
         SessionEvent::decl(&cfg),
         SessionEnvelope::decl(&cfg),
         SessionTranscript::decl(&cfg),
+        HighlightRequest::decl(&cfg),
+        HighlightToken::decl(&cfg),
+        Highlighted::decl(&cfg),
     ];
     let mut out = String::from(
         "// Generated from server/crates/api-types. Do not edit by hand;\n\
