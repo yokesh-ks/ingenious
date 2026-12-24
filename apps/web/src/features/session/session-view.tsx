@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { PanelRight } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/i18n";
 import { useSession } from "./api";
 import { BranchSwitcher } from "./branches";
@@ -11,7 +12,12 @@ import { RunPanel } from "./run-panel";
 import { ShareButton } from "./share";
 import { Transcript } from "./transcript/transcript";
 import { useLiveSession } from "./use-live-session";
+import { StatsView } from "../insights/stats-view";
+import { TrajectoryView } from "../insights/trajectory-view";
 import { WorkspacePanel } from "../workspace/panel";
+
+const VIEWS = ["chat", "trajectory", "statistics"] as const;
+type View = (typeof VIEWS)[number];
 
 /** One session: its title and controls, the live transcript and the composer. */
 export function SessionView({ sessionId }: { sessionId: string }) {
@@ -19,6 +25,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
   const live = useLiveSession(sessionId);
   const navigate = useNavigate();
   const [workspace, setWorkspace] = useState(false);
+  const [view, setView] = useState<View>("chat");
   const open = useCallback(
     (next: { id: string; project_id: string | null }) =>
       void (next.project_id
@@ -35,6 +42,20 @@ export function SessionView({ sessionId }: { sessionId: string }) {
         <h1 id="session-title" className="min-w-0 flex-1 truncate font-medium">
           {details.data?.title || t("web.chat.untitled")}
         </h1>
+        <ToggleGroup
+          type="single"
+          size="sm"
+          variant="outline"
+          aria-label={t("web.session.view")}
+          value={view}
+          onValueChange={(next) => next && setView(next as View)}
+        >
+          {VIEWS.map((name) => (
+            <ToggleGroupItem key={name} value={name} className="px-2.5 text-xs">
+              {t(`session.sessionTabs.${name}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <BranchSwitcher sessionId={sessionId} />
         {details.data?.kind === "chat" && <MediaButton sessionId={sessionId} />}
         <RunPanel session={live} />
@@ -52,8 +73,16 @@ export function SessionView({ sessionId }: { sessionId: string }) {
       </header>
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          <Transcript session={live} project={details.data?.kind === "project"} onOpen={open} />
-          <Composer session={live} details={details.data} />
+          {view === "chat" ? (
+            <>
+              <Transcript session={live} project={details.data?.kind === "project"} onOpen={open} />
+              <Composer session={live} details={details.data} />
+            </>
+          ) : view === "trajectory" ? (
+            <TrajectoryView session={live} />
+          ) : (
+            <StatsView session={live} />
+          )}
         </div>
         {workspace && (
           <WorkspacePanel
