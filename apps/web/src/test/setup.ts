@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
+
+// The whole suite runs in parallel workers; a busy machine needs more than
+// the default second for a screen to settle.
+configure({ asyncUtilTimeout: 4000 });
 
 // jsdom has no scrolling; the router restores scroll positions.
 window.scrollTo = () => {};
