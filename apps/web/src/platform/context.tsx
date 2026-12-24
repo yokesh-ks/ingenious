@@ -13,6 +13,7 @@ export function PlatformProvider({
   platform?: Platform;
   children: ReactNode;
 }) {
+  const [chosen] = useState(() => platform ?? desktopPlatform() ?? webPlatform);
   return <PlatformContext.Provider value={chosen}>{children}</PlatformContext.Provider>;
 }
 
