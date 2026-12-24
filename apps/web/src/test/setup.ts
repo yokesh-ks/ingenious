@@ -9,3 +9,6 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 } as unknown as typeof ResizeObserver;
+
+// jsdom does not scroll; command lists scroll the active option into view.
+Element.prototype.scrollIntoView ??= () => {};
