@@ -42,6 +42,8 @@ const run = (fields: Partial<PlaybookRun> = {}): PlaybookRun => ({
   ...fields,
 });
 
+const startButtons = () => screen.getAllByRole("button", { name: "Start run" });
+
 const project: Project = {
   id: "p1",
   name: "api",
@@ -122,7 +124,6 @@ describe("playbooks", () => {
       "POST /api/playbooks/runs": () => run(),
     });
     const text = await screen.findByRole("textbox", { name: "Playbook text" });
-    const startButtons = () => screen.getAllByRole("button", { name: "Start run" });
     await userEvent.type(text, "bad playbook");
     await userEvent.click(screen.getByRole("button", { name: "Check playbook" }));
     expect(await screen.findByText("Line 2: A step needs a prompt.")).toBeInTheDocument();
