@@ -16,6 +16,7 @@ npm run typecheck
 npm run i18n:check
 npm test
 npm run build
+npm run perf
 if [ "${1:-}" = "--e2e" ]; then
 	npm run e2e
 fi

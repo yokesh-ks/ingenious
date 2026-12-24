@@ -24,5 +24,12 @@
       "@design/*": ["../../docs/design/app/*"]
     }
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "bench",
+    "vite.config.ts",
+    "vitest.perf.config.ts",
+    "playwright.config.ts"
+  ]
 }
