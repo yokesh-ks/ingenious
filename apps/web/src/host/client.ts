@@ -68,6 +68,11 @@ export class HostClient {
     this.doFetch = options.fetch ?? ((...args) => fetch(...args));
   }
 
+  /** The same host and transport with another device token. */
+  withToken(token: string | null): HostClient {
+    return new HostClient({ base: this.base, token, fetch: this.doFetch });
+  }
+
   /** The event socket's address, with the device token when there is one. */
   socketUrl(path = "/ws"): string {
     const origin = this.base || window.location.origin;
@@ -173,21 +178,57 @@ function mismatchMessage(m: Mismatch): string {
 }
 
 const TOKEN_KEY = "ingenious.pairingToken";
+const HOST_KEY = "ingenious.host";
 
-/** This browser's paired device token, if it paired through a link. */
-export function storedToken(): string | null {
+function tokenKey(base: string): string {
+  return base ? `${TOKEN_KEY}@${base}` : TOKEN_KEY;
+}
+
+/** This browser's paired device token for a host ("" is the host that served the app). */
+export function storedToken(base = ""): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(tokenKey(base));
   } catch {
     return null;
   }
 }
 
-export function storeToken(token: string | null): void {
+export function storeToken(token: string | null, base = ""): void {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    if (token) localStorage.setItem(tokenKey(base), token);
+    else localStorage.removeItem(tokenKey(base));
   } catch {
     // Storage can be off; the token then lasts for this visit only.
+  }
+}
+
+/** The host this app talks to: "" is the host that served it, otherwise a URL. */
+export function storedHost(): string {
+  try {
+    return localStorage.getItem(HOST_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function storeHost(base: string): void {
+  try {
+    if (base) localStorage.setItem(HOST_KEY, base);
+    else localStorage.removeItem(HOST_KEY);
+  } catch {
+    // Storage can be off; the choice then lasts for this visit only.
+  }
+}
+
+/** A host address as typed: trims it, adds http:// when no scheme is given, drops a trailing slash. */
+export function normaliseHost(input: string): string | null {
+  const text = input.trim();
+  if (!text) return "";
+  try {
+    const url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `http://${text}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.origin;
+  } catch {
+    return null;
   }
 }

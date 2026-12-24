@@ -1,5 +1,13 @@
-export { HostClient, HostError, storedToken, storeToken } from "./client";
-export { HostProvider, useHandshake, useHost, useQueryClient } from "./context";
+export {
+  HostClient,
+  HostError,
+  normaliseHost,
+  storedHost,
+  storedToken,
+  storeHost,
+  storeToken,
+} from "./client";
+export { HostProvider, useHandshake, useHost, useHostSwitch, useQueryClient } from "./context";
 export { HostGate } from "./host-gate";
 export { hostKeys } from "./keys";
 export {
