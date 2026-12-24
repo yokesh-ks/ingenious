@@ -21,8 +21,9 @@ async function open(path: string) {
 const pages: Array<[string, string]> = [
   ["/", "Get ready for your first task"],
   ["/work", "Work"],
-  ["/work/views/v1", "Work view"],
-  ["/work/timesheet", "Work"],
+  ["/work/views/v1", "Views"],
+  ["/work/timesheet", "Timesheet"],
+  ["/work/trash", "Trash"],
   ["/chat", "Chat"],
   ["/chats/s1", "New chat"],
   ["/chat/discover", "Discover"],
