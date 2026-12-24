@@ -78,8 +78,8 @@ Ingenious is distributed as a **modular package ecosystem**:
 
 | Surface | Purpose |
 | :--- | :--- |
-| **Desktop App** | Native personal workbench built from the shared Pure-Rust UI; runs or connects to a local host, and a background host daemon keeps agents, schedules and jobs running when the window is closed |
-| **Web App** | The same Pure-Rust UI compiled for the browser, connected to a paired host (`npx ingenious` starts the host and opens it) |
+| **Desktop App** | Native personal workbench built from the shared React UI; runs or connects to a local host, and a background host daemon keeps agents, schedules and jobs running when the window is closed |
+| **Web App** | The same React UI served to the browser, connected to a paired host (`npx ingenious` starts the host and opens it) |
 | **Android App** | Paired companion and remote-control client (remote chat and remote control) |
 | **Chrome Extension** | Browser interaction, page context, browsing agent and WebFetch |
 | **Marketing Website** | Public site built in Astro with a clean, minimal theme and shadcn-style components |
@@ -140,11 +140,11 @@ Ingenious is distributed as a **modular package ecosystem**:
 Ingenious uses a two-layer architecture without exposing implementation
 detail to end users:
 
-- **Shared Pure-Rust UI:** one UI codebase builds as both the desktop app
+- **Shared React UI:** one UI codebase builds as both the desktop app
   and the web app. It owns presentation only: view state, layout,
   rendering and input. It renders Git review, previews, terminals,
   automation setup and notifications, and reaches platform features
-  through capability traits.
+  through one platform layer.
 - **Local core engine (host):** the Rust host. It owns agent execution,
   the tool registry, permissions, policy rules, persistence, scheduling,
   bots, review, security, usage polling, pairing and remote control.
@@ -161,20 +161,21 @@ detail to end users:
 - **Observability:** structured logs, optional error reporting and a
   developer inspector. No telemetry by default.
 
-### 5.1 Shared Pure-Rust UI
+### 5.1 Shared React UI
 
-Desktop and Web are built from one shared Pure-Rust UI codebase, with no
-per-platform view forks and no React, TypeScript, Vite or other
-JavaScript application code in the shipped apps.
+Desktop and Web are built from one shared React UI codebase in
+`apps/web/`, with no per-platform view forks (ADR 0035).
 
 | Layer | Choice |
 | :--- | :--- |
-| **UI framework** | Dioxus 0.7 fullstack |
-| **Component system** | Rust/UI, a copy-in component registry, vendored and owned by the project |
-| **Styling** | Tailwind CSS v4 with `tw_merge`, and Ingenious design tokens |
-| **Icons** | Lucide icons for Dioxus |
-| **Web target** | WebAssembly, built with `dx` for the web |
-| **Desktop target** | A native webview, built with `dx` for the desktop |
+| **UI framework** | React with TypeScript in strict mode, built with Vite as a single-page app |
+| **Component system** | shadcn/ui, copy-in components owned by the project |
+| **Routing and data** | TanStack Router (client-side, type-safe routes), TanStack Query for host reads, writes and the live-event cache |
+| **Tables, forms and lists** | One shadcn data table on TanStack Table, TanStack Form, TanStack Virtual |
+| **Styling** | Tailwind CSS v4 and Ingenious design tokens |
+| **Icons** | Lucide icons |
+| **Web target** | The built bundle, served by the host |
+| **Desktop target** | The same bundle in a native desktop shell chosen in an ADR |
 
 - **Host and UI boundary:** the UI owns presentation; the host owns
   execution: the agent loop, scheduling, tools, files, terminals, bots,
@@ -185,23 +186,23 @@ JavaScript application code in the shipped apps.
   host protocol and does not know whether the host is local or remote.
 - **Platform capabilities:** folder picker, notifications, tray and menu
   bar, window controls, deep links, clipboard, terminal launch and
-  autostart are injected through platform traits with desktop and web
-  implementations.
+  autostart go through one platform layer with desktop and web
+  answers, so views never call a browser or desktop API directly.
 - **Performance invariants:** no UI-thread blocking; rendering performs no
   I/O; long lists are virtualized; streaming and terminal output are
   batched.
-- **Vendored components:** Rust/UI components live in the UI workspace,
+- **Owned components:** shadcn/ui components live in the app,
   pinned so upstream breaking changes are absorbed deliberately.
-- **Tooling:** a Cargo workspace and the Dioxus CLI build both targets;
-  `cargo fmt`, `cargo clippy` with warnings denied, `cargo deny`,
-  `cargo audit`, `cargo nextest` and `typos` run in CI. Node.js is used
-  only to build Tailwind CSS.
+- **Tooling:** Vite builds the app; Vitest runs its tests, Oxlint lints,
+  Biome formats and `tsc` type-checks it in CI. Protocol types are
+  generated from the host's `api-types` crate, and CI fails if they
+  drift.
 
 **Stacks:**
 
 | Surface | Stack |
 | :--- | :--- |
-| Desktop app and web app | Rust: Dioxus, Rust/UI and the host protocol |
+| Desktop app and web app | React, TypeScript, shadcn/ui and TanStack, on the host protocol |
 | Host, CLI and packages | Rust; local data is SQLite |
 | Android app | Kotlin and Jetpack Compose |
 | Chrome Extension | A browser-extension stack chosen in an ADR |
@@ -714,8 +715,8 @@ over the same protocol as Desktop and Web.
 
 ### 19.1 `ai-elements`
 
-Composable agentic interface patterns built in Rust with Dioxus on the
-Ingenious UI primitives. Copied in rather than installed opaquely, so the
+Composable agentic interface patterns built in React on the Ingenious
+shadcn/ui primitives. Copied in rather than installed opaquely, so the
 source is owned, with a consistent step shape.
 
 - **Conversation and thread:** Chat, Message, Prompt Input, Suggestion,
@@ -773,12 +774,10 @@ protocols.
   chat and agent UI, register frontend tools and shared state, render
   generative UI, connect their own AG-UI agents, expose app actions to
   browser and voice agents through WebMCP, and debug with the Inspector.
-- **Stacks:** Ingenious's own UI uses Rust/Dioxus versions of these
-  packages. External developers get Rust/Dioxus-native packages and
-  framework-agnostic bridges (the protocol, a WebAssembly web component,
-  an iframe embed and MCP Apps) for other web frameworks. Optional JS/TS
-  SDKs are external developer packages only and are not part of the
-  shipped desktop or web app.
+- **Stacks:** Ingenious's own UI uses the React versions of these
+  packages. External developers get the same React packages and
+  framework-agnostic bridges (the protocol, a web component, an iframe
+  embed and MCP Apps) for other web frameworks.
 - **Security:** sandboxed iframes for MCP Apps; strict origin isolation;
   consent and approval for frontend tools; audit of tool calls and state
   writes.
