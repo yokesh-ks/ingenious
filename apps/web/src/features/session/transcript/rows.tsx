@@ -1,4 +1,4 @@
-import { FileText } from "lucide-react";
+import { FileText, Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ai-elements/bubble";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -25,7 +25,20 @@ export function ItemRow({ item, answers }: { item: SessionItem; answers: Answers
           <MessageContent>
             <Bubble>
               <BubbleContent className={item.steering ? "italic" : undefined}>
-                <p className="whitespace-pre-wrap">{item.text}</p>
+                {item.text && <p className="whitespace-pre-wrap">{item.text}</p>}
+                {item.images.length > 0 && (
+                  <ul className="mt-1.5 flex flex-wrap gap-1" aria-label={t("web.session.images")}>
+                    {item.images.map((image) => (
+                      <li
+                        key={image.name}
+                        className="inline-flex items-center gap-1 rounded bg-surface-sunken px-1.5 py-0.5 text-xs not-italic"
+                      >
+                        <ImageIcon aria-hidden className="size-3" />
+                        {image.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </BubbleContent>
             </Bubble>
           </MessageContent>

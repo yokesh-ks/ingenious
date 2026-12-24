@@ -132,7 +132,7 @@ describe("session view", () => {
   it("stops the running turn", async () => {
     setup([ev(1, { type: "turn_started", turn: 1 })]);
     const socket = await connected();
-    await userEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Stop the agent" }));
     await waitFor(() =>
       expect(socket.sent.map((s) => JSON.parse(s))).toContainEqual({
         type: "interrupt",
