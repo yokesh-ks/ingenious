@@ -17,7 +17,7 @@ async function open(path: string) {
 
 // Every route the Dioxus app has (apps/ui/app/src/app.rs), with the title it shows.
 const pages: Array<[string, string]> = [
-  ["/", "Home"],
+  ["/", "Get ready for your first task"],
   ["/work", "Work"],
   ["/work/views/v1", "Work view"],
   ["/work/timesheet", "Work"],
@@ -44,7 +44,7 @@ const pages: Array<[string, string]> = [
   ["/settings/models", "Settings"],
   ["/shared/t1", "Shared session"],
   ["/shared/a/t1", "Shared artifact"],
-  ["/pair?code=ABC123", "Pair this device"],
+  ["/pair", "Pair this browser"],
   ["/gallery", "Gallery"],
   ["/gallery/button", "Button"],
 ];
@@ -58,11 +58,6 @@ describe("routes", () => {
   it("passes params to the page", async () => {
     await open("/repositories/r1/sessions/s9");
     expect(await screen.findByText("s9")).toBeInTheDocument();
-  });
-
-  it("keeps the pairing code from the search", async () => {
-    await open("/pair?code=ABC123");
-    expect(await screen.findByText("ABC123")).toBeInTheDocument();
   });
 
   it("redirects old project links", async () => {

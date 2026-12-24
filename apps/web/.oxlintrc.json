@@ -27,7 +27,14 @@
         "allow": ["**/*.css", "@testing-library/jest-dom/vitest", "@fontsource-variable/*"]
       }
     ],
-    "unicorn/prefer-add-event-listener": "off"
+    "unicorn/prefer-add-event-listener": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "react/no-unstable-nested-components": [
+      "warn",
+      {
+        "allowAsProps": true
+      }
+    ]
   },
   "ignorePatterns": ["dist", "node_modules", "src/protocol/generated", "src/routeTree.gen.ts"],
   "overrides": [

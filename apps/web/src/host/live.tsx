@@ -5,7 +5,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
-  useState,
+  useMemo,
   useSyncExternalStore,
 } from "react";
 import { setLanguage } from "@/i18n";
@@ -29,7 +29,8 @@ export function LiveProvider({ socket, children }: { socket?: EventSocket; child
   const host = useHost();
   const handshake = useHandshake();
   const queries = useQueryClient();
-  const [live] = useState(() => socket ?? new EventSocket({ url: host.socketUrl() }));
+  // A new host means a new socket; the old one stops with the effect below.
+  const live = useMemo(() => socket ?? new EventSocket({ url: host.socketUrl() }), [socket, host]);
   const ready = handshake.isSuccess && handshake.data.capabilities.has("events");
 
   useEffect(() => {

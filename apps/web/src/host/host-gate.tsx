@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { t } from "@/i18n";
-import { HostError } from "./client";
-import { useHandshake } from "./context";
+import { HostError, storedToken, storeToken } from "./client";
+import { useHandshake, useHostSwitch } from "./context";
+import { HostPicker } from "./host-picker";
 
 /** Shows the app once the handshake succeeds, and a clear screen until then. */
 export function HostGate({ children }: { children: ReactNode }) {
   const handshake = useHandshake();
+  const { base, switchTo } = useHostSwitch();
   if (handshake.isPending) {
     return (
       <GateScreen title={t("web.host.connecting.title")} body={t("web.host.connecting.body")} />
@@ -23,14 +25,35 @@ export function HostGate({ children }: { children: ReactNode }) {
       );
     }
     if (error instanceof HostError && error.status === 401) {
-      return <GateScreen title={t("web.host.unpaired.title")} body={t("web.host.unpaired.body")} />;
+      const stale = storedToken(base) !== null;
+      return (
+        <GateScreen
+          title={t("web.host.unpaired.title")}
+          body={stale ? t("web.host.unpaired.stale") : t("web.host.unpaired.body")}
+          action={
+            stale
+              ? {
+                  label: t("web.host.forget"),
+                  onClick: () => {
+                    storeToken(null, base);
+                    switchTo(base);
+                  },
+                }
+              : undefined
+          }
+        >
+          <HostPicker />
+        </GateScreen>
+      );
     }
     return (
       <GateScreen
         title={t("web.host.offline.title")}
         body={t("web.host.offline.body")}
         action={{ label: t("web.host.tryAgain"), onClick: () => handshake.refetch() }}
-      />
+      >
+        <HostPicker />
+      </GateScreen>
     );
   }
   return <>{children}</>;
@@ -40,10 +63,12 @@ function GateScreen({
   title,
   body,
   action,
+  children,
 }: {
   title: string;
   body: string;
   action?: { label: string; onClick: () => void };
+  children?: ReactNode;
 }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-8">
@@ -59,6 +84,7 @@ function GateScreen({
             {action.label}
           </button>
         )}
+        {children}
       </section>
     </main>
   );
