@@ -3,6 +3,7 @@ import { useHost, useLive, useSessionEvents } from "@/host";
 import type {
   ApprovalDecision,
   FileChange,
+  ImageAttachment,
   QuestionAnswer,
   SessionEnvelope,
   SkillSource,
@@ -83,15 +84,17 @@ export function useLiveSession(sessionId: string) {
     }
   }, [host, sessionId, hasOlder, loadingOlder, ingest]);
 
+  /** Sends a message; it shows when the host echoes it. Sent while a turn runs, it steers that turn. */
   const send = useCallback(
-    (text: string, tools = true) => {
+    (message: { text: string; tools?: boolean; skill?: string; images?: ImageAttachment[] }) => {
       dispatch({ kind: "sent" });
       live.send({
         type: "send_message",
         session_id: sessionId,
-        text,
-        tools,
-        images: [],
+        text: message.text,
+        tools: message.tools ?? true,
+        ...(message.skill ? { skill: message.skill } : {}),
+        ...(message.images?.length ? { images: message.images } : {}),
       });
     },
     [live, sessionId],
@@ -121,6 +124,7 @@ export function useLiveSession(sessionId: string) {
   );
 
   return {
+    sessionId,
     state,
     loaded,
     hasOlder,
