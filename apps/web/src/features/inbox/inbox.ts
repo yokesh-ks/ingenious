@@ -1,3 +1,4 @@
+import { shellPrefs } from "@/shell/prefs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
@@ -136,7 +137,12 @@ export function useInbox() {
           if (message.type !== "inbox_event") continue;
           const event = message.event;
           client.setQueryData<InboxEvent[]>(inboxKey, (now) => upsert(now ?? [], event));
-          if (!event.read && NOTIFY.has(event.kind) && inBackground()) {
+          if (
+            !event.read &&
+            NOTIFY.has(event.kind) &&
+            inBackground() &&
+            shellPrefs().notifications
+          ) {
             void platform.notify(
               { title: kindLabel(event.kind), body: event.title, tag: event.id },
               () => open(event),

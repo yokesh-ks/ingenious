@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Focus, Moon, Shapes, Sun } from "lucide-react";
+import { Focus, Moon, Settings2, Shapes, Sun } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import {
   Command,
@@ -12,6 +12,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { t } from "@/i18n";
+import { SETTINGS_PAGES } from "@/features/settings/pages";
 import { useTheme } from "@/lib/theme";
 import { setShellPrefs, useShellPrefs } from "./prefs";
 import { SECTIONS } from "./sections";
@@ -83,6 +84,23 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
                   </CommandItem>
                 );
               })}
+            </CommandGroup>
+            <CommandGroup heading={t("layout.section.settings")}>
+              {SETTINGS_PAGES.map((page) => (
+                <CommandItem
+                  key={page.slug}
+                  value={`settings ${page.slug} ${page.label()}`}
+                  onSelect={() =>
+                    run(
+                      () =>
+                        void navigate({ to: "/settings/$section", params: { section: page.slug } }),
+                    )
+                  }
+                >
+                  <Settings2 />
+                  {t("web.settings.open", { name: page.label() })}
+                </CommandItem>
+              ))}
             </CommandGroup>
             <CommandGroup heading={t("palette.commands")}>
               <CommandItem onSelect={() => run(() => void navigate({ to: "/artifacts" }))}>

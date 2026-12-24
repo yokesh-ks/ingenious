@@ -68,8 +68,8 @@ describe("routes", () => {
   });
 
   it("passes params to the page", async () => {
-    await open("/settings/models");
-    expect(await screen.findByText("models")).toBeInTheDocument();
+    await open("/repositories/r9");
+    expect(await screen.findByText("r9")).toBeInTheDocument();
   });
 
   it("redirects old project links", async () => {
