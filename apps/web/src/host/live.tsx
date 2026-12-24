@@ -1,0 +1,110 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { SessionEnvelope } from "@/protocol";
+import { useHandshake, useHost } from "./context";
+import { type Batch, EventSocket, isSessionEvent, type LinkStatus } from "./events";
+import { hostKeys } from "./keys";
+
+const LiveContext = createContext<EventSocket | null>(null);
+
+/** Session events that change what a session list shows. */
+const SESSION_LIST_EVENTS = new Set<string>([
+  "session_started",
+  "session_title",
+  "turn_ended",
+  "done",
+]);
+
+/** Opens the event socket once the handshake succeeds, and feeds the cache. */
+export function LiveProvider({ socket, children }: { socket?: EventSocket; children: ReactNode }) {
+  const host = useHost();
+  const handshake = useHandshake();
+  const queries = useQueryClient();
+  const [live] = useState(() => socket ?? new EventSocket({ url: host.socketUrl() }));
+  const ready = handshake.isSuccess && handshake.data.capabilities.has("events");
+
+  useEffect(() => {
+    if (!ready) return;
+    live.start();
+    return () => live.stop();
+  }, [live, ready]);
+
+  useEffect(
+    () =>
+      live.onBatch(({ messages, reconnected }) => {
+        if (reconnected) void queries.invalidateQueries();
+        for (const message of messages) {
+          if (isSessionEvent(message)) {
+            if (SESSION_LIST_EVENTS.has(message.type)) {
+              void queries.invalidateQueries({ queryKey: hostKeys.all("sessions") });
+            }
+          } else if (message.type === "inbox_event") {
+            void queries.invalidateQueries({ queryKey: hostKeys.all("inbox") });
+          } else if (message.type === "interface_changed") {
+            queries.setQueryData(["interface"], message.preferences);
+          }
+        }
+      }),
+    [live, queries],
+  );
+
+  return <LiveContext.Provider value={live}>{children}</LiveContext.Provider>;
+}
+
+export function useLive(): EventSocket {
+  const live = useContext(LiveContext);
+  if (!live) throw new Error("useLive needs a LiveProvider");
+  return live;
+}
+
+/** Whether the socket to the host is up. */
+export function useLink(): LinkStatus {
+  const live = useLive();
+  return useSyncExternalStore(
+    (notify) => live.onStatus(notify),
+    () => live.status,
+  );
+}
+
+/**
+ * Calls `onEvents` with each batch of `sessionId`'s events. After a
+ * reconnect it fetches the events it missed from the last sequence number
+ * it saw, so nothing is lost.
+ */
+export function useSessionEvents(
+  sessionId: string | undefined,
+  onEvents: (events: SessionEnvelope[]) => void,
+  lastSeq: () => number,
+) {
+  const live = useLive();
+  const host = useHost();
+  const deliver = useEffectEvent(onEvents);
+  const lastSeen = useEffectEvent(lastSeq);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    return live.onBatch((batch: Batch) => {
+      const mine = batch.messages.filter(
+        (m): m is SessionEnvelope => isSessionEvent(m) && m.session_id === sessionId,
+      );
+      if (mine.length > 0) deliver(mine);
+      if (batch.reconnected) {
+        const after = lastSeen();
+        void host
+          .get<SessionEnvelope[]>(
+            `/api/sessions/${encodeURIComponent(sessionId)}/events?after=${after}`,
+          )
+          .then((missed) => missed.length > 0 && deliver(missed))
+          .catch(() => undefined);
+      }
+    });
+  }, [live, host, sessionId]);
+}
