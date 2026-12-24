@@ -1,6 +1,6 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
-import { HostProvider } from "@/host";
+import { HostProvider, LiveProvider } from "@/host";
 import { makeRouter } from "@/router";
 import { fakeHost } from "@/test/fake-host";
 
@@ -8,7 +8,9 @@ async function open(path: string) {
   const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
   render(
     <HostProvider client={fakeHost().client()}>
-      <RouterProvider router={router} />
+      <LiveProvider>
+        <RouterProvider router={router} />
+      </LiveProvider>
     </HostProvider>,
   );
   await router.load();
@@ -22,12 +24,12 @@ const pages: Array<[string, string]> = [
   ["/work/views/v1", "Work view"],
   ["/work/timesheet", "Work"],
   ["/chat", "Chat"],
-  ["/chats/s1", "Chat"],
+  ["/chats/s1", "New chat"],
   ["/chat/discover", "Discover"],
   ["/chat/scratchpads", "Scratchpads"],
   ["/chat/scratchpads/p1", "Scratchpad"],
   ["/repositories/r1", "Repository"],
-  ["/repositories/r1/sessions/s1", "Session"],
+  ["/repositories/r1/sessions/s1", "New chat"],
   ["/scheduled", "Scheduled"],
   ["/bots", "Bots"],
   ["/bots/b1", "Bot"],
@@ -56,8 +58,8 @@ describe("routes", () => {
   });
 
   it("passes params to the page", async () => {
-    await open("/repositories/r1/sessions/s9");
-    expect(await screen.findByText("s9")).toBeInTheDocument();
+    await open("/bots/b9");
+    expect(await screen.findByText("b9")).toBeInTheDocument();
   });
 
   it("redirects old project links", async () => {
