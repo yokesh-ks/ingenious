@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { PlaybooksPage } from "@/features/playbooks/playbooks-page";
 
-export const Route = createFileRoute("/_app/playbooks")({
-  component: () => <Placeholder title={t("web.page.playbooks")} />,
-});
+export const Route = createFileRoute("/_app/playbooks")({ component: PlaybooksPage });
