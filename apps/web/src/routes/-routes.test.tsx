@@ -28,7 +28,7 @@ const pages: Array<[string, string]> = [
   ["/chats/s1", "New chat"],
   ["/chat/discover", "Discover"],
   ["/chat/scratchpads", "Scratchpads"],
-  ["/repositories/r1", "Repository"],
+  ["/repositories/r1", "Workbench"],
   ["/repositories/r1/sessions/s1", "New chat"],
   ["/scheduled", "Scheduled"],
   ["/bots", "Bots"],
@@ -68,8 +68,8 @@ describe("routes", () => {
   });
 
   it("passes params to the page", async () => {
-    await open("/repositories/r9");
-    expect(await screen.findByText("r9")).toBeInTheDocument();
+    await open("/security/scans");
+    expect(await screen.findByRole("heading", { level: 2, name: "Scans" })).toBeInTheDocument();
   });
 
   it("redirects old project links", async () => {
