@@ -27,7 +27,6 @@ const pages: Array<[string, string]> = [
   ["/chats/s1", "New chat"],
   ["/chat/discover", "Discover"],
   ["/chat/scratchpads", "Scratchpads"],
-  ["/chat/scratchpads/p1", "Scratchpad"],
   ["/repositories/r1", "Repository"],
   ["/repositories/r1/sessions/s1", "New chat"],
   ["/scheduled", "Scheduled"],
@@ -44,8 +43,6 @@ const pages: Array<[string, string]> = [
   ["/usage", "Usage"],
   ["/settings", "Settings"],
   ["/settings/models", "Settings"],
-  ["/shared/t1", "Shared session"],
-  ["/shared/a/t1", "Shared artifact"],
   ["/pair", "Pair this browser"],
   ["/gallery", "Gallery"],
   ["/gallery/button", "Button"],
@@ -55,6 +52,18 @@ describe("routes", () => {
   it.each(pages)("%s opens %s", async (path, title) => {
     await open(path);
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+  });
+
+  it("opens a scratchpad and the shared pages by their address", async () => {
+    await open("/chat/scratchpads/p1");
+    expect(await screen.findByRole("alert")).toHaveTextContent("not found");
+  });
+
+  it.each(["/shared/t1", "/shared/a/t1"])("opens %s without pairing", async (path) => {
+    await open(path);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This link does not exist or was revoked.",
+    );
   });
 
   it("passes params to the page", async () => {

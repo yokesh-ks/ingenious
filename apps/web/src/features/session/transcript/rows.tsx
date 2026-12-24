@@ -7,7 +7,10 @@ import { type StepState, TraceStep } from "@/components/ai-elements/trace";
 import { number, t } from "@/i18n";
 import type { ApprovalDecision, QuestionAnswer, SkillSource } from "@/protocol";
 import type { Notice, SessionItem, ToolItem } from "../reducer";
+import { MessageActions } from "../branches";
+import { CheckpointActions } from "../checkpoints";
 import { ApprovalPanel } from "./approval-panel";
+import { useTranscript } from "./context";
 import { QuestionPanel } from "./question-panel";
 import { ToolBody } from "./tool-body";
 import { firstLine, ReasoningIcon, TOOL_ICONS, toolDetail, toolKind, toolName } from "./tools";
@@ -42,6 +45,7 @@ export function ItemRow({ item, answers }: { item: SessionItem; answers: Answers
                 )}
               </BubbleContent>
             </Bubble>
+            {!item.steering && <MessageActions itemId={item.id} text={item.text} />}
           </MessageContent>
         </Message>
       ) : (
@@ -89,12 +93,22 @@ export function ItemRow({ item, answers }: { item: SessionItem; answers: Answers
     case "tool":
       return <ToolRow tool={item} answers={answers} />;
     case "notice":
-      return (
-        <p role="note" className="py-1 text-center text-xs text-ink-muted">
-          {noticeText(item.notice)}
-        </p>
-      );
+      return <NoticeRow notice={item.notice} />;
   }
+}
+
+function NoticeRow({ notice }: { notice: Notice }) {
+  const info = useTranscript();
+  return (
+    <div className="flex flex-col items-center gap-1 py-1">
+      <p role="note" className="text-center text-xs text-ink-muted">
+        {noticeText(notice)}
+      </p>
+      {notice.type === "checkpoint" && info && !info.readOnly && (
+        <CheckpointActions sessionId={info.sessionId} checkpoint={notice.number} />
+      )}
+    </div>
+  );
 }
 
 function waitingOnYou(tool: ToolItem): boolean {

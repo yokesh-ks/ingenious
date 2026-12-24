@@ -25,13 +25,22 @@ const SESSION_LIST_EVENTS = new Set<string>([
 ]);
 
 /** Opens the event socket once the handshake succeeds, and feeds the cache. */
-export function LiveProvider({ socket, children }: { socket?: EventSocket; children: ReactNode }) {
+export function LiveProvider({
+  socket,
+  always = false,
+  children,
+}: {
+  socket?: EventSocket;
+  /** Open the socket without waiting for the handshake, as a shared page does. */
+  always?: boolean;
+  children: ReactNode;
+}) {
   const host = useHost();
   const handshake = useHandshake();
   const queries = useQueryClient();
   // A new host means a new socket; the old one stops with the effect below.
   const live = useMemo(() => socket ?? new EventSocket({ url: host.socketUrl() }), [socket, host]);
-  const ready = handshake.isSuccess && handshake.data.capabilities.has("events");
+  const ready = always || (handshake.isSuccess && handshake.data.capabilities.has("events"));
 
   useEffect(() => {
     if (!ready) return;
@@ -87,28 +96,37 @@ export function useSessionEvents(
   sessionId: string | undefined,
   onEvents: (events: SessionEnvelope[]) => void,
   lastSeq: () => number,
+  options: {
+    /** Take every session event on the socket, as a shared page's own socket carries one session. */
+    any?: boolean;
+    /** Where the events missed while the socket was down are read; the session's own list by default. */
+    missedPath?: (after: number) => string;
+  } = {},
 ) {
   const live = useLive();
   const host = useHost();
   const deliver = useEffectEvent(onEvents);
   const lastSeen = useEffectEvent(lastSeq);
+  const missedPath = useEffectEvent(
+    (after: number) =>
+      options.missedPath?.(after) ??
+      `/api/sessions/${encodeURIComponent(sessionId ?? "")}/events?after=${after}`,
+  );
+  const any = options.any ?? false;
 
   useEffect(() => {
     if (!sessionId) return;
     return live.onBatch((batch: Batch) => {
       const mine = batch.messages.filter(
-        (m): m is SessionEnvelope => isSessionEvent(m) && m.session_id === sessionId,
+        (m): m is SessionEnvelope => isSessionEvent(m) && (any || m.session_id === sessionId),
       );
       if (mine.length > 0) deliver(mine);
       if (batch.reconnected) {
-        const after = lastSeen();
         void host
-          .get<SessionEnvelope[]>(
-            `/api/sessions/${encodeURIComponent(sessionId)}/events?after=${after}`,
-          )
+          .get<SessionEnvelope[]>(missedPath(lastSeen()))
           .then((missed) => missed.length > 0 && deliver(missed))
           .catch(() => undefined);
       }
     });
-  }, [live, host, sessionId]);
+  }, [live, host, sessionId, any]);
 }
