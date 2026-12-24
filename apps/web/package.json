@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "i18n:check": "node scripts/i18n-check.mjs",
     "i18n:coverage": "node scripts/i18n-check.mjs --coverage",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "perf": "vitest run --config vitest.perf.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

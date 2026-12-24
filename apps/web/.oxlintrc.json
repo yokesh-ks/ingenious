@@ -14,7 +14,26 @@
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
-    "no-restricted-globals": ["error", "event"],
+    "no-restricted-globals": [
+      "error",
+      "event",
+      {
+        "name": "fetch",
+        "message": "Talk to the host through useHost() inside a query, mutation or handler, never in render (#772)."
+      },
+      {
+        "name": "XMLHttpRequest",
+        "message": "Talk to the host through useHost() inside a query, mutation or handler, never in render (#772)."
+      },
+      {
+        "name": "WebSocket",
+        "message": "Talk to the host through useHost() inside a query, mutation or handler, never in render (#772)."
+      },
+      {
+        "name": "EventSource",
+        "message": "Talk to the host through useHost() inside a query, mutation or handler, never in render (#772)."
+      }
+    ],
     "no-console": [
       "warn",
       {
@@ -55,6 +74,19 @@
         "jsx-a11y/click-events-have-key-events": "off",
         "jsx-a11y/no-noninteractive-element-interactions": "off",
         "react/exhaustive-effect-dependencies": "off"
+      }
+    },
+    {
+      "files": [
+        "src/host/**",
+        "src/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "e2e/**",
+        "bench/**"
+      ],
+      "rules": {
+        "no-restricted-globals": ["error", "event"]
       }
     }
   ]

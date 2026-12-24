@@ -149,7 +149,8 @@ working.
   `scripts/build-ui-web.sh` builds it into `apps/web/dist`, which
   `ingenious-server` serves by default with a history fallback for client
   routes, and `./dev-start.sh` runs the host with the Vite dev server for
-  hot reload.
+  hot reload. `npm run perf` checks the performance limits recorded in
+  `apps/web/PERFORMANCE.md`, and no view talks to the host while it renders.
 - `apps/ui/`: the Dioxus UI that `apps/web/` replaces; removed by #773. It is the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
   `tw_merge`, Lucide icons) that builds as both the desktop app and the
   web app; a Cargo workspace whose `app/` crate `dx` builds for each

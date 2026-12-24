@@ -24,6 +24,7 @@ export type TerminalSocket = {
 
 export type Link = "connecting" | "open" | "exited" | "lost";
 
+// oxlint-disable-next-line no-restricted-globals -- a PTY socket is opened from an effect, not in render
 const openSocket = (url: string): TerminalSocket => new WebSocket(url);
 
 /** The terminal's colours, read from the theme's tokens. */
