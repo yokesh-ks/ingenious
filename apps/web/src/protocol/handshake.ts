@@ -73,7 +73,9 @@ export function negotiate(
     };
   }
   const known = new Set<string>(KNOWN_CAPABILITIES);
-  const capabilities = new Set(host.capabilities.filter((c): c is ProtocolCapability => known.has(c)));
+  const capabilities = new Set(
+    host.capabilities.filter((c): c is ProtocolCapability => known.has(c)),
+  );
   return {
     ok: true,
     value: { version: Math.min(host.version, ui.version), capabilities, granted: new Set(granted) },
