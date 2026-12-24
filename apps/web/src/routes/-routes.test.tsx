@@ -37,7 +37,7 @@ const pages: Array<[string, string]> = [
   ["/bot-channels/c1", "Channels"],
   ["/bot-gateways", "Messaging gateways"],
   ["/playbooks", "Playbooks"],
-  ["/artifacts", "Artifacts"],
+  ["/artifacts", "Your Artifacts"],
   ["/reviewer", "Reviewer"],
   ["/security", "Security"],
   ["/security/scans", "Security"],
