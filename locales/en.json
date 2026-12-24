@@ -2869,6 +2869,7 @@
   "web.session.view": "Session view",
   "web.settings.gitlabExample": "https://gitlab.com",
   "web.settings.imageExample": "node:22",
+  "web.settings.mcpEnvExample": "API_TOKEN",
   "web.settings.open": "Settings: {name}",
   "web.settings.protocol.anthropicMessages": "Anthropic Messages",
   "web.settings.protocol.openaiChat": "OpenAI Chat Completions",

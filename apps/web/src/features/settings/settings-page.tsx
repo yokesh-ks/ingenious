@@ -6,13 +6,17 @@ import { cn } from "@/lib/utils";
 import { Config as ReviewerConfig } from "../reviewer/config";
 import { CapsForm } from "../usage/budget";
 import { useBudget } from "../usage/api";
+import { ConnectedApps } from "./apps";
 import { ArchivedSessions } from "./archived";
 import { Appearance, GitHub, GitLab, Notifications, Server, Shortcuts } from "./basics";
+import { BackupExport, Diagnostics } from "./data";
 import { Defaults } from "./defaults";
+import { Extensions, McpServers, Plugins } from "./extensions";
 import { DEFAULT_SETTINGS, findPages, settingsPage } from "./pages";
 import { Reading } from "./parts";
 import { Projects } from "./projects";
 import { ProviderKeys } from "./providers";
+import { LocalApi, Pairing, RemoteControl } from "./remote";
 import { RulesMemory } from "./rules";
 import { Skills } from "./skills";
 import { Search, Voice, WebFetch, Widgets } from "./tools";
@@ -58,6 +62,15 @@ export const BODIES: Record<string, () => ReactNode> = {
   search: () => <Search />,
   widgets: () => <Widgets />,
   "rules-memory": () => <RulesMemory />,
+  mcp: () => <McpServers />,
+  plugins: () => <Plugins />,
+  extensions: () => <Extensions />,
+  pairing: () => <Pairing />,
+  "remote-control": () => <RemoteControl />,
+  "local-api": () => <LocalApi />,
+  "backup-export": () => <BackupExport />,
+  diagnostics: () => <Diagnostics />,
+  "connected-apps": () => <ConnectedApps />,
 };
 
 /** Settings: a searchable list of pages beside the one open. */
