@@ -57,8 +57,6 @@ export function LiveProvider({
             if (SESSION_LIST_EVENTS.has(message.type)) {
               void queries.invalidateQueries({ queryKey: hostKeys.all("sessions") });
             }
-          } else if (message.type === "inbox_event") {
-            void queries.invalidateQueries({ queryKey: hostKeys.all("inbox") });
           } else if (message.type === "interface_changed") {
             queries.setQueryData(["interface"], message.preferences);
             // The language follows the choice made on any surface (PRD §5.2).

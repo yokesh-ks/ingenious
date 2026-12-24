@@ -1,19 +1,11 @@
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HostProvider } from "@/host";
-import { makeRouter } from "@/router";
-import { fakeHost } from "@/test/fake-host";
+import { renderApp } from "@/test/render-app";
 import { tick } from "./pomodoro";
 import { resetShellPrefs } from "./prefs";
 
 async function open(path: string) {
-  const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
-  render(
-    <HostProvider client={fakeHost().client()}>
-      <RouterProvider router={router} />
-    </HostProvider>,
-  );
+  const { router } = renderApp(path);
   await router.load();
   return router;
 }
