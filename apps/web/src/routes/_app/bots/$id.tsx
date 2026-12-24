@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { BotPage } from "@/features/bots/bot-page";
 
 export const Route = createFileRoute("/_app/bots/$id")({
   component: function Page() {
-    const params = Route.useParams();
-    return <Placeholder title={t("web.page.bot")} params={params} />;
+    const { id } = Route.useParams();
+    return <BotPage key={id} id={id} />;
   },
 });

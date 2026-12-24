@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { ChannelsPage } from "@/features/bots/channels";
 
-export const Route = createFileRoute("/_app/bot-channels/")({
-  component: () => <Placeholder title={t("web.page.botChannels")} />,
-});
+export const Route = createFileRoute("/_app/bot-channels/")({ component: ChannelsPage });

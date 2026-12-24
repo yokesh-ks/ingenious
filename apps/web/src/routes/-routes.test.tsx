@@ -32,10 +32,10 @@ const pages: Array<[string, string]> = [
   ["/repositories/r1/sessions/s1", "New chat"],
   ["/scheduled", "Scheduled"],
   ["/bots", "Bots"],
-  ["/bots/b1", "Bot"],
-  ["/bot-channels", "Bot channels"],
-  ["/bot-channels/c1", "Bot channel"],
-  ["/bot-gateways", "Bot gateways"],
+  ["/bots/b1", "Bots"],
+  ["/bot-channels", "Channels"],
+  ["/bot-channels/c1", "Channels"],
+  ["/bot-gateways", "Messaging gateways"],
   ["/playbooks", "Playbooks"],
   ["/artifacts", "Artifacts"],
   ["/reviewer", "Reviewer"],
@@ -68,8 +68,8 @@ describe("routes", () => {
   });
 
   it("passes params to the page", async () => {
-    await open("/bots/b9");
-    expect(await screen.findByText("b9")).toBeInTheDocument();
+    await open("/security/scans");
+    expect(await screen.findByText("scans")).toBeInTheDocument();
   });
 
   it("redirects old project links", async () => {
