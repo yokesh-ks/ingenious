@@ -2,6 +2,8 @@
 // dark. A developer page, so its sample words are not translated.
 import { Bot, FileText, Inbox, Search, Wrench } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { z } from "zod";
+import { rules, useAppForm } from "@/components/form";
 import { DotMatrix, dotMatrixStates } from "@/components/ai-elements/dot-matrix";
 import { DataTable, DataTableColumnHeader, dataColumns } from "@/components/data-table";
 import { stepStates, Tool, Trace } from "@/components/ai-elements/trace";
@@ -124,6 +126,54 @@ const demoRuns = (n: number): DemoRun[] =>
     cost: (i * 37) % 900,
   }));
 
+function FormDemo() {
+  const schema = z.object({
+    name: rules.required(),
+    key: z.string(),
+    effort: z.string(),
+    notify: z.boolean(),
+  });
+  const form = useAppForm({
+    defaultValues: { name: "", key: "", effort: "balanced", notify: true },
+    validators: { onChange: schema },
+    onSubmit: async () => new Promise((done) => setTimeout(done, 800)),
+  });
+  return (
+    <form
+      className="grid max-w-md gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.AppField name="name">
+        {(f) => <f.TextField label="Provider name" placeholder="OpenRouter" />}
+      </form.AppField>
+      <form.AppField name="key">
+        {(f) => <f.SecretField label="API key" description="Kept in the system keychain." />}
+      </form.AppField>
+      <form.AppField name="effort">
+        {(f) => (
+          <f.SelectField
+            label="Reasoning effort"
+            choices={[
+              { value: "fast", label: "Fast" },
+              { value: "balanced", label: "Balanced" },
+              { value: "deep", label: "Deep" },
+            ]}
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="notify">
+        {(f) => <f.SwitchField label="Notify me when a run needs me" />}
+      </form.AppField>
+      <form.AppForm>
+        <form.SubmitButton />
+      </form.AppForm>
+    </form>
+  );
+}
+
 export const demos: Record<string, { title: string; render: () => ReactNode }> = {
   button: {
     title: "Button",
@@ -168,6 +218,7 @@ export const demos: Record<string, { title: string; render: () => ReactNode }> =
     ),
   },
   trace: { title: "Agent steps", render: () => <ToolSteps /> },
+  form: { title: "Form", render: () => <FormDemo /> },
   inputs: {
     title: "Inputs",
     render: () => (
