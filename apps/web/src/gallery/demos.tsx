@@ -3,6 +3,7 @@
 import { Bot, FileText, Inbox, Search, Wrench } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { DotMatrix, dotMatrixStates } from "@/components/ai-elements/dot-matrix";
+import { DataTable, DataTableColumnHeader, dataColumns } from "@/components/data-table";
 import { stepStates, Tool, Trace } from "@/components/ai-elements/trace";
 import {
   Accordion,
@@ -92,6 +93,36 @@ function ToolSteps() {
     </Trace>
   );
 }
+
+type DemoRun = { id: string; name: string; state: string; cost: number };
+const runCol = dataColumns<DemoRun>();
+const runColumns = runCol.columns([
+  runCol.accessor("name", {
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Run" />,
+  }),
+  runCol.accessor("state", {
+    header: "State",
+    filterFn: "oneOf",
+    cell: (info) => (
+      <Badge variant={info.getValue() as "live" | "done" | "fault"}>{info.getValue()}</Badge>
+    ),
+  }),
+  runCol.accessor("cost", {
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Cost" className="ml-auto" />
+    ),
+    cell: (info) => (
+      <span className="block text-right tabular-nums">${(info.getValue() / 100).toFixed(2)}</span>
+    ),
+  }),
+]);
+const demoRuns = (n: number): DemoRun[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `r${i}`,
+    name: `Run ${i + 1}`,
+    state: ["live", "done", "fault"][i % 3] ?? "live",
+    cost: (i * 37) % 900,
+  }));
 
 export const demos: Record<string, { title: string; render: () => ReactNode }> = {
   button: {
@@ -268,6 +299,26 @@ export const demos: Record<string, { title: string; render: () => ReactNode }> =
           <ToggleGroupItem value="waiting">Waiting</ToggleGroupItem>
         </ToggleGroup>
       </div>
+    ),
+  },
+  "data-table": {
+    title: "Data table",
+    render: () => (
+      <DataTable
+        columns={runColumns}
+        data={demoRuns(120)}
+        getRowId={(r) => r.id}
+        searchPlaceholder="Find a run"
+        facets={[{ columnId: "state", title: "State" }]}
+        selectable
+        label="Runs"
+      />
+    ),
+  },
+  "data-table-virtual": {
+    title: "Data table, 10,000 rows",
+    render: () => (
+      <DataTable columns={runColumns} data={demoRuns(10_000)} virtual height={360} label="Runs" />
     ),
   },
   table: {
