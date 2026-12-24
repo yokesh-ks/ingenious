@@ -8,7 +8,7 @@ import type {
   SessionEnvelope,
   SkillSource,
 } from "@/protocol";
-import { sessionPaths } from "./api";
+import { sessionPaths, sharedPaths } from "./api";
 import { emptySession, sessionReducer } from "./reducer";
 import { EventStore, PAGE_SIZE, startAtTurn } from "./store";
 
@@ -17,7 +17,9 @@ import { EventStore, PAGE_SIZE, startAtTurn } from "./store";
  * request, what was missed after a reconnect, and live events as they come
  * (already gathered into one batch per frame by the event socket).
  */
-export function useLiveSession(sessionId: string) {
+export function useLiveSession(sessionId: string, options: { shared?: boolean } = {}) {
+  const shared = options.shared ?? false;
+  const paths = shared ? sharedPaths : sessionPaths;
   const host = useHost();
   const live = useLive();
   const [state, dispatch] = useReducer(sessionReducer, emptySession);
@@ -36,7 +38,10 @@ export function useLiveSession(sessionId: string) {
   }, []);
 
   // Listen first, so nothing sent while the first page loads is lost.
-  useSessionEvents(sessionId, ingest, () => store.current.lastSeq);
+  useSessionEvents(sessionId, ingest, () => store.current.lastSeq, {
+    any: shared,
+    missedPath: (after) => paths.events(sessionId, `after=${after}`),
+  });
 
   // Views mount this once per session (keyed by its id), so the first page loads once.
   useEffect(() => {
@@ -44,13 +49,13 @@ export function useLiveSession(sessionId: string) {
     void (async () => {
       try {
         const page = await host.get<SessionEnvelope[]>(
-          sessionPaths.events(sessionId, `limit=${PAGE_SIZE}`),
+          paths.events(sessionId, `limit=${PAGE_SIZE}`),
         );
         if (cancelled) return;
         const full = page.length >= PAGE_SIZE;
         ingest(full ? startAtTurn(page) : page);
         setHasOlder(full);
-        if (full) {
+        if (full && !shared) {
           // Files changed before the first loaded event come from the host's list.
           const files = await host
             .get<FileChange[]>(sessionPaths.changes(sessionId))
@@ -66,7 +71,7 @@ export function useLiveSession(sessionId: string) {
     return () => {
       cancelled = true;
     };
-  }, [host, sessionId, ingest]);
+  }, [host, sessionId, ingest, paths, shared]);
 
   const loadOlder = useCallback(async () => {
     const before = store.current.firstSeq;
@@ -74,7 +79,7 @@ export function useLiveSession(sessionId: string) {
     setLoadingOlder(true);
     try {
       const page = await host.get<SessionEnvelope[]>(
-        sessionPaths.events(sessionId, `before=${before}&limit=${PAGE_SIZE}`),
+        paths.events(sessionId, `before=${before}&limit=${PAGE_SIZE}`),
       );
       const full = page.length >= PAGE_SIZE;
       ingest(full ? startAtTurn(page) : page);
@@ -82,7 +87,7 @@ export function useLiveSession(sessionId: string) {
     } finally {
       setLoadingOlder(false);
     }
-  }, [host, sessionId, hasOlder, loadingOlder, ingest]);
+  }, [host, sessionId, hasOlder, loadingOlder, ingest, paths]);
 
   /** Sends a message; it shows when the host echoes it. Sent while a turn runs, it steers that turn. */
   const send = useCallback(

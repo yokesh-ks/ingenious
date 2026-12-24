@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { ScratchpadPage } from "@/features/scratchpads/scratchpad-page";
 
 export const Route = createFileRoute("/_app/chat/scratchpads/$id")({
   component: function Page() {
-    const params = Route.useParams();
-    return <Placeholder title={t("web.page.scratchpad")} params={params} />;
+    const { id } = Route.useParams();
+    return <ScratchpadPage id={id} />;
   },
 });

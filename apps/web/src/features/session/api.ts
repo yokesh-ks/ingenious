@@ -69,6 +69,12 @@ export function useCreateSession(repositoryId: string) {
   });
 }
 
+/** A shared session's events, read through its link's token. */
+export const sharedPaths = {
+  events: (token: string, query: string) => `/api/shared/${enc(token)}/events?${query}`,
+  changes: (token: string) => `/api/shared/${enc(token)}/changes`,
+};
+
 export const sessionPaths = {
   events: (id: string, query: string) => `/api/sessions/${enc(id)}/events?${query}`,
   changes: (id: string) => `/api/sessions/${enc(id)}/changes`,
