@@ -4016,3 +4016,37 @@ exported_at: number,
  * True when a turn was still running: the transcript ends mid-turn.
  */
 running: boolean, events: Array<SessionEnvelope>, };
+
+export type HighlightRequest = { 
+/**
+ * The code, as the message shows it.
+ */
+code: string, 
+/**
+ * The fence's language, such as `rust` or `ts`.
+ */
+lang: string, };
+
+export type HighlightToken = { 
+/**
+ * The text of the run.
+ */
+content: string, 
+/**
+ * Its colour in the light theme, as `#rrggbb`.
+ */
+light: string, 
+/**
+ * Its colour in the dark theme, as `#rrggbb`.
+ */
+dark: string, 
+/**
+ * Whether the run is italic.
+ */
+italic: boolean, 
+/**
+ * Whether the run is bold.
+ */
+bold: boolean, };
+
+export type Highlighted = { lines: Array<Array<HighlightToken>> | null, };

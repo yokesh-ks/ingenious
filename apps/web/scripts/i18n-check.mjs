@@ -60,7 +60,8 @@ function writtenText(file, text) {
   const lines = text.split("\n");
   lines.forEach((line, i) => {
     if (line.includes(IGNORE) || (lines[i - 1] ?? "").includes(IGNORE)) return;
-    const jsxText = />\s*([A-Za-z][^<>{}]*[A-Za-z.!?])\s*</.exec(line);
+    // An arrow (=>) is code, not the end of a tag.
+    const jsxText = /(?<![=-])>\s*([A-Za-z][^<>{}]*[A-Za-z.!?])\s*</.exec(line);
     const attr = /\b(title|aria-label|placeholder|alt|label)="([^"]*[A-Za-z]{2}[^"]*)"/.exec(line);
     for (const hit of [jsxText?.[1], attr?.[2]]) {
       if (hit && /[A-Za-z]{2}/.test(hit)) found.push({ line: i + 1, text: hit.trim() });
