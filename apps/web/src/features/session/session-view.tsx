@@ -1,5 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { PanelRight } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { useSession } from "./api";
 import { BranchSwitcher } from "./branches";
@@ -9,12 +11,14 @@ import { RunPanel } from "./run-panel";
 import { ShareButton } from "./share";
 import { Transcript } from "./transcript/transcript";
 import { useLiveSession } from "./use-live-session";
+import { WorkspacePanel } from "../workspace/panel";
 
 /** One session: its title and controls, the live transcript and the composer. */
 export function SessionView({ sessionId }: { sessionId: string }) {
   const details = useSession(sessionId);
   const live = useLiveSession(sessionId);
   const navigate = useNavigate();
+  const [workspace, setWorkspace] = useState(false);
   const open = useCallback(
     (next: { id: string; project_id: string | null }) =>
       void (next.project_id
@@ -35,9 +39,33 @@ export function SessionView({ sessionId }: { sessionId: string }) {
         {details.data?.kind === "chat" && <MediaButton sessionId={sessionId} />}
         <RunPanel session={live} />
         <ShareButton sessionId={sessionId} />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-pressed={workspace}
+          aria-label={workspace ? t("workspace.panel.close") : t("workspace.panel.open")}
+          onClick={() => setWorkspace((w) => !w)}
+        >
+          <PanelRight aria-hidden className="size-4" />
+        </Button>
       </header>
-      <Transcript session={live} project={details.data?.kind === "project"} onOpen={open} />
-      <Composer session={live} details={details.data} />
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Transcript session={live} project={details.data?.kind === "project"} onOpen={open} />
+          <Composer session={live} details={details.data} />
+        </div>
+        {workspace && (
+          <WorkspacePanel
+            base={`/api/sessions/${encodeURIComponent(sessionId)}`}
+            sessionId={sessionId}
+            browser={{
+              controlled: live.state.browser.controlled,
+              using: live.state.browser.running.length > 0,
+            }}
+          />
+        )}
+      </div>
     </section>
   );
 }

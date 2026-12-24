@@ -143,6 +143,8 @@ export type SessionState = {
   lastSeq: number;
   /** The oldest event held, for loading earlier pages. */
   firstSeq: number | null;
+  /** What the agent's browser is doing: its tool calls still running, and whether the user holds it. */
+  browser: { running: string[]; controlled: boolean };
 };
 
 export const emptySession: SessionState = {
@@ -159,6 +161,7 @@ export const emptySession: SessionState = {
   followUps: [],
   lastSeq: 0,
   firstSeq: null,
+  browser: { running: [], controlled: false },
 };
 
 export type SessionAction =
@@ -209,8 +212,25 @@ function applyEvents(state: SessionState, events: SessionEnvelope[]): SessionSta
 const nextId = (draft: SessionState) => `i${draft.items.length}`;
 const loggedAt = (event: SessionEnvelope) => (event.ts > 0 ? event.ts : null);
 
+/** Folds an event into what the agent's browser is doing. */
+function applyBrowser(draft: SessionState, event: SessionEnvelope) {
+  const { running, controlled } = draft.browser;
+  if (event.type === "tool_call" && event.name.startsWith("browser_")) {
+    draft.browser = { controlled, running: [...running, event.call_id] };
+  } else if (event.type === "tool_result" && running.includes(event.call_id)) {
+    draft.browser = { controlled, running: running.filter((id) => id !== event.call_id) };
+  } else if (event.type === "turn_ended" && running.length > 0) {
+    draft.browser = { controlled, running: [] };
+  } else if (event.type === "browser_control_taken") {
+    draft.browser = { running, controlled: true };
+  } else if (event.type === "browser_control_returned") {
+    draft.browser = { running, controlled: false };
+  }
+}
+
 function applyEvent(draft: SessionState, event: SessionEnvelope): boolean {
   const items = draft.items;
+  applyBrowser(draft, event);
   switch (event.type) {
     case "model_queued":
       draft.queued = event.position ?? null;
