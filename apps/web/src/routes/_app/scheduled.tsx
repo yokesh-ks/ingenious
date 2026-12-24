@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { ScheduledPage } from "@/features/scheduled/scheduled-page";
 
-export const Route = createFileRoute("/_app/scheduled")({
-  component: () => <Placeholder title={t("web.page.scheduled")} />,
-});
+export const Route = createFileRoute("/_app/scheduled")({ component: ScheduledPage });
