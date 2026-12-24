@@ -6,6 +6,7 @@ import { z } from "zod";
 import { rules, useAppForm } from "@/components/form";
 import { DotMatrix, dotMatrixStates } from "@/components/ai-elements/dot-matrix";
 import { DataTable, DataTableColumnHeader, dataColumns } from "@/components/data-table";
+import { VirtualList } from "@/components/virtual-list";
 import { stepStates, Tool, Trace } from "@/components/ai-elements/trace";
 import {
   Accordion,
@@ -363,6 +364,19 @@ export const demos: Record<string, { title: string; render: () => ReactNode }> =
         facets={[{ columnId: "state", title: "State" }]}
         selectable
         label="Runs"
+      />
+    ),
+  },
+  "virtual-list": {
+    title: "Virtual list, 10,000 lines",
+    render: () => (
+      <VirtualList
+        items={Array.from({ length: 10_000 }, (_, i) => `${i + 1}  compiling crate ${i % 97}`)}
+        getKey={(line) => line}
+        renderItem={(line) => <div className="px-3 font-mono text-xs leading-6">{line}</div>}
+        className="h-80 rounded-lg border border-line bg-surface"
+        stickToEnd
+        label="Build output"
       />
     ),
   },
