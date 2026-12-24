@@ -11,7 +11,7 @@ Reviews `apps/web/src/` files against two rule sets:
 
 1. **Vercel Web Interface Guidelines** — fetched live before each review so the
    rules are always current.
-2. **Ingenious stack conventions** — Tailwind CSS, Shadcn UI, Biome, and the
+2. **Ingenious stack conventions** — Tailwind CSS, Shadcn UI, TanStack, Oxlint and Biome, and the
    component structure from ADRs 0002, 0009, 0010 and 0013.
 
 Reports findings in `file:line — issue` format, ordered by severity.
@@ -57,10 +57,11 @@ Follow the output format it specifies.
 | Convention | Rule |
 |---|---|
 | Tailwind CSS | No inline `style=` props except for truly dynamic values; utility classes preferred; no custom CSS that duplicates a Tailwind utility |
-| Shadcn UI | CLI-managed primitives live in `components/ui/`; hand-copied AI elements live in `components/ai-elements/`; do not move or rename either layer (ADR 0002, 0010) |
-| Biome | No code that would fail `npx biome check .`; no suppression comments without a reason |
-| Feature structure | Domain code lives under `src/features/<domain>/`; only genuinely cross-cutting code belongs in the top-level shared layers (ADR 0009) |
-| Markdown renderer | Shared Markdown rendering uses the component in `components/markdown/`; do not duplicate it inline (ADR 0013) |
+| Shadcn UI | CLI-managed primitives live in `components/ui/`; hand-copied AI elements live in `components/ai-elements/`; do not move or rename either layer (ADR 0035) |
+| Lint and format | No code that would fail `npm run lint` (Oxlint) or `npm run format:check` (Biome); no suppression comments without a reason |
+| TanStack | Host data through TanStack Query hooks, never `fetch` in a component; routes in `src/routes/` (TanStack Router); every table uses `components/data-table/` on TanStack Table; long lists use TanStack Virtual |
+| Feature structure | Domain code lives under `src/features/<domain>/`; only genuinely cross-cutting code belongs in the top-level shared layers (ADR 0035) |
+| Markdown renderer | Shared Markdown rendering uses the component in `components/markdown/`; do not duplicate it inline |
 | Accessibility | Interactive elements have accessible names; colour contrast meets WCAG AA; keyboard navigation is not broken |
 
 ### Step 5 — Report findings
