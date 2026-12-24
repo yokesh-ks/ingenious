@@ -2,11 +2,12 @@
 //! #486).
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::WorkItemState;
 
 /// How another item stands to this one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkRelationKind {
     /// This item has to be done before the other.
@@ -68,7 +69,7 @@ impl WorkRelationKind {
 }
 
 /// Enough of another item to name and open it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkItemLink {
     pub id: String,
     pub number: i64,
@@ -78,7 +79,7 @@ pub struct WorkItemLink {
 }
 
 /// One relation, as it stands to the item it was read for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkItemRelation {
     pub kind: WorkRelationKind,
     pub item: WorkItemLink,
@@ -87,8 +88,9 @@ pub struct WorkItemRelation {
 /// Body of `GET /api/work-items/{id}/relations`: the item's parent, its
 /// sub-items by number and how many of them are done or cancelled, and
 /// its relations, oldest first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkItemRelations {
+    #[ts(type = "WorkItemLink | null")]
     pub parent: Option<WorkItemLink>,
     pub children: Vec<WorkItemLink>,
     pub children_done: u32,
@@ -97,14 +99,15 @@ pub struct WorkItemRelations {
 
 /// Body of `PUT /api/work-items/{id}/parent`: the parent's number, or
 /// `null` for none.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct SetWorkItemParentRequest {
+    #[ts(type = "number | null")]
     pub number: Option<i64>,
 }
 
 /// Body of `POST /api/work-items/{id}/relations`: how item `number`
 /// stands to this one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AddWorkRelationRequest {
     pub kind: WorkRelationKind,
     pub number: i64,

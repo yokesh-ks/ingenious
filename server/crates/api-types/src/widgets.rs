@@ -2,9 +2,10 @@
 //! or a stock price, as a typed result of the agent's `widget` tool.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// What the `widget` tool shows, in its result's `meta.widget`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Widget {
     /// A calculation, worked out on this machine.
@@ -28,7 +29,7 @@ pub enum Widget {
 
 /// Where weather and stock widgets get their data
 /// (`GET /api/settings/widgets`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WidgetSettings {
     /// Whether weather comes from Open-Meteo, which needs no key.
     pub weather: bool,
@@ -38,7 +39,7 @@ pub struct WidgetSettings {
 }
 
 /// A change to the widget settings (`PUT /api/settings/widgets`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveWidgetSettings {
     pub weather: bool,
     /// A new Alpha Vantage key; an empty one removes the saved key, and

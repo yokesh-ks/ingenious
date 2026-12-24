@@ -2,9 +2,10 @@
 //! widgets that chart live work data, and analytics shows trends.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// What a dashboard widget shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkWidgetKind {
     /// How many items there are and how many are still open.
@@ -20,7 +21,7 @@ pub enum WorkWidgetKind {
 }
 
 /// One widget on a dashboard, in its place in the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkWidget {
     /// Left empty on a new widget; the server gives it one.
     #[serde(default)]
@@ -28,11 +29,12 @@ pub struct WorkWidget {
     pub kind: WorkWidgetKind,
     /// The cycle a burn-up charts.
     #[serde(default)]
+    #[ts(type = "string | null")]
     pub cycle_id: Option<String>,
 }
 
 /// A named set of widgets.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkDashboard {
     pub id: String,
     pub name: String,
@@ -40,7 +42,7 @@ pub struct WorkDashboard {
 }
 
 /// Creates a dashboard, or saves its name and widgets in their order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveWorkDashboardRequest {
     pub name: String,
     #[serde(default)]
@@ -48,7 +50,7 @@ pub struct SaveWorkDashboardRequest {
 }
 
 /// How many items have one value, such as a state.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkBucket {
     /// The state or priority, as the API writes it.
     pub key: String,
@@ -56,7 +58,7 @@ pub struct WorkBucket {
 }
 
 /// One day of the created against finished trend.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkTrendPoint {
     /// The day, as YYYY-MM-DD in UTC.
     pub day: String,
@@ -66,7 +68,7 @@ pub struct WorkTrendPoint {
 }
 
 /// Counts and trends over all live work items.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkAnalytics {
     pub total: u32,
     /// Items not done or cancelled.
@@ -78,7 +80,7 @@ pub struct WorkAnalytics {
 }
 
 /// One day of a cycle's burn-up.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkBurnupPoint {
     /// The day, as YYYY-MM-DD in UTC.
     pub day: String,
@@ -89,7 +91,7 @@ pub struct WorkBurnupPoint {
 }
 
 /// A cycle's scope against finished items, day by day up to today.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkBurnup {
     pub cycle_id: String,
     pub name: String,

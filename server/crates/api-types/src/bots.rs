@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::{ApprovalMode, SessionModel};
 
 /// A bot on the roster (`GET /api/bots`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Bot {
     pub id: String,
     pub name: String,
@@ -27,7 +28,9 @@ pub struct Bot {
     pub state: String,
     /// The bot's chat session, once it has one.
     pub session_id: Option<String>,
+    #[ts(type = "number")]
     pub created_at: i64,
+    #[ts(type = "number")]
     pub updated_at: i64,
     /// Where the bot's commands run (#532): `container`, a Docker
     /// container that sleeps when idle, or `host`, this computer.
@@ -43,7 +46,7 @@ fn container() -> String {
 }
 
 /// Body of `POST /api/bots` and `PUT /api/bots/{id}`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveBot {
     pub name: String,
     #[serde(default)]
@@ -77,7 +80,7 @@ pub struct SaveBot {
 }
 
 /// Where bots' computers can run (`GET /api/bots/computers`, #532).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotComputers {
     /// Whether Docker answers here; without it a bot in a container cannot
     /// run commands, and never falls back to this computer.
@@ -85,12 +88,13 @@ pub struct BotComputers {
     /// The image a container uses when the bot names none.
     pub default_image: String,
     /// Minutes a container sleeps after, with no command run in it.
+    #[ts(type = "number")]
     pub idle_minutes: i64,
 }
 
 /// What a bot has learned (`GET /api/bots/{id}/memory`, #531): its profile
 /// of the user and the memory entries its sessions saved.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotMemory {
     /// What the bot knows about the user; its sessions are told it.
     pub profile: String,
@@ -99,14 +103,14 @@ pub struct BotMemory {
 }
 
 /// Body of `PUT /api/bots/{id}/profile`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveBotProfile {
     pub profile: String,
 }
 
 /// One of a bot's sessions whose messages match a search
 /// (`GET /api/bots/{id}/sessions/search?q=`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotSessionMatch {
     pub session_id: String,
     pub title: String,
@@ -114,11 +118,12 @@ pub struct BotSessionMatch {
     pub path: String,
     /// The words around the best match.
     pub excerpt: Vec<crate::ExcerptPart>,
+    #[ts(type = "number")]
     pub updated_at: i64,
 }
 
 /// An engine a bot can run on (`GET /api/bots/engines`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotEngine {
     pub id: String,
     pub name: String,
@@ -128,7 +133,7 @@ pub struct BotEngine {
 
 /// A responder rule (#521): a message that mentions `keyword` goes to
 /// bot `bot_id`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ResponderRule {
     pub keyword: String,
     pub bot_id: String,
@@ -137,7 +142,7 @@ pub struct ResponderRule {
 /// A bot channel (`GET /api/bot-channels`, PRD 2.0 §9, #521): a place such
 /// as Work or Personal with its own transcript, instructions, folder,
 /// roster and responder rules.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotChannel {
     pub id: String,
     pub name: String,
@@ -157,13 +162,16 @@ pub struct BotChannel {
     /// Whether bots take turns by themselves until one is done (#522).
     pub auto: bool,
     /// The most bot turns one message leads to, handoffs included.
+    #[ts(type = "number")]
     pub turn_limit: i64,
+    #[ts(type = "number")]
     pub created_at: i64,
+    #[ts(type = "number")]
     pub updated_at: i64,
 }
 
 /// Body of `POST /api/bot-channels` and `PUT /api/bot-channels/{id}`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveBotChannel {
     pub name: String,
     #[serde(default)]
@@ -184,13 +192,15 @@ pub struct SaveBotChannel {
     /// The most bot turns one message leads to, from 1 to 20; 6 when left
     /// out.
     #[serde(default)]
+    #[ts(type = "number | null")]
     pub turn_limit: Option<i64>,
 }
 
 /// A message in a channel's transcript
 /// (`GET /api/bot-channels/{id}/messages`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotChannelMessage {
+    #[ts(type = "number")]
     pub id: i64,
     /// `user`, `bot` or `notice`.
     pub author: String,
@@ -200,11 +210,12 @@ pub struct BotChannelMessage {
     pub text: String,
     /// The session the bot answered in, to follow or approve its work.
     pub session_id: Option<String>,
+    #[ts(type = "number")]
     pub created_at: i64,
 }
 
 /// Body of `POST /api/bot-channels/{id}/messages`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PostBotChannelMessage {
     pub text: String,
 }
@@ -212,7 +223,7 @@ pub struct PostBotChannelMessage {
 /// Body of `POST /api/bots/{id}/routines` (#523): a scheduled task that
 /// delivers `prompt` into the bot's chat. It runs with the bot's model and
 /// starts paused.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateBotRoutine {
     pub name: String,
     pub prompt: String,
@@ -222,7 +233,7 @@ pub struct CreateBotRoutine {
 /// A messaging gateway (#527): a platform account, such as a Telegram bot
 /// token, whose messages go to one bot. Each platform chat continues in
 /// its own session.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Gateway {
     pub id: String,
     /// `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`.
@@ -235,6 +246,7 @@ pub struct Gateway {
     pub account: String,
     /// The last problem reaching the platform, if any.
     pub status: Option<String>,
+    #[ts(type = "number")]
     pub created_at: i64,
     /// Who may message the bot: `pairing` (unknown senders get a code to
     /// approve) or `allowlist` (only paired senders).
@@ -249,7 +261,7 @@ pub struct Gateway {
 /// Body of `POST /api/gateways` and `PUT /api/gateways/{id}`. `token` is
 /// needed to create one and kept unchanged when left out of a change; it
 /// is never sent back.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SaveGateway {
     /// `telegram`, `discord`, `slack`, `email`, `whatsapp` or `signal`;
     /// only read when creating. Signal needs no token.
@@ -280,38 +292,43 @@ pub struct SaveGateway {
 }
 
 /// One platform chat a gateway answers, with the session it continues in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GatewayChat {
     pub chat: String,
     pub title: String,
     pub session_id: String,
+    #[ts(type = "number")]
     pub last_at: i64,
 }
 
 /// A person allowed to message a gateway's bot.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GatewaySender {
     /// The platform's id for them.
     pub sender: String,
     pub name: String,
+    #[ts(type = "number")]
     pub paired_at: i64,
 }
 
 /// A pairing code an unknown sender was given, waiting for approval: the
 /// sender sees the same code in their chat.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GatewayPairing {
     pub sender: String,
     pub name: String,
     pub code: String,
+    #[ts(type = "number")]
     pub created_at: i64,
 }
 
 /// One audited bot action (`GET /api/bots/{id}/audit`, #533).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BotAuditEntry {
+    #[ts(type = "number")]
     pub id: i64,
     /// The session it happened in; `None` for a message sent outside.
+    #[ts(type = "string | null")]
     pub session_id: Option<String>,
     /// `bot`, or `user` for an answer to an approval.
     pub actor: String,
@@ -323,5 +340,6 @@ pub struct BotAuditEntry {
     /// The call's arguments or the message, shortened.
     pub detail: String,
     /// Unix milliseconds.
+    #[ts(type = "number")]
     pub at: i64,
 }

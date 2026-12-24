@@ -2,11 +2,12 @@
 //! work items as `#12`.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::WorkItemLink;
 
 /// One page, with the work items its body mentions.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WikiPage {
     pub id: String,
     /// The page it sits under, or `null` at the top.
@@ -21,10 +22,11 @@ pub struct WikiPage {
     pub updated_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateWikiPageRequest {
     pub title: String,
     #[serde(default)]
+    #[ts(optional)]
     pub parent_id: Option<String>,
     #[serde(default)]
     pub body: String,
@@ -32,13 +34,16 @@ pub struct CreateWikiPageRequest {
 
 /// Changes to a page. A `null` `parent_id` moves it to the top; leaving
 /// it out keeps the page where it is.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, TS)]
 pub struct UpdateWikiPageRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub body: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "string | null")]
     pub parent_id: Option<Option<String>>,
 }
 

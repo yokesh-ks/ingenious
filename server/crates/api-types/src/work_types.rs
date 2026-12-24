@@ -1,9 +1,10 @@
 //! Work item types and their custom properties (PRD 2.0 §8.1, #485).
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// What a custom property holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkPropertyKind {
     Text,
@@ -41,7 +42,7 @@ impl WorkPropertyKind {
 }
 
 /// A custom property that every item of one type carries.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkItemProperty {
     pub id: String,
     /// The key of the type it belongs to.
@@ -54,7 +55,7 @@ pub struct WorkItemProperty {
 }
 
 /// A kind of work item, such as a task or a bug, with its properties.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WorkItemType {
     /// What items store as their `item_type`, such as `bug`.
     pub key: String,
@@ -65,13 +66,13 @@ pub struct WorkItemType {
 }
 
 /// Body of `POST /api/work-item-types`. The key is made from the name.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct CreateWorkItemTypeRequest {
     pub name: String,
 }
 
 /// Body of `POST /api/work-item-types/{key}/properties`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CreateWorkPropertyRequest {
     pub name: String,
     pub kind: WorkPropertyKind,
@@ -82,7 +83,7 @@ pub struct CreateWorkPropertyRequest {
 
 /// Keeps items whose custom property `property_id` has `value`, in any
 /// case. An empty value keeps items where the property is set at all.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct WorkPropertyFilter {
     pub property_id: String,
     pub value: String,
