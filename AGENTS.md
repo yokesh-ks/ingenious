@@ -5,10 +5,11 @@
 Ingenious is a web-native coding harness (Agent, web platform and
 board). The repository holds a working implementation: a Rust backend
 (`server/`) that runs an agent over a local project, and one shared
-Pure-Rust Dioxus UI for desktop and web in `apps/ui/` (Epic #615, ADR
-[0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md)),
-with the session view, workspace panel, and Trajectory and Statistics
-tabs. The earlier React web UI in `apps/web/` is removed (#636). It is
+UI for desktop and web. That UI is moving from the Dioxus app in
+`apps/ui/` to a brand new React app in `apps/web/` on shadcn/ui and the
+TanStack libraries (Epic #731, ADR
+[0035](docs/decisions/0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md));
+`apps/ui/` is removed once every screen is rebuilt (#773). It is
 pre-release. The PRD is Draft v2.0: Part I is
 Ingenious 2.0 (nine SideRail features, packages, and desktop, Android,
 Chrome extension and website surfaces, tracked by Epic #399 on the branch
@@ -137,7 +138,15 @@ working.
 
 ## Repository layout
 
-- `apps/ui/`: the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
+- `apps/web/`: the shared React UI (Epic #731, ADR
+  [0035](docs/decisions/0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md)):
+  React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui components owned
+  in `src/components/ui/`, and TanStack Router, Query, Table, Form and
+  Virtual. Its own npm project and lockfile. `npm run build`, `npm run
+  lint` (Oxlint), `npm run format:check` (Biome), `npm run typecheck`
+  and `npm test` (Vitest) are its checks. Views read text from
+  `locales/` by key and never write words in place.
+- `apps/ui/`: the Dioxus UI that `apps/web/` replaces; removed by #773. It is the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
   `tw_merge`, Lucide icons) that builds as both the desktop app and the
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
   target. `scripts/build-ui-web.sh` builds the web bundle into
@@ -511,8 +520,7 @@ For any meaningful engineering request, start with front-door triage:
 - **Debugging**: Use `systematic-debugging` for any bug, test or CI
   failure whose root cause is not yet known, before changing code.
 - **UI work**: `frontend-design`, `webapp-testing` and
-  `web-design-guidelines` still target the removed `apps/web/` (#636);
-  retargeting them to `apps/ui` is tracked in #721.
+  `web-design-guidelines` target the React app in `apps/web/` (#735).
 - **Codebase questions**: Use `code-graph` for structural questions
   (callers, dependency paths, how parts connect) that one search will not
   answer.
@@ -578,8 +586,8 @@ human gates is in [`docs/feature-delivery.md`](docs/feature-delivery.md).
 
 ## Development and validation
 
-`apps/ui` and `server` (both Cargo) have their own build, lint and test
-commands, listed below alongside the git hook tests and repo-hygiene
+`apps/web` (npm), `apps/ui` and `server` (both Cargo) have their own build,
+lint and test commands, listed below alongside the git hook tests and repo-hygiene
 checks. Do not claim a check ran unless its exact command was run after
 the last edit.
 
@@ -613,6 +621,9 @@ code. Change checks and patterns there only.
   (install with `cargo install --locked cargo-deny cargo-audit typos-cli`;
   `cargo install --locked cargo-nextest` makes the other checks run tests
   under nextest).
+- `cd apps/web && npm ci && npm run build && npm run lint && npm run
+  format:check && npm run typecheck && npm test` — build, lint, format
+  check, type check and test the React UI.
 - `cd server && cargo build --workspace` — build the Rust backend
   workspace.
 - `cd server && cargo clippy --workspace --all-targets` — lint the Rust
