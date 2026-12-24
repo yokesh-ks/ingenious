@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { UsagePage } from "@/features/usage/usage-page";
 
-export const Route = createFileRoute("/_app/usage")({
-  component: () => <Placeholder title={t("web.page.usage")} />,
-});
+export const Route = createFileRoute("/_app/usage")({ component: UsagePage });

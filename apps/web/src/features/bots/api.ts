@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { saveBlob } from "@/lib/save";
 import { hostKeys, useHost } from "@/host";
 import type {
   Bot,
@@ -160,11 +161,7 @@ export function useAudit(id: string) {
   });
   const download = async () => {
     const file = await host.download(`${botPath(id)}/audit/export`);
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = `bot-audit-${id}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    saveBlob(file, `bot-audit-${id}.csv`);
   };
   return { first, older, download };
 }

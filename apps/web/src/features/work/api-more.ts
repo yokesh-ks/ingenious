@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { saveBlob } from "@/lib/save";
 import { hostKeys, useHost } from "@/host";
 import type {
   Customer,
@@ -185,11 +186,7 @@ export function useTimesheet(range: Range) {
     /** Saves the timesheet as a CSV or Excel file. */
     download: async (format: "csv" | "xlsx") => {
       const file = await host.download(`/api/timesheet/export?${query}&format=${format}`);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = `timesheet-${range.from}-${range.to}.${format}`;
-      link.click();
-      URL.revokeObjectURL(link.href);
+      saveBlob(file, `timesheet-${range.from}-${range.to}.${format}`);
     },
     act: useMutation({
       mutationFn: (action: "submit" | "approve") =>
