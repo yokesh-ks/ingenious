@@ -6,6 +6,8 @@ export type ShellPrefs = {
   focus: boolean;
   workMinutes: number;
   breakMinutes: number;
+  /** Desktop notifications for approvals while the app is in the background. */
+  notifications: boolean;
 };
 
 const KEY = "ingenious-shell";
@@ -14,6 +16,7 @@ const DEFAULTS: ShellPrefs = {
   focus: false,
   workMinutes: 25,
   breakMinutes: 5,
+  notifications: true,
 };
 const listeners = new Set<() => void>();
 let current: ShellPrefs = read();
@@ -44,6 +47,9 @@ export function resetShellPrefs(): void {
   current = DEFAULTS;
   for (const listener of listeners) listener();
 }
+
+/** The saved choices, for code outside React. */
+export const shellPrefs = (): ShellPrefs => current;
 
 export function useShellPrefs(): ShellPrefs {
   return useSyncExternalStore(

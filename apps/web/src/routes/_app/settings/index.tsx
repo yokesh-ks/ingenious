@@ -1,7 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { DEFAULT_SETTINGS } from "@/features/settings/pages";
 
 export const Route = createFileRoute("/_app/settings/")({
-  component: () => <Placeholder title={t("web.page.settings")} />,
+  beforeLoad: () => {
+    throw redirect({
+      to: "/settings/$section",
+      params: { section: DEFAULT_SETTINGS },
+      replace: true,
+    });
+  },
 });
