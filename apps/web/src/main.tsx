@@ -1,7 +1,7 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HostProvider } from "./host";
+import { HostProvider, LiveProvider } from "./host";
 import { makeRouter } from "./router";
 import "./styles/globals.css";
 
@@ -13,7 +13,9 @@ const router = makeRouter();
 createRoot(root).render(
   <StrictMode>
     <HostProvider>
-      <RouterProvider router={router} />
+      <LiveProvider>
+        <RouterProvider router={router} />
+      </LiveProvider>
     </HostProvider>
   </StrictMode>,
 );

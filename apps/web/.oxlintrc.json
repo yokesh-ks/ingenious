@@ -26,7 +26,8 @@
       {
         "allow": ["**/*.css", "@testing-library/jest-dom/vitest", "@fontsource-variable/*"]
       }
-    ]
+    ],
+    "unicorn/prefer-add-event-listener": "off"
   },
   "ignorePatterns": ["dist", "node_modules", "src/protocol/generated", "src/routeTree.gen.ts"]
 }
