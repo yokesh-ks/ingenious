@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { number, t } from "@/i18n";
 import type { WorkItem, WorkItemPriority, WorkItemState, WorkRelationKind } from "@/protocol";
 import { PRIORITIES, STATES, useItemActions, useRelations } from "./api";
+import { ItemCustomers, ItemSessions, ItemTime } from "./item-extras";
 import { numberLabel, parseNumber, priorityLabel, relationLabel, stateLabel } from "./labels";
 
 const KINDS: WorkRelationKind[] = [
@@ -319,6 +320,9 @@ function ItemFields({
           </span>
         </Field>
         <Relations item={item} />
+        <ItemSessions item={item} />
+        <ItemTime item={item} />
+        <ItemCustomers item={item} />
         <div className="flex gap-2 border-t border-line pt-4">
           <Button
             variant="outline"
