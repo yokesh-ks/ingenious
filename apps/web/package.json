@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "i18n:check": "node scripts/i18n-check.mjs",
-    "i18n:coverage": "node scripts/i18n-check.mjs --coverage"
+    "i18n:coverage": "node scripts/i18n-check.mjs --coverage",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -52,6 +53,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/router-plugin": "^1.170.3",
     "@testing-library/jest-dom": "^8.0.0",
