@@ -1,10 +1,16 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
+import { HostProvider } from "@/host";
 import { makeRouter } from "@/router";
+import { fakeHost } from "@/test/fake-host";
 
 async function open(path: string) {
   const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
-  render(<RouterProvider router={router} />);
+  render(
+    <HostProvider client={fakeHost().client()}>
+      <RouterProvider router={router} />
+    </HostProvider>,
+  );
   await router.load();
   return router;
 }
