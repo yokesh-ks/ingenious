@@ -751,7 +751,7 @@ mod tests {
         let o = HostOptions::resolve(
             4100,
             "ingenious.db",
-            Path::new("apps/ui/dist"),
+            Path::new("apps/web/dist"),
             false,
             Some(Path::new("skills")),
             Path::new("/data"),

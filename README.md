@@ -10,6 +10,14 @@ changes, and commit them.
 
 Part of the [InGeniousClan](https://www.ingeniousclan.com/) ecosystem.
 
+## Run it
+
+- `./dev-start.sh` starts the host and the React app's Vite dev server
+  with hot reload, and opens it in your browser.
+- `scripts/build-ui-web.sh` builds the React app into `apps/web/dist`.
+- `cd server && cargo run --bin ingenious-server` then serves that bundle
+  and the API on <http://127.0.0.1:3000>, deep links included.
+
 ## Show an agent in your own app
 
 The host streams each agent run over the

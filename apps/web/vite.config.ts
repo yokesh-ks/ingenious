@@ -27,6 +27,8 @@ export default defineConfig({
       "/api": { target: host, ws: true },
       "/ws": { target: host.replace(/^http/, "ws"), ws: true },
       "/preview": { target: host, ws: true },
+      // Artifact pages; a pattern, so client routes such as /artifacts stay here.
+      "^/a/": { target: host },
     },
   },
   build: { outDir: "dist", sourcemap: true },

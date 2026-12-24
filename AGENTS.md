@@ -146,13 +146,14 @@ working.
   lint` (Oxlint), `npm run format:check` (Biome), `npm run typecheck`
   and `npm test` (Vitest) are its checks. Views read text from
   `locales/` by key and never write words in place.
+  `scripts/build-ui-web.sh` builds it into `apps/web/dist`, which
+  `ingenious-server` serves by default with a history fallback for client
+  routes, and `./dev-start.sh` runs the host with the Vite dev server for
+  hot reload.
 - `apps/ui/`: the Dioxus UI that `apps/web/` replaces; removed by #773. It is the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
   `tw_merge`, Lucide icons) that builds as both the desktop app and the
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
-  target. `scripts/build-ui-web.sh` builds the web bundle into
-  `apps/ui/dist`, which `ingenious-server` serves by default, and
-  `./dev-start.sh` runs the host with `dx serve` for hot reload
-  (`--desktop` for the desktop app). `scripts/build-ui-desktop.sh` builds
+  target. `scripts/build-ui-desktop.sh` builds
   the desktop app with the host beside it; the app starts that host with
   `--no-ui` when none answers. It replaced the earlier React web UI in
   `apps/web/` feature by feature (Epic #615, ADR
