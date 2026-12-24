@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { ArtifactsPage } from "@/features/artifacts/artifacts-page";
 
-export const Route = createFileRoute("/_app/artifacts")({
-  component: () => <Placeholder title={t("web.page.artifacts")} />,
-});
+export const Route = createFileRoute("/_app/artifacts")({ component: ArtifactsPage });
