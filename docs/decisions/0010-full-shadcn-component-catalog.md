@@ -3,6 +3,7 @@
 Forge is now Ingenious; see ADR 0016.
 
 - **Status:** Superseded by 0025
+- **Note:** ADR 0035 brings React and shadcn back in `apps/web/`; Biome now only formats and Oxlint lints.
 - **Date:** 2026-11-06
 - **PRD:** §8 Architecture (Frontend: React and TypeScript SPA)
 

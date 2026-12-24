@@ -32,7 +32,7 @@ new ADR that supersedes the old one. See
 | [0022](0022-write-slide-decks-with-a-dependency-free-node-script.md) | Write slide decks with a dependency-free Node script | Proposed | 2026-12-15 |
 | [0023](0023-run-remote-sessions-on-an-ingenious-server-over-an-ssh-tunnel.md) | Run remote sessions on an Ingenious server over an SSH tunnel | Proposed | 2026-12-16 |
 | [0024](0024-reach-the-users-browser-over-cdp-with-a-tab-allow-list.md) | Reach the user's browser over the DevTools Protocol with a tab allow-list | Proposed | 2026-12-16 |
-| [0025](0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md) | Build desktop and web from one Dioxus UI with vendored Rust/UI | Proposed | 2026-12-16 |
+| [0025](0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md) | Build desktop and web from one Dioxus UI with vendored Rust/UI | Superseded by 0035 | 2026-12-16 |
 | [0026](0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md) | Localize every surface from one JSON catalogue with English fallback | Proposed | 2026-12-16 |
 | [0027](0027-draw-document-previews-on-the-host-with-hayro-and-calamine.md) | Draw document previews on the host with hayro and calamine | Proposed | 2026-12-16 |
 | [0028](0028-keep-secrets-in-the-os-keychain-with-the-encrypted-store-as-fallback.md) | Keep secrets in the OS keychain with the encrypted store as fallback | Proposed | 2026-12-17 |
@@ -42,3 +42,4 @@ new ADR that supersedes the old one. See
 | [0032](0032-build-the-website-with-astro-static-pages-and-the-shared-tokens.md) | Build the website with Astro static pages and the shared tokens | Proposed | 2026-12-17 |
 | [0033](0033-build-the-android-app-with-compose-on-a-plain-kotlin-core.md) | Build the Android app with Compose on a plain Kotlin core | Proposed | 2026-12-18 |
 | [0034](0034-render-the-docs-route-with-fumadocs.md) | Render the /docs route with Fumadocs | Proposed | 2026-12-19 |
+| [0035](0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md) | Build desktop and web from one React UI on shadcn and TanStack | Proposed | 2026-12-24 |
