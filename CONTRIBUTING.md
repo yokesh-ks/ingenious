@@ -26,14 +26,11 @@ Application code needs two toolchains, installed separately for now (
 
 - **Rust** (stable toolchain, e.g. via [rustup](https://rustup.rs)) to
   build the backend: `cd server && cargo build --workspace`.
-- **The Dioxus CLI** (`cargo install dioxus-cli --version 0.7.9 --locked`)
-  and the `wasm32-unknown-unknown` target to build the web UI:
-  `scripts/build-ui-web.sh`. The release build runs `wasm-opt`, which the
-  CLI downloads on first use; `UI_PROFILE=debug scripts/build-ui-web.sh`
-  makes a quicker unoptimised bundle without it.
+- **Node.js 22 or newer** with npm to build the React UI in `apps/web`:
+  `scripts/build-ui-web.sh` (it runs `npm ci` the first time).
 
 Run the server against the built UI with
-`cd server && cargo run --bin ingenious-server -- --static-dir ../apps/ui/dist`,
+`cd server && cargo run --bin ingenious-server -- --static-dir ../apps/web/dist`,
 or run `./dev-start.sh` for the host and the UI with hot reload.
 
 ## How work flows

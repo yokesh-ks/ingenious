@@ -138,7 +138,7 @@ struct Args {
 
     /// Directory holding the built web UI bundle (index.html and assets),
     /// as scripts/build-ui-web.sh writes it
-    #[arg(long, default_value = "apps/ui/dist", global = true)]
+    #[arg(long, default_value = "apps/web/dist", global = true)]
     static_dir: PathBuf,
 
     /// Serve only the API and socket, with no web UI bundle. The desktop
