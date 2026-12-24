@@ -42,7 +42,8 @@ Read before planning, every time:
   token names you may use.
 - `docs/design/components/<Name>/README.md` (and `preview.html`) for every
   component the screen will include.
-- ADRs 0002, 0009, 0010, 0011 and 0013 in `docs/decisions/`.
+- ADR 0035 in `docs/decisions/` (React, shadcn/ui and TanStack), and
+  ADRs 0002, 0009, 0010 and 0013 for the ideas it brings back.
 
 If the story or user gives a visual direction, it wins over your habits,
 but not over the design system. If the two conflict, stop and ask.
@@ -130,7 +131,7 @@ These three steps are part of this skill, not follow-ups for someone else.
 1. Run the web checks:
 
    ```bash
-   cd apps/web && npx biome check . && npm test && npm run build
+   cd apps/web && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
    ```
 
 2. Review each changed `.tsx` file against this list, line by line, and
@@ -143,7 +144,9 @@ These three steps are part of this skill, not follow-ups for someone else.
    - the ARIA role matches the design-system spec, and status is never
      shown by colour alone;
    - text can wrap or truncate with a title at the narrowest width;
-   - no file in `components/ui/` was edited by hand.
+   - no file in `components/ui/` was edited by hand;
+   - host data comes through TanStack Query hooks and every table uses
+     the shared data table in `components/data-table/`.
 
    For a full audit against the live Web Interface Guidelines as well, run
    the `web-design-guidelines` skill; it is recommended, not required.
@@ -157,7 +160,7 @@ says "Not done" and why; it is never left out.
 ```markdown
 **Design plan:** <path to the plan>, plus its job, states and spec match in 3–5 lines.
 **Rendered check:** <what you looked at, in which themes and widths> | Not checked rendered: <checklist for the user>
-**Checks:** <biome, test, build commands with their result lines>
+**Checks:** <lint (Oxlint), format check (Biome), type check, test and build commands with their result lines>
 **Hand-off review:** <one line per step-6 item: pass, or file:line and fix>
 **Files:** <each file added or changed>
 **Departures from the design system:** <each one with the reason, or "None">
