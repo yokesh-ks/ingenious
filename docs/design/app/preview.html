@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingenious app design preview</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { margin: 0; background: #888; font-family: var(--font-sans); font-size: var(--text-base); }
+  .frame { display: grid; grid-template-columns: var(--rail-width) 260px 1fr 340px; height: 640px; margin: 24px; border-radius: var(--radius-xl); overflow: hidden; background: var(--ground); color: var(--ink); box-shadow: var(--shadow-overlay); }
+  .rail { background: var(--rail); color: var(--on-rail-muted); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; font-size: 10px; }
+  .rail a { width: 52px; padding: 6px 0; border-radius: var(--radius-md); text-align: center; color: inherit; text-decoration: none; }
+  .rail a.on { background: var(--rail-raised); color: var(--on-rail); }
+  .rail svg { display: block; margin: 0 auto 3px; }
+  .list { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .list h2, .main h2 { font-size: var(--text-lg); font-weight: 560; margin: 0; }
+  .list header { padding: 14px 16px 10px; }
+  .row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; height: 44px; padding: 0 12px 0 13px; border-left: 3px solid transparent; font-size: var(--text-sm); }
+  .row.live { border-color: var(--live); } .row.decide { border-color: var(--decide); } .row.done { border-color: var(--done); } .row.fault { border-color: var(--fault); }
+  .row.sel { background: var(--cobalt-wash); }
+  .row small { color: var(--ink-muted); display: block; }
+  .tag { font-size: var(--text-xs); padding: 1px 6px; border-radius: var(--radius-sm); }
+  .tag.decide { background: var(--decide-wash); color: var(--decide); } .tag.live { background: var(--live-wash); color: var(--live); }
+  .tag.done { background: var(--done-wash); color: var(--done); } .tag.fault { background: var(--fault-wash); color: var(--fault); }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .top { height: var(--topbar-height); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--ink-muted); font-size: var(--text-sm); }
+  .top .palette { margin-left: auto; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px 10px; background: var(--surface); min-width: 220px; }
+  kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 4px; }
+  .transcript { flex: 1; overflow: hidden; padding: 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .turn { max-width: 68ch; font-size: var(--text-md); line-height: var(--leading-prose); }
+  .turn.you { align-self: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 14px; }
+  .tool { border: 1px solid var(--line); border-left: 3px solid var(--done); border-radius: var(--radius-md); background: var(--surface); padding: 8px 12px; font-size: var(--text-sm); max-width: 68ch; }
+  .tool code { font-family: var(--font-mono); font-size: 12px; }
+  .gate { border: 1px solid var(--decide); background: var(--decide-wash); border-radius: var(--radius-lg); padding: 12px 14px; max-width: 68ch; }
+  .gate p { margin: 0 0 10px; }
+  .btn { font: inherit; font-size: var(--text-sm); border-radius: var(--radius-md); padding: 5px 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+  .btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: var(--on-cobalt); }
+  .composer { margin: 0 28px 20px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); padding: 10px 12px; color: var(--ink-muted); display: flex; justify-content: space-between; }
+  .side { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; }
+  .tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
+  .tabs span { padding: 6px 10px; color: var(--ink-muted); } .tabs span.on { color: var(--ink); box-shadow: inset 0 -2px var(--cobalt); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  th { text-align: left; font-weight: 560; color: var(--ink-muted); height: 32px; border-bottom: 1px solid var(--line); padding: 0 10px; }
+  td { height: 32px; border-bottom: 1px solid var(--line); padding: 0 10px; }
+  td.n { font-variant-numeric: tabular-nums; text-align: right; }
+  .matrix { display: grid; grid-template-columns: repeat(5, 3px); gap: 1.5px; }
+  .matrix i { width: 3px; height: 3px; border-radius: 1px; background: currentColor; opacity: .18; }
+  .matrix i.o { opacity: 1; }
+  .live .matrix { color: var(--live); } .decide .matrix { color: var(--decide); } .done .matrix { color: var(--done); } .fault .matrix { color: var(--fault); }
+  @media (prefers-reduced-motion: no-preference) { .live .matrix i.o { animation: blink 1.2s infinite steps(2); } }
+  @keyframes blink { 50% { opacity: .35; } }
+  .caption { color: #fff; margin: 24px 24px -12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<template id="screen">
+  <div class="frame">
+    <nav class="rail" aria-label="Features">
+      <a class="on" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>Work</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 14h.01M15 14h.01"/></svg>Bots</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Scheduled</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>Artifacts</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v12M18 15V9a3 3 0 0 0-3-3h-4"/></svg>Reviewer</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>Usage</a>
+      <a href="#" style="margin-top:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 4.6V4.5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.2a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.1.8z"/></svg>Settings</a>
+    </nav>
+    <aside class="list">
+      <header><h2>Chats</h2></header>
+      <div class="row decide sel"><span class="matrix"></span><div>Fix the flaky pairing test<small>Builder · ingenious</small></div><span class="tag decide">Needs you</span></div>
+      <div class="row live"><span class="matrix"></span><div>Rebuild the settings forms<small>Builder · ingenious</small></div><span class="tag live">Working</span></div>
+      <div class="row live"><span class="matrix"></span><div>Summarise this week's reviews<small>Reviewer</small></div><span class="tag live">Working</span></div>
+      <div class="row done"><span class="matrix"></span><div>Draft the Tamil catalogue<small>Translator · locales</small></div><span class="tag done">Done</span></div>
+      <div class="row fault"><span class="matrix"></span><div>Upgrade the model catalogue<small>Builder · server</small></div><span class="tag fault">Failed</span></div>
+    </aside>
+    <main class="main">
+      <div class="top">ingenious / Fix the flaky pairing test<span class="palette">Search or run a command <kbd>⌘K</kbd></span><span aria-label="Inbox, 2 waiting">Inbox 2</span></div>
+      <div class="transcript">
+        <div class="turn you">The pairing test fails about one run in five. Find out why and fix it.</div>
+        <div class="turn">The test reads the pairing code before the host has stored it. I'll make the test wait for the stored event instead of sleeping.</div>
+        <div class="tool"><strong>Ran</strong> <code>cargo test -p services pairing</code> · 1 failed of 14</div>
+        <div class="tool" style="border-left-color:var(--done)"><strong>Edited</strong> <code>server/crates/services/tests/pairing.rs</code> +12 −4</div>
+        <div class="gate"><p><strong>Builder wants to run</strong> <code style="font-family:var(--font-mono);font-size:12px">cargo test --workspace</code> outside the sandbox.</p><button class="btn primary">Allow once</button> <button class="btn">Deny</button></div>
+      </div>
+      <div class="composer">Ask Builder to change something <kbd>↵</kbd></div>
+    </main>
+    <aside class="side">
+      <div class="tabs"><span class="on">Changes</span><span>Files</span><span>Terminal</span><span>Usage</span></div>
+      <table>
+        <thead><tr><th>File</th><th style="text-align:right">Added</th><th style="text-align:right">Removed</th></tr></thead>
+        <tbody>
+          <tr><td>tests/pairing.rs</td><td class="n" style="color:var(--added)">12</td><td class="n" style="color:var(--removed)">4</td></tr>
+          <tr><td>src/pairing.rs</td><td class="n" style="color:var(--added)">3</td><td class="n" style="color:var(--removed)">1</td></tr>
+          <tr><td>Cargo.lock</td><td class="n" style="color:var(--added)">0</td><td class="n" style="color:var(--removed)">0</td></tr>
+        </tbody>
+      </table>
+    </aside>
+  </div>
+</template>
+<p class="caption">Light</p><div data-theme="light" id="light"></div>
+<p class="caption">Dark</p><div data-theme="dark" id="dark"></div>
+<script>
+  const pattern = [0,1,0,1,0, 1,0,1,0,1, 0,1,1,1,0, 1,0,1,0,1, 0,1,0,1,0];
+  for (const id of ["light", "dark"]) {
+    const host = document.getElementById(id);
+    host.append(document.getElementById("screen").content.cloneNode(true));
+  }
+  for (const m of document.querySelectorAll(".matrix")) {
+    m.setAttribute("aria-hidden", "true");
+    for (const on of pattern) { const i = document.createElement("i"); if (on) i.className = "o"; m.append(i); }
+  }
+</script>
+</body>
+</html>
