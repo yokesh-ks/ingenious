@@ -1,5 +1,6 @@
-import { FolderTree, GitCompare, Globe, Microscope, Search } from "lucide-react";
+import { FolderTree, GitCompare, Globe, Microscope, Search, SquareTerminal } from "lucide-react";
 import { useState } from "react";
+import { TerminalTabs } from "../terminal/terminal-tabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/i18n";
 import { BrowserView } from "./browser";
@@ -9,7 +10,7 @@ import { Inspect } from "./inspect";
 import { FileSearch } from "./search";
 import { FileTree } from "./tree";
 
-export type WorkspaceTab = "files" | "search" | "changes" | "browser" | "inspect";
+export type WorkspaceTab = "files" | "search" | "changes" | "terminal" | "browser" | "inspect";
 
 /**
  * The workspace panel beside a session: its files, a search of their text,
@@ -26,6 +27,8 @@ export function WorkspacePanel({
 }) {
   const [tab, setTab] = useState<WorkspaceTab>("files");
   const [open, setOpen] = useState<{ path: string; line?: number } | null>(null);
+  // The terminals start the first time their tab opens, then stay while the panel does.
+  const [terminals, setTerminals] = useState(false);
   const openFile = (path: string, line?: number) => {
     setOpen({ path, line });
     setTab("files");
@@ -37,7 +40,10 @@ export function WorkspacePanel({
     >
       <Tabs
         value={tab}
-        onValueChange={(v) => setTab(v as WorkspaceTab)}
+        onValueChange={(v) => {
+          setTab(v as WorkspaceTab);
+          if (v === "terminal") setTerminals(true);
+        }}
         className="flex min-h-0 flex-1 flex-col gap-0"
       >
         <TabsList className="m-2 self-start">
@@ -52,6 +58,10 @@ export function WorkspacePanel({
           <TabsTrigger value="changes" className="gap-1.5">
             <GitCompare aria-hidden className="size-3.5" />
             {t("workspace.tab.changes")}
+          </TabsTrigger>
+          <TabsTrigger value="terminal" className="gap-1.5">
+            <SquareTerminal aria-hidden className="size-3.5" />
+            {t("workspacePanel.tab.terminal")}
           </TabsTrigger>
           <TabsTrigger value="browser" className="gap-1.5">
             <Globe aria-hidden className={browser.using ? "size-3.5 text-live" : "size-3.5"} />
@@ -75,6 +85,16 @@ export function WorkspacePanel({
         <TabsContent value="changes" className="flex min-h-0 flex-col border-t border-line">
           <Changes base={base} />
         </TabsContent>
+        {terminals && (
+          <TabsContent
+            value="terminal"
+            forceMount
+            hidden={tab !== "terminal"}
+            className="flex min-h-0 flex-col border-t border-line"
+          >
+            <TerminalTabs base={base} />
+          </TabsContent>
+        )}
         <TabsContent value="browser" className="flex min-h-0 flex-col border-t border-line">
           <BrowserView
             sessionId={sessionId}
