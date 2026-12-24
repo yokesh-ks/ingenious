@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { t } from "@/i18n";
-import { Placeholder } from "@/routes/-placeholder";
+import { WorkSubPage } from "@/features/work/work-page";
 
 export const Route = createFileRoute("/_app/work/$page")({
   component: function Page() {
-    const params = Route.useParams();
-    return <Placeholder title={t("web.page.work")} params={params} />;
+    const { page } = Route.useParams();
+    return <WorkSubPage page={page} />;
   },
 });
