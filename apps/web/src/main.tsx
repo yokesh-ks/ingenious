@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HostProvider, LiveProvider } from "./host";
 import { initialLanguage, setLanguage } from "./i18n";
+import { PlatformProvider } from "./platform";
 import { makeRouter } from "./router";
 import "./styles/globals.css";
 
@@ -14,10 +15,12 @@ await setLanguage(initialLanguage(), false);
 
 createRoot(root).render(
   <StrictMode>
-    <HostProvider>
-      <LiveProvider>
-        <RouterProvider router={router} />
-      </LiveProvider>
-    </HostProvider>
+    <PlatformProvider>
+      <HostProvider>
+        <LiveProvider>
+          <RouterProvider router={router} />
+        </LiveProvider>
+      </HostProvider>
+    </PlatformProvider>
   </StrictMode>,
 );
