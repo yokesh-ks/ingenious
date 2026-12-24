@@ -27,9 +27,12 @@ export function useLiveSession(sessionId: string, options: { shared?: boolean } 
   const [loaded, setLoaded] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // A copy of the raw log for views that fold it themselves.
+  const [log, setLog] = useState<SessionEnvelope[]>([]);
 
   const ingest = useCallback((events: SessionEnvelope[]) => {
     const merged = store.current.merge(events);
+    if (merged.type !== "nothing") setLog([...store.current.events]);
     if (merged.type === "appended") {
       dispatch({ kind: "events", events: store.current.events.slice(merged.from) });
     } else if (merged.type === "inserted") {
@@ -131,6 +134,8 @@ export function useLiveSession(sessionId: string, options: { shared?: boolean } 
   return {
     sessionId,
     state,
+    /** The loaded part of the raw log, in order. */
+    events: log,
     loaded,
     hasOlder,
     loadingOlder,
