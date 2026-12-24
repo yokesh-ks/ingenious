@@ -29,6 +29,13 @@ run notice sh "$root/scripts/check-notice.sh"
 run links node "$root/scripts/check-links.mjs"
 run prd-names sh "$root/scripts/check-prd-names.sh"
 run names sh "$root/scripts/check-names.sh"
+if command -v npm >/dev/null 2>&1; then
+	run web sh "$root/scripts/check-web.sh"
+else
+	echo "== web"
+	echo "skipped: npm is not installed"
+	echo
+fi
 if command -v cargo >/dev/null 2>&1; then
 	run ui sh "$root/scripts/check-ui.sh"
 	run rust sh "$root/scripts/check-rust.sh"
