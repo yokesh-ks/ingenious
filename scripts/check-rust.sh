@@ -28,12 +28,12 @@ have() {
 }
 
 if have cargo-deny "cargo deny"; then
-	for workspace in server apps/ui; do
+	for workspace in server apps/ui apps/desktop; do
 		cargo deny --manifest-path "$root/$workspace/Cargo.toml" check
 	done
 fi
 if have cargo-audit "cargo audit"; then
-	for workspace in server apps/ui; do
+	for workspace in server apps/ui apps/desktop; do
 		(cd "$root/$workspace" && cargo audit)
 	done
 fi

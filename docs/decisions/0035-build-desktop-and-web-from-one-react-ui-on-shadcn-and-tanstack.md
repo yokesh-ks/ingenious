@@ -42,7 +42,7 @@ they are. Only the presentation layer changes.
   Prettier.
 - **Text:** views read the shared `locales/*.json` catalogue by key with
   English fallback, as ADR 0026 requires.
-- **Desktop shell:** chosen in its own ADR when #770 starts.
+- **Desktop shell:** Tauri, recorded in ADR 0036 (#770).
 
 ## Alternatives considered
 

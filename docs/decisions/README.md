@@ -43,3 +43,4 @@ new ADR that supersedes the old one. See
 | [0033](0033-build-the-android-app-with-compose-on-a-plain-kotlin-core.md) | Build the Android app with Compose on a plain Kotlin core | Proposed | 2026-12-18 |
 | [0034](0034-render-the-docs-route-with-fumadocs.md) | Render the /docs route with Fumadocs | Proposed | 2026-12-19 |
 | [0035](0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md) | Build desktop and web from one React UI on shadcn and TanStack | Proposed | 2026-12-24 |
+| [0036](0036-run-the-desktop-app-in-a-tauri-shell.md) | Run the desktop app in a Tauri shell | Proposed | 2026-12-25 |

@@ -1,7 +1,7 @@
-# Desktop installers for macOS, Windows and Linux (PRD 2.0 §2, issue #578).
-# Each platform runs scripts/bundle-ui-desktop.sh, which bundles the Dioxus
-# desktop app with `dx bundle` and the host binary inside it, and uploads
-# the installers as a workflow artefact.
+# Desktop installers for macOS, Windows and Linux (PRD 2.0 §2, #578, #770).
+# Each platform runs scripts/bundle-desktop.sh, which bundles the React UI
+# and the host binary into the Tauri shell with `cargo tauri build`
+# (ADR 0036), and uploads the installers as a workflow artefact.
 #
 # The builds are not code-signed yet, so every file name says "unsigned";
 # macOS and Windows warn before opening them.
@@ -53,11 +53,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libxdo-dev libdbus-1-dev
-      - run: cargo install dioxus-cli --version 0.7.9 --locked
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: cargo install tauri-cli --version "^2" --locked
       - name: Bundle
         shell: bash
-        run: scripts/bundle-ui-desktop.sh ${{ matrix.label }}
+        run: scripts/bundle-desktop.sh ${{ matrix.label }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ingenious-desktop-${{ matrix.label }}-unsigned

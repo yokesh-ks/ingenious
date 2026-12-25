@@ -1,5 +1,6 @@
-# cargo-deny settings for both Rust workspaces (server/ and apps/ui/),
-# run by scripts/check-rust.sh and the rust-quality CI job (Issue #637).
+# cargo-deny settings for the Rust workspaces (server/, apps/desktop/ and
+# apps/ui/), run by scripts/check-rust.sh and the rust-quality CI job
+# (Issue #637).
 # The licence list is what Principle V allows in a dependency: permissive
 # licences that are compatible with Apache-2.0 distribution.
 

@@ -29,8 +29,8 @@ CI runner.
 | Transcript: first draw of 10,000 items          | 38.5 ms | 1,000 ms |
 | Transcript: rows in the page                    | 23      | 80       |
 | Transcript: one more streamed item              | 12.3 ms | 150 ms   |
-| File tree: build 20,000 rows                    | 9.5 ms  | 300 ms   |
-| File tree: first draw of 20,000 rows            | 62 ms | 1,000 ms |
+| File tree: build 20,000 rows                    | 8.6 ms  | 300 ms   |
+| File tree: first draw of 20,000 rows            | 62 ms   | 1,000 ms |
 | File tree: rows in the page                     | 37      | 80       |
-| Terminal: gather and write 10,000 lines         | 2.9 ms  | 200 ms   |
+| Terminal: gather and write 10,000 lines         | 2 ms    | 200 ms   |
 | Terminal: writes per frame while flooding       | 1       | 1        |

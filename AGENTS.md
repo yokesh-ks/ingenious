@@ -151,6 +151,14 @@ working.
   routes, and `./dev-start.sh` runs the host with the Vite dev server for
   hot reload. `npm run perf` checks the performance limits recorded in
   `apps/web/PERFORMANCE.md`, and no view talks to the host while it renders.
+- `apps/desktop/`: the desktop app, a Tauri 2 shell around the React UI
+  (#770, ADR
+  [0036](docs/decisions/0036-run-the-desktop-app-in-a-tauri-shell.md)); a
+  Rust crate with its own workspace and lockfile. It uses a host already
+  answering on `INGENIOUS_HOST` (default `http://127.0.0.1:3000`) or
+  starts the bundled `ingenious-server` with the bundled UI, then opens
+  the window on the host. `scripts/check-desktop.sh` checks it and
+  `scripts/bundle-desktop.sh` makes the installers.
 - `apps/ui/`: the Dioxus UI that `apps/web/` replaces; removed by #773. It is the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
   `tw_merge`, Lucide icons) that builds as both the desktop app and the
   web app; a Cargo workspace whose `app/` crate `dx` builds for each
