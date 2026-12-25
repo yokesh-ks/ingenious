@@ -1,7 +1,9 @@
-# Build checks for the shipped code: the Rust server, the React UI and the
-# Dioxus UI, plus supply-chain and spelling checks. All logic lives in
+# Build checks for the shipped code: the Rust server, the React UI, the
+# Tauri desktop shell and the Dioxus UI, plus supply-chain and spelling
+# checks. All logic lives in
 # scripts/check-server.sh, scripts/check-rust.sh, scripts/check-ui.sh,
-# scripts/check-web.sh, scripts/check-agent-sdk.sh, scripts/check-extension.sh,
+# scripts/check-web.sh, scripts/check-desktop.sh,
+# scripts/check-agent-sdk.sh, scripts/check-extension.sh,
 # scripts/check-website.sh and scripts/check-android.sh.
 # Uses the Rust and Node toolchains preinstalled on the runner.
 #
@@ -28,6 +30,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       ui: ${{ steps.filter.outputs.ui }}
       web: ${{ steps.filter.outputs.web }}
+      desktop: ${{ steps.filter.outputs.desktop }}
       agent-sdk: ${{ steps.filter.outputs.agent-sdk }}
       extension: ${{ steps.filter.outputs.extension }}
       website: ${{ steps.filter.outputs.website }}
@@ -64,6 +67,11 @@ jobs:
               - "docs/design/app/**"
               - "scripts/check-web.sh"
               - ".github/workflows/build.yml"
+            desktop:
+              - "apps/desktop/**"
+              - "server/crates/utils/**"
+              - "scripts/check-desktop.sh"
+              - "scripts/stage-desktop.sh"
             agent-sdk:
               - "packages/agent-sdk-js/**"
               - "docs/protocol/agent-events.schema.json"
@@ -131,6 +139,20 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web
       - run: scripts/check-web.sh --e2e
+
+  desktop:
+    name: desktop
+    needs: paths-filter
+    if: needs.paths-filter.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install the desktop webview libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: scripts/check-desktop.sh
 
   agent-sdk:
     name: agent-sdk

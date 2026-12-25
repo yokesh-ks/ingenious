@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ingenious</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+      main { max-width: 26rem; padding: 2rem; text-align: center; }
+      img { width: 56px; height: 56px; }
+      p { line-height: 1.5; opacity: 0.8; }
+      code { font-size: 0.9em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="icon.png" alt="" />
+      <h1 id="title">Starting Ingenious</h1>
+      <p id="detail">Starting the host on this machine.</p>
+    </main>
+    <script>
+      // The shell opens this page while it starts the host, and again with
+      // ?problem=… when the host cannot start.
+      const problem = new URLSearchParams(location.search).get("problem");
+      if (problem) {
+        document.getElementById("title").textContent = "Ingenious could not start its host";
+        document.getElementById("detail").textContent =
+          problem === "missing"
+            ? "No ingenious-server was found beside the app or on your PATH. Reinstall the app, or set INGENIOUS_SERVER_BIN to the host binary."
+            : "The host did not answer in time. Check that nothing else uses its port, then open the app again.";
+      }
+    </script>
+  </body>
+</html>

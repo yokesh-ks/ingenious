@@ -47,7 +47,7 @@ describe("platform", () => {
 
   it("keeps browser and desktop APIs out of views", () => {
     const banned =
-      /\bnavigator\.clipboard\b|\bnew Notification\b|\bwindow\.open\(|__INGENIOUS_DESKTOP__/;
+      /\bnavigator\.clipboard\b|\bnew Notification\b|\bwindow\.open\(|__INGENIOUS_DESKTOP__|@tauri-apps\//;
     const offenders = files(src)
       .filter((file) => banned.test(readFileSync(file, "utf8")))
       .map((file) => relative(src, file));

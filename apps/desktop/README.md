@@ -1,21 +1,36 @@
-# apps/desktop — moved into apps/ui
+# apps/desktop: the Ingenious desktop app
 
-The desktop app is no longer a separate shell around the web UI. Ingenious
-2.0 builds the desktop and the web app from one Dioxus crate in `apps/ui`
-(PRD 2.0 §2, ADR 0025), and #634 replaced the shell this folder was kept
-for (#575).
+A Tauri 2 shell around the React UI in `apps/web` (#770, ADR 0036). It
+uses the system webview, so the installers carry no browser of their own.
 
-- Build it with `scripts/build-ui-desktop.sh`, which puts the host binary
-  next to the app, or make an installer with
-  `scripts/bundle-ui-desktop.sh` (see "Installers and updates" in
-  `apps/ui/README.md`).
-- Run it with hot reload beside a development host with
-  `./dev-start.sh --desktop`.
-- On start the app looks for a host on its address (`INGENIOUS_HOST`, or
-  `http://127.0.0.1:3000`). When none answers it starts
-  `ingenious-server --no-ui` from `INGENIOUS_SERVER_BIN`, the app's own
-  folder or `PATH`, with its database in Ingenious's data folder.
-- Window controls, notifications, the tray and the folder picker are the
-  desktop answers in `apps/ui/crates/platform/src/desktop.rs`.
+## How it starts
 
-The background host daemon is #573.
+1. The window opens on a short start page (`splash/`).
+2. The shell looks for a host on its address, `INGENIOUS_HOST`, or
+   `http://127.0.0.1:3000`. When one answers, it uses it.
+3. Otherwise it starts `ingenious-server` from `INGENIOUS_SERVER_BIN`, the
+   app's own folder (the installer puts it there) or `PATH`, with its
+   database in Ingenious's data folder and `--static-dir` on the React UI
+   bundled with the app.
+4. Once the host answers, the window opens it. If the host cannot start,
+   the start page says why.
+
+The window and the host share one origin, so the UI works exactly as it
+does in a browser. Inside the shell, `apps/web/src/platform/tauri.ts`
+answers the platform layer through Tauri plugins: the folder picker,
+notifications, the clipboard, outside links, `ingenious://` links, start at
+login and the tray gauge. The shell remembers the window's size and place.
+
+## Building it
+
+- `scripts/check-desktop.sh` stages the UI and a debug host, then runs
+  `cargo fmt`, Clippy and the tests.
+- `scripts/bundle-desktop.sh LABEL` makes the installers in
+  `dist/desktop/`. It needs the Tauri CLI:
+  `cargo install tauri-cli --version "^2" --locked`.
+- On Linux, building needs the webview libraries: `libwebkit2gtk-4.1-dev`,
+  `libgtk-3-dev`, `libsoup-3.0-dev`, `libayatana-appindicator3-dev`,
+  `librsvg2-dev` and `libxdo-dev`.
+
+To run it against a development build, stage once with
+`scripts/stage-desktop.sh debug`, then `cd apps/desktop && cargo run`.

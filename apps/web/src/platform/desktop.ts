@@ -1,8 +1,9 @@
 import type { Platform } from "./platform";
+import { inDesktopShell, tauriPlatform } from "./tauri";
 
 /**
- * The desktop shell (#770) puts its platform answers on `window` before the
- * app starts. Until a shell exists the web answers apply everywhere.
+ * The desktop shell's answers (#770): the Tauri platform inside the shell.
+ * A test or an embedding app may put its own on `window` first.
  */
 declare global {
   interface Window {
@@ -11,6 +12,7 @@ declare global {
 }
 
 export function desktopPlatform(): Platform | undefined {
-  // oxlint-disable-next-line no-underscore-dangle -- the name the shell injects
-  return typeof window === "undefined" ? undefined : window.__INGENIOUS_DESKTOP__;
+  if (typeof window === "undefined") return undefined;
+  // oxlint-disable-next-line no-underscore-dangle -- the name a test or embedding app injects
+  return window.__INGENIOUS_DESKTOP__ ?? (inDesktopShell() ? tauriPlatform : undefined);
 }
