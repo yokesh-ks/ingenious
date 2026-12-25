@@ -146,7 +146,7 @@ function main() {
 
   const { noOpen, serverArgs } = parseArgs(process.argv);
 
-  // The built web UI bundle (apps/ui/dist, from scripts/build-ui-web.sh)
+  // The built web UI bundle (apps/web/dist, from scripts/build-ui-web.sh)
   // ships inside this package as web/, next to the platform
   // binaries, not in the user's current directory. Pass its absolute path
   // so the server finds it regardless of where `npx` was run from, unless

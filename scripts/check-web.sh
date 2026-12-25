@@ -14,6 +14,7 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm run i18n:check
+node "$root/scripts/catalogue.mjs" check
 npm test
 npm run build
 npm run perf

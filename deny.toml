@@ -1,6 +1,5 @@
-# cargo-deny settings for the Rust workspaces (server/, apps/desktop/ and
-# apps/ui/), run by scripts/check-rust.sh and the rust-quality CI job
-# (Issue #637).
+# cargo-deny settings for both Rust workspaces (server/ and apps/desktop/),
+# run by scripts/check-rust.sh and the rust-quality CI job (Issue #637).
 # The licence list is what Principle V allows in a dependency: permissive
 # licences that are compatible with Apache-2.0 distribution.
 
@@ -9,8 +8,8 @@
 all-features = true
 
 [advisories]
-# Unmaintained crates are reported, not failed: most arrive through Dioxus
-# and are fixed upstream. Known vulnerabilities fail the check.
+# Unmaintained crates are reported, not failed: most arrive through the
+# desktop webview (GTK) and are fixed upstream. Known vulnerabilities fail the check.
 unmaintained = "workspace"
 yanked = "deny"
 ignore = [
@@ -45,7 +44,7 @@ confidence-threshold = 0.9
 private = { ignore = true }
 
 [bans]
-# Several crates arrive in two versions through Dioxus and the server's
+# Several crates arrive in two versions through Tauri and the server's
 # stack; that costs build time but is not a fault, so it is reported only.
 multiple-versions = "warn"
 wildcards = "deny"

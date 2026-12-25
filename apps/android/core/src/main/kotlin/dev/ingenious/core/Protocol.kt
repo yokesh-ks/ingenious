@@ -11,7 +11,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** The protocol versions the phone speaks (apps/ui/crates/protocol). */
+/** The protocol versions the phone speaks (server/crates/protocol). */
 const val PROTOCOL_VERSION = 1
 const val MIN_PROTOCOL_VERSION = 1
 

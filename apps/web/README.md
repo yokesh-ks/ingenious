@@ -3,8 +3,9 @@
 One React app that the host serves as the web app and that the desktop
 shell loads (ADR
 [0035](../../docs/decisions/0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md),
-Epic #731). It replaces the Dioxus UI in `apps/ui/`, which is removed
-once every screen is rebuilt (#773).
+Epic #731). It replaced the earlier Rust UI (ADR 0025), which #773 removed. The desktop
+shell is the Tauri app in `apps/desktop/` (ADR
+[0036](../../docs/decisions/0036-run-the-desktop-app-in-a-tauri-shell.md)).
 
 ## Stack
 

@@ -14,10 +14,9 @@ output/
 /target/
 server/target/
 
-# Desktop installers from scripts/bundle-ui-desktop.sh, and the host it
-# stages for them
+# Desktop installers from scripts/bundle-desktop.sh (apps/desktop keeps
+# its staged host in its own .gitignore)
 /dist/
-apps/ui/app/binaries/
 
 # Local SQLite database created by running ingenious-server
 *.db

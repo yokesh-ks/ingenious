@@ -13,6 +13,8 @@ import {
   PROTOCOL_VERSION,
   type RemoteCapability,
 } from "@/protocol";
+import { t } from "@/i18n";
+import { hostErrorText } from "./errors";
 
 const ALL_REMOTE: RemoteCapability[] = [
   "chat",
@@ -104,8 +106,8 @@ export class HostClient {
     let response: Response;
     try {
       response = await this.doFetch(`${this.base}${path}`, { method, headers, body: payload });
-    } catch (error) {
-      throw new HostError("network", error instanceof Error ? error.message : String(error));
+    } catch {
+      throw new HostError("network", t("api.cannotReachServer"));
     }
     if (!response.ok) {
       let apiError: ApiError | undefined;
@@ -116,7 +118,7 @@ export class HostClient {
       }
       throw new HostError(
         "status",
-        apiError?.error ?? `${method} ${path} answered ${response.status}`,
+        hostErrorText(apiError, response.status),
         response.status,
         apiError,
       );

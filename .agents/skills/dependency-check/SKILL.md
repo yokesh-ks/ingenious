@@ -157,7 +157,7 @@ Branch overview
 
 Overlaps
   feat/slug-318 ✗ feat/slug-320  — 3 files
-    apps/ui/app/src/work/sessions.rs
+    apps/web/src/features/work/work-page.tsx
     server/crates/api-types/src/lib.rs
     AGENTS.md
   feat/slug-319 ✗ feat/slug-320  — 1 file
@@ -195,7 +195,7 @@ the human report on stderr):
     {
       "pair": ["feat/slug-318", "feat/slug-320"],
       "files": [
-        "apps/ui/app/src/work/sessions.rs",
+        "apps/web/src/features/work/work-page.tsx",
         "server/crates/api-types/src/lib.rs",
         "AGENTS.md"
       ],

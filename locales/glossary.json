@@ -1,5 +1,5 @@
 {
-  "about": "Shared by the Rust UI, Android and the Chrome extension (issue #645). 'keep' terms stay exactly as written in every language. 'terms' gives each language's preferred word for the rest. See docs/process/localization.md.",
+  "about": "Shared by the React UI, Android and the Chrome extension (issue #645). 'keep' terms stay exactly as written in every language. 'terms' gives each language's preferred word for the rest. See docs/process/localization.md.",
   "keep": [
     "AGENTS.md",
     "API",

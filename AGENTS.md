@@ -5,11 +5,11 @@
 Ingenious is a web-native coding harness (Agent, web platform and
 board). The repository holds a working implementation: a Rust backend
 (`server/`) that runs an agent over a local project, and one shared
-UI for desktop and web. That UI is moving from the Dioxus app in
-`apps/ui/` to a brand new React app in `apps/web/` on shadcn/ui and the
+UI for desktop and web: a React app in `apps/web/` on shadcn/ui and the
 TanStack libraries (Epic #731, ADR
-[0035](docs/decisions/0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md));
-`apps/ui/` is removed once every screen is rebuilt (#773). It is
+[0035](docs/decisions/0035-build-desktop-and-web-from-one-react-ui-on-shadcn-and-tanstack.md)),
+which the host serves and the Tauri shell in `apps/desktop/` opens (ADR
+[0036](docs/decisions/0036-run-the-desktop-app-in-a-tauri-shell.md)). It is
 pre-release. The PRD is Draft v2.0: Part I is
 Ingenious 2.0 (nine SideRail features, packages, and desktop, Android,
 Chrome extension and website surfaces, tracked by Epic #399 on the branch
@@ -159,31 +159,17 @@ working.
   starts the bundled `ingenious-server` with the bundled UI, then opens
   the window on the host. `scripts/check-desktop.sh` checks it and
   `scripts/bundle-desktop.sh` makes the installers.
-- `apps/ui/`: the Dioxus UI that `apps/web/` replaces; removed by #773. It is the shared Pure-Rust UI (Dioxus 0.7, Tailwind CSS v4,
-  `tw_merge`, Lucide icons) that builds as both the desktop app and the
-  web app; a Cargo workspace whose `app/` crate `dx` builds for each
-  target. `scripts/build-ui-desktop.sh` builds
-  the desktop app with the host beside it; the app starts that host with
-  `--no-ui` when none answers. It replaced the earlier React web UI in
-  `apps/web/` feature by feature (Epic #615, ADR
-  [0025](docs/decisions/0025-build-desktop-and-web-from-one-dioxus-ui-with-vendored-rust-ui.md));
-  that app is now removed (#636). Views look text up by key with `t`, `tf` and `tn` from `app/src/i18n.rs`
-  and never write words in place; the test `app/tests/catalogue.rs`
-  fails on a missing or unused key, on a translation whose placeholders
-  differ from English, and on words written in a view (mark a literal
-  that must stay, such as the product name, with
-  `// i18n: not translatable`). `scripts/check-ui.sh` prints each
-  language's coverage.
 - `locales/`: the one catalogue of interface text every surface reads,
   `en.json` first, with English filling any missing key (ADR
   [0026](docs/decisions/0026-localize-every-surface-from-one-json-catalogue-with-english-fallback.md)).
-  Views write numbers, money, dates and relative times with the app's
-  `i18n::number`, `money`, `date`, `relative` and the rest, never with
-  `format!`; a test in `apps/ui/app/tests/catalogue.rs` enforces it.
+  Views write numbers, money, dates and relative times with `number`,
+  `money`, `date`, `relative` and the rest from `apps/web/src/i18n`.
+  `node scripts/catalogue.mjs` checks the catalogue for every surface:
+  unused keys, each translation's review record and the glossary
+  (`docs/process/localization.md`).
 - `apps/android/`, `apps/extension/`, `apps/website/`: the Ingenious 2.0
   companion surfaces (PRD Part I §2), placeholders with a README until
-  their epics land. `apps/desktop/` only points to `apps/ui`, which builds
-  the desktop app. `packages/`: the launcher and the shared
+  their epics land. `packages/`: the launcher and the shared
   packages listed in `packages/README.md`. Each JavaScript folder is its
   own npm project with its own lockfile; there is no root workspace.
 - `server/`: the Rust backend as a Cargo workspace — `ingenious-server` (the
@@ -592,7 +578,7 @@ human gates is in [`docs/feature-delivery.md`](docs/feature-delivery.md).
 
 ## Development and validation
 
-`apps/web` (npm), `apps/ui` and `server` (both Cargo) have their own build,
+`apps/web` (npm), `apps/desktop` and `server` (both Cargo) have their own build,
 lint and test commands, listed below alongside the git hook tests and repo-hygiene
 checks. Do not claim a check ran unless its exact command was run after
 the last edit.
@@ -618,11 +604,10 @@ code. Change checks and patterns there only.
 
 - `scripts/check-all.sh` — run every CI check locally (see "Continuous
   integration"). Run it before reporting work as done.
-- `scripts/check-server.sh` and `scripts/check-ui.sh` — the `build` CI
-  workflow's checks, runnable locally (`scripts/check-ui.sh --build` also
-  runs `dx build` for web and desktop; install the CLI with
-  `cargo install dioxus-cli --version 0.7.9 --locked`; `--wasm` runs the
-  transport contract against the browser socket).
+- `scripts/check-server.sh`, `scripts/check-web.sh` (`--e2e` also opens
+  the main routes in Chromium) and `scripts/check-desktop.sh` — the
+  `build` CI workflow's checks, runnable locally. `check-web.sh` also runs
+  `node scripts/catalogue.mjs check` on the shared catalogue.
 - `scripts/check-rust.sh` — `cargo deny`, `cargo audit` and `typos`
   (install with `cargo install --locked cargo-deny cargo-audit typos-cli`;
   `cargo install --locked cargo-nextest` makes the other checks run tests
@@ -685,17 +670,17 @@ status check with a stable name, and each runs one script, so
 | `names` | `scripts/check-names.sh` | a tracked file contains the old product name (word-boundary, case-insensitive) outside the allowlisted paths |
 
 `.github/workflows/build.yml` runs `scripts/check-server.sh` (job
-`server`: `cargo fmt --check`, clippy with warnings denied, tests) and
-`scripts/check-ui.sh` (job `ui`: fmt, clippy for the desktop and
-WebAssembly builds, tests for `apps/ui`, the transport contract on both
-sockets, and a check that no view names a transport or a target's
-capabilities), plus `scripts/check-rust.sh` (job
+`server`: `cargo fmt --check`, clippy with warnings denied, tests),
+`scripts/check-web.sh --e2e` (job `web`: format, lint, type check, the
+catalogue, Vitest, the build, the performance benchmark and the Playwright
+route test), `scripts/check-desktop.sh` (job `desktop`: fmt, clippy and
+tests for the Tauri shell), plus `scripts/check-rust.sh` (job
 `rust-quality`, on every change: `cargo deny` with `deny.toml` and
 `cargo audit` for both Rust workspaces, and `typos` with `_typos.toml`)
 on every pull request and push to `main`. Tests run under `cargo
 nextest` where it is installed, with doc tests run separately.
-`scripts/check-all.sh` also runs `scripts/check-ui.sh` and
-`scripts/check-rust.sh` when `cargo` is installed; `check-rust.sh` skips
+`scripts/check-all.sh` also runs `scripts/check-web.sh` when `npm` is
+installed and `scripts/check-rust.sh` when `cargo` is installed; `check-rust.sh` skips
 a tool that is not installed, and CI sets `INGENIOUS_REQUIRE_TOOLS=1` so
 a missing tool fails there. An advisory is ignored only in both
 `deny.toml` and the workspace's `.cargo/audit.toml`, with the reason in

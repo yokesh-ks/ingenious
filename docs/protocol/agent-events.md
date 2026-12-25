@@ -2,18 +2,16 @@
 
 Version **1.0**. Issue #602, PRD 2.0 §20.
 
-The host streams a session's agent run as typed Server-Sent Events. The
-agent-ui packages, their bridges and apps outside Ingenious read this
-stream instead of the host's internal session log, so the host can change
-its log without breaking them.
+The host streams a session's agent run as typed Server-Sent Events. Apps
+outside Ingenious read this stream instead of the host's internal session
+log, so the host can change its log without breaking them.
 
 - Rust types: `api_types::AgentEvent` and `api_types::AgentEventEnvelope`
   (`server/crates/api-types/src/agent_events.rs`).
 - JSON Schema: [`agent-events.schema.json`](agent-events.schema.json).
   A test checks that every Rust event matches it.
-- Clients: `packages/agent-client` (Rust, used by the app) and
-  `packages/agent-sdk-js` (TypeScript, for apps outside Ingenious), whose
-  types are generated from the schema.
+- Client: `packages/agent-sdk-js` (TypeScript, for apps outside
+  Ingenious), whose types are generated from the schema.
 
 ## Endpoint
 
@@ -77,8 +75,8 @@ a screenshot the Chrome extension captured (#582). The body may be up to
 
 ## Pages on another origin
 
-The bridges in `packages/agent-bridge` run on web pages that are not the
-host's own, and the Chrome extension runs on its own origin. The routes
+Apps that embed an agent run on web pages that are not the host's own,
+and the Chrome extension runs on its own origin. The routes
 above answer such a page (issues #658, #581):
 
 - A preflight (`OPTIONS`) gets `Access-Control-Allow-Origin` for the page's

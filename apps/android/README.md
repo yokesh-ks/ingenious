@@ -66,7 +66,7 @@ letters and digits in each part, and use it as
 (`.one`, `.other`) as `R.plurals.…` through `trn(…)`. Before each build
 `tools/strings.mjs` (Node 22) writes the resources into
 `app/build/generated/catalogue/res`; nothing there is edited by hand. The
-catalogue check in `apps/ui/app/tests/catalogue.rs` covers these keys.
+catalogue check, `node scripts/catalogue.mjs check`, covers these keys.
 
 The app follows the language chosen on the host: the connection reads it
 on every handshake and applies it as the app's own language.

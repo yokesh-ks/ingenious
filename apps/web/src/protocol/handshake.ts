@@ -1,6 +1,6 @@
 // The versioned handshake between the app and the host (PRD §5.1). These
-// few types live in apps/ui/crates/protocol until #773 moves that crate
-// into server/; everything else comes from ./generated/api-types.ts.
+// few types mirror server/crates/protocol; everything else comes from
+// ./generated/api-types.ts.
 import type { RemoteCapability } from "./generated/api-types";
 
 /** The protocol version this build speaks. */

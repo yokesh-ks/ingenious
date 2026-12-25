@@ -17,7 +17,7 @@ async function open(path: string) {
   return router;
 }
 
-// Every route the Dioxus app has (apps/ui/app/src/app.rs), with the title it shows.
+// Every top-level route, with the title it shows.
 const pages: Array<[string, string]> = [
   ["/", "Get ready for your first task"],
   ["/work", "Work"],

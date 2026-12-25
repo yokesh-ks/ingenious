@@ -12,13 +12,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-/// Origins of the desktop app's webview, which talks to its own host.
-const DESKTOP_ORIGINS: &[&str] = &[
-    "dioxus://index.html",
-    "http://dioxus.index.html",
-    "https://dioxus.index.html",
-];
-
 /// Further origins the user allows, comma separated, such as a dev server.
 pub const ALLOWED_ORIGINS_ENV: &str = "INGENIOUS_ALLOWED_ORIGINS";
 
@@ -125,12 +118,13 @@ pub(crate) fn same_origin(origin: &str, host: Option<&str>) -> bool {
 
 pub(crate) fn allowed(origin: &str) -> bool {
     let origin = origin.trim_end_matches('/');
-    DESKTOP_ORIGINS.contains(&origin)
-        || std::env::var(ALLOWED_ORIGINS_ENV).is_ok_and(|list| {
-            list.split(',')
-                .map(|o| o.trim().trim_end_matches('/'))
-                .any(|o| !o.is_empty() && o.eq_ignore_ascii_case(origin))
-        })
+    // The desktop app's window opens the host itself (ADR 0036), so it is
+    // the same origin and needs no entry here.
+    std::env::var(ALLOWED_ORIGINS_ENV).is_ok_and(|list| {
+        list.split(',')
+            .map(|o| o.trim().trim_end_matches('/'))
+            .any(|o| !o.is_empty() && o.eq_ignore_ascii_case(origin))
+    })
 }
 
 #[cfg(test)]
@@ -170,10 +164,6 @@ mod tests {
             ("origin", "http://127.0.0.1:7778")
         ]));
         assert!(!ok(&[("host", "127.0.0.1:7777"), ("origin", "null")]));
-        assert!(ok(&[
-            ("host", "127.0.0.1:7777"),
-            ("origin", "dioxus://index.html")
-        ]));
         // A token means the guard decides.
         assert!(ok(&[
             ("host", "127.0.0.1:7777"),

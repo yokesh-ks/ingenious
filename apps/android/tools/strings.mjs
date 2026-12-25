@@ -10,7 +10,7 @@
 // A key's resource name is the key with dots turned into underscores
 // (`android.pair.title` is R.string.android_pair_title), so key parts are
 // letters and digits only and the name maps back to the key, which the
-// catalogue check in apps/ui/app/tests/catalogue.rs relies on.
+// catalogue check in scripts/catalogue.mjs relies on.
 // Placeholders stay `{name}`; the app fills them itself. Nothing here is
 // edited by hand.
 //
