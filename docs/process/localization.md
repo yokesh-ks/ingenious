@@ -6,9 +6,10 @@ addendum, ADR
 
 ## Writing text
 
-- Every word a reader sees comes from `locales/en.json` through `t()`,
-  `tf()` or `tn()`. `apps/ui/app/tests/catalogue.rs` fails on text
-  written in place and on a key that `en.json` lacks.
+- Every word a reader sees comes from `locales/en.json` through `t()` or
+  `tn()`. In the React UI, `npm run i18n:check` (apps/web) fails on text
+  written in place and on a key that `en.json` lacks, and
+  `node scripts/catalogue.mjs check` fails on a key no surface uses.
 - Numbers, money, dates and relative times go through the app's
   `i18n::number`, `money`, `date`, `relative` and the rest.
 - Icons come from `components::icon`, which hides them from screen
@@ -29,7 +30,7 @@ English it was made from and its status, `draft` or `reviewed`
    draft:
 
    ```sh
-   cd apps/ui && cargo run -q -p i18n --example translations -- stamp <code>
+   node scripts/catalogue.mjs stamp <code>
    ```
 
    With no keys named, this records every translated key that has no
@@ -38,11 +39,11 @@ English it was made from and its status, `draft` or `reviewed`
    then records them as reviewed, by key or all at once:
 
    ```sh
-   cargo run -q -p i18n --example translations -- stamp <code> --reviewed [keys..]
+   node scripts/catalogue.mjs stamp <code> --reviewed [keys..]
    ```
 
 4. **Change English:** a changed English text makes its translations
-   stale. `translations -- check`, which `scripts/check-ui.sh` runs,
+   stale. `node scripts/catalogue.mjs check`, which `scripts/check-web.sh` runs,
    lists them. Update the translation, then stamp it again.
 
 The check fails on a translation with no record. Stale and draft strings
@@ -51,15 +52,15 @@ A language is released only after a native speaker has reviewed it.
 
 ## The technical glossary
 
-`locales/glossary.json` is the one glossary for the Rust UI, Android and
+`locales/glossary.json` is the one glossary for the React UI, Android and
 the Chrome extension (issue #645):
 
 - **`keep`** lists terms that stay exactly as written in every language,
   such as `API`, `JWT`, `GitHub` and `MCP`. A translation that changes
-  one fails `translations -- check`.
+  one fails `node scripts/catalogue.mjs check`.
 - **`terms`** gives each language's preferred words for the rest, such as
   `sesión` for "session". The check counts strings that use another word;
-  `translations -- check --terms` lists them for the reviewer.
+  `node scripts/catalogue.mjs check --terms` lists them for the reviewer.
 - Code in backticks and command-line flags such as `--amend` stay as
   written, in strings and in help pages, and the pseudo-locale leaves them
   untouched.
@@ -75,16 +76,8 @@ The pseudo-locale `en-XA` shows English with every letter accented,
 about 40% longer and inside `⟦ ⟧`. Text that stays plain was written in
 place; text that loses its closing `⟧` is clipped.
 
-It is offered only in QA mode:
-
-- Desktop: start the app with `INGENIOUS_QA=1`.
-- Web: in the browser console, run
-  `localStorage.setItem("ingenious-qa", "on")` and reload.
-
-Then pick the pseudo-locale from the language list. The test
-`key_screens_show_no_untranslated_text_in_the_pseudo_locale` renders the
-main screens in it and fails on any plain English, so `scripts/check-ui.sh`
-catches most cases before anyone looks.
+The earlier Rust UI offered it in a QA mode; the React UI does not have it yet,
+so `npm run i18n:check` is the check for now.
 
 ## Text that comes from the host
 
@@ -94,9 +87,10 @@ user's language (issue #649):
 - A failure the user may see gets a code on its `ApiFailure`, such as
   `.code("skill_not_found").param("id", id)`. The body keeps its English
   `error`, which a UI shows for a code it does not know.
-- Every code has a key in `HOST_ERRORS` in `apps/ui/app/src/messages.rs`
-  and a `hostError.*` message in `locales/en.json`. A test fails when the
-  host sends a code without one.
+- Every code has a `hostError.*` message in `locales/en.json`, named by
+  the code in camel case (`skill_not_found` is `hostError.skillNotFound`;
+  `apps/web/src/host/errors.ts`). A test fails when the host sends a code
+  without one.
 - Inbox events are labelled by their kind. Their titles name the user's
   own work, so they stay as written.
 - Help and plan pages are Markdown in `locales/help/<language>/<topic>.md`.

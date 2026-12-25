@@ -4,9 +4,9 @@ Types, a parser and a client for the Ingenious
 [agent event protocol](../../docs/protocol/agent-events.md), for apps
 **outside** Ingenious (issue #659).
 
-It is not part of the shipped app. The desktop and web app are Pure Rust
-and read the stream with the Rust `agent-client` package; CI checks that
-`apps/ui` never depends on this one (`scripts/check-agent-sdk.sh`).
+It is not part of the shipped app: the desktop and web app in `apps/web`
+read the stream through their own host client, and CI checks that
+`apps/web` never depends on this one (`scripts/check-agent-sdk.sh`).
 
 It has no runtime dependencies and works wherever `fetch` streams a
 response body: browsers, Node 22 and later, Deno and Bun.

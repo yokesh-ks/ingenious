@@ -46,7 +46,7 @@ ring = "0.17"
 
 api-types = { path = "crates/api-types" }
 # The versioned host protocol, shared with the UI (ADR 0025).
-protocol = { path = "../apps/ui/crates/protocol" }
+protocol = { path = "crates/protocol" }
 db = { path = "crates/db" }
 services = { path = "crates/services" }
 agent = { path = "crates/agent" }

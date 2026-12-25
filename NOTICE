@@ -6,10 +6,6 @@ This product is licensed under the Apache License, Version 2.0. See LICENSE.
 This repository also contains third-party material that remains under its
 own license:
 
-- apps/ui/crates/components/ is copied from https://github.com/rust-ui/ui
-  (commit 9fc58023), Copyright (c) 2026 Max Wells, under the MIT License.
-  See apps/ui/crates/components/LICENSE and UPSTREAM.md.
-
 - apps/web/src/components/ui/ is copied from shadcn/ui
   (https://ui.shadcn.com), Copyright (c) 2026 shadcn, under the MIT
   License, and restyled for Ingenious. See
@@ -162,47 +158,9 @@ own license:
   LICENSE (and NOTICE where the project provides one). See
   docs/reference/README.md for the list.
 
-- apps/ui/app/src/settings/logos.rs holds SVG paths from Lobe Icons,
-  https://github.com/lobehub/lobe-icons, package
-  @lobehub/icons-static-svg 1.102.0, under the MIT License. See
-  apps/ui/app/src/settings/LICENSE.lobe-icons. The logos are
-  trademarks of their owners and are used only to identify each provider.
-
 - server/crates/agent/catalog/models.json is derived from LiteLLM's model
   list, https://github.com/BerriAI/litellm
   (model_prices_and_context_window.json), Copyright (c) 2023 Berri AI, under
   the MIT License. See server/crates/agent/catalog/LICENSE. It keeps only the
   figures of the providers Ingenious ships; scripts/refresh-model-catalog.mjs
   rebuilds it (ADR 0018).
-
-- apps/ui/app/public/fonts/ holds WOFF2 font files, under the SIL Open
-  Font License 1.1. See apps/ui/app/public/fonts/OFL.txt.
-  - ibm-plex-sans/{400,500,600}.woff2 — IBM Plex Sans, IBM, OFL 1.1
-  - ibm-plex-mono/{400,500,600}.woff2 — IBM Plex Mono, IBM, OFL 1.1
-  - big-shoulders-display/{700,800}.woff2 — Big Shoulders Display, OFL 1.1
-  It also holds faces for Indic scripts, from the Fontsource packages, each
-  folder with its own LICENSE (SIL Open Font License 1.1):
-  - ibm-plex-sans-devanagari/{400,500,600}.woff2 — IBM Plex Sans Devanagari,
-    Copyright 2019 IBM Corp.
-  - noto-sans-tamil/variable.woff2 — Noto Sans Tamil, Copyright 2022 The
-    Noto Project Authors (https://github.com/notofonts/tamil)
-  - noto-sans-telugu/variable.woff2 — Noto Sans Telugu, Copyright 2022 The
-    Noto Project Authors (https://github.com/notofonts/telugu)
-  - noto-sans-kannada/variable.woff2 — Noto Sans Kannada, Copyright 2022 The
-    Noto Project Authors (https://github.com/notofonts/kannada)
-
-- apps/ui/app/public/fonts/ibm-plex-sans/ holds IBM Plex Sans font files
-  (400, 500, 600), Copyright (c) IBM, under the SIL Open Font License
-  1.1. See https://github.com/IBM/plex. Font .woff2 files and the
-  upstream LICENSE file must be vendored here (network-dependent step).
-
-- apps/ui/app/public/fonts/ibm-plex-mono/ holds IBM Plex Mono font files
-  (400, 500, 600), Copyright (c) IBM, under the SIL Open Font License
-  1.1. See https://github.com/IBM/plex. Font .woff2 files and the
-  upstream LICENSE file must be vendored here (network-dependent step).
-
-- apps/ui/app/public/fonts/big-shoulders-display/ holds Big Shoulders
-  Display font files (700, 800), Copyright (c) The Big Shoulders Display
-  Project Authors, under the SIL Open Font License 1.1. See Google Fonts.
-  Font .woff2 files and the upstream LICENSE file must be vendored here
-  (network-dependent step).

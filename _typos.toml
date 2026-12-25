@@ -5,7 +5,6 @@ extend-exclude = [
   "docs/reference/",
   "packages/launcher/bin/",
   "**/vendor/",
-  "apps/ui/crates/components/src/",
   # Translations are not English.
   "locales/*.json",
   "!locales/en.json",

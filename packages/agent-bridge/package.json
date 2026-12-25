@@ -1,9 +1,0 @@
-{
-  "name": "@ingenious/agent-bridge-build",
-  "private": true,
-  "description": "Build tools for the agent-bridge stylesheet; the bridges themselves are Rust (see README.md).",
-  "devDependencies": {
-    "@tailwindcss/cli": "4.3.5",
-    "tailwindcss": "4.3.5"
-  }
-}

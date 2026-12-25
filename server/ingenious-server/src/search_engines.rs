@@ -328,7 +328,7 @@ mod tests {
         let found = searxng::search(
             &config,
             &searxng::Query {
-                text: "dioxus".into(),
+                text: "axum".into(),
                 ..Default::default()
             },
         )

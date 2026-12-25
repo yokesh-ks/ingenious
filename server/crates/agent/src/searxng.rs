@@ -431,7 +431,7 @@ mod tests {
             "http://localhost:8888",
             &chosen,
             &Query {
-                text: "rust & dioxus".into(),
+                text: "rust & axum".into(),
                 categories: vec!["general".into(), "science".into()],
                 domains: vec![],
                 page: 0,
@@ -440,7 +440,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             url.as_str(),
-            "http://localhost:8888/search?q=rust+%26+dioxus&format=json&pageno=1&safesearch=1&categories=general%2Cscience&disabled_engines=google"
+            "http://localhost:8888/search?q=rust+%26+axum&format=json&pageno=1&safesearch=1&categories=general%2Cscience&disabled_engines=google"
         );
         assert_eq!(
             check_url(" https://s.example/ ").unwrap(),

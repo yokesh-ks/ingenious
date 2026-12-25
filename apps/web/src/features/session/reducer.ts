@@ -1,7 +1,7 @@
 /**
  * A session's timeline, built from its events. The state holds facts only;
  * notices are put into words where they are shown, so switching language
- * needs no rebuild. Ported from the Dioxus app's session state.
+ * needs no rebuild.
  */
 import type {
   ApprovalDecision,
